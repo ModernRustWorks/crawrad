@@ -107,3 +107,40 @@ fn every_tool_name_mentioned_in_descriptions_exists() {
     }
 }
 
+#[test]
+fn initialize_instructions_are_non_empty_and_mention_only_existing_tools() {
+    let init = crate::protocol::initialize_result();
+    let instructions = init["instructions"]
+        .as_str()
+        .expect("instructions field is string");
+
+    assert!(
+        !instructions.trim().is_empty(),
+        "initialize instructions must not be empty"
+    );
+
+    let tools = crate::tools::build_tools_list();
+    let known_tools: HashSet<_> = tools.iter().map(|t| t.name.as_str()).collect();
+
+    let count_str = format!("{} tools", tools.len());
+    assert!(
+        instructions.contains(&count_str),
+        "instructions must contain dynamic tool count '{}', but got: '{}'",
+        count_str,
+        instructions
+    );
+
+    let candidates = extract_tool_candidates(instructions);
+    assert!(
+        !candidates.is_empty(),
+        "instructions should mention key tools like code.read and ide.run_action"
+    );
+
+    for candidate in candidates {
+        assert!(
+            known_tools.contains(candidate.as_str()),
+            "Instructions mention '{}', which is not an existing MCP tool",
+            candidate
+        );
+    }
+}
