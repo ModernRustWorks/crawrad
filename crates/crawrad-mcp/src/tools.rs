@@ -19,6 +19,9 @@ pub fn build_tools_list_with_registry(
 
     // 1. Map all actions from the catalogue
     for action in crawrad_actions::catalogue() {
+        if action.id == "view.toggle_code" {
+            continue;
+        }
         let mut desc = action.hint.to_string();
         match action.view {
             ViewAffinity::ViewSwitch => {
@@ -26,12 +29,12 @@ pub fn build_tools_list_with_registry(
             }
             ViewAffinity::Design => {
                 desc.push_str(
-                    " (Requires form designer view; call 'view.toggle_code' if in code editor)",
+                    " (Requires form designer view; if the code editor is up, call `ide.run_action` with `id: \"view.toggle_code\"` (the F12 action) and resend)",
                 );
             }
             ViewAffinity::Code => {
                 desc.push_str(
-                    " (Requires code editor view; call 'view.toggle_code' if in form designer)",
+                    " (Requires code editor view; if the form designer is up, call `ide.run_action` with `id: \"view.toggle_code\"` (the F12 action) and resend)",
                 );
             }
             ViewAffinity::Any => {}
@@ -47,7 +50,7 @@ pub fn build_tools_list_with_registry(
     // 2. Code reading tool with content_hash and pagination
     list.push(ToolDefinition {
         name: "code.read".to_string(),
-        description: "Read file content from live editor buffer or disk with content_hash and pagination (Requires code editor view; call 'view.toggle_code' if in form designer)".to_string(),
+        description: "Read file content from live editor buffer or disk with content_hash and pagination (Requires code editor view; if the form designer is up, call `ide.run_action` with `id: \"view.toggle_code\"` (the F12 action) and resend)".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -71,7 +74,7 @@ pub fn build_tools_list_with_registry(
     // 3. Code editing tool requiring matching base_hash
     list.push(ToolDefinition {
         name: "code.edit".to_string(),
-        description: "Edit file content in live editor buffer requiring matching base_hash from prior code.read (Requires code editor view; call 'view.toggle_code' if in form designer)".to_string(),
+        description: "Edit file content in live editor buffer requiring matching base_hash from prior code.read (Requires code editor view; if the form designer is up, call `ide.run_action` with `id: \"view.toggle_code\"` (the F12 action) and resend)".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -1247,12 +1250,12 @@ pub fn build_tools_list_with_registry(
                     }
                     ViewAffinity::Design => {
                         desc.push_str(
-                            " (Requires form designer view; call 'view.toggle_code' if in code editor)",
+                            " (Requires form designer view; if the code editor is up, call `ide.run_action` with `id: \"view.toggle_code\"` (the F12 action) and resend)",
                         );
                     }
                     ViewAffinity::Code => {
                         desc.push_str(
-                            " (Requires code editor view; call 'view.toggle_code' if in form designer)",
+                            " (Requires code editor view; if the form designer is up, call `ide.run_action` with `id: \"view.toggle_code\"` (the F12 action) and resend)",
                         );
                     }
                     ViewAffinity::Any => {}
@@ -1417,3 +1420,7 @@ pub fn is_save_tool(name: &str) -> bool {
     ) || name.ends_with(".salvar")
         || name.ends_with(".save")
 }
+
+#[cfg(test)]
+#[path = "test/tools/test.rs"]
+mod tests;

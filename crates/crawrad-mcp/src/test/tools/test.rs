@@ -1,0 +1,109 @@
+//! Description contract tests: ensuring every tool name mentioned inside any tool description exists.
+
+use std::collections::HashSet;
+
+/// Determines whether a token is shaped like an MCP tool name (`word.word`).
+///
+/// Filters out common false positives such as file names (`Cargo.toml`), crate/web domains
+/// (`docs.rs`), abbreviations (`e.g.`), file extensions, or nested JSON field paths.
+pub fn is_tool_candidate(token: &str) -> bool {
+    let parts: Vec<&str> = token.split('.').collect();
+    if parts.len() != 2 {
+        return false;
+    }
+    let (prefix, suffix) = (parts[0], parts[1]);
+
+    if prefix.is_empty() || suffix.is_empty() {
+        return false;
+    }
+
+    // Ignore file extensions
+    if matches!(
+        suffix,
+        "toml" | "json" | "rs" | "crawform" | "txt" | "md" | "png" | "lock"
+    ) {
+        return false;
+    }
+
+    // Ignore domain names / abbreviations / special tokens
+    if prefix == "e" && suffix == "g" {
+        return false;
+    }
+    if suffix == "rs" || prefix == "docs" {
+        return false;
+    }
+
+    // Must be valid lowercase identifier characters: [a-z][a-z0-9_]*
+    let valid_ident = |s: &str| {
+        s.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+            && s.starts_with(|c: char| c.is_ascii_lowercase())
+    };
+
+    valid_ident(prefix) && valid_ident(suffix)
+}
+
+/// Scans text for candidate tool references formatted like `word.word`.
+///
+/// Ignores action IDs passed as parameters (e.g., `id: "view.toggle_code"`).
+pub fn extract_tool_candidates(text: &str) -> Vec<String> {
+    let mut candidates = Vec::new();
+    let words: Vec<&str> = text.split_whitespace().collect();
+
+    for (i, &word) in words.iter().enumerate() {
+        // If this token is an action ID argument passed via `id: "..."`, ignore it
+        if i > 0 && (words[i - 1] == "id:" || words[i - 1].ends_with("id:")) {
+            continue;
+        }
+
+        let trimmed = word.trim_matches(|c: char| {
+            c == '\''
+                || c == '"'
+                || c == '`'
+                || c == '('
+                || c == ')'
+                || c == '['
+                || c == ']'
+                || c == '{'
+                || c == '}'
+                || c == '<'
+                || c == '>'
+                || c == ','
+                || c == ';'
+                || c == ':'
+                || c == '.'
+        });
+
+        if trimmed.starts_with("id:")
+            || trimmed.contains('/')
+            || trimmed.contains('\\')
+            || trimmed.contains('*')
+        {
+            continue;
+        }
+
+        if is_tool_candidate(trimmed) {
+            candidates.push(trimmed.to_string());
+        }
+    }
+    candidates
+}
+
+#[test]
+fn every_tool_name_mentioned_in_descriptions_exists() {
+    let tools = crate::tools::build_tools_list();
+    let known_tools: HashSet<_> = tools.iter().map(|t| t.name.as_str()).collect();
+
+    for tool in &tools {
+        let candidates = extract_tool_candidates(&tool.description);
+        for candidate in candidates {
+            assert!(
+                known_tools.contains(candidate.as_str()),
+                "Tool '{}' mentions '{}' in its description, which is not an existing MCP tool",
+                tool.name,
+                candidate
+            );
+        }
+    }
+}
+
