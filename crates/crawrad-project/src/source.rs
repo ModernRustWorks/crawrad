@@ -218,6 +218,22 @@ pub fn handler_location(
     (unit, line)
 }
 
+/// Returns the companion form path (`.crawform`) for a unit (`.rs`) if it exists on disk.
+pub fn form_path_of_unit(unit: &Path) -> Option<PathBuf> {
+    if unit.extension().is_some_and(|e| e == "rs") {
+        let companion = unit.with_extension(crate::workspace::EXTENSION);
+        if companion.is_file() {
+            return Some(companion);
+        }
+    }
+    None
+}
+
+/// Whether the given path belongs to a form module (either `.crawform` or its companion unit).
+pub fn is_module_path(path: &Path) -> bool {
+    crate::form_file::is_form(path) || form_path_of_unit(path).is_some()
+}
+
 #[cfg(test)]
 #[path = "test/source/test.rs"]
 mod source_test;
