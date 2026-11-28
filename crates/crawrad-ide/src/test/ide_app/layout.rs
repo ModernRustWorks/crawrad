@@ -1011,3 +1011,55 @@ fn as_duas_portas_chamam_o_reparo_do_root() {
             .contains("self.restore_root_if_lost(cx);")
     );
 }
+
+#[test]
+fn bottom_panel_birth_height_is_problems_height_and_not_half_of_editor() {
+    let mut layout_items = HashMap::from([
+        (
+            live_id!(root),
+            DockItem::Splitter {
+                axis: SplitterAxis::Vertical,
+                align: SplitterAlign::Weighted(0.5),
+                a: layout::CENTER_GROUP,
+                b: live_id!(bottom_group),
+            },
+        ),
+        (
+            live_id!(bottom_group),
+            DockItem::Tabs {
+                tabs: vec![layout::tab_of(Panel::Problems)],
+                selected: 0,
+                closable: true,
+            },
+        ),
+    ]);
+
+    assert!(
+        super::IdeApp::set_bottom_panel_birth_height(&mut layout_items, Panel::Problems),
+        "bottom panel birth height adjustment must find and update the bottom splitter"
+    );
+
+    match layout_items.get(&live_id!(root)) {
+        Some(DockItem::Splitter { align, .. }) => {
+            assert!(
+                matches!(*align, SplitterAlign::FromB(h) if (h - crawrad_project::desktop::PROBLEMS_HEIGHT).abs() < f64::EPSILON),
+                "bottom panel splitter must be aligned from bottom with PROBLEMS_HEIGHT, got {align:?}"
+            );
+        }
+        other => panic!("expected root splitter, got {other:?}"),
+    }
+}
+
+#[test]
+fn bottom_panel_birth_wires_splitter_to_problems_height() {
+    let arrangement_code = include_str!("../../ide_app/arrangement.rs");
+    let show_panel_block = arrangement_code
+        .split("pub(super) fn show_panel")
+        .nth(1)
+        .and_then(|s| s.split("pub(super) fn").next())
+        .expect("show_panel");
+    assert!(
+        show_panel_block.contains("set_bottom_panel_birth_height"),
+        "show_panel must call set_bottom_panel_birth_height after dock_at_edge when panel is born"
+    );
+}

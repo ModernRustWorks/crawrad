@@ -17,6 +17,9 @@ pub const DISCARDED: &str =
     "the saved panel layout could not be read whole and was discarded — showing the default";
 pub const DOCK_WIDTH: f64 = 300.0;
 pub const CHAT_WIDTH: f64 = 390.0;
+/// The height the bottom panel is born at, counted from the bottom edge,
+/// because a drop at an edge otherwise splits the editor in half.
+pub const PROBLEMS_HEIGHT: f64 = 200.0;
 
 pub fn dock_layout_file_path() -> Option<PathBuf> {
     Some(crate::workspace::config_folder()?.join(DOCK_LAYOUT_FILE))

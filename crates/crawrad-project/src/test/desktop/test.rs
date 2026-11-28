@@ -89,3 +89,12 @@ fn desktop_read_drops_gone_files() {
     assert_eq!(d.dock, sample().dock);
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn problems_panel_birth_height_is_200() {
+    assert_eq!(
+        super::PROBLEMS_HEIGHT,
+        200.0,
+        "the birth height of the bottom panel must be 200.0"
+    );
+}
