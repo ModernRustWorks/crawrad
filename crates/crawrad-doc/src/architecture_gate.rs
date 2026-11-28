@@ -169,17 +169,15 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// Measured by the gate itself rather than counted by hand: it reported
 /// "Current lines (excluding test/): 33589" against the old limit, which is
 /// 33_585 + 4.
-/// Lowered to 33_586 on 28/11/2026 by the tab unification: a form's unit file
-/// no longer becomes a second document tab, so the duplicated open path in
-/// `ide_app/actions/editor.rs` went away. The rule that decides whether a path
-/// belongs to a form module (`is_module_path`, `form_path_of_unit`) went into
-/// `crawrad-project/src/source.rs`, which this count does not reach, and the
-/// new tests are under `test/`, which it excludes. That is why a change that
-/// ADDED behaviour still shrank the shell -- which is the direction this
-/// ratchet exists to reward.
-/// Measured by the gate itself: it refused the old number with "the ratchet
-/// must tighten! `crawrad-ide` shrank!" and printed 33_586.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33_586;
+/// Both halves of this number have a story. The build dialog pushed it UP to
+/// 33_695 (a new shell file for the dialog's chrome). The tab unification then
+/// pulled it DOWN: a form's unit stopped becoming a second document tab, so the
+/// duplicated open path went away, and the rule that decides whether a path
+/// belongs to a form module moved into `crawrad-project`, which this count does
+/// not reach.
+/// Measured by the gate itself, never counted by hand -- hand counts were wrong
+/// twice. The gate prints the true figure when it refuses the old one.
+pub const MAX_SHELL_SOURCE_LINES: usize = 33_692;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
