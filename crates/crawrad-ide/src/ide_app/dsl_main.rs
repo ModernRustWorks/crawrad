@@ -338,6 +338,7 @@ pub CrawradMainUi = <Window> {
             inherit_form_dialog = <CrawradInheritFormDialog> {}
             new_component_dialog = <CrawradNewComponentDialog> {}
             build_dialog = <CrawradBuildDialog> {}
+            build_run_dialog = <CrawradBuildRunDialog> {}
             shrink_dialog = <CrawradDialogVeil> {
                 dlg = <ShrinkDialogView> {
                     visible: true,

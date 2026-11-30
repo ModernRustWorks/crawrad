@@ -54,9 +54,7 @@ live_design! {
     use link::crawrad_dialogs::*;
 
     IdeApp = {{IdeApp}} {
-        ui: <CrawradMainUi> {
-            build_run_dialog = <CrawradBuildRunDialog> {}
-        }
+        ui: <CrawradMainUi> {}
         measure: { text_style: <CRAWRAD_FONT_CODE_ICONS> { font_size: (CRAWRAD_FONTE_PEQUENO) } }
     }
 }

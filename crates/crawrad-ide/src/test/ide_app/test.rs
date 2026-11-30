@@ -301,3 +301,70 @@ fn a_focused_check_box_does_not_look_checked() {
         );
     }
 }
+
+fn create_test_ide_app() -> (makepad_widgets::Cx, super::IdeApp) {
+    use super::{Center, Doc, IdeApp};
+    use crawrad_ir::{Document, Rect};
+    use crawrad_registry::Registry;
+    use makepad_widgets::LiveNew;
+
+    let mut cx = makepad_widgets::Cx::new(Box::new(|_, _| {}));
+    IdeApp::register_main_module(&mut cx);
+    crate::ide_app::live_design(&mut cx);
+    let mut errors = Vec::new();
+    {
+        let reg = cx.live_registry.clone();
+        let mut reg = reg.borrow_mut();
+        reg.expand_all_documents(&mut errors);
+    }
+    cx.live_scan_dependencies();
+    cx.native_load_dependencies();
+
+    let mut app = IdeApp::new_main(&mut cx).expect("instantiate headless IdeApp");
+
+    let registry = Registry::builtin();
+    let mut d = Document::new("form_main", "Form");
+    let root = registry
+        .instantiate("Form", d.root.clone(), Rect::new(0.0, 0.0, 640.0, 420.0))
+        .expect("instantiate Form");
+    d.nodes.insert(d.root.clone(), root);
+    let doc = Doc::new(d);
+    app.host.set_doc(Some(doc));
+    app.set_center(Center::Design);
+    app.acp_config.diff_review_mode = crawrad_agent::diff_review::DiffReviewMode::ApplyDirectly;
+
+    (cx, app)
+}
+
+/// A build state representing a Run in progress displays the centered build dialog
+/// inside the body overlay and keeps the corner card hidden.
+#[test]
+fn centered_build_run_dialog_is_visible_and_corner_card_hidden_during_run() {
+    use crawrad_project::build_progress::BuildProgress;
+    use crawrad_project::build_settings::BuildMode;
+    use makepad_widgets::{LiveId, id};
+
+    let (mut cx, mut app) = create_test_ide_app();
+    let now = std::time::Instant::now();
+    app.build.mode = BuildMode::Run;
+    app.build.start_run(
+        BuildMode::Run,
+        BuildProgress::new("Running", "pg2", "cargo build -p pg2"),
+    );
+    app.build.running = Some((BuildMode::Run, crawrad_os::tasks::TaskId(1), now));
+
+    app.draw_build(&mut cx);
+    app.draw_build_run(&mut cx);
+    app.sincronizar(&mut cx);
+
+    let body = app.ui.widget(id!(body));
+    let in_body = body.widget(id!(build_run_dialog));
+    assert!(
+        !in_body.is_empty() && in_body.visible(),
+        "build_run_dialog must be mounted inside body and visible"
+    );
+    assert!(
+        !app.ui.widget(id!(build_card)).visible(),
+        "build_card must not be visible while Run is in progress"
+    );
+}
