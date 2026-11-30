@@ -18,6 +18,9 @@ impl IdeApp {
             self.status = Some(format!("{rel} is not generated yet — press Generate first"));
             return;
         }
+        if let Some(form) = crawrad_project::source::form_path_of_unit(&completo) {
+            self.abrir_formulario(cx, &form);
+        }
         self.abrir_no_editor(cx, completo);
         self.status = None;
     }

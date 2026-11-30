@@ -80,12 +80,21 @@ pub fn check_pending_review_save_guard(
     Ok(())
 }
 
+/// Builds the initial instructions string for MCP clients, dynamically citing the tool count and common traps.
+pub fn server_instructions() -> String {
+    let count = crate::tools::build_tools_list().len();
+    format!(
+        "CrawRAD IDE MCP server with {count} tools grouped in families by prefix (such as 'code', 'editor', 'form', 'designer', 'project', 'view', 'ide', 'cargo'). Common traps to avoid: (1) View affinity: code tools like 'code.read' and 'code.edit' require code editor view, while visual form tools require designer view; if in the other view, call 'ide.run_action' with id: \"view.toggle_code\" (F12). (2) Safe edits: 'code.edit' requires a matching base_hash returned by prior 'code.read'."
+    )
+}
+
 #[note("protocol-initialize-result")]
 pub fn initialize_result() -> Value {
     serde_json::json!({
         "protocolVersion": PROTOCOL_VERSION,
         "capabilities": { "tools": { "listChanged": false } },
-        "serverInfo": { "name": "crawrad-ide", "version": "0.1.0" }
+        "serverInfo": { "name": "crawrad-ide", "version": "0.1.0" },
+        "instructions": server_instructions()
     })
 }
 
