@@ -186,6 +186,18 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `crawrad-project`, untouched by this branch.
 /// Measured by the gate itself on the merged tree: it refused 33_718 and printed
 /// 33_720.
+/// Corrected to 33_725 on 30/11/2026. The number 33_720 was measured honestly,
+/// but on a tree that stopped existing before it landed: the build-dialog branch
+/// merged main, then #31 merged into main, and only then was the branch
+/// measured -- so the figure never included #31's six-line, one-deletion comment
+/// in `ide_app/editor/complete.rs`, which is exactly the five-line excess the
+/// gate reported on main afterwards. Nothing grew that was not already
+/// reviewed; the count simply described an older main.
+/// The lesson is in the ORDER, not in the number: when several branches are
+/// merged in sequence, each one's ratchet must be measured against the main it
+/// will actually land on, re-measured after every merge that precedes it.
+/// Measured by the gate itself on main at 27d8668: it refused 33_720 and
+/// printed 33_725.
 /// Raised to 33_737 on 30/11/2026 by routing a failed Run's errors to the panel
 /// built for them. The Problems panel, its `Errors`/`Warnings`/`Full output`
 /// tabs and its `Filter::Output` all already existed, and sat empty saying "No
@@ -197,7 +209,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// reach: cargo's own plain `error:` lines, carrying no file and no line, now
 /// become diagnostics with their `Caused by:` continuation attached, and that is
 /// tested without a window.
-/// Measured by the gate itself on this branch, rebuilt on top of the merged
+/// Re-measured on 30/11/2026 after main reached 1d4cb50 (33_725): this branch
+/// adds twelve lines to it, so the figure stands at 33_737 for a second,
+/// independent reason. Measured by the gate itself on this branch, on top of
 /// main: it refused 33_720 and printed 33_737.
 pub const MAX_SHELL_SOURCE_LINES: usize = 33_737;
 
