@@ -177,7 +177,16 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// not reach.
 /// Measured by the gate itself, never counted by hand -- hand counts were wrong
 /// twice. The gate prints the true figure when it refuses the old one.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33718;
+/// Raised to 33_720 on 30/11/2026 by moving the centred Run dialog inside the
+/// window's own ground and silencing the corner card while a Run is in flight.
+/// Two lines: the dialog was mounted as a SIBLING of `body` and so never drew,
+/// and `bombear` now refreshes it once per pump, before its early return, which
+/// is what animates the bar -- the four existing call sites are event-driven and
+/// cannot do that. The decision of WHAT the dialog says stays in
+/// `crawrad-project`, untouched by this branch.
+/// Measured by the gate itself on the merged tree: it refused 33_718 and printed
+/// 33_720.
+pub const MAX_SHELL_SOURCE_LINES: usize = 33_720;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
