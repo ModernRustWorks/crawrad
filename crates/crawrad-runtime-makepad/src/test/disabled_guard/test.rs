@@ -46,6 +46,28 @@ fn widget_impl_block(stripped: &str, widget_name: &str) -> Option<String> {
     None
 }
 
+/// True when `fn handle_event(..) { }` has nothing in it -- the widget listens
+/// to no event, so there is nothing to refuse.
+fn handler_body_is_empty(handler: &str) -> bool {
+    let Some(open) = handler.find('{') else {
+        return false;
+    };
+    let mut depth = 0usize;
+    for (i, c) in handler[open..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return handler[open + 1..open + i].trim().is_empty();
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 #[test]
 fn every_widget_plugs_in_the_disabled_pair() {
     let mut missing = Vec::new();
@@ -97,6 +119,13 @@ fn every_widget_refuses_input_while_disabled() {
                 continue;
             };
             let handler = &block[handler_at..];
+            // A widget whose handler is empty takes no input at all, so it
+            // already refuses everything; asking it for a guard would add a
+            // `return` as the only statement, which clippy rejects outright.
+            // `paint` and `scheme_preview` are display surfaces of that kind.
+            if handler_body_is_empty(handler) {
+                continue;
+            }
             // The guard must come early: a disabled control that still routes
             // the event to its children is not disabled, it is only dimmed.
             let guard_at = handler

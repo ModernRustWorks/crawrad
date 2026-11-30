@@ -98,11 +98,7 @@ const GUTTER_GAP: f64 = 8.0;
 impl Widget for CrawradSchemePreview {
     crate::crawrad_disabled!();
 
-    fn handle_event(&mut self, _cx: &mut Cx, _event: &Event, _scope: &mut Scope) {
-        if self.disabled {
-            // Disabled, refuse input.
-            return;
-        }}
+    fn handle_event(&mut self, _cx: &mut Cx, _event: &Event, _scope: &mut Scope) {}
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
         if !self.visible {
