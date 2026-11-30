@@ -105,10 +105,22 @@ fn every_tool_name_mentioned_in_descriptions_exists() {
             );
         }
     }
+
+    let init = crate::protocol::initialize_result();
+    let instructions = init["instructions"]
+        .as_str()
+        .expect("instructions field is string");
+    for candidate in extract_tool_candidates(instructions) {
+        assert!(
+            known_tools.contains(candidate.as_str()),
+            "Instructions mention '{}', which is not an existing MCP tool",
+            candidate
+        );
+    }
 }
 
 #[test]
-fn initialize_instructions_are_non_empty_and_mention_only_existing_tools() {
+fn briefing_is_generated_and_covers_every_catalogue_tool() {
     let init = crate::protocol::initialize_result();
     let instructions = init["instructions"]
         .as_str()
@@ -130,11 +142,18 @@ fn initialize_instructions_are_non_empty_and_mention_only_existing_tools() {
         instructions
     );
 
+    // Every tool in build_tools_list() must appear in the briefing
+    for tool in &tools {
+        assert!(
+            instructions.contains(&tool.name),
+            "Briefing in instructions must contain tool '{}', but it is missing from instructions:\n{}",
+            tool.name,
+            instructions
+        );
+    }
+
     let candidates = extract_tool_candidates(instructions);
-    assert!(
-        !candidates.is_empty(),
-        "instructions should mention key tools like code.read and ide.run_action"
-    );
+    assert!(!candidates.is_empty(), "instructions should mention tools");
 
     for candidate in candidates {
         assert!(
@@ -143,4 +162,16 @@ fn initialize_instructions_are_non_empty_and_mention_only_existing_tools() {
             candidate
         );
     }
+}
+
+#[test]
+fn measure_rendered_briefing_size() {
+    let init = crate::protocol::initialize_result();
+    let instructions = init["instructions"]
+        .as_str()
+        .expect("instructions field is string");
+    let char_count = instructions.chars().count();
+    let byte_count = instructions.len();
+    println!("RENDERED_BRIEFING_CHAR_COUNT: {char_count}");
+    println!("RENDERED_BRIEFING_BYTE_COUNT: {byte_count}");
 }
