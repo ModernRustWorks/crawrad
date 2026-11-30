@@ -98,3 +98,20 @@ fn problems_panel_birth_height_is_200() {
         "the birth height of the bottom panel must be 200.0"
     );
 }
+
+#[test]
+fn dock_layout_file_path_respects_thread_override() {
+    let custom = std::env::temp_dir().join("crawrad_custom_test_config");
+    set_config_folder_override(Some(custom.clone()));
+    assert_eq!(dock_layout_file_path(), Some(custom.join(DOCK_LAYOUT_FILE)));
+
+    set_config_folder_override(None);
+    assert_eq!(
+        dock_layout_file_path(),
+        Some(
+            crate::workspace::config_folder()
+                .unwrap()
+                .join(DOCK_LAYOUT_FILE)
+        )
+    );
+}
