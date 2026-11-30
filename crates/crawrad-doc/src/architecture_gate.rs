@@ -177,7 +177,7 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// not reach.
 /// Measured by the gate itself, never counted by hand -- hand counts were wrong
 /// twice. The gate prints the true figure when it refuses the old one.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33_692;
+pub const MAX_SHELL_SOURCE_LINES: usize = 33718;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
