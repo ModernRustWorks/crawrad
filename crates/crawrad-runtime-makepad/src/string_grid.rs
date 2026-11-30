@@ -50,6 +50,10 @@ pub enum CrawradStringGridAction {
 #[crawrad_note::note("string-grid-crawradstringgrid")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradStringGrid {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[walk]
     walk: Walk,
     #[redraw]
@@ -92,6 +96,10 @@ impl CrawradStringGrid {
 
 impl Widget for CrawradStringGrid {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         if let Some((col, row)) = self.edited {
             let actions = cx.capture_actions(|cx| self.editor.handle_event(cx, event, scope));
             for action in
@@ -175,6 +183,10 @@ impl Widget for CrawradStringGrid {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         if rect.size.x <= 0.0 || rect.size.y <= 0.0 {
             return DrawStep::done();
@@ -268,6 +280,17 @@ impl Widget for CrawradStringGrid {
 }
 
 impl CrawradStringGridRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("string-grid-crawradstringgridref-set-grid")]
     pub fn set_grid(
         &self,

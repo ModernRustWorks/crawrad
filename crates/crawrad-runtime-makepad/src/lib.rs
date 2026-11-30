@@ -747,3 +747,7 @@ mod data_grid_test;
 #[cfg(test)]
 #[path = "test/font/test.rs"]
 mod font_test;
+
+#[cfg(test)]
+#[path = "test/visibility_guard/test.rs"]
+mod visibility_guard_test;

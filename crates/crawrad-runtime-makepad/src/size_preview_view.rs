@@ -586,6 +586,10 @@ pub struct SizeFrame<'a> {
 
 #[derive(Live, LiveHook, Widget)]
 pub struct SizePreviewView {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[deref]
     pub view: View,
     /// The strip height the frames were last scaled to.
@@ -598,6 +602,10 @@ pub struct SizePreviewView {
 
 impl Widget for SizePreviewView {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         if let Event::NextFrame(_) = event
             && std::mem::take(&mut self.refit)
         {
@@ -607,6 +615,10 @@ impl Widget for SizePreviewView {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let step = self.view.draw_walk(cx, scope, walk);
         // The frames are scaled to the strip's height, known only once it is drawn.
         let h = Self::frame_height(self.view.view(id!(strip_scroll)).area().rect(cx).size.y);
@@ -951,6 +963,17 @@ impl SizePreviewView {
 }
 
 impl SizePreviewViewRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     pub fn action(&self, cx: &mut Cx, actions: &Actions) -> Option<SizePreviewAction> {
         self.borrow_mut()
             .and_then(|mut inner| inner.action(cx, actions))

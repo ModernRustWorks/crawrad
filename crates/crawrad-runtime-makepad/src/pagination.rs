@@ -458,6 +458,10 @@ impl crate::palette::TakesLook for CrawradPagination {
 }
 
 impl CrawradPaginationRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
     pub fn set_page_count(&self, cx: &mut Cx, count: i64) {
         if let Some(mut inner) = self.borrow_mut() {
             let count = (count.max(1)) as usize;

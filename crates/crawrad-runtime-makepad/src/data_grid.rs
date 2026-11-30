@@ -1334,6 +1334,10 @@ pub enum CrawradDataGridAction {
 #[note("data-grid-crawraddatagrid")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradDataGrid {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[deref]
     pub view: View,
     #[live]
@@ -1515,6 +1519,10 @@ impl CrawradDataGrid {
 
 impl Widget for CrawradDataGrid {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         // The wheel over an open lookup list scrolls the list, not the grid under it.
         if let Event::Scroll(e) = event {
             let list = self.view.view(id!(lookup_box));
@@ -2250,6 +2258,10 @@ impl Widget for CrawradDataGrid {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         self.hint_cells.clear();
         self.link_cells.clear();
         let (Some(state), Some(live)) = (&mut self.state, &mut self.live) else {
@@ -3492,6 +3504,17 @@ impl Widget for CrawradDataGrid {
 }
 
 impl CrawradDataGridRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[note("data-grid-crawraddatagridref-set-source")]
     pub fn set_source(
         &self,

@@ -78,6 +78,10 @@ pub enum CrawradListBoxAction {
 #[crawrad_note::note("list-crawradlistbox")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradListBox {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[deref]
     view: View,
     /// The text at the right end of a row — a count, a shortcut.
@@ -139,6 +143,10 @@ pub struct ListLook {
 
 impl Widget for CrawradListBox {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         if self.second_frame.is_event(event).is_some() {
             self.view.redraw(cx);
         }
@@ -176,6 +184,10 @@ impl Widget for CrawradListBox {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         // Makepad's PortalList draws its scroll bar even when every row fits
         // (its `view_window` is the visible rows minus 3), over the rows'
         // right end; it shows only when the rows overflow.
@@ -384,6 +396,18 @@ impl crate::palette::TakesLook for CrawradListBox {
 }
 
 impl CrawradListBoxRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.view.set_visible(cx, visible);
+            inner.view.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("list-crawradlistboxref-set-items")]
     pub fn set_items(&self, cx: &mut Cx, items: &[String]) {
         if let Some(mut inner) = self.borrow_mut()

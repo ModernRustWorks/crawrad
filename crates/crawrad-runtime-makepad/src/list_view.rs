@@ -184,6 +184,10 @@ pub enum CrawradListViewAction {
 #[note("list-view-crawradlistview")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradListView {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[deref]
     view: View,
     #[rust]
@@ -214,6 +218,10 @@ pub struct CrawradListView {
 
 impl Widget for CrawradListView {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
         if self.show_column_headers {
             let header = self.view.view(id!(header));
@@ -258,6 +266,10 @@ impl Widget for CrawradListView {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         self.sync_header(cx);
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = step.as_portal_list().borrow_mut() {
@@ -461,6 +473,17 @@ impl crate::palette::TakesLook for CrawradListView {
 }
 
 impl CrawradListViewRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     pub fn set_columns(&self, cx: &mut Cx, columns: &[(String, f32, String)]) {
         if let Some(mut inner) = self.borrow_mut()
             && inner.columns.as_slice() != columns

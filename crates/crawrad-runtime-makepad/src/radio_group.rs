@@ -175,6 +175,10 @@ pub fn commands(state: &GroupState, w: f32, h: f32, caption_w: f32) -> Vec<Comma
 #[crawrad_note::note("radio-group-crawradradiogroup")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradRadioGroup {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[walk]
     walk: Walk,
     #[redraw]
@@ -190,6 +194,10 @@ pub struct CrawradRadioGroup {
 
 impl Widget for CrawradRadioGroup {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         if !self.state.enabled {
             return;
         }
@@ -220,6 +228,10 @@ impl Widget for CrawradRadioGroup {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         // the caption's width, measured, for the gap in the frame
         let size = if self.state.font_size > 0.0 {
@@ -259,6 +271,17 @@ impl Widget for CrawradRadioGroup {
 }
 
 impl CrawradRadioGroupRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("radio-group-crawradradiogroupref-set-state")]
     pub fn set_state(&self, cx: &mut Cx, state: GroupState) {
         if let Some(mut inner) = self.borrow_mut()

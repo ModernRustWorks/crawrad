@@ -105,10 +105,18 @@ pub enum CrawradFormCardAction {
 pub struct CrawradFormCard {
     #[deref]
     view: View,
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
 }
 
 impl Widget for CrawradFormCard {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         // The children answer first (a button inside the card still works);
         // a tap on the card's own surface is the card's click.
         self.view.handle_event(cx, event, scope);
@@ -124,6 +132,10 @@ impl Widget for CrawradFormCard {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         self.view.draw_walk(cx, scope, walk)
     }
 }
@@ -143,6 +155,18 @@ pub fn shadow(elevation: i64) -> (f32, f64) {
 }
 
 impl CrawradFormCardRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.view.set_visible(cx, visible);
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("card-crawformcardref-set-look")]
     pub fn set_look(&self, cx: &mut Cx, corner_radius: i64, elevation: i64) {
         let Some(mut inner) = self.borrow_mut() else {
