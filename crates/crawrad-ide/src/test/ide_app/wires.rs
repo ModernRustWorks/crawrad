@@ -1657,3 +1657,19 @@ fn chat_status_label_is_not_hardcoded() {
         "refresh code must set the hero labels from hero_labels (real agent state)"
     );
 }
+
+#[test]
+fn completion_ask_path_arms_wake_up_timer() {
+    let complete_source = include_str!("../../ide_app/editor/complete.rs");
+    let complete_compact: String = complete_source
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+
+    assert!(
+        complete_compact.contains(
+            "cx.start_timeout(crawrad_insight::list::LSP_COMPLETION_DEADLINE.as_secs_f64())"
+        ),
+        "ask_completion must arm a wake-up timer via cx.start_timeout when completion is dispatched"
+    );
+}

@@ -10,10 +10,8 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
-use crate::ide_app::IdeApp;
 use crate::ide_app::dialogs::new_project::create_project_template;
 use crate::ide_app::mcp_host::McpServer;
-use makepad_widgets::{Cx, LiveNew};
 
 fn get_shared_target_dir() -> PathBuf {
     std::env::current_dir()
@@ -227,19 +225,7 @@ fn test_e2e_gui_makepad_template_compilation() {
 
 #[test]
 fn test_e2e_mcp_project_lifecycle() {
-    let mut cx = Cx::new(Box::new(|_, _| {}));
-    IdeApp::register_main_module(&mut cx);
-    crate::ide_app::live_design(&mut cx);
-    let mut errors = Vec::new();
-    {
-        let reg = cx.live_registry.clone();
-        let mut reg = reg.borrow_mut();
-        reg.expand_all_documents(&mut errors);
-    }
-    cx.live_scan_dependencies();
-    cx.native_load_dependencies();
-
-    let mut app = IdeApp::new_main(&mut cx).expect("instantiate headless IdeApp");
+    let (mut cx, mut app) = super::tests::create_test_ide_app();
     let mut server = McpServer::new("test-mcp-lifecycle");
 
     let temp_root =

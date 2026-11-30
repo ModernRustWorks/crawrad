@@ -65,8 +65,8 @@ impl IdeApp {
         // 2. rust-analyzer answers on its own thread, in UTF-16 columns; its
         // items join this list when they arrive (`receber_completar_do_lsp`).
         self.complete.rad = rad;
-        self.complete.esperando_lsp = false;
-        let asked = self.ask_completion(linha_idx, col_idx, self.complete.trigger);
+        (self.complete.esperando_lsp, self.complete.requested_at) = (false, None);
+        let asked = self.ask_completion(cx, linha_idx, col_idx, self.complete.trigger);
         if asked && candidatos.is_empty() && !self.complete.quiet {
             candidatos.push(ItemSugestao::novo("rust-analyzer…", ItemKind::Pending));
         }
@@ -115,9 +115,7 @@ impl IdeApp {
             start += prefix.len();
             prefix.clear();
         }
-        self.complete.ticket += 1; // a late answer from the server is dropped
-        (self.complete.esperando_lsp, self.complete.incompleto) = (false, false);
-        self.complete.quiet_pending = false;
+        self.complete.cancel_lsp();
         self.complete.rad.clear();
         self.open_list(cx, all, (line, start), prefix);
     }
@@ -151,14 +149,7 @@ impl IdeApp {
             (self.complete.pos_x, self.complete.pos_y) = (a.left, a.top);
             self.complete.word_at = a.word;
         }
-        self.complete.linha_abertura = line;
-        self.complete.aberto = !items.is_empty();
-        self.complete.prefixo = typed;
-        self.complete.start_byte = start_byte;
-        (self.complete.top, self.complete.top_sel) = (0, 0);
-        self.complete.sugestoes = filtered(&items, &self.complete.prefixo);
-        self.complete.todos = items;
-        self.complete.selecionado = 0;
+        self.complete.open_for(items, line, start_byte, typed);
         self.draw_autocomplete(cx);
         self.refresh(cx);
     }
@@ -174,10 +165,23 @@ impl IdeApp {
         crawrad_insight::component_items(form, designer.as_deref(), base)
     }
 
+    /// Closes the list and redraws if the outstanding request expired its deadline.
+    ///
+    /// When rust-analyzer does not respond within the deadline, waiting is
+    /// cancelled and any list displaying only a pending placeholder is closed,
+    /// dropping late answers arriving after expiration via the ticket.
+    pub(crate) fn check_timeout(&mut self, cx: &mut Cx) {
+        if self.complete.expire_deadline(std::time::Instant::now()) {
+            self.draw_autocomplete(cx);
+            self.ui.redraw(cx);
+        }
+    }
+
     /// After every edit: the open list follows what is typed, as a modern editor's —
     /// narrowed with each key, closed when the caret leaves the name; a `.`
     /// after a name opens a new one by itself.
     pub(crate) fn completar_acompanha_digitacao(&mut self, cx: &mut Cx) {
+        self.check_timeout(cx);
         let (line, byte) = self.cursor_do_code_view(cx);
         let line_text = self.texto_na_vista.lines().nth(line).unwrap_or("");
         let before = line_text.get(..byte).unwrap_or(line_text).to_string();
@@ -201,7 +205,7 @@ impl IdeApp {
                     // LSP `isIncomplete`: asked again at the caret, ranked for
                     // what is typed now; the filtered list stays until then.
                     if self.complete.incompleto {
-                        self.ask_completion(line, byte, Trigger::Incomplete);
+                        self.ask_completion(cx, line, byte, Trigger::Incomplete);
                     }
                 }
                 _ => self.complete.aberto = false,
@@ -246,7 +250,7 @@ impl IdeApp {
     /// Asks rust-analyzer for the list at `(line, byte)` of the view's text,
     /// in the server's columns (UTF-16 by default). The ticket moves on either
     /// way, so an older answer is dropped; `false` = no server to ask.
-    fn ask_completion(&mut self, line: usize, byte: usize, why: Trigger) -> bool {
+    fn ask_completion(&mut self, cx: &mut Cx, line: usize, byte: usize, why: Trigger) -> bool {
         self.complete.ticket += 1;
         let (Some(lsp), Some(arq)) = (self.lsp.clone(), self.editavel.clone()) else {
             return false;
@@ -256,7 +260,8 @@ impl IdeApp {
             line: u32::try_from(line).unwrap_or(u32::MAX),
             character: lsp.position_encoding().column(line_text, byte),
         };
-        self.complete.esperando_lsp = true;
+        self.complete.mark_asked();
+        let _ = cx.start_timeout(crawrad_insight::list::LSP_COMPLETION_DEADLINE.as_secs_f64());
         let ticket = self.complete.ticket;
         self.lsp_hints
             .completion
@@ -271,11 +276,11 @@ impl IdeApp {
             return;
         }
         let Some(answer) = self.lsp_hints.completion.take(self.complete.ticket) else {
+            self.check_timeout(cx);
             return;
         };
         let items = answer.items;
-        self.complete.incompleto = answer.incomplete;
-        self.complete.esperando_lsp = false;
+        self.complete.received_answer(answer.incomplete);
         // A quiet trigger (`(`, `'`) opened nothing yet: it shows only now, and only with items.
         let opens = std::mem::take(&mut self.complete.quiet_pending) && !items.is_empty();
         if !self.complete.aberto && !opens {
