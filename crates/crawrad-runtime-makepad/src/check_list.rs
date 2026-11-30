@@ -89,19 +89,12 @@ pub struct CrawradCheckListBox {
     pub visible: bool,
     #[rust]
     drawn: Vec<(String, Rect)>,
-    #[live(false)]
-    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
-    pub disabled: bool,
 }
 
 impl Widget for CrawradCheckListBox {
-    crate::crawrad_disabled!();
+    crate::crawrad_disabled!(enabled);
 
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
-        if self.disabled {
-            // Disabled, refuse input.
-            return;
-        }
         if !self.visible {
             // Invisible, skip event.
             return;

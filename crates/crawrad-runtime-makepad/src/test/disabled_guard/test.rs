@@ -59,8 +59,16 @@ fn every_widget_plugs_in_the_disabled_pair() {
             };
             // Either the shared macro, or a hand-written pair that stores the
             // state. A bare `fn disabled` returning a literal does not count.
-            let plugged = block.contains("crawrad_disabled!()")
-                || (block.contains("fn set_disabled") && block.contains("self.disabled"));
+            // Two shapes are correct. Most widgets store a `disabled` field;
+            // the palette widgets (`chips`, `breadcrumb`, `multi_select`,
+            // `pagination`, `check_list`) already carry their own `enabled`
+            // and plug the pair in over it, inverted. A second field there
+            // would be two truths about one state. A hand-written pair is
+            // accepted too, as long as it reads a field: a bare `fn disabled`
+            // returning a literal is what the Makepad default already does.
+            let plugged = block.contains("crawrad_disabled!(")
+                || (block.contains("fn set_disabled")
+                    && (block.contains("self.disabled") || block.contains("self.enabled")));
             if !plugged {
                 missing.push(format!("{} ({})", name, file.display()));
             }
@@ -91,7 +99,9 @@ fn every_widget_refuses_input_while_disabled() {
             let handler = &block[handler_at..];
             // The guard must come early: a disabled control that still routes
             // the event to its children is not disabled, it is only dimmed.
-            let guard_at = handler.find("if self.disabled");
+            let guard_at = handler
+                .find("if self.disabled")
+                .or_else(|| handler.find("!self.enabled"));
             let refuses = guard_at.is_some_and(|at| at < 400);
             if !refuses {
                 missing.push(format!("{} ({})", name, file.display()));

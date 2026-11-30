@@ -46,15 +46,35 @@ use crate::combo_box::CrawradComboBoxWidgetRefExt;
 #[macro_export]
 macro_rules! crawrad_disabled {
     () => {
+        $crate::crawrad_disabled!(@over disabled, |v: bool| v);
+    };
+    // Over a widget's own `enabled` field, inverted. The palette widgets
+    // (`chips`, `breadcrumb`, `multi_select`, `pagination`, `check_list`)
+    // already carry one and already refuse input and dim over it; giving them
+    // a second `disabled` field would mean two truths about one state, and
+    // the pair below would answer from the wrong one.
+    (enabled) => {
         fn set_disabled(&mut self, cx: &mut Cx, disabled: bool) {
-            if self.disabled != disabled {
-                self.disabled = disabled;
+            if self.enabled == disabled {
+                self.enabled = !disabled;
                 self.redraw(cx);
             }
         }
 
         fn disabled(&self, _cx: &Cx) -> bool {
-            self.disabled
+            !self.enabled
+        }
+    };
+    (@over $field:ident, $_f:expr) => {
+        fn set_disabled(&mut self, cx: &mut Cx, disabled: bool) {
+            if self.$field != disabled {
+                self.$field = disabled;
+                self.redraw(cx);
+            }
+        }
+
+        fn disabled(&self, _cx: &Cx) -> bool {
+            self.$field
         }
     };
 }

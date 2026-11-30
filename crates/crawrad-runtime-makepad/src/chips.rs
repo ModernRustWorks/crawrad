@@ -162,19 +162,12 @@ pub struct CrawradChips {
     /// zero values keep the theme's.
     #[rust]
     look: ListLook,
-    #[live(false)]
-    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
-    pub disabled: bool,
 }
 
 impl Widget for CrawradChips {
-    crate::crawrad_disabled!();
+    crate::crawrad_disabled!(enabled);
 
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
-        if self.disabled {
-            // Disabled, refuse input.
-            return;
-        }
         if !self.visible || !self.enabled {
             return;
         }

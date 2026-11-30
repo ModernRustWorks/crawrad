@@ -194,19 +194,12 @@ pub struct CrawradMultiSelect {
     /// Font size, text colour and background colour from the Inspector.
     #[rust]
     look: ListLook,
-    #[live(false)]
-    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
-    pub disabled: bool,
 }
 
 impl Widget for CrawradMultiSelect {
-    crate::crawrad_disabled!();
+    crate::crawrad_disabled!(enabled);
 
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
-        if self.disabled {
-            // Disabled, refuse input.
-            return;
-        }
         if !self.enabled || (self.visible_set && !self.visible) {
             return;
         }
