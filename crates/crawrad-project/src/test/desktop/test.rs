@@ -91,6 +91,15 @@ fn desktop_read_drops_gone_files() {
 }
 
 #[test]
+fn problems_panel_birth_height_is_200() {
+    assert_eq!(
+        super::PROBLEMS_HEIGHT,
+        200.0,
+        "the birth height of the bottom panel must be 200.0"
+    );
+}
+
+#[test]
 fn dock_layout_file_path_respects_thread_override() {
     let custom = std::env::temp_dir().join("crawrad_custom_test_config");
     set_config_folder_override(Some(custom.clone()));

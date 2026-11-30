@@ -142,6 +142,10 @@ impl IdeApp {
                     .area()
                     .rect(cx);
                 self.dock_at_edge(cx, p, editor, crawrad_actions::DockSide::Bottom);
+                let mut arrangement = self.arranjo();
+                if Self::set_bottom_panel_birth_height(&mut arrangement, p) {
+                    self.load_state(cx, arrangement);
+                }
             }
             self.paint_notes(cx);
         }
@@ -250,6 +254,28 @@ impl IdeApp {
         self.show_panel(cx, p);
         self.dock().drop_move(cx, target, layout::tab_of(p));
         self.ui.redraw(cx);
+    }
+
+    pub(super) fn set_bottom_panel_birth_height(
+        arrangement: &mut std::collections::HashMap<LiveId, DockItem>,
+        p: Panel,
+    ) -> bool {
+        let tab = layout::tab_of(p);
+        let Some(group) = arrangement.iter().find_map(|(id, item)| match item {
+            DockItem::Tabs { tabs, .. } if tabs.contains(&tab) => Some(*id),
+            _ => None,
+        }) else {
+            return false;
+        };
+        for item in arrangement.values_mut() {
+            if let DockItem::Splitter { b, align, .. } = item
+                && *b == group
+            {
+                *align = SplitterAlign::FromB(crawrad_project::desktop::PROBLEMS_HEIGHT);
+                return true;
+            }
+        }
+        false
     }
 
     #[note("ide-app-arrangement-ideapp-empilhar-painel")]
