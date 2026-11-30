@@ -155,10 +155,19 @@ pub struct CrawradColorSquare {
     v: f32,
     #[rust]
     dragging: bool,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 impl Widget for CrawradColorSquare {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }
         if !self.visible {
             // Invisible, skip event.
             return;
@@ -296,10 +305,19 @@ pub struct CrawradHueStrip {
     fraction: f32,
     #[rust]
     dragging: bool,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 impl Widget for CrawradHueStrip {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }
         if !self.visible {
             // Invisible, skip event.
             return;

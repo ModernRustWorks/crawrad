@@ -193,10 +193,19 @@ pub struct CrawradPagination {
     /// zero values keep the theme's.
     #[rust]
     look: ListLook,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 impl Widget for CrawradPagination {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }
         if !self.enabled || (self.visible_set && !self.visible) {
             return;
         }

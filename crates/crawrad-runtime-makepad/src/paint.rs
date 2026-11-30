@@ -128,6 +128,9 @@ pub struct CrawradPaintBox {
     draw_text: DrawText,
     #[rust]
     commands: Vec<Command>,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 fn color(c: [u8; 4]) -> Vec4 {
@@ -147,7 +150,13 @@ const NONE: Vec4 = Vec4 {
 };
 
 impl Widget for CrawradPaintBox {
-    fn handle_event(&mut self, _cx: &mut Cx, _event: &Event, _scope: &mut Scope) {}
+    crate::crawrad_disabled!();
+
+    fn handle_event(&mut self, _cx: &mut Cx, _event: &Event, _scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }}
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
         if !self.visible {

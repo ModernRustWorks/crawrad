@@ -24,7 +24,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn collect_source_files(dir: &Path, out: &mut Vec<PathBuf>) {
+pub(crate) fn collect_source_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -46,7 +46,7 @@ fn collect_source_files(dir: &Path, out: &mut Vec<PathBuf>) {
 
 /// Strips comments (`//...` and `/*...*/`) and string/char literals from Rust source.
 /// Preserves whitespace and newlines so line structures and token separations remain intact.
-fn strip_comments_and_strings(src: &str) -> String {
+pub(crate) fn strip_comments_and_strings(src: &str) -> String {
     let mut out = String::with_capacity(src.len());
     let chars: Vec<char> = src.chars().collect();
     let len = chars.len();
@@ -150,7 +150,7 @@ fn strip_comments_and_strings(src: &str) -> String {
     out
 }
 
-fn find_widget_names(stripped_content: &str) -> Vec<String> {
+pub(crate) fn find_widget_names(stripped_content: &str) -> Vec<String> {
     let mut widgets = Vec::new();
     for line in stripped_content.lines() {
         let trimmed = line.trim();

@@ -52,10 +52,19 @@ pub struct CrawradColumnSplitter {
     /// The finger's x and the width shown when it went down, while it lasts.
     #[rust]
     drag_from: Option<(f64, f64)>,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 impl Widget for CrawradColumnSplitter {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }
         if !self.visible {
             // Invisible, skip event.
             return;
