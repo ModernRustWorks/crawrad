@@ -213,3 +213,83 @@ fn struct_fields_reads_crlf_docs_and_stops_at_the_end() {
     );
     assert!(struct_fields(source, "C").is_none());
 }
+
+/// **After `self.`, the form's own components come out first and are all present.**
+///
+/// When the form contains components (e.g. `grid1`, `btn_ok`, `edt_name`),
+/// typing `self.` must offer every component of the form, ranked ahead of
+/// any server completion items, without losing the server's items.
+#[test]
+fn after_self_the_forms_own_components_come_out_first_and_are_all_present() {
+    let mut d = form();
+    let mut grid = Node::new("grid1_id", "Grid");
+    grid.set_name("grid1");
+    grid.set_rect(Rect::new(24.0, 140.0, 300.0, 160.0));
+    d.add_child("form_main", grid).unwrap();
+
+    let reg = Registry::builtin();
+    let source = GeradorMakepad
+        .gerar(&d, "probe", &reg)
+        .unwrap()
+        .into_iter()
+        .find(|f| f.caminho.to_string_lossy().ends_with(SUFIXO_GERADO))
+        .expect("a .designer.rs")
+        .conteudo;
+
+    let rad = component_items(Some(&d), Some(&source), "self");
+
+    // Ordinary Rust variable: component_items must return empty, preserving the server path.
+    let ordinary = component_items(Some(&d), Some(&source), "x");
+    assert!(
+        ordinary.is_empty(),
+        "ordinary variable 'x.' must not return form components"
+    );
+
+    let lsp_items = vec![
+        crawrad_lsp::CompletionItem {
+            label: "dbgr".into(),
+            kind: Some(crawrad_lsp::CompletionItemKind::Snippet),
+            ..Default::default()
+        },
+        crawrad_lsp::CompletionItem {
+            label: "clone".into(),
+            kind: Some(crawrad_lsp::CompletionItemKind::Method),
+            ..Default::default()
+        },
+    ];
+
+    let mut complete = list::EditorComplete {
+        rad,
+        ..Default::default()
+    };
+    let merged = complete.merge_lsp_items(lsp_items);
+
+    // 1. All component names must be present in the completion list.
+    for expected in ["grid1", "btn_ok", "edt_name"] {
+        assert!(
+            merged.iter().any(|i| i.rotulo == expected),
+            "component '{expected}' must reach the completion list after 'self.'"
+        );
+    }
+
+    // 2. Component items must come first, before the server items.
+    let component_labels: Vec<&str> = merged.iter().take(3).map(|i| i.rotulo.as_str()).collect();
+    assert!(
+        component_labels.contains(&"grid1")
+            && component_labels.contains(&"btn_ok")
+            && component_labels.contains(&"edt_name"),
+        "the form's own components must come out first, got: {component_labels:?}"
+    );
+
+    // 3. For prefix 'gr', 'grid1' is ranked first above the server's 'dbgr'.
+    let filtered_items = item::filtered(&merged, "gr");
+    assert!(
+        !filtered_items.is_empty(),
+        "completion for prefix 'gr' must not be empty"
+    );
+    assert_eq!(
+        filtered_items[0].rotulo, "grid1",
+        "for prefix 'gr', 'grid1' must rank first above server items, got: {}",
+        filtered_items[0].rotulo
+    );
+}

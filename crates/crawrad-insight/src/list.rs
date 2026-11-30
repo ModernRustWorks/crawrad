@@ -88,4 +88,18 @@ impl EditorComplete {
             .map(|it| it.rotulo)
             .collect()
     }
+
+    /// Combines the kept RAD items with incoming LSP items, preserving order and avoiding duplicates.
+    pub fn merge_lsp_items(
+        &mut self,
+        items: Vec<crawrad_lsp::CompletionItem>,
+    ) -> Vec<ItemSugestao> {
+        let mut list = std::mem::take(&mut self.rad);
+        for it in crate::item::from_lsp(items) {
+            if !list.iter().any(|i| i.rotulo == it.rotulo) {
+                list.push(it);
+            }
+        }
+        list
+    }
 }

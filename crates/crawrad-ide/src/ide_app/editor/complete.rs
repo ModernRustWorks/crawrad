@@ -49,9 +49,9 @@ impl IdeApp {
 
         // 1. What the IDE already knows, at once (ADR 0050): the component's
         // fields as the generator emitted them — never a guess from the name.
+        // After `self.`, the form's own components reach the list ranked first.
         let rad = contexto
             .as_deref()
-            .filter(|base| *base != "self")
             .map(|base| self.membros_do_componente(base))
             .unwrap_or_default();
         let mut candidatos = rad.clone();
@@ -282,12 +282,12 @@ impl IdeApp {
             return;
         }
         self.complete.aberto = true;
-        let mut list = std::mem::take(&mut self.complete.rad);
-        for it in crawrad_insight::item::from_lsp(items) {
-            if !list.iter().any(|i| i.rotulo == it.rotulo) {
-                list.push(it);
-            }
-        }
+        // Merge the kept RAD items with incoming LSP items, preserving order
+        // and avoiding duplicates so the form's own components stay first.
+        // rust-analyzer answers on its own thread; its items join behind the
+        // form's components without replacing them.
+        // Both sets of completion items are presented seamlessly to the user.
+        let list = self.complete.merge_lsp_items(items);
         let shown = filtered(&list, &self.complete.prefixo);
         if !shown.is_empty() {
             self.complete.sugestoes = shown;
