@@ -2,7 +2,7 @@
 //! across the full circuit: manifest loading, UI menu injection, command execution,
 //! automatic MCP tool exposure and invocation, and project template gallery contribution.
 
-use makepad_widgets::{Cx, LiveNew};
+use makepad_widgets::Cx;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -20,27 +20,7 @@ use crate::ide_app::menu::Menu;
 use crate::ide_app::source::Center;
 
 fn create_test_ide_app() -> (Cx, IdeApp) {
-    let test_dir = std::env::temp_dir().join(format!(
-        "crawrad_test_config_{}_{:?}",
-        std::process::id(),
-        std::thread::current().id()
-    ));
-    let _ = std::fs::create_dir_all(&test_dir);
-    crawrad_project::desktop::set_config_folder_override(Some(test_dir));
-
-    let mut cx = Cx::new(Box::new(|_, _| {}));
-    IdeApp::register_main_module(&mut cx);
-    crate::ide_app::live_design(&mut cx);
-    let mut errors = Vec::new();
-    {
-        let reg = cx.live_registry.clone();
-        let mut reg = reg.borrow_mut();
-        reg.expand_all_documents(&mut errors);
-    }
-    cx.live_scan_dependencies();
-    cx.native_load_dependencies();
-
-    let mut app = IdeApp::new_main(&mut cx).expect("instantiate headless IdeApp");
+    let (cx, mut app) = super::tests::create_test_ide_app();
 
     let registry = Registry::builtin();
     let mut d = Document::new("form_main", "Form");
