@@ -226,7 +226,9 @@ fn test_build_state_new_decision_methods() {
     let run_opens = state.after_finish(super::BuildMode::Run, Instant::now());
     assert!(!run_opens);
 
-    // 7. card_now (lingering after finish)
+    // 7. card_now (a failed Run never shows a corner card, but Build lingers)
+    assert!(state.card_now().is_none());
+    state.record_finish(super::BuildMode::Build, Instant::now());
     let card = state.card_now();
     assert!(card.is_some());
     let c = card.unwrap();

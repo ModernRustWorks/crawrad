@@ -458,8 +458,12 @@ impl IdeApp {
                 }
                 crawrad_os::tasks::TaskEvent::Done(outcome) => {
                     let (mode, elapsed) = self.build.take_running();
-                    let diags =
+                    let mut diags =
                         crawrad_project::diagnostics_model::parse_diagnostics(&outcome.stdout);
+                    crawrad_project::diagnostics_model::append_diagnostics(
+                        &mut diags,
+                        &outcome.stderr,
+                    );
                     self.build.update_diagnostics(&diags);
                     self.diagnosticos = Some(diags.clone());
 
@@ -542,6 +546,7 @@ impl IdeApp {
                                 self.status = Some(frase);
                                 if mode == BuildMode::Run {
                                     self.show_panel(cx, Panel::Problems);
+                                    self.write_problems(cx);
                                 }
                             }
                         }

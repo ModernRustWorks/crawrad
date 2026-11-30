@@ -240,3 +240,17 @@ fn a_panic_marks_its_own_file_only() {
     );
     assert!(p.panic_marks(Path::new("src/other.rs")).is_empty());
 }
+
+#[test]
+fn plain_cargo_error_with_caused_by_populates_problems_and_updates_summary() {
+    let raw = "error: failed to remove file `E:\\prova-grid1c\\pg2\\target\\debug\\pg2.exe`\nCaused by:\n  Access is denied. (os error 5)\n";
+    let diags = crawrad_project::diagnostics_model::parse_diagnostics(raw);
+    assert_eq!(diags.len(), 1);
+    assert!(diags[0].message.contains("failed to remove file"));
+    assert!(diags[0].message.contains("Access is denied. (os error 5)"));
+
+    let mut problems = Problems::default();
+    problems.populate(&diags, None);
+    assert_eq!(problems.error_count(), 1);
+    assert_ne!(problems.summary(), "No problems");
+}

@@ -263,9 +263,16 @@ impl IdeApp {
             }
         } else {
             if card.show_clicked(actions) {
-                self.build
-                    .switch_page(BuildPage::Command(self.build.active_or_last_mode()));
-                self.open_build(cx);
+                if self.build.is_failed_run() {
+                    self.problems.filter = crawrad_host::problems::Filter::Output;
+                    self.show_panel(cx, Panel::Problems);
+                    self.write_problems(cx);
+                } else {
+                    self.build
+                        .switch_page(BuildPage::Command(self.build.active_or_last_mode()));
+                    self.open_build(cx);
+                }
+                self.refresh(cx);
                 return;
             }
             if card.cancel_clicked(actions) {

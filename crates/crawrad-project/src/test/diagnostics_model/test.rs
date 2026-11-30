@@ -378,3 +378,15 @@ fn note_marker_warnings_read_plainly() {
         ]
     );
 }
+
+#[test]
+fn plain_cargo_error_with_caused_by_yields_error_diagnostic() {
+    let raw = "error: failed to remove file `E:\\prova-grid1c\\pg2\\target\\debug\\pg2.exe`\nCaused by:\n  Access is denied. (os error 5)\n";
+    let diags = parse_diagnostics(raw);
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].severity, Severity::Error);
+    assert!(diags[0].message.contains("failed to remove file"));
+    assert!(diags[0].message.contains("Access is denied. (os error 5)"));
+    assert_eq!(diags[0].location, None);
+    assert!(diags[0].rendered.contains("Access is denied. (os error 5)"));
+}

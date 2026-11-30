@@ -57,6 +57,9 @@ pub fn card(
     if since_end.is_none() && progress.verb() == "Running" {
         return None;
     }
+    if progress.verb() == "Running" && progress.state() == ProgressState::Failed {
+        return None;
+    }
     if let Some(end) = since_end {
         if end >= CARD_LINGER {
             return None;

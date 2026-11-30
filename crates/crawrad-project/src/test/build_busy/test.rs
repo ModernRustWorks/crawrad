@@ -176,6 +176,24 @@ fn card_cancelled_and_failed_show_x() {
     .expect("lingering failed card should be Some");
     assert_eq!(card_f.icon, "✕");
     assert_eq!(card_f.headline, "Building my_pkg failed");
+
+    let mut p_run_failed = BuildProgress::new("Running", "my_pkg", "cargo build");
+    p_run_failed.finish(Finish {
+        success: false,
+        cancelled: false,
+        errors: 1,
+        warnings: 0,
+        elapsed: Duration::from_secs(2),
+    });
+    assert!(
+        card(
+            &p_run_failed,
+            Duration::from_secs(2),
+            Some(Duration::from_millis(100))
+        )
+        .is_none(),
+        "a failed Run never shows a corner card"
+    );
 }
 
 #[test]
