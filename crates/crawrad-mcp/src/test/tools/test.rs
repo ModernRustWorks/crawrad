@@ -120,58 +120,96 @@ fn every_tool_name_mentioned_in_descriptions_exists() {
 }
 
 #[test]
-fn briefing_is_generated_and_covers_every_catalogue_tool() {
-    let init = crate::protocol::initialize_result();
-    let instructions = init["instructions"]
-        .as_str()
-        .expect("instructions field is string");
-
-    assert!(
-        !instructions.trim().is_empty(),
-        "initialize instructions must not be empty"
-    );
-
-    let tools = crate::tools::build_tools_list();
-    let known_tools: HashSet<_> = tools.iter().map(|t| t.name.as_str()).collect();
-
-    let count_str = format!("{} tools", tools.len());
-    assert!(
-        instructions.contains(&count_str),
-        "instructions must contain dynamic tool count '{}', but got: '{}'",
-        count_str,
-        instructions
-    );
-
-    // Every tool in build_tools_list() must appear in the briefing
-    for tool in &tools {
-        assert!(
-            instructions.contains(&tool.name),
-            "Briefing in instructions must contain tool '{}', but it is missing from instructions:\n{}",
-            tool.name,
-            instructions
-        );
-    }
-
-    let candidates = extract_tool_candidates(instructions);
-    assert!(!candidates.is_empty(), "instructions should mention tools");
-
-    for candidate in candidates {
-        assert!(
-            known_tools.contains(candidate.as_str()),
-            "Instructions mention '{}', which is not an existing MCP tool",
-            candidate
-        );
-    }
-}
-
-#[test]
-fn measure_rendered_briefing_size() {
-    let init = crate::protocol::initialize_result();
-    let instructions = init["instructions"]
-        .as_str()
-        .expect("instructions field is string");
+fn briefing_size_is_locked_at_or_under_3500_characters() {
+    let instructions = crate::protocol::server_instructions();
     let char_count = instructions.chars().count();
     let byte_count = instructions.len();
     println!("RENDERED_BRIEFING_CHAR_COUNT: {char_count}");
     println!("RENDERED_BRIEFING_BYTE_COUNT: {byte_count}");
+
+    assert!(
+        instructions.len() <= 3500,
+        "Briefing length ({byte_count} bytes, {char_count} chars) exceeds the 3,500 character ceiling! \
+         MCP clients truncate instructions at ~4 KB. The full catalogue must live in the manual, \
+         not in server_instructions()."
+    );
+}
+
+#[test]
+fn briefing_carries_essential_rules_and_manual_path() {
+    let instructions = crate::protocol::server_instructions();
+
+    // 1. View rule and recovery
+    assert!(
+        instructions.contains("wrong-view-code") && instructions.contains("wrong-view-design"),
+        "Briefing must explain the view error codes `wrong-view-code` and `wrong-view-design`"
+    );
+    assert!(
+        instructions.contains("ide.run_action")
+            && instructions.contains("view.toggle_code")
+            && instructions.contains("F12"),
+        "Briefing must explain recovery via `ide.run_action` with `id: \"view.toggle_code\"` (F12)"
+    );
+
+    // 2. project.run vs run.start distinction
+    assert!(
+        instructions.contains("project.run") && instructions.contains("run.start"),
+        "Briefing must name both `project.run` and `run.start`"
+    );
+    assert!(
+        instructions.contains("generator")
+            || instructions.contains("form code")
+            || instructions.contains("form definitions"),
+        "Briefing must explain that `project.run` generates form code while `run.start` skips it"
+    );
+
+    // 3. Proposed edits and diff review
+    assert!(
+        instructions.contains("PROPOSED") && instructions.contains("review.accept"),
+        "Briefing must state that an edit is PROPOSED and needs `review.accept` to land"
+    );
+
+    // 4. Pointing at manual with absolute path
+    let manual_path = crate::manual::manual_file_path();
+    let manual_path_str = manual_path.display().to_string();
+    assert!(
+        instructions.contains(&manual_path_str),
+        "Briefing must contain the resolved absolute path of the manual ('{manual_path_str}')"
+    );
+}
+
+#[test]
+fn generated_manual_contains_every_catalogue_tool() {
+    let tools = crate::tools::build_tools_list();
+    let manual_content = crate::manual::generate_manual_markdown(&tools);
+
+    assert!(
+        !manual_content.trim().is_empty(),
+        "Generated manual markdown must not be empty"
+    );
+
+    for tool in &tools {
+        assert!(
+            manual_content.contains(&tool.name),
+            "Manual must contain tool '{}', but it is missing",
+            tool.name
+        );
+    }
+
+    // Also verify that the written file exists on disk and contains all tools
+    let path = crate::manual::ensure_manual_written();
+    assert!(
+        path.is_file(),
+        "Manual file must exist on disk at {}",
+        path.display()
+    );
+    let on_disk = std::fs::read_to_string(&path).expect("read manual file from disk");
+    for tool in &tools {
+        assert!(
+            on_disk.contains(&tool.name),
+            "On-disk manual at {} must contain tool '{}', but it is missing",
+            path.display(),
+            tool.name
+        );
+    }
 }
