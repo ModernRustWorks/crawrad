@@ -449,3 +449,54 @@ fn without_file_on_disk_view_shows_generation_skeleton() {
          stale, because nothing generates from this function"
     );
 }
+
+/// **One tab per module, not two (Condition 1, 4 & 5)**
+///
+/// Opening a module or its unit does not produce duplicate tabs.
+/// Switching between Design and Code preserves the same single active tab.
+#[test]
+fn one_tab_per_module_not_two() {
+    let tmp = std::env::temp_dir().join("crawrad_test_one_tab");
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::create_dir_all(&tmp);
+    let unit = tmp.join("form_main.rs");
+    let form = tmp.join("form_main.crawform");
+    std::fs::write(&unit, "fn main() {}\n").unwrap();
+    std::fs::write(&form, "form content\n").unwrap();
+
+    let mut host = crawrad_host::HostModel::new();
+    host.open_form(
+        crawrad_doc::Doc::new(crawrad_ir::Document::new("form_main", "Form")),
+        Some(form.clone()),
+    );
+
+    let mut abas = crawrad_host::editor_tabs::EditorTabs::default();
+    abas.open(unit.clone());
+
+    assert_eq!(
+        abas.len(),
+        0,
+        "module unit was added as a second tab in editor tabs"
+    );
+    assert_eq!(
+        abas.active_file(),
+        Some(unit.as_path()),
+        "active file must be the module unit in Code view"
+    );
+
+    let rows = host.strip(&[]);
+    assert_eq!(
+        rows.len(),
+        1,
+        "strip must have only 1 tab for the module, not two"
+    );
+    assert_eq!(rows[0].label, "\u{1FA9F} form_main");
+
+    host.set_center(crawrad_host::ViewCenter::Design);
+    assert_eq!(host.strip_front(abas.active_index()), Some(0));
+
+    host.set_center(crawrad_host::ViewCenter::Code);
+    assert_eq!(host.strip_front(abas.active_index()), Some(0));
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}

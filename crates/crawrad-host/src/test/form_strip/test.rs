@@ -289,6 +289,11 @@ fn with_the_editor_up_the_lit_row_is_the_files_not_the_forms() {
         Some(2),
         "the editor is up, so the lit row is the file's, past both forms"
     );
+    assert_eq!(
+        host.strip_front(None),
+        Some(1),
+        "a form module in Code view lights the form tab itself, not an extra tab"
+    );
 }
 
 #[test]

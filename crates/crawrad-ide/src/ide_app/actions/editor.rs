@@ -18,26 +18,15 @@ impl IdeApp {
         }
 
         let mut abas_do_centro = WidgetSet::empty();
-        abas_do_centro.push(
-            self.painel(Panel::Design)
-                .widget(id!(center_tabs_bar.tab_design)),
-        );
-        abas_do_centro.push(
-            self.painel(Panel::Design)
-                .widget(id!(center_tabs_bar.tab_code)),
-        );
-        abas_do_centro.push(
-            self.painel(Panel::Design)
-                .widget(id!(center_tabs_bar.tab_history)),
-        );
-        abas_do_centro.push(
-            self.painel(Panel::Design)
-                .widget(id!(center_tabs_bar.tab_sizes)),
-        );
-        abas_do_centro.push(
-            self.painel(Panel::Design)
-                .widget(id!(center_tabs_bar.tab_translations)),
-        );
+        for id in [
+            id!(center_tabs_bar.tab_design),
+            id!(center_tabs_bar.tab_code),
+            id!(center_tabs_bar.tab_history),
+            id!(center_tabs_bar.tab_sizes),
+            id!(center_tabs_bar.tab_translations),
+        ] {
+            abas_do_centro.push(self.painel(Panel::Design).widget(id));
+        }
         let welcome = self.host.center() == crawrad_host::ViewCenter::Welcome;
         let selected = abas_do_centro.as_radio_button_set().selected(cx, actions);
         if let Some(i) = selected.filter(|_| !welcome) {
@@ -100,7 +89,11 @@ impl IdeApp {
             // one place a person switches between the two, so each tab takes the
             // centre its own kind belongs to.
             if let Some(i) = form_to_close {
+                let closing_active = self.host.front() == Some(i);
                 self.host.close_form(i);
+                if closing_active {
+                    self.abas.show_design();
+                }
                 if self.host.front().is_some() {
                     self.show_center(cx, Center::Design);
                 } else {
@@ -108,6 +101,7 @@ impl IdeApp {
                 }
                 self.sincronizar(cx);
             } else if let Some(i) = form_to_front {
+                self.abas.show_design();
                 if self.host.bring_to_front(i) {
                     self.show_center(cx, Center::Design);
                     self.sincronizar(cx);

@@ -369,7 +369,7 @@ impl HostModel {
     #[note("hostmodel-strip-front")]
     pub fn strip_front(&self, active_file: Option<usize>) -> Option<usize> {
         if self.center() == ViewCenter::Code {
-            active_file.map(|i| self.forms.len() + i)
+            active_file.map(|i| self.forms.len() + i).or(self.front)
         } else {
             self.front
         }
