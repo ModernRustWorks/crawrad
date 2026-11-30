@@ -256,3 +256,38 @@ fn retain_closes_the_rest_and_keeps_the_front_honest() {
     t.retain(|_| false);
     assert!(t.is_empty() && t.active_index().is_none());
 }
+
+/// **A module unit does not push a loose tab, and carries the active file in Code view.**
+#[test]
+fn opening_a_module_unit_does_not_add_a_loose_tab() {
+    let tmp = std::env::temp_dir().join("crawrad_test_editor_tabs_module");
+    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::create_dir_all(&tmp);
+    let unit = tmp.join("form_main.rs");
+    let form = tmp.join("form_main.crawform");
+    std::fs::write(&unit, "fn main() {}\n").unwrap();
+    std::fs::write(&form, "form content\n").unwrap();
+
+    let mut t = EditorTabs::default();
+    let idx = t.open(unit.clone());
+    assert_eq!(idx, 0);
+    assert_eq!(t.len(), 0, "module unit must not be added to loose files");
+    assert_eq!(
+        t.active_index(),
+        None,
+        "canvas/module mode leaves active_index None"
+    );
+    assert_eq!(t.active_file(), Some(unit.as_path()));
+    assert_eq!(t.module_unit(), Some(unit.as_path()));
+
+    // Caret is remembered for module unit as well
+    t.remember_caret(&unit, 12, 4);
+    assert_eq!(t.caret_of(&unit), Some((12, 4)));
+
+    // Returning to design clears the active module unit
+    t.show_design();
+    assert_eq!(t.active_file(), None);
+    assert_eq!(t.module_unit(), None);
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}
