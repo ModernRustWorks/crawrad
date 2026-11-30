@@ -323,6 +323,10 @@ pub const RECENT_ROW_HEIGHT: f64 = 62.0;
 #[crawrad_note::note("welcome-crawradwelcomepage")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradWelcomePage {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[deref]
     pub view: View,
 
@@ -341,10 +345,18 @@ pub struct CrawradWelcomePage {
 
 impl Widget for CrawradWelcomePage {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         self.view.handle_event(cx, event, scope);
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let recent = self.view.portal_list(id!(recent_list));
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = recent.borrow_mut_if_eq(&step) {
@@ -472,6 +484,17 @@ impl CrawradWelcomePage {
 }
 
 impl CrawradWelcomePageRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("welcome-crawradwelcomepageref-set-rows")]
     pub fn set_rows(&self, cx: &mut Cx, rows: &[WelcomeRowView]) {
         if let Some(mut inner) = self.borrow_mut() {

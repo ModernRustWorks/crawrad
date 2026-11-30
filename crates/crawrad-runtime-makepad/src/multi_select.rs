@@ -457,6 +457,10 @@ impl crate::palette::TakesLook for CrawradMultiSelect {
 }
 
 impl CrawradMultiSelectRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
     pub fn set_items(&self, cx: &mut Cx, items: &[String]) {
         if let Some(mut inner) = self.borrow_mut()
             && inner.items != items

@@ -132,6 +132,10 @@ pub struct CrawradBreadcrumb {
     /// still gets clicks (the Build dialog's chips ignored every one).
     #[rust(true)]
     enabled: bool,
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[rust]
     area: Area,
     /// Font size, text colour and background colour from the Inspector;
@@ -142,6 +146,10 @@ pub struct CrawradBreadcrumb {
 
 impl Widget for CrawradBreadcrumb {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         if !self.enabled {
             return;
         }
@@ -238,6 +246,10 @@ impl Widget for CrawradBreadcrumb {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         let (widths, sep_w) = self.measured_widths(cx);
         let sep_str = self.separator_text().to_string();
@@ -474,6 +486,17 @@ impl crate::palette::TakesLook for CrawradBreadcrumb {
 }
 
 impl CrawradBreadcrumbRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     pub fn set_items(&self, cx: &mut Cx, items: &[String]) {
         if let Some(mut inner) = self.borrow_mut()
             && inner.items != items

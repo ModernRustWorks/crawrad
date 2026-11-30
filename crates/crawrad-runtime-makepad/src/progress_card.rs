@@ -145,6 +145,10 @@ pub fn progress_bar_width(area_width: f64, fraction: Option<f64>) -> Option<f64>
 }
 
 impl CrawradProgressCardRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
     #[crawrad_note::note("progress-card-crawradprogresscardref-set")]
     pub fn set(
         &self,
