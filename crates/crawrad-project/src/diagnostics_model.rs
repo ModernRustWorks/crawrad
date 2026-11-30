@@ -99,9 +99,82 @@ pub fn marks_in(diags: &[Diagnostic], name: &str) -> Vec<(usize, usize, bool)> {
 
 #[note("diagnostics-model-parse-diagnostics")]
 pub fn parse_diagnostics(output: &str) -> Vec<Diagnostic> {
-    let mut found: Vec<Diagnostic> = output.lines().filter_map(line_diagnostic).collect();
+    let mut found = Vec::new();
+    let lines: Vec<&str> = output.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        if let Some(diag) = line_diagnostic(line) {
+            found.push(diag);
+            i += 1;
+            continue;
+        }
+
+        let trimmed = line.trim();
+        let is_error =
+            trimmed.starts_with("error: ") && !trimmed.starts_with("error: could not compile");
+        let is_warning = trimmed.starts_with("warning: ");
+
+        if is_error || is_warning {
+            let (severity, prefix) = if is_error {
+                (Severity::Error, "error: ")
+            } else {
+                (Severity::Warning, "warning: ")
+            };
+            let mut rendered = line.to_string();
+            let mut message = trimmed[prefix.len()..].trim().to_string();
+            i += 1;
+            while i < lines.len() {
+                let next = lines[i];
+                let next_t = next.trim();
+                if next_t.is_empty()
+                    || next_t.starts_with('{')
+                    || next_t.starts_with("error: ")
+                    || next_t.starts_with("warning: ")
+                {
+                    break;
+                }
+                if next_t.starts_with("Caused by:")
+                    || next_t.starts_with("caused by:")
+                    || next.starts_with("  ")
+                    || next.starts_with('\t')
+                {
+                    rendered.push('\n');
+                    rendered.push_str(next);
+                    if next_t.starts_with("Caused by:") || next_t.starts_with("caused by:") {
+                        message.push_str(": ");
+                        message.push_str(next_t);
+                    } else if message.ends_with(':') {
+                        message.push(' ');
+                        message.push_str(next_t);
+                    } else {
+                        message.push_str(": ");
+                        message.push_str(next_t);
+                    }
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            found.push(Diagnostic {
+                severity,
+                message,
+                location: None,
+                rendered,
+            });
+            continue;
+        }
+
+        i += 1;
+    }
     found.sort_by_key(|d| d.severity);
     found
+}
+
+/// Appends parsed diagnostics from stderr to an existing list and sorts by severity.
+pub fn append_diagnostics(diags: &mut Vec<Diagnostic>, stderr: &str) {
+    diags.extend(parse_diagnostics(stderr));
+    diags.sort_by_key(|d| d.severity);
 }
 
 fn line_diagnostic(line: &str) -> Option<Diagnostic> {

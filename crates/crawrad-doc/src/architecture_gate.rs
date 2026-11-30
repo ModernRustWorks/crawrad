@@ -198,7 +198,22 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// will actually land on, re-measured after every merge that precedes it.
 /// Measured by the gate itself on main at 27d8668: it refused 33_720 and
 /// printed 33_725.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33_725;
+/// Raised to 33_737 on 30/11/2026 by routing a failed Run's errors to the panel
+/// built for them. The Problems panel, its `Errors`/`Warnings`/`Full output`
+/// tabs and its `Filter::Output` all already existed, and sat empty saying "No
+/// problems" while a Run had just failed -- the defect was routing, not
+/// presentation. The shell's share is only that routing: `build.rs` reveals the
+/// panel after a failed Run, and `dialogs/build.rs` answers `Show output` with
+/// the panel instead of the Build dialog, which belongs to Build. The substance
+/// went to `crawrad-project/src/diagnostics_model.rs`, which this count does not
+/// reach: cargo's own plain `error:` lines, carrying no file and no line, now
+/// become diagnostics with their `Caused by:` continuation attached, and that is
+/// tested without a window.
+/// Re-measured on 30/11/2026 after main reached 1d4cb50 (33_725): this branch
+/// adds twelve lines to it, so the figure stands at 33_737 for a second,
+/// independent reason. Measured by the gate itself on this branch, on top of
+/// main: it refused 33_720 and printed 33_737.
+pub const MAX_SHELL_SOURCE_LINES: usize = 33_737;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

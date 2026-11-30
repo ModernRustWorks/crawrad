@@ -414,3 +414,103 @@ fn centered_build_run_dialog_is_visible_and_corner_card_hidden_during_run() {
         "build_card must not be visible while Run is in progress"
     );
 }
+
+#[test]
+fn after_failed_run_corner_card_is_hidden_and_problems_panel_holds_failure() {
+    use crawrad_project::build_progress::BuildProgress;
+    use crawrad_project::build_settings::BuildMode;
+    use makepad_widgets::{LiveId, id};
+
+    let (mut cx, mut app) = create_test_ide_app();
+    let now = std::time::Instant::now();
+    app.build.mode = BuildMode::Run;
+    app.build.start_run(
+        BuildMode::Run,
+        BuildProgress::new("Running", "pg2", "cargo build -p pg2"),
+    );
+
+    let raw_err = "error: failed to remove file `E:\\prova-grid1c\\pg2\\target\\debug\\pg2.exe`\nCaused by:\n  Access is denied. (os error 5)\n";
+    let outcome = crawrad_os::process::Outcome {
+        success: false,
+        cancelled: false,
+        stdout: String::new(),
+        stderr: raw_err.to_string(),
+    };
+
+    let id = app.build_tasks.spawn("build", move |reporter| {
+        reporter.done(outcome);
+    });
+    app.build.running = Some((BuildMode::Run, id, now));
+
+    for _ in 0..100 {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        app.bombear_build(&mut cx);
+        if app.build.running.is_none() {
+            break;
+        }
+    }
+    app.draw_build(&mut cx);
+    app.sincronizar(&mut cx);
+
+    assert!(
+        !app.ui.widget(id!(build_card)).visible(),
+        "build_card must not be visible after a failed Run"
+    );
+    assert_eq!(
+        app.problems.error_count(),
+        1,
+        "problems panel must hold the failure error"
+    );
+    assert!(
+        app.painel_a_vista(&app.arranjo(), crawrad_actions::Panel::Problems),
+        "Problems panel must be open after a failed Run"
+    );
+}
+
+#[test]
+fn show_output_on_failed_run_reveals_problems_panel_and_does_not_open_build_dialog() {
+    use crawrad_host::problems::Filter;
+    use crawrad_project::build_progress::BuildProgress;
+    use crawrad_project::build_settings::BuildMode;
+    use makepad_widgets::{
+        ButtonAction, HeapLiveIdPath, KeyModifiers, LiveId, WidgetActionCxExt, id,
+    };
+
+    let (mut cx, mut app) = create_test_ide_app();
+    let now = std::time::Instant::now();
+    app.build.mode = BuildMode::Run;
+    let mut run = BuildProgress::new("Running", "pg2", "cargo build -p pg2");
+    run.finish(crawrad_project::build_progress::Finish {
+        success: false,
+        cancelled: false,
+        errors: 1,
+        warnings: 0,
+        elapsed: std::time::Duration::from_secs(1),
+    });
+    app.build.start_run(BuildMode::Run, run);
+    app.build.record_finish(BuildMode::Run, now);
+
+    let btn = app.ui.widget(id!(build_card)).widget(id!(btn_show));
+    let actions = cx.capture_actions(|cx| {
+        cx.widget_action(
+            btn.widget_uid(),
+            &HeapLiveIdPath::default(),
+            ButtonAction::Clicked(KeyModifiers::default()),
+        );
+    });
+    app.atender_build(&mut cx, &actions);
+
+    assert!(
+        !app.build.dialog,
+        "Build dialog must NOT be opened on Show output for a failed Run"
+    );
+    assert_eq!(
+        app.problems.filter,
+        Filter::Output,
+        "Problems panel must be revealed on its Output filter"
+    );
+    assert!(
+        app.painel_a_vista(&app.arranjo(), crawrad_actions::Panel::Problems),
+        "Problems panel must be revealed"
+    );
+}

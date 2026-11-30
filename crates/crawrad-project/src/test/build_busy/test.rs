@@ -176,6 +176,24 @@ fn card_cancelled_and_failed_show_x() {
     .expect("lingering failed card should be Some");
     assert_eq!(card_f.icon, "✕");
     assert_eq!(card_f.headline, "Building my_pkg failed");
+
+    let mut p_run_failed = BuildProgress::new("Running", "my_pkg", "cargo build");
+    p_run_failed.finish(Finish {
+        success: false,
+        cancelled: false,
+        errors: 1,
+        warnings: 0,
+        elapsed: Duration::from_secs(2),
+    });
+    assert!(
+        card(
+            &p_run_failed,
+            Duration::from_secs(2),
+            Some(Duration::from_millis(100))
+        )
+        .is_none(),
+        "a failed Run never shows a corner card"
+    );
 }
 
 #[test]
@@ -248,4 +266,93 @@ fn page_turn_offset_properties() {
         assert!(cur <= last, "offset at {ms}ms ({cur}) > offset at {last}");
         last = cur;
     }
+}
+
+#[test]
+fn run_never_shows_corner_card() {
+    let p_running = BuildProgress::new("Running", "my_app", "cargo run");
+    assert!(
+        card(&p_running, Duration::from_secs(1), None).is_none(),
+        "a running Run never shows a corner card"
+    );
+
+    let mut p_succeeded = BuildProgress::new("Running", "my_app", "cargo run");
+    p_succeeded.finish(Finish {
+        success: true,
+        cancelled: false,
+        errors: 0,
+        warnings: 0,
+        elapsed: Duration::from_secs(2),
+    });
+    assert!(
+        card(&p_succeeded, Duration::from_secs(2), Some(Duration::ZERO)).is_none(),
+        "a succeeded Run never shows a corner card at t=0"
+    );
+    assert!(
+        card(
+            &p_succeeded,
+            Duration::from_secs(3),
+            Some(Duration::from_millis(500)),
+        )
+        .is_none(),
+        "a succeeded Run never shows a corner card at 500 ms (inside CARD_LINGER)"
+    );
+    assert!(
+        card(
+            &p_succeeded,
+            Duration::from_secs(4),
+            Some(Duration::from_secs(2)),
+        )
+        .is_none(),
+        "a succeeded Run never shows a corner card at 2 s (inside CARD_LINGER)"
+    );
+    assert!(
+        card(
+            &p_succeeded,
+            Duration::from_secs(5),
+            Some(Duration::from_millis(3999)),
+        )
+        .is_none(),
+        "a succeeded Run never shows a corner card at 3999 ms (inside CARD_LINGER)"
+    );
+    assert!(
+        card(&p_succeeded, Duration::from_secs(6), Some(CARD_LINGER),).is_none(),
+        "a succeeded Run never shows a corner card at CARD_LINGER boundary"
+    );
+    assert!(
+        card(
+            &p_succeeded,
+            Duration::from_secs(7),
+            Some(Duration::from_secs(5)),
+        )
+        .is_none(),
+        "a succeeded Run never shows a corner card past CARD_LINGER"
+    );
+
+    let mut p_failed = BuildProgress::new("Running", "my_app", "cargo run");
+    p_failed.finish(Finish {
+        success: false,
+        cancelled: false,
+        errors: 1,
+        warnings: 0,
+        elapsed: Duration::from_secs(2),
+    });
+    assert!(
+        card(
+            &p_failed,
+            Duration::from_secs(2),
+            Some(Duration::from_millis(100)),
+        )
+        .is_none(),
+        "a failed Run never shows a corner card inside CARD_LINGER"
+    );
+    assert!(
+        card(
+            &p_failed,
+            Duration::from_secs(7),
+            Some(Duration::from_secs(5)),
+        )
+        .is_none(),
+        "a failed Run never shows a corner card past CARD_LINGER"
+    );
 }

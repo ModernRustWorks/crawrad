@@ -324,6 +324,13 @@ impl BuildState {
             self.run(mode)
                 .and_then(|p| crate::build_busy::card(p, start.elapsed(), None))
         } else if let Some((mode, fin_at)) = self.finished_at {
+            if mode == BuildMode::Run
+                && self
+                    .run(mode)
+                    .is_some_and(|p| p.state() == crate::build_progress::ProgressState::Failed)
+            {
+                return None;
+            }
             self.run(mode)
                 .and_then(|p| crate::build_busy::card(p, fin_at.elapsed(), Some(fin_at.elapsed())))
         } else {
@@ -383,6 +390,15 @@ impl BuildState {
             .map(|(m, _, _)| *m)
             .or_else(|| self.finished_at.map(|(m, _)| m))
             .unwrap_or(self.mode)
+    }
+
+    /// Whether the active or last build mode is a failed Run.
+    pub fn is_failed_run(&self) -> bool {
+        let mode = self.active_or_last_mode();
+        mode == BuildMode::Run
+            && self
+                .run(mode)
+                .is_some_and(|r| r.state() == crate::build_progress::ProgressState::Failed)
     }
 
     #[note("build-settings-buildstate-status-line-now")]

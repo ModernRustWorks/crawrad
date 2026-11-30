@@ -226,7 +226,20 @@ fn test_build_state_new_decision_methods() {
     let run_opens = state.after_finish(super::BuildMode::Run, Instant::now());
     assert!(!run_opens);
 
-    // 7. card_now (lingering after finish)
+    // 7. card_now (neither failed nor succeeded Run shows a corner card, but Build lingers)
+    assert!(state.card_now().is_none());
+    let mut prog_run_ok = super::BuildProgress::new("Running", "pkg", "cargo run");
+    prog_run_ok.finish(crate::build_progress::Finish {
+        success: true,
+        cancelled: false,
+        errors: 0,
+        warnings: 0,
+        elapsed: Duration::from_secs(1),
+    });
+    state.start_run(super::BuildMode::Run, prog_run_ok);
+    state.record_finish(super::BuildMode::Run, Instant::now());
+    assert!(state.card_now().is_none());
+    state.record_finish(super::BuildMode::Build, Instant::now());
     let card = state.card_now();
     assert!(card.is_some());
     let c = card.unwrap();
