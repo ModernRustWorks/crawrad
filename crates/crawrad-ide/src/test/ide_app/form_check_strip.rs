@@ -26,19 +26,7 @@ use crawrad_registry::Registry;
 use makepad_widgets::*;
 
 fn create_test_ide_app() -> (Cx, IdeApp) {
-    let mut cx = Cx::new(Box::new(|_, _| {}));
-    IdeApp::register_main_module(&mut cx);
-    crate::ide_app::live_design(&mut cx);
-    let mut errors = Vec::new();
-    {
-        let reg = cx.live_registry.clone();
-        let mut reg = reg.borrow_mut();
-        reg.expand_all_documents(&mut errors);
-    }
-    cx.live_scan_dependencies();
-    cx.native_load_dependencies();
-
-    let mut app = IdeApp::new_main(&mut cx).expect("instantiate headless IdeApp");
+    let (mut cx, mut app) = super::tests::create_test_ide_app();
     app.montar_cromo(&mut cx);
     (cx, app)
 }

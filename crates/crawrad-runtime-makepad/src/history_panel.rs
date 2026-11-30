@@ -385,6 +385,10 @@ pub enum HistoryPanelAction {
 #[crawrad_note::note("history-panel-crawradhistorypanel")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradHistoryPanel {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[deref]
     pub view: View,
 
@@ -414,6 +418,10 @@ const LEGEND_GAP: f64 = 40.0;
 
 impl Widget for CrawradHistoryPanel {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         if self.refit.is_event(event).is_some() {
             self.view.redraw(cx);
         }
@@ -421,6 +429,10 @@ impl Widget for CrawradHistoryPanel {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let copies_list = self.view.portal_list(id!(copies_list));
         let info_list = self.view.portal_list(id!(info_list));
 
@@ -718,6 +730,17 @@ impl CrawradHistoryPanel {
 }
 
 impl CrawradHistoryPanelRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("history-panel-crawradhistorypanelref-mode")]
     pub fn mode(&self) -> HistoryMode {
         self.borrow().map_or(HistoryMode::Differences, |p| p.mode)

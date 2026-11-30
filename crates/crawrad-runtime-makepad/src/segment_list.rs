@@ -67,6 +67,10 @@ impl<'a> From<(Option<&'a str>, &'a str, bool)> for Segment<'a> {
 #[crawrad_note::note("segment-list-crawradsegmentlist")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradSegmentList {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[deref]
     pub view: View,
 
@@ -92,12 +96,20 @@ pub struct CrawradSegmentList {
 
 impl Widget for CrawradSegmentList {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         for (_idx, item) in self.items.iter_mut() {
             item.handle_event(cx, event, scope);
         }
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let mut layout = self.view.layout;
         layout.flow = Flow::Down;
         cx.begin_turtle(walk, layout);
@@ -148,6 +160,18 @@ impl CrawradSegmentList {
 }
 
 impl CrawradSegmentListRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.view.set_visible(cx, visible);
+            inner.list_area.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("segment-list-crawradsegmentlistref-set-items")]
     pub fn set_items(&self, cx: &mut Cx, kinds: &[SegmentKind]) {
         if let Some(mut inner) = self.borrow_mut() {

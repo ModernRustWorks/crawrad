@@ -140,12 +140,87 @@ pub fn class_fields(
     struct_fields(&generated, class).map(|f| (f, FieldSource::Generator))
 }
 
+/// The components declared on the form (from the live form IR and/or the `.designer.rs`).
+pub fn form_components(form: Option<&Document>, designer: Option<&str>) -> Vec<item::ItemSugestao> {
+    let mut items = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    // 1. From the live form document (IR): each node on the form.
+    if let Some(doc) = form {
+        for (id, node) in &doc.nodes {
+            if id != &doc.root && node.class != "Form" {
+                let name = node.name();
+                if !name.is_empty() && seen.insert(name.to_string()) {
+                    items.push(
+                        item::ItemSugestao::novo(name, item::ItemKind::Field)
+                            .com_detalhe(node.class.clone()),
+                    );
+                }
+            }
+        }
+    }
+
+    // 2. From what the generator emitted in `.designer.rs`.
+    if let Some(source) = designer {
+        let mut in_struct = false;
+        let mut current_struct = "";
+        let mut block: Vec<String> = Vec::new();
+        for line in source.lines().map(|l| l.trim_end_matches('\r')) {
+            let t = line.trim();
+            if t.starts_with("pub struct ") && t.ends_with('{') {
+                in_struct = true;
+                current_struct = t
+                    .strip_prefix("pub struct ")
+                    .unwrap_or("")
+                    .strip_suffix('{')
+                    .unwrap_or("")
+                    .trim();
+                block.clear();
+                continue;
+            }
+            if !in_struct {
+                continue;
+            }
+            if t == "}" {
+                in_struct = false;
+                let is_form = block.iter().any(|l| l.starts_with("pub base:"))
+                    || (current_struct.starts_with("Form") && !current_struct.ends_with("App"));
+                if is_form {
+                    for l in &block {
+                        if let Some((field, ty)) = l
+                            .strip_prefix("pub ")
+                            .and_then(|r| r.strip_suffix(','))
+                            .and_then(|r| r.split_once(':'))
+                        {
+                            let field = field.trim();
+                            let ty = ty.trim();
+                            if field != "base" && seen.insert(field.to_string()) {
+                                items.push(
+                                    item::ItemSugestao::novo(field, item::ItemKind::Field)
+                                        .com_detalhe(ty.to_string()),
+                                );
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+            block.push(t.to_string());
+        }
+    }
+
+    items
+}
+
 #[note("component-items")]
 pub fn component_items(
     form: Option<&Document>,
     designer: Option<&str>,
     base: &str,
 ) -> Vec<item::ItemSugestao> {
+    if base == "self" {
+        return form_components(form, designer);
+    }
     let class = form
         .and_then(|d| class_in_form(d, base).map(str::to_string))
         .or_else(|| field_class(designer?, base));

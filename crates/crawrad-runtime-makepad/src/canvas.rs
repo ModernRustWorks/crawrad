@@ -881,6 +881,10 @@ pub struct DesignCanvas {
     /// component *"at 120"* requires seeing the 120 move together with the hand. The RXP reads
     /// the same from `ctx.pointer_latest_pos()` (`crawrad-runtime-egui/src/lib.rs:2040`);
     /// here `Hit::FingerHoverOver` already provides the point, and storing it is enough.
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[rust]
     ponteiro: Option<DVec2>,
     #[rust]
@@ -1485,6 +1489,10 @@ fn draw_ruler(p: &mut Brush, area: Rect, ponteiro: Option<DVec2>, landing: Optio
 
 impl Widget for DesignCanvas {
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         // The canvas's OWN list opens before the turtle, as in `View` (`view.rs:817`).
         // It is what makes layer order an invariant of the canvas — see the
         // [`DesignCanvas::lista`] field.
@@ -1658,6 +1666,10 @@ impl Widget for DesignCanvas {
 
     #[note("canvas-designcanvas-handle-event")]
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         if self.read_only {
             if let Hit::FingerHoverIn(_) = event.hits(cx, self.area) {
                 cx.set_cursor(MouseCursor::Default);
@@ -1712,6 +1724,19 @@ impl Widget for DesignCanvas {
                 self.enfileirar(Touch::Cancel, &t, DVec2::default());
             }
             _ => (),
+        }
+    }
+}
+
+impl DesignCanvasRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
         }
     }
 }

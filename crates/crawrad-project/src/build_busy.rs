@@ -54,6 +54,9 @@ pub fn card(
     since_start: Duration,
     since_end: Option<Duration>,
 ) -> Option<Card> {
+    if since_end.is_none() && progress.verb() == "Running" {
+        return None;
+    }
     if let Some(end) = since_end {
         if end >= CARD_LINGER {
             return None;

@@ -83,12 +83,20 @@ pub struct CrawradCheckListBox {
     second_frame: NextFrame,
     /// The rows drawn on the last frame, with where they landed: what a host
     /// reports to MCP (`view.get_dialog`) and what a test clicks.
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[rust]
     drawn: Vec<(String, Rect)>,
 }
 
 impl Widget for CrawradCheckListBox {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         if self.second_frame.is_event(event).is_some() {
             self.view.redraw(cx);
         }
@@ -113,6 +121,10 @@ impl Widget for CrawradCheckListBox {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let row_h = self.drawn.first().map_or(0.0, |(_, r)| r.size.y);
         let bar = sync_scroll_bar(
             cx,
@@ -186,6 +198,18 @@ impl crate::palette::TakesLook for CrawradCheckListBox {
 }
 
 impl CrawradCheckListBoxRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.view.set_visible(cx, visible);
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("check-list-crawradchecklistboxref-set-items")]
     pub fn set_items(&self, cx: &mut Cx, items: &[String]) {
         if let Some(mut inner) = self.borrow_mut()

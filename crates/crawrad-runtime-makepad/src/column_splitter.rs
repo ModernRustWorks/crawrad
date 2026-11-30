@@ -35,6 +35,10 @@ pub enum CrawradColumnSplitterAction {
 
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradColumnSplitter {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[walk]
     walk: Walk,
     #[redraw]
@@ -52,6 +56,10 @@ pub struct CrawradColumnSplitter {
 
 impl Widget for CrawradColumnSplitter {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         let uid = self.widget_uid();
         match event.hits(cx, self.area) {
             Hit::FingerHoverIn(_) | Hit::FingerHoverOver(_) => {
@@ -77,6 +85,10 @@ impl Widget for CrawradColumnSplitter {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         if self.drag_from.is_some() {
             // One pixel in the strip's middle, on a whole pixel so it is sharp.
@@ -92,6 +104,17 @@ impl Widget for CrawradColumnSplitter {
 }
 
 impl CrawradColumnSplitterRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("column-splitter-crawradcolumnsplitterref-set-edge")]
     pub fn set_edge(&self, width: f64, left: f64) {
         if let Some(mut inner) = self.borrow_mut() {

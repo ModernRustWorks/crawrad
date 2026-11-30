@@ -115,6 +115,10 @@ pub struct DrawPaint {
 #[crawrad_note::note("paint-crawradpaintbox")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradPaintBox {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[walk]
     walk: Walk,
     #[redraw]
@@ -146,6 +150,10 @@ impl Widget for CrawradPaintBox {
     fn handle_event(&mut self, _cx: &mut Cx, _event: &Event, _scope: &mut Scope) {}
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let area = cx.walk_turtle(walk);
         paint(
             cx,
@@ -247,6 +255,17 @@ pub fn paint(
 }
 
 impl CrawradPaintBoxRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.draw_paint.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("paint-crawradpaintboxref-set-commands")]
     pub fn set_commands(&self, cx: &mut Cx, commands: Vec<Command>) {
         if let Some(mut inner) = self.borrow_mut()

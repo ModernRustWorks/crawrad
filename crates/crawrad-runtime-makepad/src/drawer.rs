@@ -51,6 +51,7 @@ pub struct CrawradScrim {
     #[walk]
     pub walk: Walk,
 
+    #[visible]
     #[live]
     pub visible: bool,
 }
@@ -77,6 +78,10 @@ impl Widget for CrawradScrim {
 }
 
 impl CrawradScrimRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
     pub fn clicked(&self, actions: &Actions) -> bool {
         if let Some(item) = actions.find_widget_action(self.widget_uid()) {
             matches!(item.cast(), CrawradScrimAction::Clicked)

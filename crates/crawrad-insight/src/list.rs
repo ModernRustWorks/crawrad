@@ -49,6 +49,8 @@ pub struct EditorComplete {
     pub ticket: u64,
     /// rust-analyzer was asked and has not answered yet.
     pub esperando_lsp: bool,
+    /// When the pending request went out, to enforce a deadline.
+    pub requested_at: Option<std::time::Instant>,
     /// The component's own fields, kept to head the list when the server's
     /// items arrive.
     pub rad: Vec<ItemSugestao>,
@@ -88,4 +90,101 @@ impl EditorComplete {
             .map(|it| it.rotulo)
             .collect()
     }
+
+    /// Prepares the completion list state when opening with given items.
+    pub fn open_for(
+        &mut self,
+        items: Vec<ItemSugestao>,
+        line: usize,
+        start_byte: usize,
+        typed: String,
+    ) {
+        self.linha_abertura = line;
+        self.aberto = !items.is_empty();
+        self.prefixo = typed;
+        self.start_byte = start_byte;
+        (self.top, self.top_sel) = (0, 0);
+        self.sugestoes = crate::item::filtered(&items, &self.prefixo);
+        self.todos = items;
+        self.selecionado = 0;
+    }
+
+    /// Resets LSP request state when templates or other non-LSP completions take over.
+    pub fn cancel_lsp(&mut self) {
+        self.ticket += 1;
+        self.esperando_lsp = false;
+        self.incompleto = false;
+        self.requested_at = None;
+        self.quiet_pending = false;
+    }
+
+    /// Records that an LSP request was dispatched at the current time.
+    pub fn mark_asked(&mut self) {
+        self.esperando_lsp = true;
+        self.requested_at = Some(std::time::Instant::now());
+    }
+
+    /// Records that an LSP answer arrived, clearing the waiting state.
+    pub fn received_answer(&mut self, incomplete: bool) {
+        self.incompleto = incomplete;
+        self.esperando_lsp = false;
+        self.requested_at = None;
+    }
+
+    /// Combines the kept RAD items with incoming LSP items, preserving order and avoiding duplicates.
+    pub fn merge_lsp_items(
+        &mut self,
+        items: Vec<crawrad_lsp::CompletionItem>,
+    ) -> Vec<ItemSugestao> {
+        let mut list = std::mem::take(&mut self.rad);
+        for it in crate::item::from_lsp(items) {
+            if !list.iter().any(|i| i.rotulo == it.rotulo) {
+                list.push(it);
+            }
+        }
+        list
+    }
+
+    /// Checks whether the outstanding request exceeded its deadline at `now`.
+    ///
+    /// When `now` is past `requested_at + LSP_COMPLETION_DEADLINE`:
+    /// - `esperando_lsp` is cleared and `requested_at` is reset;
+    /// - `ticket` is incremented so any late answer is dropped;
+    /// - `quiet_pending` is reset;
+    /// - if the list contains only pending placeholder rows, it is closed.
+    ///
+    /// Returns `true` if the deadline expired and state was updated.
+    pub fn expire_deadline(&mut self, now: std::time::Instant) -> bool {
+        if !self.esperando_lsp {
+            return false;
+        }
+        let Some(asked_at) = self.requested_at else {
+            return false;
+        };
+        if now.saturating_duration_since(asked_at) >= LSP_COMPLETION_DEADLINE {
+            self.esperando_lsp = false;
+            self.requested_at = None;
+            self.ticket += 1;
+            self.quiet_pending = false;
+            if self
+                .sugestoes
+                .iter()
+                .all(|i| i.kind == crate::item::ItemKind::Pending)
+            {
+                self.aberto = false;
+            }
+            true
+        } else {
+            false
+        }
+    }
 }
+
+/// How long the editor waits for rust-analyzer before giving up on the placeholder.
+/// Three seconds is long enough for a busy server to complete warm type checking,
+/// but short enough that a developer is not left staring at an unresponsive popup.
+pub const LSP_COMPLETION_DEADLINE: std::time::Duration = std::time::Duration::from_secs(3);
+
+#[cfg(test)]
+#[path = "test/list/test.rs"]
+mod tests;

@@ -152,6 +152,10 @@ pub struct CrawradChips {
     /// still gets clicks (the Build dialog's chips ignored every one).
     #[rust(true)]
     enabled: bool,
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[rust]
     area: Area,
     /// Font size, text colour and chip colour from the Inspector;
@@ -162,7 +166,7 @@ pub struct CrawradChips {
 
 impl Widget for CrawradChips {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
-        if !self.enabled {
+        if !self.visible || !self.enabled {
             return;
         }
         if let Hit::FingerUp(fe) = event.hits(cx, self.area) {
@@ -207,6 +211,10 @@ impl Widget for CrawradChips {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         let widths: Vec<f32> = self
             .items
@@ -311,6 +319,17 @@ impl crate::palette::TakesLook for CrawradChips {
 }
 
 impl CrawradChipsRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("chips-crawradchipsref-drawn-chips")]
     pub fn drawn_chips(&self, cx: &Cx) -> Vec<(String, Rect, Option<Rect>)> {
         let Some(inner) = self.borrow() else {

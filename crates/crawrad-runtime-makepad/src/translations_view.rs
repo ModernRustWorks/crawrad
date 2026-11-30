@@ -648,6 +648,10 @@ enum FlatItem {
 
 #[derive(Live, LiveHook, Widget)]
 pub struct TranslationsView {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[deref]
     pub view: View,
     #[rust]
@@ -666,10 +670,18 @@ pub struct TranslationsView {
 
 impl Widget for TranslationsView {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         self.view.handle_event(cx, event, scope);
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             let portal = step.as_portal_list();
             let Some(mut list) = portal.borrow_mut() else {
@@ -973,6 +985,17 @@ impl TranslationsView {
 }
 
 impl TranslationsViewRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     pub fn action(&self, cx: &mut Cx, actions: &Actions) -> Option<TranslationsAction> {
         self.borrow_mut()
             .and_then(|mut inner| inner.action(cx, actions))

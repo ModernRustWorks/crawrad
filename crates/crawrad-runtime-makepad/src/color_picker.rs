@@ -134,6 +134,10 @@ pub enum CrawradColorSquareAction {
 #[crawrad_note::note("color-picker-crawradcolorsquare")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradColorSquare {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[walk]
     walk: Walk,
     #[redraw]
@@ -155,6 +159,10 @@ pub struct CrawradColorSquare {
 
 impl Widget for CrawradColorSquare {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         let uid = self.widget_uid();
         match event.hits(cx, self.area) {
             Hit::FingerHoverIn(_) | Hit::FingerHoverOver(_) => {
@@ -200,6 +208,10 @@ impl Widget for CrawradColorSquare {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         if rect.size.x <= 0.0 || rect.size.y <= 0.0 {
             return DrawStep::done();
@@ -225,6 +237,17 @@ impl Widget for CrawradColorSquare {
 }
 
 impl CrawradColorSquareRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("color-picker-crawradcolorsquareref-set")]
     pub fn set(&self, cx: &mut Cx, hue: f32, s: f32, v: f32) {
         if let Some(mut inner) = self.borrow_mut() {
@@ -256,6 +279,10 @@ pub enum CrawradHueStripAction {
 #[crawrad_note::note("color-picker-crawradhuestrip")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradHueStrip {
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[walk]
     walk: Walk,
     #[redraw]
@@ -273,6 +300,10 @@ pub struct CrawradHueStrip {
 
 impl Widget for CrawradHueStrip {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         let uid = self.widget_uid();
         match event.hits(cx, self.area) {
             Hit::FingerDown(e) => {
@@ -298,6 +329,10 @@ impl Widget for CrawradHueStrip {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         if rect.size.x <= 0.0 || rect.size.y <= 0.0 {
             return DrawStep::done();
@@ -317,6 +352,17 @@ impl Widget for CrawradHueStrip {
 }
 
 impl CrawradHueStripRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("color-picker-crawradhuestripref-set")]
     pub fn set(&self, cx: &mut Cx, fraction: f32) {
         if let Some(mut inner) = self.borrow_mut() {

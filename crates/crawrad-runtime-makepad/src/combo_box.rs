@@ -209,7 +209,8 @@ pub struct CrawradComboBox {
     enabled: bool,
     #[visible]
     #[live(true)]
-    visible: bool,
+    // Visibility toggle.
+    pub visible: bool,
     #[rust]
     editable: bool,
     #[rust]
@@ -387,6 +388,7 @@ impl Widget for CrawradComboBox {
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
         if !self.visible {
+            // Invisible, skip draw.
             return DrawStep::done();
         }
 
@@ -686,6 +688,17 @@ impl crate::palette::TakesLook for CrawradComboBox {
 }
 
 impl CrawradComboBoxRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     /// Sets the drop-down items, retaining valid selection index.
     pub fn set_items(&self, cx: &mut Cx, items: &[String]) {
         if let Some(mut inner) = self.borrow_mut()

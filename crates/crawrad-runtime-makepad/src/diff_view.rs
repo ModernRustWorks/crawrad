@@ -228,8 +228,12 @@ pub struct CrawradDiffView {
     offset: [usize; 2],
     #[rust]
     longest: [usize; 2],
+    #[visible]
+    #[live(true)]
+    // Visibility toggle.
+    pub visible: bool,
     #[rust]
-    visible: [usize; 2],
+    visible_cols: [usize; 2],
 
     /// A thumb being dragged: the side, where the finger went down and the
     /// offset it had then.
@@ -282,6 +286,10 @@ fn thumb_geometry(inner: f64, visible: usize, longest: usize, offset: usize) -> 
 
 impl Widget for CrawradDiffView {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            // Invisible, skip event.
+            return;
+        }
         if self.scroll_sideways(cx, event) {
             return;
         }
@@ -292,6 +300,10 @@ impl Widget for CrawradDiffView {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            // Invisible, skip draw.
+            return DrawStep::done();
+        }
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = step.as_portal_list().borrow_mut() {
                 list.set_item_range(cx, 0, self.rows.len());
@@ -344,12 +356,12 @@ impl CrawradDiffView {
     fn place_thumbs(&mut self, cx: &mut Cx2d) {
         for side in 0..2 {
             let inner = self.track_inner(cx, side);
-            self.visible[side] = (inner / CODE_COLUMN_WIDTH).floor() as usize;
+            self.visible_cols[side] = (inner / CODE_COLUMN_WIDTH).floor() as usize;
             self.offset[side] =
-                self.offset[side].min(max_offset(self.longest[side], self.visible[side]));
+                self.offset[side].min(max_offset(self.longest[side], self.visible_cols[side]));
             let (x, w) = thumb_geometry(
                 inner,
-                self.visible[side],
+                self.visible_cols[side],
                 self.longest[side],
                 self.offset[side],
             )
@@ -370,7 +382,7 @@ impl CrawradDiffView {
     }
 
     fn scroll_to(&mut self, cx: &mut Cx, side: usize, offset: usize) {
-        let offset = offset.min(max_offset(self.longest[side], self.visible[side]));
+        let offset = offset.min(max_offset(self.longest[side], self.visible_cols[side]));
         if offset != self.offset[side] {
             self.offset[side] = offset;
             self.view.redraw(cx);
@@ -414,8 +426,8 @@ impl CrawradDiffView {
         if thumb_w <= 0.0 {
             return;
         }
-        let per_px =
-            max_offset(self.longest[side], self.visible[side]) as f64 / (inner - thumb_w).max(1.0);
+        let per_px = max_offset(self.longest[side], self.visible_cols[side]) as f64
+            / (inner - thumb_w).max(1.0);
         match event.hits(cx, track.area()) {
             Hit::FingerDown(f) => {
                 let at = f.abs.x - (track.area().rect(cx).pos.x + 42.0);
@@ -468,6 +480,17 @@ impl CrawradDiffView {
 }
 
 impl CrawradDiffViewRef {
+    pub fn is_visible(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.visible)
+    }
+
+    pub fn set_visible(&self, cx: &mut Cx, visible: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.visible = visible;
+            inner.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("diff-view-crawraddiffviewref-set-rows")]
     pub fn set_rows(&self, cx: &mut Cx, rows: &[DiffViewRow]) {
         if let Some(mut inner) = self.borrow_mut() {

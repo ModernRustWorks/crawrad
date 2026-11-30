@@ -10,6 +10,7 @@ impl IdeApp {
     #[note("ide-app-build-ideapp-bombear")]
     pub(super) fn bombear(&mut self, cx: &mut Cx) {
         self.check_build_run_cancel(cx);
+        self.draw_build_run(cx);
         let canvas = self.canvas();
         let eventos = {
             let Some(mut c) = canvas.borrow_mut::<DesignCanvas>() else {
