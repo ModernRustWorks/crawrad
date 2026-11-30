@@ -14,6 +14,7 @@ pub mod edit;
 pub mod form_json;
 pub mod guardrails;
 pub mod listener;
+pub mod manual;
 pub mod paging;
 pub mod project_tool;
 pub mod project_tree;

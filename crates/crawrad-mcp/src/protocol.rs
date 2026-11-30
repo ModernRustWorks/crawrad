@@ -80,11 +80,29 @@ pub fn check_pending_review_save_guard(
     Ok(())
 }
 
-/// Builds the initial instructions string for MCP clients, dynamically citing the tool count and common traps.
+/// Builds the expert briefing for MCP clients.
 pub fn server_instructions() -> String {
-    let count = crate::tools::build_tools_list().len();
+    let manual_path = crate::manual::manual_file_path();
     format!(
-        "CrawRAD IDE MCP server with {count} tools grouped in families by prefix (such as 'code', 'editor', 'form', 'designer', 'project', 'view', 'ide', 'cargo'). Common traps to avoid: (1) View affinity: code tools like 'code.read' and 'code.edit' require code editor view, while visual form tools require designer view; if in the other view, call 'ide.run_action' with id: \"view.toggle_code\" (F12). (2) Safe edits: 'code.edit' requires a matching base_hash returned by prior 'code.read'."
+        "# CrawRAD IDE MCP Expert Briefing\n\n\
+        This MCP server drives a running classic RAD IDE featuring both a visual Form Designer \
+        and a code editor.\n\n\
+        ## Non-Negotiable Operational Rules\n\n\
+        - View affinity & recovery: Code tools require the code editor view, while form and \
+        designer tools require the Form Designer view. If invoked in the other view, the server \
+        returns error code `wrong-view-code` or `wrong-view-design`. To recover, call `ide.run_action` \
+        with `id: \"view.toggle_code\"` (the F12 action) to toggle the view, then resend the tool call.\n\
+        - Project execution: Prefer `project.run` over `run.start`. `project.run` generates the \
+        form code through the project's own generator, builds the project, and launches it (the path \
+        taken by the Run button). In contrast, `run.start` merely invokes `cargo run` directly and \
+        skips form code generation.\n\
+        - Safe edits and diff review: An edit is PROPOSED and waits in the editor as a pending diff \
+        review; call `review.accept` to land the changes.\n\n\
+        ## Tool Catalogue Manual\n\n\
+        The full tool catalogue and parameter schemas are documented in the manual written to disk at:\n\
+        {}\n\
+        Read this file to inspect the complete tool surface and individual tool schemas.\n",
+        manual_path.display()
     )
 }
 

@@ -40,6 +40,8 @@ fn main() {
         instance_id = env_inst;
     }
 
+    let _ = crawrad_mcp::manual::write_manual();
+
     let mut toolset = match crawrad_mcp::Toolset::parse(&groups_spec) {
         Ok(t) => t,
         Err(e) => {

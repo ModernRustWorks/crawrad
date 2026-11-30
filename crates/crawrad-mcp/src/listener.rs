@@ -16,6 +16,7 @@ pub fn start(
     instance_id: &str,
     wake: fn(),
 ) -> std::io::Result<std::sync::mpsc::Receiver<McpRequest>> {
+    let _ = crate::manual::write_manual();
     let listener = crawrad_os::ipc::IpcListener::bind(instance_id)?;
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
