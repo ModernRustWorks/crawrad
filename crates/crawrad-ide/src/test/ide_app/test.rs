@@ -116,6 +116,61 @@ fn agulha_unica(fonte: &str, agulha: &str, token: &str) -> usize {
     pos
 }
 
+use makepad_widgets::{Cx, LiveNew};
+
+/// Constructs a headless [`IdeApp`] for testing with isolated configuration.
+///
+/// Automatically creates a unique thread-isolated temporary directory for
+/// configuration so tests never read or mutate the developer's real
+/// `%APPDATA%\CrawRAD` IDE state (such as `makepad-dock-layout.ron`).
+pub(crate) fn create_test_ide_app() -> (Cx, super::IdeApp) {
+    let test_dir = std::env::temp_dir().join(format!(
+        "crawrad_test_config_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::create_dir_all(&test_dir);
+    crawrad_project::desktop::set_config_folder_override(Some(test_dir));
+
+    let mut cx = Cx::new(Box::new(|_, _| {}));
+    super::IdeApp::register_main_module(&mut cx);
+    crate::ide_app::live_design(&mut cx);
+    let mut erros = Vec::new();
+    {
+        let registro = cx.live_registry.clone();
+        let mut registro = registro.borrow_mut();
+        registro.expand_all_documents(&mut erros);
+        for erro in erros.drain(..) {
+            println!(
+                "<<<CRAWRAD-CASCA-GATE-EXPANSAO>>> {}",
+                registro.live_error_to_live_file_error(erro)
+            );
+        }
+    }
+    cx.live_scan_dependencies();
+    cx.native_load_dependencies();
+
+    let app = super::IdeApp::new_main(&mut cx).expect("instantiate headless IdeApp");
+    (cx, app)
+}
+
+#[test]
+fn test_harness_isolates_config_from_real_ide_state() {
+    let (_cx, _app) = create_test_ide_app();
+
+    let layout_path = crawrad_project::desktop::dock_layout_file_path()
+        .expect("dock layout file path must resolve");
+    let real_config_dir = crawrad_project::workspace::config_folder()
+        .expect("real workspace config folder must resolve");
+
+    assert_ne!(
+        layout_path.parent(),
+        Some(real_config_dir.as_path()),
+        "harness failed to isolate: layout path resolved to the real user config directory ({:?})",
+        real_config_dir
+    );
+}
+
 /// Each color role of the Makepad shell and the `Paleta::ESCURA` field that
 /// defines it. The token name is the field name in uppercase, on purpose:
 /// reading one side reveals the other without a lookup table.

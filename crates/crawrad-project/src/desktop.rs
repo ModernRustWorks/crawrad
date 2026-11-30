@@ -7,7 +7,21 @@
 //! dropped, and only a missing or foreign header throws the file away.
 
 use crawrad_note::note;
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+
+thread_local! {
+    static CONFIG_DIR_OVERRIDE: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+}
+
+/// Sets a thread-local override for the configuration directory where the dock layout is located.
+/// When set to `Some(path)`, [`dock_layout_file_path`] resolves relative to `path`.
+/// When set to `None`, path resolution falls back to the real IDE configuration folder.
+pub fn set_config_folder_override(dir: Option<PathBuf>) {
+    CONFIG_DIR_OVERRIDE.with(|cell| {
+        *cell.borrow_mut() = dir;
+    });
+}
 
 #[note("desktop-header")]
 pub const HEADER: &str = "crawrad-desktop 1";
@@ -19,6 +33,12 @@ pub const DOCK_WIDTH: f64 = 300.0;
 pub const CHAT_WIDTH: f64 = 390.0;
 
 pub fn dock_layout_file_path() -> Option<PathBuf> {
+    if let Some(dir) = CONFIG_DIR_OVERRIDE.with(|cell| cell.borrow().clone()) {
+        return Some(dir.join(DOCK_LAYOUT_FILE));
+    }
+    if let Some(env_dir) = std::env::var_os("CRAWRAD_CONFIG_DIR").filter(|s| !s.is_empty()) {
+        return Some(PathBuf::from(env_dir).join(DOCK_LAYOUT_FILE));
+    }
     Some(crate::workspace::config_folder()?.join(DOCK_LAYOUT_FILE))
 }
 

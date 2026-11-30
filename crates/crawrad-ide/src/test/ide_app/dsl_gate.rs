@@ -42,8 +42,6 @@ use std::process::Command;
 
 use makepad_widgets::*;
 
-use super::IdeApp;
-
 /// Variable that authorizes the probe to run (only the parent process defines it).
 const VAR_SONDA: &str = "CRAWRAD_DSL_GATE_CASCA";
 
@@ -134,45 +132,7 @@ fn sonda_da_casca() {
         return;
     }
 
-    let mut cx = Cx::new(Box::new(|_, _| {}));
-
-    // Without this, `expand_all_documents` panics on the `unwrap()` of `main_module`
-    // (`live_registry.rs:952`).
-    IdeApp::register_main_module(&mut cx);
-
-    // A single call: the shell's `live_design!` calls `live_design_with` for
-    // each type BEFORE registering its own body
-    // (`makepad-derive-live-1.0.0/src/live_design_macro.rs:29-30`), and it is the
-    // `live_design_with` of `IdeApp` that passes through `LiveRegister` — that is,
-    // through `makepad_widgets`, the theme, and `crawrad-runtime-makepad`. If the
-    // registration order is wrong, it is wrong here too.
-    super::live_design(&mut cx);
-
-    // ---- stage 1: expansion, with errors in hand ----
-    let mut erros = Vec::new();
-    {
-        let registro = cx.live_registry.clone();
-        let mut registro = registro.borrow_mut();
-        registro.expand_all_documents(&mut erros);
-        for erro in erros.drain(..) {
-            println!(
-                "{MARCA_EXPANSAO} {}",
-                registro.live_error_to_live_file_error(erro)
-            );
-        }
-    }
-
-    // Fonts, without which any `text_style` panics headless
-    // (`makepad-draw-1.0.0/src/shader/draw_text.rs:599`). Both methods are
-    // public and this is the same order as the native backend
-    // (`makepad-platform-1.0.0/src/os/windows/windows.rs:430-431`).
-    cx.live_scan_dependencies();
-    cx.native_load_dependencies();
-
-    // ---- stage 2: instantiation ----
-    let Some(app) = IdeApp::new_main(&mut cx) else {
-        panic!("IdeApp was not found in the expanded DSL");
-    };
+    let (mut cx, app) = super::tests::create_test_ide_app();
 
     // The canvas from ADR 0027 must be there, and must be a real
     // `DesignCanvas`: if `use link::crawrad::*` disappears, `<DesignCanvas>` becomes an
