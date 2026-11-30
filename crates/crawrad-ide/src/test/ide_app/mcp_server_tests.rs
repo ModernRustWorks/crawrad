@@ -15,6 +15,14 @@ use makepad_widgets::{Cx, LiveNew};
 
 /// Creates a headless IdeApp with an open Form document.
 fn create_test_ide_app() -> (Cx, IdeApp) {
+    let test_dir = std::env::temp_dir().join(format!(
+        "crawrad_test_config_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::create_dir_all(&test_dir);
+    crawrad_project::desktop::set_config_folder_override(Some(test_dir));
+
     let mut cx = Cx::new(Box::new(|_, _| {}));
     IdeApp::register_main_module(&mut cx);
     crate::ide_app::live_design(&mut cx);

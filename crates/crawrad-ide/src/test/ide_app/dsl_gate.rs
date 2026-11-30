@@ -169,6 +169,14 @@ fn sonda_da_casca() {
     cx.live_scan_dependencies();
     cx.native_load_dependencies();
 
+    let test_dir = std::env::temp_dir().join(format!(
+        "crawrad_test_config_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::create_dir_all(&test_dir);
+    crawrad_project::desktop::set_config_folder_override(Some(test_dir));
+
     // ---- stage 2: instantiation ----
     let Some(app) = IdeApp::new_main(&mut cx) else {
         panic!("IdeApp was not found in the expanded DSL");

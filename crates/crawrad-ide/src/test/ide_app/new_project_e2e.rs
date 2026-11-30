@@ -239,6 +239,14 @@ fn test_e2e_mcp_project_lifecycle() {
     cx.live_scan_dependencies();
     cx.native_load_dependencies();
 
+    let test_dir = std::env::temp_dir().join(format!(
+        "crawrad_test_config_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::create_dir_all(&test_dir);
+    crawrad_project::desktop::set_config_folder_override(Some(test_dir));
+
     let mut app = IdeApp::new_main(&mut cx).expect("instantiate headless IdeApp");
     let mut server = McpServer::new("test-mcp-lifecycle");
 
