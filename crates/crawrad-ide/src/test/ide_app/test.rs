@@ -116,6 +116,61 @@ fn agulha_unica(fonte: &str, agulha: &str, token: &str) -> usize {
     pos
 }
 
+use makepad_widgets::{Cx, LiveNew};
+
+/// Constructs a headless [`IdeApp`] for testing with isolated configuration.
+///
+/// Automatically creates a unique thread-isolated temporary directory for
+/// configuration so tests never read or mutate the developer's real
+/// `%APPDATA%\CrawRAD` IDE state (such as `makepad-dock-layout.ron`).
+pub(crate) fn create_test_ide_app() -> (Cx, super::IdeApp) {
+    let test_dir = std::env::temp_dir().join(format!(
+        "crawrad_test_config_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    let _ = std::fs::create_dir_all(&test_dir);
+    crawrad_project::desktop::set_config_folder_override(Some(test_dir));
+
+    let mut cx = Cx::new(Box::new(|_, _| {}));
+    super::IdeApp::register_main_module(&mut cx);
+    crate::ide_app::live_design(&mut cx);
+    let mut erros = Vec::new();
+    {
+        let registro = cx.live_registry.clone();
+        let mut registro = registro.borrow_mut();
+        registro.expand_all_documents(&mut erros);
+        for erro in erros.drain(..) {
+            println!(
+                "<<<CRAWRAD-CASCA-GATE-EXPANSAO>>> {}",
+                registro.live_error_to_live_file_error(erro)
+            );
+        }
+    }
+    cx.live_scan_dependencies();
+    cx.native_load_dependencies();
+
+    let app = super::IdeApp::new_main(&mut cx).expect("instantiate headless IdeApp");
+    (cx, app)
+}
+
+#[test]
+fn test_harness_isolates_config_from_real_ide_state() {
+    let (_cx, _app) = create_test_ide_app();
+
+    let layout_path = crawrad_project::desktop::dock_layout_file_path()
+        .expect("dock layout file path must resolve");
+    let real_config_dir = crawrad_project::workspace::config_folder()
+        .expect("real workspace config folder must resolve");
+
+    assert_ne!(
+        layout_path.parent(),
+        Some(real_config_dir.as_path()),
+        "harness failed to isolate: layout path resolved to the real user config directory ({:?})",
+        real_config_dir
+    );
+}
+
 /// Each color role of the Makepad shell and the `Paleta::ESCURA` field that
 /// defines it. The token name is the field name in uppercase, on purpose:
 /// reading one side reveals the other without a lookup table.
@@ -302,25 +357,16 @@ fn a_focused_check_box_does_not_look_checked() {
     }
 }
 
-fn create_test_ide_app() -> (makepad_widgets::Cx, super::IdeApp) {
-    use super::{Center, Doc, IdeApp};
+/// The headless app of `create_test_ide_app`, with a form already open in the
+/// Design centre -- what a build dialog test needs to have something to draw
+/// over. The configuration isolation comes with the base helper; do not
+/// reinstate a second `Cx` here.
+fn create_test_ide_app_with_form() -> (makepad_widgets::Cx, super::IdeApp) {
+    use super::{Center, Doc};
     use crawrad_ir::{Document, Rect};
     use crawrad_registry::Registry;
-    use makepad_widgets::LiveNew;
 
-    let mut cx = makepad_widgets::Cx::new(Box::new(|_, _| {}));
-    IdeApp::register_main_module(&mut cx);
-    crate::ide_app::live_design(&mut cx);
-    let mut errors = Vec::new();
-    {
-        let reg = cx.live_registry.clone();
-        let mut reg = reg.borrow_mut();
-        reg.expand_all_documents(&mut errors);
-    }
-    cx.live_scan_dependencies();
-    cx.native_load_dependencies();
-
-    let mut app = IdeApp::new_main(&mut cx).expect("instantiate headless IdeApp");
+    let (cx, mut app) = create_test_ide_app();
 
     let registry = Registry::builtin();
     let mut d = Document::new("form_main", "Form");
@@ -344,7 +390,7 @@ fn centered_build_run_dialog_is_visible_and_corner_card_hidden_during_run() {
     use crawrad_project::build_settings::BuildMode;
     use makepad_widgets::{LiveId, id};
 
-    let (mut cx, mut app) = create_test_ide_app();
+    let (mut cx, mut app) = create_test_ide_app_with_form();
     let now = std::time::Instant::now();
     app.build.mode = BuildMode::Run;
     app.build.start_run(

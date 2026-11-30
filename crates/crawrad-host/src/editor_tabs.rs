@@ -62,6 +62,8 @@ pub struct EditorTabs {
     active: Option<usize>,
     /// Each file's caret (0-based line, byte) when it last left the front.
     carets: std::collections::BTreeMap<PathBuf, (usize, usize)>,
+    /// Active module unit file when viewing a form's code, without adding to `files`.
+    module_unit: Option<PathBuf>,
 }
 
 impl EditorTabs {
@@ -87,9 +89,14 @@ impl EditorTabs {
 
     #[note("editor-tabs-editortabs-active-file")]
     pub fn active_file(&self) -> Option<&Path> {
-        self.active
-            .and_then(|i| self.files.get(i))
-            .map(|p| p.as_path())
+        match self.active {
+            Some(i) => self.files.get(i).map(PathBuf::as_path),
+            None => self.module_unit.as_deref(),
+        }
+    }
+
+    pub fn module_unit(&self) -> Option<&Path> {
+        self.module_unit.as_deref()
     }
 
     #[note("editor-tabs-editortabs-position")]
@@ -100,6 +107,20 @@ impl EditorTabs {
     #[note("editor-tabs-editortabs-open")]
     pub fn open(&mut self, path: impl Into<PathBuf>) -> usize {
         let path = path.into();
+        if crawrad_project::source::is_module_path(&path) {
+            let unit = if path.extension().is_some_and(|e| e == "rs") {
+                path
+            } else {
+                crawrad_project::source::unit_path(&path)
+            };
+            if let Some(pos) = self.position(&unit) {
+                self.files.remove(pos);
+            }
+            self.active = None;
+            self.module_unit = Some(unit);
+            return 0;
+        }
+        self.module_unit = None;
         let i = match self.position(&path) {
             Some(i) => i,
             None => {
@@ -115,12 +136,13 @@ impl EditorTabs {
     pub fn activate(&mut self, i: usize) {
         if i < self.files.len() {
             self.active = Some(i);
+            self.module_unit = None;
         }
     }
 
     #[note("editor-tabs-editortabs-remember-caret")]
     pub fn remember_caret(&mut self, file: &Path, line: usize, byte: usize) {
-        if self.position(file).is_some() {
+        if self.position(file).is_some() || self.module_unit.as_deref() == Some(file) {
             self.carets.insert(file.to_path_buf(), (line, byte));
         }
     }
@@ -133,6 +155,7 @@ impl EditorTabs {
     #[note("editor-tabs-editortabs-show-design")]
     pub fn show_design(&mut self) {
         self.active = None;
+        self.module_unit = None;
     }
 
     #[note("editor-tabs-editortabs-close")]
@@ -166,6 +189,7 @@ impl EditorTabs {
     pub fn close_all(&mut self) {
         self.files.clear();
         self.active = None;
+        self.module_unit = None;
     }
 
     #[note("editor-tabs-editortabs-labels")]

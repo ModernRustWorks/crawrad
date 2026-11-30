@@ -54,6 +54,8 @@ live_design! {
     use link::crawrad_dialogs::*;
 
     IdeApp = {{IdeApp}} {
+        // The Run dialog is NOT mounted here: a sibling of `body` never draws.
+        // It lives inside `body` in `dsl_main.rs`, which is `Flow::Overlay`.
         ui: <CrawradMainUi> {}
         measure: { text_style: <CRAWRAD_FONT_CODE_ICONS> { font_size: (CRAWRAD_FONTE_PEQUENO) } }
     }
