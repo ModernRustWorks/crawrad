@@ -54,10 +54,7 @@ pub fn card(
     since_start: Duration,
     since_end: Option<Duration>,
 ) -> Option<Card> {
-    if since_end.is_none() && progress.verb() == "Running" {
-        return None;
-    }
-    if progress.verb() == "Running" && progress.state() == ProgressState::Failed {
+    if progress.verb() == "Running" {
         return None;
     }
     if let Some(end) = since_end {
