@@ -70,7 +70,7 @@ pub fn release_disabled_call(
 \n             // still take the focus on a click, so the form takes it back.
 \n             crawrad_runtime_makepad::tab_order::release_disabled(cx, &crawrad_tab);
 "
-        .to_string()
+    .to_string()
 }
 
 #[note("targets-makepad-tab-order-tab-key-call")]
