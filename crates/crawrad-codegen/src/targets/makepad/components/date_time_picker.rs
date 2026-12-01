@@ -144,11 +144,17 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
         let shown = crawrad_ir::date_time::shown_of(node);
         let top = (h - 14.0) * 0.5;
         Ok(format!(
-            "            {name} = <TextInput> {{\n\
-             \x20               {pos}\n\
-             \x20               width: {w}, height: {h}\n\
-             \x20               padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: 6.0 }}\n\
-             \x20               text: \"{shown}\"\n\
+            // The `<View>` carries the geometry and takes the visibility; the
+            // `TextInput` keeps the component's own id. A bare leaf goes on
+            // being painted — its `set_visible` is makepad's empty default.
+            "            {name}_vis = <View> {{\n\
+             \x20               width: Fit, height: Fit\n\
+             \x20               {name} = <TextInput> {{\n\
+             \x20                   {pos}\n\
+             \x20                   width: {w}, height: {h}\n\
+             \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: 6.0 }}\n\
+             \x20                   text: \"{shown}\"\n\
+             \x20               }}\n\
              \x20           }}\n"
         ))
     }

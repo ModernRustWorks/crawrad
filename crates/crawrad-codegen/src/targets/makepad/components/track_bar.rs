@@ -123,12 +123,19 @@ impl MakepadComponentCodegen for TrackBarCodegen {
             ""
         };
         Ok(format!(
-            "            {name} = <{widget}> {{\n\
-             \x20               {pos}\n\
-             \x20               width: {w}, height: {h},\n\
-             \x20               text: \"\", precision: 0,\n\
-             \x20               min: {min:.1}, max: {max:.1}, step: 1.0, default: {position:.1},\n\
-             \x20               axis: {axis},{label}\n\
+            // The `<View>` carries the geometry and takes the visibility; the
+            // slider keeps the component's own id. Makepad's sliders never
+            // override `set_visible`, so a bare one goes on being painted
+            // while already out of the focus chain.
+            "            {name}_vis = <View> {{\n\
+             \x20               width: Fit, height: Fit\n\
+             \x20               {name} = <{widget}> {{\n\
+             \x20                   {pos}\n\
+             \x20                   width: {w}, height: {h},\n\
+             \x20                   text: \"\", precision: 0,\n\
+             \x20                   min: {min:.1}, max: {max:.1}, step: 1.0, default: {position:.1},\n\
+             \x20                   axis: {axis},{label}\n\
+             \x20               }}\n\
              \x20           }}\n"
         ))
     }

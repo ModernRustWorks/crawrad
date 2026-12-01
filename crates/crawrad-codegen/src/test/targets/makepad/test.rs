@@ -753,11 +753,15 @@ fn sync_ui_sincroniza_visibilidade_e_texto_e_alterna_abas_de_page_control() {
         "self.ui.widget(id!(list_box1)).set_visible(cx, self.form.list_box1.visible && self.form.page_control1.active_page == 0);"
     ));
 
-    // Validates that Memo1 has its visibility and text synchronized
+    // Validates that Memo1 has its visibility and text synchronized.
+    // Visibility is driven on the `_vis` wrapper, never on the `TextInput`:
+    // makepad's leaf widgets never override `set_visible`, so the call on the
+    // leaf ran and did nothing while the control stayed on screen. The text,
+    // asserted below, still goes to the leaf — it keeps the component's id.
     assert!(
         designer_rs
             .conteudo
-            .contains("self.ui.widget(id!(memo1)).set_visible(cx, self.form.memo1.visible);")
+            .contains("self.ui.widget(id!(memo1_vis)).set_visible(cx, self.form.memo1.visible);")
     );
     assert!(
         designer_rs
@@ -3282,4 +3286,73 @@ fn the_window_is_the_form_not_the_components() {
             .find(|l| l.contains("inner_size"))
             .unwrap_or("(no inner_size)")
     );
+}
+
+/// Makepad's `WidgetNode::set_visible` ships empty, and the leaf widgets these
+/// classes adopt never override it, so a bare leaf goes on being painted after
+/// `visible: false`. Worse, it fails by halves: the focus table reads
+/// `visible && enabled`, so the widget does leave the focus chain and stop
+/// taking the caret while still being drawn — it looks alive and is dead.
+///
+/// Each of them must therefore emit a `<View>` wrapper that carries the
+/// geometry and takes the visibility, with the leaf keeping the component's
+/// own id so every other call still finds it. `SpinEdit` has done this all
+/// along, which is why it obeys.
+#[test]
+fn a_component_that_adopts_a_makepad_leaf_hides_through_a_view() {
+    let mut doc = Document::new("Form1", "Form");
+    {
+        let form = doc.node_mut("Form1").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 640.0, 480.0));
+        form.set_name("Form1");
+    }
+    // Every class whose emitter writes a bare makepad leaf, with the leaf it
+    // writes. A class added here without its wrapper fails this test.
+    let cases = [
+        ("Edit", "edit1", "TextInput"),
+        ("Memo", "memo1", "TextInput"),
+        ("MaskEdit", "mask_edit1", "TextInput"),
+        ("DateTimePicker", "date_time_picker1", "TextInput"),
+        ("RadioButton", "radio_button1", "RadioButton"),
+        ("TrackBar", "track_bar1", "SliderMinimal"),
+    ];
+    for (class, name, _) in &cases {
+        let mut n = Node::new(*name, *class);
+        n.set_name(*name);
+        n.set_rect(Rect::new(20.0, 20.0, 120.0, 32.0));
+        let _ = doc.add_child("Form1", n);
+    }
+
+    let files = GeradorMakepad
+        .gerar(&doc, "meu_app", &crawrad_registry::Registry::builtin())
+        .expect("must generate successfully");
+    let dsl = &files
+        .iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
+        .expect("the designer file")
+        .conteudo;
+
+    for (class, name, leaf) in &cases {
+        let wrapper = format!("{name}_vis = <View>");
+        assert!(
+            dsl.contains(&wrapper),
+            "{class} must emit `{wrapper}`: its `{leaf}` cannot hide itself"
+        );
+        // Nesting, not just presence: the leaf must sit INSIDE the wrapper.
+        // Checking indentation would not do it — a deeper line still contains
+        // the shallower one as a substring, which is how this test first
+        // passed a form it should have failed.
+        let at_wrapper = dsl.find(&wrapper).expect("the wrapper, asserted above");
+        let at_leaf = dsl
+            .find(&format!("{name} = <{leaf}>"))
+            .unwrap_or_else(|| panic!("{class} must keep its own id on the `{leaf}`"));
+        assert!(
+            at_wrapper < at_leaf,
+            "{class} emits `{name} = <{leaf}>` outside its wrapper, where `visible` cannot reach it"
+        );
+        assert!(
+            dsl.contains(&format!("id!({name}_vis)).set_visible")),
+            "{class} must drive visibility on the wrapper, not on the leaf"
+        );
+    }
 }

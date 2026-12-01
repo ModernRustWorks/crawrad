@@ -163,6 +163,14 @@ pub fn has_enabled_field(class: &str) -> bool {
     for_class(class).is_some_and(|c| c.struct_definition().contains("pub enabled: bool,"))
 }
 
+#[note("targets-makepad-components-visibility-wrapper")]
+pub fn needs_visibility_wrapper(class: &str) -> bool {
+    matches!(
+        class,
+        "Edit" | "Memo" | "MaskEdit" | "DateTimePicker" | "RadioButton" | "TrackBar"
+    )
+}
+
 #[note("targets-makepad-components-classes")]
 pub fn classes() -> Vec<&'static str> {
     REGISTRY.iter().map(|c| c.class()).collect()
