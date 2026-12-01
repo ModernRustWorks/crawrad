@@ -170,8 +170,8 @@ pub fn value_fields(class: &str) -> &'static [&'static str] {
     for_class_name(class).map_or(&[], |c| c.value_fields())
 }
 
-#[note("targets-egui-components-tem-readonly")]
-fn tem_readonly(class: &str) -> bool {
+#[note("targets-egui-components-has-readonly")]
+fn has_readonly(class: &str) -> bool {
     crawrad_registry::Registry::builtin()
         .get(class)
         .is_some_and(|d| d.props.iter().any(|p| p.key == "readonly"))
@@ -198,18 +198,18 @@ pub fn emitir_componente(ctx: &ContextoEmissao) -> Result<ResultadoComponente, E
         // The struct is cloned rather than the fields, and only when the
         // control is read-only: a field copy would be `.clone()` on a `bool`
         // and `clippy::clone_on_copy` would refuse the generated code.
-        let campos = comp.value_fields();
-        if !campos.is_empty() && tem_readonly(effective) {
-            let nome = ctx.nome;
-            let voltas: String = campos
+        let value_fields = comp.value_fields();
+        if !value_fields.is_empty() && has_readonly(effective) {
+            let field = ctx.nome;
+            let restores: String = value_fields
                 .iter()
-                .map(|c| format!("            self.{nome}.{c} = __ro.{c};\n"))
+                .map(|c| format!("            self.{field}.{c} = __ro.{c};\n"))
                 .collect();
             res.corpo = format!(
-                "        let __ro = if self.{nome}.readonly {{ Some(self.{nome}.clone()) }} else {{ None }};\n\
+                "        let __ro = if self.{field}.readonly {{ Some(self.{field}.clone()) }} else {{ None }};\n\
                  {}\
                  \x20       if let Some(__ro) = __ro {{\n\
-                 {voltas}\
+                 {restores}\
                  \x20       }}\n",
                 res.corpo
             );

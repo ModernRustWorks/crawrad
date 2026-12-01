@@ -1,6 +1,6 @@
 ---
 kind: doc
-id: targets-egui-components-tem-readonly
+id: targets-egui-components-has-readonly
 ---
 
 Whether the catalogue offers `ReadOnly` on this class.
