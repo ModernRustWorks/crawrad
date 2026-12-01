@@ -751,3 +751,7 @@ mod font_test;
 #[cfg(test)]
 #[path = "test/visibility_guard/test.rs"]
 mod visibility_guard_test;
+
+#[cfg(test)]
+#[path = "test/disabled_guard/test.rs"]
+mod disabled_guard_test;

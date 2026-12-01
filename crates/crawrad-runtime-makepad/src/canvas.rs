@@ -903,6 +903,9 @@ pub struct DesignCanvas {
     /// How the form's paper looks: see [`PageLook`].
     #[rust]
     page_look: PageLook,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 /// How the designer paints the form's paper.
@@ -1488,6 +1491,8 @@ fn draw_ruler(p: &mut Brush, area: Rect, ponteiro: Option<DVec2>, landing: Optio
 }
 
 impl Widget for DesignCanvas {
+    crate::crawrad_disabled!();
+
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
         if !self.visible {
             // Invisible, skip draw.
@@ -1666,6 +1671,10 @@ impl Widget for DesignCanvas {
 
     #[note("canvas-designcanvas-handle-event")]
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }
         if !self.visible {
             // Invisible, skip event.
             return;

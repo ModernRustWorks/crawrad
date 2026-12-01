@@ -411,13 +411,22 @@ pub struct CrawradHistoryPanel {
     /// The frame after the legend left or came back, to draw the bar again.
     #[rust]
     refit: NextFrame,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 #[crawrad_note::note("history-panel-legend-gap")]
 const LEGEND_GAP: f64 = 40.0;
 
 impl Widget for CrawradHistoryPanel {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }
         if !self.visible {
             // Invisible, skip event.
             return;

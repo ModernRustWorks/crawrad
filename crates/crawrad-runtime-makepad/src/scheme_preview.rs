@@ -85,6 +85,9 @@ pub struct CrawradSchemePreview {
     background: [f32; 4],
     #[rust]
     rows: Vec<PreviewRow>,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 const ROW_HEIGHT: f64 = 20.0;
@@ -93,6 +96,8 @@ const GUTTER_WIDTH: f64 = 30.0;
 const GUTTER_GAP: f64 = 8.0;
 
 impl Widget for CrawradSchemePreview {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, _cx: &mut Cx, _event: &Event, _scope: &mut Scope) {}
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {

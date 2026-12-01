@@ -196,6 +196,8 @@ pub struct CrawradPagination {
 }
 
 impl Widget for CrawradPagination {
+    crate::crawrad_disabled!(enabled);
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
         if !self.enabled || (self.visible_set && !self.visible) {
             return;

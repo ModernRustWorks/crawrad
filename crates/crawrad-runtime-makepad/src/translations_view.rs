@@ -666,10 +666,19 @@ pub struct TranslationsView {
     /// selected row is drawn (its template is new, so the click's item is not the drawn one).
     #[rust]
     edit_seed: Option<String>,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 impl Widget for TranslationsView {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }
         if !self.visible {
             // Invisible, skip event.
             return;

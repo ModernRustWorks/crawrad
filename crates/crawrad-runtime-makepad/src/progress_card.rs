@@ -127,10 +127,19 @@ live_design! {
 pub struct CrawradProgressCard {
     #[deref]
     view: View,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 impl Widget for CrawradProgressCard {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }
         if !self.visible {
             return;
         }

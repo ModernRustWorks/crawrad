@@ -243,6 +243,9 @@ pub struct CrawradDiffView {
     /// The thumbs' last place and width, so they are set only on a change.
     #[rust]
     thumbs: [(f64, f64); 2],
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 #[crawrad_note::note("diff-view-code-column-width")]
@@ -285,7 +288,13 @@ fn thumb_geometry(inner: f64, visible: usize, longest: usize, offset: usize) -> 
 }
 
 impl Widget for CrawradDiffView {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if self.disabled {
+            // Disabled, refuse input.
+            return;
+        }
         if !self.visible {
             // Invisible, skip event.
             return;

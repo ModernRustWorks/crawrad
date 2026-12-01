@@ -145,6 +145,8 @@ pub struct CrawradBreadcrumb {
 }
 
 impl Widget for CrawradBreadcrumb {
+    crate::crawrad_disabled!(enabled);
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
         if !self.visible {
             // Invisible, skip event.

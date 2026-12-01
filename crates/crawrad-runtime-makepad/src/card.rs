@@ -109,12 +109,21 @@ pub struct CrawradFormCard {
     #[live(true)]
     // Visibility toggle.
     pub visible: bool,
+    #[live(false)]
+    // Disabled controls refuse input; see `enabled::crawrad_disabled`.
+    pub disabled: bool,
 }
 
 impl Widget for CrawradFormCard {
+    crate::crawrad_disabled!();
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
         if !self.visible {
             // Invisible, skip event.
+            return;
+        }
+        if self.disabled {
+            // Disabled, refuse input.
             return;
         }
         // The children answer first (a button inside the card still works);

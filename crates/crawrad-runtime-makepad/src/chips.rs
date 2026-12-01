@@ -165,6 +165,8 @@ pub struct CrawradChips {
 }
 
 impl Widget for CrawradChips {
+    crate::crawrad_disabled!(enabled);
+
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
         if !self.visible || !self.enabled {
             return;
