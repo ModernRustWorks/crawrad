@@ -264,6 +264,7 @@ Class `CheckListBox` · born as `check_list_box1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Items (read-only) | collection | 3 items | Appearance |
 | CheckedItems | collection | (empty) | Appearance |
 | BorderRadius | whole number 0..512 | 4 | Appearance |
@@ -314,6 +315,7 @@ Class `Chips` · born as `chips1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Items (read-only) | collection | 3 items | Appearance |
 | ItemIndex | whole number -1..100000 | -1 | Behavior |
 | Removable | true / false | false | Behavior |
@@ -365,6 +367,7 @@ Class `ColorBox` · born as `color_box1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Selected | color | #000000 | Behavior |
 | BorderRadius | whole number 0..512 | 4 | Appearance |
 | Font | font | (default) | Appearance |
@@ -448,6 +451,7 @@ Class `Grid` · born as `grid1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | ColCount | whole number 1..100 | 5 | Behavior |
 | RowCount | whole number 0..100000 | 5 | Behavior |
 | FixedCols | whole number 0..10 | 0 | Behavior |
@@ -638,6 +642,7 @@ Class `MultiSelect` · born as `multi_select1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Items (read-only) | collection | 5 items | Appearance |
 | SelectedItems | collection | (empty) | Appearance |
 | TextHint | text | Select… | Appearance |
@@ -906,6 +911,7 @@ Class `SpinEdit` · born as `spin_edit1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Value | whole number -2147483648..2147483647 | 0 | Behavior |
 | MinValue | whole number -2147483648..2147483647 | 0 | Behavior |
 | MaxValue | whole number -2147483648..2147483647 | 0 | Behavior |
@@ -993,6 +999,7 @@ Class `Toggle` · born as `toggle1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Caption | text | Toggle | Appearance |
 | Checked | true / false | false | Behavior |
 | Font | font | (default) | Appearance |
@@ -1213,6 +1220,7 @@ Class `CheckBox` · born as `check_box1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Caption | text | CheckBox | Appearance |
 | Checked | true / false | false | Behavior |
 | State | one of: cbUnchecked, cbChecked, cbGrayed | cbUnchecked | Behavior |
@@ -1263,6 +1271,7 @@ Class `ComboBox` · born as `combo_box1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Items (read-only) | collection | 3 items | Appearance |
 | ItemIndex | whole number -1..100000 | -1 | Behavior |
 | Text | text | — | Appearance |
@@ -1712,6 +1721,7 @@ Class `RadioButton` · born as `radio_button1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Caption | text | RadioButton | Appearance |
 | Checked | true / false | false | Behavior |
 | BorderRadius | whole number 0..512 | 8 | Appearance |
@@ -1760,6 +1770,7 @@ Class `RadioGroup` · born as `radio_group1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Caption | text | RadioGroup | Appearance |
 | Items (read-only) | collection | 3 items | Appearance |
 | ItemIndex | whole number -1..100000 | -1 | Behavior |
@@ -1882,6 +1893,7 @@ Class `DateTimePicker` · born as `date_time_picker1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Kind | one of: dtkDate, dtkTime | dtkDate | Behavior |
 | DateTime | text | 2000-01-01 | Behavior |
 | MinDate | text | — | Behavior |
@@ -2131,6 +2143,7 @@ Class `TrackBar` · born as `track_bar1` · targets: all
 | AlignWithMargins | true / false | false | Layout |
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | TabStop | true / false | true | Behavior |
+| ReadOnly | true / false | false | Behavior |
 | Min | whole number -1000000..1000000 | 0 | Behavior |
 | Max | whole number -1000000..1000000 | 10 | Behavior |
 | Position | whole number 0..1000000 | 0 | Behavior |

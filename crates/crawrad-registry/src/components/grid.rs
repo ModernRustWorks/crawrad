@@ -12,6 +12,7 @@ pub fn grid() -> ComponentDesc {
         size: (320.0, 200.0),
         children: Children::Collection { item: "GridColumn" },
         props: [
+            Props::readonly(false),
             Props::col_count(5),
             Props::row_count(5),
             Props::fixed_cols(0),

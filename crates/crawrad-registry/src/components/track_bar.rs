@@ -11,6 +11,7 @@ pub fn track_bar() -> ComponentDesc {
         prefix: "tb",
         size: (150.0, 32.0),
         props: [
+            Props::readonly(false),
             Props::min(0),
             Props::max(10),
             Props::position(0),

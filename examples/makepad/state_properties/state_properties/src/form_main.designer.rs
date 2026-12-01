@@ -781,6 +781,7 @@ pub struct CheckBox {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub state: String,
     pub allow_grayed: bool,
     pub alignment: String,
@@ -798,6 +799,7 @@ pub struct RadioButton {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub font: Font,
     pub parent_font: bool,
 }
@@ -810,6 +812,7 @@ pub struct RadioGroup {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub text: String,
     pub items: Strings,
     pub item_index: i64,
@@ -826,6 +829,7 @@ pub struct ColorBox {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub selected: Color,
     pub font: Font,
     pub parent_font: bool,
@@ -861,6 +865,7 @@ pub struct ComboBox {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub text: String,
     pub style: String,
     pub sorted: bool,
@@ -879,6 +884,7 @@ pub struct DateTimePicker {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub kind: String,
     pub date_time: String,
     pub min_date: String,
@@ -959,6 +965,7 @@ pub struct Grid {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub col_count: i64,
     pub row_count: i64,
     pub fixed_cols: i64,
@@ -1142,6 +1149,7 @@ pub struct SpinEdit {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub value: i64,
     pub min_value: i64,
     pub max_value: i64,
@@ -1159,6 +1167,7 @@ pub struct Toggle {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub text: String,
     pub checked: bool,
     pub font: Font,
@@ -1269,6 +1278,7 @@ pub struct Chips {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub items: Strings,
     pub item_index: i64,
     pub removable: bool,
@@ -1324,6 +1334,7 @@ pub struct MultiSelect {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub items: Strings,
     pub selected_items: Strings,
     pub text_hint: String,
@@ -1342,6 +1353,7 @@ pub struct CheckListBox {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub items: Strings,
     pub checked_items: Strings,
     pub font: Font,
@@ -1422,6 +1434,7 @@ pub struct TrackBar {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub readonly: bool,
     pub min: i64,
     pub max: i64,
     pub position: i64,
@@ -2537,7 +2550,7 @@ impl App {
         self.ui.widget(id!(track_bar1_vis)).set_visible(cx, self.form.track_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(track_bar1), self.form.track_bar1.enabled);
         self.ui.slider(id!(track_bar1)).set_value(cx, self.form.track_bar1.position as f64);
-        let _ = (&self.form.track_bar1.enabled, &self.form.track_bar1.visible, &self.form.track_bar1.hint, &self.form.track_bar1.show_hint, &self.form.track_bar1.cursor, &self.form.track_bar1.popup_menu, &self.form.track_bar1.min, &self.form.track_bar1.max, &self.form.track_bar1.orientation, &self.form.track_bar1.page_size);
+        let _ = (&self.form.track_bar1.enabled, &self.form.track_bar1.visible, &self.form.track_bar1.hint, &self.form.track_bar1.show_hint, &self.form.track_bar1.cursor, &self.form.track_bar1.popup_menu, &self.form.track_bar1.readonly, &self.form.track_bar1.min, &self.form.track_bar1.max, &self.form.track_bar1.orientation, &self.form.track_bar1.page_size);
         self.ui.widget(id!(progress_bar1)).set_visible(cx, self.form.progress_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(progress_bar1), self.form.progress_bar1.enabled);
         self.ui.widget(id!(progress_bar1_dim)).set_visible(cx, self.form.progress_bar1.visible && !self.form.progress_bar1.enabled);
@@ -3129,16 +3142,16 @@ impl Default for FormMain {
             edit1: Edit { visible: true, enabled: true, text: "edit1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             memo1: Memo { visible: true, enabled: true, lines: Strings::from_text("Line1\nLine2\nLine3"), text: "Line1\nLine2\nLine3".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, word_wrap: true, want_returns: true, want_tabs: false, max_length: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             mask_edit1: MaskEdit { visible: true, enabled: true, text: crawrad_runtime::mask::shown_text("", ""), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, edit_mask: "".to_string() },
-            spin_edit1: SpinEdit { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), value: 0, min_value: 0, max_value: 0, increment: 1, editor_enabled: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            combo_box1: ComboBox { visible: true, enabled: true, selected: None, items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "".to_string(), style: "DropDownList".to_string(), sorted: false, drop_down_count: 8, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            check_box1: CheckBox { visible: true, enabled: true, checked: false, text: "check_box1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), state: "cbUnchecked".to_string(), allow_grayed: false, alignment: "taRightJustify".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            radio_button1: RadioButton { visible: true, enabled: true, checked: false, text: "radio_button1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            toggle1: Toggle { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Toggle".to_string(), checked: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            track_bar1: TrackBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min: 0, max: 10, position: 0, orientation: "Horizontal".to_string(), page_size: 2 },
+            spin_edit1: SpinEdit { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, value: 0, min_value: 0, max_value: 0, increment: 1, editor_enabled: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            combo_box1: ComboBox { visible: true, enabled: true, selected: None, items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "".to_string(), style: "DropDownList".to_string(), sorted: false, drop_down_count: 8, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            check_box1: CheckBox { visible: true, enabled: true, checked: false, text: "check_box1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, state: "cbUnchecked".to_string(), allow_grayed: false, alignment: "taRightJustify".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            radio_button1: RadioButton { visible: true, enabled: true, checked: false, text: "radio_button1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            toggle1: Toggle { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "Toggle".to_string(), checked: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            track_bar1: TrackBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, min: 0, max: 10, position: 0, orientation: "Horizontal".to_string(), page_size: 2 },
             progress_bar1: ProgressBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min: 0, max: 100, position: 0, step: 10, orientation: "Horizontal".to_string(), smooth: true },
             scroll_bar1: ScrollBar { visible: true, enabled: true, position: 0.0, min: 0.0, max: 100.0, small_change: 1.0, large_change: 10.0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
             list_box1: ListBox { visible: true, enabled: true, selected: None, selection: Vec::new(), items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), multi_select: false, sorted: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            check_list_box1: CheckListBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: Strings::from_slice(&["Rust", "egui", "Makepad"]), checked_items: Strings::from_slice(&[]), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            check_list_box1: CheckListBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), checked_items: Strings::from_slice(&[]), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             list_view1: ListView { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: vec![
                 ListViewItem { text: "Item 1".to_string(), sub_items: vec!["SubItem 1".to_string()] },
                 ListViewItem { text: "Item 2".to_string(), sub_items: vec!["SubItem 2".to_string()] },
@@ -3151,6 +3164,7 @@ visible: true,
     show_hint: true,
     cursor: Cursor::Default,
     popup_menu: "".to_string(),
+    readonly: false,
     col_count: 5,
     row_count: 5,
     fixed_cols: 0,
@@ -3166,8 +3180,8 @@ visible: true,
     cells: Default::default(),
     ..Default::default()
 },
-            multi_select1: MultiSelect { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: Strings::from_slice(&["Rust", "egui", "Makepad", "Slint", "Iced"]), selected_items: Strings::from_slice(&[]), text_hint: "Select…".to_string(), drop_down_count: 6, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            chips1: Chips { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: Strings::from_slice(&["Rust", "egui", "Makepad"]), item_index: -1, removable: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            multi_select1: MultiSelect { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad", "Slint", "Iced"]), selected_items: Strings::from_slice(&[]), text_hint: "Select…".to_string(), drop_down_count: 6, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            chips1: Chips { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), item_index: -1, removable: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             badge1: Badge { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "New".to_string(), kind: "bkPrimary".to_string(), outline: false, count: 0, max_count: 99, associate: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             button4: Button { visible: true, enabled: true, text: "button4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "bit_btn1".to_string(), kind: "bkCustom".to_string(), glyph: Picture::empty(), num_glyphs: 1 },
@@ -3189,9 +3203,9 @@ visible: true,
             pagination1: Pagination { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), page_count: 10, page_index: 0, max_buttons: 7, show_arrows: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             status_bar1: StatusBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), simple_text: "".to_string(), simple_panel: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             tool_bar1: ToolBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), flat: true, show_captions: false, button_width: 24, button_height: 24 },
-            color_box1: ColorBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), selected: Color::rgba(0, 0, 0, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            date_time_picker1: DateTimePicker { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), kind: "dtkDate".to_string(), date_time: "2000-01-01".to_string(), min_date: "".to_string(), max_date: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, shown: "01/01/2000".to_string() },
-            radio_group1: RadioGroup { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "RadioGroup".to_string(), items: Strings::from_slice(&["Option 1", "Option 2", "Option 3"]), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            color_box1: ColorBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, selected: Color::rgba(0, 0, 0, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            date_time_picker1: DateTimePicker { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, kind: "dtkDate".to_string(), date_time: "2000-01-01".to_string(), min_date: "".to_string(), max_date: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, shown: "01/01/2000".to_string() },
+            radio_group1: RadioGroup { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "RadioGroup".to_string(), items: Strings::from_slice(&["Option 1", "Option 2", "Option 3"]), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             timer1: Timer { enabled: true, interval_ms: 1000 },
         }
     }
@@ -3220,12 +3234,12 @@ impl MatchEvent for App {
         if self.form.button3.enabled && self.ui.button(id!(button3)).clicked(actions) {
             self.form.toggle_readonly();
         }
-        if self.form.edit1.enabled && let Some(_val) = self.ui.text_input(id!(edit1)).changed(actions) {
+        if self.form.edit1.enabled && !self.form.edit1.readonly && let Some(_val) = self.ui.text_input(id!(edit1)).changed(actions) {
             let _val = crawrad_runtime_makepad::memo::hold_to(cx, &self.ui.text_input(id!(edit1)), &_val, self.form.edit1.max_length).unwrap_or(_val);
             let _val = crawrad_runtime_makepad::edit::hold_case(cx, &self.ui.text_input(id!(edit1)), &_val, &self.form.edit1.char_case).unwrap_or(_val);
             self.form.edit1.text = _val;
         }
-        if self.form.memo1.enabled {
+        if self.form.memo1.enabled && !self.form.memo1.readonly {
             let ti = self.ui.text_input(id!(memo1));
             let max_length = self.form.memo1.max_length;
             if let Some(_val) = self.ui.text_input(id!(memo1)).changed(actions) {
@@ -3253,14 +3267,14 @@ impl MatchEvent for App {
                 self.form.memo1.lines = Strings::from_text(&_val);
             }
         }
-        if self.form.mask_edit1.enabled && let Some(_val) = self.ui.text_input(id!(mask_edit1)).changed(actions) {
+        if self.form.mask_edit1.enabled && !self.form.mask_edit1.readonly && let Some(_val) = self.ui.text_input(id!(mask_edit1)).changed(actions) {
             let _val = crawrad_runtime_makepad::memo::hold_to(cx, &self.ui.text_input(id!(mask_edit1)), &_val, self.form.mask_edit1.max_length).unwrap_or(_val);
             let _val = crawrad_runtime_makepad::edit::hold_case(cx, &self.ui.text_input(id!(mask_edit1)), &_val, &self.form.mask_edit1.char_case).unwrap_or(_val);
             // the mask shapes what was typed; the caret goes to the next editable position
             let _val = crawrad_runtime_makepad::edit::hold_mask(cx, &self.ui.text_input(id!(mask_edit1)), &self.form.mask_edit1.text, &_val, &self.form.mask_edit1.edit_mask).unwrap_or(_val);
             self.form.mask_edit1.text = _val;
         }
-        if self.form.spin_edit1.enabled {
+        if self.form.spin_edit1.enabled && !self.form.spin_edit1.readonly {
             {
                 let step = self.form.spin_edit1.increment.max(1);
                 let mut moved = false;
@@ -3284,7 +3298,7 @@ impl MatchEvent for App {
                 }
             }
         }
-        if self.form.combo_box1.enabled {
+        if self.form.combo_box1.enabled && !self.form.combo_box1.readonly {
             if let Some(_val) = self.ui.crawrad_combo_box(id!(combo_box1)).selected(actions) {
                 self.form.combo_box1.selected = Some(_val);
                 if let Some(item_text) = self.form.combo_box1.items.get(_val) {
@@ -3296,7 +3310,7 @@ impl MatchEvent for App {
                 self.form.combo_box1.selected = self.form.combo_box1.items.iter().position(|it| it == &_val);
             }
         }
-        if self.form.check_box1.enabled && let Some(_val) = self.ui.check_box(id!(check_box1_box)).changed(actions) {
+        if self.form.check_box1.enabled && !self.form.check_box1.readonly && let Some(_val) = self.ui.check_box(id!(check_box1_box)).changed(actions) {
             let next = if self.form.check_box1.allow_grayed {
                 match self.form.check_box1.state.as_str() {
                     "cbUnchecked" => "cbChecked",
@@ -3311,13 +3325,13 @@ impl MatchEvent for App {
             self.form.check_box1.state = next.to_string();
             self.form.check_box1.checked = next == "cbChecked";
         }
-        if self.form.radio_button1.enabled && let RadioButtonAction::Clicked = actions.find_widget_action_cast(self.ui.radio_button(id!(radio_button1)).widget_uid()) {
+        if self.form.radio_button1.enabled && !self.form.radio_button1.readonly && let RadioButtonAction::Clicked = actions.find_widget_action_cast(self.ui.radio_button(id!(radio_button1)).widget_uid()) {
             self.form.radio_button1.checked = true;
         }
-        if self.form.toggle1.enabled && let Some(_val) = self.ui.check_box(id!(toggle1)).changed(actions) {
+        if self.form.toggle1.enabled && !self.form.toggle1.readonly && let Some(_val) = self.ui.check_box(id!(toggle1)).changed(actions) {
             self.form.toggle1.checked = _val;
         }
-        if self.form.track_bar1.enabled && let Some(_val) = self.ui.slider(id!(track_bar1)).slided(actions) {
+        if self.form.track_bar1.enabled && !self.form.track_bar1.readonly && let Some(_val) = self.ui.slider(id!(track_bar1)).slided(actions) {
             self.form.track_bar1.position = _val.round() as i64;
         }
         if self.form.scroll_bar1.enabled {
@@ -3347,7 +3361,7 @@ impl MatchEvent for App {
             self.form.list_box1.selected = Some(_val);
             let _ = changed;
         }
-        if self.form.check_list_box1.enabled && let Some((i, on)) = self.ui.crawrad_check_list_box(id!(check_list_box1)).toggled(actions) {
+        if self.form.check_list_box1.enabled && !self.form.check_list_box1.readonly && let Some((i, on)) = self.ui.crawrad_check_list_box(id!(check_list_box1)).toggled(actions) {
             crawrad_runtime_makepad::check_list::set_checked_item(&self.form.check_list_box1.items, &mut self.form.check_list_box1.checked_items, i, on);
         }
         if self.form.list_view1.enabled && let Some(_val) = self.ui.crawrad_list_view(id!(list_view1)).selected(actions) {
@@ -3363,7 +3377,7 @@ impl MatchEvent for App {
                 }
             }
         }
-        if self.form.grid1.enabled {
+        if self.form.grid1.enabled && !self.form.grid1.readonly {
             if let Some((col, row)) = self.ui.crawrad_string_grid(id!(grid1)).cell_selected(actions) {
                 self.form.grid1.selected = Some((col, row));
             }
@@ -3371,14 +3385,14 @@ impl MatchEvent for App {
                 self.form.grid1.cells.set(col, row, text);
             }
         }
-        if self.form.multi_select1.enabled {
+        if self.form.multi_select1.enabled && !self.form.multi_select1.readonly {
             let mse = self.ui.crawrad_multi_select(id!(multi_select1));
             if mse.changed(actions) {
                 let new_selected = mse.selected_items();
                 self.form.multi_select1.selected_items = Strings::from_slice(&new_selected.iter().map(|s| s.as_str()).collect::<Vec<_>>());
             }
         }
-        if self.form.chips1.enabled {
+        if self.form.chips1.enabled && !self.form.chips1.readonly {
             if let Some(i) = self.ui.crawrad_chips(id!(chips1)).selected(actions) {
                 self.form.chips1.item_index = i as i64;
             }
@@ -3457,14 +3471,14 @@ impl MatchEvent for App {
         if self.form.pagination1.enabled && let Some(i) = self.ui.crawrad_pagination(id!(pagination1)).changed(actions) {
             self.form.pagination1.page_index = i as i64;
         }
-        if self.form.color_box1.enabled && let Some(i) = self.ui.drop_down(id!(color_box1_list)).selected(actions) {
+        if self.form.color_box1.enabled && !self.form.color_box1.readonly && let Some(i) = self.ui.drop_down(id!(color_box1_list)).selected(actions) {
             let before = self.form.color_box1.selected;
             if let Some((_, c)) = CRAWRAD_STANDARD_COLORS.get(i) {
                 self.form.color_box1.selected = *c;
             }
             let _ = before;
         }
-        if self.form.date_time_picker1.enabled && let Some(_val) = self.ui.text_input(id!(date_time_picker1)).changed(actions) {
+        if self.form.date_time_picker1.enabled && !self.form.date_time_picker1.readonly && let Some(_val) = self.ui.text_input(id!(date_time_picker1)).changed(actions) {
             let kind = crawrad_runtime::date_time::DateTimeKind::parse_kind(&self.form.date_time_picker1.kind);
             let _val = crawrad_runtime_makepad::edit::hold_mask(cx, &self.ui.text_input(id!(date_time_picker1)), &self.form.date_time_picker1.shown, &_val, kind.mask()).unwrap_or(_val);
             self.form.date_time_picker1.shown = _val.clone();
@@ -3475,7 +3489,7 @@ impl MatchEvent for App {
                 }
             }
         }
-        if self.form.radio_group1.enabled && let Some(i) = self.ui.crawrad_radio_group(id!(radio_group1)).picked(actions) {
+        if self.form.radio_group1.enabled && !self.form.radio_group1.readonly && let Some(i) = self.ui.crawrad_radio_group(id!(radio_group1)).picked(actions) {
             self.form.radio_group1.item_index = i as i64;
         }
         self.sync_ui(cx);

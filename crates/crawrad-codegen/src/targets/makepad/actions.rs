@@ -24,7 +24,18 @@ pub fn generate_actions_dispatch(
             code.push_str(&block);
             continue;
         }
-        code.push_str(&guarded(&format!("self.form.{field}.enabled"), &block));
+        // `ReadOnly` refuses the CHANGE where `Enabled` refuses the control.
+        // Both ride this seam because for these classes the action IS the
+        // change: a CheckBox reports being ticked, a Slider being dragged.
+        // Unlike `Enabled` it draws NOTHING — a read-only field in a classic
+        // RAD form is a normal-looking field you simply cannot change — so
+        // there is no counterpart here to the `_dim` layer.
+        let guard = if components::has_readonly_field(effective) {
+            format!("self.form.{field}.enabled && !self.form.{field}.readonly")
+        } else {
+            format!("self.form.{field}.enabled")
+        };
+        code.push_str(&guarded(&guard, &block));
     }
 
     Ok(code)

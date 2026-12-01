@@ -112,9 +112,14 @@ fn enabled_reaches_every_widget_and_guards_its_events() {
     assert!(code.contains(
         "crawrad_runtime_makepad::enabled::disabled_mark(cx, &self.ui, id!(chk_opt_box), self.form.chk_opt.checked);"
     ));
-    // the dispatch: the CheckBox's change only reaches the form while it is enabled
+    // The dispatch: the CheckBox's change reaches the form only while it is
+    // enabled AND not read-only. The two ride one seam because for a box the
+    // action IS the change, but they are not the same idea: `Enabled` also
+    // greys the control out, `ReadOnly` deliberately does not.
     let guard = code
-        .find("if self.form.chk_opt.enabled && let Some(_val) = self.ui.check_box(")
+        .find(
+            "if self.form.chk_opt.enabled && !self.form.chk_opt.readonly && let Some(_val) = self.ui.check_box(",
+        )
         .expect("the guard");
     let change = code
         .find("check_box(id!(chk_opt_box)).changed(actions)")

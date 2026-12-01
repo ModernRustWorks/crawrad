@@ -11,6 +11,13 @@ impl EguiComponentCodegen for CheckListBoxCodegen {
         "CheckListBox"
     }
 
+    // What the person changes by operating it. `ReadOnly` puts these
+    // back after the frame has drawn, so the control still looks and
+    // feels normal and simply does not change.
+    fn value_fields(&self) -> &'static [&'static str] {
+        &["checked_items"]
+    }
+
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_CHECKLISTBOX)
     }
