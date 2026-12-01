@@ -62,6 +62,39 @@
     `-NoDeny`. The parameter remains for a machine that does not have the binary and still
     wants to run the rest — and, if you use it, the summary says you used it.
 
+.PARAMETER MinFreeGb
+    The free space, in GB, below which this gate complains in red — on the
+    first line, and again on the LAST one, the line people paste into reports.
+    Default 60.
+
+    It complains, it does not refuse: how much room a machine needs is the
+    owner's call, not this file's. There is one exception: under
+    `$HALT_FREE_GB` — 30 GB, the owner's own number — the gate stops before
+    spending anything, because a build that starts there does not fail
+    honestly. On 30/11/2026, with 64 KB free, it answered with `link.exe`
+    errors and `could not compile` across twenty crates, and said `not enough
+    space on the disk` exactly once, buried. One `target/` of this workspace
+    measures over 14 GB, so the floor has to sit well above a single run.
+
+    Raise it on a machine that keeps several worktrees: each one carries a
+    `target/` of several GB, and they are what fills a drive.
+
+.PARAMETER MaxTrees
+    How many worktrees of this repository may exist at once, counting the
+    primary checkout. Default 5, and it is the owner's rule (30/11/2026):
+    *"não gere nenhum trabalho para passar de 5 worktree, sempre vai
+    finalizando para liberar"*.
+
+    The budget is not tidiness, it is arithmetic: every worktree carries its
+    own `target/`, one of them measures over 14 GB here, and on 30/11/2026
+    fifteen of them took the drive to 64 KB free. A worktree is a slot you
+    borrow and give back by FINISHING the subject — `git worktree remove`
+    keeps every commit on the branch, so giving the slot back costs nothing.
+
+    Over the budget the gate says so in red, and the last line carries it. It
+    does NOT refuse: running this gate is how a subject gets finished, and a
+    gate that refuses to run would lock the only door out.
+
 .EXAMPLE
     .\gate.ps1 -Fast
     While working.
@@ -83,7 +116,9 @@
 param(
     [Alias('Rapido')][switch]$Fast,
     [Alias('SemDocker')][switch]$NoDocker,
-    [Alias('SemDeny')][switch]$NoDeny
+    [Alias('SemDeny')][switch]$NoDeny,
+    [Alias('DiscoMinimoGb')][int]$MinFreeGb = 60,
+    [Alias('MaxWorktrees')][int]$MaxTrees = 5
 )
 
 $ErrorActionPreference = 'Stop'
@@ -101,6 +136,22 @@ if (Test-Path variable:PSNativeCommandUseErrorActionPreference) {
 Set-Location -LiteralPath $PSScriptRoot
 
 $TARGETS = @('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin')
+
+# Below this the gate REFUSES to run, and that is not pessimism: measured on
+# 30/11/2026, with the drive at 466 GB used and 64 KB free, `cargo test
+# --workspace` did not report a disk problem. It reported `could not compile`
+# for some twenty crates, `linking with link.exe failed` three times, and one
+# single buried line saying `There is not enough space on the disk (os error
+# 112)` while writing the incremental cache. Forty minutes of cold build spent
+# to be told, in the wrong words, that the disk was full. A gate that spends
+# that much has to look at the disk FIRST.
+#
+# THE NUMBER IS THE OWNER'S (30/11/2026): *"no mínimo 30"*. The first draft
+# said 15 and he threw it out, with the arithmetic on his side -- one single
+# `target/` here measures over 14 GB, so a floor of 15 would only refuse once
+# the build was already doomed. A floor has to sit above what one run costs,
+# not level with it.
+$HALT_FREE_GB = 30
 
 # ---------------------------------- the Linux that RUNS, not just compiles ---
 #
@@ -268,6 +319,21 @@ function Stop-Missing {
     Write-Host 'The gate did NOT run. This is neither green nor red.' -ForegroundColor Yellow
     Write-Host ''
     exit 2
+}
+
+# The free space on the drive this repository lives on, in GB, or $null where
+# the question has no answer (pwsh on Linux, a UNC path, a drive the provider
+# does not report). No answer is not an alarm: the gate says so and carries on.
+function Get-FreeGb {
+    try {
+        $full = (Resolve-Path -LiteralPath $PSScriptRoot).Path
+        $root = [System.IO.Path]::GetPathRoot($full)
+        if (-not $root -or $root.Length -lt 2 -or $root[1] -ne ':') { return $null }
+        $drive = Get-PSDrive -Name $root.Substring(0, 1) -ErrorAction SilentlyContinue
+        if ($null -eq $drive -or $null -eq $drive.Free) { return $null }
+        return [math]::Round($drive.Free / 1GB, 1)
+    }
+    catch { return $null }
 }
 
 function Record-Step {
@@ -585,6 +651,66 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
     Stop-Missing '`cargo` is not in PATH.' 'install Rust via https://rustup.rs'
 }
 
+# THE DISK, BEFORE THE FORTY MINUTES. A Rust build is the heaviest thing this
+# machine does, every worktree carries a `target/` of several GB, and the
+# owner is the one who notices -- the drive slows down under his hand long
+# before any tool complains. So the gate states the number on EVERY run,
+# whether it is comfortable or not: a measurement you only print when it is
+# bad is a measurement nobody learns to read.
+$freeGb = Get-FreeGb
+$diskAlarm = $null
+if ($null -eq $freeGb) {
+    Write-Host 'DISK: not measurable here (no lettered drive). The gate carries on.' -ForegroundColor Yellow
+}
+elseif ($freeGb -lt $HALT_FREE_GB) {
+    Stop-Missing (
+        "only $freeGb GB free on the drive, and the floor is $HALT_FREE_GB GB. " +
+        'A build started here does not fail honestly: it dies with `link.exe` ' +
+        'errors and `could not compile` across the workspace, hiding one line ' +
+        'about the disk.'
+    ) 'delete the `target/` of the worktrees you are not using, or `git worktree remove` the ones whose subject is closed (the branch survives the removal)'
+}
+elseif ($freeGb -lt $MinFreeGb) {
+    $diskAlarm = "$freeGb GB free, below the $MinFreeGb GB mark"
+    Write-Host ''
+    Write-Host "DISK LOW -- $diskAlarm." -ForegroundColor Red
+    Write-Host '  A Rust gate writes GB. Clean up before the drive, not after it.' -ForegroundColor Red
+    Write-Host '  `git worktree list` first: a closed subject does not need its' -ForegroundColor Red
+    Write-Host '  worktree, and removing it keeps every commit on the branch.' -ForegroundColor Red
+    Write-Host ''
+}
+else {
+    Write-Host "DISK: $freeGb GB free (mark: $MinFreeGb GB)." -ForegroundColor Green
+}
+
+# AND WHAT FILLS IT: the worktrees. Each carries its own `target/` -- over
+# 14 GB for one of them here -- so the count IS the disk forecast, and it is
+# the number that went wrong first on 30/11/2026: fifteen of them, eight
+# belonging to subjects already closed, and nothing ever counted.
+#
+# The budget is spent by BORROWING a slot and given back by FINISHING the
+# subject. `git worktree remove` keeps every commit on the branch, so handing
+# a slot back costs nothing but the decision to close something.
+$treeAlarm = $null
+$trees = @(git worktree list --porcelain 2>$null | Where-Object { $_ -like 'worktree *' })
+if ($trees.Count -gt 0) {
+    if ($trees.Count -gt $MaxTrees) {
+        $treeAlarm = "$($trees.Count) worktrees, budget $MaxTrees"
+        Write-Host ''
+        Write-Host "TOO MANY WORKTREES -- $treeAlarm." -ForegroundColor Red
+        foreach ($t in $trees) {
+            Write-Host "    $($t -replace '^worktree ', '')" -ForegroundColor Red
+        }
+        Write-Host '  Finish a subject before opening another. `git worktree remove`' -ForegroundColor Red
+        Write-Host '  keeps the branch and every commit on it -- the slot is free, the' -ForegroundColor Red
+        Write-Host '  work is not lost.' -ForegroundColor Red
+        Write-Host ''
+    }
+    else {
+        Write-Host "WORKTREES: $($trees.Count) of $MaxTrees." -ForegroundColor Green
+    }
+}
+
 # Targets are only required when the steps that use them will run.
 #
 # And `rustup` is queried BEFORE being invoked, like `cargo` and
@@ -806,12 +932,34 @@ if ($Fast) {
     Write-Host '  - And this was FAST mode: expensive steps did not run.' -ForegroundColor Yellow
 }
 
+# WHAT THIS RUN COST, in GB. The gate is the biggest writer on this machine
+# and until now it never said so; the owner found out by the drive going slow
+# under his hand. A number before and a number after turn "Rust eats the disk"
+# from a complaint into a measurement.
+$diskTail = if ($treeAlarm) { " -- $treeAlarm" } else { '' }
+$freeAfter = Get-FreeGb
+if ($null -ne $freeAfter) {
+    $spent = if ($null -ne $freeGb) { [math]::Round($freeGb - $freeAfter, 1) } else { $null }
+    $cost = if ($null -ne $spent -and $spent -gt 0) { " -- this run wrote $spent GB" } else { '' }
+    if ($freeAfter -lt $MinFreeGb) {
+        $diskTail = " -- DISK AT $freeAfter GB FREE, BELOW THE $MinFreeGb GB MARK$diskTail"
+        Write-Host ''
+        Write-Host "DISK LOW -- $freeAfter GB free$cost." -ForegroundColor Red
+        Write-Host '  Clear it before the next run: `git worktree list`, and remove the' -ForegroundColor Red
+        Write-Host '  worktree of every subject already closed. The branch survives.' -ForegroundColor Red
+    }
+    else {
+        Write-Host ''
+        Write-Host "DISK: $freeAfter GB free$cost." -ForegroundColor Green
+    }
+}
+
 Write-Host ''
 if ($expectedRed -gt 0) {
     # The last line is what gets pasted into reports. If the count is not IN IT,
     # someone will quote "GREEN GATE" without the rest of the sentence — and then
     # the gate lies by omission, which is the cheapest way to lie.
-    Write-Host "GREEN GATE — $mode mode, WITH $expectedRed EXPECTED REDS ON LINUX" -ForegroundColor Green
+    Write-Host "GREEN GATE — $mode mode, WITH $expectedRed EXPECTED REDS ON LINUX$diskTail" -ForegroundColor Green
     Write-Host 'They are tracked debt (issue #6 and Windows assumptions inside tests),' -ForegroundColor Yellow
     Write-Host 'named one by one in `$LINUX_EXPECTED_RED` in this file, and the gate' -ForegroundColor Yellow
     Write-Host 'turns RED the day one more appears — or one fewer.' -ForegroundColor Yellow
@@ -820,14 +968,14 @@ elseif ($noLinuxProof) {
     # The other way to lie by omission on the SAME line: with Docker daemon down,
     # the step skipped and the last line was, character for character, that of a run
     # that proved Linux. Pasting that output in review would claim more than ran.
-    Write-Host "GREEN GATE — $mode mode, WITHOUT LINUX PROOF (docker skipped: $noLinuxProof)" -ForegroundColor Green
+    Write-Host "GREEN GATE — $mode mode, WITHOUT LINUX PROOF (docker skipped: $noLinuxProof)$diskTail" -ForegroundColor Green
     Write-Host 'The suite did NOT run on Linux in this run, so this output says nothing about' -ForegroundColor Yellow
     Write-Host 'BEHAVIOR outside Windows — the eleven known failures were not even checked.' -ForegroundColor Yellow
     Write-Host 'Run without `-Fast` and without `-NoDocker`, with the daemon running, before' -ForegroundColor Yellow
     Write-Host 'calling this green complete.' -ForegroundColor Yellow
 }
 else {
-    Write-Host "GREEN GATE — $mode mode" -ForegroundColor Green
+    Write-Host "GREEN GATE — $mode mode$diskTail" -ForegroundColor Green
 }
 Write-Host ''
 exit 0
