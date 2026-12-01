@@ -773,6 +773,18 @@ else {
         $manifest = Join-Path $example.FullName 'Cargo.toml'
         if (Test-Path $manifest) {
             Invoke-Step "example $($example.Name)" @('cargo', 'clippy', '-q', '--manifest-path', $manifest, '--', '-D', 'warnings')
+            continue
+        }
+        # A folder that groups examples by framework (makepad/, egui/, slint/)
+        # carries no manifest of its own: its projects sit one level deeper.
+        # Without this, `Test-Path` found nothing and the whole group was
+        # skipped in silence, so an example there was never checked at all
+        # while the index went on promising that every example is (#50).
+        foreach ($nested in Get-ChildItem -Path $example.FullName -Directory) {
+            $nestedManifest = Join-Path $nested.FullName 'Cargo.toml'
+            if (Test-Path $nestedManifest) {
+                Invoke-Step "example $($example.Name)/$($nested.Name)" @('cargo', 'clippy', '-q', '--manifest-path', $nestedManifest, '--', '-D', 'warnings')
+            }
         }
     }
 

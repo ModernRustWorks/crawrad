@@ -1,0 +1,126 @@
+# State properties: enabled, visible, readonly
+
+One form, 44 components, three buttons. Press a button and every
+component that carries that property flips it at once. Whatever does not
+change is a defect, named on sight.
+
+This is the Makepad edition. The same example exists for egui and for slint,
+because each framework honours these three differently and the only way to
+know which is to look.
+
+It doubles as a catalogue: one screen showing what every component in the
+palette actually looks like.
+
+## Run it
+
+Open this folder in the IDE and press Run. Then press each button in turn and
+watch all 44 at once.
+
+## What each button does
+
+| button | flips | on |
+|---|---|---|
+| Toggle enabled | `enabled` | 44 components |
+| Toggle visible | `visible` | 43 components — every one but the Timer |
+| Toggle readonly | `readonly` | 3 components |
+
+The three command buttons are deliberately left out of every toggle: disabling
+or hiding them would leave no way back.
+
+## The checklist
+
+A property is only worth testing where it makes sense. `readonly` on a Button
+is not a defect waiting to be found — a Button holds no value to protect, and
+`enabled` is the lever for it. So each cell carries one of four verdicts:
+
+- **must** — the property applies here and the catalogue offers it. Pressing
+  the button has to change something. This is what the example tests.
+- `GAP` — the property applies here and the catalogue does **not** offer it.
+- `noise` — the catalogue offers it where it does not apply.
+- inert — offered and applicable, but the component draws nothing that could
+  look different: no text to grey, no hover, no press.
+- — — does not apply, and the catalogue correctly does not offer it.
+
+The rule for `readonly` is the one that decides most of the table: **it applies
+to a component that holds a value the user can change** — anything a dataset
+could bind to a field. A command, a static graphic, a container, an indicator
+and a navigation control hold no value, so `readonly` means nothing on them.
+
+| component | class | enabled | visible | readonly |
+|---|---|---|---|---|
+| `badge1` | Badge | inert | **must** | — |
+| `bevel1` | Bevel | inert | **must** | — |
+| `bit_btn1` | BitBtn | **must** | **must** | — |
+| `breadcrumb1` | Breadcrumb | **must** | **must** | — |
+| `button4` | Button | **must** | **must** | — |
+| `card1` | Card | **must** | **must** | — |
+| `category_panel1` | CategoryPanel | **must** | **must** | — |
+| `check_box1` | CheckBox | **must** | **must** | `GAP` |
+| `check_list_box1` | CheckListBox | **must** | **must** | `GAP` |
+| `chips1` | Chips | **must** | **must** | `GAP` |
+| `color_box1` | ColorBox | **must** | **must** | `GAP` |
+| `combo_box1` | ComboBox | **must** | **must** | `GAP` |
+| `date_time_picker1` | DateTimePicker | **must** | **must** | `GAP` |
+| `drawer1` | Drawer | **must** | **must** | — |
+| `edit1` | Edit | **must** | **must** | **must** |
+| `grid1` | Grid | **must** | **must** | `GAP` |
+| `group_box1` | GroupBox | **must** | **must** | — |
+| `image1` | Image | inert | **must** | — |
+| `label1` | Label | **must** | **must** | — |
+| `link_label1` | LinkLabel | **must** | **must** | — |
+| `list_box1` | ListBox | **must** | **must** | — |
+| `list_view1` | ListView | **must** | **must** | — |
+| `mask_edit1` | MaskEdit | **must** | **must** | **must** |
+| `memo1` | Memo | **must** | **must** | **must** |
+| `multi_select1` | MultiSelect | **must** | **must** | `GAP` |
+| `page_control1` | PageControl | **must** | **must** | — |
+| `pagination1` | Pagination | **must** | **must** | — |
+| `paint_box1` | PaintBox | inert | **must** | — |
+| `panel1` | Panel | **must** | **must** | — |
+| `progress_bar1` | ProgressBar | **must** | **must** | — |
+| `radio_button1` | RadioButton | **must** | **must** | `GAP` |
+| `radio_group1` | RadioGroup | **must** | **must** | `GAP` |
+| `scroll_bar1` | ScrollBar | **must** | **must** | — |
+| `scroll_box1` | ScrollBox | **must** | **must** | — |
+| `shape1` | Shape | inert | **must** | — |
+| `speed_button1` | SpeedButton | **must** | **must** | — |
+| `spin_edit1` | SpinEdit | **must** | **must** | `GAP` |
+| `splitter1` | Splitter | inert | **must** | — |
+| `status_bar1` | StatusBar | **must** | **must** | — |
+| `timer1` | Timer | **must** | — | — |
+| `toggle1` | Toggle | **must** | **must** | `GAP` |
+| `tool_bar1` | ToolBar | **must** | **must** | — |
+| `track_bar1` | TrackBar | **must** | **must** | `GAP` |
+| `tree_view1` | TreeView | **must** | **must** | — |
+
+### What the table already says, before any click
+
+`noise` appears **zero** times. The catalogue never offers `readonly` on a
+button, never offers `visible` on a Timer. That side is right.
+
+`GAP` appears **13** times, every one of them under `readonly`:
+`CheckBox`, `CheckListBox`, `Chips`, `ColorBox`, `ComboBox`, `DateTimePicker`, `Grid`, `MultiSelect`, `RadioButton`, `RadioGroup`, `SpinEdit`, `Toggle`, `TrackBar`.
+
+Each of those is a control a dataset would bind to a field, and each is
+therefore a control that browse mode needs to lock without greying out. That
+is the difference that makes `readonly` worth having at all: a disabled field
+cannot be focused, read with the keyboard, or copied from; a read-only field
+can do all three and only refuses the edit.
+
+So `readonly` applies to 16 components here and the catalogue offers it on 3.
+
+## Why `enabled` and `readonly` are not the same lever
+
+| | `enabled: false` | `readonly: true` |
+|---|---|---|
+| takes focus | no | yes |
+| caret shown | no | yes |
+| text selectable and copyable | no | yes |
+| keyboard navigation reaches it | no | yes |
+| accepts an edit | no | no |
+| looks greyed | yes | usually not |
+
+A form in browse mode that disables its fields tells the user the data is
+unavailable. A form that marks them read-only tells the user the data is there
+to be read and not yet open for change. Only the second is right, and only the
+second lets the user select a value and copy it.
