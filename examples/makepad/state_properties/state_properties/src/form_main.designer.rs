@@ -2074,6 +2074,7 @@ live_design! {
                 margin: {left: 20, top: 70}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2081,6 +2082,7 @@ live_design! {
                 margin: {left: 20, top: 132}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2088,6 +2090,7 @@ live_design! {
                 margin: {left: 540, top: 132}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2095,6 +2098,7 @@ live_design! {
                 margin: {left: 540, top: 194}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2102,6 +2106,55 @@ live_design! {
                 margin: {left: 800, top: 194}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            list_box1_dim = <View> {
+                margin: {left: 20, top: 256}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            check_list_box1_dim = <View> {
+                margin: {left: 280, top: 256}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            list_view1_dim = <View> {
+                margin: {left: 540, top: 256}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            tree_view1_dim = <View> {
+                margin: {left: 800, top: 256}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            grid1_dim = <View> {
+                margin: {left: 20, top: 318}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            multi_select1_dim = <View> {
+                margin: {left: 280, top: 318}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2109,6 +2162,7 @@ live_design! {
                 margin: {left: 800, top: 318}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2116,6 +2170,7 @@ live_design! {
                 margin: {left: 800, top: 380}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2123,6 +2178,7 @@ live_design! {
                 margin: {left: 20, top: 442}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2130,6 +2186,15 @@ live_design! {
                 margin: {left: 280, top: 442}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            paint_box1_dim = <View> {
+                margin: {left: 540, top: 442}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2137,6 +2202,7 @@ live_design! {
                 margin: {left: 800, top: 442}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2144,6 +2210,7 @@ live_design! {
                 margin: {left: 20, top: 504}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2151,6 +2218,7 @@ live_design! {
                 margin: {left: 280, top: 504}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2158,6 +2226,15 @@ live_design! {
                 margin: {left: 540, top: 504}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            card1_dim = <View> {
+                margin: {left: 800, top: 504}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2165,6 +2242,7 @@ live_design! {
                 margin: {left: 20, top: 566}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2172,6 +2250,7 @@ live_design! {
                 margin: {left: 280, top: 566}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2179,6 +2258,7 @@ live_design! {
                 margin: {left: 540, top: 566}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2186,6 +2266,7 @@ live_design! {
                 margin: {left: 800, top: 566}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2193,6 +2274,7 @@ live_design! {
                 margin: {left: 540, top: 628}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2200,6 +2282,7 @@ live_design! {
                 margin: {left: 800, top: 628}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2207,6 +2290,15 @@ live_design! {
                 margin: {left: 20, top: 690}
                 width: 230, height: 44
                 visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            radio_group1_dim = <View> {
+                margin: {left: 540, top: 690}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
@@ -2577,6 +2669,7 @@ impl App {
         }
         self.ui.widget(id!(list_box1)).set_visible(cx, self.form.list_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(list_box1), self.form.list_box1.enabled);
+        self.ui.widget(id!(list_box1_dim)).set_visible(cx, self.form.list_box1.visible && !self.form.list_box1.enabled);
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.list_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.list_box1.font.size, self.form.list_box1.font.color) };
@@ -2596,6 +2689,7 @@ impl App {
         list_box.set_selection(cx, &self.form.list_box1.selection);
         self.ui.widget(id!(check_list_box1)).set_visible(cx, self.form.check_list_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(check_list_box1), self.form.check_list_box1.enabled);
+        self.ui.widget(id!(check_list_box1_dim)).set_visible(cx, self.form.check_list_box1.visible && !self.form.check_list_box1.enabled);
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.check_list_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.check_list_box1.font.size, self.form.check_list_box1.font.color) };
@@ -2611,6 +2705,7 @@ impl App {
         }
         self.ui.widget(id!(list_view1)).set_visible(cx, self.form.list_view1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(list_view1), self.form.list_view1.enabled);
+        self.ui.widget(id!(list_view1_dim)).set_visible(cx, self.form.list_view1.visible && !self.form.list_view1.enabled);
         if self.form.list_view1.item_index >= self.form.list_view1.items.len() as i64 {
             self.form.list_view1.item_index = -1;
         }
@@ -2627,6 +2722,7 @@ impl App {
         list_view.set_show_column_headers(cx, self.form.list_view1.show_column_headers);
         self.ui.widget(id!(tree_view1)).set_visible(cx, self.form.tree_view1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(tree_view1), self.form.tree_view1.enabled);
+        self.ui.widget(id!(tree_view1_dim)).set_visible(cx, self.form.tree_view1.visible && !self.form.tree_view1.enabled);
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.tree_view1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.tree_view1.font.size, self.form.tree_view1.font.color) };
@@ -2641,6 +2737,7 @@ impl App {
         list.set_selected(cx, crawrad_runtime::tree::row_of(&rows, self.form.tree_view1.selected));
         self.ui.widget(id!(grid1)).set_visible(cx, self.form.grid1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(grid1), self.form.grid1.enabled);
+        self.ui.widget(id!(grid1_dim)).set_visible(cx, self.form.grid1.visible && !self.form.grid1.enabled);
         let _ = self.form.grid1.visible;
         let _ = self.form.grid1.enabled;
         let _ = &self.form.grid1.hint;
@@ -2651,6 +2748,7 @@ impl App {
         let _ = &self.form.grid1.cell_text;
         self.ui.widget(id!(multi_select1)).set_visible(cx, self.form.multi_select1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(multi_select1), self.form.multi_select1.enabled);
+        self.ui.widget(id!(multi_select1_dim)).set_visible(cx, self.form.multi_select1.visible && !self.form.multi_select1.enabled);
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.multi_select1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.multi_select1.font.size, self.form.multi_select1.font.color) };
@@ -2790,6 +2888,7 @@ impl App {
         crawrad_runtime_makepad::shape::apply(cx, &self.ui.widget(id!(shape1)), &self.form.shape1.shape, self.form.shape1.pen_width, self.form.shape1.brush_color.to_f32(), self.form.shape1.pen_color.to_f32());
         self.ui.widget(id!(paint_box1)).set_visible(cx, self.form.paint_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(paint_box1), self.form.paint_box1.enabled);
+        self.ui.widget(id!(paint_box1_dim)).set_visible(cx, self.form.paint_box1.visible && !self.form.paint_box1.enabled);
         let _ = (&self.form.paint_box1.enabled, &self.form.paint_box1.visible, &self.form.paint_box1.hint, &self.form.paint_box1.show_hint, &self.form.paint_box1.cursor, &self.form.paint_box1.popup_menu);
         self.ui.widget(id!(bevel1)).set_visible(cx, self.form.bevel1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(bevel1), self.form.bevel1.enabled);
@@ -2843,6 +2942,7 @@ impl App {
         }
         self.ui.widget(id!(card1)).set_visible(cx, self.form.card1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(card1), self.form.card1.enabled);
+        self.ui.widget(id!(card1_dim)).set_visible(cx, self.form.card1.visible && !self.form.card1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.card1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.card1.font.size, self.form.card1.font.color) };
@@ -3036,6 +3136,7 @@ impl App {
         }
         self.ui.widget(id!(radio_group1)).set_visible(cx, self.form.radio_group1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(radio_group1), self.form.radio_group1.enabled);
+        self.ui.widget(id!(radio_group1_dim)).set_visible(cx, self.form.radio_group1.visible && !self.form.radio_group1.enabled);
         if self.form.radio_group1.item_index >= self.form.radio_group1.items.len() as i64 {
             self.form.radio_group1.item_index = -1;
         }

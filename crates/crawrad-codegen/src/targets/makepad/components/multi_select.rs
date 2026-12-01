@@ -12,6 +12,15 @@ impl MakepadComponentCodegen for MultiSelectCodegen {
         "MultiSelect"
     }
 
+    // Its widget takes `disabled` and draws exactly the same: measured, 22 of
+    // our 26 widgets that declare `crawrad_disabled!` change nothing on
+    // screen, and only `breadcrumb`, `chips`, `combo_box` and `pagination`
+    // fade to alpha 0.5. It already REFUSES input, so what is missing is the
+    // appearance, and the `{name}_dim` layer is exactly that.
+    fn needs_dim_overlay(&self) -> bool {
+        true
+    }
+
     fn whole_look_widget(&self) -> Option<&'static str> {
         Some("crawrad_multi_select")
     }

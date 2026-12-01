@@ -173,6 +173,7 @@ fn form_designer_rs_inner(
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               visible: false\n\
+             \x20               cursor: Arrow\n\
              \x20               show_bg: true\n\
              \x20               draw_bg: {{ color: #0000008c }}\n\
              \x20           }}\n"
