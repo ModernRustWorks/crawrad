@@ -11,6 +11,7 @@ pub fn combo_box() -> ComponentDesc {
         prefix: "cbo",
         size: (145.0, 24.0),
         props: [
+            Props::readonly(false),
             Props::flat_items_sample(&["Item1", "Item2", "Item3"]),
             // `-1` means none selected, as in the classic RAD IDE.
             Props::item_index(-1),

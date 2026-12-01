@@ -11,6 +11,7 @@ pub fn color_box() -> ComponentDesc {
         prefix: "clb",
         size: (145.0, 24.0),
         props: [
+            Props::readonly(false),
             Props::selected_color(crawrad_ir::Color::rgb(0, 0, 0)),
             Props::slint_border_radius(4),
         ],

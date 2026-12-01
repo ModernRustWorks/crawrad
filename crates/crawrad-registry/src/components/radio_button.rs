@@ -12,6 +12,7 @@ pub fn radio_button() -> ComponentDesc {
         size: (120.0, 20.0),
         text: TextLine::Centered,
         props: [
+            Props::readonly(false),
             Props::caption("RadioButton"),
             Props::checked(false),
             Props::slint_border_radius(8),

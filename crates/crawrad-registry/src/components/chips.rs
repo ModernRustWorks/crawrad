@@ -11,6 +11,7 @@ pub fn chips() -> ComponentDesc {
         prefix: "chp",
         size: (220.0, 56.0),
         props: [
+            Props::readonly(false),
             Props::flat_items_sample(&["Rust", "egui", "Makepad"]),
             Props::item_index(-1),
             Props::removable(false),

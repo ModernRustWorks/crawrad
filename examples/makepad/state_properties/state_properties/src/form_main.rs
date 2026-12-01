@@ -158,10 +158,25 @@ impl FormMain {
     /// needs, where browse means read-only and insert or edit means writable.
     pub fn toggle_readonly(&mut self) {
         let on = !self.edit1.readonly;
-        // 3 components carry `readonly`: edit1, mask_edit1, memo1.
+        // 16 components carry `readonly`: every control that holds a
+        // value the person can change. It must NOT change how any of them
+        // looks — that is `enabled`. They simply stop accepting the change.
+        self.check_box1.readonly = on;
+        self.check_list_box1.readonly = on;
+        self.chips1.readonly = on;
+        self.color_box1.readonly = on;
+        self.combo_box1.readonly = on;
+        self.date_time_picker1.readonly = on;
         self.edit1.readonly = on;
+        self.grid1.readonly = on;
         self.mask_edit1.readonly = on;
         self.memo1.readonly = on;
+        self.multi_select1.readonly = on;
+        self.radio_button1.readonly = on;
+        self.radio_group1.readonly = on;
+        self.spin_edit1.readonly = on;
+        self.toggle1.readonly = on;
+        self.track_bar1.readonly = on;
     }
 
     // New event handlers go here.

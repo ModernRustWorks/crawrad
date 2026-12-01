@@ -12,6 +12,7 @@ pub fn check_box() -> ComponentDesc {
         size: (120.0, 20.0),
         text: TextLine::Centered,
         props: [
+            Props::readonly(false),
             Props::caption("CheckBox"),
             Props::checked(false).bindable(),
             // State says the same as Checked; setting one sets the other

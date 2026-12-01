@@ -165,6 +165,18 @@ pub fn for_class_name(name: &str) -> Option<&'static dyn EguiComponentCodegen> {
     REGISTRY.iter().copied().find(|c| c.class() == name)
 }
 
+#[note("targets-egui-components-value-fields")]
+pub fn value_fields(class: &str) -> &'static [&'static str] {
+    for_class_name(class).map_or(&[], |c| c.value_fields())
+}
+
+#[note("targets-egui-components-tem-readonly")]
+fn tem_readonly(class: &str) -> bool {
+    crawrad_registry::Registry::builtin()
+        .get(class)
+        .is_some_and(|d| d.props.iter().any(|p| p.key == "readonly"))
+}
+
 #[note("targets-egui-components-classes")]
 pub fn classes() -> Vec<&'static str> {
     REGISTRY.iter().map(|c| c.class()).collect()
@@ -174,6 +186,34 @@ pub fn emitir_componente(ctx: &ContextoEmissao) -> Result<ResultadoComponente, E
     let effective = ctx.reg.effective_class(&ctx.node.class);
     if let Some(comp) = for_class_name(effective) {
         let mut res = comp.emit(ctx)?;
+        // **READONLY: the value goes back after the frame has drawn.**
+        //
+        // egui is immediate mode and the widgets write straight into the
+        // state (`&mut self.chk1.checked`), so there is no call to refuse.
+        // Taking a copy first and putting the value fields back afterwards
+        // means the next frame shows no change, while the control is drawn,
+        // hovered and clicked exactly as always -- which is what `ReadOnly`
+        // is, and what separates it from `Enabled`, which greys out.
+        //
+        // The struct is cloned rather than the fields, and only when the
+        // control is read-only: a field copy would be `.clone()` on a `bool`
+        // and `clippy::clone_on_copy` would refuse the generated code.
+        let campos = comp.value_fields();
+        if !campos.is_empty() && tem_readonly(effective) {
+            let nome = ctx.nome;
+            let voltas: String = campos
+                .iter()
+                .map(|c| format!("            self.{nome}.{c} = __ro.{c};\n"))
+                .collect();
+            res.corpo = format!(
+                "        let __ro = if self.{nome}.readonly {{ Some(self.{nome}.clone()) }} else {{ None }};\n\
+                 {}\
+                 \x20       if let Some(__ro) = __ro {{\n\
+                 {voltas}\
+                 \x20       }}\n",
+                res.corpo
+            );
+        }
         if let Some(desc) = ctx.reg.get(&ctx.node.class)
             && desc.inherits.is_some()
             && !desc.crate_module.is_empty()
