@@ -705,3 +705,115 @@ fn plan_with_locales_directory_adds_locales_module_to_plan() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A `<project>/<package>` pair in a temporary folder, outside the repository.
+fn scratch_project(tag: &str) -> (PathBuf, PathBuf) {
+    let root = std::env::temp_dir().join(format!("crawrad-refresh-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let member = root.join("pg2");
+    std::fs::create_dir_all(&member).unwrap();
+    (root, member)
+}
+
+fn current_runtime_path(manifest_dir: &Path, name: &str) -> String {
+    crawrad_codegen::dependencies::manifest_path(
+        manifest_dir,
+        &crawrad_codegen::dependencies::caminho_local_crate(name),
+    )
+    .display()
+    .to_string()
+    .replace('\\', "/")
+}
+
+const STALE_MEMBER: &str = "# my project\n\
+[dependencies]\n\
+makepad-widgets = \"1.0\"\n\
+\n\
+crawrad-runtime = { path = \"../../../crawrad-visible/crates/crawrad-runtime\" }\n\
+crawrad-runtime-makepad = { path = \"../../../crawrad-visible/crates/crawrad-runtime-makepad\" }\n\
+# mine, keep\n\
+my-own = { path = \"../../../crawrad-visible/crates/my-own\" }\n\
+serde = \"1\"\n";
+
+#[test]
+fn refresh_moves_a_stale_member_runtime_path_to_the_current_one() {
+    let (root, member) = scratch_project("member");
+    std::fs::write(member.join("Cargo.toml"), STALE_MEMBER).unwrap();
+
+    assert!(refresh_owned_dependencies(&member).is_empty());
+
+    let after = read(&member.join("Cargo.toml"));
+    let line = format!(
+        "crawrad-runtime-makepad = {{ path = \"{}\" }}\n",
+        current_runtime_path(&member, "crawrad-runtime-makepad")
+    );
+    assert!(after.contains(&line), "{after}");
+    assert!(!after.contains("crawrad-visible/crates/crawrad-runtime"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn refresh_moves_a_stale_workspace_patch_to_the_current_one() {
+    let (root, member) = scratch_project("workspace");
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nresolver = \"2\"\nmembers = [\"pg2\"]\n\n[patch.crates-io]\nmakepad-platform = { path = \"../../crawrad-visible/vendor/makepad-platform\" }\n",
+    )
+    .unwrap();
+
+    assert!(refresh_owned_dependencies(&member).is_empty());
+
+    let expected = crawrad_codegen::dependencies::patch_makepad_platform_at(&root);
+    assert!(!expected.is_empty(), "this checkout must vendor makepad");
+    let after = read(&root.join("Cargo.toml"));
+    assert!(after.contains(expected.trim_start()), "{after}");
+    assert!(!after.contains("crawrad-visible"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn refresh_keeps_developer_dependencies_comments_and_blank_lines() {
+    let (root, member) = scratch_project("keep");
+    std::fs::write(member.join("Cargo.toml"), STALE_MEMBER).unwrap();
+
+    refresh_owned_dependencies(&member);
+
+    let after = read(&member.join("Cargo.toml"));
+    for kept in [
+        "# my project\n[dependencies]\nmakepad-widgets = \"1.0\"\n\ncrawrad-runtime = ",
+        "# mine, keep\nmy-own = { path = \"../../../crawrad-visible/crates/my-own\" }\nserde = \"1\"\n",
+    ] {
+        assert!(after.contains(kept), "{after}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn refresh_does_not_rewrite_a_manifest_that_is_already_current() {
+    let (root, member) = scratch_project("twice");
+    let manifest = member.join("Cargo.toml");
+    std::fs::write(&manifest, STALE_MEMBER).unwrap();
+
+    refresh_owned_dependencies(&member);
+    let first = std::fs::read(&manifest).unwrap();
+    let stamp = std::fs::metadata(&manifest).unwrap().modified().unwrap();
+    refresh_owned_dependencies(&member);
+
+    assert_eq!(std::fs::read(&manifest).unwrap(), first);
+    assert_eq!(
+        std::fs::metadata(&manifest).unwrap().modified().unwrap(),
+        stamp
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn refresh_leaves_missing_manifests_alone() {
+    let (root, member) = scratch_project("missing");
+
+    assert!(refresh_owned_dependencies(&member).is_empty());
+
+    assert!(!member.join("Cargo.toml").exists());
+    assert!(!root.join("Cargo.toml").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

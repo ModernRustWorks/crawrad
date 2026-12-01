@@ -417,6 +417,13 @@ pub fn write(destination: &Path, plan: Plan, pending: &mut dyn PendingEdits) -> 
                 plan.saved.as_deref(),
                 report_sentence(target, destination, &report),
             );
+            let unrefreshed = refresh_owned_dependencies(destination);
+            if !unrefreshed.is_empty() {
+                sentence.push_str(&format!(
+                    " Could not refresh the runtime paths in: {}.",
+                    unrefreshed.join(", ")
+                ));
+            }
             if let Some(note) = stale_note(&stale) {
                 sentence.push_str(&note);
             }
@@ -424,6 +431,105 @@ pub fn write(destination: &Path, plan: Plan, pending: &mut dyn PendingEdits) -> 
         }
         Err(e) => refusal(e),
     }
+}
+
+/// The runtime path dependencies are written once, at project creation, so a
+/// project would keep linking the checkout of the IDE that created it. On every
+/// generation the IDE refreshes the ones it owns, in the member manifest
+/// (`crawrad-runtime`, `crawrad-runtime-makepad`) and in the workspace root one
+/// folder above (`[patch.crates-io] makepad-platform`). Every other byte stays.
+///
+/// Returns the manifests that exist but could not be read or written; a missing
+/// manifest is not a failure.
+pub fn refresh_owned_dependencies(member_dir: &Path) -> Vec<String> {
+    let mut failed = Vec::new();
+    let mut targets = vec![member_dir.to_path_buf()];
+    if let Some(root) = member_dir.parent() {
+        targets.push(root.to_path_buf());
+    }
+    for dir in targets {
+        let manifest = dir.join("Cargo.toml");
+        let text = match std::fs::read_to_string(&manifest) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => {
+                failed.push(manifest.display().to_string());
+                continue;
+            }
+        };
+        let refreshed = refresh_manifest_text(&dir, &text);
+        if refreshed != text && std::fs::write(&manifest, refreshed).is_err() {
+            failed.push(manifest.display().to_string());
+        }
+    }
+    failed
+}
+
+/// The manifest text with the IDE-owned `path` values pointing at this IDE's
+/// copy, as seen from `manifest_dir`. Only the quoted value moves.
+fn refresh_manifest_text(manifest_dir: &Path, text: &str) -> String {
+    use crawrad_codegen::dependencies::{
+        caminho_local_crate, manifest_path, patch_makepad_platform_at,
+    };
+    let slash = |p: &Path| p.display().to_string().replace('\\', "/");
+    let platform = patch_makepad_platform_at(manifest_dir)
+        .lines()
+        .find_map(|l| path_value(l).map(|(s, e)| l[s..e].to_string()));
+    let mut in_patch = false;
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let head = line.trim_start();
+        if head.starts_with('[') {
+            in_patch = head
+                .trim_end()
+                .split('#')
+                .next()
+                .is_some_and(|h| h.trim() == "[patch.crates-io]");
+        }
+        let name = head.split('=').next().map(str::trim).unwrap_or("");
+        let wanted = match name {
+            "crawrad-runtime" | "crawrad-runtime-makepad" if !in_patch && head.contains('=') => {
+                Some(slash(&manifest_path(
+                    manifest_dir,
+                    &caminho_local_crate(name),
+                )))
+            }
+            "makepad-platform" if in_patch => platform.clone(),
+            _ => None,
+        };
+        match (wanted, path_value(line)) {
+            (Some(new), Some((s, e))) => {
+                out.push_str(&line[..s]);
+                out.push_str(&new);
+                out.push_str(&line[e..]);
+            }
+            _ => out.push_str(line),
+        }
+    }
+    out
+}
+
+/// Byte range of the quoted value of `path = "..."` inside a dependency line.
+fn path_value(line: &str) -> Option<(usize, usize)> {
+    let mut from = 0;
+    while let Some(i) = line[from..].find("path") {
+        let at = from + i;
+        from = at + 4;
+        let before_ok = line[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| c.is_whitespace() || c == '{' || c == ',');
+        let rest = line[at + 4..].trim_start();
+        if before_ok
+            && let Some(rest) = rest.strip_prefix('=')
+            && let Some(rest) = rest.trim_start().strip_prefix('"')
+        {
+            let start = line.len() - rest.len();
+            let len = rest.find('"')?;
+            return Some((start, start + len));
+        }
+    }
+    None
 }
 
 /// A project with its own `icon.png` (Project Options › Application) shows it in
