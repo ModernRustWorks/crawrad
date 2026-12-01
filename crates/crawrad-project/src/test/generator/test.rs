@@ -817,3 +817,30 @@ fn refresh_leaves_missing_manifests_alone() {
     assert!(!root.join("Cargo.toml").exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// **Through the door the IDE actually uses.** The five tests above call
+/// `refresh_owned_dependencies` directly, so every one of them stays green
+/// with the call removed from `write` -- measured, 1281 passing with the fix
+/// dead. That is the very defect this branch is about: code that exists and
+/// never runs. This one generates a project the way the IDE does, and reads
+/// the manifest afterwards.
+#[test]
+fn generating_a_project_refreshes_its_runtime_paths() {
+    let (root, doc) = crate::fixture::mock_project("refresh-through-write");
+    std::fs::write(root.join("Cargo.toml"), STALE_MEMBER).unwrap();
+
+    let plan = prepare(&root, &mut (), &doc, "meu_app").expect("the generation");
+    let _ = write(&root, plan, &mut ());
+
+    let after = read(&root.join("Cargo.toml"));
+    assert!(
+        !after.contains("crawrad-visible/crates/crawrad-runtime"),
+        "generation left the stale runtime path behind:
+{after}"
+    );
+    assert!(
+        after.contains("my-own = { path = \"../../../crawrad-visible/crates/my-own\" }"),
+        "and it must not have touched the developer's own:
+{after}"
+    );
+}
