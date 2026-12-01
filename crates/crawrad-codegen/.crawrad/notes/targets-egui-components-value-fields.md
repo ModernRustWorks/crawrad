@@ -3,8 +3,7 @@ kind: doc
 id: targets-egui-components-value-fields
 ---
 
-The state fields a person changes by operating this class, asked of the
-component itself.
+The state fields a person changes by operating this class.
 
 A thin accessor over `EguiComponentCodegen::value_fields`, so callers do not
 have to resolve the component first, and so no list of classes grows here.
