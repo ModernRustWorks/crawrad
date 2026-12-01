@@ -19,6 +19,13 @@ pub trait MakepadComponentCodegen: Send + Sync {
     }
 
     #[crawrad_note::note(
+        "targets-makepad-components-codegen-makepadcomponentcodegen-needs-dim-overlay"
+    )]
+    fn needs_dim_overlay(&self) -> bool {
+        false
+    }
+
+    #[crawrad_note::note(
         "targets-makepad-components-codegen-makepadcomponentcodegen-default-cursor"
     )]
     fn default_cursor(&self) -> &'static str {

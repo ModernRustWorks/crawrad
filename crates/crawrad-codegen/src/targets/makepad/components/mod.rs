@@ -171,6 +171,11 @@ pub fn needs_visibility_wrapper(class: &str) -> bool {
     )
 }
 
+#[note("targets-makepad-components-dim-overlay")]
+pub fn needs_dim_overlay(class: &str) -> bool {
+    for_class(class).is_some_and(|c| c.needs_dim_overlay())
+}
+
 #[note("targets-makepad-components-classes")]
 pub fn classes() -> Vec<&'static str> {
     REGISTRY.iter().map(|c| c.class()).collect()

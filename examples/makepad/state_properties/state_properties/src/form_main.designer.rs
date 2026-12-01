@@ -2057,6 +2057,146 @@ live_design! {
                 margin: {left: 540, top: 690}
                 width: 230, height: 44
             }
+            label1_dim = <View> {
+                margin: {left: 20, top: 70}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            spin_edit1_dim = <View> {
+                margin: {left: 20, top: 132}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            check_box1_dim = <View> {
+                margin: {left: 540, top: 132}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            progress_bar1_dim = <View> {
+                margin: {left: 540, top: 194}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            scroll_bar1_dim = <View> {
+                margin: {left: 800, top: 194}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            badge1_dim = <View> {
+                margin: {left: 800, top: 318}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            link_label1_dim = <View> {
+                margin: {left: 800, top: 380}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            image1_dim = <View> {
+                margin: {left: 20, top: 442}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            shape1_dim = <View> {
+                margin: {left: 280, top: 442}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            bevel1_dim = <View> {
+                margin: {left: 800, top: 442}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            panel1_dim = <View> {
+                margin: {left: 20, top: 504}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            group_box1_dim = <View> {
+                margin: {left: 280, top: 504}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            category_panel1_dim = <View> {
+                margin: {left: 540, top: 504}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            page_control1_dim = <View> {
+                margin: {left: 20, top: 566}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            scroll_box1_dim = <View> {
+                margin: {left: 280, top: 566}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            splitter1_dim = <View> {
+                margin: {left: 540, top: 566}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            drawer1_dim = <View> {
+                margin: {left: 800, top: 566}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            status_bar1_dim = <View> {
+                margin: {left: 540, top: 628}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            tool_bar1_dim = <View> {
+                margin: {left: 800, top: 628}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            color_box1_dim = <View> {
+                margin: {left: 20, top: 690}
+                width: 230, height: 44
+                visible: false
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
                 crawrad_tooltip = <Tooltip> {
                     content: <View> {
                         flow: Overlay, width: Fit, height: Fit,
@@ -2152,6 +2292,7 @@ impl App {
         }
         self.ui.widget(id!(label1)).set_visible(cx, self.form.label1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(label1), self.form.label1.enabled);
+        self.ui.widget(id!(label1_dim)).set_visible(cx, self.form.label1.visible && !self.form.label1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.label1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.label1.font.size, self.form.label1.font.color) };
@@ -2270,6 +2411,7 @@ impl App {
         crawrad_runtime_makepad::edit::set_alignment(cx, &ti, &self.form.mask_edit1.alignment);
         self.ui.widget(id!(spin_edit1)).set_visible(cx, self.form.spin_edit1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1), self.form.spin_edit1.enabled);
+        self.ui.widget(id!(spin_edit1_dim)).set_visible(cx, self.form.spin_edit1.visible && !self.form.spin_edit1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.spin_edit1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.spin_edit1.font.size, self.form.spin_edit1.font.color) };
@@ -2320,6 +2462,7 @@ impl App {
         }
         self.ui.widget(id!(check_box1)).set_visible(cx, self.form.check_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(check_box1), self.form.check_box1.enabled);
+        self.ui.widget(id!(check_box1_dim)).set_visible(cx, self.form.check_box1.visible && !self.form.check_box1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.check_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.check_box1.font.size, self.form.check_box1.font.color) };
@@ -2397,6 +2540,7 @@ impl App {
         let _ = (&self.form.track_bar1.enabled, &self.form.track_bar1.visible, &self.form.track_bar1.hint, &self.form.track_bar1.show_hint, &self.form.track_bar1.cursor, &self.form.track_bar1.popup_menu, &self.form.track_bar1.min, &self.form.track_bar1.max, &self.form.track_bar1.orientation, &self.form.track_bar1.page_size);
         self.ui.widget(id!(progress_bar1)).set_visible(cx, self.form.progress_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(progress_bar1), self.form.progress_bar1.enabled);
+        self.ui.widget(id!(progress_bar1_dim)).set_visible(cx, self.form.progress_bar1.visible && !self.form.progress_bar1.enabled);
         let fraction = crawrad_runtime_makepad::progress::fraction(
             self.form.progress_bar1.position,
             self.form.progress_bar1.min,
@@ -2407,6 +2551,7 @@ impl App {
         let _ = (&self.form.progress_bar1.enabled, &self.form.progress_bar1.visible, &self.form.progress_bar1.hint, &self.form.progress_bar1.show_hint, &self.form.progress_bar1.cursor, &self.form.progress_bar1.popup_menu, &self.form.progress_bar1.step, &self.form.progress_bar1.smooth);
         self.ui.widget(id!(scroll_bar1)).set_visible(cx, self.form.scroll_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(scroll_bar1), self.form.scroll_bar1.enabled);
+        self.ui.widget(id!(scroll_bar1_dim)).set_visible(cx, self.form.scroll_bar1.visible && !self.form.scroll_bar1.enabled);
         {
             let min = self.form.scroll_bar1.min;
             let max = self.form.scroll_bar1.max;
@@ -2529,6 +2674,7 @@ impl App {
         }
         self.ui.widget(id!(badge1)).set_visible(cx, self.form.badge1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(badge1), self.form.badge1.enabled);
+        self.ui.widget(id!(badge1_dim)).set_visible(cx, self.form.badge1.visible && !self.form.badge1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.badge1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.badge1.font.size, self.form.badge1.font.color) };
@@ -2600,6 +2746,7 @@ impl App {
         crawrad_runtime_makepad::glyph::show(cx, &self.ui, id!(speed_button1_glyph), &self.ui.widget(id!(speed_button1)), self.form.speed_button1.glyph.bytes(), self.form.speed_button1.num_glyphs, self.form.speed_button1.visible, &mut self.speed_button1_glyph_shown);
         self.ui.widget(id!(link_label1)).set_visible(cx, self.form.link_label1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(link_label1), self.form.link_label1.enabled);
+        self.ui.widget(id!(link_label1_dim)).set_visible(cx, self.form.link_label1.visible && !self.form.link_label1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.link_label1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.link_label1.font.size, self.form.link_label1.font.color) };
@@ -2613,6 +2760,7 @@ impl App {
         }
         self.ui.widget(id!(image1)).set_visible(cx, self.form.image1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(image1), self.form.image1.enabled);
+        self.ui.widget(id!(image1_dim)).set_visible(cx, self.form.image1.visible && !self.form.image1.enabled);
         crawrad_runtime_makepad::picture::show(cx, &self.ui, id!(image1), self.form.image1.picture.bytes(), &mut self.image1_shown);
         let _ = (
             self.form.image1.visible,
@@ -2625,15 +2773,18 @@ impl App {
         );
         self.ui.widget(id!(shape1)).set_visible(cx, self.form.shape1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(shape1), self.form.shape1.enabled);
+        self.ui.widget(id!(shape1_dim)).set_visible(cx, self.form.shape1.visible && !self.form.shape1.enabled);
         crawrad_runtime_makepad::shape::apply(cx, &self.ui.widget(id!(shape1)), &self.form.shape1.shape, self.form.shape1.pen_width, self.form.shape1.brush_color.to_f32(), self.form.shape1.pen_color.to_f32());
         self.ui.widget(id!(paint_box1)).set_visible(cx, self.form.paint_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(paint_box1), self.form.paint_box1.enabled);
         let _ = (&self.form.paint_box1.enabled, &self.form.paint_box1.visible, &self.form.paint_box1.hint, &self.form.paint_box1.show_hint, &self.form.paint_box1.cursor, &self.form.paint_box1.popup_menu);
         self.ui.widget(id!(bevel1)).set_visible(cx, self.form.bevel1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(bevel1), self.form.bevel1.enabled);
+        self.ui.widget(id!(bevel1_dim)).set_visible(cx, self.form.bevel1.visible && !self.form.bevel1.enabled);
         crawrad_runtime_makepad::bevel::apply(cx, &self.ui.widget(id!(bevel1)), &self.form.bevel1.bevel_shape, &self.form.bevel1.bevel_style);
         self.ui.widget(id!(panel1)).set_visible(cx, self.form.panel1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(panel1), self.form.panel1.enabled);
+        self.ui.widget(id!(panel1_dim)).set_visible(cx, self.form.panel1.visible && !self.form.panel1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.panel1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.panel1.font.size, self.form.panel1.font.color) };
@@ -2647,6 +2798,7 @@ impl App {
         }
         self.ui.widget(id!(group_box1)).set_visible(cx, self.form.group_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(group_box1), self.form.group_box1.enabled);
+        self.ui.widget(id!(group_box1_dim)).set_visible(cx, self.form.group_box1.visible && !self.form.group_box1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.group_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.group_box1.font.size, self.form.group_box1.font.color) };
@@ -2660,6 +2812,7 @@ impl App {
         }
         self.ui.widget(id!(category_panel1)).set_visible(cx, self.form.category_panel1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(category_panel1), self.form.category_panel1.enabled);
+        self.ui.widget(id!(category_panel1_dim)).set_visible(cx, self.form.category_panel1.visible && !self.form.category_panel1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.category_panel1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.category_panel1.font.size, self.form.category_panel1.font.color) };
@@ -2694,6 +2847,7 @@ impl App {
         card.set_look(cx, self.form.card1.corner_radius, self.form.card1.elevation);
         self.ui.widget(id!(page_control1)).set_visible(cx, self.form.page_control1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(page_control1), self.form.page_control1.enabled);
+        self.ui.widget(id!(page_control1_dim)).set_visible(cx, self.form.page_control1.visible && !self.form.page_control1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.page_control1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.page_control1.font.size, self.form.page_control1.font.color) };
@@ -2721,6 +2875,7 @@ impl App {
         }
         self.ui.widget(id!(scroll_box1)).set_visible(cx, self.form.scroll_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(scroll_box1), self.form.scroll_box1.enabled);
+        self.ui.widget(id!(scroll_box1_dim)).set_visible(cx, self.form.scroll_box1.visible && !self.form.scroll_box1.enabled);
         {
             let rgba = if self.form.scroll_box1.parent_color { [0.0; 4] } else { self.form.scroll_box1.color.to_f32() };
             crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(scroll_box1)), rgba, false);
@@ -2728,10 +2883,12 @@ impl App {
         let _ = self.form.scroll_box1.border_width;
         self.ui.widget(id!(splitter1)).set_visible(cx, self.form.splitter1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(splitter1), self.form.splitter1.enabled);
+        self.ui.widget(id!(splitter1_dim)).set_visible(cx, self.form.splitter1.visible && !self.form.splitter1.enabled);
         crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!(splitter1)), 540.0, 566.0 + self.form.splitter1.offset, 230.0, 44.0);
         let _ = (self.form.splitter1.auto_snap, self.form.splitter1.beveled);
         self.ui.widget(id!(drawer1)).set_visible(cx, self.form.drawer1.visible && self.form.drawer1.opened);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(drawer1), self.form.drawer1.enabled);
+        self.ui.widget(id!(drawer1_dim)).set_visible(cx, self.form.drawer1.visible && self.form.drawer1.opened && !self.form.drawer1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.drawer1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.drawer1.font.size, self.form.drawer1.font.color) };
@@ -2796,6 +2953,7 @@ impl App {
         }
         self.ui.widget(id!(status_bar1)).set_visible(cx, self.form.status_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(status_bar1), self.form.status_bar1.enabled);
+        self.ui.widget(id!(status_bar1_dim)).set_visible(cx, self.form.status_bar1.visible && !self.form.status_bar1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.status_bar1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.status_bar1.font.size, self.form.status_bar1.font.color) };
@@ -2815,9 +2973,11 @@ impl App {
         }
         self.ui.widget(id!(tool_bar1)).set_visible(cx, self.form.tool_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(tool_bar1), self.form.tool_bar1.enabled);
+        self.ui.widget(id!(tool_bar1_dim)).set_visible(cx, self.form.tool_bar1.visible && !self.form.tool_bar1.enabled);
         let _ = (&self.form.tool_bar1.enabled, &self.form.tool_bar1.visible, &self.form.tool_bar1.hint, &self.form.tool_bar1.show_hint, &self.form.tool_bar1.cursor, &self.form.tool_bar1.popup_menu, &self.form.tool_bar1.flat, &self.form.tool_bar1.show_captions, &self.form.tool_bar1.button_width, &self.form.tool_bar1.button_height);
         self.ui.widget(id!(color_box1)).set_visible(cx, self.form.color_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(color_box1), self.form.color_box1.enabled);
+        self.ui.widget(id!(color_box1_dim)).set_visible(cx, self.form.color_box1.visible && !self.form.color_box1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.color_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.color_box1.font.size, self.form.color_box1.font.color) };
