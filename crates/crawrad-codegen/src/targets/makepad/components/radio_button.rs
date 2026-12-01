@@ -160,10 +160,17 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     let caption_esc = caption.replace('\\', "\\\\").replace('"', "\\\"");
     let mut dsl = String::new();
     dsl.push_str(&format!(
-        "            {name} = <RadioButton> {{\n\
-         \x20               {pos}\n\
-         \x20               width: {w}, height: {h}\n\
-         \x20               text: \"{caption_esc}\"\n\
+        // The `<View>` carries the geometry and takes the visibility; the
+        // `RadioButton` keeps the component's own id. Makepad's own
+        // `RadioButton` never overrides `set_visible`, so a bare one goes on
+        // being painted while already out of the focus chain.
+        "            {name}_vis = <View> {{\n\
+         \x20               width: Fit, height: Fit\n\
+         \x20               {name} = <RadioButton> {{\n\
+         \x20                   {pos}\n\
+         \x20                   width: {w}, height: {h}\n\
+         \x20                   text: \"{caption_esc}\"\n\
+         \x20               }}\n\
          \x20           }}\n"
     ));
     Ok(dsl)

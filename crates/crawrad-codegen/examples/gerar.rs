@@ -9,6 +9,11 @@ fn main() {
     let saida = std::env::args()
         .nth(2)
         .unwrap_or_else(|| "target/gerado".into());
+    // Which target to generate for. It used to be egui and nothing else, so a
+    // makepad or slint form could not be generated outside the IDE at all —
+    // and that is the only way to see, from a shell, what a change to one of
+    // those targets actually emits.
+    let target = std::env::args().nth(3).unwrap_or_else(|| "egui".into());
     let mut d = crawrad_ir::Document::load(&doc).expect("open form");
     let destino = std::path::Path::new(&saida);
 
@@ -38,9 +43,16 @@ fn main() {
         println!("unbound:     {nomes:?}");
     }
 
-    let arqs = crawrad_codegen::GeradorRxp
-        .gerar(&d, "meu_app", &crawrad_registry::Registry::builtin())
-        .expect("generate");
+    let reg = crawrad_registry::Registry::builtin();
+    let arqs = match target.as_str() {
+        "makepad" => crawrad_codegen::targets::makepad::GeradorMakepad
+            .gerar(&d, "meu_app", &reg)
+            .expect("generate"),
+        "egui" => crawrad_codegen::GeradorRxp
+            .gerar(&d, "meu_app", &reg)
+            .expect("generate"),
+        other => panic!("unknown target `{other}`: expected `egui` or `makepad`"),
+    };
     let r = crawrad_codegen::escrever(destino, &arqs).expect("write");
     println!("created:     {:?}", r.criados);
     println!("rewritten:   {:?}", r.reescritos);

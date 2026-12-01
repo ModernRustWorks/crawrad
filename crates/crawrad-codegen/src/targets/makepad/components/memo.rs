@@ -241,13 +241,19 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
         };
         let mut dsl = String::new();
         dsl.push_str(&format!(
-            "            {name} = <TextInput> {{\n\
-             \x20               {pos}\n\
-             \x20               width: {w}, height: {h}\n\
-             \x20               empty_text: \"\"\n\
-             \x20               text: \"{lines_esc}\"\n\
+            // The `<View>` carries the geometry and takes the visibility;
+            // the `TextInput` keeps the component's own id. A bare leaf goes
+            // on being painted — its `set_visible` is makepad's empty default.
+            "            {name}_vis = <View> {{\n\
+             \x20               width: Fit, height: Fit\n\
+             \x20               {name} = <TextInput> {{\n\
+             \x20                   {pos}\n\
+             \x20                   width: {w}, height: {h}\n\
+             \x20                   empty_text: \"\"\n\
+             \x20                   text: \"{lines_esc}\"\n\
              {flags}\
              {wrap}\
+             \x20               }}\n\
              \x20           }}\n"
         ));
         return Ok(dsl);
@@ -267,7 +273,13 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     // inside is see-through: the two memos look alike, with and without bars
     let mut dsl = String::new();
     dsl.push_str(&format!(
-        "            {name} = <RoundedView> {{\n\
+        // The scrolling Memo wears the same `_vis` wrapper as the plain one.
+        // A `RoundedView` would honour `set_visible` by itself, but
+        // visibility is driven on `{name}_vis` for every class in
+        // `needs_visibility_wrapper`, so both shapes must offer that id.
+        "            {name}_vis = <View> {{\n\
+         \x20               width: Fit, height: Fit\n\
+         \x20               {name} = <RoundedView> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
          \x20               show_bg: true\n\
@@ -283,6 +295,7 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
          \x20                   text: \"{lines_esc}\"\n\
          {flags_inner}\
          {wrap_inner}\
+         \x20               }}\n\
          \x20               }}\n\
          \x20           }}\n"
     ));

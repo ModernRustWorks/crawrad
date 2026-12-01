@@ -1521,25 +1521,34 @@ live_design! {
                     text: "label1"
                 }
             }
-            edit1 = <TextInput> {
-                margin: {left: 280, top: 70}
-                width: 230, height: 44
-                padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 6.0 }
-                empty_text: ""
-                text: "edit1"
+            edit1_vis = <View> {
+                width: Fit, height: Fit
+                edit1 = <TextInput> {
+                    margin: {left: 280, top: 70}
+                    width: 230, height: 44
+                    padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 6.0 }
+                    empty_text: ""
+                    text: "edit1"
+                }
             }
-            memo1 = <TextInput> {
-                margin: {left: 540, top: 70}
-                width: 230, height: 44
-                empty_text: ""
-                text: "Line1\nLine2\nLine3"
+            memo1_vis = <View> {
+                width: Fit, height: Fit
+                memo1 = <TextInput> {
+                    margin: {left: 540, top: 70}
+                    width: 230, height: 44
+                    empty_text: ""
+                    text: "Line1\nLine2\nLine3"
+                }
             }
-            mask_edit1 = <TextInput> {
-                margin: {left: 800, top: 70}
-                width: 230, height: 44
-                padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 6.0 }
-                empty_text: ""
-                text: ""
+            mask_edit1_vis = <View> {
+                width: Fit, height: Fit
+                mask_edit1 = <TextInput> {
+                    margin: {left: 800, top: 70}
+                    width: 230, height: 44
+                    padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 6.0 }
+                    empty_text: ""
+                    text: ""
+                }
             }
             spin_edit1 = <View> {
                 margin: {left: 20, top: 132}
@@ -1566,22 +1575,28 @@ live_design! {
                     text: "check_box1"
                 }
             }
-            radio_button1 = <RadioButton> {
-                margin: {left: 800, top: 132}
-                width: 230, height: 44
-                text: "radio_button1"
+            radio_button1_vis = <View> {
+                width: Fit, height: Fit
+                radio_button1 = <RadioButton> {
+                    margin: {left: 800, top: 132}
+                    width: 230, height: 44
+                    text: "radio_button1"
+                }
             }
             toggle1 = <Toggle> {
                 margin: {left: 20, top: 194}
                 width: 230, height: 44
                 text: "Toggle"
             }
-            track_bar1 = <SliderMinimal> {
-                margin: {left: 280, top: 194}
-                width: 230, height: 44,
-                text: "", precision: 0,
-                min: 0.0, max: 10.0, step: 1.0, default: 0.0,
-                axis: Horizontal,
+            track_bar1_vis = <View> {
+                width: Fit, height: Fit
+                track_bar1 = <SliderMinimal> {
+                    margin: {left: 280, top: 194}
+                    width: 230, height: 44,
+                    text: "", precision: 0,
+                    min: 0.0, max: 10.0, step: 1.0, default: 0.0,
+                    axis: Horizontal,
+                }
             }
             progress_bar1 = <View> {
                 margin: {left: 540, top: 194}
@@ -2029,11 +2044,14 @@ live_design! {
                 color_box1_swatch = <RoundedView> { width: 14.0, height: 14.0, show_bg: true, draw_bg: { color: #000, border_radius: 2.0 } }
                 color_box1_list = <DropDown> { width: Fill, height: Fill, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"] }
             }
-            date_time_picker1 = <TextInput> {
-                margin: {left: 280, top: 690}
-                width: 230, height: 44
-                padding: { top: 15.0, bottom: 0.0, left: 6.0, right: 6.0 }
-                text: "01/01/2000"
+            date_time_picker1_vis = <View> {
+                width: Fit, height: Fit
+                date_time_picker1 = <TextInput> {
+                    margin: {left: 280, top: 690}
+                    width: 230, height: 44
+                    padding: { top: 15.0, bottom: 0.0, left: 6.0, right: 6.0 }
+                    text: "01/01/2000"
+                }
             }
             radio_group1 = <CrawradRadioGroup> {
                 margin: {left: 540, top: 690}
@@ -2162,7 +2180,7 @@ impl App {
                 size: (230.0, 44.0),
             },
         );
-        self.ui.widget(id!(edit1)).set_visible(cx, self.form.edit1.visible);
+        self.ui.widget(id!(edit1_vis)).set_visible(cx, self.form.edit1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(edit1), self.form.edit1.enabled);
         // the font, the control's own or the form's
         {
@@ -2192,7 +2210,7 @@ impl App {
         }
         crawrad_runtime_makepad::edit::set_text_hint(cx, &ti, &self.form.edit1.text_hint);
         crawrad_runtime_makepad::edit::set_alignment(cx, &ti, &self.form.edit1.alignment);
-        self.ui.widget(id!(memo1)).set_visible(cx, self.form.memo1.visible);
+        self.ui.widget(id!(memo1_vis)).set_visible(cx, self.form.memo1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(memo1), self.form.memo1.enabled);
         // the font, the control's own or the form's
         {
@@ -2220,7 +2238,7 @@ impl App {
         }
         // `WordWrap`, read at run time like the other flags
         crawrad_runtime_makepad::memo::set_word_wrap(cx, &ti, self.form.memo1.word_wrap);
-        self.ui.widget(id!(mask_edit1)).set_visible(cx, self.form.mask_edit1.visible);
+        self.ui.widget(id!(mask_edit1_vis)).set_visible(cx, self.form.mask_edit1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(mask_edit1), self.form.mask_edit1.enabled);
         // the font, the control's own or the form's
         {
@@ -2334,7 +2352,7 @@ impl App {
         if !self.form.check_box1.enabled {
             crawrad_runtime_makepad::enabled::disabled_mark(cx, &self.ui, id!(check_box1_box), self.form.check_box1.checked);
         }
-        self.ui.widget(id!(radio_button1)).set_visible(cx, self.form.radio_button1.visible);
+        self.ui.widget(id!(radio_button1_vis)).set_visible(cx, self.form.radio_button1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(radio_button1), self.form.radio_button1.enabled);
         // the font, the control's own or the form's
         {
@@ -2373,7 +2391,7 @@ impl App {
         if self.ui.check_box(id!(toggle1)).text() != self.form.toggle1.text {
             self.ui.check_box(id!(toggle1)).set_text(&self.form.toggle1.text);
         }
-        self.ui.widget(id!(track_bar1)).set_visible(cx, self.form.track_bar1.visible);
+        self.ui.widget(id!(track_bar1_vis)).set_visible(cx, self.form.track_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(track_bar1), self.form.track_bar1.enabled);
         self.ui.slider(id!(track_bar1)).set_value(cx, self.form.track_bar1.position as f64);
         let _ = (&self.form.track_bar1.enabled, &self.form.track_bar1.visible, &self.form.track_bar1.hint, &self.form.track_bar1.show_hint, &self.form.track_bar1.cursor, &self.form.track_bar1.popup_menu, &self.form.track_bar1.min, &self.form.track_bar1.max, &self.form.track_bar1.orientation, &self.form.track_bar1.page_size);
@@ -2818,7 +2836,7 @@ impl App {
                 self.ui.drop_down(id!(color_box1_list)).set_selected_item(cx, i);
             }
         }
-        self.ui.widget(id!(date_time_picker1)).set_visible(cx, self.form.date_time_picker1.visible);
+        self.ui.widget(id!(date_time_picker1_vis)).set_visible(cx, self.form.date_time_picker1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(date_time_picker1), self.form.date_time_picker1.enabled);
         // the font, the control's own or the form's
         {

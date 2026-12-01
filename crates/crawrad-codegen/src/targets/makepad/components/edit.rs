@@ -199,15 +199,27 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     let top = text_top(node, h);
     let mut dsl = String::new();
     dsl.push_str(&format!(
-        "            {name} = <TextInput> {{\n\
-         \x20               {pos}\n\
-         \x20               width: {w}, height: {h}\n\
-         \x20               padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: 6.0 }}\n\
-         \x20               empty_text: \"{hint_esc}\"\n\
-         \x20               text: \"{text_esc}\"\n\
+        // A bare `TextInput` goes on being painted after `visible: false`:
+        // its `set_visible` is makepad's empty default. So it is wrapped in a
+        // `<View>`, which does honour it, and visibility is driven there.
+        //
+        // The wrapper is `Fit` and carries NO geometry of its own: the form's
+        // body is `flow: Overlay`, so the leaf keeps its own margin and size
+        // and lands exactly where it did. That is deliberate — the anchors
+        // invariant requires the rect to stay on the widget named after the
+        // control, which is the leaf.
+        "            {name}_vis = <View> {{\n\
+         \x20               width: Fit, height: Fit\n\
+         \x20               {name} = <TextInput> {{\n\
+         \x20                   {pos}\n\
+         \x20                   width: {w}, height: {h}\n\
+         \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: 6.0 }}\n\
+         \x20                   empty_text: \"{hint_esc}\"\n\
+         \x20                   text: \"{text_esc}\"\n\
          {flags}\
          {numeric}\
          {align_dsl}\
+         \x20               }}\n\
          \x20           }}\n"
     ));
     Ok(dsl)

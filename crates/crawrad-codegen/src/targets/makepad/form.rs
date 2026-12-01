@@ -319,8 +319,17 @@ fn form_designer_rs_inner(
         }
         if has_widget(reg, &n.class) {
             let vis_expr = visibility_expression(doc, reg, n)?;
+            // A class that adopts a makepad leaf widget drives visibility on
+            // the `<View>` wrapper its emitter writes, never on the leaf: the
+            // leaf's own `set_visible` is makepad's empty default and does
+            // nothing at all. See the note on `needs_visibility_wrapper`.
+            let vis_id = if components::needs_visibility_wrapper(reg.effective_class(&n.class)) {
+                format!("{field}_vis")
+            } else {
+                field.clone()
+            };
             sync_lines.push_str(&format!(
-                "        self.ui.widget(id!({field})).set_visible(cx, {vis_expr});\n"
+                "        self.ui.widget(id!({vis_id})).set_visible(cx, {vis_expr});\n"
             ));
             // Dimmed and, for a Button, no clicks (the runtime knows which
             // call each widget needs)
