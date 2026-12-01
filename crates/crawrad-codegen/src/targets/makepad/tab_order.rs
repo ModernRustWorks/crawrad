@@ -15,12 +15,15 @@ use crawrad_ir::{Document, Node};
 use crawrad_note::note;
 use crawrad_registry::Children;
 
-#[note("targets-makepad-tab-order-tab-key-call")]
-pub fn tab_key_call(
+/// The form's Tab stops, in Tab order: the controls whose own widget can
+/// hold the keyboard. One truth, read by the Tab call and by the call that
+/// takes the keyboard back off a disabled control.
+#[note("targets-makepad-tab-order-stops")]
+fn stops<'a>(
     reg: &crawrad_registry::Registry,
     doc: &Document,
-    emitted: &[&Node],
-) -> Result<String, Erro> {
+    emitted: &[&'a Node],
+) -> Vec<(Vec<i64>, usize, &'a Node)> {
     let mut stops: Vec<(Vec<i64>, usize, &Node)> = Vec::new();
     for (i, n) in emitted.iter().enumerate() {
         let Some(desc) = reg.get(&n.class) else {
@@ -44,11 +47,42 @@ pub fn tab_key_call(
             stops.push((place, i, n));
         }
     }
+    // ties keep the document order, as classic RAD does
+    stops.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    stops
+}
+
+/// **A disabled control does not keep the keyboard.** Emitted right after
+/// `self.ui.handle_event`, reading the `crawrad_tab` array the Tab call
+/// already declared above it: makepad's own `TextInput` takes the focus on a
+/// click without consulting `disabled`, so the form takes it back.
+#[note("targets-makepad-tab-order-release-disabled-call")]
+pub fn release_disabled_call(
+    reg: &crawrad_registry::Registry,
+    doc: &Document,
+    emitted: &[&Node],
+) -> String {
+    if stops(reg, doc, emitted).is_empty() {
+        // no `crawrad_tab` was declared, so there is nothing to read
+        return String::new();
+    }
+    "        // A disabled control refuses the keyboard: makepad's widgets
+\n             // still take the focus on a click, so the form takes it back.
+\n             crawrad_runtime_makepad::tab_order::release_disabled(cx, &crawrad_tab);
+"
+    .to_string()
+}
+
+#[note("targets-makepad-tab-order-tab-key-call")]
+pub fn tab_key_call(
+    reg: &crawrad_registry::Registry,
+    doc: &Document,
+    emitted: &[&Node],
+) -> Result<String, Erro> {
+    let stops = stops(reg, doc, emitted);
     if stops.is_empty() {
         return Ok(String::new());
     }
-    // ties keep the document order, as classic RAD does
-    stops.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
     let mut list = String::new();
     for (place, _, n) in &stops {
         let f = identificador(n.name())?;

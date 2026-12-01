@@ -35,6 +35,29 @@ pub fn tab_key(cx: &mut Cx, stops: &[TabStop], event: &Event) -> bool {
     true
 }
 
+/// **A disabled control does not keep the keyboard.**
+///
+/// Tab already skips it -- [`tab_key`] walks only the stops whose `on` is
+/// true -- but a click is a different door: makepad's own `TextInput` takes
+/// the key focus on `FingerDown` without ever consulting `disabled`
+/// (`makepad-widgets-1.0.0/src/text_input.rs`, where `set_disabled` only
+/// toggles the animator), so a disabled edit still answered a click with a
+/// blinking caret. The generated `handle_event` calls this right after the
+/// widgets have had the event, and the focus goes back to nothing.
+///
+/// Answers whether it took the keyboard away, which is what the test reads.
+#[note("tab-order-release-disabled")]
+pub fn release_disabled(cx: &mut Cx, stops: &[TabStop]) -> bool {
+    let mut released = false;
+    for (on, _, widget) in stops {
+        if !*on && widget.key_focus(cx) {
+            cx.set_key_focus(Area::Empty);
+            released = true;
+        }
+    }
+    released
+}
+
 #[note("tab-order-next")]
 pub fn next(at: Option<usize>, active: &[bool], forward: bool) -> Option<usize> {
     let count = active.len();

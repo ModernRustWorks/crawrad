@@ -152,9 +152,15 @@ pub fn text_input_flags_sync(field: &str, password: bool) -> String {
              \x20       }}\n"
         ));
     }
-    // a disabled one takes no typing either: Makepad only dims it
+    // `enabled` is NOT folded in here. A read-only control keeps the focus,
+    // the caret and the selection and refuses only the edit; a disabled one
+    // refuses the keyboard altogether, and that is
+    // `crawrad_runtime_makepad::tab_order::release_disabled`, emitted after
+    // the widgets have seen the event. Folding the two together made setting
+    // `enabled = false` and setting `readonly = true` produce the same
+    // control, which leaves one of the two properties decorative.
     code.push_str(&format!(
-        "        let read_only = self.form.{field}.readonly || !self.form.{field}.enabled;\n\
+        "        let read_only = self.form.{field}.readonly;\n\
          \x20       if ti.is_read_only() != read_only {{\n\
          \x20           ti.set_is_read_only(cx, read_only);\n\
          \x20       }}\n"

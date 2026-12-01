@@ -139,7 +139,10 @@ live_design! {
     pub THEME_COLOR_TEXT_HOVER = (THEME_COLOR_TEXT)
     pub THEME_COLOR_TEXT_FOCUS = (THEME_COLOR_TEXT)
     pub THEME_COLOR_TEXT_DOWN = (THEME_COLOR_TEXT)
-    pub THEME_COLOR_TEXT_DISABLED = (THEME_COLOR_U_1)
+    // U_1 is a surface step here (THEME_COLOR_OUTSET_1 is the same one):
+    // disabled text was painted in a background colour. U_3 is what the
+    // other disabled label tokens in this file already use.
+    pub THEME_COLOR_TEXT_DISABLED = (THEME_COLOR_U_3)
     pub THEME_COLOR_TEXT_PLACEHOLDER = (THEME_COLOR_U_2)
     pub THEME_COLOR_TEXT_PLACEHOLDER_HOVER = (THEME_COLOR_U_3)
     pub THEME_COLOR_TEXT_META = (THEME_COLOR_U_4)

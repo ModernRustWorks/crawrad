@@ -77,12 +77,17 @@ fn read_only_reaches_the_edit_and_the_memo() {
         "{code}"
     );
     assert!(!block(&code, "mmo_rw").contains("is_read_only"), "{code}");
-    // the Memo keeps `readonly` as a field, so the form's code can change it;
-    // a disabled box takes no typing either
+    // the Memo keeps `readonly` as a field, so the form's code can change it.
+    // `enabled` is NOT folded in: a read-only box keeps the focus, the caret
+    // and the selection and refuses only the edit, while a disabled one
+    // refuses the keyboard altogether. Folding them made `enabled = false`
+    // and `readonly = true` produce the same control, which leaves one of
+    // the two properties decorative.
     for field in ["mmo_ro", "edt_ro"] {
-        let rule =
-            format!("let read_only = self.form.{field}.readonly || !self.form.{field}.enabled;");
+        let rule = format!("let read_only = self.form.{field}.readonly;");
         assert!(code.contains(&rule), "{rule}\n{code}");
+        let folded = format!("self.form.{field}.readonly || !self.form.{field}.enabled");
+        assert!(!code.contains(&folded), "{folded}\n{code}");
     }
     assert!(code.contains("ti.set_is_read_only(cx, read_only);"));
     // a Memo has no password_char: its sync never asks for one
@@ -262,4 +267,29 @@ fn a_track_bar_is_a_slider_that_moves_and_reports() {
     ] {
         assert!(code.contains(want), "{want}\n{code}");
     }
+}
+
+/// **A disabled control does not keep the keyboard.** Makepad's own
+/// `TextInput` takes the key focus on a click without ever consulting
+/// `disabled`, so a disabled edit answered with a blinking caret. The form
+/// takes the keyboard back after the widgets have had the event -- and it
+/// reads the very list the Tab call declared above, so the two can never
+/// disagree about which control can hold the keyboard.
+#[test]
+fn the_form_takes_the_keyboard_back_from_a_disabled_control() {
+    let code = designer(&[("Edit", "edt_name", &[]), ("Button", "btn_ok", &[])]);
+    let call = "crawrad_runtime_makepad::tab_order::release_disabled(cx, &crawrad_tab);";
+    let declared = code
+        .find("let crawrad_tab = [")
+        .expect("the Tab call declares the list");
+    let handled = code
+        .find("self.ui.handle_event(cx, event")
+        .expect("the widgets get the event");
+    let release = code.find(call).unwrap_or_else(|| panic!("{call}\n{code}"));
+    // the order is the whole point: taken back BEFORE the widgets, the very
+    // click being refused would hand the focus straight back afterwards.
+    assert!(
+        declared < handled && handled < release,
+        "declared, then handled, then released:\n{code}"
+    );
 }

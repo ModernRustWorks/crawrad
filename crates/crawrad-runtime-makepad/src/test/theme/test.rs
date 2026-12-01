@@ -193,3 +193,39 @@ fn the_light_page_turns_the_form_roles_and_leaves_the_designer_marks() {
         assert_eq!(light_page_ink(mark), mark);
     }
 }
+
+/// **A disabled control still has to show what it holds.**
+///
+/// `THEME_COLOR_TEXT_DISABLED` was `THEME_COLOR_U_1`, and in these files
+/// `U_1` is a SURFACE step -- `THEME_COLOR_OUTSET_1` picks the very same
+/// one -- so disabled text was painted in a background colour and came out
+/// unreadable. Dimming must say "you cannot use this", never "you cannot
+/// read this". The ruler is the file's own: the disabled LABEL tokens
+/// beside it already chose a step, and the text has to dim alike.
+#[test]
+fn disabled_text_is_dimmed_but_never_painted_in_a_surface_colour() {
+    for (name, src) in [
+        ("theme_dark.rs", include_str!("../../theme_dark.rs")),
+        ("theme_light.rs", include_str!("../../theme_light.rs")),
+    ] {
+        let step = |token: &str| -> &str {
+            let at = src
+                .find(&format!("pub {token} = ("))
+                .unwrap_or_else(|| panic!("{name} has no {token}"));
+            let open = at + src[at..].find('(').expect("the opening") + 1;
+            let close = open + src[open..].find(')').expect("the closing");
+            src[open..close].trim()
+        };
+        let text = step("THEME_COLOR_TEXT_DISABLED");
+        assert_ne!(
+            text,
+            step("THEME_COLOR_OUTSET_1"),
+            "{name}: disabled text takes a surface colour, so it cannot be read"
+        );
+        assert_eq!(
+            text,
+            step("THEME_COLOR_LABEL_INNER_DISABLED"),
+            "{name}: disabled text and the disabled label must dim alike"
+        );
+    }
+}
