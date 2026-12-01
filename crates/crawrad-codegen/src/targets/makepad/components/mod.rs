@@ -171,6 +171,33 @@ pub fn needs_visibility_wrapper(class: &str) -> bool {
     )
 }
 
+#[note("targets-makepad-components-dim-overlay")]
+pub fn needs_dim_overlay(class: &str) -> bool {
+    matches!(
+        class,
+        "Badge"
+            | "Bevel"
+            | "CategoryPanel"
+            | "CheckBox"
+            | "ColorBox"
+            | "Drawer"
+            | "GroupBox"
+            | "Image"
+            | "Label"
+            | "LinkLabel"
+            | "PageControl"
+            | "Panel"
+            | "ProgressBar"
+            | "ScrollBar"
+            | "ScrollBox"
+            | "Shape"
+            | "SpinEdit"
+            | "Splitter"
+            | "StatusBar"
+            | "ToolBar"
+    )
+}
+
 #[note("targets-makepad-components-classes")]
 pub fn classes() -> Vec<&'static str> {
     REGISTRY.iter().map(|c| c.class()).collect()

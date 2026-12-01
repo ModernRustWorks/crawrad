@@ -147,6 +147,38 @@ fn form_designer_rs_inner(
         components_dsl.push_str(&comp_dsl);
     }
 
+    // **THE GREY-OUT LAYER, AFTER EVERY CONTROL SO IT DRAWS ON TOP.**
+    //
+    // A class whose id lands on a `View` cannot grey itself out: makepad's
+    // `set_disabled` default is an empty body and `view.rs` does not override
+    // it, so the call is accepted and discarded. See the note on
+    // `needs_dim_overlay`. The layer is switched by `set_visible`, the one
+    // call a `View` does honour, so nothing has to know the colours beneath.
+    for &(d, n) in &drawn {
+        if is_inside_container(d, reg, &n.id) {
+            continue;
+        }
+        let effective = reg.effective_class(&n.class);
+        if !components::needs_dim_overlay(effective) || !components::has_enabled_field(effective) {
+            continue;
+        }
+        let rect = d
+            .rect_in_form(&n.id)
+            .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 80.0, 24.0));
+        let field = identificador(n.name())?;
+        let pos = super::layout::posicao(rect.x, rect.y);
+        let (w, h) = (rect.w, rect.h);
+        components_dsl.push_str(&format!(
+            "            {field}_dim = <View> {{\n\
+             \x20               {pos}\n\
+             \x20               width: {w}, height: {h}\n\
+             \x20               visible: false\n\
+             \x20               show_bg: true\n\
+             \x20               draw_bg: {{ color: #0000008c }}\n\
+             \x20           }}\n"
+        ));
+    }
+
     let mut fields = String::new();
     let mut default_fields = String::new();
     for n in emitted {
@@ -337,6 +369,13 @@ fn form_designer_rs_inner(
             if components::has_enabled_field(effective) {
                 sync_lines.push_str(&format!(
                     "        crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}), self.form.{field}.enabled);\n"
+                ));
+            }
+            // The layer shows only where the control is BOTH drawn and
+            // disabled: a hidden control must not leave a grey patch behind.
+            if components::needs_dim_overlay(effective) {
+                sync_lines.push_str(&format!(
+                    "        self.ui.widget(id!({field}_dim)).set_visible(cx, {vis_expr} && !self.form.{field}.enabled);\n"
                 ));
             }
             // A control a Splitter moves takes its new box each sync

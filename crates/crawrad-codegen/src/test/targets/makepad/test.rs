@@ -3356,3 +3356,99 @@ fn a_component_that_adopts_a_makepad_leaf_hides_through_a_view() {
         );
     }
 }
+
+#[test]
+fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
+    let mut doc = Document::new("Form1", "Form");
+    {
+        let form = doc.node_mut("Form1").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 640.0, 480.0));
+        form.set_name("Form1");
+    }
+    // Every class whose id lands on an upstream `View`, which has no
+    // `set_disabled` of its own, so `enabled::apply` reaches an empty body.
+    // A class added to `needs_dim_overlay` without its layer fails here.
+    let cases = [
+        ("Label", "label1"),
+        ("Panel", "panel1"),
+        ("GroupBox", "group_box1"),
+        ("CheckBox", "check_box1"),
+        ("StatusBar", "status_bar1"),
+        ("ProgressBar", "progress_bar1"),
+        ("LinkLabel", "link_label1"),
+        ("Badge", "badge1"),
+    ];
+    for (class, name) in &cases {
+        let mut n = Node::new(*name, *class);
+        n.set_name(*name);
+        n.set_rect(Rect::new(20.0, 20.0, 120.0, 32.0));
+        let _ = doc.add_child("Form1", n);
+    }
+
+    let files = GeradorMakepad
+        .gerar(&doc, "meu_app", &crawrad_registry::Registry::builtin())
+        .expect("must generate successfully");
+    let dsl = &files
+        .iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
+        .expect("the designer file")
+        .conteudo;
+
+    for (class, name) in &cases {
+        let layer = format!("{name}_dim = <View>");
+        assert!(
+            dsl.contains(&layer),
+            "{class} must emit `{layer}`: its own widget cannot grey itself out"
+        );
+        // It has to be drawn AFTER the control, or it sits underneath and
+        // greys nothing. The form body is `flow: Overlay`, so position in
+        // the source is the z-order.
+        let at_control = dsl
+            .find(&format!("{name} = <"))
+            .unwrap_or_else(|| panic!("{class} must emit its own control"));
+        let at_layer = dsl.find(&layer).expect("the layer, asserted above");
+        assert!(
+            at_control < at_layer,
+            "{class} draws its layer before the control, where it greys nothing"
+        );
+        // Switched on `enabled`, AND gated on `visible`: a hidden control
+        // must not leave a grey patch floating where it used to be.
+        let line = format!("id!({name}_dim)).set_visible");
+        assert!(dsl.contains(&line), "{class} must switch its layer");
+        let at_line = dsl.find(&line).expect("the switch, asserted above");
+        let tail = &dsl[at_line..dsl[at_line..].find('\n').map_or(dsl.len(), |e| at_line + e)];
+        assert!(
+            tail.contains(&format!("!self.form.{name}.enabled")),
+            "{class} must show its layer when disabled, got: {tail}"
+        );
+        assert!(
+            tail.contains(&format!("self.form.{name}.visible")),
+            "{class} must hide its layer with the control, got: {tail}"
+        );
+    }
+
+    // A Button greys itself (`button.rs` overrides `set_disabled` and
+    // `set_enabled` stops the clicks), so a second layer would double it.
+    let mut doc2 = Document::new("Form1", "Form");
+    {
+        let form = doc2.node_mut("Form1").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 640.0, 480.0));
+        form.set_name("Form1");
+    }
+    let mut b = Node::new("button1", "Button");
+    b.set_name("button1");
+    b.set_rect(Rect::new(10.0, 10.0, 80.0, 24.0));
+    let _ = doc2.add_child("Form1", b);
+    let files2 = GeradorMakepad
+        .gerar(&doc2, "meu_app", &crawrad_registry::Registry::builtin())
+        .expect("must generate successfully");
+    let dsl2 = &files2
+        .iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
+        .expect("the designer file")
+        .conteudo;
+    assert!(
+        !dsl2.contains("button1_dim"),
+        "a Button greys itself: it must not also carry a layer"
+    );
+}
