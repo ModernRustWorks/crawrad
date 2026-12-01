@@ -141,7 +141,11 @@ live_design! {
     pub THEME_COLOR_TEXT_HOVER = (THEME_COLOR_TEXT)
     pub THEME_COLOR_TEXT_FOCUS = (THEME_COLOR_TEXT)
     pub THEME_COLOR_TEXT_DOWN = (THEME_COLOR_TEXT)
-    pub THEME_COLOR_TEXT_DISABLED = (THEME_COLOR_U_1)
+    // U_1 is a 0.95 blend into the background: on the dark theme a disabled
+    // control came out unreadable, which says "you cannot read this" where
+    // it should only say "you cannot use this". A disabled field still has
+    // to show what it holds.
+    pub THEME_COLOR_TEXT_DISABLED = (THEME_COLOR_U_3)
     pub THEME_COLOR_TEXT_PLACEHOLDER = (THEME_COLOR_U_4)
     pub THEME_COLOR_TEXT_PLACEHOLDER_HOVER = (THEME_COLOR_U_4)
     pub THEME_COLOR_TEXT_META = (THEME_COLOR_U_4)

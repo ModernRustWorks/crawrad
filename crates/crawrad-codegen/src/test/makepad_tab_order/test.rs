@@ -152,3 +152,31 @@ fn page_control_with_tab_stop_false_has_no_stop() {
         "no stop when tab_stop is false"
     );
 }
+
+/// The call that takes the keyboard back reads the array the Tab call
+/// declared, so the two can never disagree about which control can hold it.
+#[test]
+fn the_keyboard_is_taken_back_from_a_disabled_stop() {
+    let d = form();
+    let r = crawrad_registry::Registry::builtin();
+    let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
+    let call = release_disabled_call(&r, &d, &emitted);
+    assert!(
+        call.contains("crawrad_runtime_makepad::tab_order::release_disabled(cx, &crawrad_tab);"),
+        "{call}"
+    );
+}
+
+#[test]
+fn a_form_with_no_stop_reads_no_list() {
+    let d = form();
+    let r = crawrad_registry::Registry::builtin();
+    assert!(
+        tab_key_call(&r, &d, &[]).unwrap().is_empty(),
+        "no stop declares no list"
+    );
+    assert!(
+        release_disabled_call(&r, &d, &[]).is_empty(),
+        "and nothing may read a list that was never declared"
+    );
+}

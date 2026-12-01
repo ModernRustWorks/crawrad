@@ -773,6 +773,7 @@ fn form_designer_rs_inner(
          {event_handle}\
          \x20       self.match_event(cx, event);\n\
          \x20       self.ui.handle_event(cx, event, &mut Scope::empty());\n\
+         {focus_after}\
          {cursor_after}\
          {form_hint_after}\
          \x20   }}\n\
@@ -787,6 +788,7 @@ fn form_designer_rs_inner(
         app_uses = app.uses,
         app_field = app.field,
         app_handle = app.handle,
+        focus_after = super::tab_order::release_disabled_call(reg, doc, emitted),
         cursor_after = super::cursor::after_widgets(reg, doc, emitted)?,
     );
 
