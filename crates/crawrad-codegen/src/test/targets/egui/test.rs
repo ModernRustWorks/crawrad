@@ -2152,6 +2152,63 @@ fn plain_spin_edit_generates_byte_identical_egui() {
 }
 
 #[test]
+fn spin_edit_buttons_are_horizontal_and_number_is_left_aligned_egui() {
+    let reg = crawrad_registry::Registry::builtin();
+    let mut doc = Document::new("Form1", "Form");
+    {
+        let form = doc.node_mut("Form1").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 640.0, 480.0));
+        form.set_name("Form1");
+    }
+    let mut spn = reg
+        .instantiate(
+            "SpinEdit",
+            "spn1".to_string(),
+            Rect::new(10.0, 20.0, 121.0, 24.0),
+        )
+        .expect("instantiate SpinEdit");
+    spn.set_name("spn1");
+    doc.add_child("Form1", spn).unwrap();
+
+    let files = GeradorRxp.gerar(&doc, "app_spin", &reg).unwrap();
+    let designer = files
+        .iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
+        .unwrap();
+
+    // Single outer frame and two horizontal 16 px step buttons (32 px total).
+    assert!(designer.conteudo.contains("let steps_w = 32.0f32"));
+    assert!(
+        designer
+            .conteudo
+            .contains("egui::pos2(field.max.x, r.min.y), egui::pos2(field.max.x + btn_w, r.max.y)")
+    );
+    assert!(
+        designer
+            .conteudo
+            .contains("egui::pos2(field.max.x + btn_w, r.min.y), r.max")
+    );
+    assert!(!designer.conteudo.contains("r.center().y), r.max"));
+    assert!(!designer.conteudo.contains("egui::Button::new"));
+    assert!(designer.conteudo.contains("\"▲\""));
+    assert!(designer.conteudo.contains("\"▼\""));
+    // Both readonly and normal editing paths left-align the number.
+    assert!(
+        designer
+            .conteudo
+            .matches(".horizontal_align(egui::Align::Min)")
+            .count()
+            >= 2
+    );
+    assert!(
+        !designer
+            .conteudo
+            .contains(".horizontal_align(egui::Align::Center)")
+    );
+    assert!(!designer.conteudo.contains("egui::DragValue"));
+}
+
+#[test]
 fn external_event_with_signature_produces_typed_stub_egui() {
     let mut reg = crawrad_registry::Registry::builtin();
     let mut price = crawrad_registry::sample_price_edit();

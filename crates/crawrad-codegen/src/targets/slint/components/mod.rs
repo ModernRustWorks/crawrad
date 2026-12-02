@@ -297,22 +297,21 @@ const TAKES_ENABLED: &[&str] = &[
     "ComboBox",
     "CheckBox",
     "Toggle",
-    "SpinEdit",
     "TrackBar",
     "ScrollBar",
     "ListBox",
     "LinkLabel",
 ];
 
-// Measured, not guessed. These three DO declare `enabled` on the Rust side,
-// but their slint element is a plain `Rectangle` or `HorizontalLayout`,
-// which has no such property -- the slint compiler named each one:
-// RadioButton, ListView, DateTimePicker. Their `enabled` has nowhere to
-// land until each is rebuilt on a widget that takes it.
+// Measured, not guessed. These classes DO declare `enabled` on the Rust side,
+// but their outer slint element is a plain `Rectangle` or `HorizontalLayout`,
+// which has no such property -- the slint compiler rejects `enabled:` on it:
+// RadioButton, ListView, DateTimePicker, SpinEdit. `SpinEdit` wires its own
+// `{field}_enabled` property onto its inner `TextInput` and step `TouchArea`s.
 
 /// Classes whose slint element takes `read-only`.
-// `SpinEdit` is absent on purpose: its element is a `SpinBox`, which has
-// no `read-only`. Measured the same way.
+// `SpinEdit` is absent on purpose: its outer element is a `Rectangle`, and it
+// binds `{field}_read_only` directly onto its inner `TextInput`.
 const TAKES_READONLY: &[&str] = &["Edit", "Memo", "MaskEdit"];
 
 fn sync_shared_state(class: &str, field: &str) -> String {

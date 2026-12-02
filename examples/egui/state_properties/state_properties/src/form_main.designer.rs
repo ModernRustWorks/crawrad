@@ -4805,32 +4805,75 @@ let clicked = ui
             let step = self.spin_edit1.increment.max(1);
             // both 0: no range, as in the classic RAD IDE
             let bounded = self.spin_edit1.min_value != 0 || self.spin_edit1.max_value != 0;
-            let field = egui::Rect::from_min_max(r.min, egui::pos2(r.max.x - 16.0, r.max.y));
-            let up = egui::Rect::from_min_max(egui::pos2(r.max.x - 16.0, r.min.y), egui::pos2(r.max.x, r.center().y));
-            let down = egui::Rect::from_min_max(egui::pos2(r.max.x - 16.0, r.center().y), r.max);
+            // ONE SURFACE: paint one outer frame around both the number and
+            // the two horizontal step buttons so no separate button frames or
+            // gaps appear on the right edge.
+            let edit_id = ui.make_persistent_id(("spin_edit1", "spin_edit"));
+            let focused = ui.ctx().memory(|m| m.has_focus(edit_id));
+            let c = self.spin_edit1.color;
+            let fill = if !self.spin_edit1.parent_color && c.a > 0 { egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a) } else { ui.visuals().extreme_bg_color };
+            let stroke = if focused { ui.visuals().selection.stroke } else { ui.visuals().widgets.noninteractive.bg_stroke };
+            ui.painter().rect(r, ui.visuals().widgets.inactive.corner_radius, fill, stroke, egui::StrokeKind::Inside);
+            // Two 16 px buttons side by side (32 px total), flush inside the right edge.
+            let steps_w = 32.0f32.min(r.width() * 0.5);
+            let btn_w = steps_w * 0.5;
+            let field = egui::Rect::from_min_max(r.min, egui::pos2((r.max.x - steps_w).max(r.min.x), r.max.y));
+            let up = egui::Rect::from_min_max(egui::pos2(field.max.x, r.min.y), egui::pos2(field.max.x + btn_w, r.max.y));
+            let down = egui::Rect::from_min_max(egui::pos2(field.max.x + btn_w, r.min.y), r.max);
             ui.add_enabled_ui(self.spin_edit1.enabled, |ui| {
-                // EditorEnabled off: the number is shown, not typed
+                // EditorEnabled off: the number is shown left-aligned, not typed
                 if self.spin_edit1.editor_enabled {
                     if self.spin_edit1.readonly {
-                        // `DragValue` keeps the TYPED TEXT in egui memory (`EditState`
-                        // keyed by widget id), so binding it to a throwaway copy keeps
-                        // the value safe and still shows the digits. A read-only
-                        // SpinEdit therefore draws the same TextEdit-on-a-copy that
-                        // Edit uses: caret and selection work, the text cannot change.
+                        // Bind a throwaway copy so caret and selection work without mutating the value.
                         let mut __ro_text = self.spin_edit1.value.to_string();
-                        ui.put(field, egui::TextEdit::singleline(&mut __ro_text).horizontal_align(egui::Align::Center));
+                        ui.put(field, egui::TextEdit::singleline(&mut __ro_text).id(edit_id).frame(egui::Frame::NONE.inner_margin(egui::Margin { left: 6, right: 4, top: 2, bottom: 2 })).desired_width(f32::INFINITY).horizontal_align(egui::Align::Min).vertical_align(egui::Align::Center));
                     } else {
-                        ui.put(field, egui::DragValue::new(&mut self.spin_edit1.value).speed(0.0).update_while_editing(false));
+                        // Bare TextEdit instead of DragValue: DragValue draws its own
+                        // centred button box when idle, which breaks both single-surface
+                        // framing and left alignment.
+                        let mut text = ui.data_mut(|d| d.get_temp::<String>(edit_id)).unwrap_or_else(|| self.spin_edit1.value.to_string());
+                        let resp = ui.put(field, egui::TextEdit::singleline(&mut text).id(edit_id).frame(egui::Frame::NONE.inner_margin(egui::Margin { left: 6, right: 4, top: 2, bottom: 2 })).desired_width(f32::INFINITY).horizontal_align(egui::Align::Min).vertical_align(egui::Align::Center));
+                        if resp.changed() && let Ok(v) = text.trim().parse::<i64>() {
+                            self.spin_edit1.value = v;
+                        }
+                        if resp.has_focus() {
+                            ui.data_mut(|d| d.insert_temp(edit_id, text));
+                        } else {
+                            ui.data_mut(|d| d.remove::<String>(edit_id));
+                        }
                     }
                 } else {
-                    ui.painter().rect_stroke(field, 2.0, ui.visuals().widgets.inactive.bg_stroke, egui::StrokeKind::Inside);
-                    ui.put(field, egui::Label::new(self.spin_edit1.value.to_string()));
+                    let text_color = if self.spin_edit1.enabled { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
+                    ui.painter().with_clip_rect(field).text(
+                        egui::pos2(field.min.x + 6.0, field.center().y),
+                        egui::Align2::LEFT_CENTER,
+                        self.spin_edit1.value.to_string(),
+                        egui::FontId::proportional(13.0),
+                        text_color,
+                    );
                 }
-                if ui.put(up, egui::Button::new("+").small()).clicked() {
+                let up_resp = ui.interact(up, ui.id().with(("spin_edit1", "up")), egui::Sense::click());
+                let down_resp = ui.interact(down, ui.id().with(("spin_edit1", "down")), egui::Sense::click());
+                let inner_top = r.min.y + 1.0;
+                let inner_bottom = (r.max.y - 1.0).max(inner_top);
+                let up_fill = egui::Rect::from_min_max(egui::pos2(up.min.x, inner_top), egui::pos2(up.max.x, inner_bottom));
+                let down_fill = egui::Rect::from_min_max(egui::pos2(down.min.x, inner_top), egui::pos2((down.max.x - 1.0).max(down.min.x), inner_bottom));
+                let glyph_color = if self.spin_edit1.enabled { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
+                for (btn_rect, fill_rect, resp, glyph) in [(up, up_fill, &up_resp, "▲"), (down, down_fill, &down_resp, "▼")] {
+                    if self.spin_edit1.enabled && (resp.is_pointer_button_down_on() || resp.hovered()) {
+                        let bg = if resp.is_pointer_button_down_on() { ui.visuals().widgets.active.bg_fill } else { ui.visuals().widgets.hovered.bg_fill };
+                        ui.painter().rect_filled(fill_rect, 0.0, bg);
+                    }
+                    // `Hack` (monospace) carries U+25B2/U+25BC; `Ubuntu-Light` (proportional) does not.
+                    ui.painter().text(btn_rect.center(), egui::Align2::CENTER_CENTER, glyph, egui::FontId::monospace(10.0), glyph_color);
+                }
+                if up_resp.clicked() && !self.spin_edit1.readonly {
                     self.spin_edit1.value = self.spin_edit1.value.saturating_add(step);
+                    ui.data_mut(|d| d.remove::<String>(edit_id));
                 }
-                if ui.put(down, egui::Button::new("-").small()).clicked() {
+                if down_resp.clicked() && !self.spin_edit1.readonly {
                     self.spin_edit1.value = self.spin_edit1.value.saturating_sub(step);
+                    ui.data_mut(|d| d.remove::<String>(edit_id));
                 }
             });
             if bounded {

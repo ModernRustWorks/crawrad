@@ -381,10 +381,33 @@ fn test_slint_generator_emits_lists_and_numerical_controls() {
             .contains("callback tb_volume_changed(float);")
     );
 
-    assert!(slint_file.conteudo.contains("spn_count := SpinBox"));
-    assert!(slint_file.conteudo.contains("minimum: 1;"));
-    assert!(slint_file.conteudo.contains("maximum: 50;"));
-    assert!(slint_file.conteudo.contains("value: 12;"));
+    // SpinEdit is hand-built on a single Rectangle surface (never SpinBox,
+    // which stacks its arrows vertically) with a bare left-aligned TextInput
+    // and two horizontal TouchArea step buttons side by side on the right.
+    assert!(slint_file.conteudo.contains("spn_count := Rectangle"));
+    assert!(!slint_file.conteudo.contains("SpinBox"));
+    assert!(slint_file.conteudo.contains("spn_count_input := TextInput"));
+    assert!(slint_file.conteudo.contains("horizontal-stretch: 1;"));
+    assert!(slint_file.conteudo.contains("horizontal-alignment: left;"));
+    assert!(slint_file.conteudo.contains("spn_count_up := TouchArea"));
+    assert!(slint_file.conteudo.contains("spn_count_down := TouchArea"));
+    assert!(slint_file.conteudo.contains("text: \"▲\";"));
+    assert!(slint_file.conteudo.contains("text: \"▼\";"));
+    assert!(
+        slint_file
+            .conteudo
+            .contains("in-out property <string> spn_count_text: \"12\";")
+    );
+    assert!(
+        slint_file
+            .conteudo
+            .contains("callback spn_count_edited(string);")
+    );
+    assert!(slint_file.conteudo.contains("callback spn_count_up();"));
+    assert!(slint_file.conteudo.contains("callback spn_count_down();"));
+    assert!(slint_file.conteudo.contains("min_value: 1"));
+    assert!(slint_file.conteudo.contains("max_value: 50"));
+    assert!(slint_file.conteudo.contains("value: 12"));
 
     let designer_file = files
         .iter()

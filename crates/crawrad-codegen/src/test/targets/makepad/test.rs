@@ -1168,9 +1168,10 @@ fn single_line_fields_centre_their_capitals() {
     assert_eq!(all.matches(&want).count(), 2, "{want}");
 }
 
-/// The SpinEdit reads as one control: its square buttons sit inside the
-/// field's frame (an overlay), never as rounded widgets beside it. Radius 0.5,
-/// because a makepad 1.0 box of radius 0 paints no background at all.
+/// The SpinEdit reads as one control: its two horizontal buttons sit side by
+/// side inside the field's frame (an overlay), never stacked and never as
+/// rounded widgets beside it. Radius 0.5, because a makepad 1.0 box of radius
+/// 0 paints no background at all.
 #[test]
 fn spin_edit_buttons_sit_inside_the_field() {
     let mut doc = Document::new("Form1", "Form");
@@ -1182,6 +1183,16 @@ fn spin_edit_buttons_sit_inside_the_field() {
     let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
     let all: String = files.iter().map(|f| f.conteudo.as_str()).collect();
     assert!(all.contains("flow: Overlay, align: { x: 1.0, y: 0.0 }"));
+    assert!(
+        all.contains("width: 32.0, height: Fill, flow: Right, spacing: 0.0"),
+        "step buttons must sit side by side horizontally inside the right edge"
+    );
+    assert!(
+        !all.contains("flow: Down"),
+        "step buttons must never be stacked vertically"
+    );
+    assert!(all.contains("text: \"▲\""));
+    assert!(all.contains("text: \"▼\""));
     // `border_size: 0.0` is part of sitting INSIDE the field, which is what
     // this test is named for. Each button used to draw its own border on top
     // of the field's, so two small rounded boxes stood out against the frame
@@ -1194,11 +1205,12 @@ fn spin_edit_buttons_sit_inside_the_field() {
     );
     assert!(
         !all.contains("spacing: 1.0"),
-        "a gap between the two buttons let the field show through, which is          what made them read as two loose boxes instead of one divided strip"
+        "a gap between the two buttons let the field show through, which is what made them read as two loose boxes instead of one divided strip"
     );
+    // Two 16 px buttons side by side (32.0) + 2.0 inset + 6.0 gap = 40.0
     assert!(
-        all.contains("right: 24.0 }"),
-        "the number stops before the buttons"
+        all.contains("right: 40.0 }"),
+        "the number stops before both horizontal buttons"
     );
 }
 

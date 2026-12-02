@@ -7,10 +7,7 @@ author:
 created: 
 title: "STEPS"
 tags: []
-signature: "const STEPS : f32 = 16.0"
+signature: "const STEPS : f32 = 32.0"
 ---
 
-The width of the buttons' strip.
-
-The width of the buttons' strip: the canvas' `STEPS` in
-`crawrad-runtime-makepad/src/components/spin_edit.rs`.
+The width of the horizontal buttons' strip (two 16 px buttons side by side).
