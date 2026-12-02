@@ -124,14 +124,14 @@ impl Clipboard {
 #[note("clipboard-livre")]
 fn livre(doc: &Document, tomados: &[String], sugerido: String) -> String {
     let ocupado = |id: &str| {
-        doc.node(id).is_some()
-            || doc.node_by_name(id).is_some()
-            || tomados.iter().any(|t| t == id)
+        doc.node(id).is_some() || doc.node_by_name(id).is_some() || tomados.iter().any(|t| t == id)
     };
     if !ocupado(&sugerido) {
         return sugerido;
     }
-    let corte = sugerido.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let corte = sugerido
+        .trim_end_matches(|c: char| c.is_ascii_digit())
+        .len();
     let (raiz, cauda) = sugerido.split_at(corte);
     let mut n: u32 = cauda.parse().unwrap_or(0);
     loop {
