@@ -126,12 +126,27 @@ impl SlintComponentCodegen for ColorBoxCodegen {
         let labels_slice = labels.join(", ");
         let en = layout::is_enabled(node);
 
-        let mut out = util::emit_container_header(node, x, y, w, h, 4.0, false)?;
+        let mut out = util::emit_container_header_on(
+            node,
+            x,
+            y,
+            w,
+            h,
+            4.0,
+            false,
+            // the field inside paints itself with this token; the
+            // container must match it or the control reads as two colours
+            "Palette.control-background",
+        )?;
         out.push_str("            HorizontalLayout {\n");
         out.push_str("                padding-left: 4px;\n");
         out.push_str("                padding-right: 4px;\n");
         out.push_str("                spacing: 6px;\n");
-        out.push_str("                alignment: center;\n");
+        // No `alignment: center` here. A centred layout does not stretch its
+        // children, so the ComboBox sat at its natural width and the
+        // container showed through beside it -- the control read as two
+        // colours with a strip down one side. Without it the ComboBox fills
+        // the width left by the swatch and the surface is continuous.
         // Centred the same way the radio dot is: a fixed-height child of a
         // HorizontalLayout is not vertically centred on its own.
         out.push_str("                VerticalLayout {\n");

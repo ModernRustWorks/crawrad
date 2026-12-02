@@ -146,7 +146,10 @@ impl SlintComponentCodegen for MultiSelectCodegen {
         out.push_str("                padding-left: 8px;\n");
         out.push_str("                padding-right: 8px;\n");
         out.push_str("                spacing: 4px;\n");
-        out.push_str("                alignment: center;\n");
+        // No `alignment: center`. A combo reads left-aligned with its arrow
+        // on the far edge, like the classic control; a centred layout also
+        // refuses to stretch its children, so the summary sat at its natural
+        // width in the middle with container showing on both sides.
         out.push_str(&format!("                {name}_summary := Text {{\n"));
         out.push_str("                    horizontal-stretch: 1;\n");
         out.push_str(&format!("                    text: \"{display_esc}\";\n"));

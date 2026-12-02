@@ -2074,12 +2074,25 @@ fn test_slint_slice4_components() {
         sc.contains("height: 24.0px;"),
         "DateTimePicker height missing"
     );
+    // Not a `LineEdit` any more. A LineEdit paints its own background inside
+    // the container, so the control read as two colours with a strip of
+    // container showing down the left -- the maintainer saw it on screen and
+    // asked what that empty left area was for. A bare `TextInput` carries no
+    // chrome, so the container is the only surface and the field, the icon
+    // and the frame read as one control.
     assert!(
-        sc.contains("dtp_sched_input := LineEdit"),
-        "DateTimePicker LineEdit missing"
+        sc.contains("dtp_sched_input := TextInput"),
+        "DateTimePicker field missing"
     );
     assert!(
-        sc.contains("edited(val) => { root.dtp_sched_edited(val); }"),
+        !sc.contains("dtp_sched_input := LineEdit"),
+        "a LineEdit brings its own surface back and splits the control in two"
+    );
+    // `TextInput::edited` takes no argument -- the text is read off `self`.
+    // The callback the form sees is unchanged; only the shape of the hookup
+    // moved with the widget.
+    assert!(
+        sc.contains("edited => { root.dtp_sched_edited(self.text); }"),
         "DateTimePicker edited wiring missing"
     );
     assert!(

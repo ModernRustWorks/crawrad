@@ -1182,7 +1182,20 @@ fn spin_edit_buttons_sit_inside_the_field() {
     let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
     let all: String = files.iter().map(|f| f.conteudo.as_str()).collect();
     assert!(all.contains("flow: Overlay, align: { x: 1.0, y: 0.0 }"));
-    assert_eq!(all.matches("draw_bg: { border_radius: 0.5 }").count(), 2);
+    // `border_size: 0.0` is part of sitting INSIDE the field, which is what
+    // this test is named for. Each button used to draw its own border on top
+    // of the field's, so two small rounded boxes stood out against the frame
+    // and read as loose buttons stuck on the outside -- measured on screen,
+    // and the maintainer called it out before the pixels were counted.
+    assert_eq!(
+        all.matches("draw_bg: { border_radius: 0.5, border_size: 0.0 }")
+            .count(),
+        2
+    );
+    assert!(
+        !all.contains("spacing: 1.0"),
+        "a gap between the two buttons let the field show through, which is          what made them read as two loose boxes instead of one divided strip"
+    );
     assert!(
         all.contains("right: 24.0 }"),
         "the number stops before the buttons"

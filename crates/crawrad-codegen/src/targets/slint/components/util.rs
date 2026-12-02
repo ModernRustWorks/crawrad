@@ -502,23 +502,42 @@ pub fn emit_container_header(
     border_radius_fallback: f32,
     clip: bool,
 ) -> Result<String, crate::Erro> {
+    emit_container_header_on(
+        node,
+        x,
+        y,
+        w,
+        h,
+        border_radius_fallback,
+        clip,
+        "Palette.alternate-background",
+    )
+}
+
+/// `emit_container_header` with the surface token spelled out.
+///
+/// A container that wraps one of slint's own widgets -- a `ComboBox`, a
+/// `LineEdit` -- must sit on the SAME token that widget paints itself with,
+/// or the control reads as two colours with a strip of container showing
+/// beside the field. Those pass `Palette.control-background`.
+#[allow(clippy::too_many_arguments)]
+pub fn emit_container_header_on(
+    node: &Node,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    border_radius_fallback: f32,
+    clip: bool,
+    fallback_token: &str,
+) -> Result<String, crate::Erro> {
     let name = crate::identificador(node.name())?;
     let pos = layout::position(x, y);
     let vis = layout::is_visible(node);
     let br = border_radius_px(node, border_radius_fallback);
-    // PARENTING. `ParentColor` on means the control paints NOTHING, so the
-    // form or the panel behind it shows through -- not "copy the parent
-    // colour", which would break at the second level of nesting. slint had
-    // none of this: every container painted the theme surface no matter what
-    // the user set in the designer.
-    let surface_value = if crate::targets::shared::parenting::paints_own_background(node) {
-        match node.props.get("color") {
-            Some(crawrad_ir::Value::Color(c)) => c.to_hex(),
-            _ => "Palette.alternate-background".to_string(),
-        }
-    } else {
-        "Palette.alternate-background".to_string()
-    };
+    // PARENTING lives in `surface`; the token here is what a container falls
+    // back to when the form chose no colour.
+    let surface_value = surface(node, fallback_token);
     let mut s = format!(
         "        {name} := Rectangle {{\n\
          \x20           {pos}\n\
