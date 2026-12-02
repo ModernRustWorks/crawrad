@@ -150,10 +150,10 @@ impl SlintComponentCodegen for ChipsCodegen {
         ));
         out.push_str(&format!("                border-radius: {br_chip};\n"));
         out.push_str(&format!(
-            "                background: index == {item_idx} ? #3a598c : #e0e0e0;\n"
+            "                background: index == {item_idx} ? Palette.accent-background : Palette.border;\n"
         ));
         out.push_str("                border-width: 1px;\n");
-        out.push_str("                border-color: #cccccc;\n");
+        out.push_str("                border-color: Palette.border;\n");
         out.push_str("                horizontal-stretch: 0;\n");
         out.push_str("                HorizontalLayout {\n");
         out.push_str("                    padding-left: 8px;\n");
@@ -163,7 +163,7 @@ impl SlintComponentCodegen for ChipsCodegen {
         out.push_str("                    Text {\n");
         out.push_str("                        text: item;\n");
         out.push_str(&format!(
-            "                        color: index == {item_idx} ? #ffffff : #222222;\n"
+            "                        color: index == {item_idx} ? Palette.alternate-background : Palette.foreground;\n"
         ));
         out.push_str("                        font-size: 11px;\n");
         out.push_str("                        vertical-alignment: center;\n");
@@ -171,7 +171,7 @@ impl SlintComponentCodegen for ChipsCodegen {
         if removable {
             out.push_str("                    Text {\n");
             out.push_str("                        text: \"×\";\n");
-            out.push_str("                        color: #888888;\n");
+            out.push_str("                        color: Palette.foreground.darker(0.4);\n");
             out.push_str("                        font-size: 12px;\n");
             out.push_str("                        vertical-alignment: center;\n");
             out.push_str("                    }\n");

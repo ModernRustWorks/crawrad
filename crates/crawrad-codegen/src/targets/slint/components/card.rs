@@ -130,9 +130,9 @@ impl SlintComponentCodegen for CardCodegen {
         let mut out = util::emit_rectangle_header(node, x, y, w, h)?;
         let cr_str = util::border_radius_px(node, corner_radius as f32);
         out.push_str(&format!("            border-radius: {cr_str};\n"));
-        out.push_str("            background: #252538;\n");
+        out.push_str("            background: Palette.alternate-background;\n");
         out.push_str("            border-width: 1px;\n");
-        out.push_str("            border-color: #3e3e56;\n");
+        out.push_str("            border-color: Palette.border;\n");
         out.push_str("            clip: true;\n");
         out.push_str(&format!("            visible: {vis};\n"));
         if show_header {
@@ -141,14 +141,14 @@ impl SlintComponentCodegen for CardCodegen {
             out.push_str("                y: 0px;\n");
             out.push_str("                width: parent.width;\n");
             out.push_str(&format!("                height: {header_h:.1}px;\n"));
-            out.push_str("                background: #2d2d42;\n");
+            out.push_str("                background: Palette.control-background;\n");
             out.push_str("                border-width: 1px;\n");
-            out.push_str("                border-color: #3e3e56;\n");
+            out.push_str("                border-color: Palette.border;\n");
             out.push_str("                Text {\n");
             out.push_str("                    x: 10px;\n");
             out.push_str("                    y: 6px;\n");
             out.push_str(&format!("                    text: \"{caption_esc}\";\n"));
-            out.push_str("                    color: #ffffff;\n");
+            out.push_str("                    color: Palette.alternate-background;\n");
             out.push_str("                    font-size: 11px;\n");
             out.push_str("                    font-weight: 700;\n");
             out.push_str("                }\n");
@@ -157,7 +157,9 @@ impl SlintComponentCodegen for CardCodegen {
                 out.push_str("                    x: 10px;\n");
                 out.push_str("                    y: 20px;\n");
                 out.push_str(&format!("                    text: \"{subtitle_esc}\";\n"));
-                out.push_str("                    color: #a0a0b0;\n");
+                out.push_str(
+                    "                    color: Palette.foreground.transparentize(0.4);\n",
+                );
                 out.push_str("                    font-size: 9px;\n");
                 out.push_str("                }\n");
             }

@@ -100,9 +100,9 @@ pub fn emit_slint(
     out.push_str(&format!("            {pos}\n"));
     out.push_str(&format!("            width: {w:.1}px;\n"));
     out.push_str(&format!("            height: {h:.1}px;\n"));
-    out.push_str("            background: #f0f0f0;\n");
+    out.push_str("            background: Palette.control-background;\n");
     out.push_str("            border-width: 1px;\n");
-    out.push_str("            border-color: #c0c0c0;\n");
+    out.push_str("            border-color: Palette.border;\n");
     out.push_str("            clip: true;\n");
     if layout::event_handler(node, "on_click").is_some() {
         out.push_str(&format!(

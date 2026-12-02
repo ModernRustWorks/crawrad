@@ -141,6 +141,60 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     out.push_str(&format!("            width: {w:.1}px;\n"));
     out.push_str(&format!("            height: {h:.1}px;\n"));
     out.push_str(&format!("            title: \"{title_esc}\";\n"));
+
+    // The options themselves. This used to emit the GroupBox and its title
+    // and then close the brace, so a RadioGroup drew as a labelled empty
+    // frame (#77). The items were already read for the Rust state -- they
+    // simply never reached the markup.
+    let (_, _, items) = util::extract_items_and_selected(node);
+    let is_selected = match node.props.get("item_index") {
+        Some(crawrad_ir::Value::Int(i)) if *i >= 0 => Some(*i as usize),
+        _ => None,
+    };
+    out.push_str(
+        "            VerticalLayout {
+",
+    );
+    out.push_str(
+        "                padding: 4px;
+",
+    );
+    out.push_str(
+        "                spacing: 2px;
+",
+    );
+    out.push_str(
+        "                alignment: start;
+",
+    );
+    for (i, item) in items.iter().enumerate() {
+        let item_esc = util::escape_slint_string(item);
+        // slint 1.9 ships no RadioButton, which is why a RadioGroup drew as
+        // a labelled empty frame. The standalone RadioButton component builds
+        // one from two rounded Rectangles and a Text, so the group reuses it.
+        // The VerticalLayout is not decoration: a fixed-height child of a
+        // HorizontalLayout is NOT centred vertically, so without it the dot
+        // rides at the top of the row while the label sits in the middle.
+        out.push_str(&format!(
+            "                {name}_opt_{i} := HorizontalLayout {{\n"
+        ));
+        out.push_str("                    spacing: 6px;\n");
+        out.push_str(&util::emit_radio_dot(20, is_selected == Some(i)));
+        out.push_str("                    Text {\n");
+        out.push_str(&format!("                        text: \"{item_esc}\";\n"));
+        out.push_str("                        vertical-alignment: center;\n");
+        out.push_str("                    }\n");
+        out.push_str("                    TouchArea {\n");
+        out.push_str(&format!(
+            "                        clicked => {{ root.{name}_selected({i}); }}\n"
+        ));
+        out.push_str("                    }\n");
+        out.push_str("                }\n");
+    }
+    out.push_str(
+        "            }
+",
+    );
     out.push_str("        }\n");
     Ok(out)
 }

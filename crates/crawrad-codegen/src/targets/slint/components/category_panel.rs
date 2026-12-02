@@ -106,9 +106,9 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         } else {
             out.push_str(&format!("            height: {h:.1}px;\n"));
         }
-        out.push_str("            background: #1e1e2e;\n");
+        out.push_str("            background: Palette.alternate-background;\n");
         out.push_str("            border-width: 1px;\n");
-        out.push_str("            border-color: #3e3e56;\n");
+        out.push_str("            border-color: Palette.border;\n");
         out.push_str("            clip: true;\n");
         out.push_str(&format!("            visible: {vis};\n"));
         out.push_str("            Rectangle {\n");
@@ -116,7 +116,7 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         out.push_str("                y: 0px;\n");
         out.push_str("                width: parent.width;\n");
         out.push_str("                height: 24px;\n");
-        out.push_str("                background: #2d2d42;\n");
+        out.push_str("                background: Palette.control-background;\n");
         out.push_str("                Text {\n");
         out.push_str("                    x: 8px;\n");
         out.push_str("                    y: 4px;\n");
@@ -124,7 +124,7 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         out.push_str(&format!(
             "                    text: \"{prefix} {caption_esc}\";\n"
         ));
-        out.push_str("                    color: #f2f2fa;\n");
+        out.push_str("                    color: Palette.foreground;\n");
         out.push_str("                    font-size: 11px;\n");
         out.push_str("                }\n");
         out.push_str("                TouchArea {\n");

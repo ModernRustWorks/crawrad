@@ -93,7 +93,7 @@ impl SlintComponentCodegen for SplitterCodegen {
         let cursor = if h >= w { "col-resize" } else { "row-resize" };
 
         let mut out = util::emit_rectangle_header(node, x, y, w, h)?;
-        out.push_str("            background: #252538;\n");
+        out.push_str("            background: Palette.alternate-background;\n");
         out.push_str(&format!("            visible: {vis};\n"));
         out.push_str("            TouchArea {\n");
         if !en {

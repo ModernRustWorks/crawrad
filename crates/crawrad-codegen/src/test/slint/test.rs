@@ -365,7 +365,11 @@ fn test_slint_generator_emits_lists_and_numerical_controls() {
     );
 
     assert!(slint_file.conteudo.contains("pb_upload := Rectangle"));
-    assert!(slint_file.conteudo.contains("background: #2a82da;"));
+    assert!(
+        slint_file
+            .conteudo
+            .contains("background: Palette.accent-background;")
+    );
 
     assert!(slint_file.conteudo.contains("tb_volume := Slider"));
     assert!(slint_file.conteudo.contains("minimum: 0.0;"));
@@ -655,7 +659,11 @@ fn test_slint_generator_emits_button_variants_and_link_label() {
     assert!(slint_file.conteudo.contains("callback bbtn_ok_clicked();"));
     assert!(slint_file.conteudo.contains("lnk_docs := TouchArea"));
     assert!(slint_file.conteudo.contains("text: \"Documentation\";"));
-    assert!(slint_file.conteudo.contains("color: #0066cc;"));
+    assert!(
+        slint_file
+            .conteudo
+            .contains("color: Palette.accent-background;")
+    );
     assert!(slint_file.conteudo.contains("callback lnk_docs_clicked();"));
 
     let designer_file = files
@@ -728,10 +736,18 @@ fn test_slint_generator_emits_graphic_components() {
     assert!(slint_file.conteudo.contains("img_logo := Image"));
     assert!(slint_file.conteudo.contains("image-fit: contain;"));
     assert!(slint_file.conteudo.contains("shp_box := Rectangle"));
-    assert!(slint_file.conteudo.contains("border-color: #000000;"));
+    assert!(
+        slint_file
+            .conteudo
+            .contains("border-color: Palette.foreground;")
+    );
     assert!(slint_file.conteudo.contains("pbx_canvas := Rectangle"));
     assert!(slint_file.conteudo.contains("bvl_separator := Rectangle"));
-    assert!(slint_file.conteudo.contains("border-color: #a0a0a0;"));
+    assert!(
+        slint_file
+            .conteudo
+            .contains("border-color: Palette.border;")
+    );
 
     let designer_file = files
         .iter()
@@ -1120,7 +1136,10 @@ fn test_slint_slice1_components() {
         sc.contains("text: \"5\";"),
         "Badge effective count text missing"
     );
-    assert!(sc.contains("color: #f2f2fa;"), "Badge text color missing");
+    assert!(
+        sc.contains("color: Palette.foreground;"),
+        "Badge text color missing"
+    );
     assert!(
         sc.contains("clicked => { root.bdg_count_clicked(); }"),
         "Badge click wiring missing"
@@ -1151,7 +1170,7 @@ fn test_slint_slice1_components() {
         "Chips border-radius missing"
     );
     assert!(
-        sc.contains("background: index == 1 ? #3a598c : #e0e0e0;"),
+        sc.contains("background: index == 1 ? Palette.accent-background : Palette.border;"),
         "Chips background binding missing"
     );
     assert!(
@@ -1159,11 +1178,11 @@ fn test_slint_slice1_components() {
         "Chips border-width missing"
     );
     assert!(
-        sc.contains("border-color: #cccccc;"),
+        sc.contains("border-color: Palette.border;"),
         "Chips border-color missing"
     );
     assert!(
-        sc.contains("color: index == 1 ? #ffffff : #222222;"),
+        sc.contains("color: index == 1 ? Palette.alternate-background : Palette.foreground;"),
         "Chips text color binding missing"
     );
     assert!(sc.contains("text: \"×\";"), "Chips removable cross missing");
@@ -1194,6 +1213,10 @@ fn test_slint_slice1_components() {
         "Breadcrumb repeater missing"
     );
     assert!(
+        // Both literals here come from the FORM, not from the generator: the
+        // scenario sets segment_color, and current_color keeps its semantic
+        // default. A colour the user picked must reach the markup verbatim --
+        // only the generator's own structural colours became Palette tokens.
         sc.contains("color: index == 2 ? #E0612B : #45464B;"),
         "Breadcrumb current color binding missing"
     );
@@ -1232,11 +1255,11 @@ fn test_slint_slice1_components() {
         "Pagination prev wiring missing"
     );
     assert!(
-        sc.contains("Text { text: \"3\"; color: #ffffff;"),
+        sc.contains("Text { text: \"3\"; color: Palette.alternate-background;"),
         "Pagination active page button missing"
     );
     assert!(
-        sc.contains("Text { text: \"1\"; color: #333333;"),
+        sc.contains("Text { text: \"1\"; color: Palette.foreground;"),
         "Pagination inactive page button missing"
     );
     assert!(
@@ -1429,7 +1452,7 @@ fn test_slint_slice2_components() {
     assert!(sc.contains("width: 200.0px;"), "ScrollBox width missing");
     assert!(sc.contains("height: 150.0px;"), "ScrollBox height missing");
     assert!(
-        sc.contains("background: #1e1e2e;"),
+        sc.contains("background: Palette.alternate-background;"),
         "ScrollBox background missing"
     );
     assert!(
@@ -1437,7 +1460,7 @@ fn test_slint_slice2_components() {
         "ScrollBox border-width missing"
     );
     assert!(
-        sc.contains("border-color: #45475a;"),
+        sc.contains("border-color: Palette.border;"),
         "ScrollBox border-color missing"
     );
     assert!(sc.contains("clip: true;"), "ScrollBox clip missing");
@@ -1452,7 +1475,7 @@ fn test_slint_slice2_components() {
     assert!(sc.contains("width: 5.0px;"), "Splitter width missing");
     assert!(sc.contains("height: 100.0px;"), "Splitter height missing");
     assert!(
-        sc.contains("background: #252538;"),
+        sc.contains("background: Palette.alternate-background;"),
         "Splitter background missing"
     );
     assert!(
@@ -1478,11 +1501,11 @@ fn test_slint_slice2_components() {
     assert!(sc.contains("width: 240.0px;"), "Drawer width missing");
     assert!(sc.contains("height: 320.0px;"), "Drawer height missing");
     assert!(
-        sc.contains("background: #2f2f45;"),
+        sc.contains("background: Palette.alternate-background;"),
         "Drawer background missing"
     );
     assert!(
-        sc.contains("border-color: #6e7290;"),
+        sc.contains("border-color: Palette.border;"),
         "Drawer border-color missing"
     );
     // The Drawer is the one component whose visibility is COMPOSED: the
@@ -1686,7 +1709,7 @@ fn test_slint_slice3_components() {
     assert!(sc.contains("width: 800.0px;"), "ToolBar width missing");
     assert!(sc.contains("height: 32.0px;"), "ToolBar height missing");
     assert!(
-        sc.contains("background: #2d3139;"),
+        sc.contains("background: Palette.alternate-background;"),
         "ToolBar background missing"
     );
     assert!(
@@ -1694,7 +1717,7 @@ fn test_slint_slice3_components() {
         "ToolBar border-width missing"
     );
     assert!(
-        sc.contains("border-color: #1e1e24;"),
+        sc.contains("border-color: Palette.border;"),
         "ToolBar border-color missing"
     );
 
@@ -1712,11 +1735,11 @@ fn test_slint_slice3_components() {
         "Card border-radius missing"
     );
     assert!(
-        sc.contains("background: #252538;"),
+        sc.contains("background: Palette.alternate-background;"),
         "Card background missing"
     );
     assert!(
-        sc.contains("border-color: #3e3e56;"),
+        sc.contains("border-color: Palette.border;"),
         "Card border-color missing"
     );
     assert!(sc.contains("text: \"Card Title\";"), "Card title missing");
@@ -1775,7 +1798,7 @@ fn test_slint_slice3_components() {
     assert!(sc.contains("width: 780.0px;"), "StatusBar width missing");
     assert!(sc.contains("height: 20.0px;"), "StatusBar height missing");
     assert!(
-        sc.contains("background: #252526;"),
+        sc.contains("background: Palette.alternate-background;"),
         "StatusBar background missing"
     );
     assert!(
@@ -2006,9 +2029,16 @@ fn test_slint_slice4_components() {
         sc.contains("clb_pick_swatch := Rectangle"),
         "ColorBox swatch missing"
     );
+    // The form's colour moved from the markup into the root property: the
+    // swatch reads state now, so picking a colour at runtime repaints it.
+    // Baked into the markup it could only ever show the design-time value.
     assert!(
-        sc.contains("background: #FF0000;"),
-        "ColorBox swatch color missing"
+        sc.contains("in-out property <color> clb_pick_color: #FF0000;"),
+        "ColorBox swatch colour must become a root property carrying the design value"
+    );
+    assert!(
+        sc.contains("background: root.clb_pick_color;"),
+        "ColorBox swatch must read the property, not a baked literal"
     );
     assert!(
         sc.contains("border-radius: 2px;"),
@@ -2109,7 +2139,7 @@ fn test_slint_slice4_components() {
         "MultiSelect selected items display missing"
     );
     assert!(
-        sc.contains("color: #1c1b1f;"),
+        sc.contains("color: Palette.foreground;"),
         "MultiSelect text color missing"
     );
     assert!(
@@ -2982,7 +3012,9 @@ fn test_auditor_scenario_real_compilation() {
     );
     // 4. Header row is distinguishable (background & font-weight)
     assert!(
-        content.contains("background: r < 1 ? #f0f0f0 : #ffffff;"),
+        content.contains(
+            "background: r < 1 ? Palette.control-background : Palette.alternate-background;"
+        ),
         "Grid header row distinction missing"
     );
     assert!(
@@ -3051,4 +3083,61 @@ fn test_auditor_scenario_real_compilation() {
             output.status.code()
         );
     }
+}
+
+/// The slint target must not hardcode its own colours.
+///
+/// It did, in both directions at once: some components pinned a light theme
+/// (`#ffffff`, `#d0d0d0`) and others pinned a dark one (`#1e1e2e`, `#252538`).
+/// Whichever theme the user ran, half the window was wrong -- which is why the
+/// defect looked random, component by component, instead of systematic (#77).
+/// A TreeView drew every node and still read as an empty box: light text on a
+/// hardcoded white ground.
+///
+/// Two kinds of literal are legitimate and this test must not forbid them:
+/// a colour the FORM chose (it reaches the markup verbatim, by design), and a
+/// colour that carries MEANING, since the palette has no token for "danger".
+/// Everything else -- surfaces, borders, plain text -- is a `Palette` token.
+#[test]
+fn the_slint_generator_never_hardcodes_a_colour() {
+    use std::path::Path;
+
+    // Colours that mean something. A badge's danger red and a breadcrumb's
+    // accent are not theme decisions, so they stay literal on purpose.
+    const MEANINGFUL: &[&str] = &["badge.rs", "breadcrumb.rs"];
+
+    let components_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/targets/slint/components");
+    let mut offenders: Vec<String> = Vec::new();
+    for entry in std::fs::read_dir(&components_dir).expect("slint components dir") {
+        let entry_path = entry.expect("dir entry").path();
+        let file_name = entry_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_string();
+        if !file_name.ends_with(".rs") || MEANINGFUL.contains(&file_name.as_str()) {
+            continue;
+        }
+        let source = std::fs::read_to_string(&entry_path).expect("read component");
+        for (n, line) in source.lines().enumerate() {
+            // A literal the generator writes, not one it copies from the form:
+            // `c.to_hex()` is the form's own colour and is fine.
+            if line.contains("to_hex()") || line.trim_start().starts_with("//") {
+                continue;
+            }
+            if let Some(i) = line.find('#') {
+                let rest: String = line[i + 1..].chars().take(6).collect();
+                if rest.len() == 6 && rest.chars().all(|c| c.is_ascii_hexdigit()) {
+                    offenders.push(format!("{file_name}:{}: {}", n + 1, line.trim()));
+                }
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "the slint generator hardcoded {} colour(s) instead of using Palette \
+         tokens; a hardcoded colour pins one theme and breaks the other:\n{}",
+        offenders.len(),
+        offenders.join("\n")
+    );
 }

@@ -99,9 +99,9 @@ impl SlintComponentCodegen for ScrollBoxCodegen {
         let children = super::emit_children(doc, reg, node, "    ")?;
 
         let mut out = util::emit_rectangle_header(node, x, y, w, h)?;
-        out.push_str("            background: #1e1e2e;\n");
+        out.push_str("            background: Palette.alternate-background;\n");
         out.push_str(&format!("            border-width: {bw}px;\n"));
-        out.push_str("            border-color: #45475a;\n");
+        out.push_str("            border-color: Palette.border;\n");
         out.push_str("            clip: true;\n");
         out.push_str(&format!("            visible: {vis};\n"));
         if !children.is_empty() {

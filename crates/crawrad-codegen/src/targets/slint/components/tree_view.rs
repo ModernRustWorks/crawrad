@@ -149,18 +149,39 @@ impl SlintComponentCodegen for TreeViewCodegen {
         out.push_str("                spacing: 2px;\n");
         out.push_str("                alignment: start;\n");
 
-        for (i, it) in items.iter().enumerate() {
+        // Walk the WHOLE tree, not just its top level. This iterated
+        // `items` alone, so a branch drew its arrow and its children never
+        // reached the markup: the arrow pointed at nothing (#77). Depth
+        // becomes left padding, which is what makes a tree read as a tree.
+        let mut flat: Vec<(usize, &Item, bool)> = Vec::new();
+        fn walk<'a>(nodes: &'a [Item], depth: usize, out: &mut Vec<(usize, &'a Item, bool)>) {
+            for n in nodes {
+                let has_children = !n.children.is_empty();
+                out.push((depth, n, has_children));
+                if has_children {
+                    walk(&n.children, depth + 1, out);
+                }
+            }
+        }
+        walk(&items, 0, &mut flat);
+
+        for (i, (depth, it, has_children)) in flat.iter().enumerate() {
             let it_esc = util::escape_slint_string(&it.text);
-            let has_children = !it.children.is_empty();
-            let arrow = if has_children { "▶ " } else { "  " };
+            let arrow = if *has_children { "\u{25b6} " } else { "  " };
+            let indent = 4 + depth * 14;
             out.push_str(&format!(
                 "                {name}_node_{i} := Rectangle {{\n"
             ));
             out.push_str("                    height: 20px;\n");
             out.push_str("                    HorizontalLayout {\n");
-            out.push_str("                        padding-left: 4px;\n");
+            out.push_str(&format!(
+                "                        padding-left: {indent}px;\n"
+            ));
             out.push_str("                        spacing: 4px;\n");
-            out.push_str("                        alignment: center;\n");
+            // A layout aligns along its MAIN axis, so `center` on a
+            // HorizontalLayout centres the row HORIZONTALLY: the nodes
+            // floated in the middle of the frame instead of starting left.
+            out.push_str("                        alignment: start;\n");
             out.push_str("                        Text {\n");
             out.push_str(&format!("                            text: \"{arrow}\";\n"));
             out.push_str("                            font-size: 11px;\n");
