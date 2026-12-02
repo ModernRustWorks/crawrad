@@ -244,11 +244,112 @@ pub fn emit_actions(
 }
 
 pub fn emit_sync(doc: &Document, node: &Node, field: &str) -> String {
-    if let Some(c) = for_class(&node.class) {
+    let mut out = if let Some(c) = for_class(&node.class) {
         c.emit_sync(doc, node, field)
     } else {
         String::new()
+    };
+    out.push_str(&sync_shared_state(&node.class, field));
+    out
+}
+
+/// The state every component has, pushed for every component.
+///
+/// `visible` lives here and not in each component because slint accepts it
+/// on any element, so one place serves all 54. Component-specific state
+/// stays in each component's own `emit_sync`.
+fn has_field(class: &str, field_name: &str) -> bool {
+    for_class(class).is_some_and(|c| {
+        c.struct_definition()
+            .contains(&format!("pub {field_name}:"))
+    })
+}
+
+/// Which of the three shared states this class both HAS and slint ACCEPTS.
+///
+/// `visible` any element takes. `enabled` and `read-only` belong to the
+/// std widgets, so asking only the Rust struct is not enough -- an element
+/// that does not take the property fails to compile. The list is measured,
+/// not guessed: inject for every class that declares the field, build, and
+/// the slint compiler names the ones that refuse.
+pub fn bindable_states(class: &str) -> Vec<(&'static str, &'static str)> {
+    let mut v = Vec::new();
+    if has_field(class, "visible") {
+        v.push(("visible", "visible"));
     }
+    if has_field(class, "enabled") && TAKES_ENABLED.contains(&class) {
+        v.push(("enabled", "enabled"));
+    }
+    if has_field(class, "readonly") && TAKES_READONLY.contains(&class) {
+        v.push(("readonly", "read-only"));
+    }
+    v
+}
+
+/// Classes whose slint element takes `enabled`.
+const TAKES_ENABLED: &[&str] = &[
+    "Button",
+    "BitBtn",
+    "SpeedButton",
+    "Edit",
+    "Memo",
+    "MaskEdit",
+    "ComboBox",
+    "CheckBox",
+    "Toggle",
+    "SpinEdit",
+    "TrackBar",
+    "ScrollBar",
+    "ListBox",
+    "LinkLabel",
+];
+
+// Measured, not guessed. These three DO declare `enabled` on the Rust side,
+// but their slint element is a plain `Rectangle` or `HorizontalLayout`,
+// which has no such property -- the slint compiler named each one:
+// RadioButton, ListView, DateTimePicker. Their `enabled` has nowhere to
+// land until each is rebuilt on a widget that takes it.
+
+/// Classes whose slint element takes `read-only`.
+// `SpinEdit` is absent on purpose: its element is a `SpinBox`, which has
+// no `read-only`. Measured the same way.
+const TAKES_READONLY: &[&str] = &["Edit", "Memo", "MaskEdit"];
+
+fn sync_shared_state(class: &str, field: &str) -> String {
+    let mut out = String::new();
+    for (field_name, _) in bindable_states(class) {
+        out.push_str(&format!(
+            "        if let Ok(app_guard) = app.lock() {{
+                         window.set_{field}_{field_name}(app_guard.form.{field}.{field_name});
+                     }}
+"
+        ));
+    }
+    out
+}
+
+/// The root property that `sync_shared_state` writes to.
+///
+/// Its default is the DESIGN-TIME value, so the first frame looks like the
+/// designer even before anything calls `sync_ui`.
+pub fn shared_state_properties(node: &Node, field: &str) -> Vec<String> {
+    // A Timer has no `visible`, and nor does any other non-visual
+    // component: "universal" turned out to mean "every component that
+    // declares the field". Ask the struct instead of assuming.
+    bindable_states(&node.class)
+        .into_iter()
+        .map(|(field_name, _)| {
+            let initial = match field_name {
+                "visible" => crate::targets::slint::layout::is_visible(node),
+                "enabled" => crate::targets::slint::layout::is_enabled(node),
+                _ => matches!(
+                    node.props.get("read_only"),
+                    Some(crawrad_ir::Value::Bool(true))
+                ),
+            };
+            format!("in-out property <bool> {field}_{field_name}: {initial};")
+        })
+        .collect()
 }
 
 pub fn slint_callbacks(node: &Node) -> Vec<String> {

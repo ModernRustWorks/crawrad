@@ -212,11 +212,20 @@ pub fn emit_click_action(node: &Node, field: &str) -> Result<String, crate::Erro
     if let Some(h) = layout::event_handler(node, "on_click") {
         let h_name = crate::identificador(&h)?;
         code.push_str(&format!(
+            // The handler mutates state and then pushes it onto the window.
+            // On a retained toolkit the second half is not optional: without
+            // it the state changes and the screen never hears about it (#68).
+            // `as_weak` is slint's own idiom -- the closure outlives this
+            // scope and must not hold the window alive.
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_clicked(move || {{\n\
              \x20               if let Ok(mut f) = form.lock() {{\n\
              \x20                   f.form.{h_name}();\n\
+             \x20               }}\n\
+             \x20               if let Some(window) = weak.upgrade() {{\n\
+             \x20                   sync_ui(&window, &form);\n\
              \x20               }}\n\
              \x20           }});\n\
              \x20       }}\n"

@@ -33,6 +33,10 @@ pub fn form_slint(
     for node in emitted {
         callbacks.extend(components::slint_callbacks(node));
         properties.extend(components::slint_properties(node));
+        properties.extend(components::shared_state_properties(
+            node,
+            &identificador(node.name())?,
+        ));
 
         if is_inside_container(doc, reg, &node.id) {
             continue;
@@ -51,6 +55,58 @@ pub fn form_slint(
             node_rect.w,
             node_rect.h,
         )?;
+        // Make the element read the root property instead of a literal.
+        // Injected HERE, at the one point every component passes through,
+        // rather than in all 54 `emit_slint` bodies -- slint accepts
+        // `visible` on any element, so one line serves the lot (#68).
+        let field_name = identificador(node.name())?;
+        // Drop any literal `visible:` the component wrote first: slint
+        // rejects a duplicated binding, and the design-time value is not
+        // lost -- it became the root property's default.
+        let bindable = components::bindable_states(&node.class);
+        // What the component already wrote for each of these properties.
+        // A bare `true`/`false` is the design-time value, which has become
+        // the root property's default, so it is dropped. ANYTHING ELSE is a
+        // real expression -- the Drawer's `visible: true && open` depends on
+        // being open as well -- and must be preserved, ANDed with the new
+        // property. Replacing it outright silently dropped that condition.
+        let mut kept: Vec<(String, String)> = Vec::new();
+        let without_literal: String = elem
+            .lines()
+            .filter(|l| {
+                let t = l.trim_start();
+                for (_, prop) in &bindable {
+                    if let Some(rest) = t.strip_prefix(&format!("{prop}:")) {
+                        let expr = rest.trim().trim_end_matches(';').trim();
+                        if expr != "true" && expr != "false" {
+                            kept.push(((*prop).to_string(), expr.to_string()));
+                        }
+                        return false;
+                    }
+                }
+                true
+            })
+            .map(|l| format!("{l}\n"))
+            .collect();
+        let bindings: String = bindable
+            .iter()
+            .map(|(state, prop)| {
+                let extra: String = kept
+                    .iter()
+                    .filter(|(p, _)| p == prop)
+                    .map(|(_, e)| format!(" && ({e})"))
+                    .collect();
+                format!("            {prop}: root.{field_name}_{state}{extra};\n")
+            })
+            .collect();
+        let elem = match without_literal.find("{\n") {
+            Some(i) => format!(
+                "{}{{\n{bindings}{}",
+                &without_literal[..i],
+                &without_literal[i + 2..]
+            ),
+            None => without_literal,
+        };
         children_slint.push_str(&elem);
     }
 
@@ -191,6 +247,22 @@ pub(crate) fn form_designer_rs_with_base(
          \x20   pub form: {form_type},\n\
          }}\n\
          \n\
+         /// Pushes the form state onto the window.\n\
+         ///\n\
+         /// slint is a RETAINED toolkit: the screen keeps what it was last\n\
+         /// given and changes only when a property is written to it. egui\n\
+         /// redraws from state every frame and Makepad re-reads it in\n\
+         /// `sync_ui`, so on both of those READING the state is enough.\n\
+         /// Here it is not -- and that is why this target fell behind: the\n\
+         /// handlers flipped state the screen was never told about.\n\
+         ///\n\
+         /// Called once before `run`, and again at the end of every handler,\n\
+         /// which is exactly where Makepad calls its own `sync_ui`.\n\
+         #[allow(unused_variables)]\n\
+         fn sync_ui(window: &{form_type}Window, app: &Arc<Mutex<{form_type}App>>) {{\n\
+         {sync_lines}\
+         }}\n\
+         \n\
          pub fn app_main() {{\n\
          \x20   let initial_window_state = FormWindowState::{initial_state_ident};\n\
          \x20   if let Ok(window) = {form_type}Window::new() {{\n\
@@ -204,7 +276,7 @@ pub(crate) fn form_designer_rs_with_base(
          \x20           form: {form_type}::default(),\n\
          \x20       }}));\n\
          \n\
-         {sync_lines}\
+         \x20       sync_ui(&window, &app);\n\
          {actions}\
          \n\
          \x20       let _ = window.run();\n\
