@@ -75,7 +75,7 @@ pub fn emit_default(node: &Node) -> String {
 }
 
 pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
-    util::emit_toggle_action(node, field, "toggled", "checked")
+    util::emit_toggle_action(node, field, "toggled", "checked", None)
 }
 
 pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
