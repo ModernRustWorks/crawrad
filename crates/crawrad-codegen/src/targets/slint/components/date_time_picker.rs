@@ -134,28 +134,128 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
         let icon = if kind == "dtkTime" { "🕒" } else { "📅" };
         let en = layout::is_enabled(node);
 
-        let mut out = util::emit_container_header(node, x, y, w, h, 4.0, false)?;
-        out.push_str("            HorizontalLayout {\n");
-        out.push_str("                padding-left: 6px;\n");
-        out.push_str("                padding-right: 6px;\n");
-        out.push_str("                spacing: 4px;\n");
-        out.push_str("                alignment: center;\n");
-        out.push_str(&format!("                {name}_input := LineEdit {{\n"));
-        out.push_str("                    horizontal-stretch: 1;\n");
-        out.push_str(&format!("                    text: \"{shown_esc}\";\n"));
+        let mut out = util::emit_container_header_on(
+            node,
+            x,
+            y,
+            w,
+            h,
+            4.0,
+            false,
+            // the field inside paints itself with this token; the
+            // container must match it or the control reads as two colours
+            "Palette.control-background",
+        )?;
+        // ONE SURFACE. The field used to be a `LineEdit` inside the container,
+        // and a `LineEdit` paints its own background: the control read as two
+        // colours, with a strip of container showing down the left. The
+        // `alignment: center` made it worse -- a centred layout does not
+        // stretch its children, so `horizontal-stretch` was ignored and the
+        // field sat in the middle at its natural width. A bare `TextInput`
+        // carries no chrome, so the container is the only surface and the
+        // text, the icon and the frame read as one control.
+        out.push_str(
+            "            HorizontalLayout {
+",
+        );
+        out.push_str(
+            "                padding-left: 8px;
+",
+        );
+        out.push_str(
+            "                padding-right: 8px;
+",
+        );
+        out.push_str(
+            "                spacing: 6px;
+",
+        );
+        out.push_str(
+            "                VerticalLayout {
+",
+        );
+        out.push_str(
+            "                    alignment: center;
+",
+        );
+        out.push_str(
+            "                    horizontal-stretch: 1;
+",
+        );
+        out.push_str(&format!(
+            "                    {name}_input := TextInput {{
+"
+        ));
+        out.push_str(&format!(
+            "                        text: \"{shown_esc}\";
+"
+        ));
+        out.push_str(
+            "                        color: Palette.foreground;
+",
+        );
+        out.push_str(
+            "                        font-size: 13px;
+",
+        );
+        out.push_str(
+            "                        single-line: true;
+",
+        );
         if !en {
-            out.push_str("                    enabled: false;\n");
+            out.push_str(
+                "                        enabled: false;
+",
+            );
         }
         out.push_str(&format!(
-            "                    edited(val) => {{ root.{name}_edited(val); }}\n"
+            "                        edited => {{ root.{name}_edited(self.text); }}
+"
         ));
-        out.push_str("                }\n");
-        out.push_str("                Text {\n");
-        out.push_str(&format!("                    text: \"{icon}\";\n"));
-        out.push_str("                    font-size: 13px;\n");
-        out.push_str("                    vertical-alignment: center;\n");
-        out.push_str("                }\n");
-        out.push_str("            }\n");
+        out.push_str(
+            "                    }
+",
+        );
+        out.push_str(
+            "                }
+",
+        );
+        out.push_str(
+            "                VerticalLayout {
+",
+        );
+        out.push_str(
+            "                    alignment: center;
+",
+        );
+        out.push_str(
+            "                    Text {
+",
+        );
+        out.push_str(&format!(
+            "                        text: \"{icon}\";
+"
+        ));
+        out.push_str(
+            "                        font-size: 13px;
+",
+        );
+        out.push_str(
+            "                        color: Palette.foreground;
+",
+        );
+        out.push_str(
+            "                    }
+",
+        );
+        out.push_str(
+            "                }
+",
+        );
+        out.push_str(
+            "            }
+",
+        );
         out.push_str("        }\n");
         Ok(out)
     }
@@ -166,6 +266,6 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {
-        &["LineEdit"]
+        &[]
     }
 }

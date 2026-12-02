@@ -106,12 +106,21 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         // the number's capitals in the middle, by the Edit's rule; the
         // field takes the control's height (`Fill` drew it shorter).
         let top = super::edit::text_top(node, h);
-        // One piece, as on the canvas: the field's frame is the control's
-        // outline and the square buttons sit inside its right edge. A button
-        // beside the field drew three rounded shapes (one radius per widget,
-        // so the field cannot square only its right corners). The strip sits
-        // `INSET` in, clear of the field's rounded corners; the buttons' radius
-        // is half a point, because a box of radius 0 draws nothing in
+        // ONE PIECE. The field's frame is the control's outline and the step
+        // buttons sit inside its right edge. Getting there took three
+        // corrections, each measured on screen:
+        //
+        // * a button placed BESIDE the field drew three rounded shapes, since
+        //   each widget carries its own radius and the field cannot square
+        //   only its right corners -- so the strip overlays the field instead;
+        // * `spacing: 1.0` between the two buttons left a gap with the field
+        //   showing through, which read as two loose buttons rather than one
+        //   divided strip -- it is 0.0;
+        // * each button drew its OWN border on top of the field's, so the
+        //   rounded corners of two small boxes stood out against the frame --
+        //   `border_size: 0.0` leaves the field's outline as the only one.
+        //
+        // The radius stays half a point: a box of radius 0 draws nothing in
         // makepad 1.0.
         Ok(format!(
             "            {name} = <View> {{\n\
@@ -120,9 +129,9 @@ impl MakepadComponentCodegen for SpinEditCodegen {
              \x20               flow: Overlay, align: {{ x: 1.0, y: 0.0 }}\n\
              \x20               {name}_edit = <TextInput> {{ width: Fill, height: {h}, margin: 0.0, padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}, empty_text: \"\" }}\n\
              \x20               {name}_steps = <View> {{\n\
-             \x20                   width: {STEPS:.1}, height: Fill, flow: Down, spacing: 1.0, margin: {{ top: {INSET:.1}, right: {INSET:.1}, bottom: {INSET:.1} }}\n\
-             \x20                   {name}_up = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"+\", draw_text: {{ text_style: {{ font_size: 7.0 }} }}, draw_bg: {{ border_radius: 0.5 }} }}\n\
-             \x20                   {name}_down = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"-\", draw_text: {{ text_style: {{ font_size: 7.0 }} }}, draw_bg: {{ border_radius: 0.5 }} }}\n\
+             \x20                   width: {STEPS:.1}, height: Fill, flow: Down, spacing: 0.0, margin: {{ top: {INSET:.1}, right: {INSET:.1}, bottom: {INSET:.1} }}\n\
+             \x20                   {name}_up = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"+\", draw_text: {{ text_style: {{ font_size: 7.0 }} }}, draw_bg: {{ border_radius: 0.5, border_size: 0.0 }} }}\n\
+             \x20                   {name}_down = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"-\", draw_text: {{ text_style: {{ font_size: 7.0 }} }}, draw_bg: {{ border_radius: 0.5, border_size: 0.0 }} }}\n\
              \x20               }}\n\
              \x20           }}\n",
             right = STEPS + INSET + 6.0,
