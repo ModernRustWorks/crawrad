@@ -31,6 +31,14 @@ const TOP: f32 = 18.0;
 const SIDE: f32 = 8.0;
 #[crawrad_note::note("radio-group-row")]
 const ROW: f32 = 22.0;
+// The shortest a row may be drawn. Below this the mark (`MARK`, 12) is taller
+// than its own row and the options draw on top of each other -- which is what
+// happened when the example placed a three-option group in a 44px box: 18px of
+// inner height over three rows left 6px each. A row that cannot shrink spills
+// out of a box too small for it, and spilling is honest: it SHOWS it does not
+// fit, where squeezing silently produced scribble.
+#[crawrad_note::note("radio-group-min-row")]
+const MIN_ROW: f32 = MARK + 2.0;
 
 #[crawrad_note::note("radio-group-crawradradiogroupaction")]
 #[derive(Clone, Debug, DefaultNone)]
@@ -75,7 +83,7 @@ pub fn cells(w: f32, h: f32, n: usize, columns: i64) -> Vec<(f32, f32, f32, f32)
     let inner_w = (w - SIDE * 2.0).max(0.0);
     let inner_h = (h - TOP - SIDE).max(0.0);
     let cw = inner_w / columns as f32;
-    let ch = (inner_h / rows as f32).min(ROW);
+    let ch = (inner_h / rows as f32).clamp(MIN_ROW, ROW);
     (0..n)
         .map(|i| {
             (
