@@ -191,6 +191,22 @@ pub(crate) fn form_designer_rs_with_base(
          \x20   pub form: {form_type},\n\
          }}\n\
          \n\
+         /// Pushes the form state onto the window.\n\
+         ///\n\
+         /// slint is a RETAINED toolkit: the screen keeps what it was last\n\
+         /// given and changes only when a property is written to it. egui\n\
+         /// redraws from state every frame and Makepad re-reads it in\n\
+         /// `sync_ui`, so on both of those READING the state is enough.\n\
+         /// Here it is not -- and that is why this target fell behind: the\n\
+         /// handlers flipped state the screen was never told about.\n\
+         ///\n\
+         /// Called once before `run`, and again at the end of every handler,\n\
+         /// which is exactly where Makepad calls its own `sync_ui`.\n\
+         #[allow(unused_variables)]\n\
+         fn sync_ui(window: &{form_type}Window, app: &Arc<Mutex<{form_type}App>>) {{\n\
+         {sync_lines}\
+         }}\n\
+         \n\
          pub fn app_main() {{\n\
          \x20   let initial_window_state = FormWindowState::{initial_state_ident};\n\
          \x20   if let Ok(window) = {form_type}Window::new() {{\n\
@@ -204,7 +220,7 @@ pub(crate) fn form_designer_rs_with_base(
          \x20           form: {form_type}::default(),\n\
          \x20       }}));\n\
          \n\
-         {sync_lines}\
+         \x20       sync_ui(&window, &app);\n\
          {actions}\
          \n\
          \x20       let _ = window.run();\n\
