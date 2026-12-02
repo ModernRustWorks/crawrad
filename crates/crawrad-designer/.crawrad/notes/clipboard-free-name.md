@@ -1,6 +1,6 @@
 ---
 kind: doc
-id: clipboard-livre
+id: clipboard-free-name
 ---
 
 The first suggested name that nothing answers to.

@@ -82,12 +82,12 @@ impl Clipboard {
         // DOCUMENT, which does not yet hold the nodes this transaction is
         // about to add, so two components of the same class pasted together
         // would both be handed the same free name.
-        let mut tomados: Vec<String> = Vec::new();
+        let mut taken: Vec<String> = Vec::new();
 
         for (index, template) in (first_index..).zip(self.nodes.iter()) {
             let mut n = template.clone();
-            n.id = livre(doc, &tomados, new_id(&template.class));
-            tomados.push(n.id.clone());
+            n.id = free_name(doc, &taken, new_id(&template.class));
+            taken.push(n.id.clone());
             // The name is a prop in its own right, and the clone carried the
             // ORIGINAL's. `Node::name()` prefers that prop and falls back to
             // the id only when it is absent, so a copy with a fresh id still
@@ -121,24 +121,24 @@ impl Clipboard {
 /// The first name from `sugerido` on that nothing answers to -- neither the
 /// document, by id or by name, nor the paste in flight. A name is bumped by
 /// its trailing number, so `button3` tries `button4` next.
-#[note("clipboard-livre")]
-fn livre(doc: &Document, tomados: &[String], sugerido: String) -> String {
-    let ocupado = |id: &str| {
-        doc.node(id).is_some() || doc.node_by_name(id).is_some() || tomados.iter().any(|t| t == id)
+#[note("clipboard-free-name")]
+fn free_name(doc: &Document, taken: &[String], suggested: String) -> String {
+    let in_use = |id: &str| {
+        doc.node(id).is_some() || doc.node_by_name(id).is_some() || taken.iter().any(|t| t == id)
     };
-    if !ocupado(&sugerido) {
-        return sugerido;
+    if !in_use(&suggested) {
+        return suggested;
     }
-    let corte = sugerido
+    let cut = suggested
         .trim_end_matches(|c: char| c.is_ascii_digit())
         .len();
-    let (raiz, cauda) = sugerido.split_at(corte);
-    let mut n: u32 = cauda.parse().unwrap_or(0);
+    let (stem, tail) = suggested.split_at(cut);
+    let mut n: u32 = tail.parse().unwrap_or(0);
     loop {
         n += 1;
-        let tentativa = format!("{raiz}{n}");
-        if !ocupado(&tentativa) {
-            return tentativa;
+        let candidate = format!("{stem}{n}");
+        if !in_use(&candidate) {
+            return candidate;
         }
     }
 }
