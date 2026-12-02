@@ -4,9 +4,14 @@ One form, 44 components, three buttons. Press a button and every
 component that carries that property flips it at once. Whatever does not
 change is a defect, named on sight.
 
-This is the Makepad edition. The same example exists for egui and for slint,
-because each framework honours these three differently and the only way to
-know which is to look.
+This is the Makepad edition. The **egui** edition exists too, generated from
+this very same `form_main.crawform`, and lives at
+`examples/egui/state_properties`. The slint edition does not exist yet: that
+target has no `readonly` at all (#68) and no ADR 0010 gate of its own (#69),
+so an example there would only photograph a hole.
+
+Each framework honours these three differently, and the only way to know which
+is to look.
 
 It doubles as a catalogue: one screen showing what every component in the
 palette actually looks like.

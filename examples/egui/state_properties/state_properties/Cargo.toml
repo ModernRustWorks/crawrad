@@ -1,0 +1,12 @@
+[package]
+name = "state_properties"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+# Exactly what `dependencias_do_projeto(Egui, true, false)` declares, so this
+# example is what the IDE's New Project writes -- not a hand-tuned manifest.
+# A hand-written one is what hid #60 for as long as it hid.
+[dependencies]
+eframe = "0.36"
+crawrad-runtime = { path = "../../../../crates/crawrad-runtime" }
