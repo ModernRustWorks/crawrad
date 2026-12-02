@@ -106,7 +106,11 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         } else {
             out.push_str(&format!("            height: {h:.1}px;\n"));
         }
-        out.push_str("            background: Palette.alternate-background;\n");
+        // ParentColor: with the switch on the control paints the theme
+        // surface and the form behind it reads through; with it off and a
+        // real colour, it paints what the designer chose.
+        let surface_value = util::surface(node, "Palette.alternate-background");
+        out.push_str(&format!("            background: {surface_value};\n"));
         out.push_str("            border-width: 1px;\n");
         out.push_str("            border-color: Palette.border;\n");
         out.push_str("            clip: true;\n");

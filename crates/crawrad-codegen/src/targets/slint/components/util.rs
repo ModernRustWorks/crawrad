@@ -470,6 +470,29 @@ pub fn emit_radio_dot(indent: usize, checked: bool) -> String {
     out
 }
 
+/// The background of a control's OUTER surface, honouring `ParentColor`.
+///
+/// Every component used to write its own `background:` line, so the RAD
+/// parenting rule had 20 places to be forgotten -- and slint forgot it in
+/// all of them. With the switch ON the control must paint the theme surface
+/// (letting the form behind it read through); with it OFF and a real colour,
+/// it paints what the designer chose.
+///
+/// `fallback` is the theme token this control used before, so turning the
+/// rule on changes nothing for a form that never set a colour.
+///
+/// This is for the OUTER rectangle only. A chip's accent fill or a grid's
+/// alternating row are decoration, not the control's background, and they
+/// keep their own tokens.
+pub fn surface(node: &Node, fallback: &str) -> String {
+    if crate::targets::shared::parenting::paints_own_background(node) {
+        if let Some(crawrad_ir::Value::Color(c)) = node.props.get("color") {
+            return c.to_hex();
+        }
+    }
+    fallback.to_string()
+}
+
 pub fn emit_container_header(
     node: &Node,
     x: f32,
@@ -483,6 +506,19 @@ pub fn emit_container_header(
     let pos = layout::position(x, y);
     let vis = layout::is_visible(node);
     let br = border_radius_px(node, border_radius_fallback);
+    // PARENTING. `ParentColor` on means the control paints NOTHING, so the
+    // form or the panel behind it shows through -- not "copy the parent
+    // colour", which would break at the second level of nesting. slint had
+    // none of this: every container painted the theme surface no matter what
+    // the user set in the designer.
+    let surface_value = if crate::targets::shared::parenting::paints_own_background(node) {
+        match node.props.get("color") {
+            Some(crawrad_ir::Value::Color(c)) => c.to_hex(),
+            _ => "Palette.alternate-background".to_string(),
+        }
+    } else {
+        "Palette.alternate-background".to_string()
+    };
     let mut s = format!(
         "        {name} := Rectangle {{\n\
          \x20           {pos}\n\
@@ -491,7 +527,7 @@ pub fn emit_container_header(
          \x20           border-width: 1px;\n\
          \x20           border-color: Palette.border;\n\
          \x20           border-radius: {br};\n\
-         \x20           background: Palette.alternate-background;\n"
+         \x20           background: {surface_value};\n"
     );
     if clip {
         s.push_str("            clip: true;\n");
