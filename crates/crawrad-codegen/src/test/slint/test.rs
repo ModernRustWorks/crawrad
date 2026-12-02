@@ -1485,9 +1485,13 @@ fn test_slint_slice2_components() {
         sc.contains("border-color: #6e7290;"),
         "Drawer border-color missing"
     );
+    // The Drawer is the one component whose visibility is COMPOSED: the
+    // shared `visible` state AND being open. The two must both survive --
+    // a blanket replacement of the `visible:` line silently dropped the
+    // open half once, and this assertion is what caught it.
     assert!(
-        sc.contains("visible: true && true;"),
-        "Drawer visible binding missing"
+        sc.contains("visible: root.drw_menu_visible && (true && true);"),
+        "Drawer must AND the shared visible state with its own composed one"
     );
     assert!(sc.contains("height: 32px;"), "Drawer header height missing");
     assert!(sc.contains("text: \"Navigation\";"), "Drawer title missing");
@@ -1670,7 +1674,7 @@ fn test_slint_slice3_components() {
 
     // === Assertions for ToolBar ===
     assert!(
-        sc.contains("tbr_actions := Rectangle {\n            x: 0.0px; y: 0.0px;\n            width: 800.0px;\n            height: 32.0px;"),
+        sc.contains("tbr_actions := Rectangle {\n            visible: root.tbr_actions_visible;\n            x: 0.0px; y: 0.0px;\n            width: 800.0px;\n            height: 32.0px;"),
         "ToolBar geometry with width 800.0px missing or incorrect"
     );
     assert!(
@@ -1759,7 +1763,7 @@ fn test_slint_slice3_components() {
 
     // === Assertions for StatusBar ===
     assert!(
-        sc.contains("stb_foot := Rectangle {\n            x: 0.0px; y: 580.0px;\n            width: 780.0px;\n            height: 20.0px;"),
+        sc.contains("stb_foot := Rectangle {\n            visible: root.stb_foot_visible;\n            x: 0.0px; y: 580.0px;\n            width: 780.0px;\n            height: 20.0px;"),
         "StatusBar geometry with width 780.0px missing or incorrect"
     );
     assert!(
