@@ -119,7 +119,7 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                                               clicked |= response.clicked();\n\
          \x20                                               double |= response.double_clicked();\n\
          \x20                                           }} else {{\n\
-         \x20                                               let response = if self.{nome}.editing\n\
+         \x20                                               let response = if self.{nome}.editing && !self.{nome}.readonly\n\
          \x20                                                   && self.{nome}.selected == Some((col, row))\n\
          \x20                                                   && let Some(mut buffer) = self.{nome}.editor.take()\n\
          \x20                                               {{\n\

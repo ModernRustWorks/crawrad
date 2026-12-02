@@ -99,12 +99,13 @@ pub fn emit_text_box(
          \x20               _ => egui::Align::Min,\n\
          \x20           }};\n\
          {before_edit}\
+         \x20           let mut __ro_copy = self.{nome}.text.clone();\n\
+         \x20           let __ro_target = if self.{nome}.readonly {{ &mut __ro_copy }} else {{ &mut self.{nome}.text }};\n\
          \x20           let res = ui\n\
          \x20               .add_enabled_ui(is_enabled, |ui| {{\n\
          \x20                   ui.put(\n\
          \x20                       r,\n\
-         \x20                       egui::TextEdit::singleline(&mut self.{nome}.text)\n\
-         \x20                           .interactive(!self.{nome}.readonly)\n\
+         \x20                       egui::TextEdit::singleline(__ro_target)\n\
          \x20                           .password(!self.{nome}.password_char.is_empty())\n\
          \x20                           .hint_text(&self.{nome}.text_hint)\n\
          \x20                           .char_limit(char_limit)\n\

@@ -564,9 +564,19 @@ fn edit_component_properties_and_events_in_egui() {
         designer.contains(".horizontal_align(halign)"),
         "horizontal_align option"
     );
+    // This used to demand `.interactive(!readonly)`, which egui documents as
+    // "you cannot interact with the text (neither edit or select it)" -- so
+    // the assertion was pinning the defect: a read-only field would not even
+    // take the caret, and the owner reported exactly that. ReadOnly refuses
+    // the EDIT and keeps focus, caret, selection and Ctrl+C; only the write
+    // target changes.
     assert!(
-        designer.contains(".interactive(!self.edt_input.readonly)"),
-        "read-only: the field is not interactive"
+        designer.contains("let __ro_target = if self.edt_input.readonly"),
+        "read-only: edits must go to a throwaway copy, not disable the field"
+    );
+    assert!(
+        !designer.contains(".interactive(!self.edt_input.readonly)"),
+        "read-only must not be implemented by turning interaction off"
     );
     assert!(
         designer.contains("if res.changed() && self.edt_input.numbers_only {"),
@@ -1862,7 +1872,7 @@ fn egui_combobox_emits_dropdown_style_and_text_edit() {
     assert!(
         designer_rs
             .conteudo
-            .contains("egui::TextEdit::singleline(&mut self.ComboBox1.text)")
+            .contains("egui::TextEdit::singleline(__ro_target)")
     );
     assert!(
         designer_rs
