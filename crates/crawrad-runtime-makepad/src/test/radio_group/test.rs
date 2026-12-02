@@ -41,3 +41,28 @@ fn none_chosen_draws_no_dot() {
         .count();
     assert_eq!(circles, 2);
 }
+
+#[test]
+fn a_box_too_short_spills_instead_of_stacking_the_options() {
+    // The example used to place this very group in a 44px box: 18px of inner
+    // height over three rows left 6px each, and the 12px marks drew on top of
+    // one another. Issue #62 was reported as "stacked", and that is why.
+    let squeezed = cells(230.0, 44.0, 3, 1);
+    let step = squeezed[1].1 - squeezed[0].1;
+    assert!(
+        step >= 12.0,
+        "a row is never shorter than the 12px mark it draws: {step}"
+    );
+
+    // Two options can never share a row: that is the defect itself.
+    for pair in squeezed.windows(2) {
+        assert!(
+            pair[1].1 > pair[0].1,
+            "two options at one height is the overlap that was reported"
+        );
+    }
+
+    // Given room, nothing changes: the floor only catches the squeeze.
+    let roomy = cells(230.0, 105.0, 3, 1);
+    assert!(roomy[1].1 - roomy[0].1 >= step);
+}

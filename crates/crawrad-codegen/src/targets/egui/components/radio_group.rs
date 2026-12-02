@@ -82,7 +82,11 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20           let columns = self.{name}.columns.max(1) as usize;\n\
          \x20           let rows = self.{name}.items.len().div_ceil(columns).max(1);\n\
          \x20           let inner = egui::Rect::from_min_max(r.min + egui::vec2(8.0, 18.0), r.max - egui::vec2(6.0, 6.0));\n\
-         \x20           let cell = egui::vec2(inner.width() / columns as f32, (inner.height() / rows as f32).min(22.0));\n\
+         \x20           // 14.0 is the floor: below it the dot is taller than its own row\n\
+         \x20           // and the options draw on top of each other. A row that cannot\n\
+         \x20           // shrink spills out of a box too small for it, and spilling SHOWS\n\
+         \x20           // it does not fit, where squeezing silently scribbled (#62).\n\
+         \x20           let cell = egui::vec2(inner.width() / columns as f32, (inner.height() / rows as f32).clamp(14.0, 22.0));\n\
          \x20           let mut picked = None;\n\
          \x20           ui.add_enabled_ui(enabled, |ui| {{\n\
          \x20               for (i, item) in self.{name}.items.iter().enumerate() {{\n\

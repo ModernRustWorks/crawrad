@@ -1490,7 +1490,7 @@ live_design! {
 
     App = {{App}} {
         ui: <Window> {
-            window: {inner_size: vec2(1060.0, 800.0), title: "Form1"},
+            window: {inner_size: vec2(1580.0, 872.0), title: "Form1"},
             // THE TITLE BAR IS DRAWN BY MAKEPAD ITSELF, and it
             // starts out saying "Makepad"
             // (`makepad-widgets-1.0.0/src/window.rs:33`). Without this line the
@@ -1537,7 +1537,7 @@ live_design! {
             edit1_vis = <View> {
                 width: Fit, height: Fit
                 edit1 = <TextInput> {
-                    margin: {left: 280, top: 70}
+                    margin: {left: 280, top: 550}
                     width: 230, height: 44
                     padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 6.0 }
                     empty_text: ""
@@ -1547,8 +1547,8 @@ live_design! {
             memo1_vis = <View> {
                 width: Fit, height: Fit
                 memo1 = <TextInput> {
-                    margin: {left: 540, top: 70}
-                    width: 230, height: 44
+                    margin: {left: 540, top: 706}
+                    width: 230, height: 90
                     empty_text: ""
                     text: "Line1\nLine2\nLine3"
                 }
@@ -1556,7 +1556,7 @@ live_design! {
             mask_edit1_vis = <View> {
                 width: Fit, height: Fit
                 mask_edit1 = <TextInput> {
-                    margin: {left: 800, top: 70}
+                    margin: {left: 1060, top: 373}
                     width: 230, height: 44
                     padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 6.0 }
                     empty_text: ""
@@ -1575,11 +1575,11 @@ live_design! {
                 }
             }
             combo_box1 = <CrawradComboBox> {
-                margin: {left: 280, top: 132}
+                margin: {left: 280, top: 612}
                 width: 230, height: 44
             }
             check_box1 = <View> {
-                margin: {left: 540, top: 132}
+                margin: {left: 800, top: 70}
                 width: 230, height: 44
                 flow: Right, align: { y: 0.5 }
                 check_box1_lead = <Label> { width: 0.0, text: "" }
@@ -1591,7 +1591,7 @@ live_design! {
             radio_button1_vis = <View> {
                 width: Fit, height: Fit
                 radio_button1 = <RadioButton> {
-                    margin: {left: 800, top: 132}
+                    margin: {left: 1060, top: 435}
                     width: 230, height: 44
                     text: "radio_button1"
                 }
@@ -1604,7 +1604,7 @@ live_design! {
             track_bar1_vis = <View> {
                 width: Fit, height: Fit
                 track_bar1 = <SliderMinimal> {
-                    margin: {left: 280, top: 194}
+                    margin: {left: 280, top: 674}
                     width: 230, height: 44,
                     text: "", precision: 0,
                     min: 0.0, max: 10.0, step: 1.0, default: 0.0,
@@ -1612,7 +1612,7 @@ live_design! {
                 }
             }
             progress_bar1 = <View> {
-                margin: {left: 540, top: 194}
+                margin: {left: 800, top: 132}
                 width: 230, height: 44,
                 align: { x: 0.0, y: 1.0 },
                 show_bg: true,
@@ -1624,7 +1624,7 @@ live_design! {
                 }
             }
             scroll_bar1 = <View> {
-                margin: {left: 800, top: 194}
+                margin: {left: 1060, top: 497}
                 width: 230, height: 44
                 flow: Right
                 show_bg: true
@@ -1658,36 +1658,36 @@ live_design! {
             }
             list_box1 = <CrawradListBox> {
                 margin: {left: 20, top: 256}
-                width: 230, height: 44
+                width: 230, height: 96
                 list = { row = { height: 18.0 } row_selected = { height: 18.0 } }
             }
             check_list_box1 = <CrawradCheckListBox> {
-                margin: {left: 280, top: 256}
-                width: 230, height: 44
+                margin: {left: 280, top: 736}
+                width: 230, height: 120
             }
             list_view1 = <CrawradListView> {
-                margin: {left: 540, top: 256}
-                width: 230, height: 44
+                margin: {left: 800, top: 194}
+                width: 230, height: 150
             }
             tree_view1 = <CrawradListBox> {
-                margin: {left: 800, top: 256}
-                width: 230, height: 44
+                margin: {left: 1060, top: 559}
+                width: 230, height: 160
                 list = { row = { height: 17.0 } row_selected = { height: 17.0 } }
             }
         grid1 = <CrawradStringGrid> {
-            margin: {left: 20, top: 318}
-            width: 230, height: 44
+            margin: {left: 20, top: 370}
+            width: 230, height: 200
         }
             multi_select1 = <CrawradMultiSelect> {
-                margin: {left: 280, top: 318}
+                margin: {left: 540, top: 70}
                 width: 230, height: 44
             }
             chips1 = <CrawradChips> {
-                margin: {left: 540, top: 318}
-                width: 230, height: 44
+                margin: {left: 800, top: 362}
+                width: 230, height: 56
             }
             badge1 = <RoundedView> {
-                margin: {left: 800, top: 318}
+                margin: {left: 1060, top: 737}
                 width: 230, height: 44
                 align: { x: 0.5, y: 0.5 }
                 show_bg: true
@@ -1708,12 +1708,12 @@ live_design! {
                 }
             }
             button4 = <Button> {
-                margin: {left: 20, top: 380}
+                margin: {left: 20, top: 588}
                 width: 230, height: 44
                 text: "button4"
             }
             bit_btn1 = <Button> {
-                margin: {left: 280, top: 380}
+                margin: {left: 540, top: 132}
                 width: 230, height: 44
                 draw_bg: { color: #2b2d30 },
                 draw_text: { color: #d4d4d4, text_style: { font_size: 9.0 } },
@@ -1721,13 +1721,13 @@ live_design! {
             }
             bit_btn1_glyph = <View> {
                 visible: false
-                margin: { left: 285.0, top: 394.0 }
+                margin: { left: 545.0, top: 146.0 }
                 width: 16.0, height: 16.0
                 clip_x: true, clip_y: true
                 img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
             }
             speed_button1 = <Button> {
-                margin: {left: 540, top: 380}
+                margin: {left: 800, top: 436}
                 width: 230, height: 44
                 draw_bg: { color: #1e1e1e, color_hover: #2c2c34, color_down: #2e477a },
                 draw_text: { color: #cccccc, text_style: { font_size: 9.0 } },
@@ -1735,25 +1735,25 @@ live_design! {
             }
             speed_button1_glyph = <View> {
                 visible: false
-                margin: { left: 545.0, top: 394.0 }
+                margin: { left: 805.0, top: 450.0 }
                 width: 16.0, height: 16.0
                 clip_x: true, clip_y: true
                 img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
             }
             link_label1 = <LinkLabel> {
-                margin: {left: 800, top: 380}
+                margin: {left: 1060, top: 799}
                 width: 230, height: 44
                 text: "link_label1"
             }
             image1 = <View> {
-                margin: {left: 20, top: 442}
-                width: 230, height: 44
+                margin: {left: 20, top: 650}
+                width: 230, height: 105
                 align: { x: 0.0, y: 0.0 }
                 img = <Image> { width: Fit, height: Fit, fit: Size }
             }
             shape1 = <View> {
-                margin: {left: 280, top: 442}
-                width: 230, height: 44,
+                margin: {left: 540, top: 194}
+                width: 230, height: 64,
                 show_bg: true,
                 draw_bg: {
                     instance kind: 0.0
@@ -1794,12 +1794,12 @@ live_design! {
                 }
             }
             paint_box1 = <CrawradPaintBox> {
-                margin: {left: 540, top: 442}
-                width: 230, height: 44,
+                margin: {left: 800, top: 498}
+                width: 230, height: 105,
             }
             bevel1 = <View> {
-                margin: {left: 800, top: 442}
-                width: 230, height: 44,
+                margin: {left: 1320, top: 70}
+                width: 230, height: 50,
                 show_bg: true,
                 draw_bg: {
                     instance kind: 0.0
@@ -1844,8 +1844,8 @@ live_design! {
                 }
             }
             panel1 = <View> {
-                margin: {left: 20, top: 504}
-                width: 230, height: 44
+                margin: {left: 280, top: 70}
+                width: 230, height: 120
                 flow: Overlay
                 show_bg: true
                 draw_bg: { color: #252538 }
@@ -1855,8 +1855,8 @@ live_design! {
                 }
             }
             group_box1 = <View> {
-                margin: {left: 280, top: 504}
-                width: 230, height: 44
+                margin: {left: 540, top: 276}
+                width: 230, height: 120
                 flow: Overlay
                 show_bg: true
                 draw_bg: { color: #1e1e2e }
@@ -1866,8 +1866,8 @@ live_design! {
                 }
             }
             category_panel1 = <View> {
-                margin: {left: 540, top: 504}
-                width: 230, height: 44
+                margin: {left: 800, top: 621}
+                width: 230, height: 160
                 flow: Overlay
                 show_bg: true
                 draw_bg: { color: #1e1e2e }
@@ -1882,8 +1882,8 @@ live_design! {
                 }
             }
             card1 = <CrawradFormCard> {
-                margin: {left: 800, top: 504}
-                width: 230, height: 44
+                margin: {left: 1320, top: 138}
+                width: 230, height: 140
                 draw_bg: { border_radius: 8.0 }
                 header = {
                     visible: true, height: 28.0
@@ -1892,8 +1892,8 @@ live_design! {
                 }
             }
             page_control1 = <View> {
-                margin: {left: 20, top: 566}
-                width: 230, height: 44
+                margin: {left: 280, top: 208}
+                width: 230, height: 200
                 flow: Overlay
                 show_bg: true
                 draw_bg: { color: #242424 }
@@ -1936,15 +1936,15 @@ live_design! {
                 }
                 pages_body = <View> {
                     margin: { top: 24.0 }
-                    width: Fill, height: 20
+                    width: Fill, height: 176
                     flow: Overlay
                     show_bg: true
                     draw_bg: { color: #242424 }
                 }
             }
             scroll_box1 = <RectView> {
-                margin: {left: 280, top: 566}
-                width: 230, height: 44
+                margin: {left: 540, top: 414}
+                width: 230, height: 150
                 flow: Overlay
                 show_bg: true
                 draw_bg: { color: #1e1e2e, border_size: 1.0, border_color: #45475a }
@@ -1954,8 +1954,8 @@ live_design! {
                 }
             }
             splitter1 = <View> {
-                margin: {left: 540, top: 566}
-                width: 230, height: 44,
+                margin: {left: 1060, top: 70}
+                width: 230, height: 100,
                 show_bg: true,
                 draw_bg: { color: #252538 }
                 cursor: RowResize
@@ -1965,8 +1965,8 @@ live_design! {
                 visible: false
             }
             drawer1 = <View> {
-                margin: {left: 800, top: 566}
-                width: 230, height: 44
+                margin: {left: 1320, top: 296}
+                width: 230, height: 320
                 flow: Overlay
                 visible: false
                 shadow = <RoundedView> {
@@ -2021,18 +2021,18 @@ live_design! {
                 }
             }
             breadcrumb1 = <CrawradBreadcrumb> {
-                margin: {left: 20, top: 628}
+                margin: {left: 280, top: 426}
                 width: 230, height: 44
                 style: "bsText"
                 segment_color: #x45464B
                 current_color: #E0612B
             }
             pagination1 = <CrawradPagination> {
-                margin: {left: 280, top: 628}
+                margin: {left: 540, top: 582}
                 width: 230, height: 44
             }
             status_bar1 = <View> {
-                margin: {left: 540, top: 628}
+                margin: {left: 1060, top: 188}
                 width: 230, height: 44,
                 flow: Overlay,
                 show_bg: true,
@@ -2044,14 +2044,14 @@ live_design! {
                 }
             }
             tool_bar1 = <View> {
-                margin: {left: 800, top: 628}
+                margin: {left: 1320, top: 634}
                 width: 230, height: 44,
                 flow: Overlay,
                 show_bg: true,
                 draw_bg: { color: #2d3139 }
             }
             color_box1 = <View> {
-                margin: {left: 20, top: 690}
+                margin: {left: 280, top: 488}
                 width: 230, height: 44
                 flow: Right, align: { y: 0.5 }, spacing: 4.0
                 color_box1_swatch = <RoundedView> { width: 14.0, height: 14.0, show_bg: true, draw_bg: { color: #000, border_radius: 2.0 } }
@@ -2060,15 +2060,15 @@ live_design! {
             date_time_picker1_vis = <View> {
                 width: Fit, height: Fit
                 date_time_picker1 = <TextInput> {
-                    margin: {left: 280, top: 690}
+                    margin: {left: 540, top: 644}
                     width: 230, height: 44
                     padding: { top: 15.0, bottom: 0.0, left: 6.0, right: 6.0 }
                     text: "01/01/2000"
                 }
             }
             radio_group1 = <CrawradRadioGroup> {
-                margin: {left: 540, top: 690}
-                width: 230, height: 44
+                margin: {left: 1060, top: 250}
+                width: 230, height: 105
             }
             label1_dim = <View> {
                 margin: {left: 20, top: 70}
@@ -2087,7 +2087,7 @@ live_design! {
                 draw_bg: { color: #0000008c }
             }
             check_box1_dim = <View> {
-                margin: {left: 540, top: 132}
+                margin: {left: 800, top: 70}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -2095,7 +2095,7 @@ live_design! {
                 draw_bg: { color: #0000008c }
             }
             progress_bar1_dim = <View> {
-                margin: {left: 540, top: 194}
+                margin: {left: 800, top: 132}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -2103,7 +2103,7 @@ live_design! {
                 draw_bg: { color: #0000008c }
             }
             scroll_bar1_dim = <View> {
-                margin: {left: 800, top: 194}
+                margin: {left: 1060, top: 497}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -2112,46 +2112,46 @@ live_design! {
             }
             list_box1_dim = <View> {
                 margin: {left: 20, top: 256}
-                width: 230, height: 44
+                width: 230, height: 96
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             check_list_box1_dim = <View> {
-                margin: {left: 280, top: 256}
-                width: 230, height: 44
+                margin: {left: 280, top: 736}
+                width: 230, height: 120
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             list_view1_dim = <View> {
-                margin: {left: 540, top: 256}
-                width: 230, height: 44
+                margin: {left: 800, top: 194}
+                width: 230, height: 150
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             tree_view1_dim = <View> {
-                margin: {left: 800, top: 256}
-                width: 230, height: 44
+                margin: {left: 1060, top: 559}
+                width: 230, height: 160
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             grid1_dim = <View> {
-                margin: {left: 20, top: 318}
-                width: 230, height: 44
+                margin: {left: 20, top: 370}
+                width: 230, height: 200
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             multi_select1_dim = <View> {
-                margin: {left: 280, top: 318}
+                margin: {left: 540, top: 70}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -2159,7 +2159,7 @@ live_design! {
                 draw_bg: { color: #0000008c }
             }
             badge1_dim = <View> {
-                margin: {left: 800, top: 318}
+                margin: {left: 1060, top: 737}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -2167,7 +2167,7 @@ live_design! {
                 draw_bg: { color: #0000008c }
             }
             link_label1_dim = <View> {
-                margin: {left: 800, top: 380}
+                margin: {left: 1060, top: 799}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -2175,103 +2175,103 @@ live_design! {
                 draw_bg: { color: #0000008c }
             }
             image1_dim = <View> {
-                margin: {left: 20, top: 442}
-                width: 230, height: 44
+                margin: {left: 20, top: 650}
+                width: 230, height: 105
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             shape1_dim = <View> {
-                margin: {left: 280, top: 442}
-                width: 230, height: 44
+                margin: {left: 540, top: 194}
+                width: 230, height: 64
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             paint_box1_dim = <View> {
-                margin: {left: 540, top: 442}
-                width: 230, height: 44
+                margin: {left: 800, top: 498}
+                width: 230, height: 105
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             bevel1_dim = <View> {
-                margin: {left: 800, top: 442}
-                width: 230, height: 44
+                margin: {left: 1320, top: 70}
+                width: 230, height: 50
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             panel1_dim = <View> {
-                margin: {left: 20, top: 504}
-                width: 230, height: 44
+                margin: {left: 280, top: 70}
+                width: 230, height: 120
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             group_box1_dim = <View> {
-                margin: {left: 280, top: 504}
-                width: 230, height: 44
+                margin: {left: 540, top: 276}
+                width: 230, height: 120
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             category_panel1_dim = <View> {
-                margin: {left: 540, top: 504}
-                width: 230, height: 44
+                margin: {left: 800, top: 621}
+                width: 230, height: 160
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             card1_dim = <View> {
-                margin: {left: 800, top: 504}
-                width: 230, height: 44
+                margin: {left: 1320, top: 138}
+                width: 230, height: 140
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             page_control1_dim = <View> {
-                margin: {left: 20, top: 566}
-                width: 230, height: 44
+                margin: {left: 280, top: 208}
+                width: 230, height: 200
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             scroll_box1_dim = <View> {
-                margin: {left: 280, top: 566}
-                width: 230, height: 44
+                margin: {left: 540, top: 414}
+                width: 230, height: 150
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             splitter1_dim = <View> {
-                margin: {left: 540, top: 566}
-                width: 230, height: 44
+                margin: {left: 1060, top: 70}
+                width: 230, height: 100
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             drawer1_dim = <View> {
-                margin: {left: 800, top: 566}
-                width: 230, height: 44
+                margin: {left: 1320, top: 296}
+                width: 230, height: 320
                 visible: false
                 cursor: Arrow
                 show_bg: true
                 draw_bg: { color: #0000008c }
             }
             status_bar1_dim = <View> {
-                margin: {left: 540, top: 628}
+                margin: {left: 1060, top: 188}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -2279,7 +2279,7 @@ live_design! {
                 draw_bg: { color: #0000008c }
             }
             tool_bar1_dim = <View> {
-                margin: {left: 800, top: 628}
+                margin: {left: 1320, top: 634}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -2287,7 +2287,7 @@ live_design! {
                 draw_bg: { color: #0000008c }
             }
             color_box1_dim = <View> {
-                margin: {left: 20, top: 690}
+                margin: {left: 280, top: 488}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -2295,8 +2295,8 @@ live_design! {
                 draw_bg: { color: #0000008c }
             }
             radio_group1_dim = <View> {
-                margin: {left: 540, top: 690}
-                width: 230, height: 44
+                margin: {left: 1060, top: 250}
+                width: 230, height: 105
                 visible: false
                 cursor: Arrow
                 show_bg: true
@@ -2810,8 +2810,8 @@ impl App {
                 self.form.badge1.enabled,
             );
         let w = if badge_str.chars().count() == 1 { 44.0 } else { 230.0 };
-        let bx = 800.0;
-        let by = 318.0;
+        let bx = 1060.0;
+        let by = 737.0;
         if !self.form.badge1.associate.is_empty() {
             crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!(badge1)), bx - (w * 0.5), by - (44.0 * 0.5), w, 44.0);
         } else {
@@ -2937,7 +2937,7 @@ impl App {
         if self.ui.button(id!(category_panel1.header)).text() != header {
             self.ui.button(id!(category_panel1.header)).set_text(cx, &header);
             self.ui.view(id!(category_panel1.body)).set_visible(cx, !self.form.category_panel1.collapsed);
-            let height = if self.form.category_panel1.collapsed { 24.0 } else { 44.0 };
+            let height = if self.form.category_panel1.collapsed { 24.0 } else { 160.0 };
             self.ui.widget(id!(category_panel1)).apply_over(cx, live! { height: (height) });
         }
         self.ui.widget(id!(card1)).set_visible(cx, self.form.card1.visible);
@@ -2972,7 +2972,7 @@ impl App {
             let rgba = if self.form.page_control1.parent_color { [0.0; 4] } else { self.form.page_control1.color.to_f32() };
             crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(page_control1)), rgba, false);
         }
-        crawrad_runtime_makepad::tabs::place(cx, &self.ui.widget(id!(page_control1.tabs_header)), &self.ui.widget(id!(page_control1.pages_body)), 44.0, self.form.page_control1.tab_position == "tpBottom");
+        crawrad_runtime_makepad::tabs::place(cx, &self.ui.widget(id!(page_control1.tabs_header)), &self.ui.widget(id!(page_control1.pages_body)), 200.0, self.form.page_control1.tab_position == "tpBottom");
         let window = crawrad_runtime_makepad::tabs::window(230.0, &[], self.form.page_control1.active_page);
         if self.ui.widget(id!(page_control1.tabs_header.tab_scroll_left)).visible() != window.arrows {
             self.ui.widget(id!(page_control1.tabs_header.tab_scroll_left)).set_visible(cx, window.arrows);
@@ -2997,7 +2997,7 @@ impl App {
         self.ui.widget(id!(splitter1)).set_visible(cx, self.form.splitter1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(splitter1), self.form.splitter1.enabled);
         self.ui.widget(id!(splitter1_dim)).set_visible(cx, self.form.splitter1.visible && !self.form.splitter1.enabled);
-        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!(splitter1)), 540.0, 566.0 + self.form.splitter1.offset, 230.0, 44.0);
+        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!(splitter1)), 1060.0, 70.0 + self.form.splitter1.offset, 230.0, 100.0);
         let _ = (self.form.splitter1.auto_snap, self.form.splitter1.beveled);
         self.ui.widget(id!(drawer1)).set_visible(cx, self.form.drawer1.visible && self.form.drawer1.opened);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(drawer1), self.form.drawer1.enabled);
@@ -3235,7 +3235,7 @@ impl Form for FormMain {
 impl Default for FormMain {
     fn default() -> Self {
         Self {
-            base: FormBase::new("Form1", 1060.0, 800.0),
+            base: FormBase::new("Form1", 1580.0, 872.0),
             btn_enabled: Button { visible: true, enabled: true, text: "Toggle enabled".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             button2: Button { visible: true, enabled: true, text: "Toggle visible".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             button3: Button { visible: true, enabled: true, text: "Toggle readonly".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
