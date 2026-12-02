@@ -6909,11 +6909,61 @@ let clicked = ui
             if let Some(t) = crawrad_runtime::date_time::box_text(kind, &self.date_time_picker1.shown, &self.date_time_picker1.date_time) {
                 self.date_time_picker1.shown = t;
             }
+            // ONE SURFACE: egui 0.36 leaves `widgets.inactive.bg_stroke` empty in
+            // both themes, so a bare `TextEdit` has no visible frame when idle and
+            // cannot host a trailing icon inside the same outline. Paint one field
+            // rect matching `Edit`'s fill and `noninteractive.bg_stroke` border,
+            // then place a frameless `TextEdit` on the left and the icon on the right.
+            let c = self.date_time_picker1.color;
+            let fill = if !self.date_time_picker1.parent_color && c.a > 0 {
+                egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a)
+            } else {
+                ui.visuals().extreme_bg_color
+            };
+            let edit_id = ui.make_persistent_id(("date_time_picker1", "date_time"));
+            let focused = ui.ctx().memory(|m| m.has_focus(edit_id));
+            let stroke = if focused {
+                ui.visuals().selection.stroke
+            } else {
+                ui.visuals().widgets.noninteractive.bg_stroke
+            };
+            ui.painter().rect(
+                r,
+                ui.visuals().widgets.inactive.corner_radius,
+                fill,
+                stroke,
+                egui::StrokeKind::Inside,
+            );
+            let icon = if self.date_time_picker1.kind == "dtkTime" { "🕒" } else { "📅" };
+            let icon_w = 22.0f32.min(r.width() * 0.5);
+            let text_rect = egui::Rect::from_min_max(
+                r.min,
+                egui::pos2((r.max.x - icon_w).max(r.min.x), r.max.y),
+            );
             let res = ui.add_enabled_ui(is_enabled, |ui| {
-            let mut __ro_copy = self.date_time_picker1.shown.clone();
-            let __ro_target = if self.date_time_picker1.readonly { &mut __ro_copy } else { &mut self.date_time_picker1.shown };
-                ui.put(r, egui::TextEdit::singleline(__ro_target))
+                let mut __ro_copy = self.date_time_picker1.shown.clone();
+                let __ro_target = if self.date_time_picker1.readonly { &mut __ro_copy } else { &mut self.date_time_picker1.shown };
+                ui.put(
+                    text_rect,
+                    egui::TextEdit::singleline(__ro_target)
+                        .id(edit_id)
+                        .frame(egui::Frame::NONE.inner_margin(egui::Margin { left: 6, right: 2, top: 2, bottom: 2 }))
+                        .desired_width(f32::INFINITY)
+                        .vertical_align(egui::Align::Center),
+                )
             }).inner;
+            let icon_color = if is_enabled {
+                ui.visuals().text_color()
+            } else {
+                ui.visuals().weak_text_color()
+            };
+            ui.painter().text(
+                egui::pos2(r.max.x - 8.0, r.center().y),
+                egui::Align2::RIGHT_CENTER,
+                icon,
+                egui::FontId::proportional(13.0),
+                icon_color,
+            );
             if res.has_focus() {
                 let (up, down) = ui.input(|i| {
                     (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown))

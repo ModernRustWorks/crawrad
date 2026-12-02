@@ -60,11 +60,61 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20           if let Some(t) = crawrad_runtime::date_time::box_text(kind, &self.{name}.shown, &self.{name}.date_time) {{\n\
          \x20               self.{name}.shown = t;\n\
          \x20           }}\n\
+         \x20           // ONE SURFACE: egui 0.36 leaves `widgets.inactive.bg_stroke` empty in\n\
+         \x20           // both themes, so a bare `TextEdit` has no visible frame when idle and\n\
+         \x20           // cannot host a trailing icon inside the same outline. Paint one field\n\
+         \x20           // rect matching `Edit`'s fill and `noninteractive.bg_stroke` border,\n\
+         \x20           // then place a frameless `TextEdit` on the left and the icon on the right.\n\
+         \x20           let c = self.{name}.color;\n\
+         \x20           let fill = if !self.{name}.parent_color && c.a > 0 {{\n\
+         \x20               egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a)\n\
+         \x20           }} else {{\n\
+         \x20               ui.visuals().extreme_bg_color\n\
+         \x20           }};\n\
+         \x20           let edit_id = ui.make_persistent_id((\"{name}\", \"date_time\"));\n\
+         \x20           let focused = ui.ctx().memory(|m| m.has_focus(edit_id));\n\
+         \x20           let stroke = if focused {{\n\
+         \x20               ui.visuals().selection.stroke\n\
+         \x20           }} else {{\n\
+         \x20               ui.visuals().widgets.noninteractive.bg_stroke\n\
+         \x20           }};\n\
+         \x20           ui.painter().rect(\n\
+         \x20               r,\n\
+         \x20               ui.visuals().widgets.inactive.corner_radius,\n\
+         \x20               fill,\n\
+         \x20               stroke,\n\
+         \x20               egui::StrokeKind::Inside,\n\
+         \x20           );\n\
+         \x20           let icon = if self.{name}.kind == \"dtkTime\" {{ \"🕒\" }} else {{ \"📅\" }};\n\
+         \x20           let icon_w = 22.0f32.min(r.width() * 0.5);\n\
+         \x20           let text_rect = egui::Rect::from_min_max(\n\
+         \x20               r.min,\n\
+         \x20               egui::pos2((r.max.x - icon_w).max(r.min.x), r.max.y),\n\
+         \x20           );\n\
          \x20           let res = ui.add_enabled_ui(is_enabled, |ui| {{\n\
-         \x20           let mut __ro_copy = self.{name}.shown.clone();\n\
-         \x20           let __ro_target = if self.{name}.readonly {{ &mut __ro_copy }} else {{ &mut self.{name}.shown }};\n\
-         \x20               ui.put(r, egui::TextEdit::singleline(__ro_target))\n\
+         \x20               let mut __ro_copy = self.{name}.shown.clone();\n\
+         \x20               let __ro_target = if self.{name}.readonly {{ &mut __ro_copy }} else {{ &mut self.{name}.shown }};\n\
+         \x20               ui.put(\n\
+         \x20                   text_rect,\n\
+         \x20                   egui::TextEdit::singleline(__ro_target)\n\
+         \x20                       .id(edit_id)\n\
+         \x20                       .frame(egui::Frame::NONE.inner_margin(egui::Margin {{ left: 6, right: 2, top: 2, bottom: 2 }}))\n\
+         \x20                       .desired_width(f32::INFINITY)\n\
+         \x20                       .vertical_align(egui::Align::Center),\n\
+         \x20               )\n\
          \x20           }}).inner;\n\
+         \x20           let icon_color = if is_enabled {{\n\
+         \x20               ui.visuals().text_color()\n\
+         \x20           }} else {{\n\
+         \x20               ui.visuals().weak_text_color()\n\
+         \x20           }};\n\
+         \x20           ui.painter().text(\n\
+         \x20               egui::pos2(r.max.x - 8.0, r.center().y),\n\
+         \x20               egui::Align2::RIGHT_CENTER,\n\
+         \x20               icon,\n\
+         \x20               egui::FontId::proportional(13.0),\n\
+         \x20               icon_color,\n\
+         \x20           );\n\
          \x20           if res.has_focus() {{\n\
          \x20               let (up, down) = ui.input(|i| {{\n\
          \x20                   (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown))\n\

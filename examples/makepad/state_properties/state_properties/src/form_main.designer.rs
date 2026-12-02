@@ -1569,9 +1569,9 @@ live_design! {
                 flow: Overlay, align: { x: 1.0, y: 0.0 }
                 spin_edit1_edit = <TextInput> { width: Fill, height: 44, margin: 0.0, padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 24.0 }, empty_text: "" }
                 spin_edit1_steps = <View> {
-                    width: 16.0, height: Fill, flow: Down, spacing: 1.0, margin: { top: 2.0, right: 2.0, bottom: 2.0 }
-                    spin_edit1_up = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "+", draw_text: { text_style: { font_size: 7.0 } }, draw_bg: { border_radius: 0.5 } }
-                    spin_edit1_down = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "-", draw_text: { text_style: { font_size: 7.0 } }, draw_bg: { border_radius: 0.5 } }
+                    width: 16.0, height: Fill, flow: Down, spacing: 0.0, margin: { top: 2.0, right: 2.0, bottom: 2.0 }
+                    spin_edit1_up = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "+", draw_text: { text_style: { font_size: 7.0 } }, draw_bg: { border_radius: 0.5, border_size: 0.0 } }
+                    spin_edit1_down = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "-", draw_text: { text_style: { font_size: 7.0 } }, draw_bg: { border_radius: 0.5, border_size: 0.0 } }
                 }
             }
             combo_box1 = <CrawradComboBox> {
@@ -2057,13 +2057,26 @@ live_design! {
                 color_box1_swatch = <RoundedView> { width: 14.0, height: 14.0, show_bg: true, draw_bg: { color: #000, border_radius: 2.0 } }
                 color_box1_list = <DropDown> { width: Fill, height: Fill, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"] }
             }
-            date_time_picker1_vis = <View> {
-                width: Fit, height: Fit
-                date_time_picker1 = <TextInput> {
-                    margin: {left: 540, top: 644}
-                    width: 230, height: 44
-                    padding: { top: 15.0, bottom: 0.0, left: 6.0, right: 6.0 }
+            date_time_picker1 = <View> {
+                margin: {left: 540, top: 644}
+                width: 230, height: 44
+                flow: Overlay, align: { x: 1.0, y: 0.0 }
+                date_time_picker1_edit = <TextInput> {
+                    width: Fill, height: 44
+                    margin: 0.0
+                    padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 26.0 }
                     text: "01/01/2000"
+                }
+                date_time_picker1_icon = <View> {
+                    width: 20.0, height: Fill
+                    align: { x: 0.5, y: 0.5 }
+                    margin: { top: 2.0, right: 2.0, bottom: 2.0 }
+                    date_time_picker1_glyph = <Label> {
+                        width: Fit, height: Fit
+                        margin: 0.0, padding: 0.0
+                        text: "📅"
+                        draw_text: { text_style: { font_size: 10.0 } }
+                    }
                 }
             }
             radio_group1 = <CrawradRadioGroup> {
@@ -2288,6 +2301,14 @@ live_design! {
             }
             color_box1_dim = <View> {
                 margin: {left: 280, top: 488}
+                width: 230, height: 44
+                visible: false
+                cursor: Arrow
+                show_bg: true
+                draw_bg: { color: #0000008c }
+            }
+            date_time_picker1_dim = <View> {
+                margin: {left: 540, top: 644}
                 width: 230, height: 44
                 visible: false
                 cursor: Arrow
@@ -3109,21 +3130,18 @@ impl App {
                 self.ui.drop_down(id!(color_box1_list)).set_selected_item(cx, i);
             }
         }
-        self.ui.widget(id!(date_time_picker1_vis)).set_visible(cx, self.form.date_time_picker1.visible);
+        self.ui.widget(id!(date_time_picker1)).set_visible(cx, self.form.date_time_picker1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(date_time_picker1), self.form.date_time_picker1.enabled);
+        self.ui.widget(id!(date_time_picker1_dim)).set_visible(cx, self.form.date_time_picker1.visible && !self.form.date_time_picker1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.date_time_picker1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.date_time_picker1.font.size, self.form.date_time_picker1.font.color) };
-            let text = self.ui.widget(id!(date_time_picker1));
+            let text = self.ui.widget(id!(date_time_picker1_edit));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
-            let rgba = if self.form.date_time_picker1.parent_color { [0.0; 4] } else { self.form.date_time_picker1.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(date_time_picker1)), rgba, false);
-        }
-        {
-            let ti = self.ui.text_input(id!(date_time_picker1));
+            let ti = self.ui.text_input(id!(date_time_picker1_edit));
             let kind = crawrad_runtime::date_time::DateTimeKind::parse_kind(&self.form.date_time_picker1.kind);
             if let Some(t) = crawrad_runtime::date_time::box_text(kind, &ti.text(), &self.form.date_time_picker1.date_time) {
                 self.form.date_time_picker1.shown = t.clone();
@@ -3133,6 +3151,13 @@ impl App {
             if ti.is_read_only() != read_only {
                 ti.set_is_read_only(cx, read_only);
             }
+            let icon = if self.form.date_time_picker1.kind == "dtkTime" { "🕒" } else { "📅" };
+            let glyph = self.ui.label(id!(date_time_picker1_glyph));
+            if glyph.text() != icon {
+                glyph.set_text(cx, icon);
+            }
+            let rgba = if self.form.date_time_picker1.parent_color { [0.0; 4] } else { self.form.date_time_picker1.color.to_f32() };
+            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(date_time_picker1_edit)), rgba, false);
         }
         self.ui.widget(id!(radio_group1)).set_visible(cx, self.form.radio_group1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(radio_group1), self.form.radio_group1.enabled);
@@ -3579,9 +3604,9 @@ impl MatchEvent for App {
             }
             let _ = before;
         }
-        if self.form.date_time_picker1.enabled && !self.form.date_time_picker1.readonly && let Some(_val) = self.ui.text_input(id!(date_time_picker1)).changed(actions) {
+        if self.form.date_time_picker1.enabled && !self.form.date_time_picker1.readonly && let Some(_val) = self.ui.text_input(id!(date_time_picker1_edit)).changed(actions) {
             let kind = crawrad_runtime::date_time::DateTimeKind::parse_kind(&self.form.date_time_picker1.kind);
-            let _val = crawrad_runtime_makepad::edit::hold_mask(cx, &self.ui.text_input(id!(date_time_picker1)), &self.form.date_time_picker1.shown, &_val, kind.mask()).unwrap_or(_val);
+            let _val = crawrad_runtime_makepad::edit::hold_mask(cx, &self.ui.text_input(id!(date_time_picker1_edit)), &self.form.date_time_picker1.shown, &_val, kind.mask()).unwrap_or(_val);
             self.form.date_time_picker1.shown = _val.clone();
             if let Some(iso) = crawrad_runtime::date_time::shown_to_iso(kind, &_val) {
                 let clamped = crawrad_runtime::date_time::clamp_iso(&iso, &self.form.date_time_picker1.min_date, &self.form.date_time_picker1.max_date);
@@ -3676,14 +3701,14 @@ impl AppMain for App {
             // TabOrder &[32]
             (self.form.color_box1.visible && self.form.color_box1.enabled, false, self.ui.widget(id!(color_box1))),
             // TabOrder &[33]
-            (self.form.date_time_picker1.visible && self.form.date_time_picker1.enabled, false, self.ui.widget(id!(date_time_picker1))),
+            (self.form.date_time_picker1.visible && self.form.date_time_picker1.enabled, false, self.ui.widget(id!(date_time_picker1_edit))),
             // TabOrder &[34]
             (self.form.radio_group1.visible && self.form.radio_group1.enabled, false, self.ui.widget(id!(radio_group1))),
         ];
         if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {
             return;
         }
-        let text_box_key = crawrad_runtime_makepad::keys::text_box_enter(cx, &[self.ui.widget(id!(memo1))], &[self.ui.widget(id!(edit1)), self.ui.widget(id!(mask_edit1)), self.ui.widget(id!(date_time_picker1))], event);
+        let text_box_key = crawrad_runtime_makepad::keys::text_box_enter(cx, &[self.ui.widget(id!(memo1))], &[self.ui.widget(id!(edit1)), self.ui.widget(id!(mask_edit1)), self.ui.widget(id!(date_time_picker1_edit))], event);
         let event = text_box_key.as_ref().unwrap_or(event);
         // the focus moves a pass after it is asked for: the ring
         // round the open tab follows it then
@@ -3717,7 +3742,7 @@ impl AppMain for App {
         }
         if crawrad_runtime_makepad::edit::step_date_time_input(
             cx,
-            &self.ui.text_input(id!(date_time_picker1)),
+            &self.ui.text_input(id!(date_time_picker1_edit)),
             event,
             &self.form.date_time_picker1.kind,
             &mut self.form.date_time_picker1.date_time,
@@ -3879,7 +3904,7 @@ impl AppMain for App {
                         "status_bar1" => self.ui.widget(id!(status_bar1)).set_key_focus(cx),
                         "tool_bar1" => self.ui.widget(id!(tool_bar1)).set_key_focus(cx),
                         "color_box1" => self.ui.widget(id!(color_box1)).set_key_focus(cx),
-                        "date_time_picker1" => self.ui.widget(id!(date_time_picker1)).set_key_focus(cx),
+                        "date_time_picker1" => self.ui.widget(id!(date_time_picker1_edit)).set_key_focus(cx),
                         "radio_group1" => self.ui.widget(id!(radio_group1)).set_key_focus(cx),
                         _ => {}
                     };

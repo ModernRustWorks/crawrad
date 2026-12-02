@@ -16,7 +16,9 @@ const LOOK: &[(&str, &str, Option<bool>, &str)] = &[
     ("Label", "{f}_text", Some(true), "Plain"),
     ("Edit", "", Some(false), "Pressable"),
     ("MaskEdit", "", Some(false), "Pressable"),
-    ("DateTimePicker", "", Some(false), "Pressable"),
+    // `{f}` is the overlay `View`; text follows `text_path` to `{f}_edit`,
+    // and background is synced on `{f}_edit` in the component emitter.
+    ("DateTimePicker", "", None, "Pressable"),
     ("Memo", "", Some(false), "Pressable"),
     // its draw_bg is the box itself: font only; the caption is in the box or,
     // left of it, in the lead label

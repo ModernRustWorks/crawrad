@@ -140,11 +140,13 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
             y,
             w,
             h,
-            4.0,
-            false,
-            // the field inside paints itself with this token; the
-            // container must match it or the control reads as two colours
-            "Palette.control-background",
+            util::ContainerSurface {
+                border_radius_fallback: 4.0,
+                clip: false,
+                // the field inside paints itself with this token; the
+                // container must match it or the control reads as two colours
+                fallback_token: "Palette.control-background",
+            },
         )?;
         // ONE SURFACE. The field used to be a `LineEdit` inside the container,
         // and a `LineEdit` paints its own background: the control read as two

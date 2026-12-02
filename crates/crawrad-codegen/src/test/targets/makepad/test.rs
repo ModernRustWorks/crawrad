@@ -3325,7 +3325,13 @@ fn a_component_that_adopts_a_makepad_leaf_hides_through_a_view() {
         ("Edit", "edit1", "TextInput"),
         ("Memo", "memo1", "TextInput"),
         ("MaskEdit", "mask_edit1", "TextInput"),
-        ("DateTimePicker", "date_time_picker1", "TextInput"),
+        // `DateTimePicker` left this list when it grew a calendar icon: the
+        // component's id now sits on an overlay `View` holding the field and
+        // the glyph, exactly as `SpinEdit` does, and `View` DOES implement
+        // `set_visible` (makepad-widgets-1.0.0 `view.rs:625` flips the field
+        // and redraws), so it hides itself without a `_vis` wrapper. Measured
+        // in the crate source, not assumed -- `View` has no `set_disabled` at
+        // all, which is why the class also declares `needs_dim_overlay`.
         ("RadioButton", "radio_button1", "RadioButton"),
         ("TrackBar", "track_bar1", "SliderMinimal"),
     ];

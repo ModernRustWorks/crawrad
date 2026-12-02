@@ -13,8 +13,21 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
         "DateTimePicker"
     }
 
+    // Its id lands on an overlay `View`, which has no `set_disabled` of its
+    // own in Makepad 1.0, so `enabled::apply` reaches an empty default. It
+    // greys out and blocks clicks through the `{name}_dim` layer instead.
+    fn needs_dim_overlay(&self) -> bool {
+        true
+    }
+
     fn default_cursor(&self) -> &'static str {
         "text"
+    }
+
+    // The component's id sits on the outer overlay `View`; keyboard focus,
+    // Enter swallowing, and font styling belong on the inner `TextInput`.
+    fn text_path(&self, _node: &Node, field: &str) -> String {
+        format!("{field}_edit")
     }
 
     fn enter_key(&self) -> EnterKey {
@@ -52,7 +65,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
     fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
         format!(
             "        {{\n\
-             \x20           let ti = self.ui.text_input(id!({field}));\n\
+             \x20           let ti = self.ui.text_input(id!({field}_edit));\n\
              \x20           let kind = crawrad_runtime::date_time::DateTimeKind::parse_kind(&self.form.{field}.kind);\n\
              \x20           if let Some(t) = crawrad_runtime::date_time::box_text(kind, &ti.text(), &self.form.{field}.date_time) {{\n\
              \x20               self.form.{field}.shown = t.clone();\n\
@@ -62,6 +75,13 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20           if ti.is_read_only() != read_only {{\n\
              \x20               ti.set_is_read_only(cx, read_only);\n\
              \x20           }}\n\
+             \x20           let icon = if self.form.{field}.kind == \"dtkTime\" {{ \"🕒\" }} else {{ \"📅\" }};\n\
+             \x20           let glyph = self.ui.label(id!({field}_glyph));\n\
+             \x20           if glyph.text() != icon {{\n\
+             \x20               glyph.set_text(cx, icon);\n\
+             \x20           }}\n\
+             \x20           let rgba = if self.form.{field}.parent_color {{ [0.0; 4] }} else {{ self.form.{field}.color.to_f32() }};\n\
+             \x20           crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!({field}_edit)), rgba, false);\n\
              \x20       }}\n"
         )
     }
@@ -77,7 +97,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
         let handle = format!(
             "        if crawrad_runtime_makepad::edit::step_date_time_input(\n\
              \x20           cx,\n\
-             \x20           &self.ui.text_input(id!({field})),\n\
+             \x20           &self.ui.text_input(id!({field}_edit)),\n\
              \x20           event,\n\
              \x20           &self.form.{field}.kind,\n\
              \x20           &mut self.form.{field}.date_time,\n\
@@ -114,9 +134,9 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
             None => String::new(),
         };
         Ok(format!(
-            "        if let Some(_val) = self.ui.text_input(id!({field})).changed(actions) {{\n\
+            "        if let Some(_val) = self.ui.text_input(id!({field}_edit)).changed(actions) {{\n\
              \x20           let kind = crawrad_runtime::date_time::DateTimeKind::parse_kind(&self.form.{field}.kind);\n\
-             \x20           let _val = crawrad_runtime_makepad::edit::hold_mask(cx, &self.ui.text_input(id!({field})), &self.form.{field}.shown, &_val, kind.mask()).unwrap_or(_val);\n\
+             \x20           let _val = crawrad_runtime_makepad::edit::hold_mask(cx, &self.ui.text_input(id!({field}_edit)), &self.form.{field}.shown, &_val, kind.mask()).unwrap_or(_val);\n\
              \x20           self.form.{field}.shown = _val.clone();\n\
              \x20           if let Some(iso) = crawrad_runtime::date_time::shown_to_iso(kind, &_val) {{\n\
              \x20               let clamped = crawrad_runtime::date_time::clamp_iso(&iso, &self.form.{field}.min_date, &self.form.{field}.max_date);\n\
@@ -139,23 +159,49 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
         w: f32,
         h: f32,
     ) -> Result<String, crate::Erro> {
+        const ICON_WIDTH: f32 = 20.0;
+        const INSET: f32 = 2.0;
+
         let pos = layout::posicao(x, y);
         let name = identificador(node.name())?;
         let shown = crawrad_ir::date_time::shown_of(node);
-        let top = (h - 14.0) * 0.5;
+        let kind = match node.props.get("kind") {
+            Some(crawrad_ir::Value::Enum(s)) | Some(crawrad_ir::Value::Str(s)) => s.as_str(),
+            _ => "dtkDate",
+        };
+        let icon = if kind == "dtkTime" { "🕒" } else { "📅" };
+        // Capitals centred in the box by `Edit`'s rule; explicit `height: {h}`
+        // because `Fill` drew the inner `TextInput` shorter in `SpinEdit`.
+        let top = super::edit::text_top(node, h);
+        // ONE SURFACE: the `TextInput` provides the single frame and fills the
+        // control rect, while `{name}_icon` overlays its right edge (same
+        // overlay pattern as `SpinEdit`'s `_steps` strip) so the outline stays
+        // unbroken. `margin: 0.0, padding: 0.0` on the `Label` avoids Makepad
+        // 1.0's double-walk clipping (`label.rs`) and default theme padding.
         Ok(format!(
-            // The `<View>` carries the geometry and takes the visibility; the
-            // `TextInput` keeps the component's own id. A bare leaf goes on
-            // being painted — its `set_visible` is makepad's empty default.
-            "            {name}_vis = <View> {{\n\
-             \x20               width: Fit, height: Fit\n\
-             \x20               {name} = <TextInput> {{\n\
-             \x20                   {pos}\n\
-             \x20                   width: {w}, height: {h}\n\
-             \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: 6.0 }}\n\
+            "            {name} = <View> {{\n\
+             \x20               {pos}\n\
+             \x20               width: {w}, height: {h}\n\
+             \x20               flow: Overlay, align: {{ x: 1.0, y: 0.0 }}\n\
+             \x20               {name}_edit = <TextInput> {{\n\
+             \x20                   width: Fill, height: {h}\n\
+             \x20                   margin: 0.0\n\
+             \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}\n\
              \x20                   text: \"{shown}\"\n\
              \x20               }}\n\
-             \x20           }}\n"
+             \x20               {name}_icon = <View> {{\n\
+             \x20                   width: {ICON_WIDTH:.1}, height: Fill\n\
+             \x20                   align: {{ x: 0.5, y: 0.5 }}\n\
+             \x20                   margin: {{ top: {INSET:.1}, right: {INSET:.1}, bottom: {INSET:.1} }}\n\
+             \x20                   {name}_glyph = <Label> {{\n\
+             \x20                       width: Fit, height: Fit\n\
+             \x20                       margin: 0.0, padding: 0.0\n\
+             \x20                       text: \"{icon}\"\n\
+             \x20                       draw_text: {{ text_style: {{ font_size: 10.0 }} }}\n\
+             \x20                   }}\n\
+             \x20               }}\n\
+             \x20           }}\n",
+            right = ICON_WIDTH + INSET + 4.0,
         ))
     }
 }

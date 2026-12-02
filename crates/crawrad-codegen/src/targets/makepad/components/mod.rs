@@ -167,7 +167,7 @@ pub fn has_enabled_field(class: &str) -> bool {
 pub fn needs_visibility_wrapper(class: &str) -> bool {
     matches!(
         class,
-        "Edit" | "Memo" | "MaskEdit" | "DateTimePicker" | "RadioButton" | "TrackBar"
+        "Edit" | "Memo" | "MaskEdit" | "RadioButton" | "TrackBar"
     )
 }
 

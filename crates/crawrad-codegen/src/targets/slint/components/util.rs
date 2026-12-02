@@ -508,9 +508,11 @@ pub fn emit_container_header(
         y,
         w,
         h,
-        border_radius_fallback,
-        clip,
-        "Palette.alternate-background",
+        ContainerSurface {
+            border_radius_fallback,
+            clip,
+            fallback_token: "Palette.alternate-background",
+        },
     )
 }
 
@@ -520,24 +522,28 @@ pub fn emit_container_header(
 /// `LineEdit` -- must sit on the SAME token that widget paints itself with,
 /// or the control reads as two colours with a strip of container showing
 /// beside the field. Those pass `Palette.control-background`.
-#[allow(clippy::too_many_arguments)]
+pub struct ContainerSurface<'a> {
+    pub border_radius_fallback: f32,
+    pub clip: bool,
+    /// What the container paints when the form chose no colour of its own.
+    pub fallback_token: &'a str,
+}
+
 pub fn emit_container_header_on(
     node: &Node,
     x: f32,
     y: f32,
     w: f32,
     h: f32,
-    border_radius_fallback: f32,
-    clip: bool,
-    fallback_token: &str,
+    style: ContainerSurface<'_>,
 ) -> Result<String, crate::Erro> {
     let name = crate::identificador(node.name())?;
     let pos = layout::position(x, y);
     let vis = layout::is_visible(node);
-    let br = border_radius_px(node, border_radius_fallback);
+    let br = border_radius_px(node, style.border_radius_fallback);
     // PARENTING lives in `surface`; the token here is what a container falls
     // back to when the form chose no colour.
-    let surface_value = surface(node, fallback_token);
+    let surface_value = surface(node, style.fallback_token);
     let mut s = format!(
         "        {name} := Rectangle {{\n\
          \x20           {pos}\n\
@@ -548,7 +554,7 @@ pub fn emit_container_header_on(
          \x20           border-radius: {br};\n\
          \x20           background: {surface_value};\n"
     );
-    if clip {
+    if style.clip {
         s.push_str("            clip: true;\n");
     }
     if !vis {

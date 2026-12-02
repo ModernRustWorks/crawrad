@@ -132,11 +132,13 @@ impl SlintComponentCodegen for ColorBoxCodegen {
             y,
             w,
             h,
-            4.0,
-            false,
-            // the field inside paints itself with this token; the
-            // container must match it or the control reads as two colours
-            "Palette.control-background",
+            util::ContainerSurface {
+                border_radius_fallback: 4.0,
+                clip: false,
+                // the field inside paints itself with this token; the
+                // container must match it or the control reads as two colours
+                fallback_token: "Palette.control-background",
+            },
         )?;
         out.push_str("            HorizontalLayout {\n");
         out.push_str("                padding-left: 4px;\n");
