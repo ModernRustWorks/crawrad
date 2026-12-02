@@ -61,7 +61,9 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20               self.{name}.shown = t;\n\
          \x20           }}\n\
          \x20           let res = ui.add_enabled_ui(is_enabled, |ui| {{\n\
-         \x20               ui.put(r, egui::TextEdit::singleline(&mut self.{name}.shown))\n\
+         \x20           let mut __ro_copy = self.{name}.shown.clone();\n\
+         \x20           let __ro_target = if self.{name}.readonly {{ &mut __ro_copy }} else {{ &mut self.{name}.shown }};\n\
+         \x20               ui.put(r, egui::TextEdit::singleline(__ro_target))\n\
          \x20           }}).inner;\n\
          \x20           if res.has_focus() {{\n\
          \x20               let (up, down) = ui.input(|i| {{\n\

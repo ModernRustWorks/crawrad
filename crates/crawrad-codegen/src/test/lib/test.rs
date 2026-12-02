@@ -297,7 +297,7 @@ fn o_edit_vira_campo_com_o_texto_do_documento() {
         ui.contains("text: \"Fulano\".to_string()"),
         "designer text is initial value:\n{ui}"
     );
-    assert!(ui.contains("egui::TextEdit::singleline(&mut self.edt_nome.text)"));
+    assert!(ui.contains("egui::TextEdit::singleline(__ro_target)"));
 }
 
 #[test]
@@ -1860,7 +1860,7 @@ fn o_memo_e_multilinha_e_a_lista_tem_a_colecao() {
     let arqs = gerar(&com_todos());
     let ui = conteudo(&arqs, "src/form_main.designer.rs");
     assert!(
-        ui.contains("egui::TextEdit::multiline(&mut self.mmo_obs.text)"),
+        ui.contains("egui::TextEdit::multiline(__ro_target)"),
         "{ui}"
     );
     assert!(ui.contains("const LST_CIDADES_ITEMS: &[&str] = &["), "{ui}");

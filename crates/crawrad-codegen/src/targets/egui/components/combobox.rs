@@ -92,7 +92,9 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20               let caret_w = 22.0f32;\n\
          \x20               let text_rect = egui::Rect::from_min_max(r.min, egui::pos2(r.max.x - caret_w, r.max.y));\n\
          \x20               let caret_rect = egui::Rect::from_min_max(egui::pos2(r.max.x - caret_w, r.min.y), r.max);\n\
-         \x20               let text_res = w.put(text_rect, egui::TextEdit::singleline(&mut self.{nome}.text));\n\
+         \x20           let mut __ro_copy = self.{nome}.text.clone();\n\
+         \x20           let __ro_target = if self.{nome}.readonly {{ &mut __ro_copy }} else {{ &mut self.{nome}.text }};\n\
+         \x20               let text_res = w.put(text_rect, egui::TextEdit::singleline(__ro_target));\n\
          \x20               let caret_res = w.put(caret_rect, egui::Button::new(\"▾\"));\n\
          \x20               let popup_id = ui.make_persistent_id(concat!({id}, \"_popup\"));\n\
          \x20               let mut is_open = ui.data(|d| d.get_temp::<bool>(popup_id).unwrap_or(false));\n\

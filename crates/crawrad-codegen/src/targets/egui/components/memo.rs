@@ -33,7 +33,7 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
     // read at run time, so the form's code can change it (as on Makepad)
     // Tab, Enter and the limit are read at run time too
     let leitura = format!(
-        ".interactive(!self.{nome}.readonly)\n\
+        "\n\
          \x20                                 .lock_focus(self.{nome}.want_tabs)\n\
          \x20                                 .return_key(self.{nome}.want_returns.then_some(egui::KeyboardShortcut::new(egui::Modifiers::NONE, egui::Key::Enter)))\n\
          \x20                                 .char_limit(if self.{nome}.max_length > 0 {{ self.{nome}.max_length as usize }} else {{ usize::MAX }})"
@@ -73,8 +73,10 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                              job.keep_trailing_whitespace = true;\n\
          \x20                              ui.fonts_mut(|f| f.layout_job(job))\n\
          \x20                          }};\n\
+         \x20                          let mut __ro_copy = self.{nome}.text.clone();\n\
+         \x20                          let __ro_target = if self.{nome}.readonly {{ &mut __ro_copy }} else {{ &mut self.{nome}.text }};\n\
          \x20                          if ui.add(\n\
-         \x20                              egui::TextEdit::multiline(&mut self.{nome}.text)\n\
+         \x20                              egui::TextEdit::multiline(__ro_target)\n\
          \x20                                  .id(edit_id)\n\
          \x20                                  .frame(egui::Frame::NONE)\n\
          \x20                                  .desired_width(f32::INFINITY)\n\

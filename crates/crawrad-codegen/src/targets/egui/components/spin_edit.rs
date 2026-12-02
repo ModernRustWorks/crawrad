@@ -76,7 +76,17 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
     } else {
         format!(
             "                if self.{name}.editor_enabled {{\n\
-             \x20                   ui.put(field, egui::DragValue::new(&mut self.{name}.value).speed(0.0).update_while_editing(false));\n\
+         \x20                   if self.{name}.readonly {{\n\
+         \x20                       // `DragValue` keeps the TYPED TEXT in egui memory (`EditState`\n\
+         \x20                       // keyed by widget id), so binding it to a throwaway copy keeps\n\
+         \x20                       // the value safe and still shows the digits. A read-only\n\
+         \x20                       // SpinEdit therefore draws the same TextEdit-on-a-copy that\n\
+         \x20                       // Edit uses: caret and selection work, the text cannot change.\n\
+         \x20                       let mut __ro_text = self.{name}.value.to_string();\n\
+         \x20                       ui.put(field, egui::TextEdit::singleline(&mut __ro_text).horizontal_align(egui::Align::Center));\n\
+         \x20                   }} else {{\n\
+         \x20                       ui.put(field, egui::DragValue::new(&mut self.{name}.value).speed(0.0).update_while_editing(false));\n\
+         \x20                   }}\n\
              \x20               }} else {{\n\
              \x20                   ui.painter().rect_stroke(field, 2.0, ui.visuals().widgets.inactive.bg_stroke, egui::StrokeKind::Inside);\n\
              \x20                   ui.put(field, egui::Label::new(self.{name}.value.to_string()));\n\
