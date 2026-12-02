@@ -996,3 +996,55 @@ pub fn collapsed_paths(items: &[crawrad_ir::Item]) -> Vec<Vec<usize>> {
     }
     out
 }
+
+/// **PARENTING** — the RAD rule that one property decides whether another is
+/// the component's own or the container's.
+///
+/// `ParentColor`, `ParentFont`, `ParentBackground`: the component carries both
+/// the value (`color`, `font`) and the switch (`parent_color`, `parent_font`).
+/// The switch, not the value, says which one wins.
+///
+/// The rule is NOT "copy the parent's value". With `ParentColor` on, a control
+/// **paints nothing**, so whatever is behind it -- the form, or the panel it
+/// sits on -- shows through. That is what makes it work at any nesting depth,
+/// and it is how the classic RAD IDE behaves.
+///
+/// This decision was spelled out 16 times across the two targets that had it
+/// and 0 times in slint. The DECISION belongs here because it is the same
+/// everywhere; the DRAWING stays per target, because each toolkit paints
+/// differently. A component asks `paints_own_background`, then emits its own
+/// toolkit's fill.
+pub mod parenting {
+    use crawrad_ir::{Node, Value};
+
+    /// Does this node paint its own background, or let the parent show through?
+    ///
+    /// Two things make it transparent, and both matter: the switch being on,
+    /// and a colour with no alpha. A fully transparent colour is "no colour
+    /// chosen", so it inherits too -- missing that check paints invisible
+    /// rectangles over whatever is behind.
+    pub fn paints_own_background(node: &Node) -> bool {
+        if parent_flag(node, "parent_color") {
+            return false;
+        }
+        match node.props.get("color") {
+            Some(Value::Color(c)) => c.a > 0,
+            _ => false,
+        }
+    }
+
+    /// Does this node use its own font, or the form's?
+    ///
+    /// Unlike colour, a font has no "transparent" state: the switch alone
+    /// decides.
+    pub fn uses_own_font(node: &Node) -> bool {
+        !parent_flag(node, "parent_font")
+    }
+
+    /// A `Parent*` switch. Absent means ON: a control inherits until the user
+    /// unticks the box, which is the IDE's default and the safer side -- a
+    /// wrong `true` shows the container's look, a wrong `false` paints over it.
+    fn parent_flag(node: &Node, key: &str) -> bool {
+        !matches!(node.props.get(key), Some(Value::Bool(false)))
+    }
+}

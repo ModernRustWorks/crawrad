@@ -3141,3 +3141,112 @@ fn the_slint_generator_never_hardcodes_a_colour() {
         offenders.join("\n")
     );
 }
+
+/// PARENTING: `ParentColor` decides whether a control paints its own colour.
+///
+/// The rule is not "copy the parent's colour" -- with the switch on, the
+/// control paints NOTHING and whatever is behind it shows through, which is
+/// what makes it work at any nesting depth and is how the classic RAD IDE
+/// behaves. The slint target implemented none of it: every container painted
+/// the theme surface no matter what the designer said.
+///
+/// Three cases, because the third is the one that gets forgotten: a colour
+/// with zero alpha is "no colour chosen" and must inherit too, or the control
+/// paints an invisible rectangle over whatever is behind it.
+#[test]
+fn slint_honours_parent_color_on_a_container() {
+    use crawrad_ir::Color;
+
+    let mut doc = Document::new("FormPaint", "Form");
+    if let Some(form) = doc.node_mut("FormPaint") {
+        form.set_rect(Rect::new(0.0, 0.0, 600.0, 400.0));
+        form.set_name("FormPaint");
+    }
+
+    // 1. own colour: ParentColor off, a real colour -> paints it
+    let mut own = Node::new("pnl_own", "Panel");
+    own.set_name("pnl_own");
+    own.set_rect(Rect::new(10.0, 10.0, 200.0, 100.0));
+    own.props
+        .insert("parent_color".to_string(), crawrad_ir::Value::Bool(false));
+    own.props.insert(
+        "color".to_string(),
+        crawrad_ir::Value::Color(Color::rgb(255, 0, 0)),
+    );
+    let _ = doc.add_child("FormPaint", own);
+
+    // 2. inherits: ParentColor on, same colour -> must NOT paint it
+    let mut inherited = Node::new("pnl_inherit", "Panel");
+    inherited.set_name("pnl_inherit");
+    inherited.set_rect(Rect::new(10.0, 120.0, 200.0, 100.0));
+    inherited
+        .props
+        .insert("parent_color".to_string(), crawrad_ir::Value::Bool(true));
+    inherited.props.insert(
+        "color".to_string(),
+        crawrad_ir::Value::Color(Color::rgb(255, 0, 0)),
+    );
+    let _ = doc.add_child("FormPaint", inherited);
+
+    // 3. transparent: ParentColor off, but alpha 0 -> still inherits
+    let mut clear = Node::new("pnl_clear", "Panel");
+    clear.set_name("pnl_clear");
+    clear.set_rect(Rect::new(10.0, 230.0, 200.0, 100.0));
+    clear
+        .props
+        .insert("parent_color".to_string(), crawrad_ir::Value::Bool(false));
+    clear.props.insert(
+        "color".to_string(),
+        crawrad_ir::Value::Color(Color {
+            r: 0,
+            g: 255,
+            b: 0,
+            a: 0,
+        }),
+    );
+    let _ = doc.add_child("FormPaint", clear);
+
+    let generator = GeradorSlint;
+    let files = generator
+        .gerar(&doc, "paint_app", &crawrad_registry::Registry::builtin())
+        .expect("must generate successfully");
+    let sc = &files
+        .iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/FormPaint.designer.rs")
+        .expect("designer file")
+        .conteudo;
+
+    let background_of = |name: &str| -> String {
+        let mut dentro = false;
+        for l in sc.lines() {
+            if l.contains(&format!("{name} := ")) {
+                dentro = true;
+            } else if dentro && l.contains("background:") {
+                return l.trim().to_string();
+            }
+        }
+        format!("no background found for {name}")
+    };
+
+    assert_eq!(
+        background_of("pnl_own"),
+        "background: #FF0000;",
+        "ParentColor off with a real colour must paint that colour"
+    );
+    // The rule is "do not paint your own colour", not "paint this exact
+    // token": which theme surface a control falls back to is its own
+    // business, and pinning it here would make the test about the palette.
+    let inherited = background_of("pnl_inherit");
+    assert!(
+        inherited.starts_with("background: Palette."),
+        "ParentColor on must let what is behind show through, not paint the control own colour -- got {inherited}"
+    );
+    // The rule is "do not paint your own colour", not "paint this exact
+    // token": which theme surface a control falls back to is its own
+    // business, and pinning it here would make the test about the palette.
+    let inherited = background_of("pnl_clear");
+    assert!(
+        inherited.starts_with("background: Palette."),
+        "a colour with zero alpha is no colour chosen and must inherit, or the control paints an invisible rectangle over what is behind it -- got {inherited}"
+    );
+}

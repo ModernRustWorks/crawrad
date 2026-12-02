@@ -233,12 +233,9 @@ pub fn text_top(node: &Node, h: f32) -> f32 {
 
 #[crawrad_note::note("targets-makepad-components-edit-font-points")]
 fn font_points(node: &Node) -> f32 {
-    let parent = !matches!(
-        node.props.get("parent_font"),
-        Some(crawrad_ir::Value::Bool(false))
-    );
+    let own_font = crate::targets::shared::parenting::uses_own_font(node);
     match node.props.get("font") {
-        Some(crawrad_ir::Value::Font(f)) if !parent && f.size > 0.0 => f.size,
+        Some(crawrad_ir::Value::Font(f)) if own_font && f.size > 0.0 => f.size,
         _ => 10.0,
     }
 }
