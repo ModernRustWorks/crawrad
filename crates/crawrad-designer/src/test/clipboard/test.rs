@@ -235,3 +235,85 @@ fn copy_enters_at_end_of_tab_sequence() {
     assert_eq!(tab(&created[1]), Some(Value::Int(3)));
     assert_eq!(tab("btn_ok"), Some(Value::Int(0)), "original does not move");
 }
+
+/// The IDE's own namer: it asks the DOCUMENT, by id and by name, exactly as
+/// `Actions::new_id` does. The double above is always-unique, so it was more
+/// capable than the real thing and hid #36 from both sides.
+fn namer_como_a_ide(d: &Document) -> impl Fn(&str) -> String + '_ {
+    move |class| {
+        let base = class.to_lowercase();
+        (1..)
+            .map(|i| format!("{base}{i}"))
+            .find(|id| d.node(id).is_none() && d.node_by_name(id).is_none())
+            .expect("algum numero esta livre")
+    }
+}
+
+/// A form whose button is NAMED, not merely identified. The `name` prop is the
+/// half the shared `doc()` never exercises, and the half that carried the bug.
+fn form_com_nome() -> Doc {
+    let mut ir = Document::new("form_main", "Form");
+    ir.node_mut("form_main")
+        .unwrap()
+        .set_rect(Rect::new(0.0, 0.0, 400.0, 300.0));
+    let mut b = Node::new("btn_ok", "Button");
+    b.set_rect(Rect::new(24.0, 96.0, 96.0, 32.0));
+    b.set_name("button1");
+    ir.add_child("form_main", b).unwrap();
+    Doc::new(ir)
+}
+
+#[test]
+fn a_pasted_component_never_answers_to_a_name_already_taken() {
+    let mut d = form_com_nome();
+    let mut area = Clipboard::default();
+    assert_eq!(area.copy(d.ir(), &["btn_ok".into()]), 1);
+
+    let (tx, criados) = area.paste(d.ir(), namer_como_a_ide(d.ir())).unwrap();
+    d.apply(tx).unwrap();
+
+    let colado = d.ir().node(&criados[0]).unwrap();
+    assert_ne!(
+        colado.name(),
+        "button1",
+        "a copia respondia pelo nome do original: dois button1 na mesma form"
+    );
+
+    let nomes: Vec<&str> = d.ir().walk().iter().map(|n| n.name()).collect();
+    let mut unicos = nomes.clone();
+    unicos.sort_unstable();
+    unicos.dedup();
+    assert_eq!(nomes.len(), unicos.len(), "nomes repetidos: {nomes:?}");
+}
+
+#[test]
+fn two_of_one_class_pasted_together_get_two_names() {
+    let mut ir = Document::new("form_main", "Form");
+    ir.node_mut("form_main")
+        .unwrap()
+        .set_rect(Rect::new(0.0, 0.0, 400.0, 300.0));
+    for (id, nome) in [("btn_a", "button1"), ("btn_b", "button2")] {
+        let mut b = Node::new(id, "Button");
+        b.set_rect(Rect::new(24.0, 96.0, 96.0, 32.0));
+        b.set_name(nome);
+        ir.add_child("form_main", b).unwrap();
+    }
+    let mut d = Doc::new(ir);
+
+    let mut area = Clipboard::default();
+    assert_eq!(area.copy(d.ir(), &["btn_a".into(), "btn_b".into()]), 2);
+
+    // The real namer asks the document, which does not yet hold either node
+    // this transaction is adding -- so without care both are handed one name.
+    let (tx, criados) = area.paste(d.ir(), namer_como_a_ide(d.ir())).unwrap();
+    assert_ne!(
+        criados[0], criados[1],
+        "as duas copias nasceram com o mesmo id"
+    );
+    d.apply(tx).unwrap();
+    assert_ne!(
+        d.ir().node(&criados[0]).unwrap().name(),
+        d.ir().node(&criados[1]).unwrap().name(),
+        "as duas copias respondem pelo mesmo nome"
+    );
+}

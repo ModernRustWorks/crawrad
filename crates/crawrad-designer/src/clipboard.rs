@@ -78,9 +78,22 @@ impl Clipboard {
         });
         let mut created = Vec::new();
 
+        // Names already spoken for by this very paste. `new_id` asks the
+        // DOCUMENT, which does not yet hold the nodes this transaction is
+        // about to add, so two components of the same class pasted together
+        // would both be handed the same free name.
+        let mut tomados: Vec<String> = Vec::new();
+
         for (index, template) in (first_index..).zip(self.nodes.iter()) {
             let mut n = template.clone();
-            n.id = new_id(&template.class);
+            n.id = livre(doc, &tomados, new_id(&template.class));
+            tomados.push(n.id.clone());
+            // The name is a prop in its own right, and the clone carried the
+            // ORIGINAL's. `Node::name()` prefers that prop and falls back to
+            // the id only when it is absent, so a copy with a fresh id still
+            // answered to the name already taken -- two `button1` on the form,
+            // one field declared twice, and a build broken on the next Run.
+            n.set_name(n.id.clone());
             if let Some(r) = n.rect() {
                 n.set_rect(Rect::new(r.x + OFFSET, r.y + OFFSET, r.w, r.h));
             }
@@ -102,6 +115,31 @@ impl Clipboard {
             });
         }
         Some((tx, created))
+    }
+}
+
+/// The first name from `sugerido` on that nothing answers to -- neither the
+/// document, by id or by name, nor the paste in flight. A name is bumped by
+/// its trailing number, so `button3` tries `button4` next.
+#[note("clipboard-livre")]
+fn livre(doc: &Document, tomados: &[String], sugerido: String) -> String {
+    let ocupado = |id: &str| {
+        doc.node(id).is_some()
+            || doc.node_by_name(id).is_some()
+            || tomados.iter().any(|t| t == id)
+    };
+    if !ocupado(&sugerido) {
+        return sugerido;
+    }
+    let corte = sugerido.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+    let (raiz, cauda) = sugerido.split_at(corte);
+    let mut n: u32 = cauda.parse().unwrap_or(0);
+    loop {
+        n += 1;
+        let tentativa = format!("{raiz}{n}");
+        if !ocupado(&tentativa) {
+            return tentativa;
+        }
     }
 }
 
