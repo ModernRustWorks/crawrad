@@ -2029,9 +2029,16 @@ fn test_slint_slice4_components() {
         sc.contains("clb_pick_swatch := Rectangle"),
         "ColorBox swatch missing"
     );
+    // The form's colour moved from the markup into the root property: the
+    // swatch reads state now, so picking a colour at runtime repaints it.
+    // Baked into the markup it could only ever show the design-time value.
     assert!(
-        sc.contains("background: #FF0000;"),
-        "ColorBox swatch color missing"
+        sc.contains("in-out property <color> clb_pick_color: #FF0000;"),
+        "ColorBox swatch colour must become a root property carrying the design value"
+    );
+    assert!(
+        sc.contains("background: root.clb_pick_color;"),
+        "ColorBox swatch must read the property, not a baked literal"
     );
     assert!(
         sc.contains("border-radius: 2px;"),
@@ -3092,45 +3099,45 @@ fn test_auditor_scenario_real_compilation() {
 /// colour that carries MEANING, since the palette has no token for "danger".
 /// Everything else -- surfaces, borders, plain text -- is a `Palette` token.
 #[test]
-fn o_gerador_slint_nao_fixa_as_proprias_cores() {
+fn the_slint_generator_never_hardcodes_a_colour() {
     use std::path::Path;
 
     // Colours that mean something. A badge's danger red and a breadcrumb's
     // accent are not theme decisions, so they stay literal on purpose.
-    const SEMANTICAS: &[&str] = &["badge.rs", "breadcrumb.rs"];
+    const MEANINGFUL: &[&str] = &["badge.rs", "breadcrumb.rs"];
 
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/targets/slint/components");
-    let mut culpados: Vec<String> = Vec::new();
-    for entrada in std::fs::read_dir(&dir).expect("slint components dir") {
-        let caminho = entrada.expect("dir entry").path();
-        let nome = caminho
+    let components_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/targets/slint/components");
+    let mut offenders: Vec<String> = Vec::new();
+    for entry in std::fs::read_dir(&components_dir).expect("slint components dir") {
+        let entry_path = entry.expect("dir entry").path();
+        let file_name = entry_path
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or_default()
             .to_string();
-        if !nome.ends_with(".rs") || SEMANTICAS.contains(&nome.as_str()) {
+        if !file_name.ends_with(".rs") || MEANINGFUL.contains(&file_name.as_str()) {
             continue;
         }
-        let fonte = std::fs::read_to_string(&caminho).expect("read component");
-        for (n, linha) in fonte.lines().enumerate() {
+        let source = std::fs::read_to_string(&entry_path).expect("read component");
+        for (n, line) in source.lines().enumerate() {
             // A literal the generator writes, not one it copies from the form:
             // `c.to_hex()` is the form's own colour and is fine.
-            if linha.contains("to_hex()") || linha.trim_start().starts_with("//") {
+            if line.contains("to_hex()") || line.trim_start().starts_with("//") {
                 continue;
             }
-            if let Some(i) = linha.find('#') {
-                let resto: String = linha[i + 1..].chars().take(6).collect();
-                if resto.len() == 6 && resto.chars().all(|c| c.is_ascii_hexdigit()) {
-                    culpados.push(format!("{nome}:{}: {}", n + 1, linha.trim()));
+            if let Some(i) = line.find('#') {
+                let rest: String = line[i + 1..].chars().take(6).collect();
+                if rest.len() == 6 && rest.chars().all(|c| c.is_ascii_hexdigit()) {
+                    offenders.push(format!("{file_name}:{}: {}", n + 1, line.trim()));
                 }
             }
         }
     }
     assert!(
-        culpados.is_empty(),
+        offenders.is_empty(),
         "the slint generator hardcoded {} colour(s) instead of using Palette \
          tokens; a hardcoded colour pins one theme and breaks the other:\n{}",
-        culpados.len(),
-        culpados.join("\n")
+        offenders.len(),
+        offenders.join("\n")
     );
 }

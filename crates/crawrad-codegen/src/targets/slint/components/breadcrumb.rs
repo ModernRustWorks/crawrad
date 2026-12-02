@@ -136,7 +136,12 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
             "            for item[index] in [{items_lit}]: HorizontalLayout {{\n"
         ));
         out.push_str("                spacing: 4px;\n");
-        out.push_str("                alignment: center;\n");
+        // A layout aligns along its MAIN axis, so `center` on a
+        // HorizontalLayout centres the row horizontally: the items of a
+        // CheckListBox, a TreeView and a Breadcrumb floated in the middle
+        // `center` on a HorizontalLayout centres along the HORIZONTAL
+        // axis, so the row floated in the middle of the frame (#77).
+        out.push_str("                alignment: start;\n");
         out.push_str("                Text {\n");
         out.push_str("                    text: item;\n");
         out.push_str(&format!(

@@ -147,7 +147,7 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     // frame (#77). The items were already read for the Rust state -- they
     // simply never reached the markup.
     let (_, _, items) = util::extract_items_and_selected(node);
-    let marcado = match node.props.get("item_index") {
+    let is_selected = match node.props.get("item_index") {
         Some(crawrad_ir::Value::Int(i)) if *i >= 0 => Some(*i as usize),
         _ => None,
     };
@@ -188,7 +188,7 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
         out.push_str("                            border-width: 1px;\n");
         out.push_str("                            border-color: Palette.border;\n");
         out.push_str("                            background: transparent;\n");
-        if marcado == Some(i) {
+        if is_selected == Some(i) {
             out.push_str("                            Rectangle {\n");
             out.push_str("                                width: 8px;\n");
             out.push_str("                                height: 8px;\n");

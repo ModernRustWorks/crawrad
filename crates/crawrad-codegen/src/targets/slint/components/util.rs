@@ -357,8 +357,13 @@ pub fn emit_toggle_action(
             calls.push_str(&format!("                    f.form.{h_name}();\n"));
         }
     }
+    // Every callback pushes the state back onto the window, not only the
+    // `clicked` ones. 24 of the 28 callbacks a form registers used to
+    // mutate state and stop there, so picking a colour set `selected`
+    // and the swatch stayed black: the same retained-mode defect as #68,
+    // reached through a different door.
     Ok(format!(
-        "        {{\n            let form = app.clone();\n            window.on_{field}_{cb_name}(move {args} {{\n                if let Ok(mut f) = form.lock() {{\n                    f.form.{field}.{state_field} = {escrito};\n{calls}                }}\n            }});\n        }}\n",
+        "        {{\n            let form = app.clone();\n            let weak = window.as_weak();\n            window.on_{field}_{cb_name}(move {args} {{\n                if let Ok(mut f) = form.lock() {{\n                    f.form.{field}.{state_field} = {escrito};\n{calls}                }}\n                if let Some(window) = weak.upgrade() {{\n                    sync_ui(&window, &form);\n                }}\n            }});\n        }}\n",
         args = if value.is_some() { "||" } else { "|val|" },
         escrito = value.unwrap_or("val")
     ))
@@ -396,10 +401,14 @@ pub fn emit_text_edited_action(node: &Node, field: &str) -> Result<String, crate
     Ok(format!(
         "        {{\n\
          \x20           let form = app.clone();\n\
+         \x20           let weak = window.as_weak();\n\
          \x20           window.on_{field}_edited(move |val| {{\n\
          \x20               if let Ok(mut f) = form.lock() {{\n\
          \x20                   f.form.{field}.text = val.to_string();\n\
          {on_change_call}\
+         \x20               }}\n\
+         \x20               if let Some(window) = weak.upgrade() {{\n\
+         \x20                   sync_ui(&window, &form);\n\
          \x20               }}\n\
          \x20           }});\n\
          \x20       }}\n"
@@ -461,9 +470,13 @@ pub fn emit_return_action(node: &Node, field: &str) -> Result<String, crate::Err
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_accepted(move || {{\n\
              \x20               if let Ok(mut f) = form.lock() {{\n\
              \x20                   f.form.{h_name}();\n\
+             \x20               }}\n\
+             \x20               if let Some(window) = weak.upgrade() {{\n\
+             \x20                   sync_ui(&window, &form);\n\
              \x20               }}\n\
              \x20           }});\n\
              \x20       }}\n"

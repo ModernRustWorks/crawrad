@@ -52,8 +52,19 @@ impl SlintComponentCodegen for ColorBoxCodegen {
         format!("ColorBox {{ {body} }}")
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        // The swatch used to carry the design-time colour baked in at
+        // generation, so picking "Green" changed the state and the square
+        // stayed black. slint is retained: the state has to be pushed.
+        format!(
+            "        {{
+                         if let Ok(app_guard) = app.lock() {{
+                             let c = app_guard.form.{field}.selected;
+                             window.set_{field}_color(slint::Color::from_rgb_u8(c.r, c.g, c.b));
+                         }}
+                     }}
+"
+        )
     }
 
     fn emit_actions(
@@ -69,12 +80,16 @@ impl SlintComponentCodegen for ColorBoxCodegen {
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_changed(move |val| {{\n\
              \x20               if let Ok(mut f) = form.lock() {{\n\
              \x20                   if let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str()) {{\n\
              \x20                       f.form.{field}.selected = *c;\n\
              \x20                   }}\n\
              {on_change_call}\
+             \x20               }}\n\
+             \x20               if let Some(window) = weak.upgrade() {{\n\
+             \x20                   sync_ui(&window, &form);\n\
              \x20               }}\n\
              \x20           }});\n\
              \x20       }}\n"
@@ -99,7 +114,7 @@ impl SlintComponentCodegen for ColorBoxCodegen {
             Some(Value::Color(c)) => *c,
             _ => crawrad_ir::Color::rgb(0, 0, 0),
         };
-        let hex = selected_color.to_hex();
+        let _hex = selected_color.to_hex();
         let selected_name = crawrad_ir::Color::STANDARD
             .iter()
             .find(|(_, c)| *c == selected_color)
@@ -118,13 +133,20 @@ impl SlintComponentCodegen for ColorBoxCodegen {
         out.push_str("                padding-right: 4px;\n");
         out.push_str("                spacing: 6px;\n");
         out.push_str("                alignment: center;\n");
+        // Centred the same way the radio dot is: a fixed-height child of a
+        // HorizontalLayout is not vertically centred on its own.
+        out.push_str("                VerticalLayout {\n");
+        out.push_str("                    alignment: center;\n");
         out.push_str(&format!("                {name}_swatch := Rectangle {{\n"));
         out.push_str("                    width: 16px;\n");
         out.push_str("                    height: 16px;\n");
-        out.push_str(&format!("                    background: {hex};\n"));
+        out.push_str(&format!(
+            "                    background: root.{name}_color;\n"
+        ));
         out.push_str("                    border-width: 1px;\n");
         out.push_str("                    border-color: Palette.foreground.darker(0.4);\n");
         out.push_str("                    border-radius: 2px;\n");
+        out.push_str("                }\n");
         out.push_str("                }\n");
         out.push_str(&format!("                {name}_combo := ComboBox {{\n"));
         out.push_str("                    horizontal-stretch: 1;\n");
@@ -147,6 +169,15 @@ impl SlintComponentCodegen for ColorBoxCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_changed(string);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let hex = match node.props.get("selected") {
+            Some(crawrad_ir::Value::Color(c)) => c.to_hex(),
+            _ => crawrad_ir::Color::rgb(0, 0, 0).to_hex(),
+        };
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        vec![format!("in-out property <color> {name}_color: {hex};")]
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {

@@ -117,7 +117,12 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
             let is_checked = checked_set.contains(item);
             out.push_str("                HorizontalLayout {\n");
             out.push_str("                    spacing: 6px;\n");
-            out.push_str("                    alignment: center;\n");
+            // A layout aligns along its MAIN axis, so `center` on a
+            // HorizontalLayout centres the row horizontally: the items of a
+            // CheckListBox, a TreeView and a Breadcrumb floated in the middle
+            // of their frame instead of starting at the left edge (#77).
+            // axis, so the row floated in the middle of the frame (#77).
+            out.push_str("                    alignment: start;\n");
             out.push_str(&format!(
                 "                    {name}_chk_{i} := CheckBox {{\n"
             ));
