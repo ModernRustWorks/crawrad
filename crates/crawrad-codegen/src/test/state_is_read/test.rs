@@ -96,6 +96,11 @@ fn designer_makepad(doc: &Document) -> String {
     designer_de(crate::GeradorMakepad, doc)
 }
 
+/// The slint target's designer.
+fn designer_slint(doc: &Document) -> String {
+    designer_de(crate::targets::slint::SlintGenerator, doc)
+}
+
 fn designer_de(g: impl Gerador, doc: &Document) -> String {
     g.gerar(doc, "app", &crawrad_registry::Registry::builtin())
         .expect("generating")
@@ -421,6 +426,20 @@ const DIVIDA_MAKEPAD: &[&str] = &[
     "TabSheet.visible",
 ];
 
+/// **The whole designer**, on purpose, unlike the other two.
+///
+/// egui slices from `show()` and Makepad from its two sync snippets, because
+/// in both there IS a place where the drawing reads state and the rest only
+/// writes. In slint there is no such place: the designer defines no sync
+/// function at all. Slicing nothing would be arbitrary, so the whole file
+/// counts as the body -- which is LENIENT: anything that even mentions
+/// `self.form.x.field` passes. A field this gate still reports as ignored is
+/// therefore ignored for certain, and the measured debt is a floor, never an
+/// exaggeration.
+fn leitura_slint(fonte: &str) -> String {
+    fonte.to_string()
+}
+
 const EGUI: Alvo = Alvo {
     nome: "egui",
     designer: designer_egui,
@@ -433,6 +452,14 @@ const MAKEPAD: Alvo = Alvo {
     designer: designer_makepad,
     acesso: "self.form.",
     leitura: leitura_makepad,
+};
+
+const SLINT: Alvo = Alvo {
+    nome: "slint",
+    designer: designer_slint,
+    // The app holds the form, as in Makepad.
+    acesso: "self.form.",
+    leitura: leitura_slint,
 };
 
 /// **Verification of the egui target.** Every field of every component is read.
@@ -493,4 +520,54 @@ fn every_state_field_is_read_by_the_drawing_makepad() {
         "Makepad debt changed size and both checks above \
          passed — this only happens if the sweep stopped measuring"
     );
+}
+
+/// **What slint ignores today: 606 of its fields — every one it has.**
+///
+/// The other two targets record their debt as a list of names. Slint gets a
+/// number, because 606 names would record 606 symptoms of ONE cause: the
+/// generator writes state into the markup as literals
+/// (`visible: true;`, `enabled: true;`) and emits no sync function at all, so
+/// nothing in Rust ever reads a component's state. The click handlers are
+/// there and correct -- `toggle_enabled()` flips the state -- and the screen
+/// never hears about it (#68).
+///
+/// The number is held by **equality**, not by a ceiling, so it keeps both
+/// halves of the list's discipline: a NEW ignored field pushes it above 606
+/// and fails, and a field that gets honoured drops it below 606 and fails
+/// until the number is lowered. It only goes down.
+///
+/// **606 today, zero in the end.** When #68 binds the markup to state, this
+/// collapses in one step rather than 606.
+const DIVIDA_SLINT: usize = 606;
+
+/// **Verification of the slint target** — the gate #69 exists for.
+///
+/// Until this test, `state_is_read` guarded egui and Makepad and left a third
+/// of the product unwatched: a field could be added to the catalogue and never
+/// drawn on slint, and every test stayed green. That is not hypothetical --
+/// it is how all 606 got here.
+#[test]
+fn every_state_field_is_read_by_the_drawing_slint() {
+    let medida = campos_que_o_desenho_ignora(&SLINT).len();
+    assert_eq!(
+        medida, DIVIDA_SLINT,
+        "slint debt moved: measured {medida}, recorded {DIVIDA_SLINT}.
+
+         ABOVE the record means NEW debt -- a field the Object Inspector          offers and the drawing does not read, which ADR 0010 forbids.          Raising `DIVIDA_SLINT` is NOT the fix.
+
+         BELOW it means debt was PAID and the record is stale: lower the          number, and say in the commit which fields were honoured. Run          `cargo test -p crawrad-codegen sonda_divida_slint -- --ignored          --nocapture` to list them."
+    );
+}
+
+/// Lists the fields behind [`DIVIDA_SLINT`]. Ignored by default: it is the
+/// instrument for whoever pays the debt, not a gate.
+#[test]
+#[ignore = "probe: lists the measured slint debt"]
+fn sonda_divida_slint() {
+    let medida = campos_que_o_desenho_ignora(&SLINT);
+    println!("slint ignores {} fields", medida.len());
+    for c in &medida {
+        println!("    {c}");
+    }
 }
