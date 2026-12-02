@@ -4810,8 +4810,14 @@ let clicked = ui
             // gaps appear on the right edge.
             let edit_id = ui.make_persistent_id(("spin_edit1", "spin_edit"));
             let focused = ui.ctx().memory(|m| m.has_focus(edit_id));
-            let c = self.spin_edit1.color;
-            let fill = if !self.spin_edit1.parent_color && c.a > 0 { egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a) } else { ui.visuals().extreme_bg_color };
+            // `SpinEdit` declares font properties and no colour of its own
+                     // (`crawrad-registry/src/components/spin_edit.rs` extends only
+                     // `font_props`), so the single surface is painted from the theme.
+                     // Reading `self.spin_edit1.color` here does NOT compile: the state struct
+                     // is built from the catalogue descriptor, so that field does not
+                     // exist -- the generated app failed with E0609, which no codegen test
+                     // catches because every one of them checks the GENERATOR.
+            let fill = ui.visuals().extreme_bg_color;
             let stroke = if focused { ui.visuals().selection.stroke } else { ui.visuals().widgets.noninteractive.bg_stroke };
             ui.painter().rect(r, ui.visuals().widgets.inactive.corner_radius, fill, stroke, egui::StrokeKind::Inside);
             // Two 16 px buttons side by side (32 px total), flush inside the right edge.
