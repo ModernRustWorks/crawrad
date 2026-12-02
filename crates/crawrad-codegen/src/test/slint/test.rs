@@ -2149,9 +2149,18 @@ fn test_slint_slice4_components() {
         dc.contains("pub struct ColorBox"),
         "ColorBox struct definition missing"
     );
+    // `Color`, not `crawrad_ir::Color`. This assertion used to demand the long
+    // path, which named a crate the generated project does not depend on: the
+    // test held the defect in place as if it were the contract (#75). Every
+    // other component here already used the short name from
+    // `crawrad_runtime::prelude`.
     assert!(
-        dc.contains("pub selected: crawrad_ir::Color,"),
+        dc.contains("pub selected: Color,"),
         "ColorBox selected field missing"
+    );
+    assert!(
+        !dc.contains("crawrad_ir::"),
+        "the generated project must not name `crawrad_ir`: it is not a          dependency of it"
     );
     assert!(
         dc.contains("CRAWRAD_STANDARD_COLORS"),

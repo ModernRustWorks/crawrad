@@ -14,7 +14,11 @@ impl SlintComponentCodegen for ColorBoxCodegen {
     fn struct_definition(&self) -> String {
         let desc = crawrad_registry::components::color_box::color_box();
         let mut fields = util::common_control_fields();
-        fields.push("    pub selected: crawrad_ir::Color,".to_string());
+        // `Color` comes from `crawrad_runtime::prelude::*`, which the file
+        // already imports and every other component here already uses. The
+        // long `crawrad_ir::` path was this one file's alone, and it named a
+        // crate the generated project does not depend on (#75).
+        fields.push("    pub selected: Color,".to_string());
         fields.extend(util::catalogue_fields(
             &desc,
             &["visible", "enabled", "selected"],
@@ -30,8 +34,8 @@ impl SlintComponentCodegen for ColorBoxCodegen {
         let vis = layout::is_visible(node);
         let en = layout::is_enabled(node);
         let selected = match node.props.get("selected") {
-            Some(Value::Color(c)) => format!("crawrad_ir::Color::rgb({}, {}, {})", c.r, c.g, c.b),
-            _ => "crawrad_ir::Color::rgb(0, 0, 0)".to_string(),
+            Some(Value::Color(c)) => format!("Color::rgb({}, {}, {})", c.r, c.g, c.b),
+            _ => "Color::rgb(0, 0, 0)".to_string(),
         };
         let mut inits = vec![
             format!("visible: {vis}"),
@@ -67,7 +71,7 @@ impl SlintComponentCodegen for ColorBoxCodegen {
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_changed(move |val| {{\n\
              \x20               if let Ok(mut f) = form.lock() {{\n\
-             \x20                   if let Some((_, c)) = crawrad_ir::Color::STANDARD.iter().find(|(n, _)| *n == val.as_str()) {{\n\
+             \x20                   if let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str()) {{\n\
              \x20                       f.form.{field}.selected = *c;\n\
              \x20                   }}\n\
              {on_change_call}\

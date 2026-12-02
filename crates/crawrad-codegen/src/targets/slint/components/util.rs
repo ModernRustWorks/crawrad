@@ -325,11 +325,21 @@ pub fn emit_simple_rectangle(
 }
 
 /// Helper for toggled/change event action emission.
+/// `value` is what the handler writes into the state field.
+///
+/// `None` means the callback carries one, as CheckBox and Toggle declare with
+/// `callback x_toggled(bool)`, and the closure takes it as `val`. `Some(expr)`
+/// means the callback declares no parameter, so the closure takes none either
+/// and writes `expr`. RadioButton is the second kind: `callback x_clicked()`
+/// carries nothing because a radio button cannot untick itself -- a click
+/// always means `true`. Emitting `move |val|` against a parameterless callback
+/// is what kept the slint target from compiling at all (#75).
 pub fn emit_toggle_action(
     node: &Node,
     field: &str,
     cb_name: &str,
     state_field: &str,
+    value: Option<&str>,
 ) -> Result<String, crate::Erro> {
     let mut calls = String::new();
     for ev in ["on_click", "on_change"] {
@@ -339,7 +349,9 @@ pub fn emit_toggle_action(
         }
     }
     Ok(format!(
-        "        {{\n            let form = app.clone();\n            window.on_{field}_{cb_name}(move |val| {{\n                if let Ok(mut f) = form.lock() {{\n                    f.form.{field}.{state_field} = val;\n{calls}                }}\n            }});\n        }}\n"
+        "        {{\n            let form = app.clone();\n            window.on_{field}_{cb_name}(move {args} {{\n                if let Ok(mut f) = form.lock() {{\n                    f.form.{field}.{state_field} = {escrito};\n{calls}                }}\n            }});\n        }}\n",
+        args = if value.is_some() { "||" } else { "|val|" },
+        escrito = value.unwrap_or("val")
     ))
 }
 

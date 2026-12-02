@@ -108,11 +108,16 @@ pub(crate) fn stubs_with_base(
         }
     }
 
+    // The designer's `FormMain` -- the one that HOLDS the components, and the
+    // one the generated `window.on_*` closures call into. slint used to
+    // declare a SECOND, unit struct of the same name right here and implement
+    // the handlers on that, so the methods existed on a type with no
+    // components and the project did not compile at all (#75). egui and
+    // Makepad both import the designer's type; this is the line they use.
     let default_body = format!(
         "// User event handler implementations for Slint form {type_name}.\n\
          \n\
-         #[derive(Default)]\n\
-         pub struct {type_name};\n\
+         use crate::{form}_designer::*;\n\
          \n\
          impl {type_name} {{\n\
          {ANCHOR_MARK}{body}}}\n"
