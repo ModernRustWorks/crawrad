@@ -54,3 +54,33 @@ fn a_double_click_is_found_behind_the_click_of_the_same_batch() {
     assert_eq!(first_of(batch(), column), Some(1));
     assert_eq!(first_of(batch().take(1), double), None);
 }
+
+/// A ListView with no columns still draws its items.
+///
+/// Every cell of the row template starts `visible: false`, waiting for a
+/// column to turn it on, and the loops that fill and style those cells ran
+/// `0..columns.len()`. With no columns that body never executed, so a
+/// ListView handed two items drew a box with a working scrollbar and nothing
+/// in it -- measured in `examples/makepad/state_properties`, where
+/// `list_view1` has items and declares no columns at all.
+///
+/// `drawn_columns` is the fix and the contract: never fewer than one cell, so
+/// the item's own caption always has somewhere to land, and never more than
+/// the eight the template provides.
+#[test]
+fn a_list_view_without_columns_still_draws_one_cell() {
+    let drawn = crate::list_view::drawn_columns;
+
+    assert_eq!(
+        drawn(0),
+        1,
+        "no columns must still draw one cell, or the items are invisible"
+    );
+    assert_eq!(drawn(1), 1);
+    assert_eq!(drawn(3), 3, "a configured count is used as it stands");
+    assert_eq!(
+        drawn(12),
+        8,
+        "the row template provides eight cells and no more"
+    );
+}
