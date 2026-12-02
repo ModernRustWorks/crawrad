@@ -211,6 +211,7 @@ pub fn emit_click_action(node: &Node, field: &str) -> Result<String, crate::Erro
     let mut code = String::new();
     if let Some(h) = layout::event_handler(node, "on_click") {
         let h_name = crate::identificador(&h)?;
+        let tail = emit_sync_tail(16);
         code.push_str(&format!(
             // The handler mutates state and then pushes it onto the window.
             // On a retained toolkit the second half is not optional: without
@@ -224,9 +225,7 @@ pub fn emit_click_action(node: &Node, field: &str) -> Result<String, crate::Erro
              \x20               if let Ok(mut f) = form.lock() {{\n\
              \x20                   f.form.{h_name}();\n\
              \x20               }}\n\
-             \x20               if let Some(window) = weak.upgrade() {{\n\
-             \x20                   sync_ui(&window, &form);\n\
-             \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ));
@@ -398,6 +397,7 @@ pub fn format_handler_call(node: &Node, event: &str) -> Result<String, crate::Er
 /// Helper that emits standard text edit event wiring (on_edited and optional on_change).
 pub fn emit_text_edited_action(node: &Node, field: &str) -> Result<String, crate::Erro> {
     let on_change_call = format_handler_call(node, "on_change")?;
+    let tail = emit_sync_tail(16);
     Ok(format!(
         "        {{\n\
          \x20           let form = app.clone();\n\
@@ -407,15 +407,69 @@ pub fn emit_text_edited_action(node: &Node, field: &str) -> Result<String, crate
          \x20                   f.form.{field}.text = val.to_string();\n\
          {on_change_call}\
          \x20               }}\n\
-         \x20               if let Some(window) = weak.upgrade() {{\n\
-         \x20                   sync_ui(&window, &form);\n\
-         \x20               }}\n\
+         {tail}\
          \x20           }});\n\
          \x20       }}\n"
     ))
 }
 
 /// Helper that emits the opening Rectangle of a container with standard layout, styling and borders.
+/// The radio dot: a ring, a filled centre when chosen, drawn at `indent`.
+///
+/// slint 1.9 ships no `RadioButton`, so both the standalone component and
+/// the options inside a `RadioGroup` build one out of Rectangles. They were
+/// two copies of the same markup until the duplication gate said so, which
+/// also meant the vertical-centring fix had to be made twice.
+///
+/// The `VerticalLayout` is not decoration: a fixed-height child of a
+/// `HorizontalLayout` is NOT centred vertically, so without it the 16px dot
+/// rides at the top of the row while its label sits in the middle.
+/// The tail every callback needs: push the mutated state back onto the
+/// window.
+///
+/// slint is RETAINED -- the screen keeps what it was last given -- so a
+/// handler that only mutates state leaves the window showing the old value.
+/// A generated form registers 28 callbacks and 4 of them used to re-sync,
+/// which is why picking a colour set `selected` and the swatch stayed black.
+///
+/// `as_weak` is slint's own idiom: the closure outlives this scope and must
+/// not hold the window alive.
+pub fn emit_sync_tail(indent: usize) -> String {
+    let p = " ".repeat(indent);
+    let mut out = String::new();
+    out.push_str(&format!("{p}if let Some(window) = weak.upgrade() {{\n"));
+    out.push_str(&format!("{p}    sync_ui(&window, &form);\n"));
+    out.push_str(&format!("{p}}}\n"));
+    out
+}
+
+pub fn emit_radio_dot(indent: usize, checked: bool) -> String {
+    let p = " ".repeat(indent);
+    let mut out = String::new();
+    out.push_str(&format!("{p}VerticalLayout {{\n"));
+    out.push_str(&format!("{p}    alignment: center;\n"));
+    out.push_str(&format!("{p}    Rectangle {{\n"));
+    out.push_str(&format!("{p}        width: 16px;\n"));
+    out.push_str(&format!("{p}        height: 16px;\n"));
+    out.push_str(&format!("{p}        border-radius: 8px;\n"));
+    out.push_str(&format!("{p}        border-width: 1px;\n"));
+    out.push_str(&format!("{p}        border-color: Palette.border;\n"));
+    out.push_str(&format!("{p}        background: transparent;\n"));
+    if checked {
+        out.push_str(&format!("{p}        Rectangle {{\n"));
+        out.push_str(&format!("{p}            width: 8px;\n"));
+        out.push_str(&format!("{p}            height: 8px;\n"));
+        out.push_str(&format!("{p}            border-radius: 4px;\n"));
+        out.push_str(&format!(
+            "{p}            background: Palette.accent-background;\n"
+        ));
+        out.push_str(&format!("{p}        }}\n"));
+    }
+    out.push_str(&format!("{p}    }}\n"));
+    out.push_str(&format!("{p}}}\n"));
+    out
+}
+
 pub fn emit_container_header(
     node: &Node,
     x: f32,
@@ -467,6 +521,7 @@ pub fn extract_min_max_f32(node: &Node, def_min: f32, def_max: f32) -> (f32, f32
 pub fn emit_return_action(node: &Node, field: &str) -> Result<String, crate::Erro> {
     if let Some(h) = layout::event_handler(node, "on_return") {
         let h_name = crate::identificador(&h)?;
+        let tail = emit_sync_tail(16);
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
@@ -475,9 +530,7 @@ pub fn emit_return_action(node: &Node, field: &str) -> Result<String, crate::Err
              \x20               if let Ok(mut f) = form.lock() {{\n\
              \x20                   f.form.{h_name}();\n\
              \x20               }}\n\
-             \x20               if let Some(window) = weak.upgrade() {{\n\
-             \x20                   sync_ui(&window, &form);\n\
-             \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ))

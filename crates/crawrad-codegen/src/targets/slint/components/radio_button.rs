@@ -91,25 +91,7 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     // The dot. A fixed-height child of a HorizontalLayout is NOT centred
     // vertically, so on its own the 16px circle rode at the top of a 44px
     // row while the label sat in the middle. The VerticalLayout centres it.
-    out.push_str("            VerticalLayout {\n");
-    out.push_str("                alignment: center;\n");
-    out.push_str("                Rectangle {\n");
-    out.push_str("                    width: 16px;\n");
-    out.push_str("                    height: 16px;\n");
-    out.push_str("                    border-radius: 8px;\n");
-    out.push_str("                    border-width: 1px;\n");
-    out.push_str("                    border-color: Palette.border;\n");
-    out.push_str("                    background: transparent;\n");
-    if checked {
-        out.push_str("                    Rectangle {\n");
-        out.push_str("                        width: 8px;\n");
-        out.push_str("                        height: 8px;\n");
-        out.push_str("                        border-radius: 4px;\n");
-        out.push_str("                        background: Palette.accent-background;\n");
-        out.push_str("                    }\n");
-    }
-    out.push_str("                }\n");
-    out.push_str("            }\n");
+    out.push_str(&util::emit_radio_dot(12, checked));
     out.push_str("            Text {\n");
     out.push_str(&format!("                text: \"{caption_esc}\";\n"));
     out.push_str("                vertical-alignment: center;\n");

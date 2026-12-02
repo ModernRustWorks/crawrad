@@ -77,6 +77,7 @@ impl SlintComponentCodegen for ColorBoxCodegen {
     ) -> Result<String, crate::Erro> {
         // color_box on_change handler
         let on_change_call = util::format_handler_call(node, "on_change")?;
+        let tail = util::emit_sync_tail(16);
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
@@ -88,9 +89,7 @@ impl SlintComponentCodegen for ColorBoxCodegen {
              \x20                   }}\n\
              {on_change_call}\
              \x20               }}\n\
-             \x20               if let Some(window) = weak.upgrade() {{\n\
-             \x20                   sync_ui(&window, &form);\n\
-             \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ))
