@@ -11,6 +11,7 @@ pub fn toggle() -> ComponentDesc {
         prefix: "tgl",
         size: (120.0, 24.0),
         props: [
+            Props::readonly(false),
             Props::caption("Toggle"),
             Props::checked(false),
         ],

@@ -12,6 +12,7 @@ pub fn date_time_picker() -> ComponentDesc {
         size: (140.0, 24.0),
         text: TextLine::Centered,
         props: [
+            Props::readonly(false),
             Props::date_time_picker_kind("dtkDate"),
             Props::date_time_value("2000-01-01"),
             Props::min_date(""),

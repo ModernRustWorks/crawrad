@@ -22,7 +22,7 @@ watch all 44 at once.
 |---|---|---|
 | Toggle enabled | `enabled` | 44 components |
 | Toggle visible | `visible` | 43 components — every one but the Timer |
-| Toggle readonly | `readonly` | 3 components |
+| Toggle readonly | `readonly` | 16 components |
 
 The three command buttons are deliberately left out of every toggle: disabling
 or hiding them would leave no way back.
@@ -55,15 +55,15 @@ and a navigation control hold no value, so `readonly` means nothing on them.
 | `button4` | Button | **must** | **must** | — |
 | `card1` | Card | **must** | **must** | — |
 | `category_panel1` | CategoryPanel | **must** | **must** | — |
-| `check_box1` | CheckBox | **must** | **must** | `GAP` |
-| `check_list_box1` | CheckListBox | **must** | **must** | `GAP` |
-| `chips1` | Chips | **must** | **must** | `GAP` |
-| `color_box1` | ColorBox | **must** | **must** | `GAP` |
-| `combo_box1` | ComboBox | **must** | **must** | `GAP` |
-| `date_time_picker1` | DateTimePicker | **must** | **must** | `GAP` |
+| `check_box1` | CheckBox | **must** | **must** | **must** |
+| `check_list_box1` | CheckListBox | **must** | **must** | **must** |
+| `chips1` | Chips | **must** | **must** | **must** |
+| `color_box1` | ColorBox | **must** | **must** | **must** |
+| `combo_box1` | ComboBox | **must** | **must** | **must** |
+| `date_time_picker1` | DateTimePicker | **must** | **must** | **must** |
 | `drawer1` | Drawer | **must** | **must** | — |
 | `edit1` | Edit | **must** | **must** | **must** |
-| `grid1` | Grid | **must** | **must** | `GAP` |
+| `grid1` | Grid | **must** | **must** | **must** |
 | `group_box1` | GroupBox | **must** | **must** | — |
 | `image1` | Image | inert | **must** | — |
 | `label1` | Label | **must** | **must** | — |
@@ -72,25 +72,25 @@ and a navigation control hold no value, so `readonly` means nothing on them.
 | `list_view1` | ListView | **must** | **must** | — |
 | `mask_edit1` | MaskEdit | **must** | **must** | **must** |
 | `memo1` | Memo | **must** | **must** | **must** |
-| `multi_select1` | MultiSelect | **must** | **must** | `GAP` |
+| `multi_select1` | MultiSelect | **must** | **must** | **must** |
 | `page_control1` | PageControl | **must** | **must** | — |
 | `pagination1` | Pagination | **must** | **must** | — |
 | `paint_box1` | PaintBox | inert | **must** | — |
 | `panel1` | Panel | **must** | **must** | — |
 | `progress_bar1` | ProgressBar | **must** | **must** | — |
-| `radio_button1` | RadioButton | **must** | **must** | `GAP` |
-| `radio_group1` | RadioGroup | **must** | **must** | `GAP` |
+| `radio_button1` | RadioButton | **must** | **must** | **must** |
+| `radio_group1` | RadioGroup | **must** | **must** | **must** |
 | `scroll_bar1` | ScrollBar | **must** | **must** | — |
 | `scroll_box1` | ScrollBox | **must** | **must** | — |
 | `shape1` | Shape | inert | **must** | — |
 | `speed_button1` | SpeedButton | **must** | **must** | — |
-| `spin_edit1` | SpinEdit | **must** | **must** | `GAP` |
+| `spin_edit1` | SpinEdit | **must** | **must** | **must** |
 | `splitter1` | Splitter | inert | **must** | — |
 | `status_bar1` | StatusBar | **must** | **must** | — |
 | `timer1` | Timer | **must** | — | — |
-| `toggle1` | Toggle | **must** | **must** | `GAP` |
+| `toggle1` | Toggle | **must** | **must** | **must** |
 | `tool_bar1` | ToolBar | **must** | **must** | — |
-| `track_bar1` | TrackBar | **must** | **must** | `GAP` |
+| `track_bar1` | TrackBar | **must** | **must** | **must** |
 | `tree_view1` | TreeView | **must** | **must** | — |
 
 ### What the table already says, before any click
@@ -98,8 +98,11 @@ and a navigation control hold no value, so `readonly` means nothing on them.
 `noise` appears **zero** times. The catalogue never offers `readonly` on a
 button, never offers `visible` on a Timer. That side is right.
 
-`GAP` appears **13** times, every one of them under `readonly`:
-`CheckBox`, `CheckListBox`, `Chips`, `ColorBox`, `ComboBox`, `DateTimePicker`, `Grid`, `MultiSelect`, `RadioButton`, `RadioGroup`, `SpinEdit`, `Toggle`, `TrackBar`.
+`GAP` appears **zero** times — it appeared **13** times when this example was
+written, every one of them under `readonly`: `CheckBox`, `CheckListBox`,
+`Chips`, `ColorBox`, `ComboBox`, `DateTimePicker`, `Grid`, `MultiSelect`,
+`RadioButton`, `RadioGroup`, `SpinEdit`, `Toggle`, `TrackBar`. All thirteen
+were closed; the list is kept because the example earned it by measuring it.
 
 Each of those is a control a dataset would bind to a field, and each is
 therefore a control that browse mode needs to lock without greying out. That
@@ -107,7 +110,10 @@ is the difference that makes `readonly` worth having at all: a disabled field
 cannot be focused, read with the keyboard, or copied from; a read-only field
 can do all three and only refuses the edit.
 
-So `readonly` applies to 16 components here and the catalogue offers it on 3.
+So `readonly` applies to 16 components here and the catalogue now offers it
+on all 16. The checklist is the record of how that was found: it is measured
+from the catalogue, not asserted, so it goes back to showing a gap the moment
+a class gains a value the user can change and no way to refuse it.
 
 ## Why `enabled` and `readonly` are not the same lever
 

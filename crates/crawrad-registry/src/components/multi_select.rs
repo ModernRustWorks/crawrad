@@ -11,6 +11,7 @@ pub fn multi_select() -> ComponentDesc {
         prefix: "mse",
         size: (180.0, 24.0),
         props: [
+            Props::readonly(false),
             Props::flat_items_sample(&["Rust", "egui", "Makepad", "Slint", "Iced"]),
             Props::selected_items(),
             Props::text_hint("Select…"),

@@ -3377,6 +3377,22 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
         ("ProgressBar", "progress_bar1"),
         ("LinkLabel", "link_label1"),
         ("Badge", "badge1"),
+        // These DO refuse input on their own — their widget carries
+        // `crawrad_disabled!` and drops the event — but they draw exactly
+        // the same while disabled. Measured: of our 26 widgets that declare
+        // the macro, only 4 (`breadcrumb`, `chips`, `combo_box`,
+        // `pagination`) fade. The other 22 take the state and change
+        // nothing on screen, which the owner saw at once: "these you cannot
+        // click, but they did not darken".
+        ("Card", "card1"),
+        ("CheckListBox", "check_list_box1"),
+        ("ListBox", "list_box1"),
+        ("ListView", "list_view1"),
+        ("TreeView", "tree_view1"),
+        ("MultiSelect", "multi_select1"),
+        ("PaintBox", "paint_box1"),
+        ("RadioGroup", "radio_group1"),
+        ("Grid", "grid1"),
     ];
     for (class, name) in &cases {
         let mut n = Node::new(*name, *class);
@@ -3413,6 +3429,39 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
         );
         // Switched on `enabled`, AND gated on `visible`: a hidden control
         // must not leave a grey patch floating where it used to be.
+        // **AND IT HAS TO SWALLOW THE CLICK, not merely paint over it.**
+        // A makepad `View` only hit-tests when it is visible AND carries a
+        // cursor (`view.rs:701`); without one the pointer goes straight
+        // through to the live control underneath. The owner found this on a
+        // greyed `ColorBox` that still opened its dropdown: it LOOKED dead
+        // and worked, which is worse than the defect it replaced.
+        // `EventOrder::Up` is the default (`view.rs:95`) and dispatches
+        // children in reverse, so the layer — emitted last — is handled
+        // first, and `t.handled.set(area)` (`finger.rs:941`) stops the
+        // control beneath from seeing the press at all.
+        // The block ends at its MATCHING brace, counted: `margin: {left: ..,
+        // top: ..}` closes a brace of its own well before the block does.
+        let block_start = dsl.find(&layer).expect("the layer, asserted above");
+        let rest = &dsl[block_start..];
+        let mut depth = 0usize;
+        let mut block_end = rest.len();
+        for (i, c) in rest.char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        block_end = i;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        assert!(
+            rest[..block_end].contains("cursor:"),
+            "{class}: its layer needs a cursor or the click passes through it"
+        );
         let line = format!("id!({name}_dim)).set_visible");
         assert!(dsl.contains(&line), "{class} must switch its layer");
         let at_line = dsl.find(&line).expect("the switch, asserted above");
@@ -3450,5 +3499,109 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
     assert!(
         !dsl2.contains("button1_dim"),
         "a Button greys itself: it must not also carry a layer"
+    );
+}
+
+/// **`ReadOnly` refuses the change on BOTH targets that the state gate
+/// covers.** It was first written for makepad alone, and the gate caught it:
+/// a property in the catalogue is a promise in every target's Object
+/// Inspector, and one that only half the targets keep is inspector
+/// decoration (ADR 0010).
+#[test]
+fn readonly_refuses_the_change_on_makepad_and_on_egui() {
+    // Every class that holds a value the user can change. A class that gains
+    // `Props::readonly` without honouring it fails here.
+    let cases = [
+        ("CheckBox", "check_box1"),
+        ("CheckListBox", "check_list_box1"),
+        ("Chips", "chips1"),
+        ("ColorBox", "color_box1"),
+        ("ComboBox", "combo_box1"),
+        ("DateTimePicker", "date_time_picker1"),
+        ("Grid", "grid1"),
+        ("MultiSelect", "multi_select1"),
+        ("RadioButton", "radio_button1"),
+        ("RadioGroup", "radio_group1"),
+        ("SpinEdit", "spin_edit1"),
+        ("Toggle", "toggle1"),
+        ("TrackBar", "track_bar1"),
+    ];
+
+    let reg = crawrad_registry::Registry::builtin();
+    for (class, _) in &cases {
+        let desc = reg
+            .get(class)
+            .unwrap_or_else(|| panic!("{class} in the catalogue"));
+        assert!(
+            desc.props.iter().any(|p| p.key == "readonly"),
+            "{class} holds a value the user can change and must offer ReadOnly"
+        );
+    }
+
+    let mut doc = Document::new("Form1", "Form");
+    {
+        let form = doc.node_mut("Form1").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 800.0, 600.0));
+        form.set_name("Form1");
+    }
+    for (i, (class, name)) in cases.iter().enumerate() {
+        let mut n = Node::new(*name, *class);
+        n.set_name(*name);
+        n.set_rect(Rect::new(20.0, 20.0 + (i as f32) * 40.0, 160.0, 32.0));
+        let _ = doc.add_child("Form1", n);
+    }
+
+    // MAKEPAD: the change is refused up front, at the action seam.
+    let mp = GeradorMakepad
+        .gerar(&doc, "meu_app", &reg)
+        .expect("makepad must generate");
+    let mp_dsl = &mp
+        .iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
+        .expect("the designer file")
+        .conteudo;
+    for (class, name) in &cases {
+        let guard = format!("!self.form.{name}.readonly");
+        assert!(
+            mp_dsl.contains(&guard),
+            "makepad: {class} must refuse its change while read-only"
+        );
+    }
+
+    // EGUI: immediate mode writes straight into the state, so the value is
+    // put BACK after the frame has drawn. The control still looks and feels
+    // normal — that is what separates ReadOnly from Enabled.
+    let eg = crate::GeradorRxp
+        .gerar(&doc, "meu_app", &reg)
+        .expect("egui must generate");
+    let eg_src = &eg
+        .iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
+        .expect("the designer file")
+        .conteudo;
+    for (class, name) in &cases {
+        let snapshot = format!("if self.{name}.readonly {{ Some(self.{name}.clone()) }}");
+        assert!(
+            eg_src.contains(&snapshot),
+            "egui: {class} must take a copy before the frame draws"
+        );
+        let restore = format!("self.{name}.");
+        let at = eg_src.find(&snapshot).expect("the copy, asserted above");
+        assert!(
+            eg_src[at..].contains("if let Some(__ro) = __ro {") && eg_src[at..].contains(&restore),
+            "egui: {class} must put its value back"
+        );
+    }
+
+    // A Button holds no value, so neither target may guard it on `readonly`
+    // and the catalogue must not offer it: a switch that does nothing is the
+    // decoration ADR 0010 forbids.
+    assert!(
+        !reg.get("Button")
+            .unwrap()
+            .props
+            .iter()
+            .any(|p| p.key == "readonly"),
+        "a Button holds no value for ReadOnly to refuse"
     );
 }

@@ -11,6 +11,7 @@ pub fn radio_group() -> ComponentDesc {
         prefix: "rgp",
         size: (185.0, 105.0),
         props: [
+            Props::readonly(false),
             Props::caption("RadioGroup"),
             Props::flat_items_sample(&["Option 1", "Option 2", "Option 3"]),
             Props::item_index(-1),

@@ -11,6 +11,7 @@ pub fn spin_edit() -> ComponentDesc {
         prefix: "spn",
         size: (121.0, 24.0),
         props: [
+            Props::readonly(false),
             Props::spin_value(0),
             Props::min_value(0),
             Props::max_value(0),

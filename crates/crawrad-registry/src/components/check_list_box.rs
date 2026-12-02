@@ -11,6 +11,7 @@ pub fn check_list_box() -> ComponentDesc {
         prefix: "clb",
         size: (180.0, 120.0),
         props: [
+            Props::readonly(false),
             Props::flat_items_sample(&["Rust", "egui", "Makepad"]),
             Props::checked_items(),
             Props::slint_border_radius(4),
