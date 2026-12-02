@@ -114,7 +114,7 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
         };
         let seg_color = match node.props.get("segment_color") {
             Some(Value::Color(c)) => c.to_hex(),
-            _ => "#45464B".to_string(),
+            _ => "Palette.foreground".to_string(),
         };
         let cur_color = match node.props.get("current_color") {
             Some(Value::Color(c)) => c.to_hex(),

@@ -193,7 +193,7 @@ impl SlintComponentCodegen for GridCodegen {
         out.push_str(&format!(
             "                for row[r] in root.{name}_cells: Rectangle {{\n\
              \x20                   height: {default_row_h}px;\n\
-             \x20                   background: r < {fixed_rows} ? #f0f0f0 : #ffffff;\n\
+             \x20                   background: r < {fixed_rows} ? Palette.control-background : Palette.alternate-background;\n\
              \x20                   HorizontalLayout {{\n\
              \x20                       alignment: start;\n\
              \x20                       spacing: 0px;\n\
@@ -201,10 +201,10 @@ impl SlintComponentCodegen for GridCodegen {
              \x20                       for cell[c] in row: Rectangle {{\n\
              \x20                           width: {default_col_w}px;\n\
              \x20                           border-width: 1px;\n\
-             \x20                           border-color: #e0e0e0;\n\
+             \x20                           border-color: Palette.border;\n\
              \x20                           Text {{\n\
              \x20                               text: cell;\n\
-             \x20                               color: #000000;\n\
+             \x20                               color: Palette.foreground;\n\
              \x20                               font-weight: r < {fixed_rows} ? 700 : 400;\n\
              \x20                               vertical-alignment: center;\n\
              \x20                               horizontal-alignment: center;\n\

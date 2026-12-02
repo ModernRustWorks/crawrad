@@ -37,7 +37,7 @@ impl SlintComponentCodegen for ShapeCodegen {
             y,
             w,
             h,
-            "            background: #ffffff;\n            border-width: 1px;\n            border-color: #000000;\n",
+            "            background: Palette.alternate-background;\n            border-width: 1px;\n            border-color: Palette.foreground;\n",
         )
     }
 }

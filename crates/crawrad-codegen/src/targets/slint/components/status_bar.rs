@@ -82,12 +82,12 @@ impl SlintComponentCodegen for StatusBarCodegen {
         let txt_esc = util::escape_slint_string(txt);
 
         let mut out = util::emit_rectangle_header(node, x, y, w, h)?;
-        out.push_str("            background: #252526;\n");
+        out.push_str("            background: Palette.alternate-background;\n");
         out.push_str(&format!("            visible: {vis};\n"));
         out.push_str("            Text {\n");
         out.push_str("                x: 4px;\n");
         out.push_str(&format!("                text: \"{txt_esc}\";\n"));
-        out.push_str("                color: #cccccc;\n");
+        out.push_str("                color: Palette.border;\n");
         out.push_str("                font-size: 9px;\n");
         out.push_str("                vertical-alignment: center;\n");
         out.push_str("            }\n");

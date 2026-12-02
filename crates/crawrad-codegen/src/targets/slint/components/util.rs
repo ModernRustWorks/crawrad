@@ -426,9 +426,9 @@ pub fn emit_container_header(
          \x20           width: {w:.1}px;\n\
          \x20           height: {h:.1}px;\n\
          \x20           border-width: 1px;\n\
-         \x20           border-color: #cccccc;\n\
+         \x20           border-color: Palette.border;\n\
          \x20           border-radius: {br};\n\
-         \x20           background: #ffffff;\n"
+         \x20           background: Palette.alternate-background;\n"
     );
     if clip {
         s.push_str("            clip: true;\n");

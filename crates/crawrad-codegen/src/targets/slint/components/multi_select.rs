@@ -134,9 +134,9 @@ impl SlintComponentCodegen for MultiSelectCodegen {
             _ => "Select…",
         };
         let (display_text, text_color) = if selected_items.is_empty() {
-            (hint.to_string(), "#888888")
+            (hint.to_string(), "Palette.foreground.darker(0.4)")
         } else {
-            (selected_items.join(", "), "#1c1b1f")
+            (selected_items.join(", "), "Palette.foreground")
         };
         let display_esc = util::escape_slint_string(&display_text);
         let en = layout::is_enabled(node);
@@ -158,7 +158,7 @@ impl SlintComponentCodegen for MultiSelectCodegen {
         out.push_str("                Text {\n");
         out.push_str("                    text: \"▼\";\n");
         out.push_str("                    font-size: 10px;\n");
-        out.push_str("                    color: #666666;\n");
+        out.push_str("                    color: Palette.foreground.transparentize(0.4);\n");
         out.push_str("                    vertical-alignment: center;\n");
         out.push_str("                }\n");
         out.push_str("            }\n");

@@ -201,9 +201,9 @@ pub fn emit_slint(
     out.push_str(&format!("            {pos}\n"));
     out.push_str(&format!("            width: {w:.1}px;\n"));
     out.push_str(&format!("            height: {h:.1}px;\n"));
-    out.push_str("            background: #f8f8f8;\n");
+    out.push_str("            background: Palette.alternate-background;\n");
     out.push_str("            border-width: 1px;\n");
-    out.push_str("            border-color: #d0d0d0;\n");
+    out.push_str("            border-color: Palette.border;\n");
     out.push_str("            clip: true;\n");
     if !children.is_empty() {
         out.push_str(&children);

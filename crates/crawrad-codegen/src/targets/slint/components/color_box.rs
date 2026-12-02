@@ -123,7 +123,7 @@ impl SlintComponentCodegen for ColorBoxCodegen {
         out.push_str("                    height: 16px;\n");
         out.push_str(&format!("                    background: {hex};\n"));
         out.push_str("                    border-width: 1px;\n");
-        out.push_str("                    border-color: #888888;\n");
+        out.push_str("                    border-color: Palette.foreground.darker(0.4);\n");
         out.push_str("                    border-radius: 2px;\n");
         out.push_str("                }\n");
         out.push_str(&format!("                {name}_combo := ComboBox {{\n"));

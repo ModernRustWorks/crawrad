@@ -110,7 +110,7 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     out.push_str(&format!("            {pos}\n"));
     out.push_str(&format!("            width: {w:.1}px;\n"));
     out.push_str(&format!("            height: {h:.1}px;\n"));
-    out.push_str("            background: #e0e0e0;\n");
+    out.push_str("            background: Palette.border;\n");
     out.push_str("            border-radius: 3px;\n");
     out.push_str("            clip: true;\n");
     out.push_str("            Rectangle {\n");
@@ -120,7 +120,7 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
         "                width: parent.width * {fraction:.2};\n"
     ));
     out.push_str("                height: parent.height;\n");
-    out.push_str("                background: #2a82da;\n");
+    out.push_str("                background: Palette.accent-background;\n");
     out.push_str("            }\n");
     out.push_str("        }\n");
     Ok(out)

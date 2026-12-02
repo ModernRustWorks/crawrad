@@ -142,9 +142,9 @@ impl SlintComponentCodegen for PaginationCodegen {
             out.push_str("                width: 24px;\n");
             out.push_str(&format!("                height: {h:.1}px;\n"));
             out.push_str(&format!("                border-radius: {br_btn};\n"));
-            out.push_str("                background: #f0f0f0;\n");
+            out.push_str("                background: Palette.control-background;\n");
             out.push_str("                border-width: 1px;\n");
-            out.push_str("                border-color: #d0d0d0;\n");
+            out.push_str("                border-color: Palette.border;\n");
             out.push_str("                Text { text: \"‹\"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }\n");
             out.push_str("                TouchArea {\n");
             if !en {
@@ -160,8 +160,16 @@ impl SlintComponentCodegen for PaginationCodegen {
         let buttons_to_show = page_count.min(max_buttons);
         for p in 0..buttons_to_show {
             let active = p == page_index;
-            let bg = if active { "#3a598c" } else { "#f0f0f0" };
-            let fg = if active { "#ffffff" } else { "#333333" };
+            let bg = if active {
+                "Palette.accent-background"
+            } else {
+                "Palette.control-background"
+            };
+            let fg = if active {
+                "Palette.alternate-background"
+            } else {
+                "Palette.foreground"
+            };
             let label = p + 1;
             out.push_str("            Rectangle {\n");
             out.push_str("                width: 24px;\n");
@@ -169,7 +177,7 @@ impl SlintComponentCodegen for PaginationCodegen {
             out.push_str(&format!("                border-radius: {br_btn};\n"));
             out.push_str(&format!("                background: {bg};\n"));
             out.push_str("                border-width: 1px;\n");
-            out.push_str("                border-color: #d0d0d0;\n");
+            out.push_str("                border-color: Palette.border;\n");
             out.push_str(&format!(
                 "                Text {{ text: \"{label}\"; color: {fg}; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }}\n"
             ));
@@ -189,9 +197,9 @@ impl SlintComponentCodegen for PaginationCodegen {
             out.push_str("                width: 24px;\n");
             out.push_str(&format!("                height: {h:.1}px;\n"));
             out.push_str(&format!("                border-radius: {br_btn};\n"));
-            out.push_str("                background: #f0f0f0;\n");
+            out.push_str("                background: Palette.control-background;\n");
             out.push_str("                border-width: 1px;\n");
-            out.push_str("                border-color: #d0d0d0;\n");
+            out.push_str("                border-color: Palette.border;\n");
             out.push_str("                Text { text: \"›\"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }\n");
             out.push_str("                TouchArea {\n");
             if !en {

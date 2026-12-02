@@ -138,6 +138,25 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     out.push_str(&format!("            {pos}\n"));
     out.push_str(&format!("            width: {w:.1}px;\n"));
     out.push_str(&format!("            height: {h:.1}px;\n"));
+    // The model. The widget was right and empty: a StandardListView with no
+    // `model` draws its frame and nothing else (#77). The items were already
+    // read for the Rust state and never reached the markup.
+    let (_, _, items) = util::extract_items_and_selected(node);
+    out.push_str(
+        "            model: [
+",
+    );
+    for item in &items {
+        let item_esc = util::escape_slint_string(item);
+        out.push_str(&format!(
+            "                {{ text: \"{item_esc}\" }},
+"
+        ));
+    }
+    out.push_str(
+        "            ];
+",
+    );
     if selected_idx >= 0 {
         out.push_str(&format!("            current-item: {selected_idx};\n"));
     }

@@ -37,7 +37,7 @@ impl SlintComponentCodegen for BevelCodegen {
             y,
             w,
             h,
-            "            border-width: 1px;\n            border-color: #a0a0a0;\n            background: transparent;\n",
+            "            border-width: 1px;\n            border-color: Palette.border;\n            background: transparent;\n",
         )
     }
 }

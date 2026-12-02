@@ -123,9 +123,9 @@ impl SlintComponentCodegen for DrawerCodegen {
         let children = super::emit_children(doc, reg, node, "    ")?;
 
         let mut out = util::emit_rectangle_header(node, x, y, w, h)?;
-        out.push_str("            background: #2f2f45;\n");
+        out.push_str("            background: Palette.alternate-background;\n");
         out.push_str("            border-width: 1px;\n");
-        out.push_str("            border-color: #6e7290;\n");
+        out.push_str("            border-color: Palette.border;\n");
         out.push_str("            clip: true;\n");
         out.push_str(&format!("            visible: {vis} && {opened};\n"));
         if show_header {
@@ -134,21 +134,21 @@ impl SlintComponentCodegen for DrawerCodegen {
             out.push_str("                y: 0px;\n");
             out.push_str("                width: parent.width;\n");
             out.push_str("                height: 32px;\n");
-            out.push_str("                background: #252538;\n");
+            out.push_str("                background: Palette.alternate-background;\n");
             out.push_str("                border-width: 1px;\n");
-            out.push_str("                border-color: #6e7290;\n");
+            out.push_str("                border-color: Palette.border;\n");
             out.push_str("                Text {\n");
             out.push_str("                    x: 10px;\n");
             out.push_str("                    y: 8px;\n");
             out.push_str(&format!("                    text: \"{caption_esc}\";\n"));
-            out.push_str("                    color: #f2f2fa;\n");
+            out.push_str("                    color: Palette.foreground;\n");
             out.push_str("                    font-size: 11px;\n");
             out.push_str("                }\n");
             out.push_str("                Text {\n");
             out.push_str("                    x: parent.width - 24px;\n");
             out.push_str("                    y: 6px;\n");
             out.push_str("                    text: \"×\";\n");
-            out.push_str("                    color: #a6adc7;\n");
+            out.push_str("                    color: Palette.foreground.transparentize(0.4);\n");
             out.push_str("                    font-size: 14px;\n");
             out.push_str("                    TouchArea {\n");
             out.push_str(&format!(

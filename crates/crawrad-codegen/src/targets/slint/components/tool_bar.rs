@@ -99,9 +99,9 @@ impl SlintComponentCodegen for ToolBarCodegen {
         let children = super::emit_children(doc, reg, node, "    ")?;
 
         let mut out = util::emit_rectangle_header(node, x, y, w, h)?;
-        out.push_str("            background: #2d3139;\n");
+        out.push_str("            background: Palette.alternate-background;\n");
         out.push_str("            border-width: 1px;\n");
-        out.push_str("            border-color: #1e1e24;\n");
+        out.push_str("            border-color: Palette.border;\n");
         out.push_str(&format!("            visible: {vis};\n"));
         if layout::event_handler(node, "on_click").is_some() {
             out.push_str(&util::emit_touch_area_click(&name));

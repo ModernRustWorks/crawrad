@@ -139,9 +139,9 @@ impl SlintComponentCodegen for ListViewCodegen {
         if show_headers && !columns.is_empty() {
             out.push_str(&format!("                {name}_header := Rectangle {{\n"));
             out.push_str("                    height: 24px;\n");
-            out.push_str("                    background: #f0f0f0;\n");
+            out.push_str("                    background: Palette.control-background;\n");
             out.push_str("                    border-width: 1px;\n");
-            out.push_str("                    border-color: #dddddd;\n");
+            out.push_str("                    border-color: Palette.border;\n");
             out.push_str("                    HorizontalLayout {\n");
             out.push_str("                        padding-left: 6px;\n");
             out.push_str("                        padding-right: 6px;\n");
