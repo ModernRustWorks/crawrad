@@ -485,10 +485,10 @@ pub fn emit_radio_dot(indent: usize, checked: bool) -> String {
 /// alternating row are decoration, not the control's background, and they
 /// keep their own tokens.
 pub fn surface(node: &Node, fallback: &str) -> String {
-    if crate::targets::shared::parenting::paints_own_background(node) {
-        if let Some(crawrad_ir::Value::Color(c)) = node.props.get("color") {
-            return c.to_hex();
-        }
+    if crate::targets::shared::parenting::paints_own_background(node)
+        && let Some(crawrad_ir::Value::Color(c)) = node.props.get("color")
+    {
+        return c.to_hex();
     }
     fallback.to_string()
 }
