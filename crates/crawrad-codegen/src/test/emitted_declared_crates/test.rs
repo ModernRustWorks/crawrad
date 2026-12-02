@@ -105,6 +105,18 @@ fn construir_documento(reg: &Registry, usa_binding: bool, com_terceiro: bool) ->
     }
     doc.add_child("form_main", btn).expect("adds button");
 
+    // A Button alone never reaches `crawrad_runtime::string_grid::Cells` nor
+    // `crawrad_runtime::tree::TreeNode`: the two types #60's error named. A gate
+    // whose form is poorer than a real one passes while the product breaks.
+    for (class, id, r) in [
+        ("Grid", "grid1", Rect::new(10.0, 50.0, 300.0, 200.0)),
+        ("TreeView", "tree1", Rect::new(320.0, 50.0, 200.0, 200.0)),
+    ] {
+        let mut n = reg.instantiate(class, id, r).expect("instantiates");
+        n.set_name(id);
+        doc.add_child("form_main", n).expect("adds");
+    }
+
     if com_terceiro {
         let mut gau = reg
             .instantiate("Gauge", "gau1", Rect::new(100.0, 10.0, 120.0, 120.0))
@@ -147,7 +159,9 @@ fn todo_crate_crawrad_emitido_esta_declarado_na_matriz() {
     let reg_terceiro = catalogo_com_terceiros();
     let reg_builtin = Registry::builtin();
 
-    let alvos = [AlvoGerador::Makepad, AlvoGerador::Egui];
+    // Slint was absent until #60: a target the gate does not visit is a target
+    // whose generator may emit a crate nobody declared, and nothing says so.
+    let alvos = [AlvoGerador::Makepad, AlvoGerador::Egui, AlvoGerador::Slint];
 
     for alvo in alvos {
         let gerador: Box<dyn Gerador> = alvo.create_generator();
