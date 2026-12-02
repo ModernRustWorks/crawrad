@@ -47,22 +47,22 @@ fn a_box_too_short_spills_instead_of_stacking_the_options() {
     // The example used to place this very group in a 44px box: 18px of inner
     // height over three rows left 6px each, and the 12px marks drew on top of
     // one another. Issue #62 was reported as "stacked", and that is why.
-    let apertado = cells(230.0, 44.0, 3, 1);
-    let passo = apertado[1].1 - apertado[0].1;
+    let squeezed = cells(230.0, 44.0, 3, 1);
+    let step = squeezed[1].1 - squeezed[0].1;
     assert!(
-        passo >= 12.0,
-        "uma linha nunca pode ser mais baixa que a marca de 12px que ela desenha: {passo}"
+        step >= 12.0,
+        "a row is never shorter than the 12px mark it draws: {step}"
     );
 
     // Two options can never share a row: that is the defect itself.
-    for par in apertado.windows(2) {
+    for pair in squeezed.windows(2) {
         assert!(
-            par[1].1 > par[0].1,
-            "duas opcoes na mesma altura e justamente a sobreposicao relatada"
+            pair[1].1 > pair[0].1,
+            "two options at one height is the overlap that was reported"
         );
     }
 
     // Given room, nothing changes: the floor only catches the squeeze.
-    let folgado = cells(230.0, 105.0, 3, 1);
-    assert!(folgado[1].1 - folgado[0].1 >= passo);
+    let roomy = cells(230.0, 105.0, 3, 1);
+    assert!(roomy[1].1 - roomy[0].1 >= step);
 }
