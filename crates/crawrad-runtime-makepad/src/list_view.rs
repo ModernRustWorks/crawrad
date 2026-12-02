@@ -308,6 +308,12 @@ impl Widget for CrawradListView {
     }
 }
 
+/// See [`CrawradListView::drawn_columns`]. Free so a test can reach it
+/// without building a live widget.
+pub(crate) fn drawn_columns(configured: usize) -> usize {
+    configured.clamp(1, 8)
+}
+
 impl CrawradListView {
     fn sync_header(&mut self, cx: &mut Cx) {
         let header = self.view.view(id!(header));
@@ -353,16 +359,33 @@ impl CrawradListView {
         }
     }
 
+    /// How many cells a row actually draws.
+    ///
+    /// A ListView dropped on a form and handed items has no columns yet, and
+    /// every cell of the row template starts `visible: false` waiting for a
+    /// column to turn it on. That left a box with a working scrollbar and
+    /// nothing inside it. The classic RAD control shows the item captions in
+    /// that state, so one implicit full-width column stands in until the form
+    /// declares its own. The header stays hidden: an implicit column has no
+    /// caption to put in it.
+    fn drawn_columns(&self) -> usize {
+        drawn_columns(self.columns.len())
+    }
+
     fn style_row(&self, cx: &mut Cx, row: &WidgetRef, is_sel: bool) {
         let cols = row.view(id!(cols));
-        let num_cols = self.columns.len();
+        let num_cols = self.drawn_columns();
         for idx in 0..8 {
             let cell = cols.view(&[cell_id(idx)]);
             if idx < num_cols {
                 cell.set_visible(cx, true);
-                let (_, width, alignment) = &self.columns[idx];
+                let (width, alignment) = match self.columns.get(idx) {
+                    Some((_, w, a)) => (*w, a.as_str()),
+                    // the implicit column: it is the only one, so it Fills
+                    None => (0.0, ""),
+                };
                 let is_last = idx + 1 == num_cols;
-                let align_x = match alignment.as_str() {
+                let align_x = match alignment {
                     "taCenter" => 0.5,
                     "taRightJustify" => 1.0,
                     _ => 0.0,
@@ -370,7 +393,7 @@ impl CrawradListView {
                 if is_last {
                     cell.apply_over(cx, live! { width: Fill, align: { x: (align_x), y: 0.5 } });
                 } else {
-                    let w = (*width).max(0.0) as f64;
+                    let w = width.max(0.0) as f64;
                     cell.apply_over(cx, live! { width: (w), align: { x: (align_x), y: 0.5 } });
                 }
                 if self.grid_lines {
@@ -454,7 +477,7 @@ impl CrawradListView {
 
     fn populate_row_text(&self, cx: &mut Cx, row: &WidgetRef, item: &ListViewItem) {
         let cols = row.view(id!(cols));
-        for idx in 0..self.columns.len().min(8) {
+        for idx in 0..self.drawn_columns() {
             let cell_text = if idx == 0 {
                 item.text.as_str()
             } else if idx - 1 < item.sub_items.len() {
