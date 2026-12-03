@@ -72,6 +72,10 @@ mod unsafe_gate;
 #[cfg(test)]
 mod runtime_license_gate;
 
+// The state-properties checklist README is derived from the catalogue.
+#[cfg(test)]
+mod state_properties_checklist_gate;
+
 #[cfg(test)]
 mod tests;
 

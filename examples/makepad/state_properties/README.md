@@ -51,6 +51,7 @@ to a component that holds a value the user can change** — anything a dataset
 could bind to a field. A command, a static graphic, a container, an indicator
 and a navigation control hold no value, so `readonly` means nothing on them.
 
+<!-- BEGIN GENERATED STATE_PROPERTIES_CHECKLIST — do not edit by hand; bless with CRAWRAD_BLESS_STATE_CHECKLIST=1 cargo test -p crawrad-doc state_properties_checklist -->
 | component | class | enabled | visible | readonly |
 |---|---|---|---|---|
 | `badge1` | Badge | inert | **must** | — |
@@ -97,6 +98,7 @@ and a navigation control hold no value, so `readonly` means nothing on them.
 | `tool_bar1` | ToolBar | **must** | **must** | — |
 | `track_bar1` | TrackBar | **must** | **must** | **must** |
 | `tree_view1` | TreeView | **must** | **must** | — |
+<!-- END GENERATED STATE_PROPERTIES_CHECKLIST -->
 
 ### What the table already says, before any click
 
