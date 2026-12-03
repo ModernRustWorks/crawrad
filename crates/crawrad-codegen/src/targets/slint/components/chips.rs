@@ -46,6 +46,14 @@ impl SlintComponentCodegen for ChipsCodegen {
         format!("Chips {{ {body} }}")
     }
 
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           window.set_{field}_item_index(app_guard.form.{field}.item_index as i32);\n\
+             \x20       }}\n"
+        )
+    }
+
     fn emit_actions(
         &self,
         // chips action doc
@@ -63,14 +71,21 @@ impl SlintComponentCodegen for ChipsCodegen {
                 calls.push_str(&format!("                    f.form.{h_name}();\n"));
             }
         }
+        let tail = util::emit_sync_tail(16);
+        // Slint has no built-in `Chips` widget or `read-only` property; refuse
+        // chip selection and removal in the callbacks while keeping normal look.
         let mut out = format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_selected(move |idx| {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && !f.form.{field}.readonly\n\
+             \x20               {{\n\
              \x20                   f.form.{field}.item_index = idx as i64;\n\
              {calls}\
              \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         );
@@ -84,8 +99,11 @@ impl SlintComponentCodegen for ChipsCodegen {
             out.push_str(&format!(
                 "        {{\n\
                  \x20           let form = app.clone();\n\
+                 \x20           let weak = window.as_weak();\n\
                  \x20           window.on_{field}_removed(move |idx| {{\n\
-                 \x20               if let Ok(mut f) = form.lock() {{\n\
+                 \x20               if let Ok(mut f) = form.lock()\n\
+                 \x20                   && !f.form.{field}.readonly\n\
+                 \x20               {{\n\
                  \x20                   let uidx = idx as usize;\n\
                  \x20                   if uidx < f.form.{field}.items.len() {{\n\
                  \x20                       f.form.{field}.items.remove(uidx);\n\
@@ -97,6 +115,7 @@ impl SlintComponentCodegen for ChipsCodegen {
                  {remove_calls}\
                  \x20                   }}\n\
                  \x20               }}\n\
+                 {tail}\
                  \x20           }});\n\
                  \x20       }}\n"
             ));
@@ -128,7 +147,7 @@ impl SlintComponentCodegen for ChipsCodegen {
         {
             raw_items = util::extract_string_items(&p.default);
         }
-        let item_idx = match node.props.get("item_index") {
+        let _item_idx = match node.props.get("item_index") {
             Some(Value::Int(i)) => *i,
             _ => -1,
         };
@@ -141,6 +160,8 @@ impl SlintComponentCodegen for ChipsCodegen {
         let items_lit = items_escaped.join(", ");
         let br_chip = util::border_radius_px(node, 12.0);
 
+        // Slint has no built-in `Chips` widget or `read-only` property; drive
+        // the highlight from `root.{name}_item_index` and refuse clicks in the callback.
         let mut out = util::emit_horizontal_layout_header(node, x, y, w, h)?;
         out.push_str("            spacing: 6px;\n");
         out.push_str("            alignment: start;\n");
@@ -150,7 +171,7 @@ impl SlintComponentCodegen for ChipsCodegen {
         ));
         out.push_str(&format!("                border-radius: {br_chip};\n"));
         out.push_str(&format!(
-            "                background: index == {item_idx} ? Palette.accent-background : Palette.border;\n"
+            "                background: index == root.{name}_item_index ? Palette.accent-background : Palette.border;\n"
         ));
         out.push_str("                border-width: 1px;\n");
         out.push_str("                border-color: Palette.border;\n");
@@ -163,7 +184,7 @@ impl SlintComponentCodegen for ChipsCodegen {
         out.push_str("                    Text {\n");
         out.push_str("                        text: item;\n");
         out.push_str(&format!(
-            "                        color: index == {item_idx} ? Palette.alternate-background : Palette.foreground;\n"
+            "                        color: index == root.{name}_item_index ? Palette.alternate-background : Palette.foreground;\n"
         ));
         out.push_str("                        font-size: 11px;\n");
         out.push_str("                        vertical-alignment: center;\n");
@@ -196,5 +217,16 @@ impl SlintComponentCodegen for ChipsCodegen {
             cbs.push(format!("callback {name}_removed(int);"));
         }
         cbs
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let item_idx = match node.props.get("item_index") {
+            Some(Value::Int(i)) => *i,
+            _ => -1,
+        };
+        vec![format!(
+            "in-out property <int> {name}_item_index: {item_idx};"
+        )]
     }
 }

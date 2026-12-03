@@ -76,7 +76,7 @@ impl SlintComponentCodegen for MaskEditCodegen {
         let hint_esc = util::escape_slint_string(hint);
         let en = layout::is_enabled(node);
         let vis = layout::is_visible(node);
-        let read_only = matches!(node.props.get("read_only"), Some(Value::Bool(true)));
+        let read_only = layout::is_readonly(node);
         let pos = layout::position(x, y);
 
         let mut out = String::new();

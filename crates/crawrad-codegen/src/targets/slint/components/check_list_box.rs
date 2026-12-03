@@ -71,13 +71,31 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
     ) -> Result<String, crate::Erro> {
         // check_list_box on_change handler
         let on_change_call = util::format_handler_call(node, "on_change")?;
+        let tail = util::emit_sync_tail(16);
+        // Slint's `CheckBox` widget has no `read-only` property; refuse toggles
+        // both in the markup callback (reverting `self.checked`) and here in Rust.
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
-             \x20           window.on_{field}_toggled(move |_idx, _on| {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20           let weak = window.as_weak();\n\
+             \x20           window.on_{field}_toggled(move |idx, on| {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && !f.form.{field}.readonly\n\
+             \x20               {{\n\
+             \x20                   if let Ok(uidx) = usize::try_from(idx)\n\
+             \x20                       && let Some(item) = f.form.{field}.items.get(uidx).cloned()\n\
+             \x20                   {{\n\
+             \x20                       if on {{\n\
+             \x20                           if !f.form.{field}.checked_items.iter().any(|s| s == &item) {{\n\
+             \x20                               f.form.{field}.checked_items.push(item);\n\
+             \x20                           }}\n\
+             \x20                       }} else if let Some(pos) = f.form.{field}.checked_items.iter().position(|s| s == &item) {{\n\
+             \x20                           f.form.{field}.checked_items.remove(pos);\n\
+             \x20                       }}\n\
+             \x20                   }}\n\
              {on_change_call}\
              \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ))
@@ -132,8 +150,11 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
             if !en {
                 out.push_str("                        enabled: false;\n");
             }
+            // Slint's `CheckBox` widget has no `read-only` property; revert the
+            // toggle in place when `root.{name}_readonly` is true so the box keeps
+            // its normal appearance and refuses changes.
             out.push_str(&format!(
-                "                        toggled => {{ root.{name}_toggled({i}, self.checked); }}\n"
+                "                        toggled => {{ if (root.{name}_readonly) {{ self.checked = !self.checked; }} else {{ root.{name}_toggled({i}, self.checked); }} }}\n"
             ));
             out.push_str("                    }\n");
             out.push_str("                    Text {\n");

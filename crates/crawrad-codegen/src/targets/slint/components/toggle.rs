@@ -19,8 +19,12 @@ impl SlintComponentCodegen for ToggleCodegen {
         emit_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           window.set_{field}_checked(app_guard.form.{field}.checked);\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -59,6 +63,12 @@ impl SlintComponentCodegen for ToggleCodegen {
         vec![format!("callback {name}_toggled(bool);")]
     }
 
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let checked = crate::targets::slint::layout::is_checked(node);
+        vec![format!("in-out property <bool> {name}_checked: {checked};")]
+    }
+
     fn std_widgets(&self) -> &'static [&'static str] {
         &["Switch"]
     }
@@ -79,17 +89,18 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
 }
 
 pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
-    let (name, caption_esc, checked, en, pos) = util::layout_props_checked(node, x, y)?;
+    let (name, caption_esc, _checked, en, pos) = util::layout_props_checked(node, x, y)?;
 
+    // Slint's `Switch` widget has no `read-only` property. Bind `checked`
+    // two-way to a root property so the Rust callback can refuse toggles when
+    // `readonly` is true and `sync_ui` snaps the switch back without greying it out.
     let mut out = String::new();
     out.push_str(&format!("        {name} := Switch {{\n"));
     out.push_str(&format!("            {pos}\n"));
     out.push_str(&format!("            width: {w:.1}px;\n"));
     out.push_str(&format!("            height: {h:.1}px;\n"));
     out.push_str(&format!("            text: \"{caption_esc}\";\n"));
-    if checked {
-        out.push_str("            checked: true;\n");
-    }
+    out.push_str(&format!("            checked <=> root.{name}_checked;\n"));
     if !en {
         out.push_str("            enabled: false;\n");
     }

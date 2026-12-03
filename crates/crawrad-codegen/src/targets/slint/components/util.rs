@@ -361,8 +361,10 @@ pub fn emit_toggle_action(
     // mutate state and stop there, so picking a colour set `selected`
     // and the swatch stayed black: the same retained-mode defect as #68,
     // reached through a different door.
+    // Slint's CheckBox, Switch, and custom RadioButton have no `read-only`
+    // property; guard the mutation here and let `sync_ui` snap the widget back.
     Ok(format!(
-        "        {{\n            let form = app.clone();\n            let weak = window.as_weak();\n            window.on_{field}_{cb_name}(move {args} {{\n                if let Ok(mut f) = form.lock() {{\n                    f.form.{field}.{state_field} = {escrito};\n{calls}                }}\n                if let Some(window) = weak.upgrade() {{\n                    sync_ui(&window, &form);\n                }}\n            }});\n        }}\n",
+        "        {{\n            let form = app.clone();\n            let weak = window.as_weak();\n            window.on_{field}_{cb_name}(move {args} {{\n                if let Ok(mut f) = form.lock()\n                    && !f.form.{field}.readonly\n                {{\n                    f.form.{field}.{state_field} = {escrito};\n{calls}                }}\n                if let Some(window) = weak.upgrade() {{\n                    sync_ui(&window, &form);\n                }}\n            }});\n        }}\n",
         args = if value.is_some() { "||" } else { "|val|" },
         escrito = value.unwrap_or("val")
     ))
@@ -403,7 +405,9 @@ pub fn emit_text_edited_action(node: &Node, field: &str) -> Result<String, crate
          \x20           let form = app.clone();\n\
          \x20           let weak = window.as_weak();\n\
          \x20           window.on_{field}_edited(move |val| {{\n\
-         \x20               if let Ok(mut f) = form.lock() {{\n\
+         \x20               if let Ok(mut f) = form.lock()\n\
+         \x20                   && !f.form.{field}.readonly\n\
+         \x20               {{\n\
          \x20                   f.form.{field}.text = val.to_string();\n\
          {on_change_call}\
          \x20               }}\n\
@@ -443,7 +447,7 @@ pub fn emit_sync_tail(indent: usize) -> String {
     out
 }
 
-pub fn emit_radio_dot(indent: usize, checked: bool) -> String {
+pub fn emit_radio_dot(indent: usize, checked_expr: &str) -> String {
     let p = " ".repeat(indent);
     let mut out = String::new();
     out.push_str(&format!("{p}VerticalLayout {{\n"));
@@ -455,16 +459,18 @@ pub fn emit_radio_dot(indent: usize, checked: bool) -> String {
     out.push_str(&format!("{p}        border-width: 1px;\n"));
     out.push_str(&format!("{p}        border-color: Palette.border;\n"));
     out.push_str(&format!("{p}        background: transparent;\n"));
-    if checked {
-        out.push_str(&format!("{p}        Rectangle {{\n"));
-        out.push_str(&format!("{p}            width: 8px;\n"));
-        out.push_str(&format!("{p}            height: 8px;\n"));
-        out.push_str(&format!("{p}            border-radius: 4px;\n"));
-        out.push_str(&format!(
-            "{p}            background: Palette.accent-background;\n"
-        ));
-        out.push_str(&format!("{p}        }}\n"));
-    }
+    // Use Slint's conditional element (`if <expr> : Rectangle`) instead of a
+    // nested `visible:` property: `form.rs` rewrites every `visible:` line in
+    // an emitted block onto the outer element, which would hide the entire
+    // unchecked RadioButton or RadioGroup.
+    out.push_str(&format!("{p}        if {checked_expr} : Rectangle {{\n"));
+    out.push_str(&format!("{p}            width: 8px;\n"));
+    out.push_str(&format!("{p}            height: 8px;\n"));
+    out.push_str(&format!("{p}            border-radius: 4px;\n"));
+    out.push_str(&format!(
+        "{p}            background: Palette.accent-background;\n"
+    ));
+    out.push_str(&format!("{p}        }}\n"));
     out.push_str(&format!("{p}    }}\n"));
     out.push_str(&format!("{p}}}\n"));
     out
