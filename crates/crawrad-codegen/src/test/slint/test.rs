@@ -3263,3 +3263,237 @@ fn slint_honours_parent_color_on_a_container() {
         "a colour with zero alpha is no colour chosen and must inherit, or the control paints an invisible rectangle over what is behind it -- got {inherited}"
     );
 }
+
+fn generate_single_component_designer(class: &str, name: &str, events: &[(&str, &str)]) -> String {
+    let mut doc = valid_form_doc();
+    let mut node = Node::new(name, class);
+    node.set_name(name);
+    node.set_rect(Rect::new(10.0, 10.0, 160.0, 40.0));
+    for &(event, handler) in events {
+        node.events.insert(event.to_string(), handler.to_string());
+    }
+    let _ = doc.add_child("Form1", node);
+
+    let files = GeradorSlint
+        .gerar(
+            &doc,
+            "lint_gate_app",
+            &crawrad_registry::Registry::builtin(),
+        )
+        .expect("must generate successfully");
+    assert_generated_rust_parses(&files, class);
+
+    files
+        .into_iter()
+        .find(|f| f.caminho.to_str() == Some("src/Form1.designer.rs"))
+        .expect("designer file must be emitted")
+        .conteudo
+}
+
+#[test]
+fn check_list_box_omits_empty_lock_when_unwired_and_emits_handler_when_wired() {
+    let unwired = generate_single_component_designer("CheckListBox", "clb_opts", &[]);
+    assert!(
+        !unwired.contains("window.on_clb_opts_toggled"),
+        "unwired CheckListBox must not register an empty toggled callback:\n{unwired}"
+    );
+    assert!(
+        !unwired.contains("form.lock()"),
+        "unwired CheckListBox must not emit an empty form.lock() guard:\n{unwired}"
+    );
+
+    let wired = generate_single_component_designer(
+        "CheckListBox",
+        "clb_opts",
+        &[("on_change", "clb_opts_change")],
+    );
+    assert!(
+        wired.contains("window.on_clb_opts_toggled"),
+        "wired CheckListBox must register its toggled callback"
+    );
+    assert!(
+        wired.contains("if let Ok(mut f) = form.lock()"),
+        "wired CheckListBox must lock the form"
+    );
+    assert!(
+        wired.contains("f.form.clb_opts_change();"),
+        "wired CheckListBox must invoke its on_change handler"
+    );
+}
+
+#[test]
+fn multi_select_omits_empty_lock_when_unwired_and_emits_handler_when_wired() {
+    let unwired = generate_single_component_designer("MultiSelect", "mse_tags", &[]);
+    assert!(
+        !unwired.contains("window.on_mse_tags_clicked"),
+        "unwired MultiSelect must not register an empty clicked callback:\n{unwired}"
+    );
+    assert!(
+        !unwired.contains("form.lock()"),
+        "unwired MultiSelect must not emit an empty form.lock() guard:\n{unwired}"
+    );
+
+    let wired = generate_single_component_designer(
+        "MultiSelect",
+        "mse_tags",
+        &[("on_change", "mse_tags_change")],
+    );
+    assert!(
+        wired.contains("window.on_mse_tags_clicked"),
+        "wired MultiSelect must register its clicked callback"
+    );
+    assert!(
+        wired.contains("if let Ok(mut f) = form.lock()"),
+        "wired MultiSelect must lock the form"
+    );
+    assert!(
+        wired.contains("f.form.mse_tags_change();"),
+        "wired MultiSelect must invoke its on_change handler"
+    );
+}
+
+#[test]
+fn splitter_omits_empty_lock_when_unwired_and_emits_handler_when_wired() {
+    let unwired = generate_single_component_designer("Splitter", "spl_main", &[]);
+    assert!(
+        !unwired.contains("window.on_spl_main_moved"),
+        "unwired Splitter must not register an empty moved callback:\n{unwired}"
+    );
+    assert!(
+        !unwired.contains("form.lock()"),
+        "unwired Splitter must not emit an empty form.lock() guard:\n{unwired}"
+    );
+
+    let wired = generate_single_component_designer(
+        "Splitter",
+        "spl_main",
+        &[("on_moved", "spl_main_moved")],
+    );
+    assert!(
+        wired.contains("window.on_spl_main_moved"),
+        "wired Splitter must register its moved callback"
+    );
+    assert!(
+        wired.contains("if let Ok(mut f) = form.lock()"),
+        "wired Splitter must lock the form"
+    );
+    assert!(
+        wired.contains("f.form.spl_main_moved();"),
+        "wired Splitter must invoke its on_moved handler"
+    );
+}
+
+#[test]
+fn category_panel_omits_empty_branches_when_unwired_and_emits_handlers_when_wired() {
+    let unwired = generate_single_component_designer("CategoryPanel", "cat_panel", &[]);
+    assert!(
+        unwired.contains("f.form.cat_panel.collapsed = !f.form.cat_panel.collapsed;"),
+        "unwired CategoryPanel must still toggle collapsed state"
+    );
+    assert!(
+        !unwired.contains("if f.form.cat_panel.collapsed"),
+        "unwired CategoryPanel must not emit an empty collapsed branch:\n{unwired}"
+    );
+    assert!(
+        !unwired.contains("} else {"),
+        "unwired CategoryPanel must not emit an empty else branch:\n{unwired}"
+    );
+
+    let only_collapsed = generate_single_component_designer(
+        "CategoryPanel",
+        "cat_panel",
+        &[("on_collapsed", "cat_collapsed")],
+    );
+    assert!(
+        only_collapsed.contains("if f.form.cat_panel.collapsed {"),
+        "CategoryPanel with on_collapsed must branch on collapsed"
+    );
+    assert!(
+        only_collapsed.contains("f.form.cat_collapsed();"),
+        "CategoryPanel with on_collapsed must invoke the handler"
+    );
+    assert!(
+        !only_collapsed.contains("} else {"),
+        "CategoryPanel with only on_collapsed must not emit an empty else branch:\n{only_collapsed}"
+    );
+
+    let only_expanded = generate_single_component_designer(
+        "CategoryPanel",
+        "cat_panel",
+        &[("on_expanded", "cat_expanded")],
+    );
+    assert!(
+        only_expanded.contains("if !f.form.cat_panel.collapsed {"),
+        "CategoryPanel with only on_expanded must branch on !collapsed"
+    );
+    assert!(
+        only_expanded.contains("f.form.cat_expanded();"),
+        "CategoryPanel with on_expanded must invoke the handler"
+    );
+    assert!(
+        !only_expanded.contains("} else {"),
+        "CategoryPanel with only on_expanded must not emit an empty else branch:\n{only_expanded}"
+    );
+
+    let both = generate_single_component_designer(
+        "CategoryPanel",
+        "cat_panel",
+        &[
+            ("on_collapsed", "cat_collapsed"),
+            ("on_expanded", "cat_expanded"),
+        ],
+    );
+    assert!(
+        both.contains("if f.form.cat_panel.collapsed {"),
+        "CategoryPanel with both handlers must emit the if branch"
+    );
+    assert!(
+        both.contains("f.form.cat_collapsed();"),
+        "CategoryPanel with both handlers must invoke on_collapsed"
+    );
+    assert!(
+        both.contains("} else {"),
+        "CategoryPanel with both handlers must emit the else branch"
+    );
+    assert!(
+        both.contains("f.form.cat_expanded();"),
+        "CategoryPanel with both handlers must invoke on_expanded"
+    );
+}
+
+#[test]
+fn color_box_combines_if_let_when_unwired_and_emits_handler_when_wired() {
+    let unwired = generate_single_component_designer("ColorBox", "cbx_color", &[]);
+    assert!(
+        unwired.contains(
+            "if let Ok(mut f) = form.lock()\n                    && let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str())"
+        ),
+        "unwired ColorBox must combine the lock and colour lookup into one if let:\n{unwired}"
+    );
+    assert!(
+        !unwired.contains("if let Ok(mut f) = form.lock() {"),
+        "unwired ColorBox must not emit nested if let blocks:\n{unwired}"
+    );
+    assert!(
+        unwired.contains("f.form.cbx_color.selected = *c;"),
+        "unwired ColorBox must still update selected colour"
+    );
+
+    let wired = generate_single_component_designer(
+        "ColorBox",
+        "cbx_color",
+        &[("on_change", "cbx_color_change")],
+    );
+    assert!(
+        wired.contains("if let Ok(mut f) = form.lock() {"),
+        "wired ColorBox must lock the form before running both selection update and handler"
+    );
+    assert!(
+        wired.contains("f.form.cbx_color.selected = *c;"),
+        "wired ColorBox must still update selected colour"
+    );
+    assert!(
+        wired.contains("f.form.cbx_color_change();"),
+        "wired ColorBox must invoke its on_change handler"
+    );
+}

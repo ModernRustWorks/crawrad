@@ -62,6 +62,9 @@ impl SlintComponentCodegen for SplitterCodegen {
             let h_name = identificador(&h)?;
             calls.push_str(&format!("                    f.form.{h_name}();\n"));
         }
+        if calls.is_empty() {
+            return Ok(String::new());
+        }
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\

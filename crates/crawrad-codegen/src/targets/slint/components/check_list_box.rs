@@ -71,6 +71,9 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
     ) -> Result<String, crate::Erro> {
         // check_list_box on_change handler
         let on_change_call = util::format_handler_call(node, "on_change")?;
+        if on_change_call.is_empty() {
+            return Ok(String::new());
+        }
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\

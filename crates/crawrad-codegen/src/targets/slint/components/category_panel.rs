@@ -56,17 +56,33 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
             let h_name = identificador(&h)?;
             on_expanded_call = format!("                        f.form.{h_name}();\n");
         }
+        let branch = match (on_collapsed_call.is_empty(), on_expanded_call.is_empty()) {
+            (true, true) => String::new(),
+            (false, true) => format!(
+                "                    if f.form.{field}.collapsed {{\n\
+                 {on_collapsed_call}\
+                 \x20                   }}\n"
+            ),
+            (true, false) => format!(
+                "                    if !f.form.{field}.collapsed {{\n\
+                 {on_expanded_call}\
+                 \x20                   }}\n"
+            ),
+            (false, false) => format!(
+                "                    if f.form.{field}.collapsed {{\n\
+                 {on_collapsed_call}\
+                 \x20                   }} else {{\n\
+                 {on_expanded_call}\
+                 \x20                   }}\n"
+            ),
+        };
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_header_clicked(move || {{\n\
              \x20               if let Ok(mut f) = form.lock() {{\n\
              \x20                   f.form.{field}.collapsed = !f.form.{field}.collapsed;\n\
-             \x20                   if f.form.{field}.collapsed {{\n\
-             {on_collapsed_call}\
-             \x20                   }} else {{\n\
-             {on_expanded_call}\
-             \x20                   }}\n\
+             {branch}\
              \x20               }}\n\
              \x20           }});\n\
              \x20       }}\n"

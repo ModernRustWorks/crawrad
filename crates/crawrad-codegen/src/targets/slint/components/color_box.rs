@@ -78,17 +78,30 @@ impl SlintComponentCodegen for ColorBoxCodegen {
         // color_box on_change handler
         let on_change_call = util::format_handler_call(node, "on_change")?;
         let tail = util::emit_sync_tail(16);
+        let lock_body = if on_change_call.is_empty() {
+            format!(
+                "                if let Ok(mut f) = form.lock()\n\
+                 \x20                   && let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str())\n\
+                 \x20               {{\n\
+                 \x20                   f.form.{field}.selected = *c;\n\
+                 \x20               }}\n"
+            )
+        } else {
+            format!(
+                "                if let Ok(mut f) = form.lock() {{\n\
+                 \x20                   if let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str()) {{\n\
+                 \x20                       f.form.{field}.selected = *c;\n\
+                 \x20                   }}\n\
+                 {on_change_call}\
+                 \x20               }}\n"
+            )
+        };
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_changed(move |val| {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
-             \x20                   if let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str()) {{\n\
-             \x20                       f.form.{field}.selected = *c;\n\
-             \x20                   }}\n\
-             {on_change_call}\
-             \x20               }}\n\
+             {lock_body}\
              {tail}\
              \x20           }});\n\
              \x20       }}\n"
