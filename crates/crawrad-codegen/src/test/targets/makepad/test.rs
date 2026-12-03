@@ -1169,9 +1169,9 @@ fn single_line_fields_centre_their_capitals() {
 }
 
 /// The SpinEdit reads as one control: its two horizontal buttons sit side by
-/// side inside the field's frame (an overlay), never stacked and never as
-/// rounded widgets beside it. Radius 0.5, because a makepad 1.0 box of radius
-/// 0 paints no background at all.
+/// side inside the field's frame (an overlay), flush with zero margin, zero
+/// corner radius and transparent fill so only the glyphs paint over the
+/// field's own surface.
 #[test]
 fn spin_edit_buttons_sit_inside_the_field() {
     let mut doc = Document::new("Form1", "Form");
@@ -1184,8 +1184,8 @@ fn spin_edit_buttons_sit_inside_the_field() {
     let all: String = files.iter().map(|f| f.conteudo.as_str()).collect();
     assert!(all.contains("flow: Overlay, align: { x: 1.0, y: 0.0 }"));
     assert!(
-        all.contains("width: 32.0, height: Fill, flow: Right, spacing: 0.0"),
-        "step buttons must sit side by side horizontally inside the right edge"
+        all.contains("width: 32.0, height: Fill, flow: Right, spacing: 0.0, margin: 0.0"),
+        "step buttons must sit flush side by side horizontally with zero margin"
     );
     assert!(
         !all.contains("flow: Down"),
@@ -1193,23 +1193,23 @@ fn spin_edit_buttons_sit_inside_the_field() {
     );
     assert!(all.contains("text: \"▲\""));
     assert!(all.contains("text: \"▼\""));
-    // `border_size: 0.0` is part of sitting INSIDE the field, which is what
-    // this test is named for. Each button used to draw its own border on top
-    // of the field's, so two small rounded boxes stood out against the frame
-    // and read as loose buttons stuck on the outside -- measured on screen,
-    // and the maintainer called it out before the pixels were counted.
+    // Each step button zeroes radius, border and all five `draw_bg` fill
+    // uniforms to `#0000` so only the glyph paints directly on top of the
+    // TextInput surface.
     assert_eq!(
-        all.matches("draw_bg: { border_radius: 0.5, border_size: 0.0 }")
-            .count(),
+        all.matches(
+            "draw_bg: { border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 }"
+        )
+        .count(),
         2
     );
     assert!(
         !all.contains("spacing: 1.0"),
         "a gap between the two buttons let the field show through, which is what made them read as two loose boxes instead of one divided strip"
     );
-    // Two 16 px buttons side by side (32.0) + 2.0 inset + 6.0 gap = 40.0
+    // Two 16 px buttons side by side (32.0) + 6.0 gap = 38.0
     assert!(
-        all.contains("right: 40.0 }"),
+        all.contains("right: 38.0 }"),
         "the number stops before both horizontal buttons"
     );
 }

@@ -10,9 +10,6 @@ use crawrad_ir::{Document, Node};
 #[crawrad_note::note("targets-makepad-components-spin-edit-steps")]
 const STEPS: f32 = 32.0;
 
-#[crawrad_note::note("targets-makepad-components-spin-edit-inset")]
-const INSET: f32 = 2.0;
-
 pub struct SpinEditCodegen;
 
 impl MakepadComponentCodegen for SpinEditCodegen {
@@ -107,25 +104,26 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         // field takes the control's height (`Fill` drew it shorter).
         let top = super::edit::text_top(node, h);
         // ONE PIECE. The field's frame is the control's outline and the two
-        // step buttons sit side by side (`flow: Right`) inside its right edge.
-        // Getting there took four corrections, each measured on screen:
+        // step buttons sit side by side (`flow: Right`) inside its right edge,
+        // flush with zero margin and zero chrome so only the glyphs paint over
+        // the field's surface. Measured on screen and in
+        // `makepad-widgets-1.0.0/src/button.rs:83-187, 503-523`:
         //
-        // * a button placed BESIDE the field drew separate rounded shapes,
-        //   since each widget carries its own radius and the field cannot
-        //   square only its right corners -- so the strip overlays the field;
-        // * `spacing: 1.0` between the two buttons left a gap with the field
-        //   showing through, which read as two loose buttons rather than one
-        //   divided strip -- it stays 0.0;
-        // * each button drew its OWN border on top of the field's, so the
-        //   rounded corners of two small boxes stood out against the frame --
-        //   `border_size: 0.0` leaves the field's outline as the only one;
-        // * stacking the buttons (`flow: Down`) was rejected by the maintainer;
-        //   laying them horizontally (`flow: Right`) doubles the strip width
-        //   from 16 to 32 px, and `right` padding grows with it so digits stop
-        //   before the arrows.
-        //
-        // The radius stays half a point: a box of radius 0 draws nothing in
-        // makepad 1.0.
+        // * a 2 px margin on `{name}_steps` detached the arrow strip from the
+        //   top and right edges of the field -- `margin: 0.0` sits flush;
+        // * `border_radius: 0.5` exposed the field at the corners and betrayed
+        //   two inner boxes -- `border_radius: 0.0` and `border_size: 0.0`
+        //   remove the outline;
+        // * `<Button>` fills `draw_bg` with `THEME_COLOR_OUTSET` and its state
+        //   variants (`color`, `color_hover`, `color_down`, `color_focus`,
+        //   `color_disabled` in `makepad-widgets-1.0.0/src/button.rs:95-99`).
+        //   Zeroing all five fill uniforms to `#0000` with `border_size: 0.0`
+        //   and `border_radius: 0.0` produces alpha 0 in every state so only
+        //   the glyph paints over the field surface while keeping `Button` hit
+        //   testing and `enabled::apply` intact;
+        // * laying the buttons horizontally (`flow: Right`, `spacing: 0.0`)
+        //   takes 32 px, and `right` padding reserves `STEPS + 6.0` so digits
+        //   stop before the arrows.
         Ok(format!(
             "            {name} = <View> {{\n\
              \x20               {pos}\n\
@@ -133,12 +131,12 @@ impl MakepadComponentCodegen for SpinEditCodegen {
              \x20               flow: Overlay, align: {{ x: 1.0, y: 0.0 }}\n\
              \x20               {name}_edit = <TextInput> {{ width: Fill, height: {h}, margin: 0.0, padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}, empty_text: \"\" }}\n\
              \x20               {name}_steps = <View> {{\n\
-             \x20                   width: {STEPS:.1}, height: Fill, flow: Right, spacing: 0.0, margin: {{ top: {INSET:.1}, right: {INSET:.1}, bottom: {INSET:.1} }}\n\
-             \x20                   {name}_up = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"▲\", draw_text: {{ text_style: {{ font_size: 8.0 }} }}, draw_bg: {{ border_radius: 0.5, border_size: 0.0 }} }}\n\
-             \x20                   {name}_down = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"▼\", draw_text: {{ text_style: {{ font_size: 8.0 }} }}, draw_bg: {{ border_radius: 0.5, border_size: 0.0 }} }}\n\
+             \x20                   width: {STEPS:.1}, height: Fill, flow: Right, spacing: 0.0, margin: 0.0\n\
+             \x20                   {name}_up = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"▲\", draw_text: {{ text_style: {{ font_size: 8.0 }} }}, draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 }} }}\n\
+             \x20                   {name}_down = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"▼\", draw_text: {{ text_style: {{ font_size: 8.0 }} }}, draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 }} }}\n\
              \x20               }}\n\
              \x20           }}\n",
-            right = STEPS + INSET + 6.0,
+            right = STEPS + 6.0,
         ))
     }
 }

@@ -1567,11 +1567,11 @@ live_design! {
                 margin: {left: 20, top: 132}
                 width: 230, height: 44
                 flow: Overlay, align: { x: 1.0, y: 0.0 }
-                spin_edit1_edit = <TextInput> { width: Fill, height: 44, margin: 0.0, padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 40.0 }, empty_text: "" }
+                spin_edit1_edit = <TextInput> { width: Fill, height: 44, margin: 0.0, padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 38.0 }, empty_text: "" }
                 spin_edit1_steps = <View> {
-                    width: 32.0, height: Fill, flow: Right, spacing: 0.0, margin: { top: 2.0, right: 2.0, bottom: 2.0 }
-                    spin_edit1_up = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "▲", draw_text: { text_style: { font_size: 8.0 } }, draw_bg: { border_radius: 0.5, border_size: 0.0 } }
-                    spin_edit1_down = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "▼", draw_text: { text_style: { font_size: 8.0 } }, draw_bg: { border_radius: 0.5, border_size: 0.0 } }
+                    width: 32.0, height: Fill, flow: Right, spacing: 0.0, margin: 0.0
+                    spin_edit1_up = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "▲", draw_text: { text_style: { font_size: 8.0 } }, draw_bg: { border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 } }
+                    spin_edit1_down = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "▼", draw_text: { text_style: { font_size: 8.0 } }, draw_bg: { border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 } }
                 }
             }
             combo_box1 = <CrawradComboBox> {

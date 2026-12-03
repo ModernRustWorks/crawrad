@@ -2067,17 +2067,34 @@ fn test_slint_slice4_components() {
         sc.contains("border-radius: 2px;"),
         "ColorBox swatch border-radius missing"
     );
+    // Not a `ComboBox` any more. Slint's Fluent `ComboBox` fills itself with
+    // the private `FluentPalette.control-background` (`#363636` measured)
+    // while the outer container paints `Palette.control-background`
+    // (`#1C1C1C`), splitting the control into two colours. Hand-building the
+    // field + `PopupWindow` keeps swatch, label and chevron on one surface.
     assert!(
-        sc.contains("clb_pick_combo := ComboBox"),
-        "ColorBox combo missing"
+        !sc.contains("clb_pick_combo := ComboBox"),
+        "a ComboBox brings a second background surface back and splits ColorBox in two"
     );
     assert!(
-        sc.contains("current-value: \"Red\";"),
-        "ColorBox combo current-value missing"
+        sc.contains("clb_pick_label := Text"),
+        "ColorBox label missing"
     );
     assert!(
-        sc.contains("selected(val) => { root.clb_pick_changed(val); }"),
-        "ColorBox selected callback missing"
+        sc.contains("in-out property <string> clb_pick_label: \"Red\";"),
+        "ColorBox initial label property missing"
+    );
+    assert!(
+        sc.contains("clb_pick_trigger := TouchArea"),
+        "ColorBox trigger TouchArea missing"
+    );
+    assert!(
+        sc.contains("clb_pick_popup := PopupWindow"),
+        "ColorBox PopupWindow missing"
+    );
+    assert!(
+        sc.contains("root.clb_pick_changed(entry.name);"),
+        "ColorBox popup selection callback missing"
     );
     assert!(
         sc.contains("callback clb_pick_changed(string);"),
