@@ -2193,3 +2193,99 @@ fn external_event_with_signature_produces_typed_stub_egui() {
         user_file.conteudo
     );
 }
+
+#[test]
+fn pagination_lays_out_all_max_buttons_slots_egui() {
+    use crawrad_ir::Value;
+
+    let mut doc = Document::new("Form1", "Form");
+    {
+        let form = doc.node_mut("Form1").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 800.0, 720.0));
+        form.set_name("Form1");
+    }
+    let mut pag = Node::new("pagination1", "Pagination");
+    pag.set_name("pagination1");
+    pag.set_rect(Rect::new(280.0, 628.0, 230.0, 44.0));
+    pag.props.insert("page_count".into(), Value::Int(10));
+    pag.props.insert("page_index".into(), Value::Int(0));
+    pag.props.insert("max_buttons".into(), Value::Int(7));
+    pag.props.insert("show_arrows".into(), Value::Bool(true));
+    doc.add_child("Form1", pag).unwrap();
+
+    let files = GeradorRxp
+        .gerar(&doc, "pag_app", &crawrad_registry::Registry::builtin())
+        .expect("egui codegen must succeed");
+    let designer = &files
+        .iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
+        .expect("designer file")
+        .conteudo;
+
+    assert!(designer.contains("page_count: 10"));
+    assert!(designer.contains("max_buttons: 7"));
+    assert!(designer.contains("show_arrows: true"));
+
+    // Run the actual egui pagination painter on the exact 230x44 rect from
+    // `state_properties` and verify all 7 page/gap slots + 2 arrows are drawn.
+    let slots = crawrad_runtime_egui::pagination_slots(10, 0, 7, true);
+    assert_eq!(slots.len(), 9, "7 page/gap slots + 2 arrows");
+
+    let rect = egui::Rect::from_min_size(egui::pos2(280.0, 628.0), egui::vec2(230.0, 44.0));
+    let ctx = egui::Context::default();
+    let mut painted_labels: Vec<String> = Vec::new();
+    for _ in 0..2 {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::Vec2::new(800.0, 720.0),
+            )),
+            ..Default::default()
+        };
+        ctx.begin_pass(input);
+        let painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Background,
+            egui::Id::new("pagination_max_buttons_test"),
+        ));
+        let visuals = ctx.style_of(ctx.theme()).visuals.clone();
+        let font = egui::FontId::proportional(12.0);
+        crawrad_runtime_egui::paint_pagination(&painter, rect, &slots, 0, None, &visuals, font);
+        let mut output = ctx.end_pass();
+        output.textures_delta.clear();
+        painted_labels.clear();
+        for clipped in output.shapes {
+            if let egui::Shape::Text(t) = clipped.shape {
+                let text = t.galley.text().to_string();
+                // Current page text is drawn twice (0.5px offset for faux-bold);
+                // collapse consecutive duplicates.
+                if painted_labels.last() != Some(&text) {
+                    painted_labels.push(text);
+                }
+            }
+        }
+    }
+
+    assert_eq!(
+        painted_labels,
+        vec!["‹", "1", "2", "3", "4", "5", "…", "10", "›"],
+        "egui paint_pagination must paint all 7 page/gap slots plus both arrows inside 230x44"
+    );
+    assert!(
+        designer.contains("pagination_slot_layout("),
+        "generated egui Pagination hit-test must share `pagination_slot_layout`"
+    );
+    assert!(
+        !designer.contains("let cell_w = h.max(text_w + 8.0);"),
+        "egui Pagination must not size cells by full widget height `h`, which clips buttons to 4 on a 230x44 control"
+    );
+
+    let layout = crawrad_runtime_egui::pagination_slot_layout(230.0, 44.0, &[10.0; 9]);
+    assert_eq!(
+        layout.len(),
+        9,
+        "all 7 page/gap slots + 2 arrows must be laid out"
+    );
+    for (x, w) in &layout {
+        assert!(*x >= 0.0 && *w > 0.0 && x + w <= 230.0 + 1e-3);
+    }
+}

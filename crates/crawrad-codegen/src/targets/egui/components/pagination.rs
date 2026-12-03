@@ -62,23 +62,24 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20           let mut hovered = None;\n\
          \x20           let mut clicked_page: Option<usize> = None;\n\
          \x20           if self.{name}.enabled {{\n\
-         \x20               let mut x = r.min.x;\n\
-         \x20               for (slot_idx, slot) in slots.iter().enumerate() {{\n\
-         \x20                   let label = match slot {{\n\
-         \x20                       PageSlot::Prev => \"‹\".to_string(),\n\
-         \x20                       PageSlot::Next => \"›\".to_string(),\n\
-         \x20                       PageSlot::Gap => \"…\".to_string(),\n\
-         \x20                       PageSlot::Page(p) => (p + 1).to_string(),\n\
-         \x20                   }};\n\
-         \x20                   let text_w = pagination_text_width(ui.painter(), &label, &font);\n\
-         \x20                   let cell_w = h.max(text_w + 8.0);\n\
+         \x20               let text_widths: Vec<f32> = slots\n\
+         \x20                   .iter()\n\
+         \x20                   .map(|slot| {{\n\
+         \x20                       let label = match slot {{\n\
+         \x20                           PageSlot::Prev => \"‹\".to_string(),\n\
+         \x20                           PageSlot::Next => \"›\".to_string(),\n\
+         \x20                           PageSlot::Gap => \"…\".to_string(),\n\
+         \x20                           PageSlot::Page(p) => (p + 1).to_string(),\n\
+         \x20                       }};\n\
+         \x20                       pagination_text_width(ui.painter(), &label, &font)\n\
+         \x20                   }})\n\
+         \x20                   .collect();\n\
+         \x20               let layout = pagination_slot_layout(r.width(), h, &text_widths);\n\
+         \x20               for (slot_idx, (slot, (x_off, cell_w))) in slots.iter().zip(layout.iter().copied()).enumerate() {{\n\
          \x20                   let cell_rect = egui::Rect::from_min_size(\n\
-         \x20                       egui::pos2(x, r.min.y),\n\
+         \x20                       egui::pos2(r.min.x + x_off, r.min.y),\n\
          \x20                       egui::vec2(cell_w, h),\n\
          \x20                   );\n\
-         \x20                   if cell_rect.min.x >= r.max.x {{\n\
-         \x20                       break;\n\
-         \x20                   }}\n\
          \x20                   let clickable = match slot {{\n\
          \x20                       PageSlot::Prev => clamped_index > 0,\n\
          \x20                       PageSlot::Next => clamped_index + 1 < page_count,\n\
@@ -99,7 +100,6 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                           }}\n\
          \x20                       }}\n\
          \x20                   }}\n\
-         \x20                   x += cell_w + PAGINATION_GAP;\n\
          \x20               }}\n\
          \x20           }}\n\
          \x20           if let Some(p) = clicked_page {{\n\

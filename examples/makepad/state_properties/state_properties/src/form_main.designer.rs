@@ -1569,9 +1569,9 @@ live_design! {
                 flow: Overlay, align: { x: 1.0, y: 0.0 }
                 spin_edit1_edit = <TextInput> { width: Fill, height: 44, margin: 0.0, padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 24.0 }, empty_text: "" }
                 spin_edit1_steps = <View> {
-                    width: 16.0, height: Fill, flow: Down, spacing: 1.0, margin: { top: 2.0, right: 2.0, bottom: 2.0 }
-                    spin_edit1_up = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "+", draw_text: { text_style: { font_size: 7.0 } }, draw_bg: { border_radius: 0.5 } }
-                    spin_edit1_down = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "-", draw_text: { text_style: { font_size: 7.0 } }, draw_bg: { border_radius: 0.5 } }
+                    width: 16.0, height: Fill, flow: Down, spacing: 0.0, margin: { top: 2.0, right: 2.0, bottom: 2.0 }
+                    spin_edit1_up = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "+", draw_text: { text_style: { font_size: 7.0 } }, draw_bg: { border_radius: 0.5, border_size: 0.0 } }
+                    spin_edit1_down = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "-", draw_text: { text_style: { font_size: 7.0 } }, draw_bg: { border_radius: 0.5, border_size: 0.0 } }
                 }
             }
             combo_box1 = <CrawradComboBox> {

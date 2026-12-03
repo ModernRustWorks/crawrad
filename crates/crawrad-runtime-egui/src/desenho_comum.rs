@@ -1429,6 +1429,33 @@ pub fn pagination_text_width(painter: &egui::Painter, text: &str, font: &egui::F
         .x
 }
 
+/// Computes `(x_offset, cell_width)` for every pagination slot so that all slots
+/// fit inside `avail_w` without truncating buttons when the control is taller or
+/// narrower than the sum of natural cell widths.
+pub fn pagination_slot_layout(avail_w: f32, rect_h: f32, text_widths: &[f32]) -> Vec<(f32, f32)> {
+    if text_widths.is_empty() || avail_w <= 0.0 {
+        return Vec::new();
+    }
+    let base = PAGINATION_CELL.min(rect_h.max(1.0));
+    let natural: Vec<f32> = text_widths.iter().map(|&tw| base.max(tw + 8.0)).collect();
+    let gap_count = text_widths.len().saturating_sub(1) as f32;
+    let natural_total: f32 = natural.iter().sum::<f32>() + gap_count * PAGINATION_GAP;
+    let scale = if natural_total > avail_w && natural_total > 0.0 {
+        avail_w / natural_total
+    } else {
+        1.0
+    };
+    let gap = PAGINATION_GAP * scale;
+    let mut x = 0.0f32;
+    let mut out = Vec::with_capacity(text_widths.len());
+    for w in natural {
+        let cell_w = w * scale;
+        out.push((x, cell_w));
+        x += cell_w + gap;
+    }
+    out
+}
+
 /// Draws pagination page buttons.
 ///
 /// Colours come strictly from `visuals`:
@@ -1452,7 +1479,6 @@ pub fn paint_pagination(
     let painter = painter.with_clip_rect(clip);
 
     let h = rect.height();
-    let mut x = rect.min.x;
 
     let max_page = slots
         .iter()
@@ -1462,21 +1488,31 @@ pub fn paint_pagination(
         })
         .max();
 
-    for (slot_idx, slot) in slots.iter().enumerate() {
-        let label = match slot {
+    let labels: Vec<String> = slots
+        .iter()
+        .map(|slot| match slot {
             PageSlot::Prev => "‹".to_string(),
             PageSlot::Next => "›".to_string(),
             PageSlot::Gap => "…".to_string(),
             PageSlot::Page(p) => (p + 1).to_string(),
-        };
+        })
+        .collect();
+    let text_widths: Vec<f32> = labels
+        .iter()
+        .map(|label| pagination_text_width(&painter, label, &font))
+        .collect();
+    let layout = pagination_slot_layout(rect.width(), h, &text_widths);
 
-        let text_w = pagination_text_width(&painter, &label, &font);
-        let cell_w = h.max(text_w + 8.0);
-        let cell_rect = egui::Rect::from_min_size(egui::pos2(x, rect.min.y), egui::vec2(cell_w, h));
-
-        if cell_rect.min.x >= rect.max.x {
-            break;
-        }
+    for (slot_idx, ((slot, label), (x_off, cell_w))) in slots
+        .iter()
+        .zip(labels.iter())
+        .zip(layout.iter().copied())
+        .enumerate()
+    {
+        let cell_rect = egui::Rect::from_min_size(
+            egui::pos2(rect.min.x + x_off, rect.min.y),
+            egui::vec2(cell_w, h),
+        );
 
         match slot {
             PageSlot::Page(p) if *p == page_index => {
@@ -1486,14 +1522,14 @@ pub fn paint_pagination(
                 painter.text(
                     text_pos,
                     egui::Align2::CENTER_CENTER,
-                    &label,
+                    label,
                     font.clone(),
                     text_color,
                 );
                 painter.text(
                     text_pos + egui::vec2(0.5, 0.0),
                     egui::Align2::CENTER_CENTER,
-                    &label,
+                    label,
                     font.clone(),
                     text_color,
                 );
@@ -1503,7 +1539,7 @@ pub fn paint_pagination(
                 painter.text(
                     text_pos,
                     egui::Align2::CENTER_CENTER,
-                    &label,
+                    label,
                     font.clone(),
                     visuals.text_color(),
                 );
@@ -1535,7 +1571,7 @@ pub fn paint_pagination(
                     p.text(
                         cell_rect.center(),
                         egui::Align2::CENTER_CENTER,
-                        &label,
+                        label,
                         font.clone(),
                         visuals.text_color(),
                     );
@@ -1544,15 +1580,13 @@ pub fn paint_pagination(
                     painter.text(
                         cell_rect.center(),
                         egui::Align2::CENTER_CENTER,
-                        &label,
+                        label,
                         font.clone(),
                         visuals.text_color(),
                     );
                 }
             }
         }
-
-        x += cell_w + PAGINATION_GAP;
     }
 }
 // [CRAWRAD:FIM pagination]

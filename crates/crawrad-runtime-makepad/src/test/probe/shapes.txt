@@ -135,18 +135,23 @@ OpenDialog BadgeText 92.5 132.0 35.0 14.0 #a6adc8ff "probe"
 PageControl Box 10.0 34.0 200.0 96.0 #2f2f45ff border #6e7290ff
 PageControl Box 188.0 10.0 22.0 24.0 #3b3b54ff border #9297b5ff
 PageControl Text 195.5 15.0 7.0 14.0 #cdd6f4ff "+"
-Pagination Box 10.0 56.0 28.0 28.0 #00000000 border #42475aff
-Pagination Text 20.5 63.0 7.0 14.0 #6c7086ff "‹"
-Pagination Box 42.0 56.0 28.0 28.0 #345a95ff border #345a95ff
-Pagination Text 52.5 63.0 7.0 14.0 #eef1f6ff "1"
-Pagination Box 74.0 56.0 28.0 28.0 #00000000 border #42475aff
-Pagination Text 84.5 63.0 7.0 14.0 #cdd6f4ff "2"
-Pagination Box 106.0 56.0 28.0 28.0 #00000000 border #42475aff
-Pagination Text 116.5 63.0 7.0 14.0 #cdd6f4ff "3"
-Pagination Box 138.0 56.0 28.0 28.0 #00000000 border #42475aff
-Pagination Text 148.5 63.0 7.0 14.0 #cdd6f4ff "4"
-Pagination Box 170.0 56.0 28.0 28.0 #00000000 border #42475aff
-Pagination Text 180.5 63.0 7.0 14.0 #cdd6f4ff "5"
+Pagination Box 10.0 56.0 19.7 28.0 #00000000 border #42475aff
+Pagination Text 16.4 63.0 7.0 14.0 #6c7086ff "‹"
+Pagination Box 32.5 56.0 19.7 28.0 #345a95ff border #345a95ff
+Pagination Text 38.9 63.0 7.0 14.0 #eef1f6ff "1"
+Pagination Box 55.1 56.0 19.7 28.0 #00000000 border #42475aff
+Pagination Text 61.4 63.0 7.0 14.0 #cdd6f4ff "2"
+Pagination Box 77.6 56.0 19.7 28.0 #00000000 border #42475aff
+Pagination Text 84.0 63.0 7.0 14.0 #cdd6f4ff "3"
+Pagination Box 100.1 56.0 19.7 28.0 #00000000 border #42475aff
+Pagination Text 106.5 63.0 7.0 14.0 #cdd6f4ff "4"
+Pagination Box 122.7 56.0 19.7 28.0 #00000000 border #42475aff
+Pagination Text 129.0 63.0 7.0 14.0 #cdd6f4ff "5"
+Pagination Text 151.6 63.0 7.0 14.0 #cdd6f4ff "…"
+Pagination Box 167.7 56.0 19.7 28.0 #00000000 border #42475aff
+Pagination Text 170.6 63.0 14.0 14.0 #cdd6f4ff "10"
+Pagination Box 190.3 56.0 19.7 28.0 #00000000 border #42475aff
+Pagination Text 196.6 63.0 7.0 14.0 #cdd6f4ff "›"
 PaintBox Dashed 10.0 10.0 200.0 120.0 #9297b5ff
 PaintBox Text 92.5 63.0 35.0 14.0 #cdd6f4ff "probe"
 Panel Box 10.0 10.0 200.0 120.0 #2f2f45ff border #6e7290ff

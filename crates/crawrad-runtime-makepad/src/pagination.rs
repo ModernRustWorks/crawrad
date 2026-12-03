@@ -132,6 +132,33 @@ pub fn pagination_slots(
     slots
 }
 
+/// Computes `(x_offset, cell_width)` for every pagination slot so that all slots
+/// fit inside `avail_w` without truncating buttons when the control is taller or
+/// narrower than the sum of natural cell widths.
+pub fn pagination_slot_layout(avail_w: f32, rect_h: f32, text_widths: &[f32]) -> Vec<(f32, f32)> {
+    if text_widths.is_empty() || avail_w <= 0.0 {
+        return Vec::new();
+    }
+    let base = PAGINATION_CELL.min(rect_h.max(1.0));
+    let natural: Vec<f32> = text_widths.iter().map(|&tw| base.max(tw + 8.0)).collect();
+    let gap_count = text_widths.len().saturating_sub(1) as f32;
+    let natural_total: f32 = natural.iter().sum::<f32>() + gap_count * PAGINATION_GAP;
+    let scale = if natural_total > avail_w && natural_total > 0.0 {
+        avail_w / natural_total
+    } else {
+        1.0
+    };
+    let gap = PAGINATION_GAP * scale;
+    let mut x = 0.0f32;
+    let mut out = Vec::with_capacity(text_widths.len());
+    for w in natural {
+        let cell_w = w * scale;
+        out.push((x, cell_w));
+        x += cell_w + gap;
+    }
+    out
+}
+
 #[crawrad_note::note("pagination-drawpagecell")]
 #[derive(Live, LiveHook, LiveRegister)]
 #[repr(C)]
@@ -215,16 +242,22 @@ impl Widget for CrawradPagination {
 
                 let mut hovered_slot = None;
                 if rel_y >= 0.0 && rel_y <= h {
-                    let mut x = 0.0;
-                    for (slot_idx, slot) in slots.iter().enumerate() {
-                        let label = match slot {
-                            PageSlot::Prev => "‹".to_string(),
-                            PageSlot::Next => "›".to_string(),
-                            PageSlot::Gap => "…".to_string(),
-                            PageSlot::Page(p) => (p + 1).to_string(),
-                        };
-                        let text_w = self.measure_text_width(cx, &label);
-                        let cell_w = h.max(text_w + 8.0);
+                    let text_widths: Vec<f32> = slots
+                        .iter()
+                        .map(|slot| {
+                            let label = match slot {
+                                PageSlot::Prev => "‹".to_string(),
+                                PageSlot::Next => "›".to_string(),
+                                PageSlot::Gap => "…".to_string(),
+                                PageSlot::Page(p) => (p + 1).to_string(),
+                            };
+                            self.measure_text_width(cx, &label)
+                        })
+                        .collect();
+                    let layout = pagination_slot_layout(r.size.x as f32, h, &text_widths);
+                    for (slot_idx, (slot, (x, cell_w))) in
+                        slots.iter().zip(layout.iter().copied()).enumerate()
+                    {
                         if rel_x >= x && rel_x < x + cell_w {
                             let is_clickable = match slot {
                                 PageSlot::Prev => self.page_index > 0,
@@ -237,7 +270,6 @@ impl Widget for CrawradPagination {
                             }
                             break;
                         }
-                        x += cell_w + PAGINATION_GAP;
                     }
                 }
                 if self.hovered != hovered_slot {
@@ -259,16 +291,20 @@ impl Widget for CrawradPagination {
                 let h = r.size.y as f32;
 
                 if rel_y >= 0.0 && rel_y <= h {
-                    let mut x = 0.0;
-                    for slot in &slots {
-                        let label = match slot {
-                            PageSlot::Prev => "‹".to_string(),
-                            PageSlot::Next => "›".to_string(),
-                            PageSlot::Gap => "…".to_string(),
-                            PageSlot::Page(p) => (p + 1).to_string(),
-                        };
-                        let text_w = self.measure_text_width(cx, &label);
-                        let cell_w = h.max(text_w + 8.0);
+                    let text_widths: Vec<f32> = slots
+                        .iter()
+                        .map(|slot| {
+                            let label = match slot {
+                                PageSlot::Prev => "‹".to_string(),
+                                PageSlot::Next => "›".to_string(),
+                                PageSlot::Gap => "…".to_string(),
+                                PageSlot::Page(p) => (p + 1).to_string(),
+                            };
+                            self.measure_text_width(cx, &label)
+                        })
+                        .collect();
+                    let layout = pagination_slot_layout(r.size.x as f32, h, &text_widths);
+                    for (slot, (x, cell_w)) in slots.iter().zip(layout.iter().copied()) {
                         if rel_x >= x && rel_x < x + cell_w {
                             let new_index = match slot {
                                 PageSlot::Prev if self.page_index > 0 => Some(self.page_index - 1),
@@ -291,7 +327,6 @@ impl Widget for CrawradPagination {
                             }
                             return;
                         }
-                        x += cell_w + PAGINATION_GAP;
                     }
                 }
             }
@@ -347,19 +382,28 @@ impl Widget for CrawradPagination {
         self.draw_current.color = current_fg;
         self.draw_disabled.color = disabled_fg;
 
-        let mut x = 0.0;
-        for (slot_idx, slot) in slots.iter().enumerate() {
-            if x as f64 >= rect.size.x {
-                break;
-            }
-            let label = match slot {
+        let labels: Vec<String> = slots
+            .iter()
+            .map(|slot| match slot {
                 PageSlot::Prev => "‹".to_string(),
                 PageSlot::Next => "›".to_string(),
                 PageSlot::Gap => "…".to_string(),
                 PageSlot::Page(p) => (p + 1).to_string(),
-            };
-            let text_w = self.measure_text_width(cx, &label);
-            let cell_w = height.max(text_w + 8.0);
+            })
+            .collect();
+        let text_widths: Vec<f32> = labels
+            .iter()
+            .map(|label| self.measure_text_width(cx, label))
+            .collect();
+        let layout = pagination_slot_layout(rect.size.x as f32, height, &text_widths);
+
+        for (slot_idx, (((slot, label), text_w), (x, cell_w))) in slots
+            .iter()
+            .zip(labels.iter())
+            .zip(text_widths.iter().copied())
+            .zip(layout.iter().copied())
+            .enumerate()
+        {
             let cell_rect = Rect {
                 pos: dvec2(rect.pos.x + x as f64, rect.pos.y),
                 size: dvec2(cell_w as f64, rect.size.y),
@@ -371,51 +415,49 @@ impl Widget for CrawradPagination {
             match slot {
                 PageSlot::Page(p) if *p == self.page_index => {
                     self.draw_cell_current.draw_abs(cx, cell_rect);
-                    self.draw_current.draw_abs(cx, text_pos, &label);
+                    self.draw_current.draw_abs(cx, text_pos, label);
                     self.draw_current
-                        .draw_abs(cx, dvec2(text_pos.x + 0.5, text_pos.y), &label);
+                        .draw_abs(cx, dvec2(text_pos.x + 0.5, text_pos.y), label);
                 }
                 PageSlot::Gap => {
-                    self.draw_disabled.draw_abs(cx, text_pos, &label);
+                    self.draw_disabled.draw_abs(cx, text_pos, label);
                 }
                 PageSlot::Prev => {
                     let is_disabled = self.page_index == 0;
                     if is_disabled {
                         self.draw_cell.draw_abs(cx, cell_rect);
-                        self.draw_disabled.draw_abs(cx, text_pos, &label);
+                        self.draw_disabled.draw_abs(cx, text_pos, label);
                     } else if self.hovered == Some(slot_idx) {
                         self.draw_cell_hover.draw_abs(cx, cell_rect);
-                        self.draw_text.draw_abs(cx, text_pos, &label);
+                        self.draw_text.draw_abs(cx, text_pos, label);
                     } else {
                         self.draw_cell.draw_abs(cx, cell_rect);
-                        self.draw_text.draw_abs(cx, text_pos, &label);
+                        self.draw_text.draw_abs(cx, text_pos, label);
                     }
                 }
                 PageSlot::Next => {
                     let is_disabled = self.page_index + 1 >= page_count;
                     if is_disabled {
                         self.draw_cell.draw_abs(cx, cell_rect);
-                        self.draw_disabled.draw_abs(cx, text_pos, &label);
+                        self.draw_disabled.draw_abs(cx, text_pos, label);
                     } else if self.hovered == Some(slot_idx) {
                         self.draw_cell_hover.draw_abs(cx, cell_rect);
-                        self.draw_text.draw_abs(cx, text_pos, &label);
+                        self.draw_text.draw_abs(cx, text_pos, label);
                     } else {
                         self.draw_cell.draw_abs(cx, cell_rect);
-                        self.draw_text.draw_abs(cx, text_pos, &label);
+                        self.draw_text.draw_abs(cx, text_pos, label);
                     }
                 }
                 PageSlot::Page(_) => {
                     if self.hovered == Some(slot_idx) {
                         self.draw_cell_hover.draw_abs(cx, cell_rect);
-                        self.draw_text.draw_abs(cx, text_pos, &label);
+                        self.draw_text.draw_abs(cx, text_pos, label);
                     } else {
                         self.draw_cell.draw_abs(cx, cell_rect);
-                        self.draw_text.draw_abs(cx, text_pos, &label);
+                        self.draw_text.draw_abs(cx, text_pos, label);
                     }
                 }
             }
-
-            x += cell_w + PAGINATION_GAP;
         }
 
         DrawStep::done()

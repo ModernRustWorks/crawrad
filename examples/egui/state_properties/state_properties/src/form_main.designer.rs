@@ -2226,6 +2226,33 @@ pub fn pagination_text_width(painter: &egui::Painter, text: &str, font: &egui::F
         .x
 }
 
+/// Computes `(x_offset, cell_width)` for every pagination slot so that all slots
+/// fit inside `avail_w` without truncating buttons when the control is taller or
+/// narrower than the sum of natural cell widths.
+pub fn pagination_slot_layout(avail_w: f32, rect_h: f32, text_widths: &[f32]) -> Vec<(f32, f32)> {
+    if text_widths.is_empty() || avail_w <= 0.0 {
+        return Vec::new();
+    }
+    let base = PAGINATION_CELL.min(rect_h.max(1.0));
+    let natural: Vec<f32> = text_widths.iter().map(|&tw| base.max(tw + 8.0)).collect();
+    let gap_count = text_widths.len().saturating_sub(1) as f32;
+    let natural_total: f32 = natural.iter().sum::<f32>() + gap_count * PAGINATION_GAP;
+    let scale = if natural_total > avail_w && natural_total > 0.0 {
+        avail_w / natural_total
+    } else {
+        1.0
+    };
+    let gap = PAGINATION_GAP * scale;
+    let mut x = 0.0f32;
+    let mut out = Vec::with_capacity(text_widths.len());
+    for w in natural {
+        let cell_w = w * scale;
+        out.push((x, cell_w));
+        x += cell_w + gap;
+    }
+    out
+}
+
 /// Draws pagination page buttons.
 ///
 /// Colours come strictly from `visuals`:
@@ -2249,7 +2276,6 @@ pub fn paint_pagination(
     let painter = painter.with_clip_rect(clip);
 
     let h = rect.height();
-    let mut x = rect.min.x;
 
     let max_page = slots
         .iter()
@@ -2259,21 +2285,31 @@ pub fn paint_pagination(
         })
         .max();
 
-    for (slot_idx, slot) in slots.iter().enumerate() {
-        let label = match slot {
+    let labels: Vec<String> = slots
+        .iter()
+        .map(|slot| match slot {
             PageSlot::Prev => "‹".to_string(),
             PageSlot::Next => "›".to_string(),
             PageSlot::Gap => "…".to_string(),
             PageSlot::Page(p) => (p + 1).to_string(),
-        };
+        })
+        .collect();
+    let text_widths: Vec<f32> = labels
+        .iter()
+        .map(|label| pagination_text_width(&painter, label, &font))
+        .collect();
+    let layout = pagination_slot_layout(rect.width(), h, &text_widths);
 
-        let text_w = pagination_text_width(&painter, &label, &font);
-        let cell_w = h.max(text_w + 8.0);
-        let cell_rect = egui::Rect::from_min_size(egui::pos2(x, rect.min.y), egui::vec2(cell_w, h));
-
-        if cell_rect.min.x >= rect.max.x {
-            break;
-        }
+    for (slot_idx, ((slot, label), (x_off, cell_w))) in slots
+        .iter()
+        .zip(labels.iter())
+        .zip(layout.iter().copied())
+        .enumerate()
+    {
+        let cell_rect = egui::Rect::from_min_size(
+            egui::pos2(rect.min.x + x_off, rect.min.y),
+            egui::vec2(cell_w, h),
+        );
 
         match slot {
             PageSlot::Page(p) if *p == page_index => {
@@ -2283,14 +2319,14 @@ pub fn paint_pagination(
                 painter.text(
                     text_pos,
                     egui::Align2::CENTER_CENTER,
-                    &label,
+                    label,
                     font.clone(),
                     text_color,
                 );
                 painter.text(
                     text_pos + egui::vec2(0.5, 0.0),
                     egui::Align2::CENTER_CENTER,
-                    &label,
+                    label,
                     font.clone(),
                     text_color,
                 );
@@ -2300,7 +2336,7 @@ pub fn paint_pagination(
                 painter.text(
                     text_pos,
                     egui::Align2::CENTER_CENTER,
-                    &label,
+                    label,
                     font.clone(),
                     visuals.text_color(),
                 );
@@ -2332,7 +2368,7 @@ pub fn paint_pagination(
                     p.text(
                         cell_rect.center(),
                         egui::Align2::CENTER_CENTER,
-                        &label,
+                        label,
                         font.clone(),
                         visuals.text_color(),
                     );
@@ -2341,15 +2377,13 @@ pub fn paint_pagination(
                     painter.text(
                         cell_rect.center(),
                         egui::Align2::CENTER_CENTER,
-                        &label,
+                        label,
                         font.clone(),
                         visuals.text_color(),
                     );
                 }
             }
         }
-
-        x += cell_w + PAGINATION_GAP;
     }
 }
 /// Returns the summary text for a `MultiSelect` control.
@@ -4317,7 +4351,7 @@ impl Default for FormMain {
 }
 
 impl FormMain {
-    pub const SIZE: [f32; 2] = [1580.0, 872.0];
+    pub const SIZE: [f32; 2] = [1060.0, 800.0];
 
     /// The form, ready to show: the designer values first, your
     /// `OnCreate` last.
@@ -4540,7 +4574,7 @@ let clicked = ui
         ui.set_style(look_saved_label1);
 
         // edit1 — Edit
-        let r = anchor(origin, egui::vec2(280.0, 550.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 70.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_edit1 = ui.style().clone();
         {
             let (size, color) = if self.edit1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.edit1.font.size, self.edit1.font.color) };
@@ -4610,7 +4644,7 @@ let clicked = ui
         ui.set_style(look_saved_edit1);
 
         // memo1 — Memo
-        let r = anchor(origin, egui::vec2(540.0, 706.0), egui::vec2(230.0, 90.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 70.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_memo1 = ui.style().clone();
         {
             let (size, color) = if self.memo1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.memo1.font.size, self.memo1.font.color) };
@@ -4712,7 +4746,7 @@ let clicked = ui
         ui.set_style(look_saved_memo1);
 
         // mask_edit1 — MaskEdit
-        let r = anchor(origin, egui::vec2(1060.0, 373.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 70.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_mask_edit1 = ui.style().clone();
         {
             let (size, color) = if self.mask_edit1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.mask_edit1.font.size, self.mask_edit1.font.color) };
@@ -4854,7 +4888,7 @@ let clicked = ui
         ui.set_style(look_saved_spin_edit1);
 
         // combo_box1 — ComboBox
-        let r = anchor(origin, egui::vec2(280.0, 612.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 132.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_combo_box1 = ui.style().clone();
         {
             let (size, color) = if self.combo_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.combo_box1.font.size, self.combo_box1.font.color) };
@@ -4995,7 +5029,7 @@ let clicked = ui
         ui.set_style(look_saved_combo_box1);
 
         // check_box1 — CheckBox
-        let r = anchor(origin, egui::vec2(800.0, 70.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 132.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_check_box1 = ui.style().clone();
         {
             let (size, color) = if self.check_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.check_box1.font.size, self.check_box1.font.color) };
@@ -5073,7 +5107,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         ui.set_style(look_saved_check_box1);
 
         // radio_button1 — RadioButton
-        let r = anchor(origin, egui::vec2(1060.0, 435.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 132.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_radio_button1 = ui.style().clone();
         {
             let (size, color) = if self.radio_button1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.radio_button1.font.size, self.radio_button1.font.color) };
@@ -5162,7 +5196,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         ui.set_style(look_saved_toggle1);
 
         // track_bar1 — TrackBar
-        let r = anchor(origin, egui::vec2(280.0, 674.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 194.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let __ro = if self.track_bar1.readonly { Some(self.track_bar1.clone()) } else { None };
         if self.track_bar1.visible {
             let is_enabled = self.track_bar1.enabled;
@@ -5210,7 +5244,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         }
 
         // progress_bar1 — ProgressBar
-        let r = anchor(origin, egui::vec2(800.0, 132.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 194.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.progress_bar1.visible {
             let is_enabled = self.progress_bar1.enabled;
             ui.add_enabled_ui(is_enabled, |ui| {
@@ -5238,7 +5272,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         }
 
         // scroll_bar1 — ScrollBar
-        let r = anchor(origin, egui::vec2(1060.0, 497.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 194.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.scroll_bar1.visible {
             let bounds = (self.scroll_bar1.min, self.scroll_bar1.max);
             let steps = (self.scroll_bar1.small_change, self.scroll_bar1.large_change);
@@ -5266,7 +5300,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         }
 
         // list_box1 — ListBox
-        let r = anchor(origin, egui::vec2(20.0, 256.0), egui::vec2(230.0, 96.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(20.0, 256.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_list_box1 = ui.style().clone();
         {
             let (size, color) = if self.list_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.list_box1.font.size, self.list_box1.font.color) };
@@ -5350,7 +5384,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         ui.set_style(look_saved_list_box1);
 
         // check_list_box1 — CheckListBox
-        let r = anchor(origin, egui::vec2(280.0, 736.0), egui::vec2(230.0, 120.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 256.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_check_list_box1 = ui.style().clone();
         {
             let (size, color) = if self.check_list_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.check_list_box1.font.size, self.check_list_box1.font.color) };
@@ -5422,7 +5456,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         ui.set_style(look_saved_check_list_box1);
 
         // list_view1 — ListView
-        let r = anchor(origin, egui::vec2(800.0, 194.0), egui::vec2(230.0, 150.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 256.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_list_view1 = ui.style().clone();
         {
             let (size, color) = if self.list_view1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.list_view1.font.size, self.list_view1.font.color) };
@@ -5543,7 +5577,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         ui.set_style(look_saved_list_view1);
 
         // tree_view1 — TreeView
-        let r = anchor(origin, egui::vec2(1060.0, 559.0), egui::vec2(230.0, 160.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 256.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_tree_view1 = ui.style().clone();
         {
             let (size, color) = if self.tree_view1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.tree_view1.font.size, self.tree_view1.font.color) };
@@ -5602,7 +5636,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         ui.set_style(look_saved_tree_view1);
 
         // grid1 — Grid
-        let r = anchor(origin, egui::vec2(20.0, 370.0), egui::vec2(230.0, 200.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(20.0, 318.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let __ro = if self.grid1.readonly { Some(self.grid1.clone()) } else { None };
         if self.grid1.visible {
             let layout = crawrad_runtime::string_grid::GridLayout::from_props(
@@ -5701,7 +5735,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         }
 
         // multi_select1 — MultiSelect
-        let r = anchor(origin, egui::vec2(540.0, 70.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 318.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_multi_select1 = ui.style().clone();
         {
             let (size, color) = if self.multi_select1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.multi_select1.font.size, self.multi_select1.font.color) };
@@ -5778,7 +5812,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         ui.set_style(look_saved_multi_select1);
 
         // chips1 — Chips
-        let r = anchor(origin, egui::vec2(800.0, 362.0), egui::vec2(230.0, 56.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 318.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_chips1 = ui.style().clone();
         {
             let (size, color) = if self.chips1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.chips1.font.size, self.chips1.font.color) };
@@ -5856,7 +5890,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         ui.set_style(look_saved_chips1);
 
         // badge1 — Badge
-        let r = anchor(origin, egui::vec2(1060.0, 737.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 318.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_badge1 = ui.style().clone();
         {
             let (size, color) = if self.badge1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.badge1.font.size, self.badge1.font.color) };
@@ -5900,7 +5934,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
         ui.set_style(look_saved_badge1);
 
         // button4 — Button
-        let r = anchor(origin, egui::vec2(20.0, 588.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(20.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_button4 = ui.style().clone();
         {
             let (size, color) = if self.button4.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.button4.font.size, self.button4.font.color) };
@@ -5938,7 +5972,7 @@ let clicked = ui
         ui.set_style(look_saved_button4);
 
         // bit_btn1 — BitBtn
-        let r = anchor(origin, egui::vec2(540.0, 132.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.bit_btn1.visible {
 let is_enabled = self.bit_btn1.enabled;
 let clicked = ui
@@ -5981,7 +6015,7 @@ let clicked = ui
         }
 
         // speed_button1 — SpeedButton
-        let r = anchor(origin, egui::vec2(800.0, 436.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.speed_button1.visible {
 let is_enabled = self.speed_button1.enabled;
 let clicked = ui
@@ -6032,7 +6066,7 @@ let clicked = ui
         }
 
         // link_label1 — LinkLabel
-        let r = anchor(origin, egui::vec2(1060.0, 799.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_link_label1 = ui.style().clone();
         {
             let (size, color) = if self.link_label1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.link_label1.font.size, self.link_label1.font.color) };
@@ -6064,7 +6098,7 @@ let clicked = ui
         ui.set_style(look_saved_link_label1);
 
         // image1 — Image
-        let r = anchor(origin, egui::vec2(20.0, 650.0), egui::vec2(230.0, 105.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(20.0, 442.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.image1.visible {
             let is_enabled = self.image1.enabled;
             let bytes = self.image1.picture.bytes();
@@ -6116,7 +6150,7 @@ let clicked = ui
         }
 
         // shape1 — Shape
-        let r = anchor(origin, egui::vec2(540.0, 194.0), egui::vec2(230.0, 64.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 442.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.shape1.visible {
             let is_enabled = self.shape1.enabled;
             ui.add_enabled_ui(is_enabled, |ui| {
@@ -6161,7 +6195,7 @@ let clicked = ui
         }
 
         // paint_box1 — PaintBox
-        let r = anchor(origin, egui::vec2(800.0, 498.0), egui::vec2(230.0, 105.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 442.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.paint_box1.visible {
             let is_enabled = self.paint_box1.enabled;
             ui.add_enabled_ui(is_enabled, |ui| {
@@ -6177,7 +6211,7 @@ let clicked = ui
         }
 
         // bevel1 — Bevel
-        let r = anchor(origin, egui::vec2(1320.0, 70.0), egui::vec2(230.0, 50.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 442.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.bevel1.visible {
             ui.add_enabled_ui(self.bevel1.enabled, |ui| {
                 paint_bevel(ui.painter(), r, &self.bevel1.bevel_shape, self.bevel1.bevel_style == "Raised", ui.visuals());
@@ -6192,7 +6226,7 @@ let clicked = ui
         }
 
         // panel1 — Panel
-        let r = anchor(origin, egui::vec2(280.0, 70.0), egui::vec2(230.0, 120.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(20.0, 504.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_panel1 = ui.style().clone();
         {
             let (size, color) = if self.panel1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.panel1.font.size, self.panel1.font.color) };
@@ -6259,7 +6293,7 @@ let clicked = ui
         ui.set_style(look_saved_panel1);
 
         // group_box1 — GroupBox
-        let r = anchor(origin, egui::vec2(540.0, 276.0), egui::vec2(230.0, 120.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 504.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_group_box1 = ui.style().clone();
         {
             let (size, color) = if self.group_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.group_box1.font.size, self.group_box1.font.color) };
@@ -6287,7 +6321,7 @@ let clicked = ui
         ui.set_style(look_saved_group_box1);
 
         // category_panel1 — CategoryPanel
-        let r = anchor(origin, egui::vec2(800.0, 621.0), egui::vec2(230.0, 160.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 504.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_category_panel1 = ui.style().clone();
         {
             let (size, color) = if self.category_panel1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.category_panel1.font.size, self.category_panel1.font.color) };
@@ -6328,7 +6362,7 @@ let clicked = ui
         ui.set_style(look_saved_category_panel1);
 
         // card1 — Card
-        let r = anchor(origin, egui::vec2(1320.0, 138.0), egui::vec2(230.0, 140.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 504.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_card1 = ui.style().clone();
         {
             let (size, color) = if self.card1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.card1.font.size, self.card1.font.color) };
@@ -6376,7 +6410,7 @@ let clicked = ui
         ui.set_style(look_saved_card1);
 
         // page_control1 — PageControl
-        let r = anchor(origin, egui::vec2(280.0, 208.0), egui::vec2(230.0, 200.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(20.0, 566.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_page_control1 = ui.style().clone();
         {
             let (size, color) = if self.page_control1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.page_control1.font.size, self.page_control1.font.color) };
@@ -6426,7 +6460,7 @@ let clicked = ui
         ui.set_style(look_saved_page_control1);
 
         // scroll_box1 — ScrollBox
-        let r = anchor(origin, egui::vec2(540.0, 414.0), egui::vec2(230.0, 150.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 566.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if !self.scroll_box1.parent_color && self.scroll_box1.color.a > 0 {
             let c = self.scroll_box1.color;
             ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
@@ -6478,7 +6512,7 @@ let clicked = ui
         }
 
         // splitter1 — Splitter
-        let r = anchor(origin, egui::vec2(1060.0, 70.0 + self.splitter1.offset), egui::vec2(230.0, 100.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 566.0 + self.splitter1.offset), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.splitter1.visible {
             let is_enabled = self.splitter1.enabled;
             let _ = (self.splitter1.auto_snap, self.splitter1.beveled);
@@ -6505,7 +6539,7 @@ let clicked = ui
         }
 
         // drawer1 — Drawer
-        let r = anchor(origin, egui::vec2(1320.0, 296.0), egui::vec2(230.0, 320.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 566.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_drawer1 = ui.style().clone();
         {
             let (size, color) = if self.drawer1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.drawer1.font.size, self.drawer1.font.color) };
@@ -6571,7 +6605,7 @@ let clicked = ui
         ui.set_style(look_saved_drawer1);
 
         // breadcrumb1 — Breadcrumb
-        let r = anchor(origin, egui::vec2(280.0, 426.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(20.0, 628.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_breadcrumb1 = ui.style().clone();
         {
             let (size, color) = if self.breadcrumb1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.breadcrumb1.font.size, self.breadcrumb1.font.color) };
@@ -6675,7 +6709,7 @@ let clicked = ui
         ui.set_style(look_saved_breadcrumb1);
 
         // pagination1 — Pagination
-        let r = anchor(origin, egui::vec2(540.0, 582.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 628.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_pagination1 = ui.style().clone();
         {
             let (size, color) = if self.pagination1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.pagination1.font.size, self.pagination1.font.color) };
@@ -6702,23 +6736,24 @@ let clicked = ui
             let mut hovered = None;
             let mut clicked_page: Option<usize> = None;
             if self.pagination1.enabled {
-                let mut x = r.min.x;
-                for (slot_idx, slot) in slots.iter().enumerate() {
-                    let label = match slot {
-                        PageSlot::Prev => "‹".to_string(),
-                        PageSlot::Next => "›".to_string(),
-                        PageSlot::Gap => "…".to_string(),
-                        PageSlot::Page(p) => (p + 1).to_string(),
-                    };
-                    let text_w = pagination_text_width(ui.painter(), &label, &font);
-                    let cell_w = h.max(text_w + 8.0);
+                let text_widths: Vec<f32> = slots
+                    .iter()
+                    .map(|slot| {
+                        let label = match slot {
+                            PageSlot::Prev => "‹".to_string(),
+                            PageSlot::Next => "›".to_string(),
+                            PageSlot::Gap => "…".to_string(),
+                            PageSlot::Page(p) => (p + 1).to_string(),
+                        };
+                        pagination_text_width(ui.painter(), &label, &font)
+                    })
+                    .collect();
+                let layout = pagination_slot_layout(r.width(), h, &text_widths);
+                for (slot_idx, (slot, (x_off, cell_w))) in slots.iter().zip(layout.iter().copied()).enumerate() {
                     let cell_rect = egui::Rect::from_min_size(
-                        egui::pos2(x, r.min.y),
+                        egui::pos2(r.min.x + x_off, r.min.y),
                         egui::vec2(cell_w, h),
                     );
-                    if cell_rect.min.x >= r.max.x {
-                        break;
-                    }
                     let clickable = match slot {
                         PageSlot::Prev => clamped_index > 0,
                         PageSlot::Next => clamped_index + 1 < page_count,
@@ -6739,7 +6774,6 @@ let clicked = ui
                             }
                         }
                     }
-                    x += cell_w + PAGINATION_GAP;
                 }
             }
             if let Some(p) = clicked_page {
@@ -6764,7 +6798,7 @@ let clicked = ui
         ui.set_style(look_saved_pagination1);
 
         // status_bar1 — StatusBar
-        let r = anchor(origin, egui::vec2(1060.0, 188.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 628.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_status_bar1 = ui.style().clone();
         {
             let (size, color) = if self.status_bar1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.status_bar1.font.size, self.status_bar1.font.color) };
@@ -6811,7 +6845,7 @@ let clicked = ui
         ui.set_style(look_saved_status_bar1);
 
         // tool_bar1 — ToolBar
-        let r = anchor(origin, egui::vec2(1320.0, 634.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(800.0, 628.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         if self.tool_bar1.visible {
             let is_enabled = self.tool_bar1.enabled;
             ui.add_enabled_ui(is_enabled, |ui| {
@@ -6831,7 +6865,7 @@ let clicked = ui
         }
 
         // color_box1 — ColorBox
-        let r = anchor(origin, egui::vec2(280.0, 488.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(20.0, 690.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_color_box1 = ui.style().clone();
         {
             let (size, color) = if self.color_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.color_box1.font.size, self.color_box1.font.color) };
@@ -6884,7 +6918,7 @@ let clicked = ui
         ui.set_style(look_saved_color_box1);
 
         // date_time_picker1 — DateTimePicker
-        let r = anchor(origin, egui::vec2(540.0, 644.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(280.0, 690.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_date_time_picker1 = ui.style().clone();
         {
             let (size, color) = if self.date_time_picker1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.date_time_picker1.font.size, self.date_time_picker1.font.color) };
@@ -6965,7 +6999,7 @@ let clicked = ui
         ui.set_style(look_saved_date_time_picker1);
 
         // radio_group1 — RadioGroup
-        let r = anchor(origin, egui::vec2(1060.0, 250.0), egui::vec2(230.0, 105.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let r = anchor(origin, egui::vec2(540.0, 690.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
         let look_saved_radio_group1 = ui.style().clone();
         {
             let (size, color) = if self.radio_group1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.radio_group1.font.size, self.radio_group1.font.color) };

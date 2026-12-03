@@ -2180,20 +2180,26 @@ impl EguiRuntime {
                             );
                             let mut hovered = None;
                             if c.enabled {
-                                let mut x = r.min.x;
-                                for (slot_idx, slot) in slots.iter().enumerate() {
-                                    let label = match slot {
-                                        PageSlot::Prev => "‹".to_string(),
-                                        PageSlot::Next => "›".to_string(),
-                                        PageSlot::Gap => "…".to_string(),
-                                        PageSlot::Page(p) => (p + 1).to_string(),
-                                    };
-                                    let text_w = pagination_text_width(filho.painter(), &label, &font);
-                                    let cell_w = r.height().max(text_w + 8.0);
-                                    let cell_rect = ERect::from_min_size(egui::pos2(x, r.min.y), egui::vec2(cell_w, r.height()));
-                                    if cell_rect.min.x >= r.max.x {
-                                        break;
-                                    }
+                                let text_widths: Vec<f32> = slots
+                                    .iter()
+                                    .map(|slot| {
+                                        let label = match slot {
+                                            PageSlot::Prev => "‹".to_string(),
+                                            PageSlot::Next => "›".to_string(),
+                                            PageSlot::Gap => "…".to_string(),
+                                            PageSlot::Page(p) => (p + 1).to_string(),
+                                        };
+                                        pagination_text_width(filho.painter(), &label, &font)
+                                    })
+                                    .collect();
+                                let layout = pagination_slot_layout(r.width(), r.height(), &text_widths);
+                                for (slot_idx, (slot, (x_off, cell_w))) in
+                                    slots.iter().zip(layout.iter().copied()).enumerate()
+                                {
+                                    let cell_rect = ERect::from_min_size(
+                                        egui::pos2(r.min.x + x_off, r.min.y),
+                                        egui::vec2(cell_w, r.height()),
+                                    );
                                     let is_clickable = match slot {
                                         PageSlot::Prev => atual > 0,
                                         PageSlot::Next => atual + 1 < c.page_count.max(1) as usize,
@@ -2201,20 +2207,26 @@ impl EguiRuntime {
                                         PageSlot::Gap => false,
                                     };
                                     if is_clickable {
-                                        let resp = filho.interact(cell_rect, filho.id().with(("rxp-pag", id, slot_idx)), egui::Sense::click());
+                                        let resp = filho.interact(
+                                            cell_rect,
+                                            filho.id().with(("rxp-pag", id, slot_idx)),
+                                            egui::Sense::click(),
+                                        );
                                         if resp.hovered() {
                                             hovered = Some(slot_idx);
                                         }
                                         if resp.clicked() {
                                             match slot {
                                                 PageSlot::Prev => atual = atual.saturating_sub(1),
-                                                PageSlot::Next => atual = (atual + 1).min(c.page_count.max(1) as usize - 1),
+                                                PageSlot::Next => {
+                                                    atual = (atual + 1)
+                                                        .min(c.page_count.max(1) as usize - 1)
+                                                }
                                                 PageSlot::Page(p) => atual = *p,
                                                 PageSlot::Gap => {}
                                             }
                                         }
                                     }
-                                    x += cell_w + PAGINATION_GAP;
                                 }
                             }
                             let mut painter = filho.painter_at(*r);

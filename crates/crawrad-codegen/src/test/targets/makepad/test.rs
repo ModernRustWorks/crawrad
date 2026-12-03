@@ -3618,3 +3618,71 @@ fn readonly_refuses_the_change_on_makepad_and_on_egui() {
         "a Button holds no value for ReadOnly to refuse"
     );
 }
+
+#[test]
+fn pagination_lays_out_all_max_buttons_slots_makepad() {
+    use crawrad_ir::Value;
+
+    let mut doc = Document::new("Form1", "Form");
+    {
+        let form = doc.node_mut("Form1").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 800.0, 720.0));
+        form.set_name("Form1");
+    }
+    let mut pag = Node::new("pagination1", "Pagination");
+    pag.set_name("pagination1");
+    pag.set_rect(Rect::new(540.0, 582.0, 230.0, 44.0));
+    pag.props.insert("page_count".into(), Value::Int(10));
+    pag.props.insert("page_index".into(), Value::Int(0));
+    pag.props.insert("max_buttons".into(), Value::Int(7));
+    pag.props.insert("show_arrows".into(), Value::Bool(true));
+    doc.add_child("Form1", pag).unwrap();
+
+    let files = GeradorMakepad
+        .gerar(&doc, "pag_app", &crawrad_registry::Registry::builtin())
+        .expect("makepad codegen must succeed");
+    let designer = &files
+        .iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
+        .expect("designer file")
+        .conteudo;
+
+    assert!(designer.contains("page_count: 10"));
+    assert!(designer.contains("max_buttons: 7"));
+    assert!(designer.contains("show_arrows: true"));
+    assert!(
+        designer.contains("pagination.set_max_buttons(cx, self.form.pagination1.max_buttons);")
+    );
+    assert!(designer.contains("pagination.set_page_count(cx, self.form.pagination1.page_count);"));
+    assert!(
+        designer.contains("pagination.set_show_arrows(cx, self.form.pagination1.show_arrows);")
+    );
+
+    let slots = crawrad_runtime_makepad::pagination::pagination_slots(10, 0, 7, true);
+    assert_eq!(slots.len(), 9, "7 page/gap slots + 2 arrows");
+
+    let layout =
+        crawrad_runtime_makepad::pagination::pagination_slot_layout(230.0, 44.0, &[10.0; 9]);
+    assert_eq!(
+        layout.len(),
+        9,
+        "all 7 page/gap slots + 2 arrows must be laid out inside 230x44"
+    );
+    for (x, w) in &layout {
+        assert!(
+            *x >= 0.0 && *w > 0.0 && x + w <= 230.0 + 1e-3,
+            "slot ({x}, {w}) must stay inside the 230px rect"
+        );
+    }
+
+    let widget_src = include_str!("../../../../../crawrad-runtime-makepad/src/pagination.rs");
+    assert!(
+        widget_src.contains("pagination_slot_layout("),
+        "CrawradPagination must lay out slots through `pagination_slot_layout`"
+    );
+    assert!(
+        !widget_src.contains("height.max(text_w + 8.0)")
+            && !widget_src.contains("h.max(text_w + 8.0)"),
+        "CrawradPagination must not size cells by full widget height, which truncates a 230x44 control to 4 page buttons"
+    );
+}
