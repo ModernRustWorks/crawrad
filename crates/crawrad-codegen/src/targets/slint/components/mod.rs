@@ -309,14 +309,40 @@ const TAKES_ENABLED: &[&str] = &[
 // RadioButton, ListView, DateTimePicker, SpinEdit. `SpinEdit` wires its own
 // `{field}_enabled` property onto its inner `TextInput` and step `TouchArea`s.
 
-/// Classes whose slint element takes `read-only`.
-// `SpinEdit` is absent on purpose: its outer element is a `Rectangle`, and it
-// binds `{field}_read_only` directly onto its inner `TextInput`.
+/// Classes whose slint outer element takes `read-only` directly.
+// Only `LineEdit` and `TextEdit` accept `read-only` on the outer element.
+// Two bind it on an inner element instead and are absent here on purpose:
+// `SpinEdit`, whose outer element is a `Rectangle` and which binds
+// `{field}_read_only` onto its inner `TextInput`, and `DateTimePicker`, which
+// does the same. The other twelve value-bearing controls have no `read-only`
+// property on their Slint widget at all, so they enforce `readonly` in their
+// callbacks and let `sync_ui` restore the widget.
 const TAKES_READONLY: &[&str] = &["Edit", "Memo", "MaskEdit"];
+
+/// Shared boolean state fields that receive a root `in-out property` and a
+/// `sync_ui` push.
+///
+/// Unlike `bindable_states`, this includes `readonly` for EVERY class that
+/// declares `pub readonly: bool` (all 16 value-bearing controls), so both
+/// outer-bound widgets, inner-bound widgets (`DateTimePicker`), and
+/// callback-guarded widgets (`CheckListBox`, etc.) share one root property.
+fn synced_shared_states(class: &str) -> Vec<&'static str> {
+    let mut v = Vec::new();
+    if has_field(class, "visible") {
+        v.push("visible");
+    }
+    if has_field(class, "enabled") && TAKES_ENABLED.contains(&class) {
+        v.push("enabled");
+    }
+    if has_field(class, "readonly") {
+        v.push("readonly");
+    }
+    v
+}
 
 fn sync_shared_state(class: &str, field: &str) -> String {
     let mut out = String::new();
-    for (field_name, _) in bindable_states(class) {
+    for field_name in synced_shared_states(class) {
         out.push_str(&format!(
             "        if let Ok(app_guard) = app.lock() {{
                          window.set_{field}_{field_name}(app_guard.form.{field}.{field_name});
@@ -335,16 +361,13 @@ pub fn shared_state_properties(node: &Node, field: &str) -> Vec<String> {
     // A Timer has no `visible`, and nor does any other non-visual
     // component: "universal" turned out to mean "every component that
     // declares the field". Ask the struct instead of assuming.
-    bindable_states(&node.class)
+    synced_shared_states(&node.class)
         .into_iter()
-        .map(|(field_name, _)| {
+        .map(|field_name| {
             let initial = match field_name {
                 "visible" => crate::targets::slint::layout::is_visible(node),
                 "enabled" => crate::targets::slint::layout::is_enabled(node),
-                _ => matches!(
-                    node.props.get("read_only"),
-                    Some(crawrad_ir::Value::Bool(true))
-                ),
+                _ => crate::targets::slint::layout::is_readonly(node),
             };
             format!("in-out property <bool> {field}_{field_name}: {initial};")
         })

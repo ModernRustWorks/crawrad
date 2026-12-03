@@ -105,3 +105,8 @@ pub fn is_enabled(node: &Node) -> bool {
 pub fn is_checked(node: &Node) -> bool {
     matches!(node.props.get("checked"), Some(Value::Bool(true)))
 }
+
+/// Checks if a component node is set to read-only (defaults to false).
+pub fn is_readonly(node: &Node) -> bool {
+    matches!(node.props.get("readonly"), Some(Value::Bool(true)))
+}

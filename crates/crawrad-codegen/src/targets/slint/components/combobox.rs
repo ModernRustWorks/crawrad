@@ -19,8 +19,13 @@ impl SlintComponentCodegen for ComboBoxCodegen {
         emit_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           let idx = app_guard.form.{field}.selected.map_or(-1, |i| i as i32);\n\
+             \x20           window.set_{field}_current_index(idx);\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -57,6 +62,17 @@ impl SlintComponentCodegen for ComboBoxCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_selected(int, string);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let selected_idx = match node.props.get("item_index") {
+            Some(Value::Int(i)) if *i >= 0 => *i,
+            _ => -1,
+        };
+        vec![format!(
+            "in-out property <int> {name}_current_index: {selected_idx};"
+        )]
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {
@@ -120,15 +136,22 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
             calls.push_str(&format!("                    f.form.{h_name}();\n"));
         }
     }
+    let tail = util::emit_sync_tail(16);
+    // Slint's `ComboBox` widget has no `read-only` property; refuse selection
+    // changes here when `readonly` is true and let `sync_ui` snap the combo back.
     code.push_str(&format!(
         "        {{\n\
          \x20           let form = app.clone();\n\
+         \x20           let weak = window.as_weak();\n\
          \x20           window.on_{field}_selected(move |idx, val| {{\n\
-         \x20               if let Ok(mut f) = form.lock() {{\n\
+         \x20               if let Ok(mut f) = form.lock()\n\
+         \x20                   && !f.form.{field}.readonly\n\
+         \x20               {{\n\
          \x20                   f.form.{field}.selected = if idx >= 0 {{ Some(idx as usize) }} else {{ None }};\n\
          \x20                   f.form.{field}.text = val.to_string();\n\
          {calls}\
          \x20               }}\n\
+         {tail}\
          \x20           }});\n\
          \x20       }}\n"
     ));
@@ -147,22 +170,21 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
         .map(|it| format!("\"{}\"", util::escape_slint_string(it)))
         .collect();
     let items_slice = items_esc.join(", ");
-    let selected_idx = match node.props.get("item_index") {
-        Some(Value::Int(i)) if *i >= 0 => *i,
-        _ => -1,
-    };
     let en = layout::is_enabled(node);
     let pos = layout::position(x, y);
 
+    // Slint's `ComboBox` widget has no `read-only` property. Bind `current-index`
+    // two-way to a root property so the callback can refuse selection changes
+    // when `readonly` is true and `sync_ui` restores the displayed item.
     let mut out = String::new();
     out.push_str(&format!("        {name} := ComboBox {{\n"));
     out.push_str(&format!("            {pos}\n"));
     out.push_str(&format!("            width: {w:.1}px;\n"));
     out.push_str(&format!("            height: {h:.1}px;\n"));
     out.push_str(&format!("            model: [{items_slice}];\n"));
-    if selected_idx >= 0 {
-        out.push_str(&format!("            current-index: {selected_idx};\n"));
-    }
+    out.push_str(&format!(
+        "            current-index <=> root.{name}_current_index;\n"
+    ));
     if !en {
         out.push_str("            enabled: false;\n");
     }

@@ -99,16 +99,25 @@ impl SlintComponentCodegen for MultiSelectCodegen {
     ) -> Result<String, crate::Erro> {
         // multi_select on_change handler
         let on_change_call = util::format_handler_call(node, "on_change")?;
-        if on_change_call.is_empty() {
-            return Ok(String::new());
-        }
+        let binding = if on_change_call.is_empty() {
+            "f"
+        } else {
+            "mut f"
+        };
+        let tail = util::emit_sync_tail(16);
+        // Slint has no built-in MultiSelect widget or `read-only` property;
+        // refuse selection clicks in the callback when `readonly` is true.
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_clicked(move || {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok({binding}) = form.lock()\n\
+             \x20                   && !f.form.{field}.readonly\n\
+             \x20               {{\n\
              {on_change_call}\
              \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ))

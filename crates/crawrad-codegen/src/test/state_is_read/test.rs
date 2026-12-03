@@ -523,27 +523,30 @@ fn every_state_field_is_read_by_the_drawing_makepad() {
     );
 }
 
-/// **What slint ignores today: 514 of its fields (down from 606).**
+/// **What slint ignores today: 498 of its fields.**
 ///
 /// The other two targets record their debt as a list of names. Slint gets a
 /// number, because hundreds of fields remain unbound while the target catches
 /// up with `sync_ui`.
 ///
-/// **The drop from 606 to 514 is not debt paid: it is the probe repaired.**
-/// `SLINT.acesso` was `"self.form."`, a string the slint designer never emits
-/// -- `sync_ui` accesses `app_guard.form.<field>.<prop>` and the callbacks
-/// access `f.form.<field>.<prop>` -- so the gate was blind to every read
-/// introduced since #79 and recorded 92 already-honoured fields as debt.
-/// Not one line of the generator changed in this commit; the generator is
-/// exactly what it was, and 92 of its fields were being slandered.
+/// **514 -> 498 is sixteen fields paid by #68**, and nothing else: the probe
+/// itself was repaired in its own commit, which is where 606 -> 514 came from.
+/// The thirteen are the `readonly` of `CheckBox`, `CheckListBox`, `Chips`,
+/// `ColorBox`, `ComboBox`, `DateTimePicker`, `Grid`, `MultiSelect`,
+/// `RadioButton`, `RadioGroup`, `SpinEdit`, `Toggle` and `TrackBar`; the other
+/// three are `CheckListBox.checked_items`, `CheckListBox.items` and
+/// `SpinEdit.value`, which had to start being pushed for the refusal to be
+/// able to snap a control back.
+///
+/// No `*.readonly` field is left in the measured set.
 ///
 /// The number is held by **equality**, not by a ceiling, so it keeps both
-/// halves of the list's discipline: a NEW ignored field pushes it above 514
-/// and fails, and a field that gets honoured drops it below 514 and fails
+/// halves of the list's discipline: a NEW ignored field pushes it above 498
+/// and fails, and a field that gets honoured drops it below 498 and fails
 /// until the number is lowered. It only goes down.
 ///
-/// **514 today, zero in the end.**
-const DIVIDA_SLINT: usize = 514;
+/// **498 today, zero in the end.**
+const DIVIDA_SLINT: usize = 498;
 
 /// **Verification of the slint target** — the gate #69 exists for.
 ///

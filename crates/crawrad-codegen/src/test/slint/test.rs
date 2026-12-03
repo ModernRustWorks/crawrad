@@ -345,7 +345,16 @@ fn test_slint_generator_emits_lists_and_numerical_controls() {
             .conteudo
             .contains("model: [\"Light\", \"Dark\", \"Auto\"];")
     );
-    assert!(slint_file.conteudo.contains("current-index: 1;"));
+    assert!(
+        slint_file
+            .conteudo
+            .contains("in-out property <int> cbo_theme_current_index: 1;")
+    );
+    assert!(
+        slint_file
+            .conteudo
+            .contains("current-index <=> root.cbo_theme_current_index;")
+    );
     assert!(
         slint_file
             .conteudo
@@ -1193,7 +1202,13 @@ fn test_slint_slice1_components() {
         "Chips border-radius missing"
     );
     assert!(
-        sc.contains("background: index == 1 ? Palette.accent-background : Palette.border;"),
+        sc.contains("in-out property <int> chp_tags_item_index: 1;"),
+        "Chips item_index root property missing"
+    );
+    assert!(
+        sc.contains(
+            "background: index == root.chp_tags_item_index ? Palette.accent-background : Palette.border;"
+        ),
         "Chips background binding missing"
     );
     assert!(
@@ -1205,7 +1220,9 @@ fn test_slint_slice1_components() {
         "Chips border-color missing"
     );
     assert!(
-        sc.contains("color: index == 1 ? Palette.alternate-background : Palette.foreground;"),
+        sc.contains(
+            "color: index == root.chp_tags_item_index ? Palette.alternate-background : Palette.foreground;"
+        ),
         "Chips text color binding missing"
     );
     assert!(sc.contains("text: \"×\";"), "Chips removable cross missing");
@@ -2079,6 +2096,12 @@ fn test_slint_slice4_components() {
     assert!(
         sc.contains("clb_pick_label := Text"),
         "ColorBox label missing"
+        sc.contains("in-out property <string> clb_pick_current_value: \"Red\";"),
+        "ColorBox combo current-value root property missing"
+    );
+    assert!(
+        sc.contains("current-value <=> root.clb_pick_current_value;"),
+        "ColorBox combo current-value binding missing"
     );
     assert!(
         sc.contains("in-out property <string> clb_pick_label: \"Red\";"),
@@ -2536,7 +2559,9 @@ fn test_slint_slice5_components() {
         "CheckListBox item text missing"
     );
     assert!(
-        sc.contains("toggled => { root.clb_tasks_toggled(0, self.checked); }"),
+        sc.contains(
+            "toggled => { if (root.clb_tasks_readonly) { self.checked = !self.checked; } else { root.clb_tasks_toggled(0, self.checked); } }"
+        ),
         "CheckListBox toggled wiring missing"
     );
     assert!(
@@ -3366,6 +3391,109 @@ fn check_list_box_omits_empty_lock_when_unwired_and_emits_handler_when_wired() {
     assert!(
         wired.contains("f.form.clb_opts_change();"),
         "wired CheckListBox must invoke its on_change handler"
+fn form_with_all_readonly_controls(readonly: bool) -> Document {
+    let reg = crawrad_registry::Registry::builtin();
+    let mut doc = Document::new("FormReadonly", "Form");
+    {
+        let form = doc.node_mut("FormReadonly").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 900.0, 900.0));
+        form.set_name("FormReadonly");
+        form.set_text("ReadOnly Form");
+    }
+
+    let classes: &[(&str, &str)] = &[
+        ("CheckBox", "chk_ro"),
+        ("CheckListBox", "clb_ro"),
+        ("Chips", "chp_ro"),
+        ("ColorBox", "col_ro"),
+        ("ComboBox", "cbo_ro"),
+        ("DateTimePicker", "dtp_ro"),
+        ("Edit", "edt_ro"),
+        ("Grid", "grd_ro"),
+        ("MaskEdit", "msk_ro"),
+        ("Memo", "mmo_ro"),
+        ("MultiSelect", "msl_ro"),
+        ("RadioButton", "rdo_ro"),
+        ("RadioGroup", "rgr_ro"),
+        ("SpinEdit", "spn_ro"),
+        ("Toggle", "tgl_ro"),
+        ("TrackBar", "trk_ro"),
+    ];
+
+    for (idx, (class, name)) in classes.iter().enumerate() {
+        let mut node = reg
+            .instantiate(
+                class,
+                *name,
+                Rect::new(10.0, 10.0 + idx as f32 * 45.0, 180.0, 32.0),
+            )
+            .expect("catalogue instantiates readonly control");
+        node.props
+            .insert("readonly".to_string(), Value::Bool(readonly));
+        if *class == "Chips" {
+            node.props
+                .insert("removable".to_string(), Value::Bool(true));
+        }
+        if *class == "SpinEdit" {
+            node.props.insert("min_value".to_string(), Value::Int(0));
+            node.props.insert("max_value".to_string(), Value::Int(50));
+            node.props.insert("value".to_string(), Value::Int(12));
+        }
+        let _ = doc.add_child("FormReadonly", node);
+    }
+    doc
+}
+
+#[test]
+fn slint_readonly_reaches_all_sixteen_value_controls_without_disabling_them() {
+    let doc = form_with_all_readonly_controls(true);
+    let reg = crawrad_registry::Registry::builtin();
+
+    // 1. The generated Slint markup with all 16 controls in readonly mode must
+    //    compile cleanly with zero diagnostics under slint-interpreter 1.9.2.
+    let markup = valid_markup(&doc);
+    let diags = diagnostics(&markup);
+    assert!(
+        diags.is_empty(),
+        "readonly markup failed slint compiler:\n{}\n-- markup --\n{markup}",
+        diags.join("\n")
+    );
+
+    // 2. The generated Rust designer must parse cleanly as valid Rust syntax.
+    let files = GeradorSlint
+        .gerar(&doc, "ro_app", &reg)
+        .expect("must generate readonly form");
+    let designer = &files
+        .iter()
+        .find(|f| f.caminho.to_str().unwrap() == "src/FormReadonly.designer.rs")
+        .expect("designer file")
+        .conteudo;
+    syn::parse_file(designer).expect("generated designer.rs must be valid Rust syntax");
+
+    // 3. Every one of the 16 value-bearing controls declares its root readonly
+    //    property initialized from design-time `readonly` and pushes it in `sync_ui`.
+    let all_fields = [
+        "chk_ro", "clb_ro", "chp_ro", "col_ro", "cbo_ro", "dtp_ro", "edt_ro", "grd_ro", "msk_ro",
+        "mmo_ro", "msl_ro", "rdo_ro", "rgr_ro", "spn_ro", "tgl_ro", "trk_ro",
+    ];
+    for field in all_fields {
+        assert!(
+            designer.contains(&format!("in-out property <bool> {field}_readonly: true;")),
+            "{field} missing design-time readonly root property"
+        );
+        assert!(
+            designer.contains(&format!(
+                "window.set_{field}_readonly(app_guard.form.{field}.readonly);"
+            )),
+            "{field} missing sync_ui readonly push"
+        );
+    }
+
+    // 4. `readonly` is NOT `enabled`: none of the 16 controls may emit
+    //    `enabled: false;` when `enabled` is true and only `readonly` is true.
+    assert!(
+        !markup.contains("enabled: false;"),
+        "readonly must never fake itself by disabling controls:\n{markup}"
     );
 }
 
@@ -3397,6 +3525,96 @@ fn multi_select_omits_empty_lock_when_unwired_and_emits_handler_when_wired() {
     assert!(
         wired.contains("f.form.mse_tags_change();"),
         "wired MultiSelect must invoke its on_change handler"
+fn slint_readonly_refuses_changes_for_check_box_toggle_radio_button_and_radio_group() {
+    let doc = form_with_all_readonly_controls(true);
+    let reg = crawrad_registry::Registry::builtin();
+    let files = GeradorSlint
+        .gerar(&doc, "ro_app", &reg)
+        .expect("must generate");
+    let designer = &files
+        .iter()
+        .find(|f| f.caminho.to_str().unwrap() == "src/FormReadonly.designer.rs")
+        .unwrap()
+        .conteudo;
+
+    // CheckBox: two-way `checked` binding + `sync_ui` restore + readonly callback guard.
+    assert!(
+        designer.contains("in-out property <bool> chk_ro_checked: false;"),
+        "CheckBox must declare a root checked property"
+    );
+    assert!(
+        designer.contains("checked <=> root.chk_ro_checked;"),
+        "CheckBox must bind checked two-way so sync_ui can snap refused toggles back"
+    );
+    assert!(
+        designer.contains("window.set_chk_ro_checked(app_guard.form.chk_ro.checked);"),
+        "CheckBox must push checked in sync_ui"
+    );
+    assert!(
+        designer.contains("&& !f.form.chk_ro.readonly"),
+        "CheckBox callback must refuse toggles when readonly is true"
+    );
+
+    // Toggle: two-way `checked` binding + `sync_ui` restore + readonly callback guard.
+    assert!(
+        designer.contains("in-out property <bool> tgl_ro_checked: false;"),
+        "Toggle must declare a root checked property"
+    );
+    assert!(
+        designer.contains("checked <=> root.tgl_ro_checked;"),
+        "Toggle must bind checked two-way so sync_ui can snap refused toggles back"
+    );
+    assert!(
+        designer.contains("window.set_tgl_ro_checked(app_guard.form.tgl_ro.checked);"),
+        "Toggle must push checked in sync_ui"
+    );
+    assert!(
+        designer.contains("&& !f.form.tgl_ro.readonly"),
+        "Toggle callback must refuse toggles when readonly is true"
+    );
+
+    // RadioButton: dot driven by root property + `sync_ui` + readonly callback guard.
+    assert!(
+        designer.contains("in-out property <bool> rdo_ro_checked: false;"),
+        "RadioButton must declare a root checked property"
+    );
+    assert!(
+        designer.contains("if root.rdo_ro_checked : Rectangle {"),
+        "RadioButton dot must bind to root checked property"
+    );
+    assert!(
+        designer.contains("visible: root.rdo_ro_visible;"),
+        "RadioButton outer visibility must stay independent of checked state"
+    );
+    assert!(
+        designer.contains("window.set_rdo_ro_checked(app_guard.form.rdo_ro.checked);"),
+        "RadioButton must push checked in sync_ui"
+    );
+    assert!(
+        designer.contains("&& !f.form.rdo_ro.readonly"),
+        "RadioButton callback must refuse clicks when readonly is true"
+    );
+
+    // RadioGroup: dot driven by root property + `sync_ui` + readonly callback guard.
+    assert!(
+        designer.contains("in-out property <int> rgr_ro_selected_index: -1;"),
+        "RadioGroup must declare a root selected_index property"
+    );
+    assert!(
+        designer.contains("if root.rgr_ro_selected_index == 0 : Rectangle {"),
+        "RadioGroup option dot must bind to root selected_index property"
+    );
+    assert!(
+        designer.contains("visible: root.rgr_ro_visible;"),
+        "RadioGroup outer visibility must stay independent of selected option"
+    );
+    assert!(
+        designer.contains("window.set_rgr_ro_selected_index(idx);"),
+        "RadioGroup must push selected_index in sync_ui"
+    );
+    assert!(
+        designer.contains("&& !f.form.rgr_ro.readonly"),
+        "RadioGroup callback must refuse selection changes when readonly is true"
     );
 }
 
@@ -3543,5 +3761,154 @@ fn color_box_combines_if_let_when_unwired_and_emits_handler_when_wired() {
     assert!(
         wired.contains("f.form.cbx_color_change();"),
         "wired ColorBox must invoke its on_change handler"
+fn slint_readonly_refuses_changes_for_combo_color_box_chips_check_list_box_multi_select_and_grid() {
+    let doc = form_with_all_readonly_controls(true);
+    let reg = crawrad_registry::Registry::builtin();
+    let files = GeradorSlint
+        .gerar(&doc, "ro_app", &reg)
+        .expect("must generate");
+    let designer = &files
+        .iter()
+        .find(|f| f.caminho.to_str().unwrap() == "src/FormReadonly.designer.rs")
+        .unwrap()
+        .conteudo;
+
+    // ComboBox: two-way current-index + `sync_ui` restore + readonly guard.
+    assert!(
+        designer.contains("current-index <=> root.cbo_ro_current_index;"),
+        "ComboBox must bind current-index two-way so sync_ui restores refused selections"
+    );
+    assert!(
+        designer.contains("window.set_cbo_ro_current_index(idx);"),
+        "ComboBox must push current-index in sync_ui"
+    );
+    assert!(
+        designer.contains("&& !f.form.cbo_ro.readonly"),
+        "ComboBox callback must refuse selection changes when readonly is true"
+    );
+
+    // ColorBox: two-way combo selection + `sync_ui` restore + readonly guard.
+    assert!(
+        designer.contains("current-index <=> root.col_ro_current_index;"),
+        "ColorBox must bind combo current-index two-way"
+    );
+    assert!(
+        designer.contains("current-value <=> root.col_ro_current_value;"),
+        "ColorBox must bind combo current-value two-way"
+    );
+    assert!(
+        designer.contains("window.set_col_ro_current_value("),
+        "ColorBox must restore combo current-value in sync_ui"
+    );
+    assert!(
+        designer.contains("&& !f.form.col_ro.readonly"),
+        "ColorBox callback must refuse color changes when readonly is true"
+    );
+
+    // Chips: reactive item_index + readonly guard on BOTH selected and removed callbacks.
+    assert!(
+        designer.contains("background: index == root.chp_ro_item_index ?"),
+        "Chips highlight must bind to root item_index"
+    );
+    assert!(
+        designer.contains("window.set_chp_ro_item_index(app_guard.form.chp_ro.item_index as i32);"),
+        "Chips must push item_index in sync_ui"
+    );
+    assert_eq!(
+        designer.matches("&& !f.form.chp_ro.readonly").count(),
+        2,
+        "Chips must guard BOTH selected and removed callbacks against readonly"
+    );
+
+    // CheckListBox: in-place markup toggle revert + Rust readonly guard.
+    assert!(
+        designer.contains(
+            "toggled => { if (root.clb_ro_readonly) { self.checked = !self.checked; } else { root.clb_ro_toggled(0, self.checked); } }"
+        ),
+        "CheckListBox inner CheckBoxes must revert visual toggle when readonly is true"
+    );
+    assert!(
+        designer.contains("&& !f.form.clb_ro.readonly"),
+        "CheckListBox Rust callback must refuse mutations when readonly is true"
+    );
+
+    // MultiSelect: readonly guard in click callback.
+    assert!(
+        designer.contains("&& !f.form.msl_ro.readonly"),
+        "MultiSelect callback must refuse clicks when readonly is true"
+    );
+
+    // Grid: readonly guard in cell_selected callback.
+    assert!(
+        designer.contains("&& !f.form.grd_ro.readonly"),
+        "Grid cell_selected callback must refuse selection/mutations when readonly is true"
+    );
+}
+
+#[test]
+fn slint_readonly_handles_date_time_picker_spin_edit_and_track_bar() {
+    let doc = form_with_all_readonly_controls(true);
+    let reg = crawrad_registry::Registry::builtin();
+    let files = GeradorSlint
+        .gerar(&doc, "ro_app", &reg)
+        .expect("must generate");
+    let designer = &files
+        .iter()
+        .find(|f| f.caminho.to_str().unwrap() == "src/FormReadonly.designer.rs")
+        .unwrap()
+        .conteudo;
+
+    // DateTimePicker: native `read-only` bound on inner `TextInput` + Rust guard.
+    assert!(
+        designer.contains("read-only: root.dtp_ro_readonly;"),
+        "DateTimePicker inner TextInput must bind read-only to root readonly property"
+    );
+    assert!(
+        designer.contains("&& !f.form.dtp_ro.readonly"),
+        "DateTimePicker edited callback must also refuse mutations when readonly is true"
+    );
+
+    // SpinEdit: SpinBox has no read-only property; bind value two-way, wire edited, guard & restore.
+    assert!(
+        designer.contains("callback spn_ro_edited(int);"),
+        "SpinEdit must declare an edited callback"
+    );
+    assert!(
+        designer.contains("in-out property <int> spn_ro_value: 12;"),
+        "SpinEdit must declare a root value property"
+    );
+    assert!(
+        designer.contains("value <=> root.spn_ro_value;"),
+        "SpinEdit SpinBox must bind value two-way so sync_ui can restore refused edits"
+    );
+    assert!(
+        designer.contains("edited(val) => { root.spn_ro_edited(val); }"),
+        "SpinEdit SpinBox must wire edited callback"
+    );
+    assert!(
+        designer.contains("window.set_spn_ro_value(app_guard.form.spn_ro.value as i32);"),
+        "SpinEdit must push value in sync_ui"
+    );
+    assert!(
+        designer.contains("&& !f.form.spn_ro.readonly"),
+        "SpinEdit edited callback must refuse edits when readonly is true"
+    );
+
+    // TrackBar: Slider has no read-only property; bind value two-way, guard & restore.
+    assert!(
+        designer.contains("in-out property <float> trk_ro_value: 0.0;"),
+        "TrackBar must declare a root value property"
+    );
+    assert!(
+        designer.contains("value <=> root.trk_ro_value;"),
+        "TrackBar Slider must bind value two-way so sync_ui can snap refused drags back"
+    );
+    assert!(
+        designer.contains("window.set_trk_ro_value(app_guard.form.trk_ro.position as f32);"),
+        "TrackBar must push position in sync_ui"
+    );
+    assert!(
+        designer.contains("&& !f.form.trk_ro.readonly"),
+        "TrackBar changed callback must refuse changes when readonly is true"
     );
 }

@@ -91,10 +91,7 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     let hint = layout::str_val(node, "text_hint").unwrap_or("");
     let hint_esc = util::escape_slint_string(hint);
     let en = layout::is_enabled(node);
-    let read_only = matches!(
-        node.props.get("read_only"),
-        Some(crawrad_ir::Value::Bool(true))
-    );
+    let read_only = layout::is_readonly(node);
     let pos = layout::position(x, y);
 
     let mut out = String::new();
