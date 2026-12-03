@@ -30,8 +30,6 @@ pub fn marca_em(texto: &str) -> Option<(usize, bool)> {
     None
 }
 
-const CORPO_DO_STUB: &str = "        \n";
-
 fn bloco_do_stub(
     reg: &crawrad_registry::Registry,
     classe: &str,
@@ -48,7 +46,7 @@ fn bloco_do_stub(
             let args = crate::events::call_args_from_params(&params);
             format!("        self.base.{base_f}({args});\n")
         }
-        None => CORPO_DO_STUB.to_string(),
+        None => crate::events::stub_body(f),
     };
     format!(
         "\n    {}\n    pub fn {f}({params}) {{\n{body}    }}\n",
@@ -90,10 +88,6 @@ fn e_marca_do_handler(linha: &str, nome: &str) -> bool {
     !componente.is_empty()
         && (eh_evento_conhecido(evento) || evento.starts_with("on_"))
         && crate::e_nome_derivado(componente, evento, nome)
-}
-
-fn corpo_vazio(corpo: &str) -> bool {
-    corpo.lines().all(|l| l.trim().is_empty())
 }
 
 pub fn stubs(
@@ -250,7 +244,9 @@ pub fn podaveis(
         let Some(bloco) = bloco_marcado(fonte, &ext, nome) else {
             continue;
         };
-        if !corpo_vazio(&fonte[ext.corpo.clone()]) {
+        // Deleting what somebody typed is unforgivable, so an orphan goes only
+        // if its body was never written -- blank, or the generated `todo!`.
+        if !crate::events::body_is_untouched(&fonte[ext.corpo.clone()], nome) {
             continue;
         }
         if elo::citado_fora(fonte, nome, bloco.clone()) {
