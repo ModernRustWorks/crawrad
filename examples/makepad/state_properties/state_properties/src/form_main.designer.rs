@@ -2053,9 +2053,9 @@ live_design! {
             color_box1 = <View> {
                 margin: {left: 280, top: 488}
                 width: 230, height: 44
-                flow: Right, align: { y: 0.5 }, spacing: 4.0
-                color_box1_swatch = <RoundedView> { width: 14.0, height: 14.0, show_bg: true, draw_bg: { color: #000, border_radius: 2.0 } }
-                color_box1_list = <DropDown> { width: Fill, height: Fill, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"] }
+                flow: Overlay, align: { x: 0.0, y: 0.5 }
+                color_box1_list = <DropDown> { width: Fill, height: Fill, margin: 0.0, align: { x: 0.0, y: 0.5 }, padding: { top: 0.0, bottom: 0.0, left: 24.0, right: 22.5 }, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"] }
+                color_box1_swatch = <RoundedView> { width: 14.0, height: 14.0, margin: { left: 5.0 }, show_bg: true, draw_bg: { color: #000, border_radius: 2.0 } }
             }
             date_time_picker1 = <View> {
                 margin: {left: 540, top: 644}

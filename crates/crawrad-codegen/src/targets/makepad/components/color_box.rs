@@ -7,6 +7,12 @@ use crate::identificador;
 use crate::targets::makepad::{layout, state};
 use crawrad_ir::{Document, Node};
 
+/// The swatch's side, and the gap between it and the field's left edge. The
+/// label's own left padding is `GUTTER + SWATCH + GUTTER`, so the colour name
+/// starts after the swatch instead of under it.
+const SWATCH: f32 = 14.0;
+const GUTTER: f32 = 5.0;
+
 pub struct ColorBoxCodegen;
 
 impl MakepadComponentCodegen for ColorBoxCodegen {
@@ -102,6 +108,23 @@ impl MakepadComponentCodegen for ColorBoxCodegen {
     ) -> Result<String, crate::Erro> {
         let pos = layout::posicao(x, y);
         let name = identificador(node.name())?;
+        // ONE PIECE, by the rule the maintainer stated at the ColorBox: "o
+        // componente e unico, nao da para ter duas cores dentro do
+        // componente". The swatch used to be a sibling of the field -- a
+        // 14 px square on the FORM's background with `spacing: 4.0` between
+        // them -- so the control read as two surfaces side by side.
+        //
+        // It is now `flow: Overlay`, the idiom already proven on the makepad
+        // SpinEdit: the `DropDown` takes the whole control and keeps its own
+        // theme surface, and the swatch paints OVER it, inside its left edge.
+        // In an Overlay the later child draws above the earlier one, so the
+        // field is emitted first. The `DropDown`'s own padding is
+        // `<THEME_MSPACE_1> { left: (THEME_SPACE_2), right: 22.5 }`
+        // (`makepad-widgets-1.0.0/src/drop_down.rs:29`), so `right` is kept at
+        // 22.5 for its chevron and `left` is widened to clear the swatch;
+        // `align: { x: 0., y: 0. }` there (line 27) is top-left, so y: 0.5
+        // centres the label against the swatch.
+        let label_left = GUTTER + SWATCH + GUTTER;
         let labels = crawrad_ir::Color::STANDARD
             .iter()
             .map(|(n, _)| crate::literal(n))
@@ -111,9 +134,9 @@ impl MakepadComponentCodegen for ColorBoxCodegen {
             "            {name} = <View> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
-             \x20               flow: Right, align: {{ y: 0.5 }}, spacing: 4.0\n\
-             \x20               {name}_swatch = <RoundedView> {{ width: 14.0, height: 14.0, show_bg: true, draw_bg: {{ color: #000, border_radius: 2.0 }} }}\n\
-             \x20               {name}_list = <DropDown> {{ width: Fill, height: Fill, labels: [{labels}] }}\n\
+             \x20               flow: Overlay, align: {{ x: 0.0, y: 0.5 }}\n\
+             \x20               {name}_list = <DropDown> {{ width: Fill, height: Fill, margin: 0.0, align: {{ x: 0.0, y: 0.5 }}, padding: {{ top: 0.0, bottom: 0.0, left: {label_left:.1}, right: 22.5 }}, labels: [{labels}] }}\n\
+             \x20               {name}_swatch = <RoundedView> {{ width: {SWATCH:.1}, height: {SWATCH:.1}, margin: {{ left: {GUTTER:.1} }}, show_bg: true, draw_bg: {{ color: #000, border_radius: 2.0 }} }}\n\
              \x20           }}\n"
         ))
     }
