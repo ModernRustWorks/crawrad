@@ -45,12 +45,14 @@
 // whole product — there is no longer an FFI adapter where it could live.
 #![forbid(unsafe_code)]
 
+pub mod check;
 pub mod dependencies;
 pub mod emission;
 pub mod events;
 pub mod link;
 pub mod locales;
 pub mod scaffold;
+pub mod stamp;
 pub mod targets;
 
 pub use dependencies as dependencias;

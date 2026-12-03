@@ -115,8 +115,21 @@ fn egui_ignores_the_makepad_look() {
         .gerar(&doc_round, "app", &reg)
         .expect("generating round egui form");
 
+    let digest_plain = crate::stamp::form_digest(&doc_plain).expect("plain form digest");
+    let digest_round = crate::stamp::form_digest(&doc_round).expect("round form digest");
+    let normalize = |files: Vec<crate::Arquivo>, digest: &str| -> Vec<crate::Arquivo> {
+        files
+            .into_iter()
+            .map(|mut f| {
+                f.conteudo = f.conteudo.replace(digest, "<form-digest>");
+                f
+            })
+            .collect()
+    };
+
     assert_eq!(
-        out_plain, out_round,
+        normalize(out_plain, &digest_plain),
+        normalize(out_round, &digest_round),
         "egui codegen output must be identical with or without `makepad.look`"
     );
 }

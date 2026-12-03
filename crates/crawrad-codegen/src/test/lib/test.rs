@@ -173,15 +173,25 @@ fn o_projeto_gerado_nao_depende_de_nenhum_crate_nosso() {
     // `crawrad` in dependencies") and half-code. Now it is all in code, which is
     // where it counts — the manifest belongs to the user, who can put whatever they want there.
     //
-    // ONE named exception: the startup-failure reporter. It interprets
-    // nothing — it only tells the person why the window never opened — and
-    // `crawrad-runtime` is already in every egui form project's manifest
-    // (`dependencies.rs`, since the file dialogs). Anything else of
-    // ours in the generated code still fails here.
+    // TWO named exceptions:
+    // 1. The startup-failure reporter. It interprets nothing — it only tells the
+    //    person why the window never opened — and `crawrad-runtime` is already in
+    //    every egui form project's manifest (`dependencies.rs`, since the file dialogs).
+    // 2. The generator provenance stamp (`crawrad-codegen <ver> ...`, issue #48),
+    //    which is a comment and string literal naming the generator, not a crate
+    //    dependency.
+    // Anything else of ours in the generated code still fails here.
     const STARTUP_REPORTER: &str = "crawrad_runtime::report_startup_failure(";
-    let arqs = gerar(&documento());
+    let doc = documento();
+    let stamp_label = crate::stamp::Stamp::for_document("egui", &doc)
+        .expect("stamp")
+        .label();
+    let arqs = gerar(&doc);
     for a in &arqs {
-        let code = a.conteudo.replace(STARTUP_REPORTER, "");
+        let code = a
+            .conteudo
+            .replace(STARTUP_REPORTER, "")
+            .replace(&stamp_label, "");
         assert!(
             !code.contains("crawrad_") && !code.contains("crawrad-"),
             "{} references our crate",

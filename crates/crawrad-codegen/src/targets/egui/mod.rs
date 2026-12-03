@@ -121,7 +121,7 @@ impl Gerador for GeradorRxp {
             })
             .collect();
 
-        Ok(vec![
+        let mut files = vec![
             Arquivo {
                 caminho: PathBuf::from("src/main.rs"),
                 conteudo: main_rs(&form_nome, &tipo, raiz),
@@ -142,6 +142,8 @@ impl Gerador for GeradorRxp {
                 &crate::events::handler_nodes(doc, &emitidos, base),
                 base.map(|b| (b, doc)),
             )?,
-        ])
+        ];
+        crate::stamp::stamp_generated_files(&mut files, self.alvo(), doc)?;
+        Ok(files)
     }
 }

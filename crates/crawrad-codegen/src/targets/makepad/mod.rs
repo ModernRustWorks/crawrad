@@ -105,7 +105,7 @@ impl Gerador for GeradorMakepad {
             })
             .collect();
 
-        Ok(vec![
+        let mut files = vec![
             Arquivo {
                 caminho: PathBuf::from("src/main.rs"),
                 conteudo: main_app::main_rs(&form_nome, &tipo),
@@ -128,6 +128,8 @@ impl Gerador for GeradorMakepad {
                 &crate::events::handler_nodes(doc, &emitidos, base),
                 base.map(|b| (b, doc)),
             )?,
-        ])
+        ];
+        crate::stamp::stamp_generated_files(&mut files, self.alvo(), doc)?;
+        Ok(files)
     }
 }

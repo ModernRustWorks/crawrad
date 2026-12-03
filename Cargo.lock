@@ -957,6 +957,7 @@ dependencies = [
  "crawrad-runtime-slint",
  "egui",
  "serde_json",
+ "sha2 0.10.9",
  "slint-interpreter",
  "syn 2.0.119",
  "thiserror 2.0.21",

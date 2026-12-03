@@ -108,6 +108,8 @@ impl Gerador for SlintGenerator {
             base_ref.map(|b| (b, doc)),
         )?;
 
-        Ok(vec![main_file, designer_rs_file, user_stubs_file])
+        let mut files = vec![main_file, designer_rs_file, user_stubs_file];
+        crate::stamp::stamp_generated_files(&mut files, self.alvo(), doc)?;
+        Ok(files)
     }
 }

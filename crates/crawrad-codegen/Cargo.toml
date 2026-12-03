@@ -8,10 +8,21 @@ publish = false
 authors.workspace = true
 
 [dependencies]
+# Reads component manifests so a project resolves against the SAME registry
+# the IDE uses: `Registry::builtin()` plus everything under `components/`.
+# These were dev-dependencies while only the test suite parsed a manifest; the
+# resolution moved into the library (`check::registry_with_workspace_components`)
+# because the regeneration example and the committed-example gate were resolving
+# projects differently, and the example forms carrying an installed `Connection`
+# failed with `UnknownClass` against the thinner registry. One shared resolution
+# is worth these two crates; two copies of it already cost a false failure.
+crawrad-package.workspace = true
+serde_json.workspace = true
 crawrad-note = { workspace = true }
 crawrad-ir.workspace = true
 crawrad-registry.workspace = true
 crawrad-component.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 
 [lints]
@@ -45,11 +56,6 @@ crawrad-runtime-egui.workspace = true
 crawrad-runtime-makepad.workspace = true
 crawrad-runtime-slint.workspace = true
 egui = "0.36.1"
-# The `Connection` gate reads the REAL `crawrad.toml` — the same file that
-# would go to crates.io — instead of an `ExternalComponent` written in the test.
-# Fake components prove a fake generator.
-crawrad-package.workspace = true
-serde_json.workspace = true
 # Compiles the generated `.slint` markup and reports the compiler's diagnostics.
 # `default-features = false`: the test needs the compiler, not a renderer or a
 # windowing backend.
