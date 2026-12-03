@@ -426,18 +426,17 @@ const DIVIDA_MAKEPAD: &[&str] = &[
     "TabSheet.visible",
 ];
 
-/// **The whole designer**, on purpose, unlike the other two.
+/// **The `sync_ui` and `app_main` half of the slint designer.**
 ///
-/// egui slices from `show()` and Makepad from its two sync snippets, because
-/// in both there IS a place where the drawing reads state and the rest only
-/// writes. In slint there is no such place: the designer defines no sync
-/// function at all. Slicing nothing would be arbitrary, so the whole file
-/// counts as the body -- which is LENIENT: anything that even mentions
-/// `self.form.x.field` passes. A field this gate still reports as ignored is
-/// therefore ignored for certain, and the measured debt is a floor, never an
-/// exaggeration.
+/// Matches the discipline of `leitura_egui` (`show()`) and `leitura_makepad`
+/// (`sync_ui` + `handle_actions`): `impl Default for FormMain` sits above
+/// `fn sync_ui(` and is trimmed out so writing defaults never counts as reading
+/// state.
 fn leitura_slint(fonte: &str) -> String {
-    fonte.to_string()
+    let i = fonte
+        .find("fn sync_ui(")
+        .expect("the slint designer always has `sync_ui()`");
+    fonte[i..].to_string()
 }
 
 const EGUI: Alvo = Alvo {
@@ -457,8 +456,10 @@ const MAKEPAD: Alvo = Alvo {
 const SLINT: Alvo = Alvo {
     nome: "slint",
     designer: designer_slint,
-    // The app holds the form, as in Makepad.
-    acesso: "self.form.",
+    // `sync_ui` accesses `app_guard.form.<field>.<prop>` and callbacks access
+    // `f.form.<field>.<prop>`. Using `self.form.` kept the gate blind to every
+    // read introduced since `sync_ui` was added (#79).
+    acesso: ".form.",
     leitura: leitura_slint,
 };
 
@@ -522,24 +523,27 @@ fn every_state_field_is_read_by_the_drawing_makepad() {
     );
 }
 
-/// **What slint ignores today: 606 of its fields — every one it has.**
+/// **What slint ignores today: 514 of its fields (down from 606).**
 ///
 /// The other two targets record their debt as a list of names. Slint gets a
-/// number, because 606 names would record 606 symptoms of ONE cause: the
-/// generator writes state into the markup as literals
-/// (`visible: true;`, `enabled: true;`) and emits no sync function at all, so
-/// nothing in Rust ever reads a component's state. The click handlers are
-/// there and correct -- `toggle_enabled()` flips the state -- and the screen
-/// never hears about it (#68).
+/// number, because hundreds of fields remain unbound while the target catches
+/// up with `sync_ui`.
+///
+/// **The drop from 606 to 514 is not debt paid: it is the probe repaired.**
+/// `SLINT.acesso` was `"self.form."`, a string the slint designer never emits
+/// -- `sync_ui` accesses `app_guard.form.<field>.<prop>` and the callbacks
+/// access `f.form.<field>.<prop>` -- so the gate was blind to every read
+/// introduced since #79 and recorded 92 already-honoured fields as debt.
+/// Not one line of the generator changed in this commit; the generator is
+/// exactly what it was, and 92 of its fields were being slandered.
 ///
 /// The number is held by **equality**, not by a ceiling, so it keeps both
-/// halves of the list's discipline: a NEW ignored field pushes it above 606
-/// and fails, and a field that gets honoured drops it below 606 and fails
+/// halves of the list's discipline: a NEW ignored field pushes it above 514
+/// and fails, and a field that gets honoured drops it below 514 and fails
 /// until the number is lowered. It only goes down.
 ///
-/// **606 today, zero in the end.** When #68 binds the markup to state, this
-/// collapses in one step rather than 606.
-const DIVIDA_SLINT: usize = 606;
+/// **514 today, zero in the end.**
+const DIVIDA_SLINT: usize = 514;
 
 /// **Verification of the slint target** — the gate #69 exists for.
 ///
