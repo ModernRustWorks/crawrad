@@ -8,7 +8,9 @@
 //! cargo run -p crawrad-ide
 //! ```
 
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// Every profile, not just release: see `crawrad_os::console` for why a debug
+// console cost us the splash entirely (issue #107).
+#![windows_subsystem = "windows"]
 #![forbid(unsafe_code)]
 
 pub mod support;
@@ -54,7 +56,19 @@ mod app_icon_test;
 #[path = "test/mcp_descriptions/test.rs"]
 mod mcp_descriptions_test;
 
+#[cfg(test)]
+#[path = "test/splash/test.rs"]
+mod splash_test;
+
+pub(crate) const SPLASH_PRODUCT: crawrad_splash::Product = crawrad_splash::Product {
+    version: env!("CARGO_PKG_VERSION"),
+    authors: env!("CARGO_PKG_AUTHORS"),
+    license: env!("CARGO_PKG_LICENSE"),
+};
+
 fn main() {
+    // Started from a terminal, write to THAT terminal; from a shortcut, nothing.
+    crawrad_os::console::attach_to_parent();
     // A packaged build (tools/bundle) reads its fonts from `resources/` beside the exe.
     if option_env!("MAKEPAD_PACKAGE_DIR").is_some()
         && let Some(dir) = std::env::current_exe()
@@ -75,7 +89,10 @@ fn main() {
             !cfg!(debug_assertions),
         );
     }));
-    crawrad_splash::open(makepad_widgets::makepad_platform::shader_progress::progress);
+    crawrad_splash::open(
+        SPLASH_PRODUCT,
+        makepad_widgets::makepad_platform::shader_progress::progress,
+    );
     // Preloads the component catalog and builtin registry at IDE startup to eliminate any latency
     let _ = crawrad_project::installed::ide_catalog();
     let reg = crawrad_registry::Registry::builtin();

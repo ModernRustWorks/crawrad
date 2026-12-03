@@ -54,9 +54,24 @@ pub trait Painter: Send + 'static {
 
 #[note("splash-window-spawn")]
 pub fn spawn(painter: impl Painter) {
-    let _ = std::thread::Builder::new()
+    // A splash that cannot open must SAY so once. Every failure below used to
+    // be silent: the spawn result was discarded, a panic in the painter died
+    // with the thread, and `run` returned on a null window with no word. That
+    // is how the splash became invisible without anyone noticing (issue #107).
+    let spawned = std::thread::Builder::new()
         .name("splash".into())
-        .spawn(move || window::run(Box::new(painter)));
+        .spawn(move || {
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                window::run(Box::new(painter))
+            }))
+            .is_err()
+            {
+                eprintln!("splash: the painter panicked; no splash will be shown");
+            }
+        });
+    if let Err(e) = spawned {
+        eprintln!("splash: could not start its thread: {e}");
+    }
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -77,6 +92,7 @@ mod window {
         InvalidateRect, PAINTSTRUCT, SRCCOPY, SelectObject, SetBkMode, SetDIBitsToDevice,
         SetTextColor, TRANSPARENT,
     };
+    use windows_sys::Win32::System::Console::GetConsoleWindow;
     use windows_sys::Win32::UI::HiDpi::{
         DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetThreadDpiAwarenessContext,
     };
@@ -114,10 +130,42 @@ mod window {
     }
 
     #[note("splash-window-window-search")]
-    struct Search {
+    pub(super) struct Search {
+        pub(super) pid: u32,
+        pub(super) own: HWND,
+        /// This process's console window, when it has one.
+        pub(super) console: HWND,
+        pub(super) found: bool,
+    }
+
+    /// Whether an enumerated window means the application has shown up.
+    ///
+    /// Kept pure so it can be tested: the `unsafe` enumeration around it
+    /// cannot be.
+    ///
+    /// The console is excluded, and that exclusion is the whole reason the
+    /// splash was invisible (issue #107). On this Windows the console window
+    /// is attributed to the application's OWN pid -- measured by tracing the
+    /// IDE's visible top-level windows from launch, where `ConsoleWindowClass`
+    /// shows up under the IDE's pid from 205 ms onwards. So the splash saw it
+    /// on its first tick, concluded the application had arrived, and closed
+    /// before painting. Every debug build has a console, so the splash never
+    /// appeared at all.
+    ///
+    /// A first attempt to prove this by mutation FAILED TO FAIL, and the wrong
+    /// conclusion was drawn from it: under `cargo test` the console belongs to
+    /// the harness process, not to the test binary, so there was nothing to
+    /// exclude and removing the exclusion changed nothing. A test that cannot
+    /// reproduce the condition proves nothing about it -- hence this pure
+    /// function, which can be handed a console handle directly.
+    #[note("splash-window-counts-as-application")]
+    pub(super) fn counts_as_application(
+        hwnd: HWND,
         pid: u32,
-        own: HWND,
-        found: bool,
+        search: &Search,
+        visible: bool,
+    ) -> bool {
+        pid == search.pid && hwnd != search.own && hwnd != search.console && visible
     }
 
     unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {
@@ -127,7 +175,7 @@ mod window {
             let search = &mut *(lparam as *mut Search);
             let mut pid = 0;
             GetWindowThreadProcessId(hwnd, &mut pid);
-            if pid == search.pid && hwnd != search.own && IsWindowVisible(hwnd) != 0 {
+            if counts_as_application(hwnd, pid, search, IsWindowVisible(hwnd) != 0) {
                 search.found = true;
                 return 0;
             }
@@ -136,9 +184,13 @@ mod window {
     }
 
     fn other_window_up(own: HWND) -> bool {
+        // SAFETY: `GetConsoleWindow` takes nothing and returns this process's
+        // console window, or null when it has none.
+        let console = unsafe { GetConsoleWindow() };
         let mut search = Search {
             pid: std::process::id(),
             own,
+            console,
             found: false,
         };
         // SAFETY: `search` outlives the call, and `visit` only reads it as a `Search`.
@@ -161,7 +213,13 @@ mod window {
                 lpszClassName: class.as_ptr(),
                 ..std::mem::zeroed()
             };
-            RegisterClassW(&wc);
+            if RegisterClassW(&wc) == 0 {
+                let code = windows_sys::Win32::Foundation::GetLastError();
+                // 1410 is ERROR_CLASS_ALREADY_EXISTS, which is fine on a retry.
+                if code != 1410 {
+                    eprintln!("splash: RegisterClassW failed, GetLastError={code}");
+                }
+            }
             let picture = painter.picture(width as usize, height as usize);
             CONTEXT.with(|c| {
                 *c.borrow_mut() = Some(Context {
@@ -191,6 +249,10 @@ mod window {
                 std::ptr::null(),
             );
             if hwnd.is_null() {
+                let code = windows_sys::Win32::Foundation::GetLastError();
+                eprintln!(
+                    "splash: CreateWindowExW returned null ({width}x{height} at {x},{y}),                      GetLastError={code}; no splash will be shown"
+                );
                 return;
             }
             SetTimer(hwnd, 1, TICK_MS, None);
@@ -335,5 +397,61 @@ mod window {
             DeleteDC(dc);
             EndPaint(hwnd, &ps);
         }
+    }
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod the_console_is_not_the_application {
+    //! The splash closes as soon as another visible window of its process is
+    //! up -- that is how it knows the application it covers has arrived. The
+    //! console is such a window on this Windows, attributed to the
+    //! application's own pid, and every debug build has one. That is why the
+    //! splash never appeared (issue #107).
+    //!
+    //! These tests hand the predicate a console handle DIRECTLY instead of
+    //! hoping the test process has one. It does not: under `cargo test` the
+    //! console belongs to the harness, which is exactly what made an earlier
+    //! mutation pass and produced the wrong conclusion.
+
+    use super::window::{Search, counts_as_application};
+
+    fn hwnd(n: usize) -> windows_sys::Win32::Foundation::HWND {
+        n as windows_sys::Win32::Foundation::HWND
+    }
+
+    fn search() -> Search {
+        Search {
+            pid: 42,
+            own: hwnd(1),
+            console: hwnd(2),
+            found: false,
+        }
+    }
+
+    #[test]
+    fn the_console_does_not_mean_the_application_has_shown_up() {
+        assert!(
+            !counts_as_application(hwnd(2), 42, &search(), true),
+            "the console must never count: the splash would close before painting,              which is what made it invisible in every debug build"
+        );
+    }
+
+    #[test]
+    fn the_splash_does_not_count_itself() {
+        assert!(!counts_as_application(hwnd(1), 42, &search(), true));
+    }
+
+    #[test]
+    fn a_real_window_of_this_process_does_count() {
+        assert!(
+            counts_as_application(hwnd(3), 42, &search(), true),
+            "the application's own window must still close the splash, or it              would sit on top of the IDE forever"
+        );
+    }
+
+    #[test]
+    fn another_process_and_hidden_windows_do_not_count() {
+        assert!(!counts_as_application(hwnd(3), 99, &search(), true));
+        assert!(!counts_as_application(hwnd(3), 42, &search(), false));
     }
 }

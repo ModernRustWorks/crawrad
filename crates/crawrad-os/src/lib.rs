@@ -629,6 +629,8 @@ pub mod clipboard;
 #[cfg(feature = "full")]
 pub mod clock;
 #[cfg(feature = "full")]
+pub mod console;
+#[cfg(feature = "full")]
 pub mod crash_report;
 #[cfg(feature = "full")]
 pub mod font;

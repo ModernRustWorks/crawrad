@@ -7,7 +7,7 @@ author:
 created: 
 title: "Search"
 tags: []
-signature: "struct Search"
+signature: "pub(super) struct Search"
 ---
 
 What `EnumWindows` looks for: a visible window of `pid` that is not `own`.

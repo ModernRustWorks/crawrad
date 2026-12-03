@@ -134,14 +134,86 @@ impl Steps {
     }
 }
 
+#[note("product")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Product {
+    pub version: &'static str,
+    pub authors: &'static str,
+    pub license: &'static str,
+}
+
+/// The version as the splash shows it: major and minor only.
+///
+/// The patch number is noise on a welcome screen -- it changes with every
+/// release and nobody reads a third number at that size. Anything that is not
+/// `major.minor.patch` is passed through untouched rather than mangled, so a
+/// pre-release or a hand-set string still shows what it says.
+fn short_version(raw: &str) -> &str {
+    let version = raw.trim();
+    let mut parts = version.char_indices().filter(|(_, c)| *c == '.');
+    match (parts.next(), parts.next()) {
+        (Some(_), Some((second_dot, _))) => &version[..second_dot],
+        _ => version,
+    }
+}
+
+impl Product {
+    pub fn title(&self) -> String {
+        let version = short_version(self.version);
+        if version.is_empty() {
+            "CrawRAD".to_string()
+        } else {
+            format!("CrawRAD {version}")
+        }
+    }
+
+    pub fn footer(&self) -> String {
+        let authors = self
+            .authors
+            .split(':')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let license = self.license.trim();
+        match (authors.is_empty(), license.is_empty()) {
+            (false, false) => format!("Copyright © {authors} · {license}"),
+            (false, true) => format!("Copyright © {authors}"),
+            (true, false) => license.to_string(),
+            (true, true) => String::new(),
+        }
+    }
+}
+
 #[note("size")]
-const SIZE: (f32, f32) = (640.0, 400.0);
+pub const SIZE: (f32, f32) = (640.0, 400.0);
+pub const SUPPORTED_SIZES: [(f32, f32); 1] = [SIZE];
 const LEFT: f32 = 42.0;
 #[note("column")]
-const COLUMN: f32 = 300.0;
+pub const COLUMN: f32 = 300.0;
 const ROW: f32 = 21.0;
+const TITLE_AREA: [f32; 4] = [LEFT - 3.0, 66.0, 600.0, 146.0];
+const TITLE_SIZE: f32 = 70.0;
+const TITLE_WEIGHT: i32 = 800;
+const FOOTER_AREA: [f32; 4] = [LEFT, 372.0, COLUMN, 390.0];
+const FOOTER_SIZE: f32 = 11.0;
+const FOOTER_WEIGHT: i32 = 400;
+// Conservative em-width per character calibrated against Win32 GDI Segoe UI
+// measurements (ExtraBold title 0.538 em/char, Regular footer 0.476 em/char).
+const TITLE_CHAR_EM: f32 = 0.56;
+const FOOTER_CHAR_EM: f32 = 0.50;
 #[note("give-up")]
 const GIVE_UP: Duration = Duration::from_secs(120);
+
+fn fitted_size(text: &str, base: f32, max_width: f32, char_em: f32) -> f32 {
+    let chars = text.chars().count() as f32;
+    let estimated = chars * base * char_em;
+    if estimated <= max_width || estimated <= 0.0 {
+        base
+    } else {
+        base * (max_width / estimated)
+    }
+}
 
 fn text(text: &str, area: [f32; 4], color: u32, size: f32, weight: i32) -> Text {
     Text {
@@ -155,7 +227,7 @@ fn text(text: &str, area: [f32; 4], color: u32, size: f32, weight: i32) -> Text 
 }
 
 #[note("layout")]
-pub fn layout(steps: &Steps, shaders: ShaderCount) -> Frame {
+pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
     let mut frame = Frame::default();
     frame.texts.push(text(
         "Welcome to",
@@ -164,13 +236,16 @@ pub fn layout(steps: &Steps, shaders: ShaderCount) -> Frame {
         33.0,
         600,
     ));
-    frame.texts.push(text(
-        "CrawRAD",
-        [LEFT - 3.0, 66.0, 600.0, 146.0],
-        art::INK,
-        70.0,
-        800,
-    ));
+    let title = product.title();
+    let title_size = fitted_size(
+        &title,
+        TITLE_SIZE,
+        TITLE_AREA[2] - TITLE_AREA[0],
+        TITLE_CHAR_EM,
+    );
+    frame
+        .texts
+        .push(text(&title, TITLE_AREA, art::INK, title_size, TITLE_WEIGHT));
     frame.texts.push(text(
         "VISUAL RAD FOR RUST",
         [LEFT, 146.0, 600.0, 168.0],
@@ -220,11 +295,28 @@ pub fn layout(steps: &Steps, shaders: ShaderCount) -> Frame {
         area: [LEFT, 360.0, LEFT + (COLUMN - LEFT) * fraction, 363.0],
         color: art::EMBER,
     });
+    let footer = product.footer();
+    if !footer.is_empty() {
+        let footer_size = fitted_size(
+            &footer,
+            FOOTER_SIZE,
+            FOOTER_AREA[2] - FOOTER_AREA[0],
+            FOOTER_CHAR_EM,
+        );
+        frame.texts.push(text(
+            &footer,
+            FOOTER_AREA,
+            art::mix(art::MUTED, art::INK, 0.5),
+            footer_size,
+            FOOTER_WEIGHT,
+        ));
+    }
     frame
 }
 
 #[note("splash")]
 struct Splash {
+    product: Product,
     progress: fn() -> (usize, usize, usize),
     steps: Steps,
     phase: usize,
@@ -250,15 +342,16 @@ impl Painter for Splash {
             self.phase += 1;
             self.steps.begin(PHASES[self.phase], Instant::now());
         }
-        Some(layout(&self.steps, shaders))
+        Some(layout(&self.steps, shaders, self.product))
     }
 }
 
 #[note("open")]
-pub fn open(progress: fn() -> (usize, usize, usize)) {
+pub fn open(product: Product, progress: fn() -> (usize, usize, usize)) {
     let mut steps = Steps::default();
     steps.begin(PHASES[0], Instant::now());
     crawrad_os::splash_window::spawn(Splash {
+        product,
         progress,
         steps,
         phase: 0,

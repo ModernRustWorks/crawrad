@@ -1,5 +1,11 @@
-use super::{ShaderCount, Steps, art};
+use super::{Product, ShaderCount, Steps, art};
 use std::time::{Duration, Instant};
+
+const SAMPLE_PRODUCT: Product = Product {
+    version: "9.8.7",
+    authors: "Isaque Pinheiro",
+    license: "GPL-3.0-only",
+};
 
 #[test]
 fn a_step_gets_its_time_when_the_next_one_begins() {
@@ -118,6 +124,7 @@ fn the_layout_keeps_steps_and_bar_left_of_the_mascot() {
             total: 100,
             compiled: 10,
         },
+        SAMPLE_PRODUCT,
     );
     let texts: Vec<&str> = frame.texts.iter().map(|t| t.text.as_str()).collect();
     assert!(texts.contains(&"Preparing graphics  10 / 100"));
@@ -130,4 +137,226 @@ fn the_layout_keeps_steps_and_bar_left_of_the_mascot() {
             .skip(3)
             .all(|t| t.area[2] <= super::COLUMN)
     );
+}
+
+#[test]
+fn the_title_shows_the_caller_version_beside_the_product_name_at_full_weight() {
+    let steps = Steps::default();
+    let frame = super::layout(&steps, ShaderCount::default(), SAMPLE_PRODUCT);
+    let title = &frame.texts[1];
+    // Major and minor only: the patch is dropped on the splash (03/12/2026).
+    assert_eq!(title.text, "CrawRAD 9.8");
+    assert_eq!(title.size, 70.0);
+    assert_eq!(title.weight, 800);
+    assert!(
+        !title.text.contains(env!("CARGO_PKG_VERSION")),
+        "the splash must render the caller's version, not its own crate version ({})",
+        env!("CARGO_PKG_VERSION")
+    );
+}
+
+#[test]
+fn the_splash_crate_never_reads_its_own_package_version() {
+    let lib_rs = include_str!("../lib.rs");
+    assert!(
+        !lib_rs.contains("CARGO_PKG_VERSION"),
+        "`crawrad-splash` must never read its own CARGO_PKG_VERSION; the IDE binary must pass its version in"
+    );
+}
+
+#[test]
+fn the_footer_formats_authors_and_license_from_product_metadata() {
+    let single = Product {
+        version: "2.3.4",
+        authors: "Ada Lovelace",
+        license: "MIT",
+    };
+    assert_eq!(single.footer(), "Copyright © Ada Lovelace · MIT");
+
+    let multiple = Product {
+        version: "2.3.4",
+        authors: "Ada Lovelace:Grace Hopper",
+        license: "GPL-3.0-only",
+    };
+    assert_eq!(
+        multiple.footer(),
+        "Copyright © Ada Lovelace, Grace Hopper · GPL-3.0-only"
+    );
+}
+
+#[test]
+fn version_and_footer_are_present_and_unclipped_at_every_supported_size() {
+    let t0 = Instant::now();
+    let mut steps = Steps::default();
+    steps.begin(super::PHASES[0], t0);
+    steps.begin(super::PHASES[1], t0 + Duration::from_millis(300));
+    steps.begin(super::PHASES[2], t0 + Duration::from_millis(900));
+    let frame = super::layout(
+        &steps,
+        ShaderCount {
+            done: 50,
+            total: 206,
+            compiled: 10,
+        },
+        SAMPLE_PRODUCT,
+    );
+
+    let title = frame
+        .texts
+        .iter()
+        .find(|t| t.text.starts_with("CrawRAD "))
+        .expect("title with product version must be present");
+    // Major and minor only: the patch is dropped on the splash (03/12/2026).
+    assert_eq!(title.text, "CrawRAD 9.8");
+    assert_eq!(title.size, super::TITLE_SIZE);
+    assert_eq!(title.weight, super::TITLE_WEIGHT);
+
+    let footer = frame
+        .texts
+        .iter()
+        .find(|t| t.text.contains("Copyright"))
+        .expect("copyright and licence footer must be present");
+    assert!(footer.text.contains(SAMPLE_PRODUCT.authors));
+    assert!(footer.text.contains(SAMPLE_PRODUCT.license));
+
+    let bar_bottom = frame
+        .fills
+        .iter()
+        .map(|f| f.area[3])
+        .fold(0.0_f32, f32::max);
+
+    for (w, h) in super::SUPPORTED_SIZES {
+        for fill in &frame.fills {
+            assert!(
+                fill.area[0] >= 0.0
+                    && fill.area[1] >= 0.0
+                    && fill.area[0] <= fill.area[2]
+                    && fill.area[1] < fill.area[3]
+                    && fill.area[2] <= w
+                    && fill.area[3] <= h,
+                "fill {:?} overflows supported size ({w}, {h})",
+                fill.area
+            );
+        }
+        for item in &frame.texts {
+            assert!(
+                item.area[0] >= 0.0
+                    && item.area[1] >= 0.0
+                    && item.area[0] < item.area[2]
+                    && item.area[1] < item.area[3]
+                    && item.area[2] <= w
+                    && item.area[3] <= h,
+                "text {:?} at {:?} overflows supported size ({w}, {h})",
+                item.text,
+                item.area
+            );
+        }
+
+        // Title stays above the mascot and fits horizontally inside its box.
+        assert!(title.area[3] <= 178.0);
+        let title_est_w = title.text.chars().count() as f32 * title.size * super::TITLE_CHAR_EM;
+        assert!(
+            title_est_w <= title.area[2] - title.area[0],
+            "title {:?} estimated width {title_est_w:.1} clips box width {:.1}",
+            title.text,
+            title.area[2] - title.area[0]
+        );
+
+        // Footer sits strictly below the progress bar, left of the mascot,
+        // inside the window bottom, and fits both horizontally and vertically.
+        assert!(
+            footer.area[1] >= bar_bottom,
+            "footer top {} overlaps progress bar bottom {bar_bottom}",
+            footer.area[1]
+        );
+        assert!(
+            footer.area[2] <= super::COLUMN,
+            "footer right {} enters mascot column {}",
+            footer.area[2],
+            super::COLUMN
+        );
+        assert!(
+            footer.area[3] <= h,
+            "footer bottom {} clips window height {h}",
+            footer.area[3]
+        );
+        assert!(
+            footer.area[3] - footer.area[1] >= footer.size * 1.2,
+            "footer box height {:.1} clips font size {}",
+            footer.area[3] - footer.area[1],
+            footer.size
+        );
+        let footer_est_w = footer.text.chars().count() as f32 * footer.size * super::FOOTER_CHAR_EM;
+        assert!(
+            footer_est_w <= footer.area[2] - footer.area[0],
+            "footer {:?} estimated width {footer_est_w:.1} clips box width {:.1}",
+            footer.text,
+            footer.area[2] - footer.area[0]
+        );
+
+        // Verify integer pixel coordinates stay inside the scaled surface at
+        // every standard Windows DPI scale factor.
+        for scale in [1.0_f32, 1.25, 1.5, 1.75, 2.0] {
+            let (pw, ph) = ((w * scale) as i32, (h * scale) as i32);
+            for item in [title, footer] {
+                let l = (item.area[0] * scale) as i32;
+                let t = (item.area[1] * scale) as i32;
+                let r = (item.area[2] * scale) as i32;
+                let b = (item.area[3] * scale) as i32;
+                assert!(
+                    l >= 0 && t >= 0 && l < r && t < b && r <= pw && b <= ph,
+                    "text {:?} clips at {scale}x DPI: rect=({l},{t},{r},{b}) window=({pw},{ph})",
+                    item.text
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn long_version_or_footer_scales_down_instead_of_clipping() {
+    // Since 03/12/2026 the splash shows only major.minor, so `10.20.30-beta.1`
+    // would be shortened to `10.20` and no longer exercise the rule. A version
+    // string that is NOT `major.minor.patch` is passed through untouched, which
+    // is how a long title can still reach the layout -- and it must scale down
+    // rather than clip.
+    let long = Product {
+        version: "2026-12-03-nightly-abcdef0123456789",
+        authors: "First Author:Second Author:Third Author",
+        license: "GPL-3.0-only",
+    };
+    let frame = super::layout(&Steps::default(), ShaderCount::default(), long);
+    let title = &frame.texts[1];
+    let title_est_w = title.text.chars().count() as f32 * title.size * super::TITLE_CHAR_EM;
+    assert!(title.size < super::TITLE_SIZE);
+    assert!(title_est_w <= title.area[2] - title.area[0] + 0.01);
+
+    let footer = frame
+        .texts
+        .iter()
+        .find(|t| t.text.contains("Copyright"))
+        .expect("footer present");
+    let footer_est_w = footer.text.chars().count() as f32 * footer.size * super::FOOTER_CHAR_EM;
+    assert!(footer.size < super::FOOTER_SIZE);
+    assert!(footer_est_w <= footer.area[2] - footer.area[0] + 0.01);
+}
+
+#[test]
+fn the_title_shows_only_major_and_minor() {
+    // The patch number is noise on a welcome screen: it changes every release
+    // and nobody reads a third number at that size. Asked for by the owner on
+    // 03/12/2026, looking at the live splash showing "CrawRAD 0.1.1".
+    let p = |v| Product {
+        version: v,
+        authors: "Isaque Pinheiro",
+        license: "GPL-3.0-only",
+    };
+    assert_eq!(p("0.1.1").title(), "CrawRAD 0.1");
+    assert_eq!(p("12.34.56").title(), "CrawRAD 12.34");
+    // Already short, or not a three-part version: shown as it is, never mangled.
+    assert_eq!(p("0.1").title(), "CrawRAD 0.1");
+    assert_eq!(p("2").title(), "CrawRAD 2");
+    assert_eq!(p("1.2.3-rc.4").title(), "CrawRAD 1.2");
+    assert_eq!(p("  0.9.7  ").title(), "CrawRAD 0.9");
+    assert_eq!(p("").title(), "CrawRAD");
 }

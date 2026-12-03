@@ -2,21 +2,28 @@
 id: open
 kind: doc
 target_file: src/lib.rs
-line_hint: 257
+line_hint: 334
 author: 
 created: 
 title: "open"
 tags: []
-signature: "pub fn open (progress : fn () -> (usize , usize , usize))"
+signature: "pub fn open (product : Product , progress : fn () -> (usize , usize , usize))"
 ---
 
-Opens the splash. `progress` reads the shader counter: done, total, compiled.
+Opens the splash with the IDE's version and workspace metadata.
+
+`progress` reads the shader counter: done, total, compiled.
 
 # Examples
 
 ```rust,no_run
 // spawns an OS splash window on a background thread
-use crawrad_splash::open;
+use crawrad_splash::{Product, open};
 
-open(|| (0, 0, 0));
+let product = Product {
+    version: "1.2.3",
+    authors: "Example Author",
+    license: "GPL-3.0-only",
+};
+open(product, || (0, 0, 0));
 ```

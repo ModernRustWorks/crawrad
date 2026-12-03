@@ -7,17 +7,26 @@
 const MAIN_RS: &str = include_str!("../../main.rs");
 
 #[test]
-fn the_release_build_has_no_console() {
-    // the attribute did not come across from the egui shell, and
-    // the release opened a black console before the window.
-    let attribute = format!(
-        "#![cfg_attr(not(debug_assertions), {} = \"windows\")]",
-        "windows_subsystem"
-    );
+fn no_build_has_a_console_of_its_own() {
+    // This used to allow a console in debug (`cfg_attr(not(debug_assertions),
+    // ..)`). That console was a visible top-level window of the process, and
+    // the splash closes as soon as it sees one, taking it for the application
+    // it covers -- so the splash never appeared in a debug build at all
+    // (issue #107). It is unconditional now, and a terminal-started run gets
+    // its output back through `crawrad_os::console::attach_to_parent`.
+    let attribute = format!("#![{} = \"windows\"]", "windows_subsystem");
     assert_eq!(
         MAIN_RS.matches(&attribute).count(),
         1,
-        "`main.rs` must declare the windows subsystem for release, exactly once"
+        "`main.rs` must declare the windows subsystem unconditionally, exactly once"
+    );
+    assert!(
+        !MAIN_RS.contains("cfg_attr(not(debug_assertions)"),
+        "the debug console must not come back: it is what hid the splash (#107)"
+    );
+    assert!(
+        MAIN_RS.contains("console::attach_to_parent()"),
+        "without a console of its own, a terminal-started run must attach to the          parent's console or its output goes nowhere"
     );
 }
 

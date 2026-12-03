@@ -218,7 +218,22 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `project.build` and workspace-root project tool dispatch in `mcp_host.rs` to
 /// `crawrad-mcp` (`run_tool::dispatch_build` and `project_tool::dispatch_workspace`).
 /// Measured by the gate itself: it refused 33_737 and printed 33_734.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33_734;
+/// Raised to 33_747 on 03/12/2026 (+13): wiring `SPLASH_PRODUCT` (the shipped
+/// binary's own `CARGO_PKG_VERSION`, `CARGO_PKG_AUTHORS`, and `CARGO_PKG_LICENSE`)
+/// into `crawrad_splash::open` and registering `test/splash/test.rs` in `main.rs`
+/// (issue #56). No shell logic was added; all splash formatting and layout live in
+/// `crawrad-splash`. Measured by the gate itself: it refused 33_734 and printed 33_747.
+/// Raised to 33_751 on 03/12/2026 (+4): the IDE binary became a `windows`
+/// subsystem binary in EVERY profile and now calls
+/// `crawrad_os::console::attach_to_parent` at startup (issues #56 and #107).
+/// A debug console was a visible top-level window of this process, so the
+/// splash took it for the application it covers and closed before painting --
+/// the splash was invisible in every debug build. The explanation lives in
+/// `crawrad-os/src/console.rs`, not here: a first draft cost 15 shell lines of
+/// comment, and moving the reasoning to the module it describes brought it
+/// back to 4. Measured by the gate itself: it refused 33_747 and printed
+/// 33_751.
+pub const MAX_SHELL_SOURCE_LINES: usize = 33_751;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
