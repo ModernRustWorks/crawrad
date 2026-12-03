@@ -320,6 +320,37 @@ fn cargo_toml_from(
     toml
 }
 
+/// What a generated manifest says when the vendored `makepad-platform` was not
+/// found beside the crates.
+///
+/// The project still builds — against the published crate — but it loses every
+/// fix the vendored tree carries, and the worst of them is silent: on a machine
+/// whose adapter cannot give Direct3D 11, the app panics before its window
+/// appears and a release build has no console to say why. A user would see an
+/// icon they double-clicked and nothing else.
+///
+/// So the absence is written where whoever opens the project will read it,
+/// rather than leaving an empty string behind. `vendored_makepad_gate` in
+/// crawrad-doc guards the other direction: that the tree, when present, still
+/// carries its patches.
+pub(crate) fn sem_vendor_makepad() -> String {
+    "
+# NOTE: this project builds against the published `makepad-platform`.
+# CrawRAD ships a patched copy of it, and this generated manifest could
+# not find it, so the following are NOT in this build:
+#   * a Direct3D 11 fallback through WARP -- without it the app does not
+#     open at all on a machine whose display adapter cannot give D3D 11,
+#     and a release build prints nothing when that happens;
+#   * Alt+Enter not killing the app (DXGI's full-screen toggle);
+#   * the compiled-shader cache (first frame in 1.5s rather than 13.5s);
+#   * the window using this project's own icon;
+#   * characters past U+FFFF (emoji) surviving WM_CHAR.
+# To get them back, generate from a CrawRAD checkout that has
+# `vendor/makepad-platform` beside its `crates/`.
+"
+    .to_string()
+}
+
 /// The `[patch.crates-io]` that builds a Makepad app against the IDE's own
 /// `makepad-platform` (`vendor/`), as the IDE does: its window takes the `.exe`'s
 /// icon (resource 1, the project's `icon.ico`), and it keeps the Alt+Enter fix and
@@ -331,7 +362,7 @@ pub fn patch_makepad_platform() -> String {
             let p = v.display().to_string().replace('\\', "/");
             format!("\n[patch.crates-io]\nmakepad-platform = {{ path = \"{p}\" }}\n")
         }
-        None => String::new(),
+        None => sem_vendor_makepad(),
     }
 }
 
@@ -380,7 +411,7 @@ pub fn patch_makepad_platform_at(manifest_dir: &Path) -> String {
                 .replace('\\', "/");
             format!("\n[patch.crates-io]\nmakepad-platform = {{ path = \"{p}\" }}\n")
         }
-        None => String::new(),
+        None => sem_vendor_makepad(),
     }
 }
 

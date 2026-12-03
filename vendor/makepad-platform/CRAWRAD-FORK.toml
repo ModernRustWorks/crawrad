@@ -1,0 +1,35 @@
+# This directory is NOT hand-maintained source. It is materialized from the
+# CrawRAD fork of makepad, and every change to it belongs in that fork first.
+#
+# Editing a file here directly is the mistake this stamp exists to prevent:
+# the edit would survive until the next materialization and then vanish with
+# no error, no failing test and no trace, exactly as the five patches below
+# nearly did when they lived here as an unexplained copy.
+#
+# To change anything:
+#   1. commit it on `branch` in `repo`, on top of `upstream_tag`;
+#   2. copy that fork's `platform/src/` over `src/` here, converting CRLF to
+#      LF -- `src/` ONLY. `Cargo.toml` stays as published, because the fork's
+#      manifest depends on its siblings by path while the published crate
+#      depends on them by version; mixing the two builds two instances of the
+#      same type and fails with
+#      `makepad_live_id::InternLiveId` vs `makepad_platform::InternLiveId`;
+#   3. update `commit` below.
+#
+# `vendored_makepad_gate` in crawrad-doc fails when a patch marker below goes
+# missing from the tree, so a careless rebase cannot drop one in silence.
+
+repo = "https://github.com/ModernRustWorks/makepad"
+branch = "crawrad/1.0.0"
+commit = "540cf93e0"
+upstream_tag = "1.0.0"
+crate_version = "1.0.0"
+
+# The base here is the crate PUBLISHED as makepad-platform 1.0.0, which is not
+# byte-identical to the git tag of the same name: upstream's tag differs from
+# its published crate in `src/os/web/web_gl.rs` (a different comparison for
+# `vao.shader_id`) and `src/os/apple/metal_xpc.rs` (a hardcoded debug log
+# path). Those two differences are upstream's own drift and are deliberately
+# NOT carried here. Whoever rebases onto a future tag must not absorb them as
+# if they were ours.
+base = "crates.io"
