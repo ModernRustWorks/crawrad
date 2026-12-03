@@ -69,3 +69,30 @@ fn test_calculate_screen_center() {
     assert_eq!(x, 560.0);
     assert_eq!(y, 240.0);
 }
+
+#[test]
+fn test_run_with_ui_stack_executes_entry_and_handles_large_frame() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let ran = Arc::new(AtomicBool::new(false));
+    let ran_clone = Arc::clone(&ran);
+
+    run_with_ui_stack(move || {
+        // Exceeds the 1 MiB default Windows main-thread stack to prove the UI
+        // thread actually has expanded stack space.
+        let buf = std::hint::black_box([0u8; 2 * 1024 * 1024]);
+        assert_eq!(buf[0], 0);
+        ran_clone.store(true, Ordering::SeqCst);
+    });
+
+    assert!(ran.load(Ordering::SeqCst));
+}
+
+#[test]
+#[should_panic(expected = "ui boom")]
+fn test_run_with_ui_stack_propagates_panic() {
+    run_with_ui_stack(|| {
+        panic!("ui boom");
+    });
+}
