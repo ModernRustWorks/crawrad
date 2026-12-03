@@ -3673,20 +3673,17 @@ fn category_panel_omits_empty_branches_when_unwired_and_emits_handlers_when_wire
 }
 
 #[test]
-fn color_box_guards_enabled_and_readonly_with_nested_if_let_and_emits_handler_when_wired() {
-    // The lock is no longer collapsed into a `let` chain: the callback has to
-    // test `enabled` and `readonly` before it touches the colour, and the
-    // generated app must keep compiling under Rust 2021, which has no `let`
-    // chains. So the shape is a nested `if let`, wired or not.
+fn color_box_guards_enabled_and_readonly_in_one_let_chain_and_emits_handler_when_wired() {
+    // The lock and both conditions are ONE `let` chain. The earlier shape was
+    // nested blocks, justified by a comment claiming the generated app had to
+    // compile under Rust 2021 -- it does not: the generator writes
+    // `edition = "2024"`, `rust-version = "1.88"` (`dependencies.rs:292`), and
+    // the nesting cost the generated project ten `collapsible_if` errors under
+    // its own `clippy -- -D warnings`. Measured 03/12/2026.
     let unwired = generate_single_component_designer("ColorBox", "cbx_color", &[]);
     assert!(
-        unwired.contains("if let Ok(mut f) = form.lock() {"),
-        "unwired ColorBox must lock the form in a plain if let, not a let chain:
-{unwired}"
-    );
-    assert!(
-        unwired.contains("f.form.cbx_color.enabled && !f.form.cbx_color.readonly"),
-        "unwired ColorBox must still refuse the change when disabled or read-only:
+        unwired.contains("if let Ok(mut f) = form.lock()\n                    && f.form.cbx_color.enabled\n                    && !f.form.cbx_color.readonly"),
+        "unwired ColorBox must lock and guard in ONE let chain, or the generated project fails its own clippy on collapsible_if:
 {unwired}"
     );
     assert!(
@@ -3700,8 +3697,8 @@ fn color_box_guards_enabled_and_readonly_with_nested_if_let_and_emits_handler_wh
         &[("on_change", "cbx_color_change")],
     );
     assert!(
-        wired.contains("if let Ok(mut f) = form.lock() {"),
-        "wired ColorBox must lock the form before running both selection update and handler"
+        wired.contains("if let Ok(mut f) = form.lock()\n                    && f.form.cbx_color.enabled\n                    && !f.form.cbx_color.readonly"),
+        "wired ColorBox must lock and guard in the same one let chain as the unwired one"
     );
     assert!(
         wired.contains("f.form.cbx_color.selected = *c;"),

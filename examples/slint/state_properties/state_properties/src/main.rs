@@ -9,5 +9,7 @@ mod form_main;
 pub mod form_main_designer;
 
 fn main() {
-    form_main_designer::app_main();
+    crawrad_runtime_slint::run_with_ui_stack(|| {
+        form_main_designer::app_main();
+    });
 }

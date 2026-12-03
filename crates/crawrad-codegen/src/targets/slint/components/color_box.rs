@@ -85,19 +85,25 @@ impl SlintComponentCodegen for ColorBoxCodegen {
         // color_box on_change handler
         let on_change_call = util::format_handler_call(node, "on_change")?;
         let tail = util::emit_sync_tail(16);
-        // Nested `if let` (no `let` chains) for Rust 2021 compatibility in generated apps.
+        // One `let` chain, not two nested blocks. The generated crate is
+        // `edition = "2024"`, `rust-version = "1.88"` (`dependencies.rs:292`),
+        // so `let` chains ARE available here -- and the nested form made the
+        // generated project fail its own `clippy -- -D warnings` on
+        // `collapsible_if`. The comment that used to sit here claimed a Rust
+        // 2021 constraint the generator does not have. Measured 03/12/2026.
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_changed(move |val| {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
-             \x20                   if f.form.{field}.enabled && !f.form.{field}.readonly {{\n\
-             \x20                       if let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str()) {{\n\
-             \x20                           f.form.{field}.selected = *c;\n\
-             \x20                       }}\n\
-             {on_change_call}\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20                   && !f.form.{field}.readonly\n\
+             \x20               {{\n\
+             \x20                   if let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str()) {{\n\
+             \x20                       f.form.{field}.selected = *c;\n\
              \x20                   }}\n\
+             {on_change_call}\
              \x20               }}\n\
              {tail}\
              \x20           }});\n\
