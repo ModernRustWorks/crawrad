@@ -1,6 +1,8 @@
 //! The read budget: whole characters, and whether more is left.
 
-use super::{read_answer, slice_utf8_budget};
+use super::{paged_read_success, read_answer, slice_utf8_budget};
+use crate::protocol::ToolContent;
+use serde_json::{Value, json};
 
 /// **A page never splits a character, and says when text is left.**
 #[test]
@@ -41,4 +43,21 @@ fn a_read_answers_its_slice_and_the_whole() {
         (Some("x"), Some(false))
     );
     assert!(!said.contains("NOTE"));
+}
+
+#[test]
+fn paged_read_success_returns_parseable_json_content_with_documented_fields() {
+    let args = json!({ "offset": 0, "limit": 100 });
+    let res = paged_read_success("src/main.rs", "fn main() {}\n", "abc123", &args, None);
+    let ToolContent::Text { text } = &res.content[0] else {
+        panic!("expected text content");
+    };
+    let payload: Value = serde_json::from_str(text).expect("paged read content must be valid JSON");
+    assert_eq!(payload["path"], json!("src/main.rs"));
+    assert_eq!(payload["content"], json!("fn main() {}\n"));
+    assert_eq!(payload["content_hash"], json!("abc123"));
+    assert_eq!(payload["lines_count"], json!(1));
+    assert_eq!(payload["has_more"], json!(false));
+    assert_eq!(payload["total_bytes"], json!(13));
+    assert_eq!(payload["offset"], json!(0));
 }

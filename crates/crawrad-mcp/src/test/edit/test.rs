@@ -1,10 +1,18 @@
 //! The splice of the edit tools: ranges, appends, the final newline, refusals.
 
 use super::{
-    ActiveFileParams, absolute_path_arg, active_file_json, busy, resolve_path, selection_range,
-    splice, wrong_view,
+    ActiveFileParams, absolute_path_arg, active_file_json, active_file_result, busy,
+    open_files_result, resolve_path, selection_info, selection_range, splice, wrong_view,
 };
-use serde_json::json;
+use crate::protocol::{ToolCallResult, ToolContent};
+use serde_json::{Value, json};
+
+fn content_json(res: &ToolCallResult) -> Value {
+    let ToolContent::Text { text } = &res.content[0] else {
+        panic!("expected text content");
+    };
+    serde_json::from_str(text).expect("read tool content must be valid JSON")
+}
 
 const TEXT: &str = "a\nb\nc\n";
 
@@ -182,4 +190,49 @@ fn absolute_path_arg_resolves_relative_paths_against_bases() {
     assert!(absolute_path_arg(&args_rel, &[None, None]).is_none());
 
     let _ = std::fs::remove_dir_all(&temp);
+}
+
+#[test]
+fn editor_read_tools_return_parseable_json_content_with_documented_fields() {
+    let active = active_file_result(ActiveFileParams {
+        path: Some("src/main.rs"),
+        is_dirty: true,
+        is_editable: true,
+        center_view: "code",
+        tab_file: Some("src/main.rs"),
+        read_only: false,
+        caret: Some((3, 5)),
+        status: Some("Ready"),
+        breadcrumb: vec!["src".into(), "main.rs".into()],
+        disk_changed: false,
+        deleted_on_disk: false,
+    });
+    let active_payload = content_json(&active);
+    assert_eq!(active_payload["path"], json!("src/main.rs"));
+    assert_eq!(active_payload["tab_file"], json!("src/main.rs"));
+    assert_eq!(active_payload["is_dirty"], json!(true));
+    assert_eq!(active_payload["read_only"], json!(false));
+    assert_eq!(active_payload["caret"], json!({ "line": 3, "byte": 5 }));
+    assert_eq!(active_payload["status"], json!("Ready"));
+
+    let sel = selection_info(
+        Some("src/main.rs".into()),
+        true,
+        42,
+        Some("hello".into()),
+        Some(json!({ "start": { "line": 1, "column": 1 }, "end": { "line": 1, "column": 6 } })),
+    );
+    let sel_payload = content_json(&sel);
+    assert_eq!(sel_payload["active_file"], json!("src/main.rs"));
+    assert_eq!(sel_payload["total_text_length"], json!(42));
+    assert_eq!(sel_payload["text"], json!("hello"));
+    assert_eq!(sel_payload["range"]["start"]["line"], json!(1));
+
+    let open = open_files_result(json!({
+        "files": [{ "path": "src/main.rs", "is_dirty": false }],
+        "count": 1
+    }));
+    let open_payload = content_json(&open);
+    assert_eq!(open_payload["count"], json!(1));
+    assert_eq!(open_payload["files"][0]["path"], json!("src/main.rs"));
 }

@@ -194,6 +194,18 @@ impl ToolCallResult {
         }
     }
 
+    /// Builds a successful read-tool result whose MCP `content` carries the
+    /// structured JSON payload so standard MCP clients can parse it directly,
+    /// while preserving `data` for in-process callers.
+    pub fn success_read_json(data: Value) -> Self {
+        let text = data.to_string();
+        Self {
+            content: vec![ToolContent::Text { text }],
+            is_error: false,
+            data: Some(data),
+        }
+    }
+
     #[note("protocol-toolcallresult-success-image")]
     pub fn success_image(
         png_base64: impl Into<String>,

@@ -1,8 +1,19 @@
 //! The file-only `project.*` tools, on a scratch project.
 
-use super::{create_args, create_form, created, delete_file, get_dependencies, get_tree};
-use serde_json::json;
+use super::{
+    create_args, create_form, created, delete_file, file_created_result, get_dependencies,
+    get_tree, open_file_result, workspace_info_answer,
+};
+use crate::protocol::{ToolCallResult, ToolContent};
+use serde_json::{Value, json};
 use std::path::PathBuf;
+
+fn content_json(res: &ToolCallResult) -> Value {
+    let ToolContent::Text { text } = &res.content[0] else {
+        panic!("expected text content");
+    };
+    serde_json::from_str(text).expect("read tool content must be parseable JSON")
+}
 
 fn scratch(tag: &str) -> std::path::PathBuf {
     let root = std::env::temp_dir().join(format!("crawrad_mcp_{tag}_{}", std::process::id()));
@@ -82,4 +93,68 @@ fn a_new_project_takes_its_folder_and_answers_where_it_went() {
         (json!("cli"), "applied")
     );
     assert_eq!(created(&Err("taken".into()), "app", "cli").1, "error");
+}
+
+#[test]
+fn project_info_content_contains_all_documented_fields() {
+    let root = PathBuf::from("/workspace/demo");
+    let active = PathBuf::from("/workspace/demo/src/form_main.crawform");
+    let open = vec![
+        PathBuf::from("/workspace/demo/src/form_main.crawform"),
+        PathBuf::from("/workspace/demo/src/form_main.rs"),
+    ];
+    let (res, outcome) = workspace_info_answer(
+        Some(root.as_path()),
+        Some(active.as_path()),
+        "design",
+        true,
+        &open,
+    );
+    assert_eq!(outcome, "applied");
+    assert!(!res.is_error);
+    let payload = content_json(&res);
+    assert_eq!(payload["workspace_root"], json!(root.display().to_string()));
+    assert_eq!(payload["active_file"], json!(active.display().to_string()));
+    assert_eq!(payload["center_view"], json!("design"));
+    assert_eq!(payload["is_dirty"], json!(true));
+    assert_eq!(
+        payload["open_buffers"],
+        json!([open[0].display().to_string(), open[1].display().to_string()])
+    );
+}
+
+#[test]
+fn project_read_tools_return_parseable_json_content() {
+    let root = scratch("project_read_json");
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname = \"demo\"\n[dependencies]\nserde = \"1\"\n",
+    )
+    .unwrap();
+
+    let (tree_res, _) = get_tree(Some(root.clone()), &json!({}));
+    let tree_payload = content_json(&tree_res);
+    assert_eq!(tree_payload["root"], json!(root.display().to_string()));
+    assert!(tree_payload["tree"].is_array());
+
+    let (deps_res, _) = get_dependencies(Some(root.clone()));
+    let deps_payload = content_json(&deps_res);
+    assert_eq!(deps_payload["count"], json!(1));
+    assert_eq!(deps_payload["dependencies"]["serde"], json!("\"1\""));
+
+    let open_res = open_file_result("src/main.rs");
+    let open_payload = content_json(&open_res);
+    assert_eq!(open_payload["path"], json!("src/main.rs"));
+    assert_eq!(open_payload["status"], json!("opened"));
+
+    // Write tool stays prose in content[0]
+    let write_res = file_created_result("src/new.rs", 12);
+    assert_eq!(
+        write_res.content[0],
+        ToolContent::Text {
+            text: "File 'src/new.rs' created successfully.".to_string()
+        }
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
 }

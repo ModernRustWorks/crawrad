@@ -135,16 +135,10 @@ pub fn form_read_answer(
     let Some(doc) = doc else {
         return Err(crate::designer_tool::no_form());
     };
-    let (mut form_val, count) = form(doc);
+    let (mut form_val, _) = form(doc);
     form_val["center_view"] = json!(center_view);
     form_val["is_dirty"] = json!(is_dirty);
-    let said = format!(
-        "Active form inspected (rev: {}, {count} child nodes)",
-        doc.revision()
-    );
-    Ok(crate::protocol::ToolCallResult::success_json(
-        form_val, said,
-    ))
+    Ok(crate::protocol::ToolCallResult::success_read_json(form_val))
 }
 
 /// Builds the audited answer pair for `form.read`.
