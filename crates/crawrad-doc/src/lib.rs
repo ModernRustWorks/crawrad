@@ -48,6 +48,11 @@ mod duplication_gate;
 #[cfg(test)]
 mod test_layout_gate;
 
+// The gate that keeps the five CrawRAD patches inside the vendored makepad:
+// they are materialized from a fork, and a materialization that drops one
+// still compiles and still passes everything else.
+mod vendored_makepad_gate;
+
 // The gate that keeps `Sdf2d` in reach of every shader that calls it.
 #[cfg(test)]
 mod shader_import_gate;

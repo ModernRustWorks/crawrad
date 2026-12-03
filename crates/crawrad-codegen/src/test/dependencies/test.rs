@@ -111,6 +111,32 @@ fn the_manifest_declares_the_floor() {
     );
 }
 
+/// **A project generated without the vendored makepad says so, out loud.**
+///
+/// The empty string this used to return was the dangerous answer: the project
+/// built, and silently lost the WARP fallback among other things, so the app
+/// would not open at all on a machine without a Direct3D 11 adapter -- with no
+/// console in a release build to say why. The absence now reaches whoever
+/// opens the manifest.
+#[test]
+fn a_manifest_generated_without_the_vendored_makepad_says_what_is_missing() {
+    let said = super::super::dependencias::sem_vendor_makepad();
+    assert!(
+        said.contains("WARP")
+            && said.contains(
+                "does not
+#     open at all"
+            ),
+        "the missing-vendor note must name the fallback whose absence is invisible until a user's machine cannot open the app: {said}"
+    );
+    for line in said.lines().filter(|l| !l.is_empty()) {
+        assert!(
+            line.starts_with('#'),
+            "every line goes into a Cargo.toml and must be a comment: {line}"
+        );
+    }
+}
+
 #[test]
 fn the_platform_patch_points_at_the_vendored_copy() {
     let patch = patch_makepad_platform();

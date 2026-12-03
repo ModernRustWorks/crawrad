@@ -97,6 +97,7 @@ use crate::{
                     ID3DBlob,
                     D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST,
                     D3D_DRIVER_TYPE_UNKNOWN,
+                    D3D_DRIVER_TYPE_WARP,
                     D3D_FEATURE_LEVEL_11_0,
                 },
                 Dxgi::{
@@ -648,17 +649,62 @@ impl D3d11Cx {
             let mut device: Option<ID3D11Device> = None;
             let mut context: Option<ID3D11DeviceContext> = None;
             let mut query: Option<ID3D11Query> = None;
-            D3D11CreateDevice(
-                &adapter,
-                D3D_DRIVER_TYPE_UNKNOWN,
-                HINSTANCE(0),
-                D3D11_CREATE_DEVICE_FLAG(0),
-                Some(&[D3D_FEATURE_LEVEL_11_0]),
-                D3D11_SDK_VERSION,
-                Some(&mut device),
-                None,
-                Some(&mut context)
-            ).unwrap();
+            // CrawRAD patch: a machine whose display adapter cannot give
+            // Direct3D 11 must still open the application. Upstream asks
+            // adapter 0 for feature level 11_0 and unwraps the result, so
+            // such a machine gets a panic with no message -- and a release
+            // build has no console to print one in: the window simply never
+            // appears, which is indistinguishable from a hang.
+            // WARP is the rasterizer inside Windows itself, present on every
+            // installation with nothing to install. Measured on Windows 11 it
+            // answers at feature level 11_1; asked for 11_0 it answers 11_0.
+            // Feature levels are deliberately NOT lowered below 11_0: the
+            // shaders compiled further down are `vs_5_0`/`ps_5_0`, Shader
+            // Model 5.0, which exists only from 11_0 up. A 10_x device would
+            // be created and then die at shader compile, turning a clear
+            // failure into a late and confusing one.
+            // The hardware attempt below is byte-for-byte what upstream does
+            // and runs first, so a machine that works today takes exactly the
+            // same route and never reaches this fallback.
+            // MAKEPAD_FORCE_WARP exists because a machine WITH a working GPU
+            // can never exercise the fallback, which would otherwise ship
+            // unproven; it is also how support can ask a user to try the
+            // software path on their own machine.
+            let forced = std::env::var("MAKEPAD_FORCE_WARP").is_ok();
+            let hardware = if forced {
+                Err(windows_core::Error::from_win32())
+            } else {
+                D3D11CreateDevice(
+                    &adapter,
+                    D3D_DRIVER_TYPE_UNKNOWN,
+                    HINSTANCE(0),
+                    D3D11_CREATE_DEVICE_FLAG(0),
+                    Some(&[D3D_FEATURE_LEVEL_11_0]),
+                    D3D11_SDK_VERSION,
+                    Some(&mut device),
+                    None,
+                    Some(&mut context)
+                )
+            };
+            if let Err(gpu) = hardware {
+                device = None;
+                context = None;
+                D3D11CreateDevice(
+                    None,
+                    D3D_DRIVER_TYPE_WARP,
+                    HINSTANCE(0),
+                    D3D11_CREATE_DEVICE_FLAG(0),
+                    Some(&[D3D_FEATURE_LEVEL_11_0]),
+                    D3D11_SDK_VERSION,
+                    Some(&mut device),
+                    None,
+                    Some(&mut context)
+                ).unwrap_or_else(|warp| panic!(
+                    "makepad: no Direct3D 11 device available. The display adapter \
+                     refused ({gpu:?}), and WARP, the software rasterizer built \
+                     into Windows, also refused ({warp:?})."
+                ));
+            }
 
             let device = device.unwrap();
             let context = context.unwrap();
