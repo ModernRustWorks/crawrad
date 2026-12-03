@@ -37,7 +37,13 @@ pub const MIN_COPIES: usize = 3;
 /// Lowered to 321 on 28/11/2026: three templates stopped repeating
 /// `crawrad_codegen::AlvoGerador::Makepad` ten times over and now pass the
 /// framework the person actually chose, which took one duplicated window with it.
-pub const MAX_DUPLICATED_WINDOWS: usize = 321;
+/// Lowered to 319 on 03/12/2026: the slint emitters' `form.lock()` + `!readonly`
+/// guard, the callback close/sync tail and the checked-control `emit_sync` were
+/// carried by eleven files each; they are helpers in
+/// `targets/slint/components/util.rs` now. The generated output did not change
+/// by one byte -- the codegen suite asserts it exactly and stayed green without
+/// a single test being edited.
+pub const MAX_DUPLICATED_WINDOWS: usize = 319;
 
 /// A code window duplicated at multiple locations within a crate.
 #[derive(Debug, PartialEq, Eq, Clone)]

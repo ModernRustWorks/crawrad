@@ -102,7 +102,8 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
         let h_name = identificador(&h)?;
         calls.push_str(&format!("                    f.form.{h_name}();\n"));
     }
-    let tail = util::emit_sync_tail(16);
+    let lock_open = util::emit_lock_readonly_open(field, 16);
+    let close = util::emit_lock_sync_close(16);
     // Slint's `Slider` widget has no `read-only` property; refuse value changes
     // here when `readonly` is true and let `sync_ui` snap the slider back.
     code.push_str(&format!(
@@ -110,15 +111,10 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
          \x20           let form = app.clone();\n\
          \x20           let weak = window.as_weak();\n\
          \x20           window.on_{field}_changed(move |val| {{\n\
-         \x20               if let Ok(mut f) = form.lock()\n\
-         \x20                   && !f.form.{field}.readonly\n\
-         \x20               {{\n\
+         {lock_open}\
          \x20                   f.form.{field}.position = val.round() as i64;\n\
          {calls}\
-         \x20               }}\n\
-         {tail}\
-         \x20           }});\n\
-         \x20       }}\n"
+         {close}"
     ));
     // return trackbar change callback wiring
     Ok(code)

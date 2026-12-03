@@ -363,8 +363,10 @@ pub fn emit_toggle_action(
     // reached through a different door.
     // Slint's CheckBox, Switch, and custom RadioButton have no `read-only`
     // property; guard the mutation here and let `sync_ui` snap the widget back.
+    let lock_open = emit_lock_readonly_open(field, 16);
+    let close = emit_lock_sync_close(16);
     Ok(format!(
-        "        {{\n            let form = app.clone();\n            let weak = window.as_weak();\n            window.on_{field}_{cb_name}(move {args} {{\n                if let Ok(mut f) = form.lock()\n                    && !f.form.{field}.readonly\n                {{\n                    f.form.{field}.{state_field} = {escrito};\n{calls}                }}\n                if let Some(window) = weak.upgrade() {{\n                    sync_ui(&window, &form);\n                }}\n            }});\n        }}\n",
+        "        {{\n            let form = app.clone();\n            let weak = window.as_weak();\n            window.on_{field}_{cb_name}(move {args} {{\n{lock_open}                    f.form.{field}.{state_field} = {escrito};\n{calls}{close}",
         args = if value.is_some() { "||" } else { "|val|" },
         escrito = value.unwrap_or("val")
     ))
@@ -399,21 +401,17 @@ pub fn format_handler_call(node: &Node, event: &str) -> Result<String, crate::Er
 /// Helper that emits standard text edit event wiring (on_edited and optional on_change).
 pub fn emit_text_edited_action(node: &Node, field: &str) -> Result<String, crate::Erro> {
     let on_change_call = format_handler_call(node, "on_change")?;
-    let tail = emit_sync_tail(16);
+    let lock_open = emit_lock_readonly_open(field, 16);
+    let close = emit_lock_sync_close(16);
     Ok(format!(
         "        {{\n\
          \x20           let form = app.clone();\n\
          \x20           let weak = window.as_weak();\n\
          \x20           window.on_{field}_edited(move |val| {{\n\
-         \x20               if let Ok(mut f) = form.lock()\n\
-         \x20                   && !f.form.{field}.readonly\n\
-         \x20               {{\n\
+         {lock_open}\
          \x20                   f.form.{field}.text = val.to_string();\n\
          {on_change_call}\
-         \x20               }}\n\
-         {tail}\
-         \x20           }});\n\
-         \x20       }}\n"
+         {close}"
     ))
 }
 
@@ -445,6 +443,42 @@ pub fn emit_sync_tail(indent: usize) -> String {
     out.push_str(&format!("{p}    sync_ui(&window, &form);\n"));
     out.push_str(&format!("{p}}}\n"));
     out
+}
+
+/// Opening lines of a callback's `form.lock()` + `!readonly` guard, drawn at `indent`.
+pub fn emit_lock_readonly_open(field: &str, indent: usize) -> String {
+    emit_lock_readonly_open_binding(field, "mut f", indent)
+}
+
+/// Same as [`emit_lock_readonly_open`], letting callers choose the lock binding
+/// (for example `"f"` when an unwired callback only reads `.readonly` and would
+/// otherwise trigger `unused_mut`).
+pub fn emit_lock_readonly_open_binding(field: &str, binding: &str, indent: usize) -> String {
+    let p = " ".repeat(indent);
+    let mut out = String::new();
+    out.push_str(&format!("{p}if let Ok({binding}) = form.lock()\n"));
+    out.push_str(&format!("{p}    && !f.form.{field}.readonly\n"));
+    out.push_str(&format!("{p}{{\n"));
+    out
+}
+
+/// Closing lines of a callback's `form.lock()` block followed by `sync_ui` and
+/// the outer callback/scope braces, aligned to the lock block at `indent`.
+pub fn emit_lock_sync_close(indent: usize) -> String {
+    let p = " ".repeat(indent);
+    let tail = emit_sync_tail(indent);
+    let cb_indent = " ".repeat(indent.saturating_sub(4));
+    let block_indent = " ".repeat(indent.saturating_sub(8));
+    format!("{p}}}\n{tail}{cb_indent}}});\n{block_indent}}}\n")
+}
+
+/// Pushes a checked-control's `checked` field onto its Slint root property.
+pub fn emit_checked_sync(field: &str) -> String {
+    format!(
+        "        if let Ok(app_guard) = app.lock() {{\n\
+         \x20           window.set_{field}_checked(app_guard.form.{field}.checked);\n\
+         \x20       }}\n"
+    )
 }
 
 pub fn emit_radio_dot(indent: usize, checked_expr: &str) -> String {

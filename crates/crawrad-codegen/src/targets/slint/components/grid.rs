@@ -144,7 +144,8 @@ impl SlintComponentCodegen for GridCodegen {
         _emitted: &[&Node],
     ) -> Result<String, crate::Erro> {
         let on_click_call = util::format_handler_call(node, "on_click")?;
-        let tail = util::emit_sync_tail(16);
+        let lock_open = util::emit_lock_readonly_open(field, 16);
+        let close = util::emit_lock_sync_close(16);
         // Slint has no built-in editable Grid widget or `read-only` property;
         // refuse cell selection/mutations in the callback when `readonly` is true.
         Ok(format!(
@@ -152,15 +153,10 @@ impl SlintComponentCodegen for GridCodegen {
              \x20           let form = app.clone();\n\
              \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_cell_selected(move |col, row| {{\n\
-             \x20               if let Ok(mut f) = form.lock()\n\
-             \x20                   && !f.form.{field}.readonly\n\
-             \x20               {{\n\
+             {lock_open}\
              \x20                   f.form.{field}.selected = Some((col as usize, row as usize));\n\
              {on_click_call}\
-             \x20               }}\n\
-             {tail}\
-             \x20           }});\n\
-             \x20       }}\n"
+             {close}"
         ))
     }
 

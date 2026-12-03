@@ -130,7 +130,8 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
             calls.push_str(&format!("                    f.form.{h_name}();\n"));
         }
     }
-    let tail = util::emit_sync_tail(16);
+    let lock_open = util::emit_lock_readonly_open(field, 16);
+    let close = util::emit_lock_sync_close(16);
     // Slint's `GroupBox` and custom radio rows have no `read-only` property;
     // refuse selection changes here when `readonly` is true and let `sync_ui`
     // keep the dot on the stored option.
@@ -139,15 +140,10 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
          \x20           let form = app.clone();\n\
          \x20           let weak = window.as_weak();\n\
          \x20           window.on_{field}_selected(move |idx| {{\n\
-         \x20               if let Ok(mut f) = form.lock()\n\
-         \x20                   && !f.form.{field}.readonly\n\
-         \x20               {{\n\
+         {lock_open}\
          \x20                   f.form.{field}.selected = if idx >= 0 {{ Some(idx as usize) }} else {{ None }};\n\
          {calls}\
-         \x20               }}\n\
-         {tail}\
-         \x20           }});\n\
-         \x20       }}\n"
+         {close}"
     ));
     // return radio group selection callback wiring
     Ok(code)

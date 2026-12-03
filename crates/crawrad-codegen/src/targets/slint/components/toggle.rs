@@ -20,11 +20,7 @@ impl SlintComponentCodegen for ToggleCodegen {
     }
 
     fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
-        format!(
-            "        if let Ok(app_guard) = app.lock() {{\n\
-             \x20           window.set_{field}_checked(app_guard.form.{field}.checked);\n\
-             \x20       }}\n"
-        )
+        util::emit_checked_sync(field)
     }
 
     fn emit_actions(

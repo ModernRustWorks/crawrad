@@ -104,7 +104,8 @@ impl SlintComponentCodegen for MultiSelectCodegen {
         } else {
             "mut f"
         };
-        let tail = util::emit_sync_tail(16);
+        let lock_open = util::emit_lock_readonly_open_binding(field, binding, 16);
+        let close = util::emit_lock_sync_close(16);
         // Slint has no built-in MultiSelect widget or `read-only` property;
         // refuse selection clicks in the callback when `readonly` is true.
         Ok(format!(
@@ -112,14 +113,9 @@ impl SlintComponentCodegen for MultiSelectCodegen {
              \x20           let form = app.clone();\n\
              \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_clicked(move || {{\n\
-             \x20               if let Ok({binding}) = form.lock()\n\
-             \x20                   && !f.form.{field}.readonly\n\
-             \x20               {{\n\
+             {lock_open}\
              {on_change_call}\
-             \x20               }}\n\
-             {tail}\
-             \x20           }});\n\
-             \x20       }}\n"
+             {close}"
         ))
     }
 

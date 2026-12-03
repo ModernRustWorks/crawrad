@@ -30,71 +30,71 @@ fn main() {
         );
         std::process::exit(2);
     }
-    let alvo = args[0].as_str();
-    let raiz = PathBuf::from(&args[1]);
+    let target = args[0].as_str();
+    let root = PathBuf::from(&args[1]);
 
-    let gerador: Box<dyn Gerador> = match alvo {
+    let generator: Box<dyn Gerador> = match target {
         "makepad" => Box::new(GeradorMakepad),
         "egui" => Box::new(GeradorRxp),
         "slint" => Box::new(GeradorSlint),
-        outro => {
-            eprintln!("unknown target `{outro}`");
+        other => {
+            eprintln!("unknown target `{other}`");
             std::process::exit(2);
         }
     };
 
-    let forma = match achar_crawform(&raiz.join("src")) {
+    let form_path = match find_crawform(&root.join("src")) {
         Some(p) => p,
         None => {
-            eprintln!("no .crawform under {}/src", raiz.display());
+            eprintln!("no .crawform under {}/src", root.display());
             std::process::exit(1);
         }
     };
 
-    let doc = crawrad_ir::Document::load(&forma).unwrap_or_else(|e| {
-        eprintln!("cannot read {}: {e:?}", forma.display());
+    let doc = crawrad_ir::Document::load(&form_path).unwrap_or_else(|e| {
+        eprintln!("cannot read {}: {e:?}", form_path.display());
         std::process::exit(1);
     });
 
-    let nome = raiz
+    let crate_name = root
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("app")
         .to_string();
 
-    let arquivos = gerador
-        .gerar(&doc, &nome, &crawrad_registry::Registry::builtin())
+    let files = generator
+        .gerar(&doc, &crate_name, &crawrad_registry::Registry::builtin())
         .unwrap_or_else(|e| {
             eprintln!("generation failed: {e:?}");
             std::process::exit(1);
         });
 
-    let mut escritos = 0usize;
-    for a in arquivos {
+    let mut written = 0usize;
+    for a in files {
         if a.dono != Dono::Gerador {
             continue;
         }
-        let destino = raiz.join(&a.caminho);
-        if let Some(pai) = destino.parent() {
-            let _ = std::fs::create_dir_all(pai);
+        let destination = root.join(&a.caminho);
+        if let Some(parent) = destination.parent() {
+            let _ = std::fs::create_dir_all(parent);
         }
-        let anterior = std::fs::read_to_string(&destino).unwrap_or_default();
-        if anterior == a.conteudo {
+        let previous = std::fs::read_to_string(&destination).unwrap_or_default();
+        if previous == a.conteudo {
             continue;
         }
-        std::fs::write(&destino, &a.conteudo).unwrap_or_else(|e| {
-            eprintln!("cannot write {}: {e}", destino.display());
+        std::fs::write(&destination, &a.conteudo).unwrap_or_else(|e| {
+            eprintln!("cannot write {}: {e}", destination.display());
             std::process::exit(1);
         });
         println!("written {}", a.caminho.display());
-        escritos += 1;
+        written += 1;
     }
-    println!("{alvo}: {escritos} generator-owned file(s) refreshed");
+    println!("{target}: {written} generator-owned file(s) refreshed");
 }
 
-fn achar_crawform(dir: &Path) -> Option<PathBuf> {
-    let entradas = std::fs::read_dir(dir).ok()?;
-    for e in entradas.flatten() {
+fn find_crawform(dir: &Path) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    for e in entries.flatten() {
         let p = e.path();
         if p.extension().and_then(|s| s.to_str()) == Some("crawform") {
             return Some(p);

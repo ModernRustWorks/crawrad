@@ -3423,10 +3423,10 @@ fn assert_callback_survives_unwired_and_calls_handler_when_wired(
     callback: &str,
 ) {
     let unwired = generate_single_component_designer(class, name, &[]);
-    let registro = format!("window.on_{name}_{callback}");
+    let registration = format!("window.on_{name}_{callback}");
     assert!(
-        unwired.contains(&registro),
-        "an unwired {class} still registers `{registro}` -- that is where readonly refuses the change:
+        unwired.contains(&registration),
+        "an unwired {class} still registers `{registration}` -- that is where readonly refuses the change:
 {unwired}"
     );
     assert!(
@@ -3438,8 +3438,8 @@ fn assert_callback_survives_unwired_and_calls_handler_when_wired(
     let handler = format!("{name}_change");
     let wired = generate_single_component_designer(class, name, &[("on_change", &handler)]);
     assert!(
-        wired.contains(&registro),
-        "wired {class} must register `{registro}`"
+        wired.contains(&registration),
+        "wired {class} must register `{registration}`"
     );
     assert!(
         wired.contains("if let Ok(mut f) = form.lock()"),

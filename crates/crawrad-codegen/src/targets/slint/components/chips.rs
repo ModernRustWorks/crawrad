@@ -71,7 +71,8 @@ impl SlintComponentCodegen for ChipsCodegen {
                 calls.push_str(&format!("                    f.form.{h_name}();\n"));
             }
         }
-        let tail = util::emit_sync_tail(16);
+        let lock_open = util::emit_lock_readonly_open(field, 16);
+        let close = util::emit_lock_sync_close(16);
         // Slint has no built-in `Chips` widget or `read-only` property; refuse
         // chip selection and removal in the callbacks while keeping normal look.
         let mut out = format!(
@@ -79,15 +80,10 @@ impl SlintComponentCodegen for ChipsCodegen {
              \x20           let form = app.clone();\n\
              \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_selected(move |idx| {{\n\
-             \x20               if let Ok(mut f) = form.lock()\n\
-             \x20                   && !f.form.{field}.readonly\n\
-             \x20               {{\n\
+             {lock_open}\
              \x20                   f.form.{field}.item_index = idx as i64;\n\
              {calls}\
-             \x20               }}\n\
-             {tail}\
-             \x20           }});\n\
-             \x20       }}\n"
+             {close}"
         );
         let removable = matches!(node.props.get("removable"), Some(Value::Bool(true)));
         if removable {
@@ -101,9 +97,7 @@ impl SlintComponentCodegen for ChipsCodegen {
                  \x20           let form = app.clone();\n\
                  \x20           let weak = window.as_weak();\n\
                  \x20           window.on_{field}_removed(move |idx| {{\n\
-                 \x20               if let Ok(mut f) = form.lock()\n\
-                 \x20                   && !f.form.{field}.readonly\n\
-                 \x20               {{\n\
+                 {lock_open}\
                  \x20                   let uidx = idx as usize;\n\
                  \x20                   if uidx < f.form.{field}.items.len() {{\n\
                  \x20                       f.form.{field}.items.remove(uidx);\n\
@@ -114,10 +108,7 @@ impl SlintComponentCodegen for ChipsCodegen {
                  \x20                       }}\n\
                  {remove_calls}\
                  \x20                   }}\n\
-                 \x20               }}\n\
-                 {tail}\
-                 \x20           }});\n\
-                 \x20       }}\n"
+                 {close}"
             ));
         }
         Ok(out)

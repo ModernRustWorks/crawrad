@@ -97,22 +97,18 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
     ) -> Result<String, crate::Erro> {
         // date_time_picker on_change handler
         let on_change_call = util::format_handler_call(node, "on_change")?;
-        let tail = util::emit_sync_tail(16);
+        let lock_open = util::emit_lock_readonly_open(field, 16);
+        let close = util::emit_lock_sync_close(16);
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_edited(move |val| {{\n\
-             \x20               if let Ok(mut f) = form.lock()\n\
-             \x20                   && !f.form.{field}.readonly\n\
-             \x20               {{\n\
+             {lock_open}\
              \x20                   f.form.{field}.shown = val.to_string();\n\
              \x20                   f.form.{field}.date_time = val.to_string();\n\
              {on_change_call}\
-             \x20               }}\n\
-             {tail}\
-             \x20           }});\n\
-             \x20       }}\n"
+             {close}"
         ))
     }
 
