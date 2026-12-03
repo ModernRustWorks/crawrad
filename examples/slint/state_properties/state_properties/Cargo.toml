@@ -1,0 +1,12 @@
+[package]
+name = "state_properties"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+
+# Exactly what `dependencias_do_projeto(Slint, true, false)` declares, so this
+# example is what the IDE's New Project writes -- not a hand-tuned manifest.
+[dependencies]
+slint = "=1.9.2"
+crawrad-runtime = { path = "../../../../crates/crawrad-runtime" }
+crawrad-runtime-slint = { path = "../../../../crates/crawrad-runtime-slint" }

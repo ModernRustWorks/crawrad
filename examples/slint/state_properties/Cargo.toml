@@ -1,0 +1,4 @@
+[workspace]
+resolver = "2"
+members = ["state_properties"]
+default-members = ["state_properties"]
