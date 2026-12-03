@@ -14,7 +14,7 @@ use crawrad_note::note;
 /// Not an error: asking and hearing "nothing" is ordinary use.
 #[note("review-tool-none-pending")]
 pub fn none_pending() -> ToolCallResult {
-    ToolCallResult::success_json(json!({ "pending": false }), "No diff review is waiting.")
+    ToolCallResult::success_read_json(json!({ "pending": false }))
 }
 
 /// The waiting review, counted: who proposed it, on which file, and how big.
@@ -34,11 +34,7 @@ pub fn pending(
         "deletions": deletions,
         "changes": changes,
     });
-    let said = format!(
-        "A diff review proposed by '{author_tool}' is waiting on '{path}'. \
-         Call review.accept or review.reject."
-    );
-    ToolCallResult::success_json(answer, said)
+    ToolCallResult::success_read_json(answer)
 }
 
 /// Asked to decide, and there is nothing to decide. `path` is absent when no
@@ -87,3 +83,7 @@ pub fn path_asked(args: &Value) -> Option<std::path::PathBuf> {
         .and_then(Value::as_str)
         .map(std::path::PathBuf::from)
 }
+
+#[cfg(test)]
+#[path = "test/review_tool/test.rs"]
+mod tests;

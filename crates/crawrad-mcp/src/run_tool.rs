@@ -120,8 +120,7 @@ pub fn dispatch_build(name: &str, root: Option<PathBuf>, args: &Value) -> Option
 
 /// Shapes the response for `debug.state`.
 pub fn debug_state_answer(st: Value) -> Answer {
-    let text = st.to_string();
-    (ToolCallResult::success_json(st, text), "applied")
+    (ToolCallResult::success_read_json(st), "applied")
 }
 
 /// Shapes the response for `debug.set_breakpoints`.

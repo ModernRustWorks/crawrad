@@ -31,9 +31,8 @@ pub fn get_tree(root: Option<PathBuf>, args: &Value) -> Answer {
     };
     let max_depth = args.get("max_depth").and_then(Value::as_u64).unwrap_or(4) as usize;
     let tree = crate::project_tree::walk(&root, 1, max_depth);
-    let said = format!("Directory tree for '{}' retrieved.", root.display());
     let data = json!({ "root": root.display().to_string(), "tree": tree });
-    (ToolCallResult::success_json(data, said), "applied")
+    (ToolCallResult::success_read_json(data), "applied")
 }
 
 #[note("project-tool-create-form")]
@@ -107,9 +106,8 @@ pub fn get_dependencies(root: Option<PathBuf>) -> Answer {
         return io_error("Failed to read Cargo.toml in project root.".into());
     };
     let deps = cargo_tool::dependencies(&toml);
-    let said = format!("Found {} dependencies in Cargo.toml.", deps.len());
     let data = json!({ "dependencies": deps, "count": deps.len() });
-    (ToolCallResult::success_json(data, said), "applied")
+    (ToolCallResult::success_read_json(data), "applied")
 }
 
 #[note("project-tool-create-args")]
@@ -168,7 +166,7 @@ pub fn workspace_info(
         "is_dirty": is_dirty,
         "open_buffers": open_buffers,
     });
-    ToolCallResult::success_json(result, "Project workspace info retrieved.")
+    ToolCallResult::success_read_json(result)
 }
 
 /// Builds the audited answer pair for `project.info` from raw host paths.
@@ -209,13 +207,10 @@ pub fn file_created_result(path: &str, bytes_written: usize) -> ToolCallResult {
 
 /// Builds the success envelope for an opened file in editor tab.
 pub fn open_file_result(path_str: &str) -> ToolCallResult {
-    ToolCallResult::success_json(
-        json!({
-            "path": path_str,
-            "status": "opened"
-        }),
-        format!("Opened '{path_str}' in editor tab."),
-    )
+    ToolCallResult::success_read_json(json!({
+        "path": path_str,
+        "status": "opened"
+    }))
 }
 
 /// Parses and validates the crate name argument for `project.add_dependency`.

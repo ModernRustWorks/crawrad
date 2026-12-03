@@ -54,8 +54,8 @@ pub fn paged_read_success(
     args: &serde_json::Value,
     predicted: Option<String>,
 ) -> crate::protocol::ToolCallResult {
-    let (answer, said) = read_answer(path, text, hash, args, predicted);
-    crate::protocol::ToolCallResult::success_json(answer, said)
+    let (answer, _said) = read_answer(path, text, hash, args, predicted);
+    crate::protocol::ToolCallResult::success_read_json(answer)
 }
 
 #[cfg(test)]

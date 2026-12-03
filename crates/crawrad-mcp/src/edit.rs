@@ -237,13 +237,12 @@ pub fn selection_info(
         "text": text,
         "range": range,
     });
-    ToolCallResult::success_json(data, "Editor selection inspected.")
+    ToolCallResult::success_read_json(data)
 }
 
 /// Builds the result envelope for listing open files in editor.
 pub fn open_files_result(files: Value) -> ToolCallResult {
-    let said = format!("{} files open in editor.", files["count"]);
-    ToolCallResult::success_json(files, said)
+    ToolCallResult::success_read_json(files)
 }
 
 /// Verifies that a file was previously read in the current session and base_hash matches.
@@ -275,8 +274,8 @@ pub fn verify_read_before_edit(
 
 /// Directly builds a ToolCallResult from [`ActiveFileParams`].
 pub fn active_file_result(params: ActiveFileParams) -> ToolCallResult {
-    let (json, said) = active_file_json(params);
-    ToolCallResult::success_json(json, said)
+    let (json, _said) = active_file_json(params);
+    ToolCallResult::success_read_json(json)
 }
 
 /// Builds the metadata summary envelope for a spliced editor edit.

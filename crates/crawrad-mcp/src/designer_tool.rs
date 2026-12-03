@@ -77,8 +77,7 @@ pub fn selected(doc: &crawrad_doc::Doc, id: &str) -> Answer {
         "selection": [id],
         "status": "ok"
     });
-    let said = format!("Selected component '{id}' ('{name}').");
-    (ToolCallResult::success_json(data, said), "applied")
+    (ToolCallResult::success_read_json(data), "applied")
 }
 
 fn revision(d: &impl Designer) -> u64 {
@@ -91,10 +90,9 @@ pub fn list_components(doc: Option<&crawrad_doc::Doc>) -> Answer {
         return no_form();
     };
     let components = crate::form_json::components(doc);
-    let said = format!("Listed {} components in active form.", components.len());
     let count = components.len();
     let data = json!({ "components": components, "count": count });
-    (ToolCallResult::success_json(data, said), "applied")
+    (ToolCallResult::success_read_json(data), "applied")
 }
 
 #[note("designer-tool-get-selection")]
@@ -103,8 +101,7 @@ pub fn get_selection(doc: Option<&crawrad_doc::Doc>) -> Answer {
         return no_form();
     };
     let found = crate::form_json::selection(doc);
-    let said = format!("{} components currently selected.", found["count"]);
-    (ToolCallResult::success_json(found, said), "applied")
+    (ToolCallResult::success_read_json(found), "applied")
 }
 
 #[note("designer-tool-get-component-properties")]
@@ -122,11 +119,10 @@ pub fn get_component_properties(doc: Option<&crawrad_doc::Doc>, args: &Value) ->
     let Some(doc) = doc else {
         return no_form();
     };
-    let Some((found, name)) = crate::form_json::component(doc, id) else {
+    let Some((found, _name)) = crate::form_json::component(doc, id) else {
         return not_found(id);
     };
-    let said = format!("Properties retrieved for component '{name}'.");
-    (ToolCallResult::success_json(found, said), "applied")
+    (ToolCallResult::success_read_json(found), "applied")
 }
 
 #[note("designer-tool-add-component")]

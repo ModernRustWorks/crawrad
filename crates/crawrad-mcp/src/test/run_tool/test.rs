@@ -1,6 +1,7 @@
 //! The `build.*` and `run.*` answers, and the one program `run.start` keeps.
 
-use super::{RunSlot, answer, in_project};
+use super::{RunSlot, answer, debug_state_answer, in_project};
+use crate::protocol::ToolContent;
 use serde_json::{Value, json};
 
 fn status(a: &super::Answer) -> Value {
@@ -59,4 +60,22 @@ fn run_start_keeps_one_program_until_run_stop() {
     let stopped = slot.stop();
     assert_eq!((status(&stopped), stopped.1), (json!("stopped"), "applied"));
     assert_eq!(slot.running(), None);
+}
+
+#[test]
+fn debug_state_returns_parseable_json_content_with_documented_fields() {
+    let state = json!({
+        "phase": "stopped",
+        "stack": [{ "frame": 0, "fn": "main" }],
+        "locals": [{ "name": "x", "value": "42" }],
+        "output": "hello\n",
+        "breakpoints": { "src/main.rs": [10] }
+    });
+    let (res, outcome) = debug_state_answer(state.clone());
+    assert_eq!(outcome, "applied");
+    let ToolContent::Text { text } = &res.content[0] else {
+        panic!("expected text content");
+    };
+    let parsed: Value = serde_json::from_str(text).expect("debug.state content must be JSON");
+    assert_eq!(parsed, state);
 }

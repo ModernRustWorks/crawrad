@@ -2,11 +2,19 @@
 //! and what they answer.
 
 use super::{
-    Designer, add_component, delete_component, select, selected, set_component_properties,
-    wire_event,
+    Designer, add_component, delete_component, get_component_properties, get_selection,
+    list_components, select, selected, set_component_properties, wire_event,
 };
-use crawrad_ir::{Document, Node};
+use crate::protocol::{ToolCallResult, ToolContent};
+use crawrad_ir::{Document, Node, Rect};
 use serde_json::{Value, json};
+
+fn content_json(res: &ToolCallResult) -> Value {
+    let ToolContent::Text { text } = &res.content[0] else {
+        panic!("expected text content");
+    };
+    serde_json::from_str(text).expect("read tool content must be valid JSON")
+}
 
 /// A form and the actions run on it; `component.add` adds a Button1 and
 /// selects it, as the catalogue does.
@@ -176,4 +184,70 @@ fn select_finds_component_and_formats_selection() {
     let (res, outcome) = selected(doc, &found);
     assert_eq!(outcome, "applied");
     assert_eq!(res.data.unwrap()["selection"], json!(["Button1"]));
+}
+
+#[test]
+fn designer_read_tools_return_parseable_json_content_with_documented_fields() {
+    let mut d = Document::new("form_main", "Form");
+    let mut b = Node::new("button1", "Button");
+    b.set_rect(Rect::new(10.0, 20.0, 96.0, 32.0));
+    b.props
+        .insert("text".into(), crawrad_ir::Value::Str("Click".into()));
+    d.add_child("form_main", b).expect("button child");
+    let mut doc = crawrad_doc::Doc::new(d);
+    doc.select_one("button1");
+
+    // designer.list_components
+    let (list_res, outcome) = list_components(Some(&doc));
+    assert_eq!(outcome, "applied");
+    let list_payload = content_json(&list_res);
+    assert_eq!(list_payload["count"], json!(1));
+    let comp = &list_payload["components"][0];
+    assert_eq!(comp["id"], json!("button1"));
+    assert_eq!(comp["name"], json!("button1"));
+    assert_eq!(comp["class"], json!("Button"));
+    assert_eq!(comp["parent"], json!("form_main"));
+    assert_eq!(
+        comp["rect"],
+        json!({ "x": 10.0, "y": 20.0, "w": 96.0, "h": 32.0 })
+    );
+
+    // designer.get_selection
+    let (sel_res, outcome) = get_selection(Some(&doc));
+    assert_eq!(outcome, "applied");
+    let sel_payload = content_json(&sel_res);
+    assert_eq!(sel_payload["count"], json!(1));
+    assert_eq!(sel_payload["selection_ids"], json!(["button1"]));
+    assert_eq!(
+        sel_payload["selected_components"][0]["id"],
+        json!("button1")
+    );
+
+    // designer.get_component_properties
+    let (props_res, outcome) = get_component_properties(Some(&doc), &json!({ "id": "button1" }));
+    assert_eq!(outcome, "applied");
+    let props_payload = content_json(&props_res);
+    assert_eq!(props_payload["id"], json!("button1"));
+    assert_eq!(props_payload["class"], json!("Button"));
+    assert_eq!(props_payload["properties"]["text"]["v"], json!("Click"));
+    assert_eq!(props_payload["rect"]["w"], json!(96.0));
+    assert!(props_payload["events"].is_object());
+
+    // designer.select
+    let (select_res, outcome) = selected(&doc, "button1");
+    assert_eq!(outcome, "applied");
+    let select_payload = content_json(&select_res);
+    assert_eq!(select_payload["id"], json!("button1"));
+    assert_eq!(select_payload["name"], json!("button1"));
+    assert_eq!(select_payload["selection"], json!(["button1"]));
+
+    // Write tool designer.add_component keeps prose in content[0]
+    let mut f = Fake::with_button();
+    let (added, _) = add_component(&mut f, &json!({ "class": "Button" }));
+    assert_eq!(
+        added.content[0],
+        ToolContent::Text {
+            text: "Added Button component 'Button2' (rev 0).".to_string()
+        }
+    );
 }

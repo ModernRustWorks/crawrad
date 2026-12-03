@@ -132,8 +132,7 @@ pub fn panel_shown(panel: Panel) -> Answer {
         "label": panel.label(),
         "status": "ok"
     });
-    let said = format!("Switched side panel to '{}'.", panel.label());
-    (ToolCallResult::success_json(data, said), "applied")
+    (ToolCallResult::success_read_json(data), "applied")
 }
 
 /// Static success description for read-only view inspection tools.
@@ -174,7 +173,10 @@ pub fn view_read_message(name: &str) -> Option<&'static str> {
 /// Formats the success envelope for a read-only view inspection tool call.
 pub fn view_read_result(name: &str, answer: Value) -> Option<ToolCallResult> {
     let said = view_read_message(name)?;
-    Some(ToolCallResult::success_json(answer, said))
+    if name == "view.set_toolbox_filter" {
+        return Some(ToolCallResult::success_json(answer, said));
+    }
+    Some(ToolCallResult::success_read_json(answer))
 }
 
 /// Formats the menu hierarchy state and status for `view.get_open_menu`.
@@ -188,7 +190,7 @@ pub fn open_menu_result(
 ) -> ToolCallResult {
     let mut state = crawrad_actions::menu::open_menu_json(open, highlight, rows, sub, rects);
     state["hint"] = json!(hint);
-    ToolCallResult::success_json(state, "Open menu read.")
+    ToolCallResult::success_read_json(state)
 }
 
 /// Builds the open menu result from raw IDE menu query parts.
