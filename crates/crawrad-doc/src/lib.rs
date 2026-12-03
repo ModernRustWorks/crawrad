@@ -51,6 +51,11 @@ mod test_layout_gate;
 // The gate that keeps the five CrawRAD patches inside the vendored makepad:
 // they are materialized from a fork, and a materialization that drops one
 // still compiles and still passes everything else.
+// Everything in it exists for the gate below it, so it is a test-only module:
+// declared without `cfg(test)` the lib target compiles it with nothing calling
+// it, and `clippy --workspace --all-targets -- -D warnings` fails on five
+// dead-code errors. Measured 03/12/2026 while merging #93.
+#[cfg(test)]
 mod vendored_makepad_gate;
 
 // The gate that keeps `Sdf2d` in reach of every shader that calls it.

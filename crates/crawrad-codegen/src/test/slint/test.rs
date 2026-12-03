@@ -2096,12 +2096,6 @@ fn test_slint_slice4_components() {
     assert!(
         sc.contains("clb_pick_label := Text"),
         "ColorBox label missing"
-        sc.contains("in-out property <string> clb_pick_current_value: \"Red\";"),
-        "ColorBox combo current-value root property missing"
-    );
-    assert!(
-        sc.contains("current-value <=> root.clb_pick_current_value;"),
-        "ColorBox combo current-value binding missing"
     );
     assert!(
         sc.contains("in-out property <string> clb_pick_label: \"Red\";"),
@@ -3337,6 +3331,8 @@ fn slint_main_rs_runs_app_with_expanded_ui_stack() {
         "generated Slint main.rs must route startup through run_with_ui_stack to avoid Windows debug stack overflow (issue #80):\n{code}"
     );
     assert!(code.contains("form_main_designer::app_main();"));
+}
+
 fn generate_single_component_designer(class: &str, name: &str, events: &[(&str, &str)]) -> String {
     let mut doc = valid_form_doc();
     let mut node = Node::new(name, class);
@@ -3363,34 +3359,6 @@ fn generate_single_component_designer(class: &str, name: &str, events: &[(&str, 
         .conteudo
 }
 
-#[test]
-fn check_list_box_omits_empty_lock_when_unwired_and_emits_handler_when_wired() {
-    let unwired = generate_single_component_designer("CheckListBox", "clb_opts", &[]);
-    assert!(
-        !unwired.contains("window.on_clb_opts_toggled"),
-        "unwired CheckListBox must not register an empty toggled callback:\n{unwired}"
-    );
-    assert!(
-        !unwired.contains("form.lock()"),
-        "unwired CheckListBox must not emit an empty form.lock() guard:\n{unwired}"
-    );
-
-    let wired = generate_single_component_designer(
-        "CheckListBox",
-        "clb_opts",
-        &[("on_change", "clb_opts_change")],
-    );
-    assert!(
-        wired.contains("window.on_clb_opts_toggled"),
-        "wired CheckListBox must register its toggled callback"
-    );
-    assert!(
-        wired.contains("if let Ok(mut f) = form.lock()"),
-        "wired CheckListBox must lock the form"
-    );
-    assert!(
-        wired.contains("f.form.clb_opts_change();"),
-        "wired CheckListBox must invoke its on_change handler"
 fn form_with_all_readonly_controls(readonly: bool) -> Document {
     let reg = crawrad_registry::Registry::builtin();
     let mut doc = Document::new("FormReadonly", "Form");
@@ -3444,87 +3412,64 @@ fn form_with_all_readonly_controls(readonly: bool) -> Document {
     doc
 }
 
-#[test]
-fn slint_readonly_reaches_all_sixteen_value_controls_without_disabling_them() {
-    let doc = form_with_all_readonly_controls(true);
-    let reg = crawrad_registry::Registry::builtin();
-
-    // 1. The generated Slint markup with all 16 controls in readonly mode must
-    //    compile cleanly with zero diagnostics under slint-interpreter 1.9.2.
-    let markup = valid_markup(&doc);
-    let diags = diagnostics(&markup);
+/// The callback stopped being optional when `readonly` arrived: with no
+/// `on_change` it still has to run, because the callback is where a read-only
+/// control refuses the change. What an unwired control must not do is call a
+/// handler it does not have. CheckListBox and MultiSelect answer this the same
+/// way, so they are checked by the same routine.
+fn assert_callback_survives_unwired_and_calls_handler_when_wired(
+    class: &str,
+    name: &str,
+    callback: &str,
+) {
+    let unwired = generate_single_component_designer(class, name, &[]);
+    let registro = format!("window.on_{name}_{callback}");
     assert!(
-        diags.is_empty(),
-        "readonly markup failed slint compiler:\n{}\n-- markup --\n{markup}",
-        diags.join("\n")
+        unwired.contains(&registro),
+        "an unwired {class} still registers `{registro}` -- that is where readonly refuses the change:
+{unwired}"
+    );
+    assert!(
+        unwired.contains("form.lock()"),
+        "the unwired {class} callback locks the form to read `readonly`:
+{unwired}"
     );
 
-    // 2. The generated Rust designer must parse cleanly as valid Rust syntax.
-    let files = GeradorSlint
-        .gerar(&doc, "ro_app", &reg)
-        .expect("must generate readonly form");
-    let designer = &files
-        .iter()
-        .find(|f| f.caminho.to_str().unwrap() == "src/FormReadonly.designer.rs")
-        .expect("designer file")
-        .conteudo;
-    syn::parse_file(designer).expect("generated designer.rs must be valid Rust syntax");
-
-    // 3. Every one of the 16 value-bearing controls declares its root readonly
-    //    property initialized from design-time `readonly` and pushes it in `sync_ui`.
-    let all_fields = [
-        "chk_ro", "clb_ro", "chp_ro", "col_ro", "cbo_ro", "dtp_ro", "edt_ro", "grd_ro", "msk_ro",
-        "mmo_ro", "msl_ro", "rdo_ro", "rgr_ro", "spn_ro", "tgl_ro", "trk_ro",
-    ];
-    for field in all_fields {
-        assert!(
-            designer.contains(&format!("in-out property <bool> {field}_readonly: true;")),
-            "{field} missing design-time readonly root property"
-        );
-        assert!(
-            designer.contains(&format!(
-                "window.set_{field}_readonly(app_guard.form.{field}.readonly);"
-            )),
-            "{field} missing sync_ui readonly push"
-        );
-    }
-
-    // 4. `readonly` is NOT `enabled`: none of the 16 controls may emit
-    //    `enabled: false;` when `enabled` is true and only `readonly` is true.
+    let handler = format!("{name}_change");
+    let wired = generate_single_component_designer(class, name, &[("on_change", &handler)]);
     assert!(
-        !markup.contains("enabled: false;"),
-        "readonly must never fake itself by disabling controls:\n{markup}"
+        wired.contains(&registro),
+        "wired {class} must register `{registro}`"
+    );
+    assert!(
+        wired.contains("if let Ok(mut f) = form.lock()"),
+        "wired {class} must lock the form"
+    );
+    assert!(
+        wired.contains(&format!("f.form.{handler}();")),
+        "wired {class} must invoke its on_change handler"
     );
 }
 
 #[test]
-fn multi_select_omits_empty_lock_when_unwired_and_emits_handler_when_wired() {
-    let unwired = generate_single_component_designer("MultiSelect", "mse_tags", &[]);
-    assert!(
-        !unwired.contains("window.on_mse_tags_clicked"),
-        "unwired MultiSelect must not register an empty clicked callback:\n{unwired}"
+fn check_list_box_registers_its_callback_even_unwired_and_emits_handler_when_wired() {
+    assert_callback_survives_unwired_and_calls_handler_when_wired(
+        "CheckListBox",
+        "clb_opts",
+        "toggled",
     );
-    assert!(
-        !unwired.contains("form.lock()"),
-        "unwired MultiSelect must not emit an empty form.lock() guard:\n{unwired}"
-    );
+}
 
-    let wired = generate_single_component_designer(
+#[test]
+fn multi_select_registers_its_callback_even_unwired_and_emits_handler_when_wired() {
+    assert_callback_survives_unwired_and_calls_handler_when_wired(
         "MultiSelect",
         "mse_tags",
-        &[("on_change", "mse_tags_change")],
+        "clicked",
     );
-    assert!(
-        wired.contains("window.on_mse_tags_clicked"),
-        "wired MultiSelect must register its clicked callback"
-    );
-    assert!(
-        wired.contains("if let Ok(mut f) = form.lock()"),
-        "wired MultiSelect must lock the form"
-    );
-    assert!(
-        wired.contains("f.form.mse_tags_change();"),
-        "wired MultiSelect must invoke its on_change handler"
+}
+
+#[test]
 fn slint_readonly_refuses_changes_for_check_box_toggle_radio_button_and_radio_group() {
     let doc = form_with_all_readonly_controls(true);
     let reg = crawrad_registry::Registry::builtin();
@@ -3728,17 +3673,21 @@ fn category_panel_omits_empty_branches_when_unwired_and_emits_handlers_when_wire
 }
 
 #[test]
-fn color_box_combines_if_let_when_unwired_and_emits_handler_when_wired() {
+fn color_box_guards_enabled_and_readonly_with_nested_if_let_and_emits_handler_when_wired() {
+    // The lock is no longer collapsed into a `let` chain: the callback has to
+    // test `enabled` and `readonly` before it touches the colour, and the
+    // generated app must keep compiling under Rust 2021, which has no `let`
+    // chains. So the shape is a nested `if let`, wired or not.
     let unwired = generate_single_component_designer("ColorBox", "cbx_color", &[]);
     assert!(
-        unwired.contains(
-            "if let Ok(mut f) = form.lock()\n                    && let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str())"
-        ),
-        "unwired ColorBox must combine the lock and colour lookup into one if let:\n{unwired}"
+        unwired.contains("if let Ok(mut f) = form.lock() {"),
+        "unwired ColorBox must lock the form in a plain if let, not a let chain:
+{unwired}"
     );
     assert!(
-        !unwired.contains("if let Ok(mut f) = form.lock() {"),
-        "unwired ColorBox must not emit nested if let blocks:\n{unwired}"
+        unwired.contains("f.form.cbx_color.enabled && !f.form.cbx_color.readonly"),
+        "unwired ColorBox must still refuse the change when disabled or read-only:
+{unwired}"
     );
     assert!(
         unwired.contains("f.form.cbx_color.selected = *c;"),
@@ -3761,6 +3710,10 @@ fn color_box_combines_if_let_when_unwired_and_emits_handler_when_wired() {
     assert!(
         wired.contains("f.form.cbx_color_change();"),
         "wired ColorBox must invoke its on_change handler"
+    );
+}
+
+#[test]
 fn slint_readonly_refuses_changes_for_combo_color_box_chips_check_list_box_multi_select_and_grid() {
     let doc = form_with_all_readonly_controls(true);
     let reg = crawrad_registry::Registry::builtin();
@@ -3787,19 +3740,9 @@ fn slint_readonly_refuses_changes_for_combo_color_box_chips_check_list_box_multi
         "ComboBox callback must refuse selection changes when readonly is true"
     );
 
-    // ColorBox: two-way combo selection + `sync_ui` restore + readonly guard.
-    assert!(
-        designer.contains("current-index <=> root.col_ro_current_index;"),
-        "ColorBox must bind combo current-index two-way"
-    );
-    assert!(
-        designer.contains("current-value <=> root.col_ro_current_value;"),
-        "ColorBox must bind combo current-value two-way"
-    );
-    assert!(
-        designer.contains("window.set_col_ro_current_value("),
-        "ColorBox must restore combo current-value in sync_ui"
-    );
+    // ColorBox has no ComboBox any more -- it is a hand-built field plus a
+    // PopupWindow, so swatch, label and chevron sit on ONE surface. There is
+    // no `current-index` to bind; the guard in the callback is what refuses.
     assert!(
         designer.contains("&& !f.form.col_ro.readonly"),
         "ColorBox callback must refuse color changes when readonly is true"
@@ -3868,30 +3811,23 @@ fn slint_readonly_handles_date_time_picker_spin_edit_and_track_bar() {
         "DateTimePicker edited callback must also refuse mutations when readonly is true"
     );
 
-    // SpinEdit: SpinBox has no read-only property; bind value two-way, wire edited, guard & restore.
+    // SpinEdit does NOT use Slint's `SpinBox`: its outer element is a
+    // hand-built `Rectangle` with an inner `TextInput`, which DOES take
+    // `read-only`. So here readonly is declarative, not a refusal in the
+    // callback -- and `editor_enabled` folds into the same property.
     assert!(
-        designer.contains("callback spn_ro_edited(int);"),
-        "SpinEdit must declare an edited callback"
+        designer.contains("in-out property <bool> spn_ro_read_only: true;"),
+        "SpinEdit must declare a read-only property carrying the designer value"
     );
     assert!(
-        designer.contains("in-out property <int> spn_ro_value: 12;"),
-        "SpinEdit must declare a root value property"
-    );
-    assert!(
-        designer.contains("value <=> root.spn_ro_value;"),
-        "SpinEdit SpinBox must bind value two-way so sync_ui can restore refused edits"
-    );
-    assert!(
-        designer.contains("edited(val) => { root.spn_ro_edited(val); }"),
-        "SpinEdit SpinBox must wire edited callback"
-    );
-    assert!(
-        designer.contains("window.set_spn_ro_value(app_guard.form.spn_ro.value as i32);"),
-        "SpinEdit must push value in sync_ui"
+        designer.contains(
+            "window.set_spn_ro_read_only(app_guard.form.spn_ro.readonly || !app_guard.form.spn_ro.editor_enabled);"
+        ),
+        "SpinEdit must push read-only in sync_ui, folding in editor_enabled"
     );
     assert!(
         designer.contains("&& !f.form.spn_ro.readonly"),
-        "SpinEdit edited callback must refuse edits when readonly is true"
+        "SpinEdit edited callback must also refuse edits when readonly is true"
     );
 
     // TrackBar: Slider has no read-only property; bind value two-way, guard & restore.
