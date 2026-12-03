@@ -14,7 +14,9 @@ pub fn main_rs(form_name: &str, _form_type: &str) -> String {
          pub mod {form_name}_designer;\n\
          \n\
          fn main() {{\n\
-         \x20   {form_name}_designer::app_main();\n\
+         \x20   crawrad_runtime_slint::run_with_ui_stack(|| {{\n\
+         \x20       {form_name}_designer::app_main();\n\
+         \x20   }});\n\
          }}\n"
     )
 }

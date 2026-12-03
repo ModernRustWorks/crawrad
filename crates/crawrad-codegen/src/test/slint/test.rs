@@ -3263,3 +3263,13 @@ fn slint_honours_parent_color_on_a_container() {
         "a colour with zero alpha is no colour chosen and must inherit, or the control paints an invisible rectangle over what is behind it -- got {inherited}"
     );
 }
+
+#[test]
+fn slint_main_rs_runs_app_with_expanded_ui_stack() {
+    let code = main_rs("form_main", "FormMain");
+    assert!(
+        code.contains("crawrad_runtime_slint::run_with_ui_stack("),
+        "generated Slint main.rs must route startup through run_with_ui_stack to avoid Windows debug stack overflow (issue #80):\n{code}"
+    );
+    assert!(code.contains("form_main_designer::app_main();"));
+}
