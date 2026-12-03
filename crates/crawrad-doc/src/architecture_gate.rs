@@ -233,7 +233,16 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// comment, and moving the reasoning to the module it describes brought it
 /// back to 4. Measured by the gate itself: it refused 33_747 and printed
 /// 33_751.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33_751;
+/// Raised to 33_781 on 03/12/2026 (+30): `Live::stage_the_designer` puts the
+/// IDE where the gesture belongs before performing it -- Design for every
+/// design mutation, and the Palette, filtered to the class, when a component is
+/// placed (issue #52). It cannot live outside the shell: all three seams it
+/// uses (`show_center`, `aplicar_arranjo`, `set_toolbox_filter`) are `IdeApp`
+/// methods. A first draft cost 55 lines; the reasoning moved to
+/// `.crawrad/notes/ide-app-mcp-host-designer-stage-the-designer.md`, which is
+/// where it belongs, and what is left is the code itself. Measured by the gate:
+/// it refused 33_751 and printed 33_781.
+pub const MAX_SHELL_SOURCE_LINES: usize = 33_781;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

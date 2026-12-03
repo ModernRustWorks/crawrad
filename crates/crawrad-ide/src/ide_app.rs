@@ -1253,6 +1253,10 @@ mod testes_do_documento;
 // The gate preventing Toolbox from regressing to two lists — the DSL one and the
 // `handle_actions` one — with the class name written in both.
 #[cfg(test)]
+#[path = "test/ide_app/designer_stage/test.rs"]
+mod designer_stage_tests;
+
+#[cfg(test)]
 #[path = "test/ide_app/palette.rs"]
 mod testes_da_paleta;
 

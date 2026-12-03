@@ -14,7 +14,10 @@ use crawrad_registry::Registry;
 use makepad_widgets::Cx;
 
 /// Creates a headless IdeApp with an open Form document.
-fn create_test_ide_app() -> (Cx, IdeApp) {
+///
+/// `pub(crate)` since 03/12/2026: `designer_stage.rs` needs exactly this setup
+/// (an IDE with a real form open) and a second copy would drift from it.
+pub(crate) fn create_test_ide_app() -> (Cx, IdeApp) {
     let (cx, mut app) = super::tests::create_test_ide_app();
 
     let registry = Registry::builtin();

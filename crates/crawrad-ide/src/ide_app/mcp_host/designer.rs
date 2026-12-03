@@ -77,6 +77,7 @@ impl McpServer {
             cx,
             session: &session,
         };
+        l.stage_the_designer(name, args);
         let a = match name {
             "designer.add_component" => tool::add_component(l, args),
             "designer.set_component_properties" => tool::set_component_properties(l, args),
@@ -84,6 +85,31 @@ impl McpServer {
             _ => wire_event(l, args),
         };
         self.audited(name, args, a)
+    }
+}
+
+impl Live<'_> {
+    /// Shows the gesture before performing it: Design always, Palette when placing.
+    ///
+    /// Two decisions and one measured surprise live in the note; the short of it is
+    /// that the `designer.*` tools never honoured the `ViewAffinity::Design` their
+    /// action declares, so a design mutation sent while the IDE sat in Code changed
+    /// the form and showed nothing at all.
+    #[note("ide-app-mcp-host-designer-stage-the-designer")]
+    fn stage_the_designer(&mut self, name: &str, args: &Value) {
+        // Every design mutation lands AND ends in Design.
+        self.app
+            .show_center(self.cx, crate::ide_app::source::Center::Design);
+        if name != "designer.add_component" {
+            return;
+        }
+        self.app.aplicar_arranjo(
+            self.cx,
+            crawrad_actions::LayoutCommand::Show(crawrad_actions::Panel::Components),
+        );
+        if let Some(class) = args.get("class").filter(|c| c.is_string()) {
+            self.app.set_toolbox_filter(self.cx, class);
+        }
     }
 }
 
