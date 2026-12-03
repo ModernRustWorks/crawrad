@@ -492,13 +492,53 @@ default-members = ["app"]
 /// against a root that does not list it — on every subsequent run, never healing,
 /// because a guard that says "intact" never rewrites the file. `.exists()` is even
 /// worse: a zero-byte `Cargo.toml` exists but cannot open.
+/// Does the cached draft still match what the IDE writes for `alvo`?
+///
+/// THIS IS THE GUARD THAT MAKES THE MATRIX LOAD-BEARING, and it was measured
+/// into existence on 03/12/2026 by a mutation that should have failed and did
+/// not. Both arms used to ask whether the manifest MENTIONED two crate names,
+/// written by hand. The gate reuses its project between runs to keep `target/`
+/// warm, so a draft from an earlier run answered "intact", the setup was
+/// skipped entirely, and the dependency matrix was never consulted. Deleting
+/// `crawrad-runtime` from the egui matrix left this gate GREEN -- the exact
+/// defect issue #60 reported (`cannot find crate crawrad_runtime` in
+/// `form_main.designer.rs`) could ship with every test passing.
+///
+/// So the question is no longer "are these two names in there" but "is the set
+/// of OUR crates exactly the set the matrix declares". Both directions matter:
+/// a crate the matrix gained is missing from the old draft, and a crate the
+/// matrix lost still lingers in it. Either way the draft is stale and must be
+/// rebuilt from the matrix.
+///
+/// Third-party crates are not compared: the matrix pins `eframe` and
+/// `makepad-widgets` by version and `cargo add` may write a compatible
+/// requirement, so an equality test there would rebuild the draft on every run
+/// and cost the warm `target/` the gate exists to keep.
+fn draft_matches_matrix(dest: &Path, alvo: crawrad_codegen::AlvoGerador) -> bool {
+    let Ok(manifest) = std::fs::read_to_string(dest.join("Cargo.toml")) else {
+        return false;
+    };
+    let declared: std::collections::BTreeSet<String> =
+        crawrad_codegen::dependencias_do_projeto(alvo, true, false)
+            .iter()
+            .map(|d| d.nome().to_string())
+            .filter(|n| n.starts_with("crawrad-"))
+            .collect();
+    // What the manifest actually lists, read as `name = ` at the start of a line.
+    let present: std::collections::BTreeSet<String> = manifest
+        .lines()
+        .filter_map(|l| l.split_once('=').map(|(n, _)| n.trim().to_string()))
+        .filter(|n| n.starts_with("crawrad-"))
+        .collect();
+    declared == present
+}
+
 fn rascunho_intacto(grupo: &Path, destino: &Path) -> bool {
     if !manifesto_intocado(grupo, RAIZ_DO_GRUPO) || !destino.join("src").is_dir() {
         return false;
     }
-    // The generated egui code calls `crawrad_runtime::file_dialog`.
-    std::fs::read_to_string(destino.join("Cargo.toml"))
-        .is_ok_and(|m| m.contains("eframe") && m.contains("crawrad-runtime"))
+    std::fs::read_to_string(destino.join("Cargo.toml")).is_ok_and(|m| m.contains("eframe"))
+        && draft_matches_matrix(destino, crawrad_codegen::AlvoGerador::Egui)
 }
 
 /// The `cargo new` + `cargo add` the IDE runs before generation touches the
@@ -538,22 +578,39 @@ fn preparar_projeto(destino: &Path) {
     );
     assert!(ok, "`cargo new` failed:\n{texto}");
 
-    let (ok, offline) = cargo(destino, &["add", "eframe@0.36", "--offline"]);
-    if !ok {
-        let (ok, online) = cargo(destino, &["add", "eframe@0.36"]);
+    // THE DEPENDENCIES COME FROM THE MATRIX, NOT FROM HERE.
+    //
+    // Until 03/12/2026 this arm wrote `eframe@0.36` and `crawrad-runtime` by
+    // hand while the Makepad arm already looped over `dependencias_do_projeto`.
+    // A gate that builds a project it assembled ITSELF proves nothing about the
+    // project the IDE writes: let the egui matrix grow one crate and this would
+    // keep passing against a project that no longer matches the product --
+    // which is how issue #60's complaint ("the generated egui project does not
+    // compile") would become true again without a single test turning red.
+    for dep in
+        crawrad_codegen::dependencias_do_projeto(crawrad_codegen::AlvoGerador::Egui, true, false)
+    {
+        let args = dep.args_cargo_add();
+        let mut cmd = vec!["add"];
+        cmd.extend(args.iter().map(|s| s.as_str()));
+        // A registry crate needs the crates.io index; a path crate does not.
+        // Offline first, so a warm cache never reaches the network, and online
+        // only as the fallback -- with BOTH outputs in the message, because
+        // "it failed" without saying which half failed costs an afternoon.
+        let mut offline_cmd = cmd.clone();
+        offline_cmd.push("--offline");
+        let (ok, offline) = cargo(destino, &offline_cmd);
+        if ok {
+            continue;
+        }
+        let (ok, online) = cargo(destino, &cmd);
         assert!(
             ok,
-            "`cargo add` failed offline AND online — without the crates.io index \
-             this gate cannot set up the project.\n--- offline ---\n{offline}\
-             \n--- online ---\n{online}"
+            "`cargo add` of `{}` failed offline AND online:\n--- offline ---\n{offline}\
+             \n--- online ---\n{online}",
+            dep.nome()
         );
     }
-
-    // Same dependency the IDE writes for an egui form (`dependencias_do_projeto`).
-    let runtime = Path::new(env!("CARGO_MANIFEST_DIR")).join("../crawrad-runtime");
-    let runtime = runtime.to_str().expect("the runtime path");
-    let (ok, texto) = cargo(destino, &["add", "--path", runtime, "--offline"]);
-    assert!(ok, "the `cargo add` of crawrad-runtime failed:\n{texto}");
 }
 
 /// Deletes all of `src/` before each case.
@@ -657,8 +714,8 @@ fn makepad_draft_intact(group: &Path, dest: &Path) -> bool {
     if !manifesto_intocado(group, RAIZ_DO_GRUPO) || !dest.join("src").is_dir() {
         return false;
     }
-    std::fs::read_to_string(dest.join("Cargo.toml"))
-        .is_ok_and(|m| m.contains("makepad-widgets") && m.contains("crawrad-runtime-makepad"))
+    std::fs::read_to_string(dest.join("Cargo.toml")).is_ok_and(|m| m.contains("makepad-widgets"))
+        && draft_matches_matrix(dest, crawrad_codegen::AlvoGerador::Makepad)
 }
 
 /// The `cargo new` + the dependencies the IDE writes for a Makepad form
