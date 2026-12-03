@@ -211,7 +211,6 @@ impl Connection {
         let col_count = stmt.column_count();
         let column_names: Vec<String> = stmt
             .column_names()
-            .into_iter()
             .map(std::string::ToString::to_string)
             .collect();
         let columns: Arc<[String]> = column_names.into();

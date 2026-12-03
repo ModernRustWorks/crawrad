@@ -182,7 +182,7 @@ impl Connection {
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
 
-        let mut query = sqlx::query(&prepared.sql);
+        let mut query = sqlx::query(sqlx::AssertSqlSafe(prepared.sql));
         for p in &prepared.params {
             query = bind_param(query, p);
         }
@@ -236,7 +236,7 @@ impl DriverConnection for Connection {
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
 
-        let mut query = sqlx::query(&prepared.sql);
+        let mut query = sqlx::query(sqlx::AssertSqlSafe(prepared.sql));
         for p in &prepared.params {
             query = bind_param(query, p);
         }
@@ -424,9 +424,9 @@ fn normalize_sqlite_url(url: &str) -> String {
 }
 
 fn bind_param<'q>(
-    query: sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments<'q>>,
+    query: sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments>,
     val: &'q Value,
-) -> sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments<'q>> {
+) -> sqlx::query::Query<'q, sqlx::Sqlite, sqlx::sqlite::SqliteArguments> {
     match val {
         Value::Null => query.bind(Option::<String>::None),
         Value::Integer(i) => query.bind(*i),

@@ -100,7 +100,7 @@ crawrad-settings = { path = "crates/crawrad-settings", version = "0.1.0" }
 crawrad-project = { path = "crates/crawrad-project", version = "0.1.0" }
 crawrad-host = { path = "crates/crawrad-host", version = "0.1.0" }
 datagrid = { path = "components/datagrid", version = "0.1.0" }
-rustls-graviola = "0.3"
+rustls-graviola = "0.4"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 # The system clipboard, READ: the editor's Paste from its menu (#257). Makepad

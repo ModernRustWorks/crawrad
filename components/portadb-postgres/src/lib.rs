@@ -185,7 +185,7 @@ impl SqlxPostgresConnection {
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
 
-        let mut query = sqlx::query(&prepared.sql);
+        let mut query = sqlx::query(sqlx::AssertSqlSafe(prepared.sql));
         for p in &prepared.params {
             query = bind_postgres_param(query, p);
         }
@@ -239,7 +239,7 @@ impl DriverConnection for SqlxPostgresConnection {
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
 
-        let mut query = sqlx::query(&prepared.sql);
+        let mut query = sqlx::query(sqlx::AssertSqlSafe(prepared.sql));
         for p in &prepared.params {
             query = bind_postgres_param(query, p);
         }

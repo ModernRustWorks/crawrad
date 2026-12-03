@@ -10,7 +10,7 @@ categories = ["database"]
 
 [dependencies]
 portadb-core = { path = "../portadb-core" }
-rusqlite = { version = "0.31", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 tokio = { version = "1.43", features = ["sync", "rt", "time"] }
 
 [dev-dependencies]

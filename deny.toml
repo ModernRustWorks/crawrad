@@ -78,31 +78,41 @@ crate = "usvg@0.42.0"
 multiple-versions = "allow"   # the graphics ecosystem duplicates heavily; not the target here
 wildcards = "deny"
 
-# THE THREE TARGETS OPENED THE EYES OF THIS CHECK TOO, and what it saw is
-# RED. Measured on 2026-09-07, in this order:
+# Security advisories (issue #61, decided 2026-12-03).
 #
-#     targets = [windows]              -> `cargo deny check advisories` ok
-#     targets = [windows, linux, macos] -> advisories FAILED, 3 findings
+# SUPERSEDES THE DECISION OF 2026-09-07, which is kept here because it explains
+# the shape CI still has. That decision said: ignoring a vulnerability is an
+# owner's call, with date and rationale, not a quick patch by a passerby — so
+# nothing was ignored, the `deny` job was replaced by a `Security advisories`
+# step marked `continue-on-error` that PRINTS the findings and leaves the job
+# green, and the local gate (`gate.ps1`) was cut back to `check licenses`. The
+# reason given was that a gate born red from debt nobody can fix stops being
+# read within a week. The three findings it was weighing were `quick-xml`
+# 0.36.2/0.37.5 (RUSTSEC-2026-0194/0195) and `ttf-parser` 0.25.1
+# (RUSTSEC-2026-0192), all from the Linux/macOS graph that the three-target
+# change had just opened up.
 #
-# All three come from the Linux/macOS graph, which until then was uninspected,
-# and none of them is ours or can be fixed by us:
+# What changed: the prediction came true. By 03/12/2026 the step was carrying
+# 21 advisories, including three yanked crates and five real vulnerabilities,
+# and #61 recorded that nobody was reading it any more. A plain `cargo update`
+# cleared eleven of them; bumping `rusqlite` 0.31 -> 0.43 in
+# `components/portadb` cleared the SQLite CVE and unblocked `sqlx`, both of
+# which were ours to move and had been mistaken for third-party debt.
 #
-# - RUSTSEC-2026-0194 and RUSTSEC-2026-0195, `quick-xml` 0.36.2 and 0.37.5
-#   (two DoS; the fix is `quick-xml >= 0.41`, and the version is selected by
-#   a third-party dependency);
-# - RUSTSEC-2026-0192, `ttf-parser` 0.25.1 unmaintained.
-#
-# They are NOT ignored here on purpose. Ignoring a vulnerability is an owner's
-# decision, with date and rationale, not a quick patch by a passerby. Until it is
-# made, they are shown by CI's `Security advisories` step, marked
-# `continue-on-error`: it PRINTS them in full and leaves the job GREEN, with
-# an annotation — the earlier `deny` job, which would turn red **due to third-party
-# debt, and not our own code**, ceased to exist on 2026-09-07. That is the same
-# reason the local gate (`gate.ps1`) only runs `check licenses`: a gate
-# that is born red from something no one can fix stops being read in a week.
+# So the policy is now the opposite of a blanket pass: a real vulnerability is
+# fixed by moving the dependency, and ONLY a transitive unmaintained crate with
+# no safe upgrade is ignored — each with a dated one-line reason naming the
+# crate, its chain, and what has to happen upstream before it can go. A bare
+# advisory id with no reason is worse than a red check and must never be added.
 [advisories]
 version = 2
 yanked = "deny"
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "2026-12-03: chrono (unmaintained) via i-slint-core (slint-interpreter dev-dep of crawrad-codegen); transitive with no safe upgrade until upstream slint migrates off chrono." },
+    { id = "RUSTSEC-2025-0057", reason = "2026-12-03: fxhash (unmaintained) via makepad-draw (makepad-widgets); transitive with no safe upgrade until upstream makepad replaces fxhash." },
+    { id = "RUSTSEC-2026-0206", reason = "2026-12-03: rustybuzz (unmaintained) via usvg <- resvg <- i-slint-core (slint-interpreter); transitive with no safe upgrade until upstream slint/resvg migrates to harfrust." },
+    { id = "RUSTSEC-2026-0192", reason = "2026-12-03: ttf-parser 0.24.1/0.25.1 (unmaintained) via fontdb/rustybuzz/i-slint-common (slint) and makepad-draw (makepad); transitive with no safe upgrade until upstream migrates to skrifa." },
+]
 
 [sources]
 unknown-registry = "deny"
