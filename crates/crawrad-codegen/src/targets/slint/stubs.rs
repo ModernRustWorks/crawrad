@@ -5,7 +5,6 @@ use crawrad_ir::{Document, Node};
 use std::path::PathBuf;
 
 pub const ANCHOR_MARK: &str = "\n    // New event handlers go here.\n";
-const STUB_BODY: &str = "        \n";
 
 fn event_comment(component: &str, event: &str) -> String {
     format!("/// `{component}.{event}`")
@@ -25,7 +24,7 @@ fn stub_block(
             let args = crate::events::call_args_from_params(&params);
             format!("        self.base.{base_fn}({args});\n")
         }
-        None => STUB_BODY.to_string(),
+        None => crate::events::stub_body(fn_name),
     };
     format!(
         "\n    {}\n    pub fn {fn_name}({params}) {{\n{body}    }}\n",
