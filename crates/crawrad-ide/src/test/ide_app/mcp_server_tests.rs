@@ -2151,3 +2151,122 @@ fn test_toolbox_and_inspector_rows_carry_screen_rects() {
         "height must be non-zero"
     );
 }
+
+fn long_lived_app_command() -> std::process::Command {
+    if cfg!(windows) {
+        let mut c = crawrad_os::process::no_console("ping");
+        c.args(["-n", "60", "127.0.0.1"])
+            .stdout(std::process::Stdio::null());
+        c
+    } else {
+        let mut c = std::process::Command::new("sleep");
+        c.arg("60");
+        c
+    }
+}
+
+fn os_process_is_alive(pid: u32) -> bool {
+    #[cfg(windows)]
+    {
+        let out = crawrad_os::process::no_console("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+            .output()
+            .expect("tasklist must run on Windows");
+        let needle = format!(",\"{pid}\",");
+        String::from_utf8_lossy(&out.stdout).contains(&needle)
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("sh")
+            .args(["-c", &format!("kill -0 {pid}")])
+            .status()
+            .is_ok_and(|s| s.success())
+    }
+}
+
+#[test]
+fn test_run_stop_stops_project_run_app_and_refuses_duplicate_starts() {
+    let (mut cx, mut app) = create_test_ide_app();
+    let mut server = McpServer::new("test-run-stop-issue-54");
+
+    let call = |server: &mut McpServer, app: &mut IdeApp, cx: &mut Cx, id: u32, name: &str| {
+        let req = json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "tools/call",
+            "params": {
+                "name": name,
+                "arguments": {}
+            }
+        });
+        serde_json::from_str::<Value>(&server.handle_raw_request(app, cx, &req.to_string()))
+            .expect("valid json response")
+    };
+
+    // 3. With nothing running, run.stop still answers "No application process was running."
+    let idle = call(&mut server, &mut app, &mut cx, 1, "run.stop");
+    assert_eq!(idle["result"]["data"]["status"], "not_running");
+    assert_eq!(
+        idle["result"]["content"][0]["text"],
+        "No application process was running."
+    );
+
+    // 1. Start a long-lived process the `project.run` way (`app.app_run.start`).
+    app.app_run
+        .start(long_lived_app_command(), "demo", &std::env::temp_dir())
+        .expect("app_run.start must succeed when idle");
+    let pid = app
+        .app_run
+        .running()
+        .expect("app_run must report running PID");
+    assert!(
+        os_process_is_alive(pid),
+        "process {pid} started by project.run must be alive"
+    );
+
+    // 2. A second launch while alive is refused, whether via run.start, MCP project.run, or UI rodar_projeto.
+    let expected_msg = format!("Application is already running with PID {pid}.");
+
+    let dup_run_start = call(&mut server, &mut app, &mut cx, 2, "run.start");
+    assert_eq!(dup_run_start["result"]["data"]["status"], "already_running");
+    assert_eq!(dup_run_start["result"]["data"]["pid"], json!(pid));
+    assert_eq!(dup_run_start["result"]["content"][0]["text"], expected_msg);
+
+    let dup_project_run = call(&mut server, &mut app, &mut cx, 3, "project.run");
+    assert_eq!(
+        dup_project_run["result"]["data"]["status"],
+        "already_running"
+    );
+    assert_eq!(dup_project_run["result"]["data"]["pid"], json!(pid));
+    assert_eq!(
+        dup_project_run["result"]["content"][0]["text"],
+        expected_msg
+    );
+
+    app.rodar_projeto(&mut cx);
+    assert_eq!(app.status.as_deref(), Some(expected_msg.as_str()));
+    assert!(!app.build_tasks.is_running("build"));
+    assert_eq!(app.app_run.running(), Some(pid));
+
+    // 1. run.stop stops the app started by project.run and removes it at the OS level.
+    let stopped = call(&mut server, &mut app, &mut cx, 4, "run.stop");
+    assert_eq!(stopped["result"]["data"]["status"], "stopped");
+    assert_eq!(stopped["result"]["data"]["pid"], json!(pid));
+    assert_eq!(
+        stopped["result"]["content"][0]["text"],
+        format!("Application process with PID {pid} stopped.")
+    );
+    assert_eq!(app.app_run.running(), None);
+    assert!(
+        !os_process_is_alive(pid),
+        "process {pid} must be gone after run.stop"
+    );
+
+    // 3. After stopping, run.stop returns "No application process was running." again.
+    let after = call(&mut server, &mut app, &mut cx, 5, "run.stop");
+    assert_eq!(after["result"]["data"]["status"], "not_running");
+    assert_eq!(
+        after["result"]["content"][0]["text"],
+        "No application process was running."
+    );
+}

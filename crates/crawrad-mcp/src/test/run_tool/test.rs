@@ -79,3 +79,25 @@ fn debug_state_returns_parseable_json_content_with_documented_fields() {
     let parsed: Value = serde_json::from_str(text).expect("debug.state content must be JSON");
     assert_eq!(parsed, state);
 }
+
+#[test]
+fn run_stop_consults_external_runner_and_stays_honest_when_idle() {
+    let mut slot = RunSlot::default();
+
+    // Neither RunSlot nor external runner is active -> honest "not_running".
+    let idle = slot.stop_or(|| None);
+    assert_eq!((status(&idle), idle.1), (json!("not_running"), "applied"));
+    let ToolContent::Text { text } = &idle.0.content[0] else {
+        panic!("expected text content");
+    };
+    assert_eq!(text, "No application process was running.");
+
+    // RunSlot idle, external runner (e.g. AppRun from `project.run`) stops PID 4242.
+    let stopped = slot.stop_or(|| Some(4242));
+    assert_eq!((status(&stopped), stopped.1), (json!("stopped"), "applied"));
+    assert_eq!(stopped.0.data.as_ref().unwrap()["pid"], json!(4242));
+    let ToolContent::Text { text } = &stopped.0.content[0] else {
+        panic!("expected text content");
+    };
+    assert_eq!(text, "Application process with PID 4242 stopped.");
+}

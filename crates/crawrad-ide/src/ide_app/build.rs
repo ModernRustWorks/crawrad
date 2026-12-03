@@ -387,6 +387,14 @@ impl IdeApp {
             self.status = Some(self.build.refuse_busy());
             return;
         }
+        if let Some(pid) = self.app_run.running().or_else(|| {
+            self.mcp_server
+                .as_mut()
+                .and_then(|s| s.running_process.running())
+        }) {
+            self.status = Some(crawrad_project::app_run::already_running_message(pid));
+            return;
+        }
         self.build.mode = BuildMode::Run;
         if !self.prepare_build(cx) {
             return;

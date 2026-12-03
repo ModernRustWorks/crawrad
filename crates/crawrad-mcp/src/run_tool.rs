@@ -36,9 +36,52 @@ pub fn answer(ran: Ran) -> Answer {
     }
 }
 
+struct RunningChild {
+    child: Child,
+    tree: Option<crawrad_os::tree::ProcessTree>,
+}
+
+impl RunningChild {
+    fn pid_if_alive(&mut self) -> Option<u32> {
+        matches!(self.child.try_wait(), Ok(None)).then(|| self.child.id())
+    }
+
+    fn stop_if_alive(mut self) -> Option<u32> {
+        let pid = self.pid_if_alive()?;
+        if let Some(tree) = self.tree.take() {
+            tree.end();
+        }
+        #[cfg(unix)]
+        {
+            let script = format!("kill -9 -{pid}");
+            let _ = crawrad_os::process::no_console("sh")
+                .args(["-c", &script])
+                .output();
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        Some(pid)
+    }
+}
+
+/// Refusal answer when an application process is already running.
+pub fn already_running(pid: u32) -> Answer {
+    let said = format!("Application is already running with PID {pid}.");
+    let data = json!({ "status": "already_running", "pid": pid });
+    (ToolCallResult::success_json(data, said), "rejected")
+}
+
+/// Whether `name` launches the user's application.
+pub fn is_run_launch(name: &str) -> bool {
+    matches!(
+        name,
+        "run.start" | "project.run" | "project.run_without_debugging" | "project.run_language"
+    )
+}
+
 #[note("run-tool-runslot")]
 #[derive(Default)]
-pub struct RunSlot(Option<Child>);
+pub struct RunSlot(Option<RunningChild>);
 
 impl RunSlot {
     #[note("run-tool-runslot-start")]
@@ -47,19 +90,20 @@ impl RunSlot {
             return no_project();
         };
         if let Some(pid) = self.running() {
-            let said = format!("Application is already running with PID {pid}.");
-            let data = json!({ "status": "already_running", "pid": pid });
-            return (ToolCallResult::success_json(data, said), "rejected");
+            return already_running(pid);
         }
         self.spawn(cargo_tool::run_command(&root, args))
     }
 
     #[note("run-tool-runslot-spawn")]
     fn spawn(&mut self, mut cmd: std::process::Command) -> Answer {
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
         match cmd.spawn() {
             Ok(child) => {
                 let pid = child.id();
-                self.0 = Some(child);
+                let tree = crawrad_os::tree::ProcessTree::adopt(&child).ok();
+                self.0 = Some(RunningChild { child, tree });
                 let said = format!("Application started with PID {pid}.");
                 let data = json!({ "status": "started", "pid": pid });
                 (ToolCallResult::success_json(data, said), "applied")
@@ -73,23 +117,46 @@ impl RunSlot {
 
     #[note("run-tool-runslot-running")]
     pub fn running(&mut self) -> Option<u32> {
-        let child = self.0.as_mut()?;
-        matches!(child.try_wait(), Ok(None)).then(|| child.id())
+        let running = self.0.as_mut()?;
+        if let Some(pid) = running.pid_if_alive() {
+            Some(pid)
+        } else {
+            self.0 = None;
+            None
+        }
+    }
+
+    fn stop_own(&mut self) -> Option<u32> {
+        self.0.take()?.stop_if_alive()
     }
 
     #[note("run-tool-runslot-stop")]
     pub fn stop(&mut self) -> Answer {
-        let Some(mut child) = self.0.take() else {
-            let data = json!({ "status": "not_running" });
-            let said = "No application process was running.";
-            return (ToolCallResult::success_json(data, said), "applied");
-        };
-        let pid = child.id();
-        let _ = child.kill();
-        let _ = child.wait();
-        let said = format!("Application process with PID {pid} stopped.");
-        let data = json!({ "status": "stopped", "pid": pid });
-        (ToolCallResult::success_json(data, said), "applied")
+        self.stop_or(|| None)
+    }
+
+    /// Stops this slot and consults `other` (e.g., an app started by `project.run`).
+    pub fn stop_or(&mut self, other: impl FnOnce() -> Option<u32>) -> Answer {
+        let own = self.stop_own();
+        let ext = other();
+        match own.or(ext) {
+            Some(pid) => {
+                let said = format!("Application process with PID {pid} stopped.");
+                let data = json!({ "status": "stopped", "pid": pid });
+                (ToolCallResult::success_json(data, said), "applied")
+            }
+            None => {
+                let data = json!({ "status": "not_running" });
+                let said = "No application process was running.";
+                (ToolCallResult::success_json(data, said), "applied")
+            }
+        }
+    }
+}
+
+impl Drop for RunSlot {
+    fn drop(&mut self) {
+        let _ = self.stop_own();
     }
 }
 

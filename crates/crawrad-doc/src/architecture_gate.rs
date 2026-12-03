@@ -213,7 +213,12 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// adds twelve lines to it, so the figure stands at 33_737 for a second,
 /// independent reason. Measured by the gate itself on this branch, on top of
 /// main: it refused 33_720 and printed 33_737.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33_737;
+/// Tightened to 33_734 on 03/12/2026 (-3): `run.stop` and duplicate-launch guards
+/// now cover `AppRun` as well as `RunSlot` (issue #54), paid for by delegating
+/// `project.build` and workspace-root project tool dispatch in `mcp_host.rs` to
+/// `crawrad-mcp` (`run_tool::dispatch_build` and `project_tool::dispatch_workspace`).
+/// Measured by the gate itself: it refused 33_737 and printed 33_734.
+pub const MAX_SHELL_SOURCE_LINES: usize = 33_734;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

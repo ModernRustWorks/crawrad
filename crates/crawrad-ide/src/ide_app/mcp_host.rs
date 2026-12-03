@@ -225,6 +225,12 @@ impl McpServer {
             };
             match &drive {
                 Drive::RunAction(id) => {
+                    if crawrad_mcp::run_tool::is_run_launch(id)
+                        && let Some(pid) = self.running_pid(&app.app_run)
+                    {
+                        let a = crawrad_mcp::run_tool::already_running(pid);
+                        return self.audited(name, args, a);
+                    }
                     let given = crawrad_actions::args_from_json(&args["args"]);
                     if let Some(why) = app.refusal(id, &given) {
                         let refused = crawrad_mcp::view_tool::refused(id, &why);
@@ -392,13 +398,17 @@ impl McpServer {
             }
             _ => {}
         }
-        // 6. Project tools
+        // 6. Project & Build tools
+        if let Some(a) =
+            crawrad_mcp::project_tool::dispatch_workspace(name, app.host.workspace_root(), args)
+                .or_else(|| {
+                    crawrad_mcp::run_tool::dispatch_build(name, app.host.workspace_root(), args)
+                })
+        {
+            return self.audited(name, args, a);
+        }
         if name == "project.info" {
             return self.tool_project_info(&app.host);
-        }
-        if name == "project.get_tree" {
-            let a = crawrad_mcp::project_tool::get_tree(app.host.workspace_root(), args);
-            return self.audited(name, args, a);
         }
         if name == "project.create_file" {
             return self.tool_project_create_file(app, cx, args);
@@ -409,20 +419,9 @@ impl McpServer {
         if name == "project.delete_file" {
             return self.tool_project_delete_file(app, cx, args);
         }
-        if name == "project.get_dependencies" {
-            let a = crawrad_mcp::project_tool::get_dependencies(app.host.workspace_root());
-            return self.audited(name, &json!({}), a);
-        }
         if name == "project.install_extension" || name == "project.uninstall_extension" {
             let done = app.extension_tool(cx, name, args);
             let a = crawrad_mcp::project_tool::extension_tool_result(done);
-            return self.audited(name, args, a);
-        }
-        if name == "project.add_dependency" {
-            let a = crawrad_mcp::project_tool::add_dependency_in_project(
-                app.host.workspace_root(),
-                args,
-            );
             return self.audited(name, args, a);
         }
         if name == "project.create" {
@@ -430,25 +429,6 @@ impl McpServer {
         }
         if name == "project.open" {
             return self.tool_project_open(app, cx, args);
-        }
-        if name == "project.build" {
-            let a = crawrad_mcp::run_tool::in_project(app.host.workspace_root(), |d| {
-                crawrad_mcp::cargo_tool::run(d, args)
-            });
-            return self.audited(name, args, a);
-        }
-        // 7. Build & Run tools
-        if name == "build.check" {
-            let a = crawrad_mcp::run_tool::check_in_project(app.host.workspace_root());
-            return self.audited(name, &json!({}), a);
-        }
-        if name == "build.build" {
-            let a = crawrad_mcp::run_tool::build_in_project(app.host.workspace_root(), args);
-            return self.audited(name, args, a);
-        }
-        if name == "build.get_diagnostics" {
-            let a = crawrad_mcp::run_tool::diagnostics_in_project(app.host.workspace_root());
-            return self.audited(name, &json!({}), a);
         }
         // The diff review, reachable from outside: a write tool answers
         // "pending_approval" and the edit waits in the editor. Without these the
@@ -458,6 +438,11 @@ impl McpServer {
         }
         if name == "review.accept" || name == "review.reject" {
             return self.tool_review_decide(app, cx, args, name == "review.accept");
+        }
+        if crawrad_mcp::run_tool::is_run_launch(name)
+            && let Some(pid) = self.running_pid(&app.app_run)
+        {
+            return self.audited(name, args, crawrad_mcp::run_tool::already_running(pid));
         }
         if name == "run.start" {
             // The form IS the program: generate first, as the IDE's Run does.
@@ -471,7 +456,7 @@ impl McpServer {
             return self.tool_run_start(&app.host, args);
         }
         if name == "run.stop" {
-            let a = self.running_process.stop();
+            let a = self.running_process.stop_or(|| app.app_run.stop());
             return self.audited(name, &json!({}), a);
         }
         if name == "debug.state" {
@@ -802,6 +787,10 @@ impl McpServer {
 
         self.record_audit("project.open", args, "applied");
         ToolCallResult::success_text(format!("Opened '{}' in the IDE.", target_path.display()))
+    }
+
+    fn running_pid(&mut self, app_run: &crawrad_project::app_run::AppRun) -> Option<u32> {
+        self.running_process.running().or_else(|| app_run.running())
     }
 
     fn tool_run_start(&mut self, host: &HostModel, args: &Value) -> ToolCallResult {

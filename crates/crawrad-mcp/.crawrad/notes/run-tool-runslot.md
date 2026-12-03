@@ -7,7 +7,7 @@ author:
 created: 
 title: "RunSlot"
 tags: []
-signature: "pub struct RunSlot (Option < Child >)"
+signature: "pub struct RunSlot (Option < RunningChild >)"
 ---
 
 The program `run.start` started, until `run.stop` ends it.
