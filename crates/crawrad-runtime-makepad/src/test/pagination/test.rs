@@ -101,3 +101,28 @@ fn test_pagination_slots_clamped() {
         ]
     );
 }
+
+#[test]
+fn test_pagination_slot_layout_fits_tall_narrow_control() {
+    let slots = pagination_slots(10, 0, 7, true);
+    assert_eq!(slots.len(), 9);
+    let widths = vec![10.0; slots.len()];
+    let layout = pagination_slot_layout(230.0, 44.0, &widths);
+    assert_eq!(layout.len(), 9);
+    let (last_x, last_w) = *layout.last().unwrap();
+    assert!((last_x + last_w - 230.0).abs() < 1e-2);
+    assert!(layout.iter().all(|&(_, w)| w > 18.0 && w < PAGINATION_CELL));
+}
+
+#[test]
+fn test_pagination_slot_layout_keeps_natural_width_when_wide() {
+    let widths = vec![10.0; 9];
+    let layout = pagination_slot_layout(400.0, 44.0, &widths);
+    assert_eq!(layout.len(), 9);
+    assert!(
+        layout
+            .iter()
+            .all(|&(_, w)| (w - PAGINATION_CELL).abs() < 1e-3),
+        "tall control with plenty of width must use PAGINATION_CELL, not height"
+    );
+}
