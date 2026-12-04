@@ -27,6 +27,7 @@
 pub mod adapter;
 pub mod collection;
 pub mod converter;
+pub mod field;
 pub mod mode;
 pub mod observable;
 pub mod scalar;
@@ -38,6 +39,11 @@ pub use adapter::{
 };
 pub use collection::{CollectionBinding, CollectionChange};
 pub use converter::{ClosureConverter, DisplayFromStrConverter, IdentityConverter, ValueConverter};
+pub use field::{FieldDescriptor, FieldType, FieldValue};
 pub use mode::BindingMode;
 pub use observable::{Observable, SubscriptionId};
 pub use scalar::ScalarBinding;
+
+#[cfg(test)]
+#[path = "test/field/test.rs"]
+mod field_test;

@@ -9,6 +9,7 @@ use portadb::{DataSource, DataType, Dataset, Row, TableSchema, Value};
 
 use crate::adapter::dataset::{DataRecord, DatasetAdapter, DatasetState};
 use crate::adapter::store::RecordStore;
+use crate::field::{FieldDescriptor, FieldType};
 use crawrad_note::note;
 
 #[note("adapter-portadb-bridge-portadbbridge")]
@@ -131,11 +132,15 @@ pub fn row_to_record(schema: &TableSchema, row: &Row) -> DataRecord {
 }
 
 impl RecordStore for Dataset {
-    fn columns(&self) -> Vec<String> {
+    fn fields(&self) -> Vec<FieldDescriptor> {
         self.schema()
             .columns()
             .iter()
-            .map(|c| c.name.clone())
+            .map(|c| FieldDescriptor {
+                name: c.name.clone(),
+                field_type: FieldType::from_portadb(c.data_type),
+                nullable: c.nullable,
+            })
             .collect()
     }
 

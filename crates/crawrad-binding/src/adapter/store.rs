@@ -6,12 +6,18 @@
 use std::sync::{Arc, Mutex};
 
 use crate::adapter::dataset::{DataRecord, DatasetState};
+use crate::field::FieldDescriptor;
 use crawrad_note::note;
 
 #[note("adapter-store-recordstore")]
 pub trait RecordStore: Send + Sync {
+    #[note("adapter-store-recordstore-fields")]
+    fn fields(&self) -> Vec<FieldDescriptor>;
+
     #[note("adapter-store-recordstore-columns")]
-    fn columns(&self) -> Vec<String>;
+    fn columns(&self) -> Vec<String> {
+        self.fields().into_iter().map(|f| f.name).collect()
+    }
 
     #[note("adapter-store-recordstore-state")]
     fn state(&self) -> DatasetState;
@@ -62,7 +68,7 @@ pub trait RecordStore: Send + Sync {
 }
 
 struct MemoryStoreInner {
-    columns: Vec<String>,
+    fields: Vec<FieldDescriptor>,
     records: Vec<DataRecord>,
     cursor: Option<usize>,
     state: DatasetState,
@@ -86,11 +92,14 @@ impl MemoryStore {
             DatasetState::Inactive
         };
         let cursor = if has_records { Some(0) } else { None };
-        let columns = schema_fields.iter().map(|s| (*s).to_string()).collect();
+        let fields = schema_fields
+            .iter()
+            .map(|s| FieldDescriptor::new(*s, crate::field::FieldType::Text))
+            .collect();
 
         Self {
             inner: Mutex::new(MemoryStoreInner {
-                columns,
+                fields,
                 records,
                 cursor,
                 state: initial_state,
@@ -113,9 +122,9 @@ impl MemoryStore {
 }
 
 impl RecordStore for MemoryStore {
-    fn columns(&self) -> Vec<String> {
+    fn fields(&self) -> Vec<FieldDescriptor> {
         let guard = self.inner.lock().expect("lock memory store");
-        guard.columns.clone()
+        guard.fields.clone()
     }
 
     fn state(&self) -> DatasetState {
@@ -165,13 +174,13 @@ impl RecordStore for MemoryStore {
             DatasetState::Edit | DatasetState::Insert => {
                 if let Some(ref buf) = guard.edit_buffer {
                     buf.get(name).cloned().or_else(|| {
-                        if guard.columns.contains(&name.to_string()) {
+                        if guard.fields.iter().any(|f| f.name == name) {
                             Some(String::new())
                         } else {
                             None
                         }
                     })
-                } else if guard.columns.contains(&name.to_string()) {
+                } else if guard.fields.iter().any(|f| f.name == name) {
                     Some(String::new())
                 } else {
                     None
@@ -181,7 +190,7 @@ impl RecordStore for MemoryStore {
                 let idx = guard.cursor?;
                 let rec = guard.records.get(idx)?;
                 rec.get(name).cloned().or_else(|| {
-                    if guard.columns.contains(&name.to_string()) {
+                    if guard.fields.iter().any(|f| f.name == name) {
                         Some(String::new())
                     } else {
                         None
@@ -189,7 +198,7 @@ impl RecordStore for MemoryStore {
                 })
             }
             DatasetState::Inactive => {
-                if guard.columns.contains(&name.to_string()) {
+                if guard.fields.iter().any(|f| f.name == name) {
                     Some(String::new())
                 } else {
                     None
@@ -225,7 +234,12 @@ impl RecordStore for MemoryStore {
         {
             let mut guard = self.inner.lock().expect("lock memory store");
             let mut empty_record = DataRecord::new();
-            for col in &guard.columns {
+            for col in guard
+                .fields
+                .iter()
+                .map(|f| f.name.clone())
+                .collect::<Vec<_>>()
+            {
                 empty_record.insert(col.clone(), String::new());
             }
             guard.edit_snapshot = None;
@@ -259,7 +273,12 @@ impl RecordStore for MemoryStore {
                 return Ok(());
             }
             let mut record = guard.edit_buffer.take().unwrap_or_default();
-            for col in &guard.columns {
+            for col in guard
+                .fields
+                .iter()
+                .map(|f| f.name.clone())
+                .collect::<Vec<_>>()
+            {
                 record.entry(col.clone()).or_default();
             }
 
