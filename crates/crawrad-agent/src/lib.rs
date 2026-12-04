@@ -76,7 +76,11 @@ pub use prompt_assembler::{
 pub use session::{
     ChatMessage, ChatSession, MessageSender, MessageStatus, PlanStatus, QueuedMessage, TurnOutcome,
 };
-pub use slash_commands::{SlashCategory, SlashCommand};
+pub use slash_commands::{
+    CommandError, CommandFrontmatter, CommandListing, CommandSource, LoadedCommand,
+    RejectedCommand, ShadowedCommand, SlashCategory, SlashCommand, build_user_command_prompt,
+    list_commands, load_command,
+};
 
 #[cfg(test)]
 mod tests {
