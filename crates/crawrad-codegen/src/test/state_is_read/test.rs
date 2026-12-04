@@ -523,7 +523,7 @@ fn every_state_field_is_read_by_the_drawing_makepad() {
     );
 }
 
-/// **What slint ignores today: 498 of its fields.**
+/// **What slint ignores today: 464 of its fields.**
 ///
 /// The other two targets record their debt as a list of names. Slint gets a
 /// number, because hundreds of fields remain unbound while the target catches
@@ -538,15 +538,26 @@ fn every_state_field_is_read_by_the_drawing_makepad() {
 /// `SpinEdit.value`, which had to start being pushed for the refusal to be
 /// able to snap a control back.
 ///
-/// No `*.readonly` field is left in the measured set.
+/// **493 -> 464 is twenty-nine `*.enabled` fields paid by #40**: every visual
+/// Slint class that declares `pub enabled: bool` now receives a root
+/// `{field}_enabled` property and `sync_ui` push (previously only the 13
+/// `TAKES_ENABLED` classes plus hand-wired `ColorBox` and `SpinEdit` did; the
+/// remaining 29 visual classes — `Badge`, `Bevel`, `Breadcrumb`, `Card`,
+/// `CategoryPanel`, `CheckListBox`, `Chips`, `DateTimePicker`, `Drawer`,
+/// `Grid`, `GroupBox`, `Image`, `Label`, `ListView`, `MultiSelect`,
+/// `PageControl`, `Pagination`, `PaintBox`, `Panel`, `ProgressBar`,
+/// `RadioButton`, `RadioGroup`, `ScrollBox`, `Shape`, `Splitter`, `StatusBar`,
+/// `TabSheet`, `ToolBar`, `TreeView` — are now honoured too).
+///
+/// No visual `*.enabled` or `*.readonly` field is left in the measured set.
 ///
 /// The number is held by **equality**, not by a ceiling, so it keeps both
-/// halves of the list's discipline: a NEW ignored field pushes it above 498
-/// and fails, and a field that gets honoured drops it below 498 and fails
+/// halves of the list's discipline: a NEW ignored field pushes it above 464
+/// and fails, and a field that gets honoured drops it below 464 and fails
 /// until the number is lowered. It only goes down.
 ///
-/// **498 today, zero in the end.**
-const DIVIDA_SLINT: usize = 493;
+/// **464 today, zero in the end.**
+const DIVIDA_SLINT: usize = 464;
 
 /// **Verification of the slint target** — the gate #69 exists for.
 ///

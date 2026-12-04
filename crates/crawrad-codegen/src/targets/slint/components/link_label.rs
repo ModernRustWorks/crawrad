@@ -54,7 +54,7 @@ impl SlintComponentCodegen for LinkLabelCodegen {
         let (name, caption_esc, pos) = util::layout_props_caption(node, x, y)?;
 
         let mut out = format!(
-            "        {name} := TouchArea {{\n            {pos}\n            width: {w:.1}px;\n            height: {h:.1}px;\n            opacity: root.{name}_enabled ? 1.0 : 0.45;\n            mouse-cursor: root.{name}_enabled ? pointer : default;\n            Text {{\n                text: \"{caption_esc}\";\n                color: Palette.accent-background;\n            }}\n"
+            "        {name} := TouchArea {{\n            {pos}\n            width: {w:.1}px;\n            height: {h:.1}px;\n            mouse-cursor: pointer;\n            Text {{\n                text: \"{caption_esc}\";\n                color: Palette.accent-background;\n            }}\n"
         );
         if crate::targets::slint::layout::event_handler(node, "on_click").is_some() {
             out.push_str(&format!(

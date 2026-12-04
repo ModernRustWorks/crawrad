@@ -270,7 +270,8 @@ impl SlintComponentCodegen for ColorBoxCodegen {
              \x20                               {name}_item_ta := TouchArea {{\n\
              \x20                                   width: 100%;\n\
              \x20                                   height: 100%;\n\
-             \x20                                   mouse-cursor: pointer;\n\
+             \x20                                   enabled: root.{name}_enabled;\n\
+             \x20                                   mouse-cursor: root.{name}_enabled ? pointer : default;\n\
              \x20                                   clicked => {{\n\
              \x20                                       root.{name}_changed(entry.name);\n\
              \x20                                       {name}_popup.close();\n\

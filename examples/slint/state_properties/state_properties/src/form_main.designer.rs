@@ -57,6 +57,7 @@ export component FormMainWindow inherits Window {
     in-out property <bool> button3_visible: true;
     in-out property <bool> button3_enabled: true;
     in-out property <bool> label1_visible: true;
+    in-out property <bool> label1_enabled: true;
     in-out property <bool> edit1_visible: true;
     in-out property <bool> edit1_enabled: true;
     in-out property <bool> edit1_readonly: false;
@@ -67,9 +68,9 @@ export component FormMainWindow inherits Window {
     in-out property <bool> mask_edit1_enabled: true;
     in-out property <bool> mask_edit1_readonly: false;
     in-out property <string> spin_edit1_text: "0";
-    in-out property <bool> spin_edit1_enabled: true;
     in-out property <bool> spin_edit1_read_only: false;
     in-out property <bool> spin_edit1_visible: true;
+    in-out property <bool> spin_edit1_enabled: true;
     in-out property <bool> spin_edit1_readonly: false;
     in-out property <int> combo_box1_current_index: -1;
     in-out property <bool> combo_box1_visible: true;
@@ -81,6 +82,7 @@ export component FormMainWindow inherits Window {
     in-out property <bool> check_box1_readonly: false;
     in-out property <bool> radio_button1_checked: false;
     in-out property <bool> radio_button1_visible: true;
+    in-out property <bool> radio_button1_enabled: true;
     in-out property <bool> radio_button1_readonly: false;
     in-out property <bool> toggle1_checked: false;
     in-out property <bool> toggle1_visible: true;
@@ -91,23 +93,31 @@ export component FormMainWindow inherits Window {
     in-out property <bool> track_bar1_enabled: true;
     in-out property <bool> track_bar1_readonly: false;
     in-out property <bool> progress_bar1_visible: true;
+    in-out property <bool> progress_bar1_enabled: true;
     in-out property <bool> scroll_bar1_visible: true;
     in-out property <bool> scroll_bar1_enabled: true;
     in-out property <bool> list_box1_visible: true;
     in-out property <bool> list_box1_enabled: true;
     in-out property <bool> check_list_box1_visible: true;
+    in-out property <bool> check_list_box1_enabled: true;
     in-out property <bool> check_list_box1_readonly: false;
     in-out property <bool> list_view1_visible: true;
+    in-out property <bool> list_view1_enabled: true;
     in-out property <bool> tree_view1_visible: true;
+    in-out property <bool> tree_view1_enabled: true;
     in property <[[string]]> grid1_cells;
     in-out property <bool> grid1_visible: true;
+    in-out property <bool> grid1_enabled: true;
     in-out property <bool> grid1_readonly: false;
     in-out property <bool> multi_select1_visible: true;
+    in-out property <bool> multi_select1_enabled: true;
     in-out property <bool> multi_select1_readonly: false;
     in-out property <int> chips1_item_index: -1;
     in-out property <bool> chips1_visible: true;
+    in-out property <bool> chips1_enabled: true;
     in-out property <bool> chips1_readonly: false;
     in-out property <bool> badge1_visible: true;
+    in-out property <bool> badge1_enabled: true;
     in-out property <bool> button4_visible: true;
     in-out property <bool> button4_enabled: true;
     in-out property <bool> bit_btn1_visible: true;
@@ -117,30 +127,48 @@ export component FormMainWindow inherits Window {
     in-out property <bool> link_label1_visible: true;
     in-out property <bool> link_label1_enabled: true;
     in-out property <bool> image1_visible: true;
+    in-out property <bool> image1_enabled: true;
     in-out property <bool> shape1_visible: true;
+    in-out property <bool> shape1_enabled: true;
     in-out property <bool> paint_box1_visible: true;
+    in-out property <bool> paint_box1_enabled: true;
     in-out property <bool> bevel1_visible: true;
+    in-out property <bool> bevel1_enabled: true;
     in-out property <bool> panel1_visible: true;
+    in-out property <bool> panel1_enabled: true;
     in-out property <bool> group_box1_visible: true;
+    in-out property <bool> group_box1_enabled: true;
     in-out property <bool> category_panel1_visible: true;
+    in-out property <bool> category_panel1_enabled: true;
     in-out property <bool> card1_visible: true;
+    in-out property <bool> card1_enabled: true;
     in-out property <bool> page_control1_visible: true;
+    in-out property <bool> page_control1_enabled: true;
     in-out property <bool> scroll_box1_visible: true;
+    in-out property <bool> scroll_box1_enabled: true;
     in-out property <bool> splitter1_visible: true;
+    in-out property <bool> splitter1_enabled: true;
     in-out property <bool> drawer1_visible: true;
+    in-out property <bool> drawer1_enabled: true;
     in-out property <bool> breadcrumb1_visible: true;
+    in-out property <bool> breadcrumb1_enabled: true;
     in-out property <bool> pagination1_visible: true;
+    in-out property <bool> pagination1_enabled: true;
     in-out property <bool> status_bar1_visible: true;
+    in-out property <bool> status_bar1_enabled: true;
     in-out property <bool> tool_bar1_visible: true;
+    in-out property <bool> tool_bar1_enabled: true;
     in-out property <color> color_box1_color: #000000;
     in-out property <string> color_box1_label: "Black";
-    in-out property <bool> color_box1_enabled: true;
     in-out property <bool> color_box1_visible: true;
+    in-out property <bool> color_box1_enabled: true;
     in-out property <bool> color_box1_readonly: false;
     in-out property <bool> date_time_picker1_visible: true;
+    in-out property <bool> date_time_picker1_enabled: true;
     in-out property <bool> date_time_picker1_readonly: false;
     in-out property <int> radio_group1_selected_index: -1;
     in-out property <bool> radio_group1_visible: true;
+    in-out property <bool> radio_group1_enabled: true;
     in-out property <bool> radio_group1_readonly: false;
 
         btn_enabled := Button {
@@ -172,6 +200,7 @@ export component FormMainWindow inherits Window {
         }
         label1 := Text {
             visible: root.label1_visible;
+            opacity: root.label1_enabled ? 1.0 : 0.45;
             x: 20.0px; y: 70.0px;
             width: 230.0px;
             height: 44.0px;
@@ -209,6 +238,7 @@ export component FormMainWindow inherits Window {
         }
         spin_edit1 := Rectangle {
             visible: root.spin_edit1_visible;
+            opacity: root.spin_edit1_enabled ? 1.0 : 0.45;
             x: 20.0px; y: 132.0px;
             width: 230.0px;
             height: 44.0px;
@@ -235,7 +265,7 @@ export component FormMainWindow inherits Window {
                 spin_edit1_up := TouchArea {
                     width: 16px;
                     enabled: root.spin_edit1_enabled;
-                    mouse-cursor: pointer;
+                    mouse-cursor: root.spin_edit1_enabled ? pointer : default;
                     clicked => { root.spin_edit1_up(); }
                     Text {
                         width: 100%;
@@ -250,7 +280,7 @@ export component FormMainWindow inherits Window {
                 spin_edit1_down := TouchArea {
                     width: 16px;
                     enabled: root.spin_edit1_enabled;
-                    mouse-cursor: pointer;
+                    mouse-cursor: root.spin_edit1_enabled ? pointer : default;
                     clicked => { root.spin_edit1_down(); }
                     Text {
                         width: 100%;
@@ -286,6 +316,7 @@ export component FormMainWindow inherits Window {
         }
         radio_button1 := HorizontalLayout {
             visible: root.radio_button1_visible;
+            opacity: root.radio_button1_enabled ? 1.0 : 0.45;
             x: 1060.0px; y: 435.0px;
             width: 230.0px;
             height: 44.0px;
@@ -312,6 +343,7 @@ export component FormMainWindow inherits Window {
                 vertical-alignment: center;
             }
             TouchArea {
+                enabled: root.radio_button1_enabled;
                 clicked => { root.radio_button1_clicked(); }
             }
         }
@@ -338,6 +370,7 @@ export component FormMainWindow inherits Window {
         }
         progress_bar1 := Rectangle {
             visible: root.progress_bar1_visible;
+            opacity: root.progress_bar1_enabled ? 1.0 : 0.45;
             x: 800.0px; y: 132.0px;
             width: 230.0px;
             height: 44.0px;
@@ -378,6 +411,7 @@ export component FormMainWindow inherits Window {
         }
         check_list_box1 := Rectangle {
             visible: root.check_list_box1_visible;
+            opacity: root.check_list_box1_enabled ? 1.0 : 0.45;
             x: 280.0px; y: 736.0px;
             width: 230.0px;
             height: 120.0px;
@@ -394,6 +428,7 @@ export component FormMainWindow inherits Window {
                     spacing: 6px;
                     alignment: start;
                     check_list_box1_chk_0 := CheckBox {
+                        enabled: root.check_list_box1_enabled;
                         toggled => { if (root.check_list_box1_readonly) { self.checked = !self.checked; } else { root.check_list_box1_toggled(0, self.checked); } }
                     }
                     Text {
@@ -406,6 +441,7 @@ export component FormMainWindow inherits Window {
                     spacing: 6px;
                     alignment: start;
                     check_list_box1_chk_1 := CheckBox {
+                        enabled: root.check_list_box1_enabled;
                         toggled => { if (root.check_list_box1_readonly) { self.checked = !self.checked; } else { root.check_list_box1_toggled(1, self.checked); } }
                     }
                     Text {
@@ -418,6 +454,7 @@ export component FormMainWindow inherits Window {
                     spacing: 6px;
                     alignment: start;
                     check_list_box1_chk_2 := CheckBox {
+                        enabled: root.check_list_box1_enabled;
                         toggled => { if (root.check_list_box1_readonly) { self.checked = !self.checked; } else { root.check_list_box1_toggled(2, self.checked); } }
                     }
                     Text {
@@ -430,6 +467,7 @@ export component FormMainWindow inherits Window {
         }
         list_view1 := Rectangle {
             visible: root.list_view1_visible;
+            opacity: root.list_view1_enabled ? 1.0 : 0.45;
             x: 800.0px; y: 194.0px;
             width: 230.0px;
             height: 150.0px;
@@ -457,6 +495,7 @@ export component FormMainWindow inherits Window {
                         }
                     }
                     TouchArea {
+                        enabled: root.list_view1_enabled;
                         clicked => { root.list_view1_selected(0); }
                         double-clicked => { root.list_view1_double_clicked(0); }
                     }
@@ -479,6 +518,7 @@ export component FormMainWindow inherits Window {
                         }
                     }
                     TouchArea {
+                        enabled: root.list_view1_enabled;
                         clicked => { root.list_view1_selected(1); }
                         double-clicked => { root.list_view1_double_clicked(1); }
                     }
@@ -487,6 +527,7 @@ export component FormMainWindow inherits Window {
         }
         tree_view1 := Rectangle {
             visible: root.tree_view1_visible;
+            opacity: root.tree_view1_enabled ? 1.0 : 0.45;
             x: 1060.0px; y: 559.0px;
             width: 230.0px;
             height: 160.0px;
@@ -517,6 +558,7 @@ export component FormMainWindow inherits Window {
                         }
                     }
                     TouchArea {
+                        enabled: root.tree_view1_enabled;
                         clicked => { root.tree_view1_node_clicked(0); }
                     }
                 }
@@ -538,6 +580,7 @@ export component FormMainWindow inherits Window {
                         }
                     }
                     TouchArea {
+                        enabled: root.tree_view1_enabled;
                         clicked => { root.tree_view1_node_clicked(1); }
                     }
                 }
@@ -559,6 +602,7 @@ export component FormMainWindow inherits Window {
                         }
                     }
                     TouchArea {
+                        enabled: root.tree_view1_enabled;
                         clicked => { root.tree_view1_node_clicked(2); }
                     }
                 }
@@ -580,6 +624,7 @@ export component FormMainWindow inherits Window {
                         }
                     }
                     TouchArea {
+                        enabled: root.tree_view1_enabled;
                         clicked => { root.tree_view1_node_clicked(3); }
                     }
                 }
@@ -587,6 +632,7 @@ export component FormMainWindow inherits Window {
         }
         grid1 := Rectangle {
             visible: root.grid1_visible;
+            opacity: root.grid1_enabled ? 1.0 : 0.45;
             x: 20.0px; y: 370.0px;
             width: 230.0px;
             height: 200.0px;
@@ -619,6 +665,7 @@ export component FormMainWindow inherits Window {
                                 overflow: elide;
                             }
                             TouchArea {
+                                enabled: root.grid1_enabled;
                                 clicked => { root.grid1_cell_selected(c, r); }
                             }
                         }
@@ -628,6 +675,7 @@ export component FormMainWindow inherits Window {
         }
         multi_select1 := Rectangle {
             visible: root.multi_select1_visible;
+            opacity: root.multi_select1_enabled ? 1.0 : 0.45;
             x: 540.0px; y: 70.0px;
             width: 230.0px;
             height: 44.0px;
@@ -656,11 +704,13 @@ export component FormMainWindow inherits Window {
                 }
             }
             TouchArea {
+                enabled: root.multi_select1_enabled;
                 clicked => { root.multi_select1_clicked(); }
             }
         }
         chips1 := HorizontalLayout {
             visible: root.chips1_visible;
+            opacity: root.chips1_enabled ? 1.0 : 0.45;
             x: 800.0px; y: 362.0px;
             width: 230.0px;
             height: 56.0px;
@@ -685,13 +735,14 @@ export component FormMainWindow inherits Window {
                     }
                 }
                 TouchArea {
-                    enabled: true;
+                    enabled: root.chips1_enabled;
                     clicked => { root.chips1_selected(index); }
                 }
             }
         }
         badge1 := Rectangle {
             visible: root.badge1_visible;
+            opacity: root.badge1_enabled ? 1.0 : 0.45;
             x: 1060.0px; y: 737.0px;
             width: 230.0px;
             height: 44.0px;
@@ -745,6 +796,7 @@ export component FormMainWindow inherits Window {
         }
         image1 := Image {
             visible: root.image1_visible;
+            opacity: root.image1_enabled ? 1.0 : 0.45;
             x: 20.0px; y: 650.0px;
             width: 230.0px;
             height: 105.0px;
@@ -752,6 +804,7 @@ export component FormMainWindow inherits Window {
         }
         shape1 := Rectangle {
             visible: root.shape1_visible;
+            opacity: root.shape1_enabled ? 1.0 : 0.45;
             x: 540.0px; y: 194.0px;
             width: 230.0px;
             height: 64.0px;
@@ -761,6 +814,7 @@ export component FormMainWindow inherits Window {
         }
         paint_box1 := Rectangle {
             visible: root.paint_box1_visible;
+            opacity: root.paint_box1_enabled ? 1.0 : 0.45;
             x: 800.0px; y: 498.0px;
             width: 230.0px;
             height: 105.0px;
@@ -768,6 +822,7 @@ export component FormMainWindow inherits Window {
         }
         bevel1 := Rectangle {
             visible: root.bevel1_visible;
+            opacity: root.bevel1_enabled ? 1.0 : 0.45;
             x: 1320.0px; y: 70.0px;
             width: 230.0px;
             height: 50.0px;
@@ -777,6 +832,7 @@ export component FormMainWindow inherits Window {
         }
         panel1 := Rectangle {
             visible: root.panel1_visible;
+            opacity: root.panel1_enabled ? 1.0 : 0.45;
             x: 280.0px; y: 70.0px;
             width: 230.0px;
             height: 120.0px;
@@ -787,6 +843,7 @@ export component FormMainWindow inherits Window {
         }
         group_box1 := GroupBox {
             visible: root.group_box1_visible;
+            enabled: root.group_box1_enabled;
             x: 540.0px; y: 276.0px;
             width: 230.0px;
             height: 120.0px;
@@ -794,6 +851,7 @@ export component FormMainWindow inherits Window {
         }
         category_panel1 := Rectangle {
             visible: root.category_panel1_visible;
+            opacity: root.category_panel1_enabled ? 1.0 : 0.45;
             x: 800.0px; y: 621.0px;
             width: 230.0px;
             height: 160.0px;
@@ -815,12 +873,14 @@ export component FormMainWindow inherits Window {
                     font-size: 11px;
                 }
                 TouchArea {
+                    enabled: root.category_panel1_enabled;
                     clicked => { root.category_panel1_header_clicked(); }
                 }
             }
         }
         card1 := Rectangle {
             visible: root.card1_visible;
+            opacity: root.card1_enabled ? 1.0 : 0.45;
             x: 1320.0px; y: 138.0px;
             width: 230.0px;
             height: 140.0px;
@@ -849,6 +909,7 @@ export component FormMainWindow inherits Window {
         }
         page_control1 := Rectangle {
             visible: root.page_control1_visible;
+            opacity: root.page_control1_enabled ? 1.0 : 0.45;
             x: 280.0px; y: 208.0px;
             width: 230.0px;
             height: 200.0px;
@@ -859,6 +920,7 @@ export component FormMainWindow inherits Window {
         }
         scroll_box1 := Rectangle {
             visible: root.scroll_box1_visible;
+            opacity: root.scroll_box1_enabled ? 1.0 : 0.45;
             x: 540.0px; y: 414.0px;
             width: 230.0px;
             height: 150.0px;
@@ -869,17 +931,20 @@ export component FormMainWindow inherits Window {
         }
         splitter1 := Rectangle {
             visible: root.splitter1_visible;
+            opacity: root.splitter1_enabled ? 1.0 : 0.45;
             x: 1060.0px; y: 70.0px;
             width: 230.0px;
             height: 100.0px;
             background: Palette.alternate-background;
             TouchArea {
-                mouse-cursor: row-resize;
+                enabled: root.splitter1_enabled;
+                mouse-cursor: root.splitter1_enabled ? row-resize : default;
                 moved => { root.splitter1_moved(); }
             }
         }
         drawer1 := Rectangle {
             visible: root.drawer1_visible && (true && false);
+            opacity: root.drawer1_enabled ? 1.0 : 0.45;
             x: 1320.0px; y: 296.0px;
             width: 230.0px;
             height: 320.0px;
@@ -909,6 +974,7 @@ export component FormMainWindow inherits Window {
                     color: Palette.foreground.transparentize(0.4);
                     font-size: 14px;
                     TouchArea {
+                        enabled: root.drawer1_enabled;
                         clicked => { root.drawer1_close_clicked(); }
                     }
                 }
@@ -916,6 +982,7 @@ export component FormMainWindow inherits Window {
         }
         breadcrumb1 := HorizontalLayout {
             visible: root.breadcrumb1_visible;
+            opacity: root.breadcrumb1_enabled ? 1.0 : 0.45;
             x: 280.0px; y: 426.0px;
             width: 230.0px;
             height: 44.0px;
@@ -930,6 +997,7 @@ export component FormMainWindow inherits Window {
                     font-size: 12px;
                     vertical-alignment: center;
                     TouchArea {
+                        enabled: root.breadcrumb1_enabled;
                         clicked => { root.breadcrumb1_clicked(index); }
                     }
                 }
@@ -943,6 +1011,7 @@ export component FormMainWindow inherits Window {
         }
         pagination1 := HorizontalLayout {
             visible: root.pagination1_visible;
+            opacity: root.pagination1_enabled ? 1.0 : 0.45;
             x: 540.0px; y: 582.0px;
             width: 230.0px;
             height: 44.0px;
@@ -957,6 +1026,7 @@ export component FormMainWindow inherits Window {
                 border-color: Palette.border;
                 Text { text: "‹"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
+                    enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(0); }
                 }
             }
@@ -969,6 +1039,7 @@ export component FormMainWindow inherits Window {
                 border-color: Palette.border;
                 Text { text: "1"; color: Palette.alternate-background; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
+                    enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(0); }
                 }
             }
@@ -981,6 +1052,7 @@ export component FormMainWindow inherits Window {
                 border-color: Palette.border;
                 Text { text: "2"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
+                    enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(1); }
                 }
             }
@@ -993,6 +1065,7 @@ export component FormMainWindow inherits Window {
                 border-color: Palette.border;
                 Text { text: "3"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
+                    enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(2); }
                 }
             }
@@ -1005,6 +1078,7 @@ export component FormMainWindow inherits Window {
                 border-color: Palette.border;
                 Text { text: "4"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
+                    enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(3); }
                 }
             }
@@ -1017,6 +1091,7 @@ export component FormMainWindow inherits Window {
                 border-color: Palette.border;
                 Text { text: "5"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
+                    enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(4); }
                 }
             }
@@ -1029,6 +1104,7 @@ export component FormMainWindow inherits Window {
                 border-color: Palette.border;
                 Text { text: "6"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
+                    enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(5); }
                 }
             }
@@ -1041,6 +1117,7 @@ export component FormMainWindow inherits Window {
                 border-color: Palette.border;
                 Text { text: "7"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
+                    enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(6); }
                 }
             }
@@ -1053,12 +1130,14 @@ export component FormMainWindow inherits Window {
                 border-color: Palette.border;
                 Text { text: "›"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
+                    enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(1); }
                 }
             }
         }
         status_bar1 := Rectangle {
             visible: root.status_bar1_visible;
+            opacity: root.status_bar1_enabled ? 1.0 : 0.45;
             x: 1060.0px; y: 188.0px;
             width: 230.0px;
             height: 44.0px;
@@ -1073,6 +1152,7 @@ export component FormMainWindow inherits Window {
         }
         tool_bar1 := Rectangle {
             visible: root.tool_bar1_visible;
+            opacity: root.tool_bar1_enabled ? 1.0 : 0.45;
             x: 1320.0px; y: 634.0px;
             width: 230.0px;
             height: 44.0px;
@@ -1082,6 +1162,7 @@ export component FormMainWindow inherits Window {
         }
         color_box1 := Rectangle {
             visible: root.color_box1_visible;
+            opacity: root.color_box1_enabled ? 1.0 : 0.45;
             x: 280.0px; y: 488.0px;
             width: 230.0px;
             height: 44.0px;
@@ -1107,7 +1188,7 @@ export component FormMainWindow inherits Window {
                 color_box1_label := Text {
                     horizontal-stretch: 1;
                     text: root.color_box1_label;
-                    color: root.color_box1_enabled ? Palette.foreground : Palette.foreground.transparentize(0.6);
+                    color: Palette.foreground;
                     font-size: 13px;
                     horizontal-alignment: left;
                     vertical-alignment: center;
@@ -1116,7 +1197,7 @@ export component FormMainWindow inherits Window {
                 Text {
                     text: "▼";
                     font-size: 10px;
-                    color: root.color_box1_enabled ? Palette.foreground.transparentize(0.4) : Palette.foreground.transparentize(0.7);
+                    color: Palette.foreground.transparentize(0.4);
                     vertical-alignment: center;
                 }
             }
@@ -1124,7 +1205,7 @@ export component FormMainWindow inherits Window {
                 width: 100%;
                 height: 100%;
                 enabled: root.color_box1_enabled;
-                mouse-cursor: pointer;
+                mouse-cursor: root.color_box1_enabled ? pointer : default;
                 clicked => { color_box1_popup.show(); }
             }
             color_box1_popup := PopupWindow {
@@ -1181,7 +1262,8 @@ export component FormMainWindow inherits Window {
                                 color_box1_item_ta := TouchArea {
                                     width: 100%;
                                     height: 100%;
-                                    mouse-cursor: pointer;
+                                    enabled: root.color_box1_enabled;
+                                    mouse-cursor: root.color_box1_enabled ? pointer : default;
                                     clicked => {
                                         root.color_box1_changed(entry.name);
                                         color_box1_popup.close();
@@ -1195,6 +1277,7 @@ export component FormMainWindow inherits Window {
         }
         date_time_picker1 := Rectangle {
             visible: root.date_time_picker1_visible;
+            opacity: root.date_time_picker1_enabled ? 1.0 : 0.45;
             x: 540.0px; y: 644.0px;
             width: 230.0px;
             height: 44.0px;
@@ -1215,6 +1298,7 @@ export component FormMainWindow inherits Window {
                         font-size: 13px;
                         single-line: true;
                         read-only: root.date_time_picker1_readonly;
+                        enabled: root.date_time_picker1_enabled;
                         edited => { root.date_time_picker1_edited(self.text); }
                     }
                 }
@@ -1230,11 +1314,13 @@ export component FormMainWindow inherits Window {
         }
         radio_group1 := GroupBox {
             visible: root.radio_group1_visible;
+            enabled: root.radio_group1_enabled;
             x: 1060.0px; y: 250.0px;
             width: 230.0px;
             height: 105.0px;
             title: "RadioGroup";
             VerticalLayout {
+                opacity: root.radio_group1_enabled ? 1.0 : 0.45;
                 padding: 4px;
                 spacing: 2px;
                 alignment: start;
@@ -1262,6 +1348,7 @@ export component FormMainWindow inherits Window {
                         vertical-alignment: center;
                     }
                     TouchArea {
+                        enabled: root.radio_group1_enabled;
                         clicked => { root.radio_group1_selected(0); }
                     }
                 }
@@ -1289,6 +1376,7 @@ export component FormMainWindow inherits Window {
                         vertical-alignment: center;
                     }
                     TouchArea {
+                        enabled: root.radio_group1_enabled;
                         clicked => { root.radio_group1_selected(1); }
                     }
                 }
@@ -1316,6 +1404,7 @@ export component FormMainWindow inherits Window {
                         vertical-alignment: center;
                     }
                     TouchArea {
+                        enabled: root.radio_group1_enabled;
                         clicked => { root.radio_group1_selected(2); }
                     }
                 }
@@ -2261,6 +2350,9 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                          window.set_label1_visible(app_guard.form.label1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_label1_enabled(app_guard.form.label1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_edit1_visible(app_guard.form.edit1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
@@ -2293,12 +2385,14 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                 if window.get_spin_edit1_text().as_str() != shown {
                     window.set_spin_edit1_text(shown.into());
                 }
-                window.set_spin_edit1_enabled(app_guard.form.spin_edit1.enabled);
                 window.set_spin_edit1_read_only(app_guard.form.spin_edit1.readonly || !app_guard.form.spin_edit1.editor_enabled);
             }
         }
         if let Ok(app_guard) = app.lock() {
                          window.set_spin_edit1_visible(app_guard.form.spin_edit1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_spin_edit1_enabled(app_guard.form.spin_edit1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_spin_edit1_readonly(app_guard.form.spin_edit1.readonly);
@@ -2335,6 +2429,9 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                          window.set_radio_button1_visible(app_guard.form.radio_button1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_radio_button1_enabled(app_guard.form.radio_button1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_radio_button1_readonly(app_guard.form.radio_button1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
@@ -2365,6 +2462,9 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                          window.set_progress_bar1_visible(app_guard.form.progress_bar1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_progress_bar1_enabled(app_guard.form.progress_bar1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_scroll_bar1_visible(app_guard.form.scroll_bar1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
@@ -2380,13 +2480,22 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                          window.set_check_list_box1_visible(app_guard.form.check_list_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_check_list_box1_enabled(app_guard.form.check_list_box1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_check_list_box1_readonly(app_guard.form.check_list_box1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_list_view1_visible(app_guard.form.list_view1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_list_view1_enabled(app_guard.form.list_view1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_tree_view1_visible(app_guard.form.tree_view1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_tree_view1_enabled(app_guard.form.tree_view1.enabled);
                      }
         {
             if let Ok(app_guard) = app.lock() {
@@ -2405,10 +2514,16 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                          window.set_grid1_visible(app_guard.form.grid1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_grid1_enabled(app_guard.form.grid1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_grid1_readonly(app_guard.form.grid1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_multi_select1_visible(app_guard.form.multi_select1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_multi_select1_enabled(app_guard.form.multi_select1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_multi_select1_readonly(app_guard.form.multi_select1.readonly);
@@ -2420,10 +2535,16 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                          window.set_chips1_visible(app_guard.form.chips1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_chips1_enabled(app_guard.form.chips1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_chips1_readonly(app_guard.form.chips1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_badge1_visible(app_guard.form.badge1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_badge1_enabled(app_guard.form.badge1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_button4_visible(app_guard.form.button4.visible);
@@ -2453,49 +2574,97 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                          window.set_image1_visible(app_guard.form.image1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_image1_enabled(app_guard.form.image1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_shape1_visible(app_guard.form.shape1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_shape1_enabled(app_guard.form.shape1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_paint_box1_visible(app_guard.form.paint_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_paint_box1_enabled(app_guard.form.paint_box1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_bevel1_visible(app_guard.form.bevel1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_bevel1_enabled(app_guard.form.bevel1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_panel1_visible(app_guard.form.panel1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_panel1_enabled(app_guard.form.panel1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_group_box1_visible(app_guard.form.group_box1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_group_box1_enabled(app_guard.form.group_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_category_panel1_visible(app_guard.form.category_panel1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_category_panel1_enabled(app_guard.form.category_panel1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_card1_visible(app_guard.form.card1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_card1_enabled(app_guard.form.card1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_page_control1_visible(app_guard.form.page_control1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_page_control1_enabled(app_guard.form.page_control1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_scroll_box1_visible(app_guard.form.scroll_box1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_scroll_box1_enabled(app_guard.form.scroll_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_splitter1_visible(app_guard.form.splitter1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_splitter1_enabled(app_guard.form.splitter1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_drawer1_visible(app_guard.form.drawer1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_drawer1_enabled(app_guard.form.drawer1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_breadcrumb1_visible(app_guard.form.breadcrumb1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_breadcrumb1_enabled(app_guard.form.breadcrumb1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_pagination1_visible(app_guard.form.pagination1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_pagination1_enabled(app_guard.form.pagination1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_status_bar1_visible(app_guard.form.status_bar1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_status_bar1_enabled(app_guard.form.status_bar1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_tool_bar1_visible(app_guard.form.tool_bar1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_tool_bar1_enabled(app_guard.form.tool_bar1.enabled);
                      }
         {
             if let Ok(app_guard) = app.lock() {
@@ -2509,17 +2678,22 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                 if window.get_color_box1_label().as_str() != label {
                     window.set_color_box1_label(label.into());
                 }
-                window.set_color_box1_enabled(app_guard.form.color_box1.enabled);
             }
         }
         if let Ok(app_guard) = app.lock() {
                          window.set_color_box1_visible(app_guard.form.color_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_color_box1_enabled(app_guard.form.color_box1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_color_box1_readonly(app_guard.form.color_box1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_date_time_picker1_visible(app_guard.form.date_time_picker1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_date_time_picker1_enabled(app_guard.form.date_time_picker1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_date_time_picker1_readonly(app_guard.form.date_time_picker1.readonly);
@@ -2530,6 +2704,9 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
         }
         if let Ok(app_guard) = app.lock() {
                          window.set_radio_group1_visible(app_guard.form.radio_group1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_radio_group1_enabled(app_guard.form.radio_group1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_radio_group1_readonly(app_guard.form.radio_group1.readonly);
@@ -2554,7 +2731,9 @@ pub fn app_main() {
             let form = app.clone();
             let weak = window.as_weak();
             window.on_btn_enabled_clicked(move || {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.btn_enabled.enabled
+                {
                     f.form.toggle_enabled();
                 }
                 if let Some(window) = weak.upgrade() {
@@ -2566,7 +2745,9 @@ pub fn app_main() {
             let form = app.clone();
             let weak = window.as_weak();
             window.on_button2_clicked(move || {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.button2.enabled
+                {
                     f.form.toggle_visible();
                 }
                 if let Some(window) = weak.upgrade() {
@@ -2578,7 +2759,9 @@ pub fn app_main() {
             let form = app.clone();
             let weak = window.as_weak();
             window.on_button3_clicked(move || {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.button3.enabled
+                {
                     f.form.toggle_readonly();
                 }
                 if let Some(window) = weak.upgrade() {
@@ -2591,6 +2774,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_edit1_edited(move |val| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.edit1.enabled
                     && !f.form.edit1.readonly
                 {
                     f.form.edit1.text = val.to_string();
@@ -2605,6 +2789,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_memo1_edited(move |val| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.memo1.enabled
                     && !f.form.memo1.readonly
                 {
                     f.form.memo1.text = val.to_string();
@@ -2619,6 +2804,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_mask_edit1_edited(move |val| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.mask_edit1.enabled
                     && !f.form.mask_edit1.readonly
                 {
                     f.form.mask_edit1.text = val.to_string();
@@ -2700,6 +2886,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_combo_box1_selected(move |idx, val| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.combo_box1.enabled
                     && !f.form.combo_box1.readonly
                 {
                     f.form.combo_box1.selected = if idx >= 0 { Some(idx as usize) } else { None };
@@ -2715,6 +2902,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_check_box1_toggled(move |val| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.check_box1.enabled
                     && !f.form.check_box1.readonly
                 {
                     f.form.check_box1.checked = val;
@@ -2729,6 +2917,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_radio_button1_clicked(move || {
                 if let Ok(mut f) = form.lock()
+                    && f.form.radio_button1.enabled
                     && !f.form.radio_button1.readonly
                 {
                     f.form.radio_button1.checked = true;
@@ -2743,6 +2932,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_toggle1_toggled(move |val| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.toggle1.enabled
                     && !f.form.toggle1.readonly
                 {
                     f.form.toggle1.checked = val;
@@ -2757,6 +2947,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_track_bar1_changed(move |val| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.track_bar1.enabled
                     && !f.form.track_bar1.readonly
                 {
                     f.form.track_bar1.position = val.round() as i64;
@@ -2769,7 +2960,9 @@ pub fn app_main() {
         {
             let form = app.clone();
             window.on_scroll_bar1_changed(move |val| {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.scroll_bar1.enabled
+                {
                     f.form.scroll_bar1.position = val;
                 }
             });
@@ -2777,7 +2970,9 @@ pub fn app_main() {
         {
             let form = app.clone();
             window.on_list_box1_current_item_changed(move |idx| {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.list_box1.enabled
+                {
                     f.form.list_box1.selected = if idx >= 0 { Some(idx as usize) } else { None };
                 }
             });
@@ -2787,6 +2982,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_check_list_box1_toggled(move |idx, on| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.check_list_box1.enabled
                     && !f.form.check_list_box1.readonly
                     && let Ok(uidx) = usize::try_from(idx)
                     && let Some(item) = f.form.check_list_box1.items.get(uidx).cloned()
@@ -2807,7 +3003,9 @@ pub fn app_main() {
         {
             let form = app.clone();
             window.on_list_view1_selected(move |idx| {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.list_view1.enabled
+                {
                     f.form.list_view1.item_index = idx as i64;
                 }
             });
@@ -2815,7 +3013,9 @@ pub fn app_main() {
         {
             let form = app.clone();
             window.on_tree_view1_node_clicked(move |idx| {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.tree_view1.enabled
+                {
                     f.form.tree_view1.selected = Some(idx as usize);
                     f.form.tree_view1.toggle_collapse(idx as usize);
                 }
@@ -2826,6 +3026,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_grid1_cell_selected(move |col, row| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.grid1.enabled
                     && !f.form.grid1.readonly
                 {
                     f.form.grid1.selected = Some((col as usize, row as usize));
@@ -2840,6 +3041,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_multi_select1_clicked(move || {
                 if let Ok(f) = form.lock()
+                    && f.form.multi_select1.enabled
                     && !f.form.multi_select1.readonly
                 {
                 }
@@ -2853,6 +3055,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_chips1_selected(move |idx| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.chips1.enabled
                     && !f.form.chips1.readonly
                 {
                     f.form.chips1.item_index = idx as i64;
@@ -2865,7 +3068,9 @@ pub fn app_main() {
         {
             let form = app.clone();
             window.on_category_panel1_header_clicked(move || {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.category_panel1.enabled
+                {
                     f.form.category_panel1.collapsed = !f.form.category_panel1.collapsed;
                 }
             });
@@ -2873,7 +3078,9 @@ pub fn app_main() {
         {
             let form = app.clone();
             window.on_page_control1_tab_changed(move |idx| {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.page_control1.enabled
+                {
                     f.form.page_control1.active_page = idx as usize;
                     f.form.page_control1.active_tab = idx as usize;
                 }
@@ -2882,7 +3089,9 @@ pub fn app_main() {
         {
             let form = app.clone();
             window.on_drawer1_close_clicked(move || {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.drawer1.enabled
+                {
                     f.form.drawer1.opened = false;
                 }
             });
@@ -2890,7 +3099,9 @@ pub fn app_main() {
         {
             let form = app.clone();
             window.on_breadcrumb1_clicked(move |idx| {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.breadcrumb1.enabled
+                {
                     f.form.breadcrumb1.item_index = idx as i64;
                 }
             });
@@ -2898,7 +3109,9 @@ pub fn app_main() {
         {
             let form = app.clone();
             window.on_pagination1_page_changed(move |idx| {
-                if let Ok(mut f) = form.lock() {
+                if let Ok(mut f) = form.lock()
+                    && f.form.pagination1.enabled
+                {
                     f.form.pagination1.page_index = idx as i64;
                 }
             });
@@ -2924,6 +3137,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_date_time_picker1_edited(move |val| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.date_time_picker1.enabled
                     && !f.form.date_time_picker1.readonly
                 {
                     f.form.date_time_picker1.shown = val.to_string();
@@ -2939,6 +3153,7 @@ pub fn app_main() {
             let weak = window.as_weak();
             window.on_radio_group1_selected(move |idx| {
                 if let Ok(mut f) = form.lock()
+                    && f.form.radio_group1.enabled
                     && !f.form.radio_group1.readonly
                 {
                     f.form.radio_group1.selected = if idx >= 0 { Some(idx as usize) } else { None };

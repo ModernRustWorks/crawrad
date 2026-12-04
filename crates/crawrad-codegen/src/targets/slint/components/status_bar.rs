@@ -74,6 +74,7 @@ impl SlintComponentCodegen for StatusBarCodegen {
         // status_bar id
         let name = identificador(node.name())?;
         let vis = layout::is_visible(node);
+        let _en = layout::is_enabled(node);
         let txt = match node.props.get("simple_text") {
             Some(Value::Str(s)) => s.as_str(),
             _ => "",

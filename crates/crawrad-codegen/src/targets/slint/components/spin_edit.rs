@@ -1,7 +1,7 @@
 //! Slint component implementation for `SpinEdit`.
 
 use super::{codegen::SlintComponentCodegen, util};
-use crate::{identificador, targets::slint::layout};
+use crate::identificador;
 use crawrad_ir::{Document, Node, Value};
 
 pub struct SpinEditCodegen;

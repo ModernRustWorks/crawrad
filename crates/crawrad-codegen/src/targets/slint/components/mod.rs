@@ -366,7 +366,9 @@ pub fn inject_shared_bindings(class: &str, field_name: &str, elem: &str) -> Stri
             .filter(|(p, _)| p == prop)
             .map(|(_, e)| format!(" && ({e})"))
             .collect();
-        bindings.push_str(&format!("            {prop}: root.{field_name}_{state}{extra};\n"));
+        bindings.push_str(&format!(
+            "            {prop}: root.{field_name}_{state}{extra};\n"
+        ));
     }
     if dim_outer {
         bindings.push_str(&format!(

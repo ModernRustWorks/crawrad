@@ -1519,7 +1519,11 @@ fn test_slint_slice2_components() {
         "Splitter background missing"
     );
     assert!(
-        sc.contains("mouse-cursor: col-resize;"),
+        sc.contains("enabled: root.spl_pane_enabled;"),
+        "Splitter TouchArea enabled binding missing"
+    );
+    assert!(
+        sc.contains("mouse-cursor: root.spl_pane_enabled ? col-resize : default;"),
         "Splitter mouse-cursor missing"
     );
     assert!(
@@ -1737,7 +1741,7 @@ fn test_slint_slice3_components() {
 
     // === Assertions for ToolBar ===
     assert!(
-        sc.contains("tbr_actions := Rectangle {\n            visible: root.tbr_actions_visible;\n            x: 0.0px; y: 0.0px;\n            width: 800.0px;\n            height: 32.0px;"),
+        sc.contains("tbr_actions := Rectangle {\n            visible: root.tbr_actions_visible;\n            opacity: root.tbr_actions_enabled ? 1.0 : 0.45;\n            x: 0.0px; y: 0.0px;\n            width: 800.0px;\n            height: 32.0px;"),
         "ToolBar geometry with width 800.0px missing or incorrect"
     );
     assert!(
@@ -1826,7 +1830,7 @@ fn test_slint_slice3_components() {
 
     // === Assertions for StatusBar ===
     assert!(
-        sc.contains("stb_foot := Rectangle {\n            visible: root.stb_foot_visible;\n            x: 0.0px; y: 580.0px;\n            width: 780.0px;\n            height: 20.0px;"),
+        sc.contains("stb_foot := Rectangle {\n            visible: root.stb_foot_visible;\n            opacity: root.stb_foot_enabled ? 1.0 : 0.45;\n            x: 0.0px; y: 580.0px;\n            width: 780.0px;\n            height: 20.0px;"),
         "StatusBar geometry with width 780.0px missing or incorrect"
     );
     assert!(
@@ -3713,7 +3717,7 @@ fn check_list_box_folds_lookup_when_unwired_and_keeps_on_change_after_lookup_whe
     let unwired = generate_single_component_designer("CheckListBox", "clb_opts", &[]);
     assert!(
         unwired.contains(
-            "if let Ok(mut f) = form.lock()\n                    && !f.form.clb_opts.readonly\n                    && let Ok(uidx) = usize::try_from(idx)\n                    && let Some(item) = f.form.clb_opts.items.get(uidx).cloned()"
+            "if let Ok(mut f) = form.lock()\n                    && f.form.clb_opts.enabled\n                    && !f.form.clb_opts.readonly\n                    && let Ok(uidx) = usize::try_from(idx)\n                    && let Some(item) = f.form.clb_opts.items.get(uidx).cloned()"
         ),
         "unwired CheckListBox must fold index/item lookup into ONE let chain:\n{unwired}"
     );
@@ -3729,9 +3733,9 @@ fn check_list_box_folds_lookup_when_unwired_and_keeps_on_change_after_lookup_whe
     );
     assert!(
         wired.contains(
-            "if let Ok(mut f) = form.lock()\n                    && !f.form.clb_opts.readonly\n                {\n                    if let Ok(uidx) = usize::try_from(idx)\n                        && let Some(item) = f.form.clb_opts.items.get(uidx).cloned()"
+            "if let Ok(mut f) = form.lock()\n                    && f.form.clb_opts.enabled\n                    && !f.form.clb_opts.readonly\n                {\n                    if let Ok(uidx) = usize::try_from(idx)\n                        && let Some(item) = f.form.clb_opts.items.get(uidx).cloned()"
         ),
-        "wired CheckListBox must keep index/item lookup nested inside the readonly guard:\n{wired}"
+        "wired CheckListBox must keep index/item lookup nested inside the enabled/readonly guard:\n{wired}"
     );
     let lookup_pos = wired
         .find("if let Ok(uidx) = usize::try_from(idx)")

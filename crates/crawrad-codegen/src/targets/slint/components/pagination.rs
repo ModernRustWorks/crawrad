@@ -148,7 +148,9 @@ impl SlintComponentCodegen for PaginationCodegen {
             out.push_str("                border-color: Palette.border;\n");
             out.push_str("                Text { text: \"‹\"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }\n");
             out.push_str("                TouchArea {\n");
-            out.push_str(&format!("                    enabled: root.{name}_enabled;\n"));
+            out.push_str(&format!(
+                "                    enabled: root.{name}_enabled;\n"
+            ));
             out.push_str(&format!(
                 "                    clicked => {{ root.{name}_page_changed({prev_page}); }}\n"
             ));
@@ -181,7 +183,9 @@ impl SlintComponentCodegen for PaginationCodegen {
                 "                Text {{ text: \"{label}\"; color: {fg}; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }}\n"
             ));
             out.push_str("                TouchArea {\n");
-            out.push_str(&format!("                    enabled: root.{name}_enabled;\n"));
+            out.push_str(&format!(
+                "                    enabled: root.{name}_enabled;\n"
+            ));
             out.push_str(&format!(
                 "                    clicked => {{ root.{name}_page_changed({p}); }}\n"
             ));
@@ -199,7 +203,9 @@ impl SlintComponentCodegen for PaginationCodegen {
             out.push_str("                border-color: Palette.border;\n");
             out.push_str("                Text { text: \"›\"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }\n");
             out.push_str("                TouchArea {\n");
-            out.push_str(&format!("                    enabled: root.{name}_enabled;\n"));
+            out.push_str(&format!(
+                "                    enabled: root.{name}_enabled;\n"
+            ));
             out.push_str(&format!(
                 "                    clicked => {{ root.{name}_page_changed({next_page}); }}\n"
             ));

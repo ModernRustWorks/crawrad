@@ -109,6 +109,7 @@ impl SlintComponentCodegen for CardCodegen {
         // card id
         let name = identificador(node.name())?;
         let vis = layout::is_visible(node);
+        let _en = layout::is_enabled(node);
         // card title text
         let caption = layout::text(node);
         let caption_esc = util::escape_slint_string(&caption);

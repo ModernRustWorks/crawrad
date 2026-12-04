@@ -201,17 +201,14 @@ impl SlintComponentCodegen for ListViewCodegen {
                 out.push_str("                        }\n");
             }
             out.push_str("                    }\n");
-            out.push_str("                    TouchArea {\n");
-            out.push_str(&format!(
-                "                        enabled: root.{name}_enabled;\n"
+            out.push_str(&util::emit_enabled_touch_area(
+                20,
+                &name,
+                &format!(
+                    "                        clicked => {{ root.{name}_selected({i}); }}\n\
+                     \x20                       double-clicked => {{ root.{name}_double_clicked({i}); }}\n"
+                ),
             ));
-            out.push_str(&format!(
-                "                        clicked => {{ root.{name}_selected({i}); }}\n"
-            ));
-            out.push_str(&format!(
-                "                        double-clicked => {{ root.{name}_double_clicked({i}); }}\n"
-            ));
-            out.push_str("                    }\n");
             out.push_str("                }\n");
         }
 

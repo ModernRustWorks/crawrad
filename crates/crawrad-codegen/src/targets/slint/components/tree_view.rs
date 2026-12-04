@@ -196,14 +196,13 @@ impl SlintComponentCodegen for TreeViewCodegen {
             out.push_str("                            vertical-alignment: center;\n");
             out.push_str("                        }\n");
             out.push_str("                    }\n");
-            out.push_str("                    TouchArea {\n");
-            out.push_str(&format!(
-                "                        enabled: root.{name}_enabled;\n"
+            out.push_str(&util::emit_enabled_touch_area(
+                20,
+                &name,
+                &format!(
+                    "                        clicked => {{ root.{name}_node_clicked({i}); }}\n"
+                ),
             ));
-            out.push_str(&format!(
-                "                        clicked => {{ root.{name}_node_clicked({i}); }}\n"
-            ));
-            out.push_str("                    }\n");
             out.push_str("                }\n");
         }
 
