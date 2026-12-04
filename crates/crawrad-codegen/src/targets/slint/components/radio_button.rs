@@ -83,7 +83,7 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
 }
 
 pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
-    let (name, caption_esc, _checked, en, pos) = util::layout_props_checked(node, x, y)?;
+    let (name, caption_esc, _checked, _en, pos) = util::layout_props_checked(node, x, y)?;
 
     // Slint 1.9 has no built-in `RadioButton` widget or `read-only` property;
     // drive the inner dot from `root.{name}_checked` and refuse clicks in the
@@ -101,11 +101,9 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     out.push_str("            Text {\n");
     out.push_str(&format!("                text: \"{caption_esc}\";\n"));
     out.push_str("                vertical-alignment: center;\n");
-    if !en {
-        out.push_str("                color: Palette.foreground.darker(0.4);\n");
-    }
     out.push_str("            }\n");
     out.push_str("            TouchArea {\n");
+    out.push_str(&format!("                enabled: root.{name}_enabled;\n"));
     out.push_str(&format!(
         "                clicked => {{ root.{name}_clicked(); }}\n"
     ));

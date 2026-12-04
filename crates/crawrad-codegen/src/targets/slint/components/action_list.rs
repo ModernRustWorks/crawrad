@@ -11,6 +11,10 @@ impl SlintComponentCodegen for ActionListCodegen {
         "ActionList"
     }
 
+    fn emits_slint_element(&self) -> bool {
+        false
+    }
+
     fn struct_definition(&self) -> String {
         "#[derive(Debug, Clone, Default)]\npub struct ActionList {\n    pub enabled: bool,\n    pub images: String,\n}\n".to_string()
     }
@@ -64,6 +68,10 @@ pub struct ActionCodegen;
 impl SlintComponentCodegen for ActionCodegen {
     fn class(&self) -> &'static str {
         "Action"
+    }
+
+    fn emits_slint_element(&self) -> bool {
+        false
     }
 
     fn struct_definition(&self) -> String {

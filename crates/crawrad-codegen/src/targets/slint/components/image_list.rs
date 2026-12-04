@@ -11,6 +11,10 @@ impl SlintComponentCodegen for ImageListCodegen {
         "ImageList"
     }
 
+    fn emits_slint_element(&self) -> bool {
+        false
+    }
+
     fn struct_definition(&self) -> String {
         "#[derive(Debug, Clone, Default, PartialEq, Eq)]\n\
          pub struct ImageItem {\n\

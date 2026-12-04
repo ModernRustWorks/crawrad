@@ -113,7 +113,9 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
         "        {{\n\
          \x20           let form = app.clone();\n\
          \x20           window.on_{field}_current_item_changed(move |idx| {{\n\
-         \x20               if let Ok(mut f) = form.lock() {{\n\
+         \x20               if let Ok(mut f) = form.lock()\n\
+         \x20                   && f.form.{field}.enabled\n\
+         \x20               {{\n\
          \x20                   f.form.{field}.selected = if idx >= 0 {{ Some(idx as usize) }} else {{ None }};\n\
          {calls}\
          \x20               }}\n\

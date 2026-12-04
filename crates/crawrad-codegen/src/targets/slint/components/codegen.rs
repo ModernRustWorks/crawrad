@@ -76,4 +76,13 @@ pub trait SlintComponentCodegen: Send + Sync {
     fn std_widgets(&self) -> &'static [&'static str] {
         &[]
     }
+
+    /// Whether `emit_slint` emits a visual Slint element on the window.
+    ///
+    /// Visual components receive shared `visible` and `enabled` root
+    /// properties, `sync_ui` updates, and outer-element bindings. Non-visual
+    /// components override this to `false`.
+    fn emits_slint_element(&self) -> bool {
+        true
+    }
 }

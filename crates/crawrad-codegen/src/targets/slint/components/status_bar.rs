@@ -74,7 +74,6 @@ impl SlintComponentCodegen for StatusBarCodegen {
         // status_bar id
         let name = identificador(node.name())?;
         let vis = layout::is_visible(node);
-        let _en = layout::is_enabled(node);
         let txt = match node.props.get("simple_text") {
             Some(Value::Str(s)) => s.as_str(),
             _ => "",
@@ -108,6 +107,10 @@ pub struct StatusPanelCodegen;
 impl SlintComponentCodegen for StatusPanelCodegen {
     fn class(&self) -> &'static str {
         "StatusPanel"
+    }
+
+    fn emits_slint_element(&self) -> bool {
+        false
     }
 
     fn struct_definition(&self) -> String {

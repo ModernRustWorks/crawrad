@@ -29,7 +29,7 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
         Some(h) => {
             let func = identificador(&h)?;
             format!(
-                "            if ui.interact(r, egui::Id::new(\"{name}\"), egui::Sense::click()).clicked() {{\n\
+                "            if self.{name}.enabled && ui.interact(r, egui::Id::new(\"{name}\"), egui::Sense::click()).clicked() {{\n\
                  \x20               self.{func}();\n\
                  \x20           }}\n"
             )

@@ -110,7 +110,9 @@ impl SlintComponentCodegen for TreeViewCodegen {
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_node_clicked(move |idx| {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{field}.selected = Some(idx as usize);\n\
              \x20                   f.form.{field}.toggle_collapse(idx as usize);\n\
              {on_click_call}\
@@ -141,7 +143,6 @@ impl SlintComponentCodegen for TreeViewCodegen {
             Some(v) => Item::list_from(v),
             None => Vec::new(),
         };
-        let en = layout::is_enabled(node);
 
         let mut out = util::emit_container_header(node, x, y, w, h, 4.0, true)?;
         out.push_str("            VerticalLayout {\n");
@@ -196,9 +197,9 @@ impl SlintComponentCodegen for TreeViewCodegen {
             out.push_str("                        }\n");
             out.push_str("                    }\n");
             out.push_str("                    TouchArea {\n");
-            if !en {
-                out.push_str("                        enabled: false;\n");
-            }
+            out.push_str(&format!(
+                "                        enabled: root.{name}_enabled;\n"
+            ));
             out.push_str(&format!(
                 "                        clicked => {{ root.{name}_node_clicked({i}); }}\n"
             ));

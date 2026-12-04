@@ -11,6 +11,10 @@ impl SlintComponentCodegen for MainMenuCodegen {
         "MainMenu"
     }
 
+    fn emits_slint_element(&self) -> bool {
+        false
+    }
+
     fn struct_definition(&self) -> String {
         let desc = crawrad_registry::components::main_menu::main_menu();
         let mut fields = Vec::new();
@@ -39,6 +43,10 @@ pub struct MenuItemCodegen;
 impl SlintComponentCodegen for MenuItemCodegen {
     fn class(&self) -> &'static str {
         "MenuItem"
+    }
+
+    fn emits_slint_element(&self) -> bool {
+        false
     }
 
     fn struct_definition(&self) -> String {
@@ -99,7 +107,9 @@ impl SlintComponentCodegen for MenuItemCodegen {
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_clicked(move || {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              {calls}\
              \x20               }}\n\
              \x20           }});\n\

@@ -90,7 +90,6 @@ impl SlintComponentCodegen for ScrollBoxCodegen {
     ) -> Result<String, crate::Erro> {
         // scroll_box id
         let vis = layout::is_visible(node);
-        let _en = layout::is_enabled(node);
         let bw = match node.props.get("border_width") {
             Some(Value::Int(i)) => (*i).max(0),
             _ => 1,

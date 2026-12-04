@@ -55,58 +55,11 @@ pub fn form_slint(
             node_rect.w,
             node_rect.h,
         )?;
-        // Make the element read the root property instead of a literal.
-        // Injected HERE, at the one point every component passes through,
-        // rather than in all 54 `emit_slint` bodies -- slint accepts
-        // `visible` on any element, so one line serves the lot (#68).
+        // Make the element read the root properties instead of design-time
+        // literals, at the one point every top-level component passes through
+        // (children inside containers run the same helper in `emit_children`).
         let field_name = identificador(node.name())?;
-        // Drop any literal `visible:` the component wrote first: slint
-        // rejects a duplicated binding, and the design-time value is not
-        // lost -- it became the root property's default.
-        let bindable = components::bindable_states(&node.class);
-        // What the component already wrote for each of these properties.
-        // A bare `true`/`false` is the design-time value, which has become
-        // the root property's default, so it is dropped. ANYTHING ELSE is a
-        // real expression -- the Drawer's `visible: true && open` depends on
-        // being open as well -- and must be preserved, ANDed with the new
-        // property. Replacing it outright silently dropped that condition.
-        let mut kept: Vec<(String, String)> = Vec::new();
-        let without_literal: String = elem
-            .lines()
-            .filter(|l| {
-                let t = l.trim_start();
-                for (_, prop) in &bindable {
-                    if let Some(rest) = t.strip_prefix(&format!("{prop}:")) {
-                        let expr = rest.trim().trim_end_matches(';').trim();
-                        if expr != "true" && expr != "false" {
-                            kept.push(((*prop).to_string(), expr.to_string()));
-                        }
-                        return false;
-                    }
-                }
-                true
-            })
-            .map(|l| format!("{l}\n"))
-            .collect();
-        let bindings: String = bindable
-            .iter()
-            .map(|(state, prop)| {
-                let extra: String = kept
-                    .iter()
-                    .filter(|(p, _)| p == prop)
-                    .map(|(_, e)| format!(" && ({e})"))
-                    .collect();
-                format!("            {prop}: root.{field_name}_{state}{extra};\n")
-            })
-            .collect();
-        let elem = match without_literal.find("{\n") {
-            Some(i) => format!(
-                "{}{{\n{bindings}{}",
-                &without_literal[..i],
-                &without_literal[i + 2..]
-            ),
-            None => without_literal,
-        };
+        let elem = components::inject_shared_bindings(&node.class, &field_name, &elem);
         children_slint.push_str(&elem);
     }
 

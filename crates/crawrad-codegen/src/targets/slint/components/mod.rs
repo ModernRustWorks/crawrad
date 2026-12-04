@@ -171,6 +171,8 @@ pub fn emit_children(
                 child_rect.w,
                 child_rect.h,
             )?;
+            let child_field = crate::identificador(child.name())?;
+            let child_slint = inject_shared_bindings(&child.class, &child_field, &child_slint);
             for line in child_slint.lines() {
                 out.push_str(indent);
                 out.push_str(line);
@@ -265,7 +267,12 @@ fn has_field(class: &str, field_name: &str) -> bool {
     })
 }
 
-/// Which of the three shared states this class both HAS and slint ACCEPTS.
+pub fn emits_slint_element(class: &str) -> bool {
+    for_class(class).is_some_and(|c| c.emits_slint_element())
+}
+
+/// Which of the three shared states this class both HAS and slint ACCEPTS
+/// directly on its outer element.
 ///
 /// `visible` any element takes. `enabled` and `read-only` belong to the
 /// std widgets, so asking only the Rust struct is not enough -- an element
@@ -274,7 +281,7 @@ fn has_field(class: &str, field_name: &str) -> bool {
 /// the slint compiler names the ones that refuse.
 pub fn bindable_states(class: &str) -> Vec<(&'static str, &'static str)> {
     let mut v = Vec::new();
-    if has_field(class, "visible") {
+    if has_field(class, "visible") && emits_slint_element(class) {
         v.push(("visible", "visible"));
     }
     if has_field(class, "enabled") && TAKES_ENABLED.contains(&class) {
@@ -286,7 +293,98 @@ pub fn bindable_states(class: &str) -> Vec<(&'static str, &'static str)> {
     v
 }
 
-/// Classes whose slint element takes `enabled`.
+/// Whether this class relies on outer `opacity` dimming for `enabled == false`
+/// instead of a native Slint `enabled:` property on its outer element.
+pub fn dims_outer_when_disabled(class: &str) -> bool {
+    emits_slint_element(class) && has_field(class, "enabled") && !TAKES_ENABLED.contains(&class)
+}
+
+/// Injects the root-bound `visible`, `enabled` / `opacity`, and `read-only`
+/// properties onto a component's outer Slint element, stripping only top-level
+/// literal bindings (brace depth == 1) so nested child `TouchArea` / `TextInput`
+/// bindings remain untouched.
+pub fn inject_shared_bindings(class: &str, field_name: &str, elem: &str) -> String {
+    let bindable = bindable_states(class);
+    let dim_outer = dims_outer_when_disabled(class);
+    if bindable.is_empty() && !dim_outer {
+        return elem.to_string();
+    }
+
+    let mut kept: Vec<(String, String)> = Vec::new();
+    let mut depth: usize = 0;
+    let mut without_literal = String::with_capacity(elem.len());
+    for line in elem.lines() {
+        let trimmed = line.trim_start();
+        let line_depth = depth;
+        let mut drop_line = false;
+        if line_depth == 1 {
+            for (_, prop) in &bindable {
+                if let Some(rest) = trimmed.strip_prefix(&format!("{prop}:")) {
+                    let expr = rest.trim().trim_end_matches(';').trim();
+                    if expr != "true" && expr != "false" {
+                        kept.push(((*prop).to_string(), expr.to_string()));
+                    }
+                    drop_line = true;
+                    break;
+                }
+            }
+        }
+        if !drop_line {
+            without_literal.push_str(line);
+            without_literal.push('\n');
+        }
+        // Advance brace depth outside string literals so captions containing
+        // `{` or `}` never skew property-depth tracking.
+        let mut in_string = false;
+        let mut escaped = false;
+        for ch in line.chars() {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            if in_string {
+                match ch {
+                    '\\' => escaped = true,
+                    '"' => in_string = false,
+                    _ => {}
+                }
+            } else {
+                match ch {
+                    '"' => in_string = true,
+                    '{' => depth += 1,
+                    '}' => depth = depth.saturating_sub(1),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    let mut bindings = String::new();
+    for (state, prop) in &bindable {
+        let extra: String = kept
+            .iter()
+            .filter(|(p, _)| p == prop)
+            .map(|(_, e)| format!(" && ({e})"))
+            .collect();
+        bindings.push_str(&format!("            {prop}: root.{field_name}_{state}{extra};\n"));
+    }
+    if dim_outer {
+        bindings.push_str(&format!(
+            "            opacity: root.{field_name}_enabled ? 1.0 : 0.45;\n"
+        ));
+    }
+
+    match without_literal.find("{\n") {
+        Some(i) => format!(
+            "{}{{\n{bindings}{}",
+            &without_literal[..i],
+            &without_literal[i + 2..]
+        ),
+        None => without_literal,
+    }
+}
+
+/// Classes whose outer slint element natively accepts `enabled:`.
 const TAKES_ENABLED: &[&str] = &[
     "Button",
     "BitBtn",
@@ -301,13 +399,17 @@ const TAKES_ENABLED: &[&str] = &[
     "ScrollBar",
     "ListBox",
     "LinkLabel",
+    "GroupBox",
+    "RadioGroup",
 ];
 
-// Measured, not guessed. These classes DO declare `enabled` on the Rust side,
-// but their outer slint element is a plain `Rectangle` or `HorizontalLayout`,
-// which has no such property -- the slint compiler rejects `enabled:` on it:
-// RadioButton, ListView, DateTimePicker, SpinEdit. `SpinEdit` wires its own
-// `{field}_enabled` property onto its inner `TextInput` and step `TouchArea`s.
+// Measured against `slint-interpreter 1.9.2`. Every other visual class draws as
+// a plain `Rectangle`, `HorizontalLayout`, `Text`, or `Image` whose outer
+// element has no `enabled:` property; `synced_shared_states` still declares
+// `{field}_enabled` and pushes it in `sync_ui`, `inject_shared_bindings` dims
+// the outer element via `opacity`, and each interactive emitter wires
+// `enabled: root.{field}_enabled;` onto its inner `TouchArea`/`TextInput`/
+// `CheckBox` elements and guards its Rust callbacks with `f.form.{field}.enabled`.
 
 /// Classes whose slint outer element takes `read-only` directly.
 // Only `LineEdit` and `TextEdit` accept `read-only` on the outer element.
@@ -322,16 +424,15 @@ const TAKES_READONLY: &[&str] = &["Edit", "Memo", "MaskEdit"];
 /// Shared boolean state fields that receive a root `in-out property` and a
 /// `sync_ui` push.
 ///
-/// Unlike `bindable_states`, this includes `readonly` for EVERY class that
-/// declares `pub readonly: bool` (all 16 value-bearing controls), so both
-/// outer-bound widgets, inner-bound widgets (`DateTimePicker`), and
-/// callback-guarded widgets (`CheckListBox`, etc.) share one root property.
+/// Includes `enabled` for every visual class that declares `pub enabled: bool`
+/// (all 44 visual classes), and `readonly` for every class that declares
+/// `pub readonly: bool` (all 16 value-bearing controls).
 fn synced_shared_states(class: &str) -> Vec<&'static str> {
     let mut v = Vec::new();
     if has_field(class, "visible") {
         v.push("visible");
     }
-    if has_field(class, "enabled") && TAKES_ENABLED.contains(&class) {
+    if has_field(class, "enabled") && emits_slint_element(class) {
         v.push("enabled");
     }
     if has_field(class, "readonly") {

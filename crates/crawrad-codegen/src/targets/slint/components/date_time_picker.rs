@@ -133,7 +133,6 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
             _ => "dtkDate",
         };
         let icon = if kind == "dtkTime" { "🕒" } else { "📅" };
-        let en = layout::is_enabled(node);
 
         let mut out = util::emit_container_header_on(
             node,
@@ -207,12 +206,9 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
         out.push_str(&format!(
             "                        read-only: root.{name}_readonly;\n"
         ));
-        if !en {
-            out.push_str(
-                "                        enabled: false;
-",
-            );
-        }
+        out.push_str(&format!(
+            "                        enabled: root.{name}_enabled;\n"
+        ));
         out.push_str(&format!(
             "                        edited => {{ root.{name}_edited(self.text); }}
 "

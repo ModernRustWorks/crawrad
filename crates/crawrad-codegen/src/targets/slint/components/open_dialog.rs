@@ -11,6 +11,10 @@ impl SlintComponentCodegen for OpenDialogCodegen {
         "OpenDialog"
     }
 
+    fn emits_slint_element(&self) -> bool {
+        false
+    }
+
     fn struct_definition(&self) -> String {
         let desc = crawrad_registry::components::open_dialog();
         let mut fields = vec![

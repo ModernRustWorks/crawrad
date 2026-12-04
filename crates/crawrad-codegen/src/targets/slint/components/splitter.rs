@@ -69,7 +69,9 @@ impl SlintComponentCodegen for SplitterCodegen {
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_moved(move || {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              {calls}\
              \x20               }}\n\
              \x20           }});\n\
@@ -92,17 +94,16 @@ impl SlintComponentCodegen for SplitterCodegen {
         // splitter id
         let name = identificador(node.name())?;
         let vis = layout::is_visible(node);
-        let en = layout::is_enabled(node);
         let cursor = if h >= w { "col-resize" } else { "row-resize" };
 
         let mut out = util::emit_rectangle_header(node, x, y, w, h)?;
         out.push_str("            background: Palette.alternate-background;\n");
         out.push_str(&format!("            visible: {vis};\n"));
         out.push_str("            TouchArea {\n");
-        if !en {
-            out.push_str("                enabled: false;\n");
-        }
-        out.push_str(&format!("                mouse-cursor: {cursor};\n"));
+        out.push_str(&format!("                enabled: root.{name}_enabled;\n"));
+        out.push_str(&format!(
+            "                mouse-cursor: root.{name}_enabled ? {cursor} : default;\n"
+        ));
         out.push_str(&format!(
             "                moved => {{ root.{name}_moved(); }}\n"
         ));

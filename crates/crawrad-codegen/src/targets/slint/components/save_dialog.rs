@@ -11,6 +11,10 @@ impl SlintComponentCodegen for SaveDialogCodegen {
         "SaveDialog"
     }
 
+    fn emits_slint_element(&self) -> bool {
+        false
+    }
+
     fn struct_definition(&self) -> String {
         let desc = crawrad_registry::components::save_dialog();
         let mut fields = vec!["    pub file_name: String,".to_string()];

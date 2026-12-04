@@ -222,7 +222,9 @@ pub fn emit_click_action(node: &Node, field: &str) -> Result<String, crate::Erro
              \x20           let form = app.clone();\n\
              \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_clicked(move || {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{h_name}();\n\
              \x20               }}\n\
              {tail}\
@@ -457,6 +459,7 @@ pub fn emit_lock_readonly_open_binding(field: &str, binding: &str, indent: usize
     let p = " ".repeat(indent);
     let mut out = String::new();
     out.push_str(&format!("{p}if let Ok({binding}) = form.lock()\n"));
+    out.push_str(&format!("{p}    && f.form.{field}.enabled\n"));
     out.push_str(&format!("{p}    && !f.form.{field}.readonly\n"));
     out.push_str(&format!("{p}{{\n"));
     out
@@ -628,7 +631,9 @@ pub fn emit_return_action(node: &Node, field: &str) -> Result<String, crate::Err
              \x20           let form = app.clone();\n\
              \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_accepted(move || {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{h_name}();\n\
              \x20               }}\n\
              {tail}\
@@ -644,6 +649,7 @@ pub fn emit_return_action(node: &Node, field: &str) -> Result<String, crate::Err
 pub fn emit_touch_area_click(name: &str) -> String {
     format!(
         "            TouchArea {{\n\
+         \x20               enabled: root.{name}_enabled;\n\
          \x20               clicked => {{ root.{name}_clicked(); }}\n\
          \x20           }}\n"
     )

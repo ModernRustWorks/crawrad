@@ -147,7 +147,6 @@ impl SlintComponentCodegen for MultiSelectCodegen {
             (selected_items.join(", "), "Palette.foreground")
         };
         let display_esc = util::escape_slint_string(&display_text);
-        let en = layout::is_enabled(node);
 
         let mut out = util::emit_container_header(node, x, y, w, h, 4.0, true)?;
         out.push_str("            HorizontalLayout {\n");
@@ -174,9 +173,7 @@ impl SlintComponentCodegen for MultiSelectCodegen {
         out.push_str("                }\n");
         out.push_str("            }\n");
         out.push_str("            TouchArea {\n");
-        if !en {
-            out.push_str("                enabled: false;\n");
-        }
+        out.push_str(&format!("                enabled: root.{name}_enabled;\n"));
         out.push_str(&format!(
             "                clicked => {{ root.{name}_clicked(); }}\n"
         ));

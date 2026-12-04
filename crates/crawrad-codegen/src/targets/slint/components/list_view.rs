@@ -81,7 +81,9 @@ impl SlintComponentCodegen for ListViewCodegen {
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_selected(move |idx| {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{field}.item_index = idx as i64;\n\
              {on_click_call}\
              {on_change_call}\
@@ -95,7 +97,9 @@ impl SlintComponentCodegen for ListViewCodegen {
                 "        {{\n\
                  \x20           let form = app.clone();\n\
                  \x20           window.on_{field}_double_clicked(move |idx| {{\n\
-                 \x20               if let Ok(mut f) = form.lock() {{\n\
+                 \x20               if let Ok(mut f) = form.lock()\n\
+                 \x20                   && f.form.{field}.enabled\n\
+                 \x20               {{\n\
                  \x20                   f.form.{field}.item_index = idx as i64;\n\
                  {on_dbl_click_call}\
                  \x20               }}\n\
@@ -126,7 +130,6 @@ impl SlintComponentCodegen for ListViewCodegen {
             Some(v) => Item::list_from(v),
             None => Vec::new(),
         };
-        let en = layout::is_enabled(node);
         let show_headers = matches!(
             node.props.get("show_column_headers"),
             None | Some(Value::Bool(true))
@@ -199,9 +202,9 @@ impl SlintComponentCodegen for ListViewCodegen {
             }
             out.push_str("                    }\n");
             out.push_str("                    TouchArea {\n");
-            if !en {
-                out.push_str("                        enabled: false;\n");
-            }
+            out.push_str(&format!(
+                "                        enabled: root.{name}_enabled;\n"
+            ));
             out.push_str(&format!(
                 "                        clicked => {{ root.{name}_selected({i}); }}\n"
             ));
@@ -231,6 +234,10 @@ pub struct ListColumnCodegen;
 impl SlintComponentCodegen for ListColumnCodegen {
     fn class(&self) -> &'static str {
         "ListColumn"
+    }
+
+    fn emits_slint_element(&self) -> bool {
+        false
     }
 
     fn struct_definition(&self) -> String {

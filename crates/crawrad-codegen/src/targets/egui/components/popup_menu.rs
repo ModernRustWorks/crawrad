@@ -100,7 +100,7 @@ pub fn popup_trigger(doc: &Document, control: &str) -> Result<String, Erro> {
         m
     };
     Ok(format!(
-        "        if self.{control}.visible && ui.rect_contains_pointer(r) && ui.input(|i| i.pointer.secondary_clicked()) {{\n\
+        "        if self.{control}.visible && self.{control}.enabled && ui.rect_contains_pointer(r) && ui.input(|i| i.pointer.secondary_clicked()) {{\n\
          \x20           let at = ui.input(|i| i.pointer.interact_pos()).unwrap_or(r.center());\n\
          {open}\
          \x20       }}\n"

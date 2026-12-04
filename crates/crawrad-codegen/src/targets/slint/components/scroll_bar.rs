@@ -102,7 +102,9 @@ impl SlintComponentCodegen for ScrollBarCodegen {
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_changed(move |val| {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{field}.position = val;\n\
              {calls}\
              \x20               }}\n\

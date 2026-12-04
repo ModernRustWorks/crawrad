@@ -109,11 +109,7 @@ pub fn emit_slint(
     out.push_str("            border-color: Palette.border;\n");
     out.push_str("            clip: true;\n");
     if layout::event_handler(node, "on_click").is_some() {
-        out.push_str(&format!(
-            "            TouchArea {{\n\
-             \x20               clicked => {{ root.{name}_clicked(); }}\n\
-             \x20           }}\n"
-        ));
+        out.push_str(&util::emit_touch_area_click(&name));
     }
     if !children.is_empty() {
         out.push_str(&children);

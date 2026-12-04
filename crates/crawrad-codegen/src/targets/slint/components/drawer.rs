@@ -89,7 +89,9 @@ impl SlintComponentCodegen for DrawerCodegen {
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_close_clicked(move || {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{field}.opened = false;\n\
              {on_close_call}\
              \x20               }}\n\
@@ -113,7 +115,6 @@ impl SlintComponentCodegen for DrawerCodegen {
         // drawer id
         let name = identificador(node.name())?;
         let vis = layout::is_visible(node);
-        let _en = layout::is_enabled(node);
         // drawer title text
         let caption = layout::text(node);
         let caption_esc = util::escape_slint_string(&caption);
@@ -155,6 +156,9 @@ impl SlintComponentCodegen for DrawerCodegen {
             out.push_str("                    color: Palette.foreground.transparentize(0.4);\n");
             out.push_str("                    font-size: 14px;\n");
             out.push_str("                    TouchArea {\n");
+            out.push_str(&format!(
+                "                        enabled: root.{name}_enabled;\n"
+            ));
             out.push_str(&format!(
                 "                        clicked => {{ root.{name}_close_clicked(); }}\n"
             ));

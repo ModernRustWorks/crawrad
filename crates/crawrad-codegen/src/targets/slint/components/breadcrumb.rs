@@ -70,7 +70,9 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_clicked(move |idx| {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{field}.item_index = idx as i64;\n\
              {calls}\
              \x20               }}\n\
@@ -94,7 +96,6 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
         // breadcrumb id
         let name = identificador(node.name())?;
         let vis = layout::is_visible(node);
-        let en = layout::is_enabled(node);
         let (_, _, mut raw_items) = util::extract_items_and_selected(node);
         if raw_items.is_empty()
             && let Some(p) = reg
@@ -150,9 +151,9 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
         out.push_str("                    font-size: 12px;\n");
         out.push_str("                    vertical-alignment: center;\n");
         out.push_str("                    TouchArea {\n");
-        if !en {
-            out.push_str("                        enabled: false;\n");
-        }
+        out.push_str(&format!(
+            "                        enabled: root.{name}_enabled;\n"
+        ));
         out.push_str(&format!(
             "                        clicked => {{ root.{name}_clicked(index); }}\n"
         ));

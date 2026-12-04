@@ -94,6 +94,7 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
         let lock_block = if on_change_call.is_empty() {
             format!(
                 "                if let Ok(mut f) = form.lock()\n\
+                 \x20                   && f.form.{field}.enabled\n\
                  \x20                   && !f.form.{field}.readonly\n\
                  \x20                   && let Ok(uidx) = usize::try_from(idx)\n\
                  \x20                   && let Some(item) = f.form.{field}.items.get(uidx).cloned()\n\
@@ -144,7 +145,6 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
             Some(v) => util::extract_string_items(v).into_iter().collect(),
             None => std::collections::HashSet::new(),
         };
-        let en = layout::is_enabled(node);
 
         let mut out = util::emit_container_header(node, x, y, w, h, 4.0, true)?;
         out.push_str("            VerticalLayout {\n");
@@ -168,9 +168,9 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
             if is_checked {
                 out.push_str("                        checked: true;\n");
             }
-            if !en {
-                out.push_str("                        enabled: false;\n");
-            }
+            out.push_str(&format!(
+                "                        enabled: root.{name}_enabled;\n"
+            ));
             // Slint's `CheckBox` widget has no `read-only` property; revert the
             // toggle in place when `root.{name}_readonly` is true so the box keeps
             // its normal appearance and refuses changes.
