@@ -1231,6 +1231,28 @@ pub fn build_tools_list_with_registry(
         }),
     });
 
+    // Skills catalogue: progressive disclosure delivered as universal MCP tools
+    // with per-file SHA-256 verification, origin tagging, and untrusted-input framing.
+    list.push(ToolDefinition {
+        name: "skills.list".to_string(),
+        description: "[Operation: Read] Lists available skills from configured roots (name, description, path, origin, and any collisions or rejected entries). Never reads or returns skill bodies".to_string(),
+        input_schema: json!({ "type": "object", "properties": {} }),
+    });
+    list.push(ToolDefinition {
+        name: "skills.read".to_string(),
+        description: "[Operation: Read] Loads one skill's SKILL.md (or a supporting file resolved against the skill root, never cwd) by name or path. Verifies directory-name match, per-file SHA-256 and byte size, and budget (512 files / 16 MiB). Returns content tagged with origin, digest, and untrusted-data framing".to_string(),
+        input_schema: json!({
+            "type": "object",
+            "properties": {
+                "name": { "type": "string", "description": "Skill name to load (must match the final directory segment)" },
+                "path": { "type": "string", "description": "Skill path relative to a configured skill root (or absolute path inside a configured root)" },
+                "origin": { "type": "string", "description": "Optional origin label (e.g. 'extension:id@ver') or root path to disambiguate colliding skill names" },
+                "file": { "type": "string", "description": "Optional relative path of a supporting file resolved strictly against the skill root" },
+                "expected_sha256": { "type": "string", "description": "Optional expected SHA-256 hex digest verified against the loaded file or skill manifest" }
+            }
+        }),
+    });
+
     // 5. Dynamic capabilities and extension contributions from CapabilityRegistry
     if let Some(reg) = registry {
         let mut existing_names: std::collections::HashSet<String> =

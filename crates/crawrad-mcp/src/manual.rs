@@ -69,6 +69,9 @@ pub fn family_purpose(family: &str) -> &'static str {
         "project" => "Project lifecycle, configuration, units, and execution.",
         "review" => "Code diff inspection and pending change review guards.",
         "run" => "Process runner and external command execution.",
+        "skills" => {
+            "Procedural skills catalogue with integrity verification, origin tagging, and untrusted-input framing."
+        }
         "strings" => "String list and text collection property editing.",
         "tools" => "IDE external tools and utility execution.",
         "view" => "View toggling, layout switching, and panel visibility.",

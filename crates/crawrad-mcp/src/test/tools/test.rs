@@ -179,6 +179,25 @@ fn briefing_carries_essential_rules_and_manual_path() {
 }
 
 #[test]
+fn briefing_points_at_skills_catalogue_and_stays_under_4kb_ceiling() {
+    let instructions = crate::protocol::server_instructions();
+    let byte_count = instructions.len();
+
+    assert!(
+        byte_count < 4096,
+        "server_instructions() is {byte_count} bytes, exceeding the 4 KB (4096-byte) client truncation ceiling!"
+    );
+    assert!(
+        instructions.contains("skills.list") && instructions.contains("skills.read"),
+        "server_instructions() must point at `skills.list` and `skills.read` so agents discover the skills catalogue"
+    );
+    assert!(
+        !instructions.contains(".agents/skills") && !instructions.contains(".agents\\skills"),
+        "server_instructions() must name the tools, never a hardcoded skill directory path"
+    );
+}
+
+#[test]
 fn generated_manual_contains_every_catalogue_tool() {
     let tools = crate::tools::build_tools_list();
     let manual_content = crate::manual::generate_manual_markdown(&tools);

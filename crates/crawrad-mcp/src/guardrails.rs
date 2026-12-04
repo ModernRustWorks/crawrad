@@ -57,6 +57,10 @@ fn only_reads(tool: &str) -> bool {
                 | "editor.get_active_file"
                 | "designer.get_active_form"
                 | "view.sizes"
+                | "skills.list"
+                | "skills.read"
+                | "skills_list"
+                | "skill_read"
         )
 }
 
@@ -164,7 +168,12 @@ pub fn prepare_tools_call<'a>(
     };
     let args = params.get("arguments").unwrap_or(&serde_json::Value::Null);
     let (name, args) = crate::tools::unwrap_action_execute(name, args);
-    let rewritten = crate::edit::absolute_path_arg(args, roots);
+    // Relative skill paths resolve against the skill root, never the workspace root.
+    let rewritten = if crate::skills_tool::is_skills_tool(name) {
+        None
+    } else {
+        crate::edit::absolute_path_arg(args, roots)
+    };
     let args_val = rewritten.unwrap_or_else(|| args.clone());
 
     if let Some(refusal) = check(name, state) {
