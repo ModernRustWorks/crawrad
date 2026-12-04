@@ -214,6 +214,8 @@ pub struct CrawradComboBox {
     #[rust]
     editable: bool,
     #[rust]
+    read_only: bool,
+    #[rust]
     filtered_indices: Vec<usize>,
     #[rust]
     area: Area,
@@ -256,7 +258,9 @@ impl Widget for CrawradComboBox {
                         return;
                     }
                     KeyCode::ReturnKey => {
-                        if let Some(row) = self.hovered_row {
+                        if self.read_only {
+                            self.close_drop_down(cx);
+                        } else if let Some(row) = self.hovered_row {
                             self.pick_item(cx, scope, row);
                         } else {
                             if self.editable {
@@ -375,7 +379,7 @@ impl Widget for CrawradComboBox {
             let text_before = self.text_input.text();
             self.text_input.handle_event(cx, event, scope);
             let text_after = self.text_input.text();
-            if text_after != text_before {
+            if !self.read_only && text_after != text_before {
                 self.filtered_indices = list_selection::matching(&self.items, &text_after);
                 if !self.filtered_indices.is_empty() {
                     self.is_open = true;
@@ -659,6 +663,10 @@ impl CrawradComboBox {
     }
 
     fn pick_item(&mut self, cx: &mut Cx, scope: &mut Scope, row_idx: usize) {
+        if self.read_only {
+            self.close_drop_down(cx);
+            return;
+        }
         if let Some(item_idx) = self.item_index_at(row_idx) {
             self.selected = Some(item_idx);
             if self.editable {
@@ -762,6 +770,29 @@ impl CrawradComboBoxRef {
                 inner.filtered_indices = list_selection::matching(&inner.items, &current_text);
             }
             inner.redraw(cx);
+        }
+    }
+
+    /// Whether the combo box is read-only.
+    pub fn is_read_only(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.read_only)
+    }
+
+    /// Sets whether the combo box is read-only: refuses text edits and item
+    /// selection changes without disabling, greying, or blocking text selection
+    /// and copy.
+    pub fn set_read_only(&self, cx: &mut Cx, read_only: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            if inner.text_input.is_read_only() != read_only {
+                inner.text_input.set_is_read_only(cx, read_only);
+            }
+            if inner.read_only != read_only {
+                inner.read_only = read_only;
+                if read_only {
+                    inner.close_drop_down(cx);
+                }
+                inner.redraw(cx);
+            }
         }
     }
 

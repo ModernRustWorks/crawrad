@@ -1247,3 +1247,7 @@ mod readonly_follows_dataset_test;
 #[cfg(test)]
 #[path = "test/bindable_reaches_markup/test.rs"]
 mod bindable_reaches_markup_test;
+
+#[cfg(test)]
+#[path = "test/makepad_readonly/test.rs"]
+mod makepad_readonly_test;

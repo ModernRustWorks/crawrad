@@ -107,9 +107,15 @@ pub fn tab_key_call(
         } else {
             "false".to_string()
         };
-        let widget_expr = components::for_class(&n.class)
+        let effective = reg.effective_class(&n.class);
+        let widget_expr = components::for_class(effective)
             .and_then(|c| c.focus_path(doc, n, &f))
-            .unwrap_or_else(|| format!("self.ui.widget(id!({}))", components::text_path(n, &f)));
+            .unwrap_or_else(|| {
+                format!(
+                    "self.ui.widget(id!({}))",
+                    components::text_path_com(reg, n, &f)
+                )
+            });
         list.push_str(&format!(
             "            // TabOrder {}\n\
              \x20           ({on}, {keeps}, {widget_expr}),\n",

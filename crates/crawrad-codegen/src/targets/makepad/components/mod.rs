@@ -146,6 +146,17 @@ pub fn text_path(node: &Node, field: &str) -> String {
     }
 }
 
+/// Resolves `text_path` through the effective base class so inheriting
+/// components (such as `PriceEdit` inheriting `SpinEdit`) address their
+/// inner `TextInput`.
+pub fn text_path_com(reg: &crawrad_registry::Registry, node: &Node, field: &str) -> String {
+    let effective = reg.effective_class(&node.class);
+    match for_class(effective) {
+        Some(c) => c.text_path(node, field),
+        None => field.to_string(),
+    }
+}
+
 #[note("targets-makepad-components-app-state")]
 pub fn app_state(
     doc: &Document,

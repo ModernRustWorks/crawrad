@@ -116,7 +116,7 @@ pub fn step_date_time_input(
     if key.key_code != KeyCode::ArrowUp && key.key_code != KeyCode::ArrowDown {
         return false;
     }
-    if !input.key_focus(cx) {
+    if !input.key_focus(cx) || input.is_read_only() {
         return false;
     }
     let up = key.key_code == KeyCode::ArrowUp;

@@ -78,3 +78,39 @@ fn makepad_step_navigates_rows_and_clamps() {
     assert_eq!(step(Some(4), KeyCode::Home, 5, 10), Some(0));
     assert_eq!(step(Some(4), KeyCode::End, 5, 10), Some(9));
 }
+
+/// `CrawradComboBox` must honour `read_only` at the widget seam: forward it to
+/// the inner `TextInput` (`set_is_read_only`), refuse `pick_item` / `ReturnKey`
+/// / `TextChanged`, and NEVER dim or lower opacity in `draw_walk` (#74/#125).
+#[test]
+fn makepad_combo_box_read_only_refuses_edits_without_dimming() {
+    let source = include_str!("../../combo_box.rs");
+    assert!(
+        source.contains("pub fn set_read_only(&self, cx: &mut Cx, read_only: bool)"),
+        "CrawradComboBoxRef must expose set_read_only"
+    );
+    assert!(
+        source.contains("inner.text_input.set_is_read_only(cx, read_only);"),
+        "set_read_only must forward to the inner TextInput"
+    );
+    assert!(
+        source.contains("if !self.read_only && text_after != text_before"),
+        "handle_event must not emit TextChanged while read_only"
+    );
+    let pick_start = source.find("fn pick_item(").expect("pick_item");
+    let pick_body = &source[pick_start..pick_start + 220];
+    assert!(
+        pick_body.contains("if self.read_only {"),
+        "pick_item must refuse item changes while read_only"
+    );
+    let draw_start = source.find("fn draw_walk(").expect("draw_walk");
+    let draw_end = source[draw_start..]
+        .find("impl CrawradComboBox {")
+        .map(|i| draw_start + i)
+        .unwrap_or(source.len());
+    let draw_body = &source[draw_start..draw_end];
+    assert!(
+        !draw_body.contains("read_only"),
+        "draw_walk must never change appearance/opacity for read_only (#74)"
+    );
+}
