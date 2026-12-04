@@ -3674,17 +3674,21 @@ fn category_panel_omits_empty_branches_when_unwired_and_emits_handlers_when_wire
 
 #[test]
 fn color_box_guards_enabled_and_readonly_in_one_let_chain_and_emits_handler_when_wired() {
-    // The lock and both conditions are ONE `let` chain. The earlier shape was
-    // nested blocks, justified by a comment claiming the generated app had to
-    // compile under Rust 2021 -- it does not: the generator writes
-    // `edition = "2024"`, `rust-version = "1.88"` (`dependencies.rs:292`), and
-    // the nesting cost the generated project ten `collapsible_if` errors under
-    // its own `clippy -- -D warnings`. Measured 03/12/2026.
+    // Generated crates use `edition = "2024"`, `rust-version = "1.88"`
+    // (`dependencies.rs:292`), so `let` chains are available.
+    // Unwired folds the colour lookup into the same chain (nothing follows it,
+    // so nesting triggers `clippy::collapsible_if`). Wired keeps the lookup
+    // nested BEFORE `on_change` so the handler still fires on a lookup miss.
     let unwired = generate_single_component_designer("ColorBox", "cbx_color", &[]);
     assert!(
-        unwired.contains("if let Ok(mut f) = form.lock()\n                    && f.form.cbx_color.enabled\n                    && !f.form.cbx_color.readonly"),
-        "unwired ColorBox must lock and guard in ONE let chain, or the generated project fails its own clippy on collapsible_if:
-{unwired}"
+        unwired.contains(
+            "if let Ok(mut f) = form.lock()\n                    && f.form.cbx_color.enabled\n                    && !f.form.cbx_color.readonly\n                    && let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str())"
+        ),
+        "unwired ColorBox must fold lock, guard and lookup into ONE let chain:\n{unwired}"
+    );
+    assert!(
+        !unwired.contains("if let Some((_, c)) = CRAWRAD_STANDARD_COLORS"),
+        "unwired ColorBox must not emit a nested if let for the colour lookup:\n{unwired}"
     );
     assert!(
         unwired.contains("f.form.cbx_color.selected = *c;"),
@@ -3697,17 +3701,92 @@ fn color_box_guards_enabled_and_readonly_in_one_let_chain_and_emits_handler_when
         &[("on_change", "cbx_color_change")],
     );
     assert!(
-        wired.contains("if let Ok(mut f) = form.lock()\n                    && f.form.cbx_color.enabled\n                    && !f.form.cbx_color.readonly"),
-        "wired ColorBox must lock and guard in the same one let chain as the unwired one"
+        wired.contains(
+            "if let Ok(mut f) = form.lock()\n                    && f.form.cbx_color.enabled\n                    && !f.form.cbx_color.readonly\n                {\n                    if let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str()) {\n                        f.form.cbx_color.selected = *c;\n                    }\n                    f.form.cbx_color_change();"
+        ),
+        "wired ColorBox must keep on_change AFTER the colour lookup block so it still fires on a miss:\n{wired}"
+    );
+}
+
+#[test]
+fn check_list_box_folds_lookup_when_unwired_and_keeps_on_change_after_lookup_when_wired() {
+    let unwired = generate_single_component_designer("CheckListBox", "clb_opts", &[]);
+    assert!(
+        unwired.contains(
+            "if let Ok(mut f) = form.lock()\n                    && !f.form.clb_opts.readonly\n                    && let Ok(uidx) = usize::try_from(idx)\n                    && let Some(item) = f.form.clb_opts.items.get(uidx).cloned()"
+        ),
+        "unwired CheckListBox must fold index/item lookup into ONE let chain:\n{unwired}"
     );
     assert!(
-        wired.contains("f.form.cbx_color.selected = *c;"),
-        "wired ColorBox must still update selected colour"
+        !unwired.contains("if let Ok(uidx) = usize::try_from(idx)"),
+        "unwired CheckListBox must not emit a nested if let for idx:\n{unwired}"
+    );
+
+    let wired = generate_single_component_designer(
+        "CheckListBox",
+        "clb_opts",
+        &[("on_change", "clb_opts_change")],
     );
     assert!(
-        wired.contains("f.form.cbx_color_change();"),
-        "wired ColorBox must invoke its on_change handler"
+        wired.contains(
+            "if let Ok(mut f) = form.lock()\n                    && !f.form.clb_opts.readonly\n                {\n                    if let Ok(uidx) = usize::try_from(idx)\n                        && let Some(item) = f.form.clb_opts.items.get(uidx).cloned()"
+        ),
+        "wired CheckListBox must keep index/item lookup nested inside the readonly guard:\n{wired}"
     );
+    let lookup_pos = wired
+        .find("if let Ok(uidx) = usize::try_from(idx)")
+        .expect("lookup block");
+    let call_pos = wired
+        .find("                    }\n                    f.form.clb_opts_change();")
+        .expect("on_change immediately after lookup block");
+    assert!(
+        call_pos > lookup_pos,
+        "wired CheckListBox must invoke on_change after closing the lookup block so it fires on a miss"
+    );
+}
+
+#[test]
+fn spin_edit_folds_parse_sync_and_step_guards_into_let_chains() {
+    for events in [&[][..], &[("on_change", "spn_qty_change")][..]] {
+        let designer = generate_single_component_designer("SpinEdit", "spn_qty", events);
+        assert!(
+            designer.contains(
+                "if let Ok(mut f) = form.lock()\n                    && f.form.spn_qty.enabled\n                    && f.form.spn_qty.editor_enabled\n                    && !f.form.spn_qty.readonly\n                    && let Ok(v) = val.trim().parse::<i64>()"
+            ),
+            "SpinEdit edited callback must fold parse into the outer let chain:\n{designer}"
+        );
+        assert!(
+            !designer.contains("if let Ok(v) = val.trim().parse::<i64>()"),
+            "SpinEdit edited callback must not emit a nested parse if let:\n{designer}"
+        );
+        assert!(
+            designer
+                .contains("if parsed\n                    && let Some(window) = weak.upgrade()"),
+            "SpinEdit edited callback must fold `if parsed` and `weak.upgrade()` into one let chain:\n{designer}"
+        );
+        assert_eq!(
+            designer
+                .matches(
+                    "if let Ok(mut f) = form.lock()\n                    && f.form.spn_qty.enabled\n                    && !f.form.spn_qty.readonly"
+                )
+                .count(),
+            2,
+            "SpinEdit up and down callbacks must each fold lock, enabled and readonly into one let chain:\n{designer}"
+        );
+        assert!(
+            !designer.contains("if let Ok(mut f) = form.lock() {"),
+            "SpinEdit step callbacks must not emit a nested lock block:\n{designer}"
+        );
+        if !events.is_empty() {
+            assert_eq!(
+                designer
+                    .matches("if f.form.spn_qty.value != before {\n                    f.form.spn_qty_change();\n                    }")
+                    .count(),
+                3,
+                "wired SpinEdit must keep on_change inside `value != before` in edited, up and down:\n{designer}"
+            );
+        }
+    }
 }
 
 #[test]

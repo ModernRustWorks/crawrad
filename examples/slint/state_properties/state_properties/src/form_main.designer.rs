@@ -2637,20 +2637,19 @@ pub fn app_main() {
                     && f.form.spin_edit1.enabled
                     && f.form.spin_edit1.editor_enabled
                     && !f.form.spin_edit1.readonly
+                    && let Ok(v) = val.trim().parse::<i64>()
                 {
-                    if let Ok(v) = val.trim().parse::<i64>() {
-                        let before = f.form.spin_edit1.value;
-                        let bounded = f.form.spin_edit1.min_value != 0 || f.form.spin_edit1.max_value != 0;
-                        f.form.spin_edit1.value = if bounded { v.clamp(f.form.spin_edit1.min_value, f.form.spin_edit1.max_value.max(f.form.spin_edit1.min_value)) } else { v };
-                        parsed = true;
-                        if f.form.spin_edit1.value != before {
-                        }
+                    let before = f.form.spin_edit1.value;
+                    let bounded = f.form.spin_edit1.min_value != 0 || f.form.spin_edit1.max_value != 0;
+                    f.form.spin_edit1.value = if bounded { v.clamp(f.form.spin_edit1.min_value, f.form.spin_edit1.max_value.max(f.form.spin_edit1.min_value)) } else { v };
+                    parsed = true;
+                    if f.form.spin_edit1.value != before {
                     }
                 }
-                if parsed {
-                    if let Some(window) = weak.upgrade() {
-                        sync_ui(&window, &form);
-                    }
+                if parsed
+                    && let Some(window) = weak.upgrade()
+                {
+                    sync_ui(&window, &form);
                 }
             });
         }
@@ -2658,15 +2657,16 @@ pub fn app_main() {
             let form = app.clone();
             let weak = window.as_weak();
             window.on_spin_edit1_up(move || {
-                if let Ok(mut f) = form.lock() {
-                    if f.form.spin_edit1.enabled && !f.form.spin_edit1.readonly {
-                        let before = f.form.spin_edit1.value;
-                        let step = f.form.spin_edit1.increment.max(1);
-                        let next = f.form.spin_edit1.value.saturating_add(step);
-                        let bounded = f.form.spin_edit1.min_value != 0 || f.form.spin_edit1.max_value != 0;
-                        f.form.spin_edit1.value = if bounded { next.clamp(f.form.spin_edit1.min_value, f.form.spin_edit1.max_value.max(f.form.spin_edit1.min_value)) } else { next };
-                        if f.form.spin_edit1.value != before {
-                        }
+                if let Ok(mut f) = form.lock()
+                    && f.form.spin_edit1.enabled
+                    && !f.form.spin_edit1.readonly
+                {
+                    let before = f.form.spin_edit1.value;
+                    let step = f.form.spin_edit1.increment.max(1);
+                    let next = f.form.spin_edit1.value.saturating_add(step);
+                    let bounded = f.form.spin_edit1.min_value != 0 || f.form.spin_edit1.max_value != 0;
+                    f.form.spin_edit1.value = if bounded { next.clamp(f.form.spin_edit1.min_value, f.form.spin_edit1.max_value.max(f.form.spin_edit1.min_value)) } else { next };
+                    if f.form.spin_edit1.value != before {
                     }
                 }
                 if let Some(window) = weak.upgrade() {
@@ -2678,15 +2678,16 @@ pub fn app_main() {
             let form = app.clone();
             let weak = window.as_weak();
             window.on_spin_edit1_down(move || {
-                if let Ok(mut f) = form.lock() {
-                    if f.form.spin_edit1.enabled && !f.form.spin_edit1.readonly {
-                        let before = f.form.spin_edit1.value;
-                        let step = f.form.spin_edit1.increment.max(1);
-                        let next = f.form.spin_edit1.value.saturating_sub(step);
-                        let bounded = f.form.spin_edit1.min_value != 0 || f.form.spin_edit1.max_value != 0;
-                        f.form.spin_edit1.value = if bounded { next.clamp(f.form.spin_edit1.min_value, f.form.spin_edit1.max_value.max(f.form.spin_edit1.min_value)) } else { next };
-                        if f.form.spin_edit1.value != before {
-                        }
+                if let Ok(mut f) = form.lock()
+                    && f.form.spin_edit1.enabled
+                    && !f.form.spin_edit1.readonly
+                {
+                    let before = f.form.spin_edit1.value;
+                    let step = f.form.spin_edit1.increment.max(1);
+                    let next = f.form.spin_edit1.value.saturating_sub(step);
+                    let bounded = f.form.spin_edit1.min_value != 0 || f.form.spin_edit1.max_value != 0;
+                    f.form.spin_edit1.value = if bounded { next.clamp(f.form.spin_edit1.min_value, f.form.spin_edit1.max_value.max(f.form.spin_edit1.min_value)) } else { next };
+                    if f.form.spin_edit1.value != before {
                     }
                 }
                 if let Some(window) = weak.upgrade() {
@@ -2787,17 +2788,15 @@ pub fn app_main() {
             window.on_check_list_box1_toggled(move |idx, on| {
                 if let Ok(mut f) = form.lock()
                     && !f.form.check_list_box1.readonly
+                    && let Ok(uidx) = usize::try_from(idx)
+                    && let Some(item) = f.form.check_list_box1.items.get(uidx).cloned()
                 {
-                    if let Ok(uidx) = usize::try_from(idx)
-                        && let Some(item) = f.form.check_list_box1.items.get(uidx).cloned()
-                    {
-                        if on {
-                            if !f.form.check_list_box1.checked_items.iter().any(|s| s == &item) {
-                                f.form.check_list_box1.checked_items.push(item);
-                            }
-                        } else if let Some(pos) = f.form.check_list_box1.checked_items.iter().position(|s| s == &item) {
-                            f.form.check_list_box1.checked_items.remove(pos);
+                    if on {
+                        if !f.form.check_list_box1.checked_items.iter().any(|s| s == &item) {
+                            f.form.check_list_box1.checked_items.push(item);
                         }
+                    } else if let Some(pos) = f.form.check_list_box1.checked_items.iter().position(|s| s == &item) {
+                        f.form.check_list_box1.checked_items.remove(pos);
                     }
                 }
                 if let Some(window) = weak.upgrade() {
@@ -2911,10 +2910,9 @@ pub fn app_main() {
                 if let Ok(mut f) = form.lock()
                     && f.form.color_box1.enabled
                     && !f.form.color_box1.readonly
+                    && let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str())
                 {
-                    if let Some((_, c)) = CRAWRAD_STANDARD_COLORS.iter().find(|(n, _)| *n == val.as_str()) {
-                        f.form.color_box1.selected = *c;
-                    }
+                    f.form.color_box1.selected = *c;
                 }
                 if let Some(window) = weak.upgrade() {
                     sync_ui(&window, &form);

@@ -118,13 +118,13 @@ pub fn emit_sync(field: &str) -> String {
 
 pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
     let on_change_call = util::format_handler_call(node, "on_change")?;
-    let edited_tail = util::emit_sync_tail(20);
-    // One `let` chain. The generated crate is `edition = "2024"`,
-    // `rust-version = "1.88"` (`dependencies.rs:292`), so `let` chains ARE
-    // available; the nested form this replaced made the generated project fail
-    // its own `clippy -- -D warnings` on `collapsible_if`, and the comment that
-    // justified it claimed a Rust 2021 constraint the generator does not have.
-    // Measured 03/12/2026.
+    // One `let` chain per guard. The generated crate is `edition = "2024"`,
+    // `rust-version = "1.88"` (`dependencies.rs:292`), so `let` chains are
+    // available. Nothing runs after `val.trim().parse::<i64>()` inside the
+    // lock block (`on_change` is gated inside `value != before`), and nothing
+    // runs after `weak.upgrade()` inside `if parsed`, so folding both keeps
+    // exact runtime and handler-firing behaviour while avoiding
+    // `clippy::collapsible_if`.
     let mut out = format!(
         "        {{\n\
          \x20           let form = app.clone();\n\
@@ -135,19 +135,20 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
          \x20                   && f.form.{field}.enabled\n\
          \x20                   && f.form.{field}.editor_enabled\n\
          \x20                   && !f.form.{field}.readonly\n\
+         \x20                   && let Ok(v) = val.trim().parse::<i64>()\n\
          \x20               {{\n\
-         \x20                   if let Ok(v) = val.trim().parse::<i64>() {{\n\
-         \x20                       let before = f.form.{field}.value;\n\
-         \x20                       let bounded = f.form.{field}.min_value != 0 || f.form.{field}.max_value != 0;\n\
-         \x20                       f.form.{field}.value = if bounded {{ v.clamp(f.form.{field}.min_value, f.form.{field}.max_value.max(f.form.{field}.min_value)) }} else {{ v }};\n\
-         \x20                       parsed = true;\n\
-         \x20                       if f.form.{field}.value != before {{\n\
+         \x20                   let before = f.form.{field}.value;\n\
+         \x20                   let bounded = f.form.{field}.min_value != 0 || f.form.{field}.max_value != 0;\n\
+         \x20                   f.form.{field}.value = if bounded {{ v.clamp(f.form.{field}.min_value, f.form.{field}.max_value.max(f.form.{field}.min_value)) }} else {{ v }};\n\
+         \x20                   parsed = true;\n\
+         \x20                   if f.form.{field}.value != before {{\n\
          {on_change_call}\
-         \x20                       }}\n\
          \x20                   }}\n\
          \x20               }}\n\
-         \x20               if parsed {{\n\
-         {edited_tail}\
+         \x20               if parsed\n\
+         \x20                   && let Some(window) = weak.upgrade()\n\
+         \x20               {{\n\
+         \x20                   sync_ui(&window, &form);\n\
          \x20               }}\n\
          \x20           }});\n\
          \x20       }}\n"
@@ -169,21 +170,25 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
 
 fn emit_step_action(field: &str, suffix: &str, op: &str, on_change_call: &str) -> String {
     let tail = util::emit_sync_tail(16);
+    // Nothing runs after the `enabled && !readonly` guard inside the lock
+    // block (`on_change` is inside `value != before`; `sync_ui` is outside the
+    // lock), so folding into one `let` chain preserves behaviour.
     format!(
         "        {{\n\
          \x20           let form = app.clone();\n\
          \x20           let weak = window.as_weak();\n\
          \x20           window.on_{field}_{suffix}(move || {{\n\
-         \x20               if let Ok(mut f) = form.lock() {{\n\
-         \x20                   if f.form.{field}.enabled && !f.form.{field}.readonly {{\n\
-         \x20                       let before = f.form.{field}.value;\n\
-         \x20                       let step = f.form.{field}.increment.max(1);\n\
-         \x20                       let next = f.form.{field}.value.{op}(step);\n\
-         \x20                       let bounded = f.form.{field}.min_value != 0 || f.form.{field}.max_value != 0;\n\
-         \x20                       f.form.{field}.value = if bounded {{ next.clamp(f.form.{field}.min_value, f.form.{field}.max_value.max(f.form.{field}.min_value)) }} else {{ next }};\n\
-         \x20                       if f.form.{field}.value != before {{\n\
+         \x20               if let Ok(mut f) = form.lock()\n\
+         \x20                   && f.form.{field}.enabled\n\
+         \x20                   && !f.form.{field}.readonly\n\
+         \x20               {{\n\
+         \x20                   let before = f.form.{field}.value;\n\
+         \x20                   let step = f.form.{field}.increment.max(1);\n\
+         \x20                   let next = f.form.{field}.value.{op}(step);\n\
+         \x20                   let bounded = f.form.{field}.min_value != 0 || f.form.{field}.max_value != 0;\n\
+         \x20                   f.form.{field}.value = if bounded {{ next.clamp(f.form.{field}.min_value, f.form.{field}.max_value.max(f.form.{field}.min_value)) }} else {{ next }};\n\
+         \x20                   if f.form.{field}.value != before {{\n\
          {on_change_call}\
-         \x20                       }}\n\
          \x20                   }}\n\
          \x20               }}\n\
          {tail}\
