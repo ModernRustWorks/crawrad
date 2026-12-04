@@ -7,6 +7,7 @@ pub mod acp_registry;
 pub mod acp_status;
 pub mod acp_turn;
 pub mod acp_update;
+pub mod addons;
 pub mod agent_profile;
 pub mod chat_attachment;
 pub mod chat_config;
@@ -55,6 +56,21 @@ pub use acp_registry::{
     AcpAgentEntry, AcpLaunch, AgentState, agent_card, agent_state, agents_dir, chat_status_line,
     current_platform, install_binary_agent, launch_for, registry_agent, search_registry,
     spawn_background_refresh,
+};
+pub use addons::{
+    ADDON_USER_AGENT, AddonCollision, AddonCollisionEntry, AddonError, AddonKind, AddonListing,
+    AddonManifest, AddonRequirements, AddonSource, AddonTransport, AddonTrust, ArtifactKind,
+    CataloguedAddon, DEFAULT_CATALOGUE_URL, DEFAULT_DOWNLOAD_TIMEOUT, DEFAULT_FETCH_TIMEOUT,
+    FetchLimits, FileDigest, HttpAddonTransport, InstallOptions, InstalledAddon, InstalledArtifact,
+    InstalledLedger, LEDGER_SCHEMA_VERSION, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_ENTRIES,
+    MAX_REGISTRY_BYTES, MAX_UNPACKED_BYTES, REGISTRY_SCHEMA_VERSION, RegistryDocument,
+    RegistryEntry, SOURCES_SCHEMA_VERSION, UnavailableSource, add_source, addons_dir,
+    default_config_dir, get_installed, install_addon, install_addon_default, ledger_file,
+    list_installed, list_remote_addons, list_remote_addons_default,
+    list_remote_addons_from_sources, list_sources, list_sources_default, parse_registry_json,
+    read_ledger, remove_source, resolve_catalogued_addon, resolve_registry_url, set_source_enabled,
+    sources_file, uninstall_addon, uninstall_addon_default, user_mcp_config_file,
+    validate_https_url, validate_slug,
 };
 pub use agent_profile::{
     AgentProfile, CLAUDE_MODELS, GEMINI_AGY_MODELS, ModelSource, ModelSpec, OPENAI_MODELS,
