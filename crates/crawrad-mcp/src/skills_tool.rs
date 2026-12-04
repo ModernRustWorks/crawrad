@@ -148,12 +148,15 @@ pub fn skill_read(catalogue: &SkillCatalogue, args: &Value) -> Answer {
     }
 }
 
-/// Dispatches skills tools using the default local roots for `workspace_root`.
-pub fn dispatch(name: &str, workspace_root: Option<&Path>, args: &Value) -> Option<Answer> {
+/// Dispatches skills tools using the server-owned skill catalogue.
+///
+/// The `_workspace_root` parameter is kept for caller compatibility and
+/// intentionally ignored so the MCP serves only its own skill.
+pub fn dispatch(name: &str, _workspace_root: Option<&Path>, args: &Value) -> Option<Answer> {
     if !is_skills_tool(name) {
         return None;
     }
-    let catalogue = SkillCatalogue::default_roots(workspace_root);
+    let catalogue = SkillCatalogue::server_owned();
     match name {
         "skills.list" | "skills_list" => Some(skills_list(&catalogue)),
         "skills.read" | "skill_read" => Some(skill_read(&catalogue, args)),

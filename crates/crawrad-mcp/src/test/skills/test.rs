@@ -833,3 +833,214 @@ fn custom_skill_source_seam_plugs_into_catalogue_without_local_disk() {
     assert_eq!(loaded.origin.root, "https://skills.example");
     assert_eq!(loaded.body, "Remote procedure body.");
 }
+
+// ---------------------------------------------------------------------------
+// Issue #117: server-owned skill catalogue isolation and integrity label.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn server_owned_catalogue_lists_only_own_skill_and_ignores_user_skills() {
+    let root = temp_dir("server_owned_isolation");
+    let _guard = TempGuard(root.clone());
+
+    let skills_root = root.join("config").join("skills");
+    let server_dir = skills_root.join(crate::manual::SERVER_SKILL_NAME);
+    let tools = crate::tools::build_tools_list();
+    crate::manual::write_server_skill_to(&server_dir, &tools).expect("write server skill");
+
+    // Valid sibling config skill, extension skill, workspace skill, and nested skill.
+    let sibling_dir = write_skill(
+        &skills_root,
+        "user-config-skill",
+        "user-config-skill",
+        "User config skill",
+        "USER_CONFIG_BODY",
+    );
+    let ext_skills = root
+        .join("config")
+        .join("extensions")
+        .join("acme.pack@1.0.0")
+        .join("skills");
+    let ext_dir = write_skill(
+        &ext_skills,
+        "ext-skill",
+        "ext-skill",
+        "Extension skill",
+        "EXTENSION_BODY",
+    );
+    let ws_skills = root.join("workspace").join(".agents").join("skills");
+    let ws_dir = write_skill(
+        &ws_skills,
+        "ws-skill",
+        "ws-skill",
+        "Workspace skill",
+        "WORKSPACE_BODY",
+    );
+    let nested_dir = write_skill(
+        &server_dir,
+        "nested-user-skill",
+        "nested-user-skill",
+        "Nested user skill",
+        "NESTED_BODY",
+    );
+
+    let cat = SkillCatalogue::server_owned_at(server_dir.clone());
+    let listing = cat.list();
+    assert_eq!(
+        listing.skills.len(),
+        1,
+        "server-owned catalogue must list exactly one skill, got: {:?}",
+        listing
+            .skills
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect::<Vec<_>>()
+    );
+    assert!(listing.collisions.is_empty());
+    assert!(listing.rejected.is_empty());
+
+    let own = &listing.skills[0];
+    assert_eq!(own.name, crate::manual::SERVER_SKILL_NAME);
+    assert_eq!(own.path, "crawrad-mcp/SKILL.md");
+    assert_eq!(own.origin.kind, "server");
+    assert_eq!(own.origin.id, crate::manual::SERVER_SKILL_NAME);
+    assert_eq!(own.origin.root, server_dir.display().to_string());
+
+    // None of the user/extension/workspace/nested skills may be read by name or path.
+    for (name, dir) in [
+        ("user-config-skill", &sibling_dir),
+        ("ext-skill", &ext_dir),
+        ("ws-skill", &ws_dir),
+        ("nested-user-skill", &nested_dir),
+    ] {
+        let by_name = cat
+            .read(&SkillQuery {
+                name: Some(name),
+                ..Default::default()
+            })
+            .expect_err("server-owned catalogue must refuse external skill by name");
+        assert_eq!(by_name.code(), "skill-not-found");
+
+        let rel_path = format!("{name}/{SKILL_FILE_NAME}");
+        let by_rel = cat
+            .read(&SkillQuery {
+                path: Some(&rel_path),
+                ..Default::default()
+            })
+            .expect_err("server-owned catalogue must refuse external skill by relative path");
+        assert_eq!(by_rel.code(), "skill-not-found");
+
+        let abs_md = dir.join(SKILL_FILE_NAME).display().to_string();
+        let by_abs = cat
+            .read(&SkillQuery {
+                path: Some(&abs_md),
+                ..Default::default()
+            })
+            .expect_err("server-owned catalogue must refuse external skill by absolute path");
+        assert_eq!(by_abs.code(), "skill-not-found");
+    }
+
+    let traversal = cat
+        .read(&SkillQuery {
+            path: Some("../user-config-skill/SKILL.md"),
+            ..Default::default()
+        })
+        .expect_err("parent traversal out of server skill directory must fail");
+    assert_eq!(traversal.code(), "skill-invalid-reference");
+
+    let nested_rel = cat
+        .read(&SkillQuery {
+            path: Some("crawrad-mcp/nested-user-skill/SKILL.md"),
+            ..Default::default()
+        })
+        .expect_err("nested skill path must not be reachable as a skill");
+    assert_eq!(nested_rel.code(), "skill-not-found");
+}
+
+#[test]
+fn server_owned_skill_reads_with_server_owned_integrity_without_manifest() {
+    let root = temp_dir("server_owned_integrity");
+    let _guard = TempGuard(root.clone());
+
+    let server_dir = root.join(crate::manual::SERVER_SKILL_NAME);
+    let tools = crate::tools::build_tools_list();
+    crate::manual::write_server_skill_to(&server_dir, &tools).expect("write server skill");
+
+    let cat = SkillCatalogue::server_owned_at(server_dir.clone());
+    let loaded = cat
+        .read(&SkillQuery {
+            name: Some(crate::manual::SERVER_SKILL_NAME),
+            ..Default::default()
+        })
+        .expect("read server-owned skill by name");
+
+    assert_eq!(loaded.name, crate::manual::SERVER_SKILL_NAME);
+    assert_eq!(loaded.origin.kind, "server");
+    assert_eq!(loaded.origin.id, crate::manual::SERVER_SKILL_NAME);
+    assert_eq!(loaded.integrity, IntegrityStatus::ServerOwned);
+    assert_ne!(loaded.integrity, IntegrityStatus::MeasuredUnpinned);
+    assert!(
+        !loaded.activated,
+        "reading server-owned skill must not activate it"
+    );
+    assert_eq!(loaded.sha256.len(), 64);
+    assert_eq!(loaded.skill_digest.len(), 64);
+
+    let by_path = cat
+        .read(&SkillQuery {
+            path: Some("crawrad-mcp/SKILL.md"),
+            ..Default::default()
+        })
+        .expect("read server-owned skill by relative path");
+    assert_eq!(by_path.sha256, loaded.sha256);
+    assert_eq!(by_path.integrity, IntegrityStatus::ServerOwned);
+
+    let support = cat
+        .read(&SkillQuery {
+            name: Some(crate::manual::SERVER_SKILL_NAME),
+            file: Some(crate::manual::SERVER_SKILL_TOOLS_REF),
+            ..Default::default()
+        })
+        .expect("read supporting references/tools.md");
+    assert!(support.is_supporting_file);
+    assert!(!support.activated);
+    assert_eq!(support.integrity, IntegrityStatus::ServerOwned);
+    assert_eq!(
+        support.body,
+        crate::manual::generate_manual_markdown(&tools)
+    );
+
+    // A server-owned skill consults no manifest: even an empty/mismatched manifest file is ignored.
+    fs::write(server_dir.join(SKILL_MANIFEST_FILE_NAME), r#"{"files":[]}"#)
+        .expect("write mismatched manifest");
+    let after_manifest = cat
+        .read(&SkillQuery {
+            name: Some(crate::manual::SERVER_SKILL_NAME),
+            ..Default::default()
+        })
+        .expect("server-owned skill must not consult skill-manifest.json");
+    assert_eq!(after_manifest.integrity, IntegrityStatus::ServerOwned);
+}
+
+#[test]
+fn server_owned_skill_still_enforces_name_vs_directory_match() {
+    let root = temp_dir("server_owned_mismatch");
+    let _guard = TempGuard(root.clone());
+
+    let wrong_dir = root.join("wrong-folder-name");
+    crate::manual::write_server_skill_to(&wrong_dir, &[]).expect("write skill into wrong folder");
+
+    let cat = SkillCatalogue::server_owned_at(wrong_dir);
+    let listing = cat.list();
+    assert!(listing.skills.is_empty());
+    assert_eq!(listing.rejected.len(), 1);
+    assert_eq!(listing.rejected[0].code, "skill-name-mismatch");
+
+    let err = cat
+        .read(&SkillQuery {
+            path: Some("SKILL.md"),
+            ..Default::default()
+        })
+        .expect_err("mismatched server-owned directory name must be refused");
+    assert_eq!(err.code(), "skill-name-mismatch");
+}

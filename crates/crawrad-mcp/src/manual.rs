@@ -7,12 +7,21 @@
 //! `build_tools_list()`.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use crate::protocol::ToolDefinition;
 
 /// The filename used for the MCP tool manual in the configuration directory.
 pub const MANUAL_FILE_NAME: &str = "mcp-manual.md";
+
+/// Canonical name and directory segment of the MCP server's own skill.
+pub const SERVER_SKILL_NAME: &str = "crawrad-mcp";
+
+/// Relative path of the supporting tool catalogue inside the server's own skill directory.
+pub const SERVER_SKILL_TOOLS_REF: &str = "references/tools.md";
+
+static FILE_WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Returns the IDE configuration directory (matching `crawrad_project::workspace::config_folder`).
 pub fn config_folder() -> Option<PathBuf> {
@@ -28,13 +37,23 @@ pub fn config_folder() -> Option<PathBuf> {
     Some(ours)
 }
 
-/// Returns the absolute path where the MCP manual should be written.
-pub fn manual_file_path() -> PathBuf {
-    let folder = config_folder().unwrap_or_else(|| {
+fn resolved_config_folder() -> PathBuf {
+    config_folder().unwrap_or_else(|| {
         let base = std::env::temp_dir();
         base.join(if cfg!(windows) { "CrawRAD" } else { "crawrad" })
-    });
-    folder.join(MANUAL_FILE_NAME)
+    })
+}
+
+/// Returns the absolute path where the MCP manual should be written.
+pub fn manual_file_path() -> PathBuf {
+    resolved_config_folder().join(MANUAL_FILE_NAME)
+}
+
+/// Returns the directory holding the MCP server's own generated skill (`<config>/skills/crawrad-mcp`).
+pub fn server_skill_dir() -> PathBuf {
+    resolved_config_folder()
+        .join("skills")
+        .join(SERVER_SKILL_NAME)
 }
 
 /// Purpose descriptions for each tool family.
@@ -173,15 +192,87 @@ pub fn generate_manual_markdown(tools: &[ToolDefinition]) -> String {
     out
 }
 
-/// Writes the full manual to disk in the IDE configuration directory.
+/// Generates the `SKILL.md` document for the MCP server's own skill.
+///
+/// Includes YAML frontmatter (`name`, `description`, `when_to_use`) and the
+/// server's operating rules. The full tool catalogue lives in the supporting
+/// file `references/tools.md`, never inline here.
+pub fn generate_server_skill_markdown() -> String {
+    format!(
+        "---\n\
+        name: {SERVER_SKILL_NAME}\n\
+        description: Operating rules for driving a running CrawRAD IDE instance over MCP.\n\
+        when_to_use: Read before issuing operational tool calls to this CrawRAD IDE MCP server.\n\
+        ---\n\n\
+        # CrawRAD IDE MCP Skill\n\n\
+        This MCP server drives a running classic RAD IDE with two distinct views: a visual Form Designer and a code editor.\n\n\
+        ## Operating Rules\n\n\
+        - **View affinity**: Code tools require the code editor view, while form and designer tools require the Form Designer view.\n\
+        - **Wrong-view recovery**: Invoking a tool in the other view returns error code `wrong-view-code` (form or designer tool called while the code editor is active) or `wrong-view-design` (code tool called while the Form Designer is active). Recover by calling `ide.run_action` with `id: \"view.toggle_code\"` (the F12 action) to switch views, then resend the original tool call.\n\
+        - **Prefer `project.run` over `run.start`**: `project.run` generates the form code through the project's own generator, builds, and launches, which is the path the Run button takes. `run.start` is bare `cargo run` and skips form code generation.\n\
+        - **Proposed edits and diff review**: An edit is PROPOSED and waits as a pending diff review in the editor. Call `review.accept` to land it before saving.\n\n\
+        ## Tool Catalogue\n\n\
+        The full tool catalogue lives in the supporting file [{SERVER_SKILL_TOOLS_REF}]({SERVER_SKILL_TOOLS_REF}). Read it with `skills.read` using `name: \"{SERVER_SKILL_NAME}\"` and `file: \"{SERVER_SKILL_TOOLS_REF}\"`.\n"
+    )
+}
+
+fn write_if_changed(path: &Path, content: &str) -> std::io::Result<()> {
+    if let Ok(existing) = std::fs::read_to_string(path)
+        && existing == content
+    {
+        return Ok(());
+    }
+    std::fs::write(path, content)
+}
+
+fn write_server_skill_contents(dir: &Path, tools_markdown: &str) -> std::io::Result<PathBuf> {
+    let _guard = FILE_WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let ref_path = dir.join(SERVER_SKILL_TOOLS_REF);
+    if let Some(ref_parent) = ref_path.parent() {
+        std::fs::create_dir_all(ref_parent)?;
+    }
+    write_if_changed(
+        &dir.join(crate::skills::SKILL_FILE_NAME),
+        &generate_server_skill_markdown(),
+    )?;
+    write_if_changed(&ref_path, tools_markdown)?;
+    Ok(dir.to_path_buf())
+}
+
+/// Writes the server's own skill files (`SKILL.md` and `references/tools.md`)
+/// into `dir`, reusing [`generate_manual_markdown`] for `references/tools.md`.
+pub fn write_server_skill_to(dir: &Path, tools: &[ToolDefinition]) -> std::io::Result<PathBuf> {
+    let tools_markdown = generate_manual_markdown(tools);
+    write_server_skill_contents(dir, &tools_markdown)
+}
+
+/// Writes the server's own skill files to disk in [`server_skill_dir`].
+pub fn write_server_skill() -> std::io::Result<PathBuf> {
+    let dir = server_skill_dir();
+    let tools = crate::tools::build_tools_list();
+    write_server_skill_to(&dir, &tools)
+}
+
+/// Ensures the server's own skill is written to disk, returning its directory path.
+pub fn ensure_server_skill_written() -> PathBuf {
+    match write_server_skill() {
+        Ok(dir) => dir,
+        Err(_) => server_skill_dir(),
+    }
+}
+
+/// Writes the full manual to disk in the IDE configuration directory and
+/// refreshes the server's own skill files alongside it.
 pub fn write_manual() -> std::io::Result<PathBuf> {
+    let tools = crate::tools::build_tools_list();
+    let content = generate_manual_markdown(&tools);
+    let _ = write_server_skill_contents(&server_skill_dir(), &content);
+    let _guard = FILE_WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let path = manual_file_path();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let tools = crate::tools::build_tools_list();
-    let content = generate_manual_markdown(&tools);
-    std::fs::write(&path, content)?;
+    write_if_changed(&path, &content)?;
     Ok(path)
 }
 
@@ -192,3 +283,7 @@ pub fn ensure_manual_written() -> PathBuf {
         Err(_) => manual_file_path(),
     }
 }
+
+#[cfg(test)]
+#[path = "test/manual/test.rs"]
+mod tests;

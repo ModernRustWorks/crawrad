@@ -233,3 +233,105 @@ fn prepare_tools_call_does_not_rewrite_relative_skill_path_against_workspace_roo
         "relative skill paths must resolve against skill root, never workspace root"
     );
 }
+
+#[test]
+fn mcp_dispatch_serves_only_server_skill_and_ignores_workspace_user_skills() {
+    // Initialize ensures the server's own skill files are written on disk.
+    let _init = crate::protocol::initialize_result();
+
+    let fake_ws = temp_dir("mcp_dispatch_ws");
+    let _guard = TempGuard(fake_ws.clone());
+    let ws_skills_root = fake_ws.join(".agents").join("skills");
+    let user_skill_dir = write_skill(
+        &ws_skills_root,
+        "workspace-user-skill",
+        "Valid user skill that the MCP must ignore",
+        "USER_SKILL_SECRET_BODY",
+    );
+
+    // Sanity check: default_roots still discovers the workspace user skill (#118/#119),
+    // proving the fixture is valid so this regression guard fails loudly if dispatch
+    // is ever re-pointed at default_roots.
+    let default_listing = SkillCatalogue::default_roots(Some(&fake_ws)).list();
+    assert!(
+        default_listing
+            .skills
+            .iter()
+            .any(|s| s.name == "workspace-user-skill"),
+        "default_roots must remain intact and discover the workspace fixture"
+    );
+
+    let (list_res, list_outcome) =
+        crate::skills_tool::dispatch("skills.list", Some(&fake_ws), &json!({}))
+            .expect("skills.list must dispatch");
+    assert_eq!(list_outcome, "applied");
+    assert!(!list_res.is_error);
+
+    let list_json = payload_json(&list_res);
+    assert_eq!(
+        list_json["count"], 1,
+        "MCP skills.list must return exactly one skill (its own), got: {list_json}"
+    );
+    let own = &list_json["skills"][0];
+    assert_eq!(own["name"], crate::manual::SERVER_SKILL_NAME);
+    assert_eq!(own["path"], "crawrad-mcp/SKILL.md");
+    assert_eq!(own["origin"]["kind"], "server");
+    assert_eq!(own["origin"]["id"], crate::manual::SERVER_SKILL_NAME);
+    assert_eq!(own["origin"]["label"], "server:crawrad-mcp");
+    assert!(!list_json.to_string().contains("workspace-user-skill"));
+
+    // User skill must be unreachable by name, relative path, or absolute path.
+    let abs_user_md = user_skill_dir.join(SKILL_FILE_NAME).display().to_string();
+    for query in [
+        json!({ "name": "workspace-user-skill" }),
+        json!({ "path": "workspace-user-skill/SKILL.md" }),
+        json!({ "path": abs_user_md }),
+    ] {
+        let (res, outcome) = crate::skills_tool::dispatch("skills.read", Some(&fake_ws), &query)
+            .expect("skills.read must dispatch");
+        assert_eq!(outcome, "error");
+        assert!(res.is_error);
+        assert_eq!(
+            res.data.as_ref().and_then(|d| d["code"].as_str()),
+            Some("skill-not-found"),
+            "query {query} must fail with skill-not-found"
+        );
+    }
+
+    // Reading the server's own skill reports the server-owned integrity label and activated=false.
+    let (read_res, read_outcome) = crate::skills_tool::dispatch(
+        "skills.read",
+        Some(&fake_ws),
+        &json!({ "name": crate::manual::SERVER_SKILL_NAME }),
+    )
+    .expect("skills.read must dispatch");
+    assert_eq!(read_outcome, "applied");
+    assert!(!read_res.is_error);
+    let read_json = payload_json(&read_res);
+    assert_eq!(read_json["name"], crate::manual::SERVER_SKILL_NAME);
+    assert_eq!(read_json["origin"]["kind"], "server");
+    assert_eq!(read_json["origin"]["id"], crate::manual::SERVER_SKILL_NAME);
+    assert_eq!(read_json["integrity"], "server-owned");
+    assert_ne!(read_json["integrity"], "measured-unpinned");
+    assert_eq!(read_json["activated"], false);
+
+    // Supporting catalogue served through MCP matches generate_manual_markdown byte-for-byte.
+    let (ref_res, ref_outcome) = crate::skills_tool::dispatch(
+        "skills.read",
+        Some(&fake_ws),
+        &json!({
+            "name": crate::manual::SERVER_SKILL_NAME,
+            "file": crate::manual::SERVER_SKILL_TOOLS_REF,
+        }),
+    )
+    .expect("skills.read supporting file must dispatch");
+    assert_eq!(ref_outcome, "applied");
+    assert!(!ref_res.is_error);
+    let ref_json = payload_json(&ref_res);
+    assert_eq!(ref_json["integrity"], "server-owned");
+    assert_eq!(ref_json["activated"], false);
+    assert_eq!(ref_json["is_supporting_file"], true);
+    let expected_manual =
+        crate::manual::generate_manual_markdown(&crate::tools::build_tools_list());
+    assert_eq!(ref_json["body"].as_str(), Some(expected_manual.as_str()));
+}

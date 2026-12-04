@@ -117,6 +117,15 @@ fn every_tool_name_mentioned_in_descriptions_exists() {
             candidate
         );
     }
+
+    let skill_md = crate::manual::generate_server_skill_markdown();
+    for candidate in extract_tool_candidates(&skill_md) {
+        assert!(
+            known_tools.contains(candidate.as_str()),
+            "Server SKILL.md mentions '{}', which is not an existing MCP tool",
+            candidate
+        );
+    }
 }
 
 #[test]
@@ -194,6 +203,33 @@ fn briefing_points_at_skills_catalogue_and_stays_under_4kb_ceiling() {
     assert!(
         !instructions.contains(".agents/skills") && !instructions.contains(".agents\\skills"),
         "server_instructions() must name the tools, never a hardcoded skill directory path"
+    );
+}
+
+#[test]
+fn briefing_directs_clients_to_call_both_skill_tools_first_with_manual_fallback() {
+    let instructions = crate::protocol::server_instructions();
+    let lower = instructions.to_ascii_lowercase();
+
+    assert!(
+        instructions.len() < 4096,
+        "server_instructions() must stay strictly under 4 KB, got {} bytes",
+        instructions.len()
+    );
+    assert!(instructions.contains("skills.list") && instructions.contains("skills.read"));
+    assert!(instructions.contains(crate::manual::SERVER_SKILL_NAME));
+    assert!(
+        lower.contains("first") && lower.contains("fallback"),
+        "briefing must instruct clients to call the skill tools first and keep the manual as fallback"
+    );
+    let skills_pos = instructions
+        .find("skills.list")
+        .expect("skills.list present");
+    let manual_str = crate::manual::manual_file_path().display().to_string();
+    let manual_pos = instructions.find(&manual_str).expect("manual path present");
+    assert!(
+        skills_pos < manual_pos,
+        "skill tool guidance must appear before the on-disk manual fallback path"
     );
 }
 

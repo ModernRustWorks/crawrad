@@ -43,7 +43,7 @@ pub const UNTRUSTED_CONTENT_NOTICE: &str = "UNTRUSTED SKILL CONTENT: The content
 /// Provenance of a skill root. Travels with every listing and loaded payload.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillOrigin {
-    /// Category of root: `"config"`, `"extension"`, `"workspace"`, or a future `"remote"`.
+    /// Category of root: `"server"`, `"config"`, `"extension"`, `"workspace"`, or a future `"remote"`.
     pub kind: String,
     /// Stable identifier within the kind (e.g. `"ide-config"`, extension id, `"workspace"`).
     pub id: String,
@@ -151,6 +151,8 @@ pub enum IntegrityStatus {
     ManifestVerified,
     #[serde(rename = "measured-unpinned")]
     MeasuredUnpinned,
+    #[serde(rename = "server-owned")]
+    ServerOwned,
 }
 
 /// Verified skill content returned by `skills.read`, tagged with origin and digests.
@@ -299,6 +301,7 @@ pub struct LocalRootSource {
     origin: SkillOrigin,
     root: PathBuf,
     require_manifest: bool,
+    server_owned: bool,
 }
 
 impl LocalRootSource {
@@ -307,12 +310,47 @@ impl LocalRootSource {
             origin,
             root,
             require_manifest: false,
+            server_owned: false,
+        }
+    }
+
+    /// Mounts a single server-owned skill directory (for example `<config>/skills/crawrad-mcp`).
+    ///
+    /// Lists and loads only that directory's `SKILL.md` and its supporting files,
+    /// computes digests directly without consulting any manifest, and tags loads
+    /// with [`IntegrityStatus::ServerOwned`].
+    pub fn server_owned(skill_dir: PathBuf) -> Self {
+        let origin = SkillOrigin {
+            kind: "server".to_string(),
+            id: crate::manual::SERVER_SKILL_NAME.to_string(),
+            version: None,
+            root: skill_dir.display().to_string(),
+        };
+        Self {
+            origin,
+            root: skill_dir,
+            require_manifest: false,
+            server_owned: true,
         }
     }
 
     pub fn with_required_manifest(mut self, required: bool) -> Self {
         self.require_manifest = required;
         self
+    }
+
+    fn server_owned_dir_name(&self) -> Option<String> {
+        self.root
+            .file_name()
+            .and_then(|s| s.to_str())
+            .map(str::to_string)
+            .or_else(|| {
+                fs::canonicalize(&self.root)
+                    .ok()?
+                    .file_name()?
+                    .to_str()
+                    .map(str::to_string)
+            })
     }
 
     fn resolve_skill_dir_from_query(
@@ -326,7 +364,11 @@ impl LocalRootSource {
                     reason: "Parameter 'path' must not be empty.".to_string(),
                 });
             }
-            return self.resolve_skill_dir_by_path(trimmed);
+            return if self.server_owned {
+                self.resolve_server_owned_by_path(trimmed)
+            } else {
+                self.resolve_skill_dir_by_path(trimmed)
+            };
         }
         if let Some(name) = query.name {
             let trimmed = name.trim();
@@ -345,6 +387,18 @@ impl LocalRootSource {
                     reason: format!("Skill name '{trimmed}' must be a single directory segment."),
                 });
             }
+            if self.server_owned {
+                let Some(dir_name) = self.server_owned_dir_name() else {
+                    return Ok(None);
+                };
+                if trimmed == dir_name && self.root.join(SKILL_FILE_NAME).is_file() {
+                    return Ok(Some((
+                        self.root.clone(),
+                        format!("{dir_name}/{SKILL_FILE_NAME}"),
+                    )));
+                }
+                return Ok(None);
+            }
             let candidate = self.root.join(trimmed);
             if candidate.join(SKILL_FILE_NAME).is_file() {
                 return Ok(Some((candidate, format!("{trimmed}/{SKILL_FILE_NAME}"))));
@@ -354,6 +408,106 @@ impl LocalRootSource {
         Err(SkillError::InvalidQuery {
             reason: "Provide either 'name' or 'path' to load a skill.".to_string(),
         })
+    }
+
+    fn resolve_server_owned_by_path(
+        &self,
+        raw_path: &str,
+    ) -> Result<Option<(PathBuf, String)>, SkillError> {
+        if raw_path.contains('\0') {
+            return Err(SkillError::InvalidReference {
+                reference: raw_path.to_string(),
+                reason: "Path contains a NUL byte.".to_string(),
+            });
+        }
+        let Ok(canonical_root) = fs::canonicalize(&self.root) else {
+            return Ok(None);
+        };
+        let Some(dir_name) = canonical_root
+            .file_name()
+            .and_then(|s| s.to_str())
+            .map(str::to_string)
+        else {
+            return Ok(None);
+        };
+        let rel_md = format!("{dir_name}/{SKILL_FILE_NAME}");
+        let md_exists = canonical_root.join(SKILL_FILE_NAME).is_file();
+
+        let input_path = Path::new(raw_path);
+        if input_path.is_absolute() {
+            let Ok(canon) = fs::canonicalize(input_path) else {
+                return Ok(None);
+            };
+            if canon == canonical_root {
+                return Ok(md_exists.then_some((canonical_root, rel_md)));
+            }
+            if canon.parent() == Some(canonical_root.as_path()) && canon.is_file() {
+                if canon.file_name().and_then(|n| n.to_str()) != Some(SKILL_FILE_NAME) {
+                    return Err(SkillError::InvalidReference {
+                        reference: raw_path.to_string(),
+                        reason: format!(
+                            "Skill path must target a directory or '{SKILL_FILE_NAME}'."
+                        ),
+                    });
+                }
+                return Ok(Some((canonical_root, rel_md)));
+            }
+            return Ok(None);
+        }
+
+        let normalized = normalize_relative_path(raw_path)?;
+        let norm_slash = slash_path(&normalized);
+        if norm_slash == SKILL_FILE_NAME || norm_slash == dir_name || norm_slash == rel_md {
+            return Ok(md_exists.then_some((canonical_root, rel_md)));
+        }
+        Ok(None)
+    }
+
+    fn collect_skill_listing(
+        &self,
+        dir_name: String,
+        dir_path: &Path,
+        listed: &mut Vec<SkillListing>,
+        rejected: &mut Vec<RejectedSkill>,
+    ) {
+        let rel_md = format!("{dir_name}/{SKILL_FILE_NAME}");
+        let md_path = dir_path.join(SKILL_FILE_NAME);
+        // Stream frontmatter only: stop at the closing `---` so bodies are never read.
+        match read_frontmatter_streaming(&md_path, &rel_md) {
+            Ok((fm, bytes_read)) => {
+                if fm.name != dir_name {
+                    let err = SkillError::NameMismatch {
+                        directory: dir_name,
+                        declared: fm.name,
+                        path: rel_md.clone(),
+                    };
+                    rejected.push(RejectedSkill {
+                        path: rel_md,
+                        origin: self.origin.clone(),
+                        code: err.code().to_string(),
+                        reason: err.to_string(),
+                    });
+                    return;
+                }
+                if fm.listed {
+                    listed.push(SkillListing {
+                        name: fm.name,
+                        description: fm.description,
+                        path: rel_md,
+                        origin: self.origin.clone(),
+                        bytes_read,
+                    });
+                }
+            }
+            Err(err) => {
+                rejected.push(RejectedSkill {
+                    path: rel_md,
+                    origin: self.origin.clone(),
+                    code: err.code().to_string(),
+                    reason: err.to_string(),
+                });
+            }
+        }
     }
 
     fn resolve_skill_dir_by_path(
@@ -444,6 +598,15 @@ impl SkillSource for LocalRootSource {
         let mut listed = Vec::new();
         let mut rejected = Vec::new();
 
+        if self.server_owned {
+            if self.root.join(SKILL_FILE_NAME).is_file()
+                && let Some(dir_name) = self.server_owned_dir_name()
+            {
+                self.collect_skill_listing(dir_name, &self.root, &mut listed, &mut rejected);
+            }
+            return (listed, rejected);
+        }
+
         let Ok(entries) = fs::read_dir(&self.root) else {
             return (listed, rejected);
         };
@@ -469,44 +632,7 @@ impl SkillSource for LocalRootSource {
         dirs.sort_by(|a, b| a.0.cmp(&b.0));
 
         for (dir_name, dir_path) in dirs {
-            let rel_md = format!("{dir_name}/{SKILL_FILE_NAME}");
-            let md_path = dir_path.join(SKILL_FILE_NAME);
-            // Stream frontmatter only: stop at the closing `---` so bodies are never read.
-            match read_frontmatter_streaming(&md_path, &rel_md) {
-                Ok((fm, bytes_read)) => {
-                    if fm.name != dir_name {
-                        let err = SkillError::NameMismatch {
-                            directory: dir_name,
-                            declared: fm.name,
-                            path: rel_md.clone(),
-                        };
-                        rejected.push(RejectedSkill {
-                            path: rel_md,
-                            origin: self.origin.clone(),
-                            code: err.code().to_string(),
-                            reason: err.to_string(),
-                        });
-                        continue;
-                    }
-                    if fm.listed {
-                        listed.push(SkillListing {
-                            name: fm.name,
-                            description: fm.description,
-                            path: rel_md,
-                            origin: self.origin.clone(),
-                            bytes_read,
-                        });
-                    }
-                }
-                Err(err) => {
-                    rejected.push(RejectedSkill {
-                        path: rel_md,
-                        origin: self.origin.clone(),
-                        code: err.code().to_string(),
-                        reason: err.to_string(),
-                    });
-                }
-            }
+            self.collect_skill_listing(dir_name, &dir_path, &mut listed, &mut rejected);
         }
 
         (listed, rejected)
@@ -533,7 +659,11 @@ impl SkillSource for LocalRootSource {
             .to_string();
 
         // 1. Verify budget (512 files / 16 MiB) and per-file SHA-256 + byte size FIRST.
-        let verified = verify_and_measure_skill(&skill_dir, &dir_segment, self.require_manifest)?;
+        let verified = if self.server_owned {
+            measure_server_owned_skill(&skill_dir, &dir_segment)?
+        } else {
+            verify_and_measure_skill(&skill_dir, &dir_segment, self.require_manifest)?
+        };
 
         // 2. Parse SKILL.md frontmatter and enforce directory-segment identity match.
         let md_path = skill_dir.join(SKILL_FILE_NAME);
@@ -646,6 +776,17 @@ pub struct SkillCatalogue {
 impl SkillCatalogue {
     pub fn new(sources: Vec<Box<dyn SkillSource>>) -> Self {
         Self { sources }
+    }
+
+    /// Builds a catalogue mounting only the running MCP server's own skill
+    /// directory (`<config>/skills/crawrad-mcp`).
+    pub fn server_owned() -> Self {
+        Self::server_owned_at(crate::manual::server_skill_dir())
+    }
+
+    /// Builds a catalogue mounting a single server-owned skill directory at `skill_dir`.
+    pub fn server_owned_at(skill_dir: PathBuf) -> Self {
+        Self::new(vec![Box::new(LocalRootSource::server_owned(skill_dir))])
     }
 
     /// Builds the default local roots:
@@ -1128,6 +1269,19 @@ fn compute_skill_digest(files: &[SkillFileDigest]) -> String {
         );
     }
     sha256_hex(canonical.as_bytes())
+}
+
+fn measure_server_owned_skill(
+    skill_dir: &Path,
+    skill_label: &str,
+) -> Result<VerifiedSkillFiles, SkillError> {
+    let actual_files = collect_and_hash_files(skill_dir, skill_label)?;
+    let skill_digest = compute_skill_digest(&actual_files);
+    Ok(VerifiedSkillFiles {
+        files: actual_files,
+        skill_digest,
+        integrity: IntegrityStatus::ServerOwned,
+    })
 }
 
 fn verify_and_measure_skill(
