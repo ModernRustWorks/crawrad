@@ -80,7 +80,9 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_header_clicked(move || {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{field}.collapsed = !f.form.{field}.collapsed;\n\
              {branch}\
              \x20               }}\n\
@@ -105,7 +107,6 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         let name = identificador(node.name())?;
         let pos = layout::position(x, y);
         let vis = layout::is_visible(node);
-        let _en = layout::is_enabled(node);
         // category_panel title text
         let caption = layout::text(node);
         let caption_esc = util::escape_slint_string(&caption);
@@ -148,6 +149,9 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         out.push_str("                    font-size: 11px;\n");
         out.push_str("                }\n");
         out.push_str("                TouchArea {\n");
+        out.push_str(&format!(
+            "                    enabled: root.{name}_enabled;\n"
+        ));
         out.push_str(&format!(
             "                    clicked => {{ root.{name}_header_clicked(); }}\n"
         ));

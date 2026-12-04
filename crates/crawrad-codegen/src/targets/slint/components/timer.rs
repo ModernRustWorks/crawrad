@@ -11,6 +11,10 @@ impl SlintComponentCodegen for TimerCodegen {
         "Timer"
     }
 
+    fn emits_slint_element(&self) -> bool {
+        false
+    }
+
     fn struct_definition(&self) -> String {
         struct_definition()
     }
@@ -75,12 +79,13 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
              \x20           let form = app.clone();\n\
              \x20           let timer = slint::Timer::default();\n\
              \x20           timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(1000), move || {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{h_name}();\n\
              \x20               }}\n\
              \x20           }});\n\
              \x20           let _ = timer;\n\
-             \x20           let _ = {field:?};\n\
              \x20       }}\n"
         ));
     }

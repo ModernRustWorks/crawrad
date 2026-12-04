@@ -53,8 +53,9 @@ impl SlintComponentCodegen for ColorBoxCodegen {
     }
 
     fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
-        // Slint is retained: push swatch colour, label and enabled state so
-        // picking a colour or mutating state from code updates the surface.
+        // Slint is retained: push swatch colour and label so picking a colour
+        // or mutating state from code updates the surface (`enabled` is pushed
+        // centrally by `sync_shared_state`).
         format!(
             "        {{\n\
              \x20           if let Ok(app_guard) = app.lock() {{\n\
@@ -68,7 +69,6 @@ impl SlintComponentCodegen for ColorBoxCodegen {
              \x20               if window.get_{field}_label().as_str() != label {{\n\
              \x20                   window.set_{field}_label(label.into());\n\
              \x20               }}\n\
-             \x20               window.set_{field}_enabled(app_guard.form.{field}.enabled);\n\
              \x20           }}\n\
              \x20       }}\n"
         )
@@ -196,7 +196,7 @@ impl SlintComponentCodegen for ColorBoxCodegen {
              \x20               {name}_label := Text {{\n\
              \x20                   horizontal-stretch: 1;\n\
              \x20                   text: root.{name}_label;\n\
-             \x20                   color: root.{name}_enabled ? Palette.foreground : Palette.foreground.transparentize(0.6);\n\
+             \x20                   color: Palette.foreground;\n\
              \x20                   font-size: 13px;\n\
              \x20                   horizontal-alignment: left;\n\
              \x20                   vertical-alignment: center;\n\
@@ -205,7 +205,7 @@ impl SlintComponentCodegen for ColorBoxCodegen {
              \x20               Text {{\n\
              \x20                   text: \"▼\";\n\
              \x20                   font-size: 10px;\n\
-             \x20                   color: root.{name}_enabled ? Palette.foreground.transparentize(0.4) : Palette.foreground.transparentize(0.7);\n\
+             \x20                   color: Palette.foreground.transparentize(0.4);\n\
              \x20                   vertical-alignment: center;\n\
              \x20               }}\n\
              \x20           }}\n\
@@ -213,7 +213,7 @@ impl SlintComponentCodegen for ColorBoxCodegen {
              \x20               width: 100%;\n\
              \x20               height: 100%;\n\
              \x20               enabled: root.{name}_enabled;\n\
-             \x20               mouse-cursor: pointer;\n\
+             \x20               mouse-cursor: root.{name}_enabled ? pointer : default;\n\
              \x20               clicked => {{ {name}_popup.show(); }}\n\
              \x20           }}\n\
              \x20           {name}_popup := PopupWindow {{\n\
@@ -270,7 +270,8 @@ impl SlintComponentCodegen for ColorBoxCodegen {
              \x20                               {name}_item_ta := TouchArea {{\n\
              \x20                                   width: 100%;\n\
              \x20                                   height: 100%;\n\
-             \x20                                   mouse-cursor: pointer;\n\
+             \x20                                   enabled: root.{name}_enabled;\n\
+             \x20                                   mouse-cursor: root.{name}_enabled ? pointer : default;\n\
              \x20                                   clicked => {{\n\
              \x20                                       root.{name}_changed(entry.name);\n\
              \x20                                       {name}_popup.close();\n\
@@ -302,12 +303,10 @@ impl SlintComponentCodegen for ColorBoxCodegen {
             .find(|(_, c)| *c == selected_color)
             .map(|(n, _)| *n)
             .unwrap_or("Custom");
-        let en = layout::is_enabled(node);
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![
             format!("in-out property <color> {name}_color: {hex};"),
             format!("in-out property <string> {name}_label: \"{selected_name}\";"),
-            format!("in-out property <bool> {name}_enabled: {en};"),
         ]
     }
 

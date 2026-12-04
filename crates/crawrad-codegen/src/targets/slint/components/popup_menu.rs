@@ -10,6 +10,10 @@ impl SlintComponentCodegen for PopupMenuCodegen {
         "PopupMenu"
     }
 
+    fn emits_slint_element(&self) -> bool {
+        false
+    }
+
     fn struct_definition(&self) -> String {
         let desc = crawrad_registry::components::popup_menu::popup_menu();
         let mut fields = Vec::new();

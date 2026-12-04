@@ -1,7 +1,7 @@
 //! Slint component implementation for `SpinEdit`.
 
 use super::{codegen::SlintComponentCodegen, util};
-use crate::{identificador, targets::slint::layout};
+use crate::identificador;
 use crawrad_ir::{Document, Node, Value};
 
 pub struct SpinEditCodegen;
@@ -69,13 +69,11 @@ impl SlintComponentCodegen for SpinEditCodegen {
             Some(Value::Int(i)) => *i,
             _ => 0,
         };
-        let en = layout::is_enabled(node);
         let readonly = matches!(node.props.get("readonly"), Some(Value::Bool(true)));
         let editor_enabled = !matches!(node.props.get("editor_enabled"), Some(Value::Bool(false)));
         let read_only = readonly || !editor_enabled;
         vec![
             format!("in-out property <string> {name}_text: \"{val}\";"),
-            format!("in-out property <bool> {name}_enabled: {en};"),
             format!("in-out property <bool> {name}_read_only: {read_only};"),
         ]
     }
@@ -109,7 +107,6 @@ pub fn emit_sync(field: &str) -> String {
          \x20               if window.get_{field}_text().as_str() != shown {{\n\
          \x20                   window.set_{field}_text(shown.into());\n\
          \x20               }}\n\
-         \x20               window.set_{field}_enabled(app_guard.form.{field}.enabled);\n\
          \x20               window.set_{field}_read_only(app_guard.form.{field}.readonly || !app_guard.form.{field}.editor_enabled);\n\
          \x20           }}\n\
          \x20       }}\n"
@@ -243,7 +240,7 @@ fn emit_step_button(name: &str, suffix: &str, glyph: &str) -> String {
         "                {name}_{suffix} := TouchArea {{\n\
          \x20                   width: 16px;\n\
          \x20                   enabled: root.{name}_enabled;\n\
-         \x20                   mouse-cursor: pointer;\n\
+         \x20                   mouse-cursor: root.{name}_enabled ? pointer : default;\n\
          \x20                   clicked => {{ root.{name}_{suffix}(); }}\n\
          \x20                   Text {{\n\
          \x20                       width: 100%;\n\

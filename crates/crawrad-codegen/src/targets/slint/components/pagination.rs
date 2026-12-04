@@ -89,7 +89,9 @@ impl SlintComponentCodegen for PaginationCodegen {
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           window.on_{field}_page_changed(move |idx| {{\n\
-             \x20               if let Ok(mut f) = form.lock() {{\n\
+             \x20               if let Ok(mut f) = form.lock()\n\
+             \x20                   && f.form.{field}.enabled\n\
+             \x20               {{\n\
              \x20                   f.form.{field}.page_index = idx as i64;\n\
              {calls}\
              \x20               }}\n\
@@ -113,7 +115,6 @@ impl SlintComponentCodegen for PaginationCodegen {
         // pagination id
         let name = identificador(node.name())?;
         let vis = layout::is_visible(node);
-        let en = layout::is_enabled(node);
         let page_count = match node.props.get("page_count") {
             Some(Value::Int(i)) => *i,
             _ => 10,
@@ -147,9 +148,9 @@ impl SlintComponentCodegen for PaginationCodegen {
             out.push_str("                border-color: Palette.border;\n");
             out.push_str("                Text { text: \"‹\"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }\n");
             out.push_str("                TouchArea {\n");
-            if !en {
-                out.push_str("                    enabled: false;\n");
-            }
+            out.push_str(&format!(
+                "                    enabled: root.{name}_enabled;\n"
+            ));
             out.push_str(&format!(
                 "                    clicked => {{ root.{name}_page_changed({prev_page}); }}\n"
             ));
@@ -182,9 +183,9 @@ impl SlintComponentCodegen for PaginationCodegen {
                 "                Text {{ text: \"{label}\"; color: {fg}; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }}\n"
             ));
             out.push_str("                TouchArea {\n");
-            if !en {
-                out.push_str("                    enabled: false;\n");
-            }
+            out.push_str(&format!(
+                "                    enabled: root.{name}_enabled;\n"
+            ));
             out.push_str(&format!(
                 "                    clicked => {{ root.{name}_page_changed({p}); }}\n"
             ));
@@ -202,9 +203,9 @@ impl SlintComponentCodegen for PaginationCodegen {
             out.push_str("                border-color: Palette.border;\n");
             out.push_str("                Text { text: \"›\"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }\n");
             out.push_str("                TouchArea {\n");
-            if !en {
-                out.push_str("                    enabled: false;\n");
-            }
+            out.push_str(&format!(
+                "                    enabled: root.{name}_enabled;\n"
+            ));
             out.push_str(&format!(
                 "                    clicked => {{ root.{name}_page_changed({next_page}); }}\n"
             ));

@@ -1,7 +1,7 @@
 //! Slint component implementation for `Grid`.
 
 use super::{codegen::SlintComponentCodegen, util};
-use crate::{identificador, targets::slint::layout};
+use crate::identificador;
 use crawrad_ir::{Document, Node, Value};
 
 pub struct GridCodegen;
@@ -186,7 +186,6 @@ impl SlintComponentCodegen for GridCodegen {
             Some(Value::Int(i)) => *i,
             _ => 24,
         };
-        let en = layout::is_enabled(node);
 
         let mut out = util::emit_container_header(node, x, y, w, h, 4.0, true)?;
         out.push_str("            VerticalLayout {\n");
@@ -215,11 +214,9 @@ impl SlintComponentCodegen for GridCodegen {
              \x20                           }}\n\
              \x20                           TouchArea {{\n"
         ));
-        if !en {
-            out.push_str("                                enabled: false;\n");
-        }
         out.push_str(&format!(
-            "                                clicked => {{ root.{name}_cell_selected(c, r); }}\n\
+            "                                enabled: root.{name}_enabled;\n\
+             \x20                               clicked => {{ root.{name}_cell_selected(c, r); }}\n\
              \x20                           }}\n\
              \x20                       }}\n\
              \x20                   }}\n\

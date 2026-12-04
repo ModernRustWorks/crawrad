@@ -94,7 +94,6 @@ impl SlintComponentCodegen for ToolBarCodegen {
         // tool_bar id
         let name = identificador(node.name())?;
         let vis = layout::is_visible(node);
-        let _en = layout::is_enabled(node);
         // tool_bar child nodes
         let children = super::emit_children(doc, reg, node, "    ")?;
 

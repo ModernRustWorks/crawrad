@@ -1235,3 +1235,7 @@ mod show_hint_const_test;
 #[cfg(test)]
 #[path = "test/readonly_prevents/test.rs"]
 mod readonly_prevents_test;
+
+#[cfg(test)]
+#[path = "test/enabled_reaches_all/test.rs"]
+mod enabled_reaches_all_test;

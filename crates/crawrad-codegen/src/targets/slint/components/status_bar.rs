@@ -110,6 +110,10 @@ impl SlintComponentCodegen for StatusPanelCodegen {
         "StatusPanel"
     }
 
+    fn emits_slint_element(&self) -> bool {
+        false
+    }
+
     fn struct_definition(&self) -> String {
         let desc = crawrad_registry::components::status_bar::status_panel();
         let mut fields = util::common_control_fields();

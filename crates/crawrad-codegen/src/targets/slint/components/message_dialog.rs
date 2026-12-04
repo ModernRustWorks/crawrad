@@ -11,6 +11,10 @@ impl SlintComponentCodegen for MessageDialogCodegen {
         "MessageDialog"
     }
 
+    fn emits_slint_element(&self) -> bool {
+        false
+    }
+
     fn struct_definition(&self) -> String {
         let desc = crawrad_registry::components::message_dialog();
         let fields = util::catalogue_fields(&desc, &[]);

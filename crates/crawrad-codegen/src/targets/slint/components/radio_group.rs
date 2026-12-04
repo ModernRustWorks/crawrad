@@ -168,6 +168,9 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     // simply never reached the markup.
     let (_, _, items) = util::extract_items_and_selected(node);
     out.push_str("            VerticalLayout {\n");
+    out.push_str(&format!(
+        "                opacity: root.{name}_enabled ? 1.0 : 0.45;\n"
+    ));
     out.push_str("                padding: 4px;\n");
     out.push_str("                spacing: 2px;\n");
     out.push_str("                alignment: start;\n");
@@ -191,11 +194,11 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
         out.push_str(&format!("                        text: \"{item_esc}\";\n"));
         out.push_str("                        vertical-alignment: center;\n");
         out.push_str("                    }\n");
-        out.push_str("                    TouchArea {\n");
-        out.push_str(&format!(
-            "                        clicked => {{ root.{name}_selected({i}); }}\n"
+        out.push_str(&util::emit_enabled_touch_area(
+            20,
+            &name,
+            &format!("                        clicked => {{ root.{name}_selected({i}); }}\n"),
         ));
-        out.push_str("                    }\n");
         out.push_str("                }\n");
     }
     out.push_str(
