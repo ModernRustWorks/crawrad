@@ -755,3 +755,7 @@ mod visibility_guard_test;
 #[cfg(test)]
 #[path = "test/disabled_guard/test.rs"]
 mod disabled_guard_test;
+
+#[cfg(test)]
+#[path = "test/readonly_appearance_guard/test.rs"]
+mod readonly_appearance_guard_test;
