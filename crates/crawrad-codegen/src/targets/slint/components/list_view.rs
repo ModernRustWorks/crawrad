@@ -60,8 +60,12 @@ impl SlintComponentCodegen for ListViewCodegen {
         format!("ListView {{ {body} }}")
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           window.set_{field}_item_index(app_guard.form.{field}.item_index as i32);\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -76,10 +80,12 @@ impl SlintComponentCodegen for ListViewCodegen {
         let on_click_call = util::format_handler_call(node, "on_click")?;
         let on_change_call = util::format_handler_call(node, "on_change")?;
         let on_dbl_click_call = util::format_handler_call(node, "on_dbl_click")?;
+        let tail = util::emit_sync_tail(16);
 
         code.push_str(&format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_selected(move |idx| {{\n\
              \x20               if let Ok(mut f) = form.lock()\n\
              \x20                   && f.form.{field}.enabled\n\
@@ -88,6 +94,7 @@ impl SlintComponentCodegen for ListViewCodegen {
              {on_click_call}\
              {on_change_call}\
              \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ));
@@ -96,6 +103,7 @@ impl SlintComponentCodegen for ListViewCodegen {
             code.push_str(&format!(
                 "        {{\n\
                  \x20           let form = app.clone();\n\
+                 \x20           let weak = window.as_weak();\n\
                  \x20           window.on_{field}_double_clicked(move |idx| {{\n\
                  \x20               if let Ok(mut f) = form.lock()\n\
                  \x20                   && f.form.{field}.enabled\n\
@@ -103,6 +111,7 @@ impl SlintComponentCodegen for ListViewCodegen {
                  \x20                   f.form.{field}.item_index = idx as i64;\n\
                  {on_dbl_click_call}\
                  \x20               }}\n\
+                 {tail}\
                  \x20           }});\n\
                  \x20       }}\n"
             ));
@@ -171,6 +180,9 @@ impl SlintComponentCodegen for ListViewCodegen {
             let it_esc = util::escape_slint_string(&it.text);
             out.push_str(&format!("                {name}_row_{i} := Rectangle {{\n"));
             out.push_str("                    height: 22px;\n");
+            out.push_str(&format!(
+                "                    background: root.{name}_item_index == {i} ? Palette.accent-background.transparentize(0.75) : transparent;\n"
+            ));
             out.push_str("                    HorizontalLayout {\n");
             out.push_str("                        padding-left: 6px;\n");
             out.push_str("                        padding-right: 6px;\n");
@@ -223,6 +235,17 @@ impl SlintComponentCodegen for ListViewCodegen {
             format!("callback {name}_selected(int);"),
             format!("callback {name}_double_clicked(int);"),
         ]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let item_index = match node.props.get("item_index") {
+            Some(Value::Int(i)) => *i,
+            _ => -1,
+        };
+        vec![format!(
+            "in-out property <int> {name}_item_index: {item_index};"
+        )]
     }
 }
 

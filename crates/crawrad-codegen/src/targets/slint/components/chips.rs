@@ -50,6 +50,11 @@ impl SlintComponentCodegen for ChipsCodegen {
         format!(
             "        if let Ok(app_guard) = app.lock() {{\n\
              \x20           window.set_{field}_item_index(app_guard.form.{field}.item_index as i32);\n\
+             \x20           let items: Vec<slint::SharedString> = app_guard.form.{field}.items\n\
+             \x20               .iter()\n\
+             \x20               .map(|s| slint::SharedString::from(s.as_str()))\n\
+             \x20               .collect();\n\
+             \x20           window.set_{field}_items(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(items))));\n\
              \x20       }}\n"
         )
     }
@@ -129,35 +134,18 @@ impl SlintComponentCodegen for ChipsCodegen {
         // chips id
         let name = identificador(node.name())?;
         let vis = layout::is_visible(node);
-        let (_, _, mut raw_items) = util::extract_items_and_selected(node);
-        if raw_items.is_empty()
-            && let Some(p) = reg
-                .get("Chips")
-                .and_then(|desc| desc.props.iter().find(|p| p.key == "items"))
-        {
-            raw_items = util::extract_string_items(&p.default);
-        }
-        let _item_idx = match node.props.get("item_index") {
-            Some(Value::Int(i)) => *i,
-            _ => -1,
-        };
         let removable = matches!(node.props.get("removable"), Some(Value::Bool(true)));
-
-        let items_escaped: Vec<String> = raw_items
-            .iter()
-            .map(|s| format!("\"{}\"", util::escape_slint_string(s)))
-            .collect();
-        let items_lit = items_escaped.join(", ");
         let br_chip = util::border_radius_px(node, 12.0);
 
         // Slint has no built-in `Chips` widget or `read-only` property; drive
-        // the highlight from `root.{name}_item_index` and refuse clicks in the callback.
+        // the chips list and highlight from `root.{name}_items` /
+        // `root.{name}_item_index` and refuse clicks in the callback.
         let mut out = util::emit_horizontal_layout_header(node, x, y, w, h)?;
         out.push_str("            spacing: 6px;\n");
         out.push_str("            alignment: start;\n");
         out.push_str(&format!("            visible: {vis};\n"));
         out.push_str(&format!(
-            "            for item[index] in [{items_lit}]: Rectangle {{\n"
+            "            for item[index] in root.{name}_items: Rectangle {{\n"
         ));
         out.push_str(&format!("                border-radius: {br_chip};\n"));
         out.push_str(&format!(
@@ -217,8 +205,28 @@ impl SlintComponentCodegen for ChipsCodegen {
             Some(Value::Int(i)) => *i,
             _ => -1,
         };
-        vec![format!(
-            "in-out property <int> {name}_item_index: {item_idx};"
-        )]
+        let (_, _, mut raw_items) = util::extract_items_and_selected(node);
+        if raw_items.is_empty() {
+            let desc = crawrad_registry::components::chips::chips();
+            if let Some(p) = desc.props.iter().find(|p| p.key == "items") {
+                raw_items = util::extract_string_items(&p.default);
+            }
+        }
+        let items_prop = if raw_items.is_empty() {
+            format!("in-out property <[string]> {name}_items;")
+        } else {
+            let items_escaped: Vec<String> = raw_items
+                .iter()
+                .map(|s| format!("\"{}\"", util::escape_slint_string(s)))
+                .collect();
+            format!(
+                "in-out property <[string]> {name}_items: [{}];",
+                items_escaped.join(", ")
+            )
+        };
+        vec![
+            format!("in-out property <int> {name}_item_index: {item_idx};"),
+            items_prop,
+        ]
     }
 }

@@ -49,6 +49,14 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
         format!("Breadcrumb {{ {body} }}")
     }
 
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           window.set_{field}_item_index(app_guard.form.{field}.item_index as i32);\n\
+             \x20       }}\n"
+        )
+    }
+
     fn emit_actions(
         &self,
         // breadcrumb action doc
@@ -66,9 +74,11 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
                 calls.push_str(&format!("                    f.form.{h_name}();\n"));
             }
         }
+        let tail = util::emit_sync_tail(16);
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_clicked(move |idx| {{\n\
              \x20               if let Ok(mut f) = form.lock()\n\
              \x20                   && f.form.{field}.enabled\n\
@@ -76,6 +86,7 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
              \x20                   f.form.{field}.item_index = idx as i64;\n\
              {calls}\
              \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ))
@@ -109,10 +120,6 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
             _ => "›",
         };
         let sep_esc = util::escape_slint_string(sep);
-        let item_idx = match node.props.get("item_index") {
-            Some(Value::Int(i)) => *i,
-            _ => -1,
-        };
         let seg_color = match node.props.get("segment_color") {
             Some(Value::Color(c)) => c.to_hex(),
             _ => "Palette.foreground".to_string(),
@@ -146,7 +153,7 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
         out.push_str("                Text {\n");
         out.push_str("                    text: item;\n");
         out.push_str(&format!(
-            "                    color: index == {item_idx} ? {cur_color} : {seg_color};\n"
+            "                    color: index == root.{name}_item_index ? {cur_color} : {seg_color};\n"
         ));
         out.push_str("                    font-size: 12px;\n");
         out.push_str("                    vertical-alignment: center;\n");
@@ -176,5 +183,16 @@ impl SlintComponentCodegen for BreadcrumbCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_clicked(int);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let item_idx = match node.props.get("item_index") {
+            Some(Value::Int(i)) => *i,
+            _ => -1,
+        };
+        vec![format!(
+            "in-out property <int> {name}_item_index: {item_idx};"
+        )]
     }
 }

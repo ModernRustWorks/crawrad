@@ -71,6 +71,14 @@ impl SlintComponentCodegen for PaginationCodegen {
         format!("Pagination {{ {body} }}")
     }
 
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           window.set_{field}_page_index(app_guard.form.{field}.page_index as i32);\n\
+             \x20       }}\n"
+        )
+    }
+
     fn emit_actions(
         &self,
         // pagination action doc
@@ -85,9 +93,11 @@ impl SlintComponentCodegen for PaginationCodegen {
             let h_name = identificador(&h)?;
             calls.push_str(&format!("                    f.form.{h_name}();\n"));
         }
+        let tail = util::emit_sync_tail(16);
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_page_changed(move |idx| {{\n\
              \x20               if let Ok(mut f) = form.lock()\n\
              \x20                   && f.form.{field}.enabled\n\
@@ -95,6 +105,7 @@ impl SlintComponentCodegen for PaginationCodegen {
              \x20                   f.form.{field}.page_index = idx as i64;\n\
              {calls}\
              \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ))
@@ -119,10 +130,6 @@ impl SlintComponentCodegen for PaginationCodegen {
             Some(Value::Int(i)) => *i,
             _ => 10,
         };
-        let page_index = match node.props.get("page_index") {
-            Some(Value::Int(i)) => *i,
-            _ => 0,
-        };
         let max_buttons = match node.props.get("max_buttons") {
             Some(Value::Int(i)) => *i,
             _ => 7,
@@ -135,8 +142,7 @@ impl SlintComponentCodegen for PaginationCodegen {
         out.push_str("            alignment: center;\n");
         out.push_str(&format!("            visible: {vis};\n"));
 
-        let prev_page = (page_index - 1).max(0);
-        let next_page = (page_index + 1).min(page_count - 1);
+        let last_page = (page_count - 1).max(0);
 
         if show_arrows {
             out.push_str("            Rectangle {\n");
@@ -152,7 +158,7 @@ impl SlintComponentCodegen for PaginationCodegen {
                 "                    enabled: root.{name}_enabled;\n"
             ));
             out.push_str(&format!(
-                "                    clicked => {{ root.{name}_page_changed({prev_page}); }}\n"
+                "                    clicked => {{ root.{name}_page_changed(max(root.{name}_page_index - 1, 0)); }}\n"
             ));
             out.push_str("                }\n");
             out.push_str("            }\n");
@@ -160,27 +166,18 @@ impl SlintComponentCodegen for PaginationCodegen {
 
         let buttons_to_show = page_count.min(max_buttons);
         for p in 0..buttons_to_show {
-            let active = p == page_index;
-            let bg = if active {
-                "Palette.accent-background"
-            } else {
-                "Palette.control-background"
-            };
-            let fg = if active {
-                "Palette.alternate-background"
-            } else {
-                "Palette.foreground"
-            };
             let label = p + 1;
             out.push_str("            Rectangle {\n");
             out.push_str("                width: 24px;\n");
             out.push_str(&format!("                height: {h:.1}px;\n"));
             out.push_str(&format!("                border-radius: {br_btn};\n"));
-            out.push_str(&format!("                background: {bg};\n"));
+            out.push_str(&format!(
+                "                background: root.{name}_page_index == {p} ? Palette.accent-background : Palette.control-background;\n"
+            ));
             out.push_str("                border-width: 1px;\n");
             out.push_str("                border-color: Palette.border;\n");
             out.push_str(&format!(
-                "                Text {{ text: \"{label}\"; color: {fg}; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }}\n"
+                "                Text {{ text: \"{label}\"; color: root.{name}_page_index == {p} ? Palette.alternate-background : Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }}\n"
             ));
             out.push_str("                TouchArea {\n");
             out.push_str(&format!(
@@ -207,7 +204,7 @@ impl SlintComponentCodegen for PaginationCodegen {
                 "                    enabled: root.{name}_enabled;\n"
             ));
             out.push_str(&format!(
-                "                    clicked => {{ root.{name}_page_changed({next_page}); }}\n"
+                "                    clicked => {{ root.{name}_page_changed(min(root.{name}_page_index + 1, {last_page})); }}\n"
             ));
             out.push_str("                }\n");
             out.push_str("            }\n");
@@ -220,5 +217,16 @@ impl SlintComponentCodegen for PaginationCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_page_changed(int);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let page_index = match node.props.get("page_index") {
+            Some(Value::Int(i)) => *i,
+            _ => 0,
+        };
+        vec![format!(
+            "in-out property <int> {name}_page_index: {page_index};"
+        )]
     }
 }

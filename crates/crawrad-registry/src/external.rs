@@ -259,6 +259,7 @@ impl ExternalProp {
             kind: self.kind.into_catalogue(),
             readonly: self.readonly,
             bindable: self.bindable,
+            runtime_state: self.bindable,
             options: forever_all(self.options),
             ref_class: self.ref_class.map(forever),
             tree_collection: self.tree_collection,

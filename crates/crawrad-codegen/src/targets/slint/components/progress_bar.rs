@@ -19,8 +19,18 @@ impl SlintComponentCodegen for ProgressBarCodegen {
         emit_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           let span = app_guard.form.{field}.max - app_guard.form.{field}.min;\n\
+             \x20           let frac = if span > 0 {{\n\
+             \x20               ((app_guard.form.{field}.position - app_guard.form.{field}.min) as f32 / span as f32).clamp(0.0, 1.0)\n\
+             \x20           }} else {{\n\
+             \x20               0.0\n\
+             \x20           }};\n\
+             \x20           window.set_{field}_fraction(frac);\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -53,6 +63,35 @@ impl SlintComponentCodegen for ProgressBarCodegen {
     ) -> Result<String, crate::Erro> {
         emit_slint(node, x, y, w, h)
     }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let fraction = initial_fraction(node);
+        vec![format!(
+            "in-out property <float> {name}_fraction: {fraction:.4};"
+        )]
+    }
+}
+
+fn initial_fraction(node: &Node) -> f32 {
+    let pos_val = match node.props.get("position") {
+        Some(Value::Int(i)) => *i,
+        _ => 0,
+    };
+    let min_val = match node.props.get("min") {
+        Some(Value::Int(i)) => *i,
+        _ => 0,
+    };
+    let max_val = match node.props.get("max") {
+        Some(Value::Int(i)) => *i,
+        _ => 100,
+    };
+    if max_val > min_val {
+        ((pos_val - min_val) as f32) / ((max_val - min_val) as f32)
+    } else {
+        0.0
+    }
+    .clamp(0.0, 1.0)
 }
 
 pub fn struct_definition() -> String {
@@ -83,25 +122,6 @@ pub fn emit_default(node: &Node) -> String {
 
 pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
     let name = identificador(node.name())?;
-    let pos_val = match node.props.get("position") {
-        Some(Value::Int(i)) => *i,
-        _ => 0,
-    };
-    let min_val = match node.props.get("min") {
-        Some(Value::Int(i)) => *i,
-        _ => 0,
-    };
-    let max_val = match node.props.get("max") {
-        Some(Value::Int(i)) => *i,
-        _ => 100,
-    };
-    let fraction = if max_val > min_val {
-        ((pos_val - min_val) as f32) / ((max_val - min_val) as f32)
-    } else {
-        0.0
-    }
-    .clamp(0.0, 1.0);
-
     let pos = layout::position(x, y);
 
     // ProgressBar gauge container
@@ -117,7 +137,7 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     out.push_str("                x: 0px;\n");
     out.push_str("                y: 0px;\n");
     out.push_str(&format!(
-        "                width: parent.width * {fraction:.2};\n"
+        "                width: parent.width * root.{name}_fraction;\n"
     ));
     out.push_str("                height: parent.height;\n");
     out.push_str("                background: Palette.accent-background;\n");

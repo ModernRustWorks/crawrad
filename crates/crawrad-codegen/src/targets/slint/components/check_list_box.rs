@@ -57,8 +57,16 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
         format!("CheckListBox {{ {body} }}")
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           let flags: Vec<bool> = app_guard.form.{field}.items\n\
+             \x20               .iter()\n\
+             \x20               .map(|it| app_guard.form.{field}.checked_items.iter().any(|c| c == it))\n\
+             \x20               .collect();\n\
+             \x20           window.set_{field}_checked(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(flags))));\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -141,10 +149,6 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
             Some(v) => util::extract_string_items(v),
             None => Vec::new(),
         };
-        let checked_set: std::collections::HashSet<String> = match node.props.get("checked_items") {
-            Some(v) => util::extract_string_items(v).into_iter().collect(),
-            None => std::collections::HashSet::new(),
-        };
 
         let mut out = util::emit_container_header(node, x, y, w, h, 4.0, true)?;
         out.push_str("            VerticalLayout {\n");
@@ -153,7 +157,6 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
         out.push_str("                alignment: start;\n");
         for (i, item) in items.iter().enumerate() {
             let item_esc = util::escape_slint_string(item);
-            let is_checked = checked_set.contains(item);
             out.push_str("                HorizontalLayout {\n");
             out.push_str("                    spacing: 6px;\n");
             // A layout aligns along its MAIN axis, so `center` on a
@@ -165,9 +168,9 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
             out.push_str(&format!(
                 "                    {name}_chk_{i} := CheckBox {{\n"
             ));
-            if is_checked {
-                out.push_str("                        checked: true;\n");
-            }
+            out.push_str(&format!(
+                "                        checked: root.{name}_checked[{i}];\n"
+            ));
             out.push_str(&format!(
                 "                        enabled: root.{name}_enabled;\n"
             ));
@@ -193,6 +196,30 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_toggled(int, bool);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let items = match node.props.get("items") {
+            Some(v) => util::extract_string_items(v),
+            None => Vec::new(),
+        };
+        let checked_set: std::collections::HashSet<String> = match node.props.get("checked_items") {
+            Some(v) => util::extract_string_items(v).into_iter().collect(),
+            None => std::collections::HashSet::new(),
+        };
+        let flags: Vec<&str> = items
+            .iter()
+            .map(|it| if checked_set.contains(it) { "true" } else { "false" })
+            .collect();
+        if flags.is_empty() {
+            vec![format!("in-out property <[bool]> {name}_checked;")]
+        } else {
+            vec![format!(
+                "in-out property <[bool]> {name}_checked: [{}];",
+                flags.join(", ")
+            )]
+        }
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {

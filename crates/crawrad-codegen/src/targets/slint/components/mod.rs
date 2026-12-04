@@ -77,7 +77,14 @@ pub mod util;
 pub use codegen::SlintComponentCodegen;
 
 use crate::Erro;
-use crawrad_ir::{Document, Node};
+use crawrad_ir::{Document, Node, Value};
+use crawrad_registry::{PropKind, Registry};
+use std::sync::OnceLock;
+
+fn builtin_registry() -> &'static Registry {
+    static REG: OnceLock<Registry> = OnceLock::new();
+    REG.get_or_init(Registry::builtin)
+}
 
 static REGISTRY: &[&'static dyn SlintComponentCodegen] = &[
     &button::ButtonCodegen,
@@ -423,24 +430,30 @@ const TAKES_ENABLED: &[&str] = &[
 // callbacks and let `sync_ui` restore the widget.
 const TAKES_READONLY: &[&str] = &["Edit", "Memo", "MaskEdit"];
 
-/// Shared boolean state fields that receive a root `in-out property` and a
-/// `sync_ui` push.
+/// Runtime-state boolean fields that receive a root `in-out property <bool>`
+/// and a `sync_ui` push, derived directly from the component catalogue
+/// (`PropDesc::runtime_state` with `PropKind::Bool`).
 ///
-/// Includes `enabled` for every visual class that declares `pub enabled: bool`
-/// (all 44 visual classes), and `readonly` for every class that declares
-/// `pub readonly: bool` (all 16 value-bearing controls).
-fn synced_shared_states(class: &str) -> Vec<&'static str> {
-    let mut v = Vec::new();
-    if has_field(class, "visible") {
-        v.push("visible");
+/// Every visual Slint class (`emits_slint_element(class) == true`) that
+/// declares a boolean `runtime_state` property in `crawrad-registry` AND
+/// carries a matching `pub <prop>:` field on its generated struct automatically
+/// gets root declaration + `sync_ui` pushing — covering `visible`, `enabled`,
+/// `readonly`, `opened` (`Drawer`), `collapsed` (`CategoryPanel`), `checked`
+/// (`CheckBox`/`Toggle`/`RadioButton`), and any future boolean runtime state
+/// without keeping a hand-maintained property list here.
+pub fn synced_shared_states(class: &str) -> Vec<&'static str> {
+    if !emits_slint_element(class) {
+        return Vec::new();
     }
-    if has_field(class, "enabled") && emits_slint_element(class) {
-        v.push("enabled");
-    }
-    if has_field(class, "readonly") {
-        v.push("readonly");
-    }
-    v
+    let Some(desc) = builtin_registry().get(class) else {
+        return Vec::new();
+    };
+    desc.props
+        .iter()
+        .filter(|p| p.runtime_state && p.kind == PropKind::Bool)
+        .filter(|p| has_field(class, p.key))
+        .map(|p| p.key)
+        .collect()
 }
 
 fn sync_shared_state(class: &str, field: &str) -> String {
@@ -456,21 +469,23 @@ fn sync_shared_state(class: &str, field: &str) -> String {
     out
 }
 
-/// The root property that `sync_shared_state` writes to.
+/// The root properties that `sync_shared_state` writes to, derived from the
+/// catalogue (`PropDesc::runtime_state` with `PropKind::Bool`).
 ///
-/// Its default is the DESIGN-TIME value, so the first frame looks like the
-/// designer even before anything calls `sync_ui`.
+/// Each default is the DESIGN-TIME value (falling back to the catalogue's
+/// `PropDesc::default`), so the first frame looks like the designer even before
+/// anything calls `sync_ui`.
 pub fn shared_state_properties(node: &Node, field: &str) -> Vec<String> {
-    // A Timer has no `visible`, and nor does any other non-visual
-    // component: "universal" turned out to mean "every component that
-    // declares the field". Ask the struct instead of assuming.
+    let desc = builtin_registry().get(&node.class);
     synced_shared_states(&node.class)
         .into_iter()
         .map(|field_name| {
-            let initial = match field_name {
-                "visible" => crate::targets::slint::layout::is_visible(node),
-                "enabled" => crate::targets::slint::layout::is_enabled(node),
-                _ => crate::targets::slint::layout::is_readonly(node),
+            let default_val = desc
+                .and_then(|d| d.prop(field_name))
+                .is_some_and(|p| matches!(p.default, Value::Bool(true)));
+            let initial = match node.props.get(field_name) {
+                Some(Value::Bool(b)) => *b,
+                _ => default_val,
             };
             format!("in-out property <bool> {field}_{field_name}: {initial};")
         })

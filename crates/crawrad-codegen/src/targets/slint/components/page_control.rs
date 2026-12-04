@@ -19,8 +19,12 @@ impl SlintComponentCodegen for PageControlCodegen {
         emit_page_control_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           window.set_{field}_active_page(app_guard.form.{field}.active_page as i32);\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -58,6 +62,17 @@ impl SlintComponentCodegen for PageControlCodegen {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_tab_changed(int);")]
     }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let active_page = match node.props.get("active_page") {
+            Some(Value::Int(i)) if *i >= 0 => *i,
+            _ => 0,
+        };
+        vec![format!(
+            "in-out property <int> {name}_active_page: {active_page};"
+        )]
+    }
 }
 
 pub struct TabSheetCodegen;
@@ -75,8 +90,12 @@ impl SlintComponentCodegen for TabSheetCodegen {
         emit_tab_sheet_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           window.set_{field}_active_page(app_guard.form.{field}.active_page as i32);\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -163,9 +182,11 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
         let h_name = identificador(&h)?;
         calls.push_str(&format!("                    f.form.{h_name}();\n"));
     }
+    let tail = util::emit_sync_tail(16);
     code.push_str(&format!(
         "        {{\n\
          \x20           let form = app.clone();\n\
+         \x20           let weak = window.as_weak();\n\
          \x20           window.on_{field}_tab_changed(move |idx| {{\n\
          \x20               if let Ok(mut f) = form.lock()\n\
          \x20                   && f.form.{field}.enabled\n\
@@ -174,6 +195,7 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
          \x20                   f.form.{field}.active_tab = idx as usize;\n\
          {calls}\
          \x20               }}\n\
+         {tail}\
          \x20           }});\n\
          \x20       }}\n"
     ));
@@ -196,6 +218,12 @@ pub fn emit_slint(
     let name = identificador(node.name())?;
     let pos = layout::position(x, y);
     let children = super::emit_children(doc, reg, node, "    ")?;
+    let tabs: Vec<&Node> = node
+        .children
+        .iter()
+        .filter_map(|cid| doc.node(cid))
+        .filter(|c| c.class == "TabSheet")
+        .collect();
 
     // PageControl tab container
     let mut out = String::new();
@@ -211,6 +239,48 @@ pub fn emit_slint(
     out.push_str("            border-width: 1px;\n");
     out.push_str("            border-color: Palette.border;\n");
     out.push_str("            clip: true;\n");
+    if tabs.is_empty() {
+        out.push_str(&format!(
+            "            property <int> active-page: root.{name}_active_page;\n"
+        ));
+    } else {
+        out.push_str("            Rectangle {\n");
+        out.push_str("                x: 0px;\n");
+        out.push_str("                y: 0px;\n");
+        out.push_str("                width: parent.width;\n");
+        out.push_str("                height: 24px;\n");
+        out.push_str("                background: Palette.control-background;\n");
+        out.push_str("                HorizontalLayout {\n");
+        out.push_str("                    alignment: start;\n");
+        out.push_str("                    spacing: 2px;\n");
+        for (idx, tab) in tabs.iter().enumerate() {
+            let tab_caption = util::escape_slint_string(&layout::text(tab));
+            out.push_str("                    Rectangle {\n");
+            out.push_str("                        min-width: 64px;\n");
+            out.push_str(&format!(
+                "                        background: root.{name}_active_page == {idx} ? Palette.alternate-background : Palette.control-background;\n"
+            ));
+            out.push_str("                        border-width: 1px;\n");
+            out.push_str("                        border-color: Palette.border;\n");
+            out.push_str("                        Text {\n");
+            out.push_str(&format!("                            text: \"{tab_caption}\";\n"));
+            out.push_str("                            color: Palette.foreground;\n");
+            out.push_str("                            font-size: 11px;\n");
+            out.push_str("                            horizontal-alignment: center;\n");
+            out.push_str("                            vertical-alignment: center;\n");
+            out.push_str("                        }\n");
+            out.push_str(&util::emit_enabled_touch_area(
+                24,
+                &name,
+                &format!(
+                    "                            clicked => {{ root.{name}_tab_changed({idx}); }}\n"
+                ),
+            ));
+            out.push_str("                    }\n");
+        }
+        out.push_str("                }\n");
+        out.push_str("            }\n");
+    }
     if !children.is_empty() {
         out.push_str(&children);
     }
@@ -225,13 +295,34 @@ pub fn emit_tab_sheet_slint(
 ) -> Result<String, crate::Erro> {
     let name = identificador(node.name())?;
     let children = super::emit_children(doc, reg, node, "    ")?;
+    let active_cond = doc.parent_of(&node.id).and_then(|pid| {
+        let parent = doc.node(pid)?;
+        if parent.class != "PageControl" {
+            return None;
+        }
+        let parent_name = identificador(parent.name()).ok()?;
+        let idx = parent
+            .children
+            .iter()
+            .filter_map(|cid| doc.node(cid))
+            .filter(|c| c.class == "TabSheet")
+            .position(|c| c.id == node.id)?;
+        Some(format!("root.{parent_name}_active_page == {idx}"))
+    });
 
     let mut out = String::new();
     out.push_str(&format!("        {name} := Rectangle {{\n"));
     out.push_str("            x: 0px;\n");
-    out.push_str("            y: 0px;\n");
-    out.push_str("            width: parent.width;\n");
-    out.push_str("            height: parent.height;\n");
+    if let Some(cond) = active_cond {
+        out.push_str("            y: 24px;\n");
+        out.push_str("            width: parent.width;\n");
+        out.push_str("            height: parent.height - 24px;\n");
+        out.push_str(&format!("            visible: {cond};\n"));
+    } else {
+        out.push_str("            y: 0px;\n");
+        out.push_str("            width: parent.width;\n");
+        out.push_str("            height: parent.height;\n");
+    }
     if !children.is_empty() {
         out.push_str(&children);
     }

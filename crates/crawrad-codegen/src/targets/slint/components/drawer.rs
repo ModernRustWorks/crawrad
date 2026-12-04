@@ -85,9 +85,11 @@ impl SlintComponentCodegen for DrawerCodegen {
             let h_name = identificador(&h)?;
             on_close_call = format!("                    f.form.{h_name}();\n");
         }
+        let tail = util::emit_sync_tail(16);
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_close_clicked(move || {{\n\
              \x20               if let Ok(mut f) = form.lock()\n\
              \x20                   && f.form.{field}.enabled\n\
@@ -95,6 +97,7 @@ impl SlintComponentCodegen for DrawerCodegen {
              \x20                   f.form.{field}.opened = false;\n\
              {on_close_call}\
              \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ))
@@ -114,11 +117,9 @@ impl SlintComponentCodegen for DrawerCodegen {
     ) -> Result<String, crate::Erro> {
         // drawer id
         let name = identificador(node.name())?;
-        let vis = layout::is_visible(node);
         // drawer title text
         let caption = layout::text(node);
         let caption_esc = util::escape_slint_string(&caption);
-        let opened = matches!(node.props.get("opened"), Some(Value::Bool(true)));
         let show_header = !matches!(node.props.get("show_header"), Some(Value::Bool(false)));
         // drawer child nodes
         let children = super::emit_children(doc, reg, node, "    ")?;
@@ -132,7 +133,11 @@ impl SlintComponentCodegen for DrawerCodegen {
         out.push_str("            border-width: 1px;\n");
         out.push_str("            border-color: Palette.border;\n");
         out.push_str("            clip: true;\n");
-        out.push_str(&format!("            visible: {vis} && {opened};\n"));
+        // `opened` is a catalogue `runtime_state` bool root-bound centrally by
+        // `mod.rs`; `inject_shared_bindings` composes this line with
+        // `root.{name}_visible` so opening or closing at runtime updates the
+        // window without ever greying or disabling the drawer.
+        out.push_str(&format!("            visible: root.{name}_opened;\n"));
         if show_header {
             out.push_str("            Rectangle {\n");
             out.push_str("                x: 0px;\n");

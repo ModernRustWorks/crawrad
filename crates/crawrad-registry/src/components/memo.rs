@@ -13,7 +13,7 @@ pub fn memo() -> ComponentDesc {
         prefix: "mmo",
         size: (200.0, 90.0),
         props: [
-            Props::multiline_text("text", "Lines", "Line1\nLine2\nLine3"),
+            Props::multiline_text("text", "Lines", "Line1\nLine2\nLine3").runtime_state(),
             Props::readonly(false),
             Props::word_wrap(true),
             Props::want_returns(true),

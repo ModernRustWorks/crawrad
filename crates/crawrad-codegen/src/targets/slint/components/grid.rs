@@ -130,6 +130,9 @@ impl SlintComponentCodegen for GridCodegen {
              \x20                   row_models.push(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(col_strings))));\n\
              \x20               }}\n\
              \x20               window.set_{field}_cells(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(row_models))));\n\
+             \x20               let (sel_col, sel_row) = app_guard.form.{field}.selected.map_or((-1, -1), |(c, r)| (c as i32, r as i32));\n\
+             \x20               window.set_{field}_selected_col(sel_col);\n\
+             \x20               window.set_{field}_selected_row(sel_row);\n\
              \x20           }}\n\
              \x20       }}\n"
         )
@@ -202,6 +205,7 @@ impl SlintComponentCodegen for GridCodegen {
              \x20                       padding: 0px;\n\
              \x20                       for cell[c] in row: Rectangle {{\n\
              \x20                           width: {default_col_w}px;\n\
+             \x20                           background: (c == root.{name}_selected_col && r == root.{name}_selected_row) ? Palette.accent-background.transparentize(0.75) : transparent;\n\
              \x20                           border-width: 1px;\n\
              \x20                           border-color: Palette.border;\n\
              \x20                           Text {{\n\
@@ -234,6 +238,10 @@ impl SlintComponentCodegen for GridCodegen {
 
     fn slint_properties(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
-        vec![format!("in property <[[string]]> {name}_cells;")]
+        vec![
+            format!("in property <[[string]]> {name}_cells;"),
+            format!("in-out property <int> {name}_selected_col: -1;"),
+            format!("in-out property <int> {name}_selected_row: -1;"),
+        ]
     }
 }
