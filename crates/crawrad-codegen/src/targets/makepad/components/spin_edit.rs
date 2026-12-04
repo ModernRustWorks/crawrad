@@ -28,6 +28,12 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         "text"
     }
 
+    // The component's id sits on the outer overlay `View`; keyboard focus and
+    // `release_disabled` belong on the inner `TextInput`.
+    fn text_path(&self, _node: &Node, field: &str) -> String {
+        format!("{field}_edit")
+    }
+
     fn struct_definition(&self) -> String {
         let r = crawrad_registry::Registry::builtin();
         let desc = r.get("SpinEdit").expect("SpinEdit desc");
@@ -124,12 +130,24 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         // * laying the buttons horizontally (`flow: Right`, `spacing: 0.0`)
         //   takes 32 px, and `right` padding reserves `STEPS + 6.0` so digits
         //   stop before the arrows.
+        let read_only = matches!(
+            node.props.get("readonly"),
+            Some(crawrad_ir::Value::Bool(true))
+        ) || matches!(
+            node.props.get("editor_enabled"),
+            Some(crawrad_ir::Value::Bool(false))
+        );
+        let ro_prop = if read_only {
+            ", is_read_only: true"
+        } else {
+            ""
+        };
         Ok(format!(
             "            {name} = <View> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Overlay, align: {{ x: 1.0, y: 0.0 }}\n\
-             \x20               {name}_edit = <TextInput> {{ width: Fill, height: {h}, margin: 0.0, padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}, empty_text: \"\" }}\n\
+             \x20               {name}_edit = <TextInput> {{ width: Fill, height: {h}, margin: 0.0, padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}, empty_text: \"\"{ro_prop} }}\n\
              \x20               {name}_steps = <View> {{\n\
              \x20                   width: {STEPS:.1}, height: Fill, flow: Right, spacing: 0.0, margin: 0.0\n\
              \x20                   {name}_up = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"▲\", draw_text: {{ text_style: {{ font_size: 8.0 }} }}, draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 }} }}\n\
@@ -148,14 +166,18 @@ fn emit_sync_inner(field: &str, is_inheriting: bool) -> String {
         format!("self.form.{field}.value.to_string()")
     };
     format!(
-        "        // the number, typed only with EditorEnabled\n\
+        // `enabled` is NOT folded in here (same rule as `util::text_input_flags_sync`):
+        // a read-only control keeps focus, caret and selection and refuses only the
+        // edit, while a disabled control loses focus via `release_disabled` and is
+        // dimmed by the `{field}_dim` layer.
+        "        // the number, typed only when writable and EditorEnabled\n\
          \x20       {{\n\
          \x20           let ti = self.ui.text_input(id!({field}_edit));\n\
          \x20           let shown = {shown};\n\
          \x20           if ti.text() != shown {{\n\
          \x20               ti.set_text(cx, &shown);\n\
          \x20           }}\n\
-         \x20           let read_only = !self.form.{field}.editor_enabled || !self.form.{field}.enabled;\n\
+         \x20           let read_only = self.form.{field}.readonly || !self.form.{field}.editor_enabled;\n\
          \x20           if ti.is_read_only() != read_only {{\n\
          \x20               ti.set_is_read_only(cx, read_only);\n\
          \x20           }}\n\

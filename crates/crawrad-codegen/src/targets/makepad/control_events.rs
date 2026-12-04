@@ -151,10 +151,14 @@ fn focus_targets(
             continue;
         }
         let field = identificador(n.name())?;
-        let widget = components::for_class(&n.class)
+        let effective = reg.effective_class(&n.class);
+        let widget = components::for_class(effective)
             .and_then(|c| c.focus_path(doc, n, &field))
             .unwrap_or_else(|| {
-                format!("self.ui.widget(id!({}))", components::text_path(n, &field))
+                format!(
+                    "self.ui.widget(id!({}))",
+                    components::text_path_com(reg, n, &field)
+                )
             });
         let mut names = vec![n.id.clone(), field];
         names.dedup();
@@ -244,10 +248,14 @@ pub fn control_events(
         } else {
             None
         };
-        let focus_widget = components::for_class(&n.class)
+        let effective = reg.effective_class(&n.class);
+        let focus_widget = components::for_class(effective)
             .and_then(|c| c.focus_path(doc, n, &field))
             .unwrap_or_else(|| {
-                format!("self.ui.widget(id!({}))", components::text_path(n, &field))
+                format!(
+                    "self.ui.widget(id!({}))",
+                    components::text_path_com(reg, n, &field)
+                )
             });
         let focus_link = components::for_class(&n.class)
             .filter(|c| c.struct_definition().contains("pub focus_control:"))

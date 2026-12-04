@@ -2,6 +2,7 @@
 //! input box shaped by its mask (`crawrad_runtime_makepad::edit::hold_mask` over `crawrad_runtime::mask`).
 
 use super::codegen::{AppState, EnterKey, MakepadComponentCodegen};
+use super::util;
 use crate::identificador;
 use crate::targets::makepad::{layout, state};
 use crawrad_ir::{Document, Node};
@@ -63,6 +64,10 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
     }
 
     fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        let flags_sync: String = util::text_input_flags_sync(field, false)
+            .lines()
+            .map(|l| format!("    {l}\n"))
+            .collect();
         format!(
             "        {{\n\
              \x20           let ti = self.ui.text_input(id!({field}_edit));\n\
@@ -71,10 +76,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20               self.form.{field}.shown = t.clone();\n\
              \x20               ti.set_text(cx, &t);\n\
              \x20           }}\n\
-             \x20           let read_only = !self.form.{field}.enabled;\n\
-             \x20           if ti.is_read_only() != read_only {{\n\
-             \x20               ti.set_is_read_only(cx, read_only);\n\
-             \x20           }}\n\
+             {flags_sync}\
              \x20           let icon = if self.form.{field}.kind == \"dtkTime\" {{ \"🕒\" }} else {{ \"📅\" }};\n\
              \x20           let glyph = self.ui.label(id!({field}_glyph));\n\
              \x20           if glyph.text() != icon {{\n\
@@ -95,15 +97,18 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
             None => String::new(),
         };
         let handle = format!(
-            "        if crawrad_runtime_makepad::edit::step_date_time_input(\n\
-             \x20           cx,\n\
-             \x20           &self.ui.text_input(id!({field}_edit)),\n\
-             \x20           event,\n\
-             \x20           &self.form.{field}.kind,\n\
-             \x20           &mut self.form.{field}.date_time,\n\
-             \x20           &self.form.{field}.min_date,\n\
-             \x20           &self.form.{field}.max_date,\n\
-             \x20       ) {{\n\
+            "        if self.form.{field}.enabled\n\
+             \x20           && !self.form.{field}.readonly\n\
+             \x20           && crawrad_runtime_makepad::edit::step_date_time_input(\n\
+             \x20               cx,\n\
+             \x20               &self.ui.text_input(id!({field}_edit)),\n\
+             \x20               event,\n\
+             \x20               &self.form.{field}.kind,\n\
+             \x20               &mut self.form.{field}.date_time,\n\
+             \x20               &self.form.{field}.min_date,\n\
+             \x20               &self.form.{field}.max_date,\n\
+             \x20           )\n\
+             \x20       {{\n\
              \x20           self.form.{field}.shown = crawrad_runtime::date_time::iso_to_shown(\n\
              \x20               crawrad_runtime::date_time::DateTimeKind::parse_kind(&self.form.{field}.kind),\n\
              \x20               &self.form.{field}.date_time,\n\
@@ -170,6 +175,8 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
             _ => "dtkDate",
         };
         let icon = if kind == "dtkTime" { "🕒" } else { "📅" };
+        let flags =
+            util::text_input_flags(node).replace("                ", "                    ");
         // Capitals centred in the box by `Edit`'s rule; explicit `height: {h}`
         // because `Fill` drew the inner `TextInput` shorter in `SpinEdit`.
         let top = super::edit::text_top(node, h);
@@ -188,6 +195,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20                   margin: 0.0\n\
              \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}\n\
              \x20                   text: \"{shown}\"\n\
+             {flags}\
              \x20               }}\n\
              \x20               {name}_icon = <View> {{\n\
              \x20                   width: {ICON_WIDTH:.1}, height: Fill\n\

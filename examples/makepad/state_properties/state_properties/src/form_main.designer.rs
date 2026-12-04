@@ -2549,14 +2549,14 @@ impl App {
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
-        // the number, typed only with EditorEnabled
+        // the number, typed only when writable and EditorEnabled
         {
             let ti = self.ui.text_input(id!(spin_edit1_edit));
             let shown = self.form.spin_edit1.value.to_string();
             if ti.text() != shown {
                 ti.set_text(cx, &shown);
             }
-            let read_only = !self.form.spin_edit1.editor_enabled || !self.form.spin_edit1.enabled;
+            let read_only = self.form.spin_edit1.readonly || !self.form.spin_edit1.editor_enabled;
             if ti.is_read_only() != read_only {
                 ti.set_is_read_only(cx, read_only);
             }
@@ -2585,6 +2585,7 @@ impl App {
         {
             let combo_box = self.ui.crawrad_combo_box(id!(combo_box1));
             combo_box.set_editable(cx, self.form.combo_box1.style == "DropDown");
+            combo_box.set_read_only(cx, self.form.combo_box1.readonly);
             combo_box.set_text(cx, &self.form.combo_box1.text);
             combo_box.set_items(cx, self.form.combo_box1.items.as_slice());
             combo_box.set_selected(cx, self.form.combo_box1.selected);
@@ -3151,7 +3152,7 @@ impl App {
                 self.form.date_time_picker1.shown = t.clone();
                 ti.set_text(cx, &t);
             }
-            let read_only = !self.form.date_time_picker1.enabled;
+            let read_only = self.form.date_time_picker1.readonly;
             if ti.is_read_only() != read_only {
                 ti.set_is_read_only(cx, read_only);
             }
@@ -3656,7 +3657,7 @@ impl AppMain for App {
             // TabOrder &[5]
             (self.form.mask_edit1.visible && self.form.mask_edit1.enabled, false, self.ui.widget(id!(mask_edit1))),
             // TabOrder &[6]
-            (self.form.spin_edit1.visible && self.form.spin_edit1.enabled, false, self.ui.widget(id!(spin_edit1))),
+            (self.form.spin_edit1.visible && self.form.spin_edit1.enabled, false, self.ui.widget(id!(spin_edit1_edit))),
             // TabOrder &[7]
             (self.form.combo_box1.visible && self.form.combo_box1.enabled, false, self.ui.widget(id!(combo_box1))),
             // TabOrder &[8]
@@ -3744,15 +3745,18 @@ impl AppMain for App {
                 self.sync_ui(cx);
             }
         }
-        if crawrad_runtime_makepad::edit::step_date_time_input(
-            cx,
-            &self.ui.text_input(id!(date_time_picker1_edit)),
-            event,
-            &self.form.date_time_picker1.kind,
-            &mut self.form.date_time_picker1.date_time,
-            &self.form.date_time_picker1.min_date,
-            &self.form.date_time_picker1.max_date,
-        ) {
+        if self.form.date_time_picker1.enabled
+            && !self.form.date_time_picker1.readonly
+            && crawrad_runtime_makepad::edit::step_date_time_input(
+                cx,
+                &self.ui.text_input(id!(date_time_picker1_edit)),
+                event,
+                &self.form.date_time_picker1.kind,
+                &mut self.form.date_time_picker1.date_time,
+                &self.form.date_time_picker1.min_date,
+                &self.form.date_time_picker1.max_date,
+            )
+        {
             self.form.date_time_picker1.shown = crawrad_runtime::date_time::iso_to_shown(
                 crawrad_runtime::date_time::DateTimeKind::parse_kind(&self.form.date_time_picker1.kind),
                 &self.form.date_time_picker1.date_time,
@@ -3878,7 +3882,7 @@ impl AppMain for App {
                         "edit1" => self.ui.widget(id!(edit1)).set_key_focus(cx),
                         "memo1" => self.ui.widget(id!(memo1)).set_key_focus(cx),
                         "mask_edit1" => self.ui.widget(id!(mask_edit1)).set_key_focus(cx),
-                        "spin_edit1" => self.ui.widget(id!(spin_edit1)).set_key_focus(cx),
+                        "spin_edit1" => self.ui.widget(id!(spin_edit1_edit)).set_key_focus(cx),
                         "combo_box1" => self.ui.widget(id!(combo_box1)).set_key_focus(cx),
                         "check_box1" => self.ui.widget(id!(check_box1)).set_key_focus(cx),
                         "radio_button1" => self.ui.widget(id!(radio_button1)).set_key_focus(cx),

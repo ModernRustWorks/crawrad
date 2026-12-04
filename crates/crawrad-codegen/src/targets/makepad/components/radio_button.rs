@@ -114,12 +114,16 @@ pub fn emit_actions(
     };
     let parent_id = doc.parent_of(&node.id);
     let mut uncheck_siblings = String::new();
+    let mut sibling_locks = String::new();
     for sibling in emitted {
         if sibling.class == "RadioButton"
             && sibling.id != node.id
             && doc.parent_of(&sibling.id) == parent_id
         {
             let sibling_field = identificador(sibling.name())?;
+            sibling_locks.push_str(&format!(
+                "!(self.form.{sibling_field}.checked && self.form.{sibling_field}.readonly) && "
+            ));
             uncheck_siblings.push_str(&format!(
                 "            if self.form.{sibling_field}.checked {{\n\
                  \x20               self.form.{sibling_field}.checked = false;\n\
@@ -144,7 +148,7 @@ pub fn emit_actions(
         )
     };
     code.push_str(&format!(
-        "        if let RadioButtonAction::Clicked = actions.find_widget_action_cast(self.ui.radio_button(id!({field})).widget_uid()) {{\n\
+        "        if {sibling_locks}let RadioButtonAction::Clicked = actions.find_widget_action_cast(self.ui.radio_button(id!({field})).widget_uid()) {{\n\
          {uncheck_siblings}\
          {mark}\
          {on_click_call}\

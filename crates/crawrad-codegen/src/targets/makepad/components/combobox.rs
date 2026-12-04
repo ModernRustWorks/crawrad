@@ -126,6 +126,7 @@ pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
          \x20       {{\n\
          \x20           let combo_box = self.ui.crawrad_combo_box(id!({field}));\n\
          \x20           combo_box.set_editable(cx, self.form.{field}.style == \"DropDown\");\n\
+         \x20           combo_box.set_read_only(cx, self.form.{field}.readonly);\n\
          \x20           combo_box.set_text(cx, &self.form.{field}.text);\n\
          \x20           combo_box.set_items(cx, self.form.{field}.items.as_slice());\n\
          \x20           combo_box.set_selected(cx, self.form.{field}.selected);\n\
