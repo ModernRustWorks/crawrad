@@ -93,7 +93,6 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     let hint = layout::str_val(node, "text_hint").unwrap_or("");
     let hint_esc = util::escape_slint_string(hint);
     let en = layout::is_enabled(node);
-    let read_only = layout::is_readonly(node);
     let pos = layout::position(x, y);
 
     let mut out = String::new();
@@ -107,9 +106,6 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     }
     if !en {
         out.push_str("            enabled: false;\n");
-    }
-    if read_only {
-        out.push_str("            read-only: true;\n");
     }
     out.push_str(&format!(
         "            edited(val) => {{ root.{name}_edited(val); }}\n"
