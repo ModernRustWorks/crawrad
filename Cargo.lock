@@ -892,6 +892,7 @@ dependencies = [
  "crawrad-mcp",
  "crawrad-note",
  "crawrad-os",
+ "flate2",
  "png 0.17.16",
  "rustls-graviola",
  "serde",
