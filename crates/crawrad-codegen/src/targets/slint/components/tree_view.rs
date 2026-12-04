@@ -90,8 +90,18 @@ impl SlintComponentCodegen for TreeViewCodegen {
         format!("TreeView {{ {body} }}")
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           let idx = app_guard.form.{field}.selected.map_or(-1, |i| i as i32);\n\
+             \x20           window.set_{field}_selected_index(idx);\n\
+             \x20           let total = crawrad_runtime::tree::count(&app_guard.form.{field}.items);\n\
+             \x20           let flags: Vec<bool> = (0..total)\n\
+             \x20               .map(|i| app_guard.form.{field}.collapsed.contains(&i))\n\
+             \x20               .collect();\n\
+             \x20           window.set_{field}_collapsed(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(flags))));\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -105,10 +115,12 @@ impl SlintComponentCodegen for TreeViewCodegen {
         let mut code = String::new();
         let on_click_call = util::format_handler_call(node, "on_click")?;
         let on_change_call = util::format_handler_call(node, "on_change")?;
+        let tail = util::emit_sync_tail(16);
 
         code.push_str(&format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_node_clicked(move |idx| {{\n\
              \x20               if let Ok(mut f) = form.lock()\n\
              \x20                   && f.form.{field}.enabled\n\
@@ -118,6 +130,7 @@ impl SlintComponentCodegen for TreeViewCodegen {
              {on_click_call}\
              {on_change_call}\
              \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ));
@@ -154,26 +167,46 @@ impl SlintComponentCodegen for TreeViewCodegen {
         // `items` alone, so a branch drew its arrow and its children never
         // reached the markup: the arrow pointed at nothing (#77). Depth
         // becomes left padding, which is what makes a tree read as a tree.
-        let mut flat: Vec<(usize, &Item, bool)> = Vec::new();
-        fn walk<'a>(nodes: &'a [Item], depth: usize, out: &mut Vec<(usize, &'a Item, bool)>) {
+        let mut flat: Vec<(usize, &Item, bool, Vec<usize>)> = Vec::new();
+        fn walk<'a>(
+            nodes: &'a [Item],
+            depth: usize,
+            ancestors: &[usize],
+            out: &mut Vec<(usize, &'a Item, bool, Vec<usize>)>,
+        ) {
             for n in nodes {
+                let idx = out.len();
                 let has_children = !n.children.is_empty();
-                out.push((depth, n, has_children));
+                out.push((depth, n, has_children, ancestors.to_vec()));
                 if has_children {
-                    walk(&n.children, depth + 1, out);
+                    let mut next = ancestors.to_vec();
+                    next.push(idx);
+                    walk(&n.children, depth + 1, &next, out);
                 }
             }
         }
-        walk(&items, 0, &mut flat);
+        walk(&items, 0, &[], &mut flat);
 
-        for (i, (depth, it, has_children)) in flat.iter().enumerate() {
+        for (i, (depth, it, has_children, ancestors)) in flat.iter().enumerate() {
             let it_esc = util::escape_slint_string(&it.text);
-            let arrow = if *has_children { "\u{25b6} " } else { "  " };
             let indent = 4 + depth * 14;
+            let guard = if ancestors.is_empty() {
+                String::new()
+            } else {
+                let cond = ancestors
+                    .iter()
+                    .map(|a| format!("!root.{name}_collapsed[{a}]"))
+                    .collect::<Vec<_>>()
+                    .join(" && ");
+                format!("if {cond}: ")
+            };
             out.push_str(&format!(
-                "                {name}_node_{i} := Rectangle {{\n"
+                "                {guard}{name}_node_{i} := Rectangle {{\n"
             ));
             out.push_str("                    height: 20px;\n");
+            out.push_str(&format!(
+                "                    background: root.{name}_selected_index == {i} ? Palette.accent-background.transparentize(0.75) : transparent;\n"
+            ));
             out.push_str("                    HorizontalLayout {\n");
             out.push_str(&format!(
                 "                        padding-left: {indent}px;\n"
@@ -184,7 +217,13 @@ impl SlintComponentCodegen for TreeViewCodegen {
             // floated in the middle of the frame instead of starting left.
             out.push_str("                        alignment: start;\n");
             out.push_str("                        Text {\n");
-            out.push_str(&format!("                            text: \"{arrow}\";\n"));
+            if *has_children {
+                out.push_str(&format!(
+                    "                            text: root.{name}_collapsed[{i}] ? \"\u{25b6} \" : \"\u{25bc} \";\n"
+                ));
+            } else {
+                out.push_str("                            text: \"  \";\n");
+            }
             out.push_str("                            font-size: 11px;\n");
             out.push_str("                            vertical-alignment: center;\n");
             out.push_str("                        }\n");
@@ -214,5 +253,39 @@ impl SlintComponentCodegen for TreeViewCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_node_clicked(int);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let items = match node.props.get("items") {
+            Some(v) => Item::list_from(v),
+            None => Vec::new(),
+        };
+        fn count_items(nodes: &[Item]) -> usize {
+            nodes.iter().map(|n| 1 + count_items(&n.children)).sum()
+        }
+        let total = count_items(&items);
+        let collapsed = crate::targets::shared::collapsed_preorder(&items);
+        let collapsed_prop = if total == 0 {
+            format!("in-out property <[bool]> {name}_collapsed;")
+        } else {
+            let flags: Vec<&str> = (0..total)
+                .map(|i| {
+                    if collapsed.contains(&i) {
+                        "true"
+                    } else {
+                        "false"
+                    }
+                })
+                .collect();
+            format!(
+                "in-out property <[bool]> {name}_collapsed: [{}];",
+                flags.join(", ")
+            )
+        };
+        vec![
+            util::selected_index_property(node, "selected_index"),
+            collapsed_prop,
+        ]
     }
 }

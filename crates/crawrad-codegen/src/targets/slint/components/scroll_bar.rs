@@ -82,6 +82,14 @@ impl SlintComponentCodegen for ScrollBarCodegen {
         format!("ScrollBar {{ {body} }}")
     }
 
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           window.set_{field}_value(app_guard.form.{field}.position);\n\
+             \x20       }}\n"
+        )
+    }
+
     fn emit_actions(
         &self,
         // scroll_bar action doc
@@ -98,18 +106,9 @@ impl SlintComponentCodegen for ScrollBarCodegen {
                 calls.push_str(&format!("                    f.form.{h_name}();\n"));
             }
         }
-        Ok(format!(
-            "        {{\n\
-             \x20           let form = app.clone();\n\
-             \x20           window.on_{field}_changed(move |val| {{\n\
-             \x20               if let Ok(mut f) = form.lock()\n\
-             \x20                   && f.form.{field}.enabled\n\
-             \x20               {{\n\
-             \x20                   f.form.{field}.position = val;\n\
-             {calls}\
-             \x20               }}\n\
-             \x20           }});\n\
-             \x20       }}\n"
+        let body = format!("                    f.form.{field}.position = val;\n{calls}");
+        Ok(util::emit_enabled_callback_action(
+            field, "changed", "|val|", &body,
         ))
     }
 
@@ -132,11 +131,6 @@ impl SlintComponentCodegen for ScrollBarCodegen {
         let en = layout::is_enabled(node);
         // resolve scroll range min and max
         let (min, max) = util::extract_min_max_f32(node, 0.0, 100.0);
-        let cur_pos = match node.props.get("position") {
-            Some(Value::Int(i)) => *i as f32,
-            Some(Value::Float(f)) => *f as f32,
-            _ => 0.0,
-        };
         let is_horizontal = w >= h;
         let orientation = if is_horizontal {
             "horizontal"
@@ -151,7 +145,7 @@ impl SlintComponentCodegen for ScrollBarCodegen {
         out.push_str(&format!("            height: {h:.1}px;\n"));
         out.push_str(&format!("            minimum: {min:.1};\n"));
         out.push_str(&format!("            maximum: {max:.1};\n"));
-        out.push_str(&format!("            value: {cur_pos:.1};\n"));
+        out.push_str(&format!("            value <=> root.{name}_value;\n"));
         out.push_str(&format!("            visible: {vis};\n"));
         out.push_str(&format!("            enabled: {en};\n"));
         out.push_str(&format!(
@@ -165,6 +159,18 @@ impl SlintComponentCodegen for ScrollBarCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_changed(float);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let cur_pos = match node.props.get("position") {
+            Some(Value::Int(i)) => *i as f32,
+            Some(Value::Float(f)) => *f as f32,
+            _ => 0.0,
+        };
+        vec![format!(
+            "in-out property <float> {name}_value: {cur_pos:.1};"
+        )]
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {

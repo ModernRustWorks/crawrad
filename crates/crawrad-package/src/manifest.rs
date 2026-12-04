@@ -716,6 +716,10 @@ pub struct PropEntry {
     /// The property can be bound to a data source in the Inspector.
     #[serde(default, skip_serializing_if = "is_false")]
     pub bindable: bool,
+    /// The property is live runtime UI state that targets must keep bound at
+    /// run time rather than baking as a design-time literal.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub runtime_state: bool,
     /// The payload of `kind = "enum"`: the possible values.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
@@ -1186,6 +1190,7 @@ impl PropEntry {
             category: self.category.model(),
             readonly: self.readonly,
             bindable: self.bindable,
+            runtime_state: self.runtime_state,
             // **For `Set`, the flags live in `kind` and nowhere else.**
             //
             // The model's `options` belongs to `Enum`: it is what the Inspector lists in a
@@ -1216,6 +1221,7 @@ impl PropEntry {
             default: write_value(&p.default),
             readonly: p.readonly,
             bindable: p.bindable,
+            runtime_state: p.runtime_state,
             // **The flags of a `Set` also live in `options`.**
             //
             // `options` belonged to `Enum` and only to it; `Set` (ADR 0037) uses the

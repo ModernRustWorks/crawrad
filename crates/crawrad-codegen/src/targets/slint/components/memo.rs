@@ -19,8 +19,8 @@ impl SlintComponentCodegen for MemoCodegen {
         emit_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        util::emit_text_sync(field)
     }
 
     fn emit_actions(
@@ -57,6 +57,10 @@ impl SlintComponentCodegen for MemoCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_edited(string);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        util::text_property(node)
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {
@@ -107,8 +111,6 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
 
 pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
     let name = identificador(node.name())?;
-    let txt = layout::text(node);
-    let text_esc = util::escape_slint_string(&txt);
     let en = layout::is_enabled(node);
     let read_only = layout::is_readonly(node);
     let pos = layout::position(x, y);
@@ -118,7 +120,7 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     out.push_str(&format!("            {pos}\n"));
     out.push_str(&format!("            width: {w:.1}px;\n"));
     out.push_str(&format!("            height: {h:.1}px;\n"));
-    out.push_str(&format!("            text: \"{text_esc}\";\n"));
+    out.push_str(&format!("            text <=> root.{name}_text;\n"));
     if !en {
         out.push_str("            enabled: false;\n");
     }

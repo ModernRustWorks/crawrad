@@ -83,8 +83,19 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
         format!("DateTimePicker {{ {body} }}")
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(mut app_guard) = app.lock() {{\n\
+             \x20           let kind = crawrad_runtime::date_time::DateTimeKind::parse_kind(&app_guard.form.{field}.kind);\n\
+             \x20           let current = window.get_{field}_text();\n\
+             \x20           if let Some(t) = crawrad_runtime::date_time::box_text(kind, current.as_str(), &app_guard.form.{field}.date_time) {{\n\
+             \x20               app_guard.form.{field}.shown = t.clone();\n\
+             \x20               window.set_{field}_text(t.into());\n\
+             \x20           }} else if current.as_str() != app_guard.form.{field}.shown {{\n\
+             \x20               window.set_{field}_text(app_guard.form.{field}.shown.as_str().into());\n\
+             \x20           }}\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -126,8 +137,6 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
     ) -> Result<String, crate::Erro> {
         // date_time_picker component name
         let name = identificador(node.name())?;
-        let shown = crawrad_ir::date_time::shown_of(node);
-        let shown_esc = util::escape_slint_string(&shown);
         let kind = match node.props.get("kind") {
             Some(Value::Str(s)) => s.as_str(),
             _ => "dtkDate",
@@ -185,12 +194,8 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
 ",
         );
         out.push_str(&format!(
-            "                    {name}_input := TextInput {{
-"
-        ));
-        out.push_str(&format!(
-            "                        text: \"{shown_esc}\";
-"
+            "                    {name}_input := TextInput {{\n\
+             \x20                       text <=> root.{name}_text;\n"
         ));
         out.push_str(
             "                        color: Palette.foreground;
@@ -264,6 +269,15 @@ impl SlintComponentCodegen for DateTimePickerCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_edited(string);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let shown = crawrad_ir::date_time::shown_of(node);
+        let shown_esc = util::escape_slint_string(&shown);
+        vec![format!(
+            "in-out property <string> {name}_text: \"{shown_esc}\";"
+        )]
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {

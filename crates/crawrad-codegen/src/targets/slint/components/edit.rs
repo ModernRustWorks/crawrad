@@ -19,8 +19,8 @@ impl SlintComponentCodegen for EditCodegen {
         emit_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        util::emit_text_sync(field)
     }
 
     fn emit_actions(
@@ -63,6 +63,10 @@ impl SlintComponentCodegen for EditCodegen {
         cbs
     }
 
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        util::text_property(node)
+    }
+
     fn std_widgets(&self) -> &'static [&'static str] {
         &["LineEdit"]
     }
@@ -86,8 +90,6 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
 
 pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
     let name = identificador(node.name())?;
-    let text = layout::text(node);
-    let text_esc = util::escape_slint_string(&text);
     let hint = layout::str_val(node, "text_hint").unwrap_or("");
     let hint_esc = util::escape_slint_string(hint);
     let en = layout::is_enabled(node);
@@ -99,7 +101,7 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     out.push_str(&format!("            {pos}\n"));
     out.push_str(&format!("            width: {w:.1}px;\n"));
     out.push_str(&format!("            height: {h:.1}px;\n"));
-    out.push_str(&format!("            text: \"{text_esc}\";\n"));
+    out.push_str(&format!("            text <=> root.{name}_text;\n"));
     if !hint.is_empty() {
         out.push_str(&format!("            placeholder-text: \"{hint_esc}\";\n"));
     }

@@ -207,6 +207,7 @@ impl Props {
             Category::Behavior,
             PropKind::Bool,
         )
+        .runtime_state()
     }
 
     #[note("props-props-visible")]
@@ -218,6 +219,7 @@ impl Props {
             Category::Behavior,
             PropKind::Bool,
         )
+        .runtime_state()
     }
 
     #[note("props-props-parent-font")]
@@ -272,6 +274,7 @@ impl Props {
             Category::Behavior,
             PropKind::Bool,
         )
+        .runtime_state()
     }
 
     #[note("props-props-removable")]
@@ -322,6 +325,7 @@ impl Props {
                 max: i32::MAX as i64,
             },
         )
+        .runtime_state()
     }
 
     #[note("props-props-max-buttons")]
@@ -749,6 +753,7 @@ impl Props {
                 item_class: None,
             },
         )
+        .runtime_state()
     }
 
     #[note("props-props-spin-value")]
@@ -763,6 +768,7 @@ impl Props {
                 max: i32::MAX as i64,
             },
         )
+        .runtime_state()
     }
 
     #[note("props-props-min-value")]
@@ -840,6 +846,7 @@ impl Props {
                 max: 100_000,
             },
         )
+        .runtime_state()
     }
 
     #[note("props-props-multi-select")]
@@ -884,6 +891,7 @@ impl Props {
             Category::Behavior,
             PropKind::Int { min: 0, max: 100 },
         )
+        .runtime_state()
     }
 
     #[note("props-props-tab-position")]
@@ -961,6 +969,7 @@ impl Props {
                 max: 1_000_000,
             },
         )
+        .runtime_state()
     }
 
     #[note("props-props-small-change")]
@@ -1106,6 +1115,7 @@ impl Props {
             Category::Behavior,
             PropKind::Color,
         )
+        .runtime_state()
     }
 
     #[note("props-props-url")]
@@ -1139,6 +1149,7 @@ impl Props {
             Category::Behavior,
             PropKind::Bool,
         )
+        .runtime_state()
     }
 
     #[note("props-props-bevel-shape")]
@@ -1339,6 +1350,7 @@ impl Props {
             Category::Behavior,
             PropKind::Bool,
         )
+        .runtime_state()
     }
 
     #[note("props-props-char-case")]
@@ -2154,6 +2166,7 @@ impl Props {
             Category::Behavior,
             PropKind::Bool,
         )
+        .runtime_state()
     }
 
     #[note("props-props-overlay")]
@@ -2254,7 +2267,8 @@ impl Props {
             Value::Str(default.to_string()),
             Category::Behavior,
             PropKind::String,
-        );
+        )
+        .runtime_state();
         p.bindable = false;
         p
     }

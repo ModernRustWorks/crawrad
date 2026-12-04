@@ -220,6 +220,9 @@ pub struct ExternalProp {
     /// Whether the property can be bound to a data source; a
     /// third-party component declares it like any other flag.
     pub bindable: bool,
+    /// Whether the property is live runtime UI state that targets must keep
+    /// bound at run time rather than baking as a design-time literal.
+    pub runtime_state: bool,
     pub options: Vec<String>,
     pub ref_class: Option<String>,
     pub tree_collection: bool,
@@ -239,6 +242,7 @@ impl From<&PropDesc> for ExternalProp {
             kind: (&p.kind).into(),
             readonly: p.readonly,
             bindable: p.bindable,
+            runtime_state: p.runtime_state,
             options: p.options.iter().map(|s| (*s).to_string()).collect(),
             ref_class: p.ref_class.map(|c| c.to_string()),
             tree_collection: p.tree_collection,
@@ -259,6 +263,7 @@ impl ExternalProp {
             kind: self.kind.into_catalogue(),
             readonly: self.readonly,
             bindable: self.bindable,
+            runtime_state: self.runtime_state,
             options: forever_all(self.options),
             ref_class: self.ref_class.map(forever),
             tree_collection: self.tree_collection,
@@ -466,6 +471,7 @@ pub fn sample_price_edit() -> ExternalComponent {
                 kind: ExternalKind::Text,
                 readonly: false,
                 bindable: false,
+                runtime_state: false,
                 options: Vec::new(),
                 ref_class: None,
                 tree_collection: false,
@@ -481,6 +487,7 @@ pub fn sample_price_edit() -> ExternalComponent {
                 kind: ExternalKind::Int { min: 0, max: 8 },
                 readonly: false,
                 bindable: false,
+                runtime_state: false,
                 options: Vec::new(),
                 ref_class: None,
                 tree_collection: false,

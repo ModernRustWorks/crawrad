@@ -10,7 +10,7 @@ pub fn edit() -> ComponentDesc {
         size: (200.0, 24.0),
         text: TextLine::Centered,
         props: [
-            Props::text("").bindable(),
+            Props::text("").bindable().runtime_state(),
             Props::password_char(""),
             Props::readonly(false),
             Props::text_hint(""),

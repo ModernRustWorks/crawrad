@@ -85,18 +85,12 @@ impl SlintComponentCodegen for DrawerCodegen {
             let h_name = identificador(&h)?;
             on_close_call = format!("                    f.form.{h_name}();\n");
         }
-        Ok(format!(
-            "        {{\n\
-             \x20           let form = app.clone();\n\
-             \x20           window.on_{field}_close_clicked(move || {{\n\
-             \x20               if let Ok(mut f) = form.lock()\n\
-             \x20                   && f.form.{field}.enabled\n\
-             \x20               {{\n\
-             \x20                   f.form.{field}.opened = false;\n\
-             {on_close_call}\
-             \x20               }}\n\
-             \x20           }});\n\
-             \x20       }}\n"
+        let body = format!("                    f.form.{field}.opened = false;\n{on_close_call}");
+        Ok(util::emit_enabled_callback_action(
+            field,
+            "close_clicked",
+            "||",
+            &body,
         ))
     }
 
@@ -114,11 +108,9 @@ impl SlintComponentCodegen for DrawerCodegen {
     ) -> Result<String, crate::Erro> {
         // drawer id
         let name = identificador(node.name())?;
-        let vis = layout::is_visible(node);
         // drawer title text
         let caption = layout::text(node);
         let caption_esc = util::escape_slint_string(&caption);
-        let opened = matches!(node.props.get("opened"), Some(Value::Bool(true)));
         let show_header = !matches!(node.props.get("show_header"), Some(Value::Bool(false)));
         // drawer child nodes
         let children = super::emit_children(doc, reg, node, "    ")?;
@@ -132,7 +124,10 @@ impl SlintComponentCodegen for DrawerCodegen {
         out.push_str("            border-width: 1px;\n");
         out.push_str("            border-color: Palette.border;\n");
         out.push_str("            clip: true;\n");
-        out.push_str(&format!("            visible: {vis} && {opened};\n"));
+        // `visible` and `opened` are catalogue `runtime_state` bools composed
+        // centrally by `mod.rs::bindable_states` / `inject_shared_bindings`
+        // into `visible: root.{name}_visible && root.{name}_opened;`, without
+        // ever greying or disabling the drawer (#74 / #128).
         if show_header {
             out.push_str("            Rectangle {\n");
             out.push_str("                x: 0px;\n");

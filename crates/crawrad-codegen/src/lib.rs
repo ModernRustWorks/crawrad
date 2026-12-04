@@ -1243,3 +1243,7 @@ mod enabled_reaches_all_test;
 #[cfg(test)]
 #[path = "test/readonly_follows_dataset/test.rs"]
 mod readonly_follows_dataset_test;
+
+#[cfg(test)]
+#[path = "test/bindable_reaches_markup/test.rs"]
+mod bindable_reaches_markup_test;

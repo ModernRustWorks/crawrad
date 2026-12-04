@@ -2,7 +2,7 @@
 
 use super::{codegen::SlintComponentCodegen, util};
 use crate::{identificador, targets::slint::layout};
-use crawrad_ir::{Document, Node, Value};
+use crawrad_ir::{Document, Node};
 
 pub struct ListBoxCodegen;
 
@@ -19,8 +19,13 @@ impl SlintComponentCodegen for ListBoxCodegen {
         emit_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           let idx = app_guard.form.{field}.selected.map_or(-1, |i| i as i32);\n\
+             \x20           window.set_{field}_current_item(idx);\n\
+             \x20       }}\n"
+        )
     }
 
     fn emit_actions(
@@ -57,6 +62,10 @@ impl SlintComponentCodegen for ListBoxCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_current_item_changed(int);")]
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        vec![util::selected_index_property(node, "current_item")]
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {
@@ -109,9 +118,11 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
             calls.push_str(&format!("                    f.form.{h_name}();\n"));
         }
     }
+    let tail = util::emit_sync_tail(16);
     code.push_str(&format!(
         "        {{\n\
          \x20           let form = app.clone();\n\
+         \x20           let weak = window.as_weak();\n\
          \x20           window.on_{field}_current_item_changed(move |idx| {{\n\
          \x20               if let Ok(mut f) = form.lock()\n\
          \x20                   && f.form.{field}.enabled\n\
@@ -119,6 +130,7 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
          \x20                   f.form.{field}.selected = if idx >= 0 {{ Some(idx as usize) }} else {{ None }};\n\
          {calls}\
          \x20               }}\n\
+         {tail}\
          \x20           }});\n\
          \x20       }}\n"
     ));
@@ -128,10 +140,6 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
 
 pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
     let name = identificador(node.name())?;
-    let selected_idx = match node.props.get("item_index") {
-        Some(Value::Int(i)) if *i >= 0 => *i,
-        _ => -1,
-    };
     let en = layout::is_enabled(node);
     let pos = layout::position(x, y);
 
@@ -159,9 +167,9 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
         "            ];
 ",
     );
-    if selected_idx >= 0 {
-        out.push_str(&format!("            current-item: {selected_idx};\n"));
-    }
+    out.push_str(&format!(
+        "            current-item <=> root.{name}_current_item;\n"
+    ));
     if !en {
         out.push_str("            enabled: false;\n");
     }

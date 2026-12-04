@@ -77,7 +77,14 @@ pub mod util;
 pub use codegen::SlintComponentCodegen;
 
 use crate::Erro;
-use crawrad_ir::{Document, Node};
+use crawrad_ir::{Document, Node, Value};
+use crawrad_registry::{PropKind, Registry};
+use std::sync::OnceLock;
+
+fn builtin_registry() -> &'static Registry {
+    static REG: OnceLock<Registry> = OnceLock::new();
+    REG.get_or_init(Registry::builtin)
+}
 
 static REGISTRY: &[&'static dyn SlintComponentCodegen] = &[
     &button::ButtonCodegen,
@@ -271,41 +278,93 @@ pub fn emits_slint_element(class: &str) -> bool {
     for_class(class).is_some_and(|c| c.emits_slint_element())
 }
 
-/// Which of the three shared states this class both HAS and slint ACCEPTS
-/// directly on its outer element.
+/// Extracts the outer Slint element type from an emitted element block
+/// (for example `"        btn1 := Button {\n..."` -> `Some("Button")`).
+fn parse_outer_slint_element(elem: &str) -> Option<&str> {
+    for line in elem.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("//") {
+            continue;
+        }
+        let after_id = trimmed
+            .split_once(":=")
+            .map_or(trimmed, |(_, rhs)| rhs)
+            .trim();
+        let elem_type = after_id.trim_end_matches('{').trim();
+        return (!elem_type.is_empty()).then_some(elem_type);
+    }
+    None
+}
+
+/// Which catalogue `runtime_state` boolean properties on `class` map directly
+/// onto an outer property of `outer_elem`.
 ///
-/// `visible` any element takes. `enabled` and `read-only` belong to the
-/// std widgets, so asking only the Rust struct is not enough -- an element
-/// that does not take the property fails to compile. The list is measured,
-/// not guessed: inject for every class that declares the field, build, and
-/// the slint compiler names the ones that refuse.
-pub fn bindable_states(class: &str) -> Vec<(&'static str, &'static str)> {
-    let mut v = Vec::new();
-    if has_field(class, "visible") && emits_slint_element(class) {
-        v.push(("visible", "visible"));
-    }
-    if has_field(class, "enabled") && TAKES_ENABLED.contains(&class) {
-        v.push(("enabled", "enabled"));
-    }
-    if has_field(class, "readonly") && TAKES_READONLY.contains(&class) {
-        v.push(("readonly", "read-only"));
-    }
+/// Derived directly from `crawrad-registry` (`PropDesc::runtime_state` via
+/// [`synced_shared_states`]) rather than hand-kept component class lists,
+/// filtered only by what Slint 1.9.2's `outer_elem` element type accepts:
+///
+/// - `visible` -> `visible` (accepted by every visual Slint element)
+/// - `opened` -> `visible` (composed with `visible` via `&&` in
+///   [`inject_shared_bindings`], never dimming or disabling — #74 / #128)
+/// - `enabled` -> `enabled` (only when `outer_elem` is in
+///   [`SLINT_OUTER_ELEMENTS_WITH_ENABLED`]; plain `Rectangle`,
+///   `HorizontalLayout`, `Text`, and `Image` elements refuse `enabled:` in
+///   Slint 1.9.2 and fall back to outer `opacity` dimming via
+///   [`dims_outer_when_disabled`])
+/// - `readonly` -> `read-only` (only when `outer_elem` is in
+///   [`SLINT_OUTER_ELEMENTS_WITH_READONLY`], i.e. `LineEdit`, `TextEdit`,
+///   `TextInput`; every other Slint element refuses `read-only:`)
+///
+/// Other catalogue boolean runtime states (`checked` on two-way widgets or
+/// custom `RadioButton`, `collapsed` on `CategoryPanel`) still receive root
+/// declarations and `sync_ui` pushes centrally via [`synced_shared_states`],
+/// while each emitter wires them into its own Slint syntax.
+pub fn bindable_states(class: &str, outer_elem: &str) -> Vec<(&'static str, &'static str)> {
+    let mut v: Vec<(&'static str, &'static str)> = synced_shared_states(class)
+        .into_iter()
+        .filter_map(|state| match state {
+            "visible" => Some(("visible", "visible")),
+            "opened" => Some(("opened", "visible")),
+            "enabled" if SLINT_OUTER_ELEMENTS_WITH_ENABLED.contains(&outer_elem) => {
+                Some(("enabled", "enabled"))
+            }
+            "readonly" if SLINT_OUTER_ELEMENTS_WITH_READONLY.contains(&outer_elem) => {
+                Some(("readonly", "read-only"))
+            }
+            _ => None,
+        })
+        .collect();
+    v.sort_by_key(|(state, prop)| match (*prop, *state) {
+        ("visible", "visible") => 0,
+        ("visible", _) => 1,
+        ("enabled", _) => 2,
+        ("read-only", _) => 3,
+        _ => 4,
+    });
     v
 }
 
-/// Whether this class relies on outer `opacity` dimming for `enabled == false`
-/// instead of a native Slint `enabled:` property on its outer element.
-pub fn dims_outer_when_disabled(class: &str) -> bool {
-    emits_slint_element(class) && has_field(class, "enabled") && !TAKES_ENABLED.contains(&class)
+/// Whether `class` relies on outer `opacity` dimming for `enabled == false`
+/// instead of a native Slint `enabled:` property on `outer_elem`.
+///
+/// Derived from `crawrad-registry` (`synced_shared_states(class)` contains
+/// `"enabled"`) and Slint 1.9.2's outer element capability; never triggered for
+/// `readonly`, `opened`, or `collapsed` (#74).
+pub fn dims_outer_when_disabled(class: &str, outer_elem: &str) -> bool {
+    synced_shared_states(class).contains(&"enabled")
+        && !SLINT_OUTER_ELEMENTS_WITH_ENABLED.contains(&outer_elem)
 }
 
-/// Injects the root-bound `visible`, `enabled` / `opacity`, and `read-only`
-/// properties onto a component's outer Slint element, stripping only top-level
-/// literal bindings (brace depth == 1) so nested child `TouchArea` / `TextInput`
-/// bindings remain untouched.
+/// Injects the catalogue-derived outer bindings (`visible` / composed `opened`,
+/// `enabled` / `opacity`, and `read-only`) onto a component's outer Slint
+/// element, stripping only top-level literal bindings (brace depth == 1) so
+/// nested child `TouchArea` / `TextInput` bindings remain untouched.
 pub fn inject_shared_bindings(class: &str, field_name: &str, elem: &str) -> String {
-    let bindable = bindable_states(class);
-    let dim_outer = dims_outer_when_disabled(class);
+    let Some(outer_elem) = parse_outer_slint_element(elem) else {
+        return elem.to_string();
+    };
+    let bindable = bindable_states(class, outer_elem);
+    let dim_outer = dims_outer_when_disabled(class, outer_elem);
     if bindable.is_empty() && !dim_outer {
         return elem.to_string();
     }
@@ -359,16 +418,26 @@ pub fn inject_shared_bindings(class: &str, field_name: &str, elem: &str) -> Stri
         }
     }
 
+    let mut unique_props: Vec<&'static str> = Vec::new();
+    for (_, prop) in &bindable {
+        if !unique_props.contains(prop) {
+            unique_props.push(*prop);
+        }
+    }
+
     let mut bindings = String::new();
-    for (state, prop) in &bindable {
-        let extra: String = kept
+    for prop in unique_props {
+        let mut terms: Vec<String> = bindable
             .iter()
-            .filter(|(p, _)| p == prop)
-            .map(|(_, e)| format!(" && ({e})"))
+            .filter(|(_, p)| *p == prop)
+            .map(|(state, _)| format!("root.{field_name}_{state}"))
             .collect();
-        bindings.push_str(&format!(
-            "            {prop}: root.{field_name}_{state}{extra};\n"
-        ));
+        for (p, expr) in &kept {
+            if p == prop && !terms.iter().any(|t| t == expr) {
+                terms.push(format!("({expr})"));
+            }
+        }
+        bindings.push_str(&format!("            {prop}: {};\n", terms.join(" && ")));
     }
     if dim_outer {
         bindings.push_str(&format!(
@@ -386,61 +455,62 @@ pub fn inject_shared_bindings(class: &str, field_name: &str, elem: &str) -> Stri
     }
 }
 
-/// Classes whose outer slint element natively accepts `enabled:`.
-const TAKES_ENABLED: &[&str] = &[
+/// Slint 1.9.2 outer element types that natively accept `enabled:`.
+///
+/// Measured against `slint-interpreter 1.9.2`. Every other outer Slint element
+/// emitted by this target (`Rectangle`, `HorizontalLayout`, `Text`, `Image`)
+/// refuses `enabled:` at Slint compile time; those classes still declare and
+/// sync `{field}_enabled` via [`synced_shared_states`], dim via outer `opacity`
+/// (`dims_outer_when_disabled`), wire `enabled: root.{field}_enabled;` onto
+/// their inner `TouchArea`/`TextInput`/`CheckBox` elements, and guard their
+/// Rust callbacks with `f.form.{field}.enabled`.
+const SLINT_OUTER_ELEMENTS_WITH_ENABLED: &[&str] = &[
     "Button",
-    "BitBtn",
-    "SpeedButton",
-    "Edit",
-    "Memo",
-    "MaskEdit",
+    "LineEdit",
+    "TextEdit",
     "ComboBox",
     "CheckBox",
-    "Toggle",
-    "TrackBar",
-    "ScrollBar",
-    "ListBox",
-    "LinkLabel",
+    "Switch",
+    "Slider",
+    "StandardListView",
     "GroupBox",
-    "RadioGroup",
+    "TouchArea",
 ];
 
-// Measured against `slint-interpreter 1.9.2`. Every other visual class draws as
-// a plain `Rectangle`, `HorizontalLayout`, `Text`, or `Image` whose outer
-// element has no `enabled:` property; `synced_shared_states` still declares
-// `{field}_enabled` and pushes it in `sync_ui`, `inject_shared_bindings` dims
-// the outer element via `opacity`, and each interactive emitter wires
-// `enabled: root.{field}_enabled;` onto its inner `TouchArea`/`TextInput`/
-// `CheckBox` elements and guards its Rust callbacks with `f.form.{field}.enabled`.
-
-/// Classes whose slint outer element takes `read-only` directly.
-// Only `LineEdit` and `TextEdit` accept `read-only` on the outer element.
-// Two bind it on an inner element instead and are absent here on purpose:
-// `SpinEdit`, whose outer element is a `Rectangle` and which binds
-// `{field}_read_only` onto its inner `TextInput`, and `DateTimePicker`, which
-// does the same. The other twelve value-bearing controls have no `read-only`
-// property on their Slint widget at all, so they enforce `readonly` in their
-// callbacks and let `sync_ui` restore the widget.
-const TAKES_READONLY: &[&str] = &["Edit", "Memo", "MaskEdit"];
-
-/// Shared boolean state fields that receive a root `in-out property` and a
-/// `sync_ui` push.
+/// Slint 1.9.2 outer element types that natively accept `read-only:`.
 ///
-/// Includes `enabled` for every visual class that declares `pub enabled: bool`
-/// (all 44 visual classes), and `readonly` for every class that declares
-/// `pub readonly: bool` (all 16 value-bearing controls).
-fn synced_shared_states(class: &str) -> Vec<&'static str> {
-    let mut v = Vec::new();
-    if has_field(class, "visible") {
-        v.push("visible");
+/// Only `LineEdit`, `TextEdit`, and `TextInput` accept `read-only:` in Slint
+/// 1.9.2. Every other outer element refuses it: `SpinEdit` and `DateTimePicker`
+/// emit a `Rectangle` wrapper and bind `read-only:` onto their inner
+/// `TextInput`, while the remaining value-bearing controls enforce `readonly`
+/// in their callbacks and let `sync_ui` restore the widget without changing
+/// appearance (#74).
+const SLINT_OUTER_ELEMENTS_WITH_READONLY: &[&str] = &["LineEdit", "TextEdit", "TextInput"];
+
+/// Runtime-state boolean fields that receive a root `in-out property <bool>`
+/// and a `sync_ui` push, derived directly from the component catalogue
+/// (`PropDesc::runtime_state` with `PropKind::Bool`).
+///
+/// Every visual Slint class (`emits_slint_element(class) == true`) that
+/// declares a boolean `runtime_state` property in `crawrad-registry` AND
+/// carries a matching `pub <prop>:` field on its generated struct automatically
+/// gets root declaration + `sync_ui` pushing — covering `visible`, `enabled`,
+/// `readonly`, `opened` (`Drawer`), `collapsed` (`CategoryPanel`), `checked`
+/// (`CheckBox`/`Toggle`/`RadioButton`), and any future boolean runtime state
+/// without keeping a hand-maintained property list here.
+pub fn synced_shared_states(class: &str) -> Vec<&'static str> {
+    if !emits_slint_element(class) {
+        return Vec::new();
     }
-    if has_field(class, "enabled") && emits_slint_element(class) {
-        v.push("enabled");
-    }
-    if has_field(class, "readonly") {
-        v.push("readonly");
-    }
-    v
+    let Some(desc) = builtin_registry().get(class) else {
+        return Vec::new();
+    };
+    desc.props
+        .iter()
+        .filter(|p| p.runtime_state && p.kind == PropKind::Bool)
+        .filter(|p| has_field(class, p.key))
+        .map(|p| p.key)
+        .collect()
 }
 
 fn sync_shared_state(class: &str, field: &str) -> String {
@@ -456,21 +526,23 @@ fn sync_shared_state(class: &str, field: &str) -> String {
     out
 }
 
-/// The root property that `sync_shared_state` writes to.
+/// The root properties that `sync_shared_state` writes to, derived from the
+/// catalogue (`PropDesc::runtime_state` with `PropKind::Bool`).
 ///
-/// Its default is the DESIGN-TIME value, so the first frame looks like the
-/// designer even before anything calls `sync_ui`.
+/// Each default is the DESIGN-TIME value (falling back to the catalogue's
+/// `PropDesc::default`), so the first frame looks like the designer even before
+/// anything calls `sync_ui`.
 pub fn shared_state_properties(node: &Node, field: &str) -> Vec<String> {
-    // A Timer has no `visible`, and nor does any other non-visual
-    // component: "universal" turned out to mean "every component that
-    // declares the field". Ask the struct instead of assuming.
+    let desc = builtin_registry().get(&node.class);
     synced_shared_states(&node.class)
         .into_iter()
         .map(|field_name| {
-            let initial = match field_name {
-                "visible" => crate::targets::slint::layout::is_visible(node),
-                "enabled" => crate::targets::slint::layout::is_enabled(node),
-                _ => crate::targets::slint::layout::is_readonly(node),
+            let default_val = desc
+                .and_then(|d| d.prop(field_name))
+                .is_some_and(|p| matches!(p.default, Value::Bool(true)));
+            let initial = match node.props.get(field_name) {
+                Some(Value::Bool(b)) => *b,
+                _ => default_val,
             };
             format!("in-out property <bool> {field}_{field_name}: {initial};")
         })

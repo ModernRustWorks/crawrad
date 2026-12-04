@@ -19,8 +19,9 @@ impl SlintComponentCodegen for RadioButtonCodegen {
         emit_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
-        util::emit_checked_sync(field)
+    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
+        // `checked` is a catalogue `runtime_state` bool synced centrally by `mod.rs`.
+        String::new()
     }
 
     fn emit_actions(
@@ -57,12 +58,6 @@ impl SlintComponentCodegen for RadioButtonCodegen {
     fn slint_callbacks(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
         vec![format!("callback {name}_clicked();")]
-    }
-
-    fn slint_properties(&self, node: &Node) -> Vec<String> {
-        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
-        let checked = crate::targets::slint::layout::is_checked(node);
-        vec![format!("in-out property <bool> {name}_checked: {checked};")]
     }
 }
 

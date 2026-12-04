@@ -35,8 +35,8 @@ impl SlintComponentCodegen for MaskEditCodegen {
         format!("MaskEdit {{ {body} }}")
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        util::emit_text_sync(field)
     }
 
     fn emit_actions(
@@ -66,8 +66,6 @@ impl SlintComponentCodegen for MaskEditCodegen {
     ) -> Result<String, crate::Erro> {
         // mask_edit component name
         let name = identificador(node.name())?;
-        let text = layout::text(node);
-        let text_esc = util::escape_slint_string(&text);
         let mask = match node.props.get("edit_mask") {
             Some(Value::Str(s)) => s.as_str(),
             _ => "",
@@ -84,7 +82,7 @@ impl SlintComponentCodegen for MaskEditCodegen {
         out.push_str(&format!("            {pos}\n"));
         out.push_str(&format!("            width: {w:.1}px;\n"));
         out.push_str(&format!("            height: {h:.1}px;\n"));
-        out.push_str(&format!("            text: \"{text_esc}\";\n"));
+        out.push_str(&format!("            text <=> root.{name}_text;\n"));
         if !hint.is_empty() {
             out.push_str(&format!("            placeholder-text: \"{hint_esc}\";\n"));
         }
@@ -116,6 +114,10 @@ impl SlintComponentCodegen for MaskEditCodegen {
             cbs.push(format!("callback {name}_accepted();"));
         }
         cbs
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        util::text_property(node)
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {

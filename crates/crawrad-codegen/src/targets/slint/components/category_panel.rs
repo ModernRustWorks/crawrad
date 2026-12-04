@@ -76,9 +76,11 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
                  \x20                   }}\n"
             ),
         };
+        let tail = util::emit_sync_tail(16);
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
+             \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_header_clicked(move || {{\n\
              \x20               if let Ok(mut f) = form.lock()\n\
              \x20                   && f.form.{field}.enabled\n\
@@ -86,6 +88,7 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
              \x20                   f.form.{field}.collapsed = !f.form.{field}.collapsed;\n\
              {branch}\
              \x20               }}\n\
+             {tail}\
              \x20           }});\n\
              \x20       }}\n"
         ))
@@ -106,11 +109,9 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         // category_panel id
         let name = identificador(node.name())?;
         let pos = layout::position(x, y);
-        let vis = layout::is_visible(node);
         // category_panel title text
         let caption = layout::text(node);
         let caption_esc = util::escape_slint_string(&caption);
-        let collapsed = matches!(node.props.get("collapsed"), Some(Value::Bool(true)));
         // category_panel child nodes
         let children = super::emit_children(doc, reg, node, "    ")?;
 
@@ -118,11 +119,9 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         out.push_str(&format!("        {name} := Rectangle {{\n"));
         out.push_str(&format!("            {pos}\n"));
         out.push_str(&format!("            width: {w:.1}px;\n"));
-        if collapsed {
-            out.push_str("            height: 24.0px;\n");
-        } else {
-            out.push_str(&format!("            height: {h:.1}px;\n"));
-        }
+        out.push_str(&format!(
+            "            height: root.{name}_collapsed ? 24.0px : {h:.1}px;\n"
+        ));
         // ParentColor: with the switch on the control paints the theme
         // surface and the form behind it reads through; with it off and a
         // real colour, it paints what the designer chose.
@@ -131,7 +130,6 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         out.push_str("            border-width: 1px;\n");
         out.push_str("            border-color: Palette.border;\n");
         out.push_str("            clip: true;\n");
-        out.push_str(&format!("            visible: {vis};\n"));
         out.push_str("            Rectangle {\n");
         out.push_str("                x: 0px;\n");
         out.push_str("                y: 0px;\n");
@@ -141,9 +139,8 @@ impl SlintComponentCodegen for CategoryPanelCodegen {
         out.push_str("                Text {\n");
         out.push_str("                    x: 8px;\n");
         out.push_str("                    y: 4px;\n");
-        let prefix = if collapsed { "+" } else { "-" };
         out.push_str(&format!(
-            "                    text: \"{prefix} {caption_esc}\";\n"
+            "                    text: root.{name}_collapsed ? \"+ {caption_esc}\" : \"- {caption_esc}\";\n"
         ));
         out.push_str("                    color: Palette.foreground;\n");
         out.push_str("                    font-size: 11px;\n");

@@ -475,11 +475,52 @@ pub fn emit_lock_sync_close(indent: usize) -> String {
     format!("{p}}}\n{tail}{cb_indent}}});\n{block_indent}}}\n")
 }
 
-/// Pushes a checked-control's `checked` field onto its Slint root property.
-pub fn emit_checked_sync(field: &str) -> String {
+/// Emits a Slint callback closure guarded by `f.form.{field}.enabled`, running
+/// `body` under the lock and re-syncing the window afterward.
+pub fn emit_enabled_callback_action(field: &str, cb_name: &str, args: &str, body: &str) -> String {
+    let close = emit_lock_sync_close(16);
     format!(
-        "        if let Ok(app_guard) = app.lock() {{\n\
-         \x20           window.set_{field}_checked(app_guard.form.{field}.checked);\n\
+        "        {{\n\
+         \x20           let form = app.clone();\n\
+         \x20           let weak = window.as_weak();\n\
+         \x20           window.on_{field}_{cb_name}(move {args} {{\n\
+         \x20               if let Ok(mut f) = form.lock()\n\
+         \x20                   && f.form.{field}.enabled\n\
+         \x20               {{\n\
+         {body}\
+         {close}"
+    )
+}
+
+/// Declares the root `<int>` property carrying a list/tree control's initial
+/// `item_index` (or `-1` when unset/negative).
+pub fn selected_index_property(node: &Node, suffix: &str) -> String {
+    let name = crate::identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+    let selected_idx = match node.props.get("item_index") {
+        Some(Value::Int(i)) if *i >= 0 => *i,
+        _ => -1,
+    };
+    format!("in-out property <int> {name}_{suffix}: {selected_idx};")
+}
+
+/// Declares the root `<string>` property carrying an editable control's text.
+pub fn text_property(node: &Node) -> Vec<String> {
+    let name = crate::identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+    let text = layout::text(node);
+    let text_esc = escape_slint_string(&text);
+    vec![format!(
+        "in-out property <string> {name}_text: \"{text_esc}\";"
+    )]
+}
+
+/// Pushes an editable control's `text` field onto its Slint root property when
+/// it differs from the window's current text.
+pub fn emit_text_sync(field: &str) -> String {
+    format!(
+        "        if let Ok(app_guard) = app.lock()\n\
+         \x20           && window.get_{field}_text().as_str() != app_guard.form.{field}.text\n\
+         \x20       {{\n\
+         \x20           window.set_{field}_text(app_guard.form.{field}.text.as_str().into());\n\
          \x20       }}\n"
     )
 }

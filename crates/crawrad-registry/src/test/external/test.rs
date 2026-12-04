@@ -59,6 +59,7 @@ fn the_kind_keeps_its_own_payload() {
         kind: ExternalKind::Enum(vec!["a".to_string()]),
         readonly: false,
         bindable: false,
+        runtime_state: false,
         options: vec!["b".to_string()],
         ref_class: None,
         tree_collection: false,

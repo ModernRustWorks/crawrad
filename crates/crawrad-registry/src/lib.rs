@@ -68,6 +68,10 @@ pub struct PropDesc {
     pub readonly: bool,
     /// Property participates in declarative data binding.
     pub bindable: bool,
+    /// Property is live runtime UI state (mutated by user code or the
+    /// control's own handlers) and must reach every target's runtime UI/markup
+    /// rather than being frozen as a design-time literal.
+    pub runtime_state: bool,
     /// Accepted values when kind is enum.
     pub options: &'static [&'static str],
     /// When kind is `Ref`: the class accepted by the reference.
@@ -122,6 +126,7 @@ impl PropDesc {
             kind,
             readonly: false,
             bindable: false,
+            runtime_state: false,
             options: &[],
             ref_class: None,
             tree_collection: false,
@@ -165,6 +170,13 @@ impl PropDesc {
 
     pub fn bindable(mut self) -> Self {
         self.bindable = true;
+        self
+    }
+
+    /// Marks this property as live runtime UI state that every target must
+    /// keep bound at run time (never baked as a design-time literal).
+    pub fn runtime_state(mut self) -> Self {
+        self.runtime_state = true;
         self
     }
 
