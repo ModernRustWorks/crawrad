@@ -306,6 +306,9 @@ impl IdeApp {
         if let Some(jump) = &efeito.handler {
             self.open_handler(cx, jump);
         }
+        if let Some(rename) = &efeito.handler_rename {
+            self.rename_handler_in_code(cx, rename);
+        }
         if let Some(crawrad_actions::DesignerMode::ToggleLive) = efeito.designer {
             self.vivo = !self.vivo;
             let mode = if self.vivo {

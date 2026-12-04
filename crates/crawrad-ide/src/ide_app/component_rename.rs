@@ -40,31 +40,7 @@ impl IdeApp {
             .map(|n| crawrad_host::rename::find_default_handlers(&n.events, &old, &new_name))
             .unwrap_or_default();
 
-        let active = self.host.active_file();
-        let form_stem = active
-            .as_ref()
-            .and_then(|p| p.file_stem().and_then(|s| s.to_str()))
-            .unwrap_or_else(|| {
-                self.host
-                    .doc()
-                    .map(|d| d.ir().root.as_str())
-                    .unwrap_or("form_main")
-            });
-        let form_designer_file = active
-            .as_ref()
-            .and_then(|p| {
-                p.parent()
-                    .map(|dir| dir.join(format!("{form_stem}{}", crawrad_codegen::SUFIXO_GERADO)))
-            })
-            .unwrap_or_else(|| {
-                let root = self.host.workspace_root().unwrap_or_default();
-                root.join("src")
-                    .join(format!("{form_stem}{}", crawrad_codegen::SUFIXO_GERADO))
-            });
-        let form_file_display = form_designer_file
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| format!("{form_stem}{}", crawrad_codegen::SUFIXO_GERADO));
+        let (form_designer_file, form_file_display) = self.host.form_designer_file();
 
         let mut cr = ComponentRename::new(
             node_id,

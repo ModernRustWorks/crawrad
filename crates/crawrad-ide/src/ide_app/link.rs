@@ -31,14 +31,9 @@ impl IdeApp {
         if !jump.inherited {
             return self.abrir_no_codigo(cx, &jump.name);
         }
-        let base = self
-            .host
-            .doc()
-            .and_then(|d| d.ir().inherits().map(str::to_string));
-        let (Some(form), Some(base)) = (self.host.active_file(), base) else {
+        let Some(unit) = self.host.inherited_base_unit() else {
             return;
         };
-        let unit = form.with_file_name(format!("{base}.rs"));
         let text = std::fs::read_to_string(&unit).unwrap_or_default();
         let found = crawrad_codegen::elo::localizar_handler(&text, &jump.name);
         self.abrir_no_editor(cx, unit.clone());
@@ -49,6 +44,48 @@ impl IdeApp {
             Some(d) => format!("{} — {}:{}", jump.name, unit.display(), d.linha),
             None => format!("{} is not in {}", jump.name, unit.display()),
         });
+    }
+
+    pub(super) fn rename_handler_in_code(
+        &mut self,
+        cx: &mut Cx,
+        rename: &crawrad_actions::HandlerRename,
+    ) {
+        let Some(member) = self.membro() else { return };
+        let reviews = &self.diff_reviews;
+        let applied = match self
+            .host
+            .rename_form_handler(&member, &rename.old, &rename.new, |u| {
+                reviews.has_pending_review(u)
+            }) {
+            Ok(Some(a)) => a,
+            Ok(None) => return,
+            Err(e) => return self.status = Some(format!("rename handler: {e}")),
+        };
+        let showing = self.host.center().is_text()
+            && self
+                .abas
+                .active_file()
+                .is_some_and(|f| crawrad_host::references::same_file(f, &applied.unit));
+        if let Some(ref disk) = applied.disk {
+            self.disk.saved(&applied.unit, source::without_cr(disk));
+            if showing {
+                self.base_na_vista = disk.clone();
+            }
+            if applied.buffer.is_none() {
+                self.lsp_notificar_mudanca(&applied.unit, disk);
+                self.lsp_notificar_salvamento(&applied.unit);
+            }
+        }
+        if let (Some(buf), Some(key)) = (&applied.buffer, &applied.buf_key) {
+            self.lsp_notificar_mudanca(key, buf);
+        }
+        if showing && let Some(shown) = applied.buffer.or(applied.disk) {
+            self.code_view().set_text(cx, &shown);
+            self.texto_na_vista = shown;
+            self.refresh_change_bars(cx);
+            self.redraw_editor_tabs(cx);
+        }
     }
 
     #[note("ide-app-link-ideapp-open-component-menu")]
@@ -213,34 +250,12 @@ impl IdeApp {
         };
         let unidade = source::unit_path(&caminho);
         let achar = |u: &std::path::Path| {
-            std::fs::read_to_string(u).ok().and_then(|t| {
-                let def = crawrad_codegen::elo::localizar_handler(&t, handler);
-                let dig = crawrad_codegen::elo::ponto_de_digitacao(&t, handler);
-                // The typing point first: the cursor lands inside the body, at its
-                // indentation, ready to type (the classic designer's double-click).
-                match (def, dig) {
-                    (_, Some(dig)) => Some((
-                        crate::ide_app::PousoCodigo::cursor(dig.linha, dig.coluna),
-                        dig.linha,
-                        dig.coluna,
-                    )),
-                    (Some(d), None) => {
-                        let l_idx = d.linha.saturating_sub(1);
-                        let line_text = t.lines().nth(l_idx).unwrap_or_default();
-                        let start_byte = line_text.find(|c: char| !c.is_whitespace()).unwrap_or(0);
-                        let end_byte = if let Some(brace) = line_text.find('{') {
-                            brace + 1
-                        } else {
-                            line_text.trim_end().len()
-                        };
-                        Some((
-                            crate::ide_app::PousoCodigo::selection(d.linha, start_byte, end_byte),
-                            d.linha,
-                            d.coluna,
-                        ))
-                    }
-                    (None, None) => None,
-                }
+            source::find_handler_landing(u, handler).map(|l| {
+                let landing = match l.selection {
+                    Some((s, e)) => crate::ide_app::PousoCodigo::selection(l.line, s, e),
+                    None => crate::ide_app::PousoCodigo::cursor(l.line, l.col),
+                };
+                (landing, l.line, l.col)
             })
         };
         let mut local = achar(&unidade);

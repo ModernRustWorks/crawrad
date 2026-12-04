@@ -1,4 +1,4 @@
-use crate::{Adicao, crescido, migrar_handlers_renomeados};
+use crate::{Adicao, crescido, migrar_handlers_renomeados, rename_handler_in_unit};
 
 #[test]
 fn renaming_component_renames_handler_preserving_body_and_adds_no_second_fn() {
@@ -202,4 +202,58 @@ fn handler_renamed_by_hand_is_not_moved() {
     }];
     let migrated = migrar_handlers_renomeados(initial, &additions, &[], DESIGNER);
     assert_eq!(migrated, initial);
+}
+
+#[test]
+fn immediate_unit_rename_keeps_body_updates_intra_file_calls_and_preserves_marker() {
+    let initial = r#"impl FormMain {
+    /// `save.on_click`
+    pub fn save(&mut self) {
+        self.total += 1;
+    }
+
+    pub fn helper(&mut self) {
+        self.save();
+    }
+}
+"#;
+    let renamed = rename_handler_in_unit(initial, "save", "confirm_save", &[])
+        .expect("expected immediate rename");
+    assert!(renamed.contains("/// `save.on_click`"), "{renamed}");
+    assert!(
+        renamed.contains("pub fn confirm_save(&mut self)"),
+        "{renamed}"
+    );
+    assert!(renamed.contains("self.total += 1;"), "{renamed}");
+    assert!(renamed.contains("self.confirm_save();"), "{renamed}");
+}
+
+#[test]
+fn immediate_unit_rename_refuses_when_old_is_absent_new_exists_or_neighbour_cites() {
+    let initial = r#"impl FormMain {
+    /// `btn_ok.on_click`
+    pub fn btn_ok_click(&mut self) {
+        self.total += 1;
+    }
+
+    pub fn existing(&mut self) {}
+}
+"#;
+    assert_eq!(
+        rename_handler_in_unit(initial, "hand_renamed", "btn_confirm_click", &[]),
+        None
+    );
+    assert_eq!(
+        rename_handler_in_unit(initial, "btn_ok_click", "existing", &[]),
+        None
+    );
+    assert_eq!(
+        rename_handler_in_unit(
+            initial,
+            "btn_ok_click",
+            "btn_confirm_click",
+            &["pub fn other(f: &mut FormMain) { f.btn_ok_click(); }".into()]
+        ),
+        None
+    );
 }

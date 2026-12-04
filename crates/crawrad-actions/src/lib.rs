@@ -807,6 +807,8 @@ pub struct Effect {
     pub editor: Option<EditorCommand>,
     /// Asks the IDE to open an event handler in the code. See [`HandlerJump`].
     pub handler: Option<HandlerJump>,
+    /// Asks the IDE to rename an event handler in the form's code. See [`HandlerRename`].
+    pub handler_rename: Option<HandlerRename>,
     /// Language code for designer preview (empty for source English).
     pub language: Option<String>,
     /// Language code for project execution (empty for system language).
@@ -820,6 +822,15 @@ pub struct HandlerJump {
     pub name: String,
     /// In the BASE form's unit, and not in this form's.
     pub inherited: bool,
+}
+
+/// Renames an event handler in the form's unit file and open editor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HandlerRename {
+    /// The handler name previously wired on the form.
+    pub old: String,
+    /// The new handler name to rename it to.
+    pub new: String,
 }
 
 #[note("bookmark-effect")]
@@ -6125,7 +6136,12 @@ fn component_actions() -> Vec<Action> {
                         }
                     }
                 }
-                Effect::tx(tx)
+                let mut effect = Effect::tx(tx);
+                effect.handler_rename = Some(HandlerRename {
+                    old,
+                    new: new.to_string(),
+                });
+                effect
             },
         },
         Action {
