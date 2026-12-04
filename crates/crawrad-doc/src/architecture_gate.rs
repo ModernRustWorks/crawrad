@@ -242,7 +242,14 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `.crawrad/notes/ide-app-mcp-host-designer-stage-the-designer.md`, which is
 /// where it belongs, and what is left is the code itself. Measured by the gate:
 /// it refused 33_751 and printed 33_781.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33_781;
+/// Tightened to 33_779 on 03/12/2026 (-2): `IdeApp::rename_handler_in_code`
+/// wires `Effect::handler_rename` so `event.rename` reaches the user's file and
+/// open editor immediately, paid for by moving handler-landing lookup into
+/// `crawrad-project::source::find_handler_landing`, designer-file resolution
+/// and inherited-base unit lookup into `crawrad-host::HostModel`, and
+/// handler-rename execution into `crawrad-codegen`/`crawrad-host`.
+/// Measured by the gate itself: it refused 33_781 and printed 33_779.
+pub const MAX_SHELL_SOURCE_LINES: usize = 33_779;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

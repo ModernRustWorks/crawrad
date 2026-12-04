@@ -202,6 +202,50 @@ pub fn center_content(
     }
 }
 
+/// Suffix shared by every generated designer source file (`*.designer.rs`).
+pub const DESIGNER_SUFFIX: &str = crawrad_codegen::SUFIXO_GERADO;
+
+/// Where the editor should place the caret or selection when jumping to a handler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandlerLanding {
+    pub line: usize,
+    pub col: usize,
+    /// When `Some`, select `(start_byte, end_byte)` on `line`; otherwise place a caret at `(line, col)`.
+    pub selection: Option<(usize, usize)>,
+}
+
+/// Locates the typing point or declaration span for `handler` in `unit` on disk.
+pub fn find_handler_landing(unit: &Path, handler: &str) -> Option<HandlerLanding> {
+    let text = std::fs::read_to_string(unit).ok()?;
+    let def = crawrad_codegen::elo::localizar_handler(&text, handler);
+    let dig = crawrad_codegen::elo::ponto_de_digitacao(&text, handler);
+    // The typing point first: the cursor lands inside the body, at its
+    // indentation, ready to type (the classic designer's double-click).
+    match (def, dig) {
+        (_, Some(dig)) => Some(HandlerLanding {
+            line: dig.linha,
+            col: dig.coluna,
+            selection: None,
+        }),
+        (Some(d), None) => {
+            let line_text = text
+                .lines()
+                .nth(d.linha.saturating_sub(1))
+                .unwrap_or_default();
+            let start = line_text.find(|c: char| !c.is_whitespace()).unwrap_or(0);
+            let end = line_text
+                .find('{')
+                .map_or_else(|| line_text.trim_end().len(), |brace| brace + 1);
+            Some(HandlerLanding {
+                line: d.linha,
+                col: d.coluna,
+                selection: Some((start, end)),
+            })
+        }
+        (None, None) => None,
+    }
+}
+
 /// Locates the 0-based handler line in a unit file on disk.
 pub fn find_handler_line(unit: &Path, handler: &str) -> Option<usize> {
     let text = std::fs::read_to_string(unit).ok()?;

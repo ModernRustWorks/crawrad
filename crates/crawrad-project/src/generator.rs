@@ -200,6 +200,20 @@ pub fn preview_plan(
     plan_with_prepass(member, ir, &package, editing).1
 }
 
+/// Applies an immediate event-handler rename to the form's unit on disk and any
+/// unsaved editor buffer.
+pub fn rename_handler(
+    member: &Path,
+    unit: &Path,
+    unsaved_buffer: Option<&str>,
+    old: &str,
+    new: &str,
+    editing: &dyn Fn(&Path) -> Option<String>,
+) -> Result<crawrad_codegen::HandlerRenameOutcome, String> {
+    crawrad_codegen::apply_handler_rename(member, unit, unsaved_buffer, old, new, editing)
+        .map_err(|e| e.to_string())
+}
+
 // ---------------------------------------------------------------- the plan
 
 #[note("generator-catalog")]

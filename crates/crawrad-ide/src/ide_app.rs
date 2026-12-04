@@ -1257,6 +1257,10 @@ mod testes_do_documento;
 mod designer_stage_tests;
 
 #[cfg(test)]
+#[path = "test/ide_app/event_rename/test.rs"]
+mod event_rename_tests;
+
+#[cfg(test)]
 #[path = "test/ide_app/palette.rs"]
 mod testes_da_paleta;
 

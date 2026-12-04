@@ -186,6 +186,15 @@ pub struct OpenForm {
     pub previous_rect: Option<crawrad_ir::Rect>,
 }
 
+/// Outcome reported to the shell after [`HostModel::rename_form_handler`].
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct HandlerRenameApplied {
+    pub unit: PathBuf,
+    pub buf_key: Option<PathBuf>,
+    pub buffer: Option<String>,
+    pub disk: Option<String>,
+}
+
 #[note("hostmodel")]
 #[derive(Default)]
 pub struct HostModel {
@@ -775,6 +784,81 @@ impl HostModel {
     #[note("hostmodel-editor-buffers-mut")]
     pub fn editor_buffers_mut(&mut self) -> &mut BTreeMap<PathBuf, String> {
         &mut self.editor_buffers
+    }
+
+    /// Renames `old` to `new` in the active form's unit on disk and in its
+    /// unsaved editor buffer (if any), updating `HostModel`'s buffer map.
+    pub fn rename_form_handler(
+        &mut self,
+        member: &Path,
+        old: &str,
+        new: &str,
+        blocked: impl FnOnce(&Path) -> bool,
+    ) -> Result<Option<HandlerRenameApplied>, String> {
+        let Some(form) = self.active_file().map(Path::to_path_buf) else {
+            return Ok(None);
+        };
+        let unit = crawrad_project::source::unit_path(&form);
+        if blocked(&unit) {
+            return Ok(None);
+        }
+        let buf_key = self
+            .open_file_paths()
+            .into_iter()
+            .find(|p| crate::references::same_file(p, &unit));
+        let unsaved = buf_key
+            .as_deref()
+            .and_then(|p| self.buffer(p))
+            .map(str::to_owned);
+        let outcome = crawrad_project::generator::rename_handler(
+            member,
+            &unit,
+            unsaved.as_deref(),
+            old,
+            new,
+            &|p| self.edited_text(p),
+        )?;
+        if let (Some(buf), Some(key)) = (outcome.buffer.as_ref(), buf_key.as_ref()) {
+            self.set_buffer(key.clone(), buf.clone());
+        }
+        Ok(Some(HandlerRenameApplied {
+            unit,
+            buf_key,
+            buffer: outcome.buffer,
+            disk: outcome.disk,
+        }))
+    }
+
+    /// Returns `(path, display_name)` for the active form's generated `.designer.rs` file.
+    pub fn form_designer_file(&self) -> (PathBuf, String) {
+        let suffix = crawrad_project::source::DESIGNER_SUFFIX;
+        let active = self.active_file();
+        let stem = active
+            .and_then(|p| p.file_stem().and_then(|s| s.to_str()))
+            .unwrap_or_else(|| {
+                self.doc()
+                    .map(|d| d.ir().root.as_str())
+                    .unwrap_or("form_main")
+            });
+        let file = active
+            .and_then(|p| p.parent().map(|dir| dir.join(format!("{stem}{suffix}"))))
+            .unwrap_or_else(|| {
+                self.workspace_root()
+                    .unwrap_or_default()
+                    .join("src")
+                    .join(format!("{stem}{suffix}"))
+            });
+        let display = file
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| format!("{stem}{suffix}"));
+        (file, display)
+    }
+
+    /// Returns the base form's companion unit (`<base>.rs`) when the active form inherits one.
+    pub fn inherited_base_unit(&self) -> Option<PathBuf> {
+        let base = self.doc()?.ir().inherits()?;
+        Some(self.active_file()?.with_file_name(format!("{base}.rs")))
     }
 
     #[note("hostmodel-project-forms")]

@@ -729,6 +729,83 @@ fn migrar_handlers_renomeados(
     text
 }
 
+/// Result of applying an immediate event-handler rename to a form unit.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct HandlerRenameOutcome {
+    /// Updated unsaved editor buffer when one was supplied and changed.
+    pub buffer: Option<String>,
+    /// Updated disk text when the unit file existed and was rewritten.
+    pub disk: Option<String>,
+}
+
+/// Renames `old` to `new` in a single form unit while preserving its body.
+///
+/// Returns `None` when nothing should move: `old` is absent (for example,
+/// renamed by hand), `new` already exists as a handler, or another project
+/// source file cites `old`.
+pub fn rename_handler_in_unit(
+    unit_source: &str,
+    old: &str,
+    new: &str,
+    neighbours: &[String],
+) -> Option<String> {
+    if old == new || old.is_empty() || new.is_empty() {
+        return None;
+    }
+    crate::elo::localizar_handler(unit_source, old)?;
+    if crate::elo::localizar_handler(unit_source, new).is_some() {
+        return None;
+    }
+    if neighbours
+        .iter()
+        .any(|v| crate::elo::citado_fora(v, old, 0..0))
+    {
+        return None;
+    }
+    // Preserve `/// \`comp.event\`` marker lines even when the old handler
+    // happens to share the component's own name.
+    let mut renamed = String::with_capacity(unit_source.len());
+    for line in unit_source.split_inclusive('\n') {
+        if parse_marker_line(line).is_some() {
+            renamed.push_str(line);
+        } else {
+            renamed.push_str(&trocar_palavra(line, old, new));
+        }
+    }
+    (renamed != unit_source).then_some(renamed)
+}
+
+/// Applies an immediate event-handler rename to the open editor buffer (if
+/// dirty) and the form's unit file on disk.
+pub fn apply_handler_rename(
+    member_root: &Path,
+    unit_path: &Path,
+    unsaved_buffer: Option<&str>,
+    old: &str,
+    new: &str,
+    editing: &dyn Fn(&Path) -> Option<String>,
+) -> Result<HandlerRenameOutcome, Erro> {
+    let neighbours = neighbours_editing(member_root, unit_path, editing)?;
+    let buffer = unsaved_buffer.and_then(|buf| rename_handler_in_unit(buf, old, new, &neighbours));
+    let disk = match std::fs::read_to_string(unit_path) {
+        Ok(on_disk) => {
+            let renamed = rename_handler_in_unit(&on_disk, old, new, &neighbours);
+            if let Some(ref updated) = renamed {
+                gravar(unit_path, updated)?;
+            }
+            renamed
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(fonte) => {
+            return Err(Erro::Io {
+                caminho: unit_path.display().to_string(),
+                fonte,
+            });
+        }
+    };
+    Ok(HandlerRenameOutcome { buffer, disk })
+}
+
 fn parse_marker_line(line: &str) -> Option<(&str, &str)> {
     let trimmed = line.trim();
     let content = trimmed.strip_prefix("/// `")?.strip_suffix('`')?;
