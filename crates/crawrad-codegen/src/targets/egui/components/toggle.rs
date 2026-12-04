@@ -10,13 +10,6 @@ impl EguiComponentCodegen for ToggleCodegen {
         "Toggle"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["checked"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_TOGGLE)
     }
@@ -51,7 +44,7 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20           ui.painter().circle_filled(knob, 6.0, visuals.strong_text_color().gamma_multiply(fade));\n\
          \x20           let color = if enabled {{ visuals.text_color() }} else {{ visuals.weak_text_color() }};\n\
          \x20           ui.painter().text(egui::pos2(track.right() + 6.0, r.center().y), egui::Align2::LEFT_CENTER, self.{name}.text.as_str(), egui::TextStyle::Body.resolve(ui.style()), color);\n\
-         \x20           if resp.clicked() {{\n\
+         \x20           if resp.clicked() && !self.{name}.readonly {{\n\
          \x20               self.{name}.checked = !self.{name}.checked;\n\
          {calls}\
          \x20           }}\n\

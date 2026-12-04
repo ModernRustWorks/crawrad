@@ -10,13 +10,6 @@ impl EguiComponentCodegen for CheckBoxCodegen {
         "CheckBox"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["checked", "state"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_CHECKBOX)
     }
@@ -93,11 +86,20 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
                                 // box at the right one; a click on either toggles\n\
                                 if self.{nome}.alignment == \"taLeftJustify\" {{\n\
                                     let caption = ui.add(egui::Label::new(self.{nome}.text.as_str()).sense(egui::Sense::click()));\n\
-                                    let mark = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.add({widget_bare})).inner;\n\
-                                    if caption.clicked() {{\n\
+                                    let mark = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {{\n\
+                                        if self.{nome}.readonly {{\n\
+                                            readonly_checkbox(ui, self.{nome}.checked, self.{nome}.state == \"cbGrayed\", \"\")\n\
+                                        }} else {{\n\
+                                            ui.add({widget_bare})\n\
+                                        }}\n\
+                                    }}).inner;\n\
+                                    if !self.{nome}.readonly && caption.clicked() {{\n\
                                         self.{nome}.checked = !self.{nome}.checked;\n\
                                     }}\n\
-                                    caption.clicked() || mark.clicked()\n\
+                                    !self.{nome}.readonly && (caption.clicked() || mark.clicked())\n\
+                                }} else if self.{nome}.readonly {{\n\
+                                    readonly_checkbox(ui, self.{nome}.checked, self.{nome}.state == \"cbGrayed\", self.{nome}.text.as_str());\n\
+                                    false\n\
                                 }} else {{\n\
                                     ui.add({widget}).clicked()\n\
                                 }}\n\

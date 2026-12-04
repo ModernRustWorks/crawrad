@@ -11,13 +11,6 @@ impl EguiComponentCodegen for ChipsCodegen {
         "Chips"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["items", "item_index"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_CHIPS)
     }
@@ -140,7 +133,7 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20               }}\n\
          \x20               let is_sel = self.{name}.item_index >= 0 && self.{name}.item_index as usize == i;\n\
          \x20               paint_chip(&painter, chip_rect, text.as_str(), is_sel, self.{name}.removable, ui.visuals(), font.clone());\n\
-         \x20               if self.{name}.enabled {{\n\
+         \x20               if self.{name}.enabled && !self.{name}.readonly {{\n\
          \x20                   // the chip first, its \"×\" after: in egui the area\n\
          \x20                   // registered last is on top and takes the click\n\
          \x20                   let resp = ui.interact(chip_rect, ui.id().with((\"crawrad_chip\", \"{name}\", i)), egui::Sense::click());\n\

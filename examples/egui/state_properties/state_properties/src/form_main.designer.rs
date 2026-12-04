@@ -3161,6 +3161,146 @@ pub fn hold_text(
     }
     set_text_cursor(ctx, id, at);
 }
+/// Draws a read-only checkbox with the exact layout and visuals of
+/// `egui::Checkbox`, without mutating any `bool` or flashing on click.
+pub fn readonly_checkbox(
+    ui: &mut egui::Ui,
+    checked: bool,
+    indeterminate: bool,
+    text: &str,
+) -> egui::Response {
+    let id = ui.next_auto_id();
+    let response: Option<egui::Response> = ui.ctx().read_response(id);
+    let state = response.map(|r| r.widget_state()).unwrap_or_default();
+    let classes = egui::widget_style::Classes::default();
+    let egui::widget_style::CheckboxStyle {
+        check_size,
+        checkbox_frame,
+        checkbox_size,
+        frame,
+        check_stroke,
+        text_style,
+    } = ui.style().checkbox_style(&classes, state);
+
+    let mut min_size = egui::Vec2::splat(ui.spacing().interact_size.y);
+    min_size.y = min_size.y.max(checkbox_size);
+
+    let mut icon_size = egui::Vec2::splat(checkbox_size);
+    icon_size.y = icon_size.y.max(min_size.y);
+    let rect_id = egui::Id::new("egui::checkbox");
+    let mut atoms = egui::Atoms::new(text);
+    atoms.push_left(egui::Atom::custom(rect_id, icon_size));
+
+    let mut prepared = egui::AtomLayout::new(atoms)
+        .sense(egui::Sense::click())
+        .min_size(min_size)
+        .frame(frame)
+        .allocate(ui);
+
+    prepared.response.widget_info(|| {
+        if indeterminate {
+            egui::WidgetInfo::labeled(egui::WidgetType::Checkbox, ui.is_enabled(), text)
+        } else {
+            egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), checked, text)
+        }
+    });
+
+    if ui.is_rect_visible(prepared.response.rect) {
+        prepared.fallback_text_color = text_style.color;
+        let response = prepared.paint(ui);
+
+        if let Some(rect) = response.rect(rect_id) {
+            let big_icon_rect = egui::Rect::from_center_size(
+                egui::pos2(rect.left() + checkbox_size / 2.0, rect.center().y),
+                egui::Vec2::splat(checkbox_size),
+            );
+            let small_icon_rect =
+                egui::Rect::from_center_size(big_icon_rect.center(), egui::Vec2::splat(check_size));
+            ui.painter().add(egui::epaint::RectShape::new(
+                big_icon_rect.expand(f32::from(checkbox_frame.inner_margin.left)),
+                checkbox_frame.corner_radius,
+                checkbox_frame.fill,
+                checkbox_frame.stroke,
+                egui::StrokeKind::Inside,
+            ));
+
+            if indeterminate {
+                ui.painter().add(egui::Shape::hline(
+                    small_icon_rect.x_range(),
+                    small_icon_rect.center().y,
+                    check_stroke,
+                ));
+            } else if checked {
+                ui.painter().add(egui::Shape::line(
+                    vec![
+                        egui::pos2(small_icon_rect.left(), small_icon_rect.center().y),
+                        egui::pos2(small_icon_rect.center().x, small_icon_rect.bottom()),
+                        egui::pos2(small_icon_rect.right(), small_icon_rect.top()),
+                    ],
+                    check_stroke,
+                ));
+            }
+        }
+        response.response
+    } else {
+        prepared.response
+    }
+}
+/// Draws a read-only track bar with the exact layout and visuals of
+/// `egui::Slider` (including its idle value display), without letting
+/// dragging, arrow keys, or clicking the value box mutate or open an editor.
+pub fn readonly_track_bar(
+    ui: &mut egui::Ui,
+    r: egui::Rect,
+    position: i64,
+    lo: i64,
+    hi: i64,
+    vertical: bool,
+) -> egui::Response {
+    let clamped = position.clamp(lo.min(hi), lo.max(hi));
+    let value_text = ui.style().number_formatter.format(clamped as f64, 0..=0);
+    let text_style = ui.style().drag_value_text_style.clone();
+    let value_btn = egui::Button::new(egui::RichText::new(value_text).text_style(text_style))
+        .wrap_mode(egui::TextWrapMode::Extend)
+        .sense(egui::Sense::click())
+        .gap(0.0)
+        .min_size(ui.spacing().interact_size);
+    let slider = if vertical {
+        egui::Slider::from_get_set(hi as f64..=lo as f64, |_| position as f64)
+            .integer()
+            .vertical()
+            .show_value(false)
+    } else {
+        egui::Slider::from_get_set(lo as f64..=hi as f64, |_| position as f64)
+            .integer()
+            .show_value(false)
+    };
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(r)
+            .layout(egui::Layout::centered_and_justified(
+                egui::Direction::TopDown,
+            )),
+        |ui| {
+            if vertical {
+                ui.vertical(|ui| {
+                    let s = ui.add(slider);
+                    let v = ui.add(value_btn);
+                    s.union(v)
+                })
+                .inner
+            } else {
+                ui.horizontal(|ui| {
+                    let s = ui.add(slider);
+                    let v = ui.add(value_btn);
+                    s.union(v)
+                })
+                .inner
+            }
+        },
+    )
+    .inner
+}
 
 /// Draws the tree. Returns whether the selection changed, and the path of a
 /// node with children that was clicked: the caller folds or unfolds it, after
@@ -4612,13 +4752,18 @@ let clicked = ui
                 "taRightJustify" => egui::Align::Max,
                 _ => egui::Align::Min,
             };
-            let mut __ro_copy = self.edit1.text.clone();
-            let __ro_target = if self.edit1.readonly { &mut __ro_copy } else { &mut self.edit1.text };
             let res = ui
                 .add_enabled_ui(is_enabled, |ui| {
+                    let mut text_view: &str;
+                    let text_buf: &mut dyn egui::TextBuffer = if self.edit1.readonly {
+                        text_view = self.edit1.text.as_str();
+                        &mut text_view
+                    } else {
+                        &mut self.edit1.text
+                    };
                     ui.put(
                         r,
-                        egui::TextEdit::singleline(__ro_target)
+                        egui::TextEdit::singleline(text_buf)
                             .password(!self.edit1.password_char.is_empty())
                             .hint_text(&self.edit1.text_hint)
                             .char_limit(char_limit)
@@ -4627,11 +4772,11 @@ let clicked = ui
                     )
                 })
                 .inner;
-            if res.changed() && self.edit1.numbers_only {
+            if res.changed() && !self.edit1.readonly && self.edit1.numbers_only {
                 self.edit1.text.retain(|c| c.is_ascii_digit());
             }
             // CharCase holds the typed text to its case
-            if res.changed() {
+            if res.changed() && !self.edit1.readonly {
                 self.edit1.text = char_cased(&self.edit1.text, &self.edit1.char_case);
             }
         }
@@ -4716,10 +4861,15 @@ let clicked = ui
                                job.keep_trailing_whitespace = true;
                                ui.fonts_mut(|f| f.layout_job(job))
                            };
-                           let mut __ro_copy = self.memo1.text.clone();
-                           let __ro_target = if self.memo1.readonly { &mut __ro_copy } else { &mut self.memo1.text };
+                           let mut text_view: &str;
+                           let text_buf: &mut dyn egui::TextBuffer = if self.memo1.readonly {
+                               text_view = self.memo1.text.as_str();
+                               &mut text_view
+                           } else {
+                               &mut self.memo1.text
+                           };
                            if ui.add(
-                               egui::TextEdit::multiline(__ro_target)
+                               egui::TextEdit::multiline(text_buf)
                                    .id(edit_id)
                                    .frame(egui::Frame::NONE)
                                    .desired_width(f32::INFINITY)
@@ -4727,7 +4877,7 @@ let clicked = ui
                                   .lock_focus(self.memo1.want_tabs)
                                   .return_key(self.memo1.want_returns.then_some(egui::KeyboardShortcut::new(egui::Modifiers::NONE, egui::Key::Enter)))
                                   .char_limit(if self.memo1.max_length > 0 { self.memo1.max_length as usize } else { usize::MAX })
-                           ).changed() {
+                           ).changed() && !self.memo1.readonly {
                                changed = true;
                            }
                         });
@@ -4785,13 +4935,18 @@ let clicked = ui
                 _ => egui::Align::Min,
             };
             let before = self.mask_edit1.text.clone();
-            let mut __ro_copy = self.mask_edit1.text.clone();
-            let __ro_target = if self.mask_edit1.readonly { &mut __ro_copy } else { &mut self.mask_edit1.text };
             let res = ui
                 .add_enabled_ui(is_enabled, |ui| {
+                    let mut text_view: &str;
+                    let text_buf: &mut dyn egui::TextBuffer = if self.mask_edit1.readonly {
+                        text_view = self.mask_edit1.text.as_str();
+                        &mut text_view
+                    } else {
+                        &mut self.mask_edit1.text
+                    };
                     ui.put(
                         r,
-                        egui::TextEdit::singleline(__ro_target)
+                        egui::TextEdit::singleline(text_buf)
                             .password(!self.mask_edit1.password_char.is_empty())
                             .hint_text(&self.mask_edit1.text_hint)
                             .char_limit(char_limit)
@@ -4800,16 +4955,16 @@ let clicked = ui
                     )
                 })
                 .inner;
-            if res.changed() && self.mask_edit1.numbers_only {
+            if res.changed() && !self.mask_edit1.readonly && self.mask_edit1.numbers_only {
                 self.mask_edit1.text.retain(|c| c.is_ascii_digit());
             }
             // CharCase holds the typed text to its case
-            if res.changed() {
+            if res.changed() && !self.mask_edit1.readonly {
                 self.mask_edit1.text = char_cased(&self.mask_edit1.text, &self.mask_edit1.char_case);
             }
             // the mask shapes what was typed; the cursor goes to
             // the next editable position
-            if res.changed() {
+            if res.changed() && !self.mask_edit1.readonly {
                 hold_text(ui.ctx(), res.id, &mut self.mask_edit1.text, |t, at| crawrad_runtime::mask::EditMask::parse(&self.mask_edit1.edit_mask).hold_edit(&before, t, at));
             }
         }
@@ -4837,7 +4992,6 @@ let clicked = ui
                 ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
             }
         }
-        let __ro = if self.spin_edit1.readonly { Some(self.spin_edit1.clone()) } else { None };
         if self.spin_edit1.visible {
             let before = self.spin_edit1.value;
             let step = self.spin_edit1.increment.max(1);
@@ -4868,9 +5022,10 @@ let clicked = ui
                 // EditorEnabled off: the number is shown left-aligned, not typed
                 if self.spin_edit1.editor_enabled {
                     if self.spin_edit1.readonly {
-                        // Bind a throwaway copy so caret and selection work without mutating the value.
-                        let mut __ro_text = self.spin_edit1.value.to_string();
-                        ui.put(field, egui::TextEdit::singleline(&mut __ro_text).id(edit_id).frame(egui::Frame::NONE.inner_margin(egui::Margin { left: 6, right: 4, top: 2, bottom: 2 })).desired_width(f32::INFINITY).horizontal_align(egui::Align::Min).vertical_align(egui::Align::Center));
+                        ui.data_mut(|d| d.remove::<String>(edit_id));
+                        let display = self.spin_edit1.value.to_string();
+                        let mut text_view = display.as_str();
+                        ui.put(field, egui::TextEdit::singleline(&mut text_view).id(edit_id).frame(egui::Frame::NONE.inner_margin(egui::Margin { left: 6, right: 4, top: 2, bottom: 2 })).desired_width(f32::INFINITY).horizontal_align(egui::Align::Min).vertical_align(egui::Align::Center));
                     } else {
                         // Bare TextEdit instead of DragValue: DragValue draws its own
                         // centred button box when idle, which breaks both single-surface
@@ -4925,9 +5080,6 @@ let clicked = ui
             }
             let _ = before;
         }
-        if let Some(__ro) = __ro {
-            self.spin_edit1.value = __ro.value;
-        }
         if self.spin_edit1.visible && self.spin_edit1.enabled {
             crawrad_tab.push((&[6], r, false, "spin_edit1"));
         }
@@ -4956,7 +5108,6 @@ let clicked = ui
             let c = self.combo_box1.color;
             ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
         }
-        let __ro = if self.combo_box1.readonly { Some(self.combo_box1.clone()) } else { None };
         if self.combo_box1.selected.is_some_and(|i| i >= self.combo_box1.items.len()) {
             self.combo_box1.selected = None;
         }
@@ -4988,13 +5139,18 @@ let clicked = ui
                 let caret_w = 22.0f32;
                 let text_rect = egui::Rect::from_min_max(r.min, egui::pos2(r.max.x - caret_w, r.max.y));
                 let caret_rect = egui::Rect::from_min_max(egui::pos2(r.max.x - caret_w, r.min.y), r.max);
-            let mut __ro_copy = self.combo_box1.text.clone();
-            let __ro_target = if self.combo_box1.readonly { &mut __ro_copy } else { &mut self.combo_box1.text };
-                let text_res = w.put(text_rect, egui::TextEdit::singleline(__ro_target));
+                let mut text_view: &str;
+                let text_buf: &mut dyn egui::TextBuffer = if self.combo_box1.readonly {
+                    text_view = self.combo_box1.text.as_str();
+                    &mut text_view
+                } else {
+                    &mut self.combo_box1.text
+                };
+                let text_res = w.put(text_rect, egui::TextEdit::singleline(text_buf));
                 let caret_res = w.put(caret_rect, egui::Button::new("▾"));
                 let popup_id = ui.make_persistent_id(concat!("combo_box1", "_popup"));
                 let mut is_open = ui.data(|d| d.get_temp::<bool>(popup_id).unwrap_or(false));
-                if text_res.changed() {
+                if text_res.changed() && !self.combo_box1.readonly {
                     is_open = true;
                 }
                 if caret_res.clicked() {
@@ -5003,14 +5159,17 @@ let clicked = ui
                 let filtered = crawrad_runtime::list_selection::matching(&self.combo_box1.items, &self.combo_box1.text);
                 let mut chosen = None;
                 if text_res.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    match filtered.first() {
-                        Some(first) if is_open => chosen = Some(*first),
-                        _ => {
-                            self.combo_box1.selected = self.combo_box1.items.iter().position(|t| t == &self.combo_box1.text);
+                    if !self.combo_box1.readonly {
+                        match filtered.first() {
+                            Some(first) if is_open => chosen = Some(*first),
+                            _ => {
+                                self.combo_box1.selected = self.combo_box1.items.iter().position(|t| t == &self.combo_box1.text);
+                            }
                         }
                     }
                     is_open = false;
                 }
+                let mut close_popup = false;
                 egui::Popup::from_response(&text_res)
                     .open_bool(&mut is_open)
                     .width(r.width())
@@ -5020,11 +5179,18 @@ let clicked = ui
                             for i in &filtered {
                                 let text = self.combo_box1.items[*i].as_str();
                                 if ui.selectable_label(self.combo_box1.selected == Some(*i), text).clicked() {
-                                    chosen = Some(*i);
+                                    if self.combo_box1.readonly {
+                                        close_popup = true;
+                                    } else {
+                                        chosen = Some(*i);
+                                    }
                                 }
                             }
                         });
                     });
+                if close_popup {
+                    is_open = false;
+                }
                 if let Some(i) = chosen {
                     self.combo_box1.selected = Some(i);
                     self.combo_box1.text = self.combo_box1.items[i].clone();
@@ -5044,13 +5210,14 @@ let clicked = ui
                     .show_ui(&mut w, |ui| {
                         for (i, text) in self.combo_box1.items.iter().enumerate() {
                             if ui
-                                .selectable_value(
-                                    &mut self.combo_box1.selected,
-                                    Some(i),
+                                .selectable_label(
+                                    self.combo_box1.selected == Some(i),
                                     text.as_str(),
                                 )
                                 .clicked()
+                                && !self.combo_box1.readonly
                             {
+                                self.combo_box1.selected = Some(i);
                                 picked = true;
                             }
                         }
@@ -5064,10 +5231,6 @@ let clicked = ui
             let changed = self.combo_box1.selected != before || self.combo_box1.text != text_before;
             let _ = picked;
             let _ = changed;
-        }
-        if let Some(__ro) = __ro {
-            self.combo_box1.selected = __ro.selected;
-            self.combo_box1.text = __ro.text;
         }
         if self.combo_box1.visible && self.combo_box1.enabled {
             crawrad_tab.push((&[7], r, false, "combo_box1"));
@@ -5093,7 +5256,6 @@ let clicked = ui
                 ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
             }
         }
-        let __ro = if self.check_box1.readonly { Some(self.check_box1.clone()) } else { None };
         if self.check_box1.visible {
 // `checked` is the truth for on/off; `state` follows it,
 // except for cbGrayed, which only `state` can say
@@ -5116,11 +5278,20 @@ ui.scope_builder(egui::UiBuilder::new().max_rect(r).layout(egui::Layout::left_to
 // box at the right one; a click on either toggles
 if self.check_box1.alignment == "taLeftJustify" {
 let caption = ui.add(egui::Label::new(self.check_box1.text.as_str()).sense(egui::Sense::click()));
-let mark = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.add(egui::Checkbox::new(&mut self.check_box1.checked, "").indeterminate(self.check_box1.state == "cbGrayed"))).inner;
-if caption.clicked() {
+let mark = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+if self.check_box1.readonly {
+readonly_checkbox(ui, self.check_box1.checked, self.check_box1.state == "cbGrayed", "")
+} else {
+ui.add(egui::Checkbox::new(&mut self.check_box1.checked, "").indeterminate(self.check_box1.state == "cbGrayed"))
+}
+}).inner;
+if !self.check_box1.readonly && caption.clicked() {
 self.check_box1.checked = !self.check_box1.checked;
 }
-caption.clicked() || mark.clicked()
+!self.check_box1.readonly && (caption.clicked() || mark.clicked())
+} else if self.check_box1.readonly {
+readonly_checkbox(ui, self.check_box1.checked, self.check_box1.state == "cbGrayed", self.check_box1.text.as_str());
+false
 } else {
 ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as_str()).indeterminate(self.check_box1.state == "cbGrayed")).clicked()
 }
@@ -5143,10 +5314,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                 self.check_box1.checked = next == "cbChecked";
             }
 }
-        if let Some(__ro) = __ro {
-            self.check_box1.checked = __ro.checked;
-            self.check_box1.state = __ro.state;
-        }
         if self.check_box1.visible && self.check_box1.enabled {
             crawrad_tab.push((&[8], r, false, "check_box1"));
         }
@@ -5171,7 +5338,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                 ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
             }
         }
-        let __ro = if self.radio_button1.readonly { Some(self.radio_button1.clone()) } else { None };
         if self.radio_button1.visible {
             let mut builder = egui::UiBuilder::new().max_rect(r);
             if !self.radio_button1.enabled {
@@ -5184,12 +5350,9 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                         .clicked()
                 })
                 .inner;
-            if clicked {
+            if clicked && !self.radio_button1.readonly {
                 self.radio_button1.checked = true;
             }
-        }
-        if let Some(__ro) = __ro {
-            self.radio_button1.checked = __ro.checked;
         }
         if self.radio_button1.visible && self.radio_button1.enabled {
             crawrad_tab.push((&[9], r, false, "radio_button1"));
@@ -5215,7 +5378,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                 ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
             }
         }
-        let __ro = if self.toggle1.readonly { Some(self.toggle1.clone()) } else { None };
         if self.toggle1.visible {
             let enabled = self.toggle1.enabled;
             let resp = ui.interact(r, ui.id().with(("crawrad-toggle", "toggle1")), if enabled { egui::Sense::click() } else { egui::Sense::hover() });
@@ -5229,12 +5391,9 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
             ui.painter().circle_filled(knob, 6.0, visuals.strong_text_color().gamma_multiply(fade));
             let color = if enabled { visuals.text_color() } else { visuals.weak_text_color() };
             ui.painter().text(egui::pos2(track.right() + 6.0, r.center().y), egui::Align2::LEFT_CENTER, self.toggle1.text.as_str(), egui::TextStyle::Body.resolve(ui.style()), color);
-            if resp.clicked() {
+            if resp.clicked() && !self.toggle1.readonly {
                 self.toggle1.checked = !self.toggle1.checked;
             }
-        }
-        if let Some(__ro) = __ro {
-            self.toggle1.checked = __ro.checked;
         }
         if self.toggle1.visible && self.toggle1.enabled {
             crawrad_tab.push((&[10], r, false, "toggle1"));
@@ -5250,22 +5409,26 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
 
         // track_bar1 — TrackBar
         let r = anchor(origin, egui::vec2(280.0, 194.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
-        let __ro = if self.track_bar1.readonly { Some(self.track_bar1.clone()) } else { None };
         if self.track_bar1.visible {
             let is_enabled = self.track_bar1.enabled;
             ui.add_enabled_ui(is_enabled, |ui| {
                 // a vertical bar has `Min` at the top, as the
                 // classic one; egui's starts its range at the bottom
                 let (lo, hi) = (self.track_bar1.min, self.track_bar1.max);
-                let slider = if self.track_bar1.orientation == "Vertical" {
-                    egui::Slider::new(&mut self.track_bar1.position, hi..=lo).vertical()
+                let vertical = self.track_bar1.orientation == "Vertical";
+                let mut resp = if self.track_bar1.readonly {
+                    readonly_track_bar(ui, r, self.track_bar1.position, lo, hi, vertical)
                 } else {
-                    egui::Slider::new(&mut self.track_bar1.position, lo..=hi)
+                    let slider = if vertical {
+                        egui::Slider::new(&mut self.track_bar1.position, hi..=lo).vertical()
+                    } else {
+                        egui::Slider::new(&mut self.track_bar1.position, lo..=hi)
+                    };
+                    ui.put(r, slider)
                 };
-                let mut resp = ui.put(r, slider);
                 // `PageSize`: PageDown moves toward `Max`, PageUp
                 // toward `Min`, as the classic bar does
-                if resp.has_focus() {
+                if resp.has_focus() && !self.track_bar1.readonly {
                     let (down, up) = ui.input(|i| {
                         (i.num_presses(egui::Key::PageDown), i.num_presses(egui::Key::PageUp))
                     });
@@ -5278,12 +5441,9 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                         }
                     }
                 }
-                if resp.changed() {
+                if resp.changed() && !self.track_bar1.readonly {
                 }
             });
-        }
-        if let Some(__ro) = __ro {
-            self.track_bar1.position = __ro.position;
         }
         if self.track_bar1.visible && self.track_bar1.enabled {
             crawrad_tab.push((&[11], r, false, "track_bar1"));
@@ -5452,7 +5612,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
             let c = self.check_list_box1.color;
             ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
         }
-        let __ro = if self.check_list_box1.readonly { Some(self.check_list_box1.clone()) } else { None };
         if self.check_list_box1.visible {
             let mut builder = egui::UiBuilder::new().max_rect(r);
             if !self.check_list_box1.enabled {
@@ -5480,7 +5639,9 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                         .show(ui, |ui| {
                             for (i, text) in self.check_list_box1.items.iter().enumerate() {
                                 let mut checked = self.check_list_box1.checked_items.iter().any(|s| s == text);
-                                if ui.checkbox(&mut checked, text.as_str()).changed() {
+                                if self.check_list_box1.readonly {
+                                    readonly_checkbox(ui, checked, false, text.as_str());
+                                } else if ui.checkbox(&mut checked, text.as_str()).changed() {
                                     toggle_idx = Some((i, checked));
                                 }
                             }
@@ -5492,9 +5653,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                 set_checked_item(&item_strs, &mut checked_vec, idx, on);
                 self.check_list_box1.checked_items = Strings::from_slice(&checked_vec.iter().map(|s| s.as_str()).collect::<Vec<_>>());
             }
-        }
-        if let Some(__ro) = __ro {
-            self.check_list_box1.checked_items = __ro.checked_items;
         }
         if self.check_list_box1.visible && self.check_list_box1.enabled {
             crawrad_tab.push((&[15], r, false, "check_list_box1"));
@@ -5690,8 +5848,10 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
 
         // grid1 — Grid
         let r = anchor(origin, egui::vec2(20.0, 318.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
-        let __ro = if self.grid1.readonly { Some(self.grid1.clone()) } else { None };
         if self.grid1.visible {
+            if self.grid1.readonly {
+                self.grid1.editor = None;
+            }
             let layout = crawrad_runtime::string_grid::GridLayout::from_props(
                 self.grid1.col_count as i64,
                 self.grid1.row_count as i64,
@@ -5756,7 +5916,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                                                     if response.clicked() {
                                                         self.grid1.selected = Some((col, row));
                                                     }
-                                                    if self.grid1.editing && response.double_clicked() {
+                                                    if self.grid1.editing && !self.grid1.readonly && response.double_clicked() {
                                                         self.grid1.editor = Some(self.grid1.cells.get(col, row).to_string());
                                                     }
                                                     response
@@ -5772,9 +5932,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                 });
             let _ = clicked;
             let _ = double;
-        }
-        if let Some(__ro) = __ro {
-            self.grid1.cells = __ro.cells;
         }
         if self.grid1.visible && self.grid1.enabled {
             crawrad_tab.push((&[18], r, false, "grid1"));
@@ -5803,7 +5960,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
             let c = self.multi_select1.color;
             ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
         }
-        let __ro = if self.multi_select1.readonly { Some(self.multi_select1.clone()) } else { None };
         if self.multi_select1.visible {
             let item_strs: Vec<String> = self.multi_select1.items.iter().cloned().collect();
             let selected_strs: Vec<String> = self.multi_select1.selected_items.iter().cloned().collect();
@@ -5837,8 +5993,9 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                 .show_ui(&mut w, |ui| {
                     for (i, text) in self.multi_select1.items.iter().enumerate() {
                         let mut checked = self.multi_select1.selected_items.iter().any(|s| s == text);
-                        let resp = ui.checkbox(&mut checked, text.as_str());
-                        if resp.clicked() {
+                        if self.multi_select1.readonly {
+                            readonly_checkbox(ui, checked, false, text.as_str());
+                        } else if ui.checkbox(&mut checked, text.as_str()).clicked() {
                             toggle_idx = Some(i);
                         }
                     }
@@ -5848,9 +6005,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                 toggle_selected(&item_strs, &mut sel_vec, idx);
                 self.multi_select1.selected_items = Strings::from_slice(&sel_vec.iter().map(|s| s.as_str()).collect::<Vec<_>>());
             }
-        }
-        if let Some(__ro) = __ro {
-            self.multi_select1.selected_items = __ro.selected_items;
         }
         if self.multi_select1.visible && self.multi_select1.enabled {
             crawrad_tab.push((&[19], r, false, "multi_select1"));
@@ -5880,7 +6034,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
             let c = self.chips1.color;
             ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
         }
-        let __ro = if self.chips1.readonly { Some(self.chips1.clone()) } else { None };
         if self.chips1.item_index >= self.chips1.items.len() as i64 {
             self.chips1.item_index = -1;
         }
@@ -5900,7 +6053,7 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                 }
                 let is_sel = self.chips1.item_index >= 0 && self.chips1.item_index as usize == i;
                 paint_chip(&painter, chip_rect, text.as_str(), is_sel, self.chips1.removable, ui.visuals(), font.clone());
-                if self.chips1.enabled {
+                if self.chips1.enabled && !self.chips1.readonly {
                     // the chip first, its "×" after: in egui the area
                     // registered last is on top and takes the click
                     let resp = ui.interact(chip_rect, ui.id().with(("crawrad_chip", "chips1", i)), egui::Sense::click());
@@ -5925,10 +6078,6 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                     }
                 }
             }
-        }
-        if let Some(__ro) = __ro {
-            self.chips1.items = __ro.items;
-            self.chips1.item_index = __ro.item_index;
         }
         if self.chips1.visible && self.chips1.enabled {
             crawrad_tab.push((&[20], r, false, "chips1"));
@@ -6929,7 +7078,6 @@ let clicked = ui
                 ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
             }
         }
-        let __ro = if self.color_box1.readonly { Some(self.color_box1.clone()) } else { None };
         if self.color_box1.visible {
             let before = self.color_box1.selected;
             let swatch = |c: Color| egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a);
@@ -6944,7 +7092,7 @@ let clicked = ui
                             let row = ui.selectable_label(self.color_box1.selected == *c, format!("      {n}"));
                             let at = egui::Rect::from_min_size(row.rect.min + egui::vec2(4.0, 3.0), egui::vec2(14.0, (row.rect.height() - 6.0).max(4.0)));
                             ui.painter().rect_filled(at, 2.0, swatch(*c));
-                            if row.clicked() {
+                            if row.clicked() && !self.color_box1.readonly {
                                 self.color_box1.selected = *c;
                             }
                         }
@@ -6954,9 +7102,6 @@ let clicked = ui
             let chip = egui::Rect::from_min_size(egui::pos2(field.min.x + 5.0, field.center().y - 7.0), egui::vec2(14.0, 14.0));
             ui.painter().rect_filled(chip, 2.0, swatch(self.color_box1.selected));
             let _ = before;
-        }
-        if let Some(__ro) = __ro {
-            self.color_box1.selected = __ro.selected;
         }
         if self.color_box1.visible && self.color_box1.enabled {
             crawrad_tab.push((&[32], r, false, "color_box1"));
@@ -6986,7 +7131,6 @@ let clicked = ui
             let c = self.date_time_picker1.color;
             ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
         }
-        let __ro = if self.date_time_picker1.readonly { Some(self.date_time_picker1.clone()) } else { None };
         if self.date_time_picker1.visible {
             let before_val = self.date_time_picker1.date_time.clone();
             let before = self.date_time_picker1.shown.clone();
@@ -7028,11 +7172,16 @@ let clicked = ui
                 egui::pos2((r.max.x - icon_w).max(r.min.x), r.max.y),
             );
             let res = ui.add_enabled_ui(is_enabled, |ui| {
-                let mut __ro_copy = self.date_time_picker1.shown.clone();
-                let __ro_target = if self.date_time_picker1.readonly { &mut __ro_copy } else { &mut self.date_time_picker1.shown };
+                let mut text_view: &str;
+                let text_buf: &mut dyn egui::TextBuffer = if self.date_time_picker1.readonly {
+                    text_view = self.date_time_picker1.shown.as_str();
+                    &mut text_view
+                } else {
+                    &mut self.date_time_picker1.shown
+                };
                 ui.put(
                     text_rect,
-                    egui::TextEdit::singleline(__ro_target)
+                    egui::TextEdit::singleline(text_buf)
                         .id(edit_id)
                         .frame(egui::Frame::NONE.inner_margin(egui::Margin { left: 6, right: 2, top: 2, bottom: 2 }))
                         .desired_width(f32::INFINITY)
@@ -7051,7 +7200,7 @@ let clicked = ui
                 egui::FontId::proportional(13.0),
                 icon_color,
             );
-            if res.has_focus() {
+            if res.has_focus() && !self.date_time_picker1.readonly {
                 let (up, down) = ui.input(|i| {
                     (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown))
                 });
@@ -7073,7 +7222,7 @@ let clicked = ui
                     }
                 }
             }
-            if res.changed() {
+            if res.changed() && !self.date_time_picker1.readonly {
                 hold_text(ui.ctx(), res.id, &mut self.date_time_picker1.shown, |t, at| crawrad_runtime::mask::EditMask::parse(mask_str).hold_edit(&before, t, at));
                 if let Some(iso) = crawrad_runtime::date_time::shown_to_iso(kind, &self.date_time_picker1.shown) {
                     self.date_time_picker1.date_time = crawrad_runtime::date_time::clamp_iso(
@@ -7084,10 +7233,6 @@ let clicked = ui
                 }
             }
             let _ = before_val;
-        }
-        if let Some(__ro) = __ro {
-            self.date_time_picker1.date_time = __ro.date_time;
-            self.date_time_picker1.shown = __ro.shown;
         }
         if self.date_time_picker1.visible && self.date_time_picker1.enabled {
             crawrad_tab.push((&[33], r, false, "date_time_picker1"));
@@ -7113,7 +7258,6 @@ let clicked = ui
                 ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
             }
         }
-        let __ro = if self.radio_group1.readonly { Some(self.radio_group1.clone()) } else { None };
         if self.radio_group1.item_index >= self.radio_group1.items.len() as i64 {
             self.radio_group1.item_index = -1;
         }
@@ -7133,7 +7277,7 @@ let clicked = ui
                 for (i, item) in self.radio_group1.items.iter().enumerate() {
                     let at = inner.min + egui::vec2((i / rows) as f32 * cell.x, (i % rows) as f32 * cell.y);
                     let on = self.radio_group1.item_index == i as i64;
-                    if ui.put(egui::Rect::from_min_size(at, cell), egui::RadioButton::new(on, item.as_str())).clicked() {
+                    if ui.put(egui::Rect::from_min_size(at, cell), egui::RadioButton::new(on, item.as_str())).clicked() && !self.radio_group1.readonly {
                         picked = Some(i as i64);
                     }
                 }
@@ -7141,9 +7285,6 @@ let clicked = ui
             if let Some(i) = picked {
                 self.radio_group1.item_index = i;
             }
-        }
-        if let Some(__ro) = __ro {
-            self.radio_group1.item_index = __ro.item_index;
         }
         if self.radio_group1.visible && self.radio_group1.enabled {
             crawrad_tab.push((&[34], r, false, "radio_group1"));

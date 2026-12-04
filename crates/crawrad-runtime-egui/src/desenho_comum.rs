@@ -2349,3 +2349,149 @@ pub fn scroll_bar(
     changed
 }
 // [CRAWRAD:FIM scroll_bar]
+
+// [CRAWRAD:INICIO readonly_checkbox]
+/// Draws a read-only checkbox with the exact layout and visuals of
+/// `egui::Checkbox`, without mutating any `bool` or flashing on click.
+pub fn readonly_checkbox(
+    ui: &mut egui::Ui,
+    checked: bool,
+    indeterminate: bool,
+    text: &str,
+) -> egui::Response {
+    let id = ui.next_auto_id();
+    let response: Option<egui::Response> = ui.ctx().read_response(id);
+    let state = response.map(|r| r.widget_state()).unwrap_or_default();
+    let classes = egui::widget_style::Classes::default();
+    let egui::widget_style::CheckboxStyle {
+        check_size,
+        checkbox_frame,
+        checkbox_size,
+        frame,
+        check_stroke,
+        text_style,
+    } = ui.style().checkbox_style(&classes, state);
+
+    let mut min_size = egui::Vec2::splat(ui.spacing().interact_size.y);
+    min_size.y = min_size.y.max(checkbox_size);
+
+    let mut icon_size = egui::Vec2::splat(checkbox_size);
+    icon_size.y = icon_size.y.max(min_size.y);
+    let rect_id = egui::Id::new("egui::checkbox");
+    let mut atoms = egui::Atoms::new(text);
+    atoms.push_left(egui::Atom::custom(rect_id, icon_size));
+
+    let mut prepared = egui::AtomLayout::new(atoms)
+        .sense(egui::Sense::click())
+        .min_size(min_size)
+        .frame(frame)
+        .allocate(ui);
+
+    prepared.response.widget_info(|| {
+        if indeterminate {
+            egui::WidgetInfo::labeled(egui::WidgetType::Checkbox, ui.is_enabled(), text)
+        } else {
+            egui::WidgetInfo::selected(egui::WidgetType::Checkbox, ui.is_enabled(), checked, text)
+        }
+    });
+
+    if ui.is_rect_visible(prepared.response.rect) {
+        prepared.fallback_text_color = text_style.color;
+        let response = prepared.paint(ui);
+
+        if let Some(rect) = response.rect(rect_id) {
+            let big_icon_rect = egui::Rect::from_center_size(
+                egui::pos2(rect.left() + checkbox_size / 2.0, rect.center().y),
+                egui::Vec2::splat(checkbox_size),
+            );
+            let small_icon_rect =
+                egui::Rect::from_center_size(big_icon_rect.center(), egui::Vec2::splat(check_size));
+            ui.painter().add(egui::epaint::RectShape::new(
+                big_icon_rect.expand(f32::from(checkbox_frame.inner_margin.left)),
+                checkbox_frame.corner_radius,
+                checkbox_frame.fill,
+                checkbox_frame.stroke,
+                egui::StrokeKind::Inside,
+            ));
+
+            if indeterminate {
+                ui.painter().add(egui::Shape::hline(
+                    small_icon_rect.x_range(),
+                    small_icon_rect.center().y,
+                    check_stroke,
+                ));
+            } else if checked {
+                ui.painter().add(egui::Shape::line(
+                    vec![
+                        egui::pos2(small_icon_rect.left(), small_icon_rect.center().y),
+                        egui::pos2(small_icon_rect.center().x, small_icon_rect.bottom()),
+                        egui::pos2(small_icon_rect.right(), small_icon_rect.top()),
+                    ],
+                    check_stroke,
+                ));
+            }
+        }
+        response.response
+    } else {
+        prepared.response
+    }
+}
+// [CRAWRAD:FIM readonly_checkbox]
+
+// [CRAWRAD:INICIO readonly_track_bar]
+/// Draws a read-only track bar with the exact layout and visuals of
+/// `egui::Slider` (including its idle value display), without letting
+/// dragging, arrow keys, or clicking the value box mutate or open an editor.
+pub fn readonly_track_bar(
+    ui: &mut egui::Ui,
+    r: egui::Rect,
+    position: i64,
+    lo: i64,
+    hi: i64,
+    vertical: bool,
+) -> egui::Response {
+    let clamped = position.clamp(lo.min(hi), lo.max(hi));
+    let value_text = ui.style().number_formatter.format(clamped as f64, 0..=0);
+    let text_style = ui.style().drag_value_text_style.clone();
+    let value_btn = egui::Button::new(egui::RichText::new(value_text).text_style(text_style))
+        .wrap_mode(egui::TextWrapMode::Extend)
+        .sense(egui::Sense::click())
+        .gap(0.0)
+        .min_size(ui.spacing().interact_size);
+    let slider = if vertical {
+        egui::Slider::from_get_set(hi as f64..=lo as f64, |_| position as f64)
+            .integer()
+            .vertical()
+            .show_value(false)
+    } else {
+        egui::Slider::from_get_set(lo as f64..=hi as f64, |_| position as f64)
+            .integer()
+            .show_value(false)
+    };
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(r)
+            .layout(egui::Layout::centered_and_justified(
+                egui::Direction::TopDown,
+            )),
+        |ui| {
+            if vertical {
+                ui.vertical(|ui| {
+                    let s = ui.add(slider);
+                    let v = ui.add(value_btn);
+                    s.union(v)
+                })
+                .inner
+            } else {
+                ui.horizontal(|ui| {
+                    let s = ui.add(slider);
+                    let v = ui.add(value_btn);
+                    s.union(v)
+                })
+                .inner
+            }
+        },
+    )
+    .inner
+}
+// [CRAWRAD:FIM readonly_track_bar]

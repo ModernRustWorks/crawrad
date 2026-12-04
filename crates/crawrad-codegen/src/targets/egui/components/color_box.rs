@@ -16,13 +16,6 @@ impl EguiComponentCodegen for ColorBoxCodegen {
         "ColorBox"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["selected"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_COLORBOX)
     }
@@ -75,7 +68,7 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                           let row = ui.selectable_label(self.{name}.selected == *c, format!(\"      {{n}}\"));\n\
          \x20                           let at = egui::Rect::from_min_size(row.rect.min + egui::vec2(4.0, 3.0), egui::vec2(14.0, (row.rect.height() - 6.0).max(4.0)));\n\
          \x20                           ui.painter().rect_filled(at, 2.0, swatch(*c));\n\
-         \x20                           if row.clicked() {{\n\
+         \x20                           if row.clicked() && !self.{name}.readonly {{\n\
          \x20                               self.{name}.selected = *c;\n\
          \x20                           }}\n\
          \x20                       }}\n\

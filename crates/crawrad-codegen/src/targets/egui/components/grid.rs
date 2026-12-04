@@ -11,13 +11,6 @@ impl EguiComponentCodegen for GridCodegen {
         "Grid"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["cells"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_GRID)
     }
@@ -77,6 +70,9 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
     let corpo = format!(
         "        if self.{nome}.visible {{\n\
          {antes}\
+         \x20           if self.{nome}.readonly {{\n\
+         \x20               self.{nome}.editor = None;\n\
+         \x20           }}\n\
          \x20           let layout = crawrad_runtime::string_grid::GridLayout::from_props(\n\
          \x20               self.{nome}.col_count as i64,\n\
          \x20               self.{nome}.row_count as i64,\n\
@@ -141,7 +137,7 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                                                   if response.clicked() {{\n\
          \x20                                                       self.{nome}.selected = Some((col, row));\n\
          \x20                                                   }}\n\
-         \x20                                                   if self.{nome}.editing && response.double_clicked() {{\n\
+         \x20                                                   if self.{nome}.editing && !self.{nome}.readonly && response.double_clicked() {{\n\
          \x20                                                       self.{nome}.editor = Some(self.{nome}.cells.get(col, row).to_string());\n\
          \x20                                                   }}\n\
          \x20                                                   response\n\

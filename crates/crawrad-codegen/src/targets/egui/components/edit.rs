@@ -40,7 +40,7 @@ pub fn emit_text_box(
     if let Some(h) = handler(n, "on_change") {
         let h_name = identificador(&h)?;
         event_dispatches.push_str(&format!(
-            "            if res.changed() {{\n                self.{h_name}();\n            }}\n"
+            "            if res.changed() && !self.{nome}.readonly {{\n                self.{h_name}();\n            }}\n"
         ));
     }
     // `OnEnter` / `OnExit` are the control router's (`control_events`), as
@@ -99,13 +99,18 @@ pub fn emit_text_box(
          \x20               _ => egui::Align::Min,\n\
          \x20           }};\n\
          {before_edit}\
-         \x20           let mut __ro_copy = self.{nome}.text.clone();\n\
-         \x20           let __ro_target = if self.{nome}.readonly {{ &mut __ro_copy }} else {{ &mut self.{nome}.text }};\n\
          \x20           let res = ui\n\
          \x20               .add_enabled_ui(is_enabled, |ui| {{\n\
+         \x20                   let mut text_view: &str;\n\
+         \x20                   let text_buf: &mut dyn egui::TextBuffer = if self.{nome}.readonly {{\n\
+         \x20                       text_view = self.{nome}.text.as_str();\n\
+         \x20                       &mut text_view\n\
+         \x20                   }} else {{\n\
+         \x20                       &mut self.{nome}.text\n\
+         \x20                   }};\n\
          \x20                   ui.put(\n\
          \x20                       r,\n\
-         \x20                       egui::TextEdit::singleline(__ro_target)\n\
+         \x20                       egui::TextEdit::singleline(text_buf)\n\
          \x20                           .password(!self.{nome}.password_char.is_empty())\n\
          \x20                           .hint_text(&self.{nome}.text_hint)\n\
          \x20                           .char_limit(char_limit)\n\
@@ -114,11 +119,11 @@ pub fn emit_text_box(
          \x20                   )\n\
          \x20               }})\n\
          \x20               .inner;\n\
-         \x20           if res.changed() && self.{nome}.numbers_only {{\n\
+         \x20           if res.changed() && !self.{nome}.readonly && self.{nome}.numbers_only {{\n\
          \x20               self.{nome}.text.retain(|c| c.is_ascii_digit());\n\
          \x20           }}\n\
          \x20           // CharCase holds the typed text to its case\n\
-         \x20           if res.changed() {{\n\
+         \x20           if res.changed() && !self.{nome}.readonly {{\n\
          \x20               self.{nome}.text = char_cased(&self.{nome}.text, &self.{nome}.char_case);\n\
          \x20           }}\n\
          {after_change}\

@@ -5126,6 +5126,10 @@ mod tab_order_test;
 #[path = "test/data_grid/test.rs"]
 mod data_grid_test;
 
+#[cfg(test)]
+#[path = "test/readonly_widgets/test.rs"]
+mod readonly_widgets_test;
+
 /// What RXP knows how to draw. See [`Runtime::classes`].
 pub const CLASSES: &[&str] = &[
     "BitBtn",

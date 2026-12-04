@@ -476,7 +476,7 @@ fn ui_rs_inner(
     };
     // the designer's own bevel lines, card and category header
     let bevel = format!(
-        "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+        "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
         if usados.contains("Bevel") {
             trecho("bevel")
         } else {
@@ -558,6 +558,21 @@ fn ui_rs_inner(
         // the MaskEdit's mask, on every change; DateTimePicker
         if usados.contains("MaskEdit") || usados.contains("DateTimePicker") {
             trecho("mask_edit")
+        } else {
+            String::new()
+        },
+        // read-only checkbox painted with `egui::Checkbox` visuals without mutating a `bool`
+        if usados.contains("CheckBox")
+            || usados.contains("CheckListBox")
+            || usados.contains("MultiSelect")
+        {
+            trecho("readonly_checkbox")
+        } else {
+            String::new()
+        },
+        // read-only track bar painted with `egui::Slider` visuals without an editable DragValue
+        if usados.contains("TrackBar") {
+            trecho("readonly_track_bar")
         } else {
             String::new()
         },

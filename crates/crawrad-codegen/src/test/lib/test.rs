@@ -307,7 +307,7 @@ fn o_edit_vira_campo_com_o_texto_do_documento() {
         ui.contains("text: \"Fulano\".to_string()"),
         "designer text is initial value:\n{ui}"
     );
-    assert!(ui.contains("egui::TextEdit::singleline(__ro_target)"));
+    assert!(ui.contains("egui::TextEdit::singleline(text_buf)"));
 }
 
 #[test]
@@ -1869,10 +1869,7 @@ fn o_checked_do_documento_vira_o_estado_inicial() {
 fn o_memo_e_multilinha_e_a_lista_tem_a_colecao() {
     let arqs = gerar(&com_todos());
     let ui = conteudo(&arqs, "src/form_main.designer.rs");
-    assert!(
-        ui.contains("egui::TextEdit::multiline(__ro_target)"),
-        "{ui}"
-    );
+    assert!(ui.contains("egui::TextEdit::multiline(text_buf)"), "{ui}");
     assert!(ui.contains("const LST_CIDADES_ITEMS: &[&str] = &["), "{ui}");
     assert!(
         init_has(
@@ -2041,7 +2038,7 @@ fn fatia_do_clique(fonte: &str, nome: &str) -> String {
     let i = fonte.find(&marca).unwrap_or_else(|| {
         panic!("could not find snippet for `{nome}` in generated code:\n{fonte}")
     });
-    let ini = fonte[..i].rfind("if clicked {").unwrap_or(i);
+    let ini = fonte[..i].rfind("if clicked ").unwrap_or(i);
     // the whole block, braces matched: it holds nested `if`s
     let mut depth = 0usize;
     let mut fim = fonte.len();

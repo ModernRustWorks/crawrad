@@ -1231,3 +1231,7 @@ mod dataset_actions_test;
 #[cfg(test)]
 #[path = "test/show_hint_const/test.rs"]
 mod show_hint_const_test;
+
+#[cfg(test)]
+#[path = "test/readonly_prevents/test.rs"]
+mod readonly_prevents_test;
