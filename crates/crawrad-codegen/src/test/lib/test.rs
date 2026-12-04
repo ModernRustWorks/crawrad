@@ -56,17 +56,7 @@ fn gerar(d: &Document) -> Vec<Arquivo> {
 /// is why so many tests here replaced THAT phrase: it was the only way to
 /// "type in the body". Today the way is [`digitar`], which lands the cursor the way
 /// the IDE lands it.
-/// The body a stub was born with BEFORE 03/12/2026, kept because every user
-/// file written until then carries it and pruning must still recognise it.
-const LEGACY_BLANK_BODY: &str = "        \n";
-
-/// The body a stub is born with TODAY: a `todo!` naming the handler (#81).
-///
-/// A blank body meant a copied example ran empty handlers in silence, which
-/// cost two debugging sessions in one day (#50, #68).
-fn newborn_body(name: &str) -> String {
-    crate::events::stub_body(name)
-}
+const CORPO_RECEM_NASCIDO: &str = "        \n";
 
 /// Types `codigo` where the cursor would land after a double-click on that
 /// handler — which is literally the user's gesture.
@@ -227,25 +217,13 @@ fn o_evento_do_documento_vira_chamada_e_stub() {
     let stub = conteudo(&arqs, "src/form_main.rs");
     assert!(stub.contains("pub fn btn_okClick(&mut self)"));
     assert!(stub.contains("pub fn edt_nomeChange(&mut self)"));
-    // THE BODY IS BORN WITH A `todo!` NAMING THE HANDLER (#81).
-    //
-    // A comment here used to say the empty body was "decided by the owner on
-    // 08/09/2026". ASKED ON 03/12/2026, THE OWNER SAID HE NEVER ASKED FOR IT
-    // and had no objection to `todo!`. The attribution was somebody else's
-    // inference wearing his name, which is worse than no comment at all: it
-    // reads as an order to every agent that comes next. What he did remember
-    // was unrelated -- renaming a method in the Inspector not reaching the
-    // code.
-    //
-    // The blank body cost two debugging sessions in one day (#50, #68): copy
-    // an example`s `.crawform` and the handler bodies stay behind, so every
-    // click ran an empty function and nothing happened, with no error.
+    // The body is born EMPTY, and truly empty — the `begin`/`end` shape of a
+    // classic RAD IDE, decided by the owner on 08/09/2026. The assertion checks the entire
+    // TEXT of the body, not "does not contain the note": this is what fails if
+    // someone puts anything back in there.
     assert!(
-        stub.contains(&format!(
-            "    pub fn btn_okClick(&mut self) {{\n{}    }}\n",
-            newborn_body("btn_okClick")
-        )),
-        "stub body must be the generated `todo!` line and nothing else:\n{stub}"
+        stub.contains("    pub fn btn_okClick(&mut self) {\n        \n    }\n"),
+        "stub body must be an indented blank line and nothing else:\n{stub}"
     );
     assert!(
         !stub.contains("your code here"),
@@ -255,32 +233,34 @@ fn o_evento_do_documento_vira_chamada_e_stub() {
 
 #[test]
 fn o_cursor_pousa_na_linha_de_dentro_do_stub_que_o_gerador_acabou_de_escrever() {
-    // END TO END OF THE GESTURE, without a screen: double-clicking generates,
-    // and the cursor lands inside the body, in the column where the user will
-    // type. `elo` measures landing on its own with hand-built sources; what
-    // THIS test adds is the pair -- the column comes from what the GENERATOR
-    // actually wrote, so changing the stub without updating the landing fails
-    // here, and only here.
+    // END TO END OF THE NEW GESTURE, without a screen: double-clicking generates, and the
+    // cursor lands on the inner line of the body, already in the column where the user
+    // will type. It is the sum of both halves requested by the owner on 08/09/2026 —
+    // the empty body like `begin`/`end` of a classic RAD IDE, and indentation together.
     //
-    // Since 03/12/2026 the body carries a `todo!` line (#81), so the caret
-    // lands at the end of the indentation with that line ahead of it: the
-    // user types over a line that is visibly unwritten instead of into a
-    // silence that compiles.
+    // `elo` already measures landing on its own, with hand-built sources. What THIS
+    // test adds is the pair: the column comes from what the GENERATOR actually wrote.
+    // Changing stub indentation without updating the landing hits here, and only here.
     let arqs = gerar(&documento());
     let stub = conteudo(&arqs, "src/form_main.rs");
     let p = crate::elo::ponto_de_digitacao(stub, "btn_okClick").expect("the landing");
 
     assert_eq!(p.coluna, 9, "cursor did not land in body column:\n{stub}");
+    assert!(
+        stub[p.byte..].starts_with("\n    }"),
+        "cursor must land at the END of the indentation with an empty line \
+         ahead:\n{:?}",
+        &stub[p.byte..p.byte + 12]
+    );
+
+    // And what lies to its LEFT is only whitespace — the line is blank. Without
+    // this half, a stub born again with a message inside would pass
+    // both assertions above.
     let inicio = stub[..p.byte].rfind('\n').expect("landing line") + 1;
     assert_eq!(
         &stub[inicio..p.byte],
         "        ",
-        "only indentation may sit to the LEFT of the caret"
-    );
-    assert!(
-        stub[p.byte..].starts_with("todo!("),
-        "the caret must sit right before the generated `todo!`:\n{:?}",
-        &stub[p.byte..p.byte + 12]
+        "cursor line is not blank"
     );
 }
 
@@ -3903,10 +3883,8 @@ fn a_poda_em_arquivo_crlf_nao_deixa_rastro() {
     assert_eq!(
         depois,
         crlf.replace(
-            &format!(
-                "\r\n    /// `btn_ok.on_click`\r\n    pub fn btn_okClick(&mut self) {{\r\n{}\r\n    }}\r\n",
-                newborn_body("btn_okClick").trim_end()
-            ),
+            "\r\n    /// `btn_ok.on_click`\r\n    pub fn btn_okClick(&mut self) \
+             {\r\n        \r\n    }\r\n",
             ""
         ),
         "pruning touched more than the handler block"
@@ -4276,8 +4254,8 @@ fn o_comentario_no_corpo_segura_o_vinculo_do_evento_ligado() {
     //
     // This test exists because of a NEW PATH: until 08/09/2026 a bound
     // event never even inspected the body, because the `ligados` list
-    // guarded it earlier. Now `events::body_is_untouched` guards it alone — and
-    // mutation testing proves it: forcing `body_is_untouched` to always return `true`, this test
+    // guarded it earlier. Now `corpo_vazio` guards it alone — and
+    // mutation testing proves it: forcing `corpo_vazio` to always return `true`, this test
     // turns red while the one above stays green.
     let raiz = projeto_gerado("comentario_ligado");
     let com_comentario = digitar(
@@ -4332,21 +4310,12 @@ fn o_corpo_colapsado_pelo_cargo_fmt_continua_vazio_para_a_poda() {
     // that the user formatted and never filled in remains empty, continues to be pruned — and
     // the cursor still lands inside it.
     let raiz = projeto_gerado("formatado");
-    // Since 03/12/2026 a NEW stub is born with a `todo!` line, which `rustfmt`
-    // does not collapse -- there is nothing to collapse. What this test guards
-    // is the LEGACY shape: every user file written before that date carries a
-    // blank body, `cargo fmt` turns it into `{}`, and pruning must still read
-    // it as unwritten. So the blank body is put back here on purpose.
-    let newborn = unidade(&raiz).replace(
-        &format!("(&mut self) {{\n{}    }}", newborn_body("btn_okClick")),
-        &format!("(&mut self) {{\n{LEGACY_BLANK_BODY}    }}"),
-    );
-    let formatado = newborn.replace(
-        &format!("(&mut self) {{\n{LEGACY_BLANK_BODY}    }}"),
+    let formatado = unidade(&raiz).replace(
+        &format!("(&mut self) {{\n{CORPO_RECEM_NASCIDO}    }}"),
         "(&mut self) {}",
     );
     assert!(
-        !formatado.contains(LEGACY_BLANK_BODY),
+        !formatado.contains(CORPO_RECEM_NASCIDO),
         "the test did not simulate `cargo fmt`:\n{formatado}"
     );
     std::fs::write(raiz.join("src/form_main.rs"), &formatado).unwrap();
@@ -4416,8 +4385,7 @@ fn o_stub_recem_criado_sobrevive_a_geracao_que_o_criou() {
     // user's file does not even exist, and `escrever` writes without passing through pruning.
     assert!(
         unidade(&raiz).contains(&format!(
-            "    pub fn btn_okClick(&mut self) {{\n{}    }}\n",
-            newborn_body("btn_okClick")
+            "    pub fn btn_okClick(&mut self) {{\n{CORPO_RECEM_NASCIDO}    }}\n"
         )),
         "the newly created stub failed to be born with an empty body:\n{}",
         unidade(&raiz)

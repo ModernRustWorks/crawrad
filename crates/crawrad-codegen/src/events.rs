@@ -85,56 +85,6 @@ use crawrad_ir::{Document, Node};
 use crawrad_note::note;
 use std::collections::BTreeSet;
 
-/// The body a freshly generated handler carries, for every target.
-///
-/// It USED to be blank, and that blankness cost two debugging sessions on the
-/// same day (issues #50 and #68). Copy an example's `.crawform` into a new
-/// project and the components come across while the handler BODIES stay behind
-/// in the example's own user file -- which CrawRAD must never overwrite, and
-/// that part is right. What was wrong is that the result was silent: the form
-/// looked correct, every button was wired, each click ran an empty function,
-/// and nothing happened. Both times the generator was innocent and both times
-/// the symptom pointed straight at it; one session began by measuring ZERO
-/// changed pixels on a click, which would have sent anyone hunting a binding
-/// bug that did not exist.
-///
-/// `todo!` turns that silence into a sentence naming the handler. A stub that
-/// has not been written yet is not a working handler, and pretending otherwise
-/// is the expensive half.
-///
-/// The question lives HERE, outside the targets, for the reason the stub
-/// writers already state about `method_params`: three copies of one answer
-/// diverge. Before 03/12/2026 there were exactly three.
-#[note("events-stub-body")]
-pub fn stub_body(name: &str) -> String {
-    format!(
-        "        todo!(\"`{name}` has no body yet: CrawRAD generated this stub from the form\")
-"
-    )
-}
-
-/// Is this body still the one the generator wrote -- blank or an untouched stub?
-///
-/// The orphan sweep leans on this: when an event is unwired, its handler is
-/// removed from the user's file ONLY if the body was never written, because
-/// deleting what somebody typed is unforgivable. Giving the stub a `todo!`
-/// would have broken that sweep silently -- the body stops being blank, every
-/// unwired handler survives forever, and no test says a word. Both shapes
-/// count as untouched: the blank one, which every file written before
-/// 03/12/2026 carries, and the generated `todo!` line.
-///
-/// A `todo!` the USER typed is not matched: the comparison is against the exact
-/// line generated for THAT handler, so a hand-written `todo!("later")` is
-/// treated as code and kept.
-#[note("events-body-is-untouched")]
-pub fn body_is_untouched(body: &str, name: &str) -> bool {
-    if body.lines().all(|l| l.trim().is_empty()) {
-        return true;
-    }
-    let generated = stub_body(name);
-    body.trim() == generated.trim()
-}
-
 #[note("events-method-params")]
 pub fn method_params(reg: &crawrad_registry::Registry, class: &str, event: &str) -> String {
     if let Some(desc) = reg.get(class)
