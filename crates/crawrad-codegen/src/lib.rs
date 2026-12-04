@@ -1239,3 +1239,7 @@ mod readonly_prevents_test;
 #[cfg(test)]
 #[path = "test/enabled_reaches_all/test.rs"]
 mod enabled_reaches_all_test;
+
+#[cfg(test)]
+#[path = "test/readonly_follows_dataset/test.rs"]
+mod readonly_follows_dataset_test;

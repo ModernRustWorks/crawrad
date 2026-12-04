@@ -466,3 +466,61 @@ fn only_a_dataset_over_a_data_engine_is_a_source() {
         None
     );
 }
+
+#[test]
+fn bound_controls_derive_readonly_from_declared_and_can_modify_in_both_targets() {
+    let r = catalog();
+    let mut d = bound_form(&r);
+    // Declare the checkbox read-only at design time to verify both false and true cases.
+    d.node_mut("chk_active")
+        .expect("chk_active")
+        .props
+        .insert("readonly".to_string(), Value::Bool(true));
+
+    let makepad = generate_designer(&GeradorMakepad, &d, &r);
+    assert!(
+        makepad.contains("    #[rust]\n    pub edit_name_declared_readonly: bool,"),
+        "Makepad must default declared_readonly=false via #[rust]:\n{makepad}"
+    );
+    assert!(
+        makepad.contains("    #[rust(true)]\n    pub chk_active_declared_readonly: bool,"),
+        "Makepad must initialize declared_readonly=true via #[rust(true)]:\n{makepad}"
+    );
+    assert!(
+        makepad.contains("self.form.edit_name.readonly = self.edit_name_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
+        "Makepad Edit readonly must follow declared_readonly || !can_modify():\n{makepad}"
+    );
+    assert!(
+        makepad.contains("self.form.chk_active.readonly = self.chk_active_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
+        "Makepad CheckBox readonly must follow declared_readonly || !can_modify():\n{makepad}"
+    );
+    assert!(
+        !makepad.contains("self.form.edit_name.enabled =")
+            && !makepad.contains("self.form.chk_active.enabled ="),
+        "Makepad dataset binding must never disable bound controls:\n{makepad}"
+    );
+
+    let egui = generate_designer(&GeradorRxp, &d, &r);
+    assert!(
+        egui.contains("pub edit_name_declared_readonly: bool,")
+            && egui.contains("edit_name_declared_readonly: false,"),
+        "egui must store edit_name_declared_readonly = false:\n{egui}"
+    );
+    assert!(
+        egui.contains("pub chk_active_declared_readonly: bool,")
+            && egui.contains("chk_active_declared_readonly: true,"),
+        "egui must store chk_active_declared_readonly = true:\n{egui}"
+    );
+    assert!(
+        egui.contains("self.edit_name.readonly = self.edit_name_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
+        "egui Edit readonly must follow declared_readonly || !can_modify():\n{egui}"
+    );
+    assert!(
+        egui.contains("self.chk_active.readonly = self.chk_active_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
+        "egui CheckBox readonly must follow declared_readonly || !can_modify():\n{egui}"
+    );
+    assert!(
+        !egui.contains("self.edit_name.enabled =") && !egui.contains("self.chk_active.enabled ="),
+        "egui dataset binding must never disable bound controls:\n{egui}"
+    );
+}

@@ -24,6 +24,9 @@ pub struct BoundControl {
     pub dataset_name: String,
     /// Identifier of the `Connection` supplying the connection.
     pub engine_name: String,
+    /// Design-time `readonly` declared on the control (`true` keeps it
+    /// read-only even while the dataset is in `Edit`/`Insert`).
+    pub declared_readonly: bool,
 }
 
 #[note("targets-data-binding-datasetaction")]
@@ -169,6 +172,10 @@ pub fn collect_bound_controls(
             continue;
         };
         let node_name = crate::identificador(node.name())?;
+        let declared_readonly = matches!(
+            node.props.get("readonly"),
+            Some(crawrad_ir::Value::Bool(true))
+        );
         controls.push(BoundControl {
             node_id: node.id.clone(),
             node_name,
@@ -178,6 +185,7 @@ pub fn collect_bound_controls(
             mode: binding.mode,
             dataset_name: conn.dataset_name,
             engine_name: conn.engine_name,
+            declared_readonly,
         });
     }
     Ok(controls)
@@ -232,9 +240,14 @@ pub fn egui_fields_all(controls: &[BoundControl], actions: &[DatasetAction]) -> 
     for c in controls {
         let name = &c.node_name;
         let prop = &c.prop;
-        fields.push_str(&format!("    pub {name}_{prop}_bound: String,\n"));
+        let declared_readonly = c.declared_readonly;
+        fields.push_str(&format!(
+            "    pub {name}_{prop}_bound: String,\n\
+             \x20   pub {name}_declared_readonly: bool,\n"
+        ));
         defaults.push_str(&format!(
-            "            {name}_{prop}_bound: String::new(),\n"
+            "            {name}_{prop}_bound: String::new(),\n\
+             \x20           {name}_declared_readonly: {declared_readonly},\n"
         ));
     }
 
@@ -345,6 +358,32 @@ fn widget_to_model(c: &BoundControl, form: &str, indent: &str) -> String {
     )
 }
 
+/// Effective `readonly` expression for a control bound to a `Dataset` adapter:
+/// `declared_readonly || !adapter.state().get().can_modify()`.
+///
+/// A bound control is read-only in `Inactive` / `Browse` (or when the adapter
+/// has not opened) and writable only in `Edit` / `Insert`, unless the designer
+/// declared it read-only. Never wired through `enabled`: per #74 and Slint's
+/// `TextInput` contract, `readonly` refuses edits without greying out or
+/// blocking focus, caret, and text selection.
+pub fn bound_control_readonly_expr(declared_field: &str, dataset_name: &str) -> String {
+    format!(
+        "self.{declared_field} || !self.{dataset_name}_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify())"
+    )
+}
+
+/// Emits the per-sync `readonly` assignments for every bound scalar control.
+pub fn bound_controls_readonly_sync(controls: &[BoundControl], form: &str) -> String {
+    let mut code = String::new();
+    for c in controls {
+        let name = &c.node_name;
+        let expr =
+            bound_control_readonly_expr(&format!("{name}_declared_readonly"), &c.dataset_name);
+        code.push_str(&format!("        {form}{name}.readonly = {expr};\n"));
+    }
+    code
+}
+
 #[note("targets-data-binding-egui-before-components-all")]
 pub fn egui_before_components_all(controls: &[BoundControl], actions: &[DatasetAction]) -> String {
     let datasets = active_datasets(controls, actions);
@@ -361,6 +400,7 @@ pub fn egui_before_components_all(controls: &[BoundControl], actions: &[DatasetA
             ));
         }
     }
+    code.push_str(&bound_controls_readonly_sync(controls, "self."));
     code.push_str(&model_to_widget(controls, "self.", |_| String::new()));
     code
 }
@@ -407,8 +447,14 @@ pub fn makepad_app_state_all(
     for c in controls {
         let name = &c.node_name;
         let prop = &c.prop;
+        let ro_attr = if c.declared_readonly {
+            "    #[rust(true)]\n"
+        } else {
+            "    #[rust]\n"
+        };
         field.push_str(&format!(
-            "    #[rust]\n    pub {name}_{prop}_bound: String,\n"
+            "    #[rust]\n    pub {name}_{prop}_bound: String,\n\
+             {ro_attr}    pub {name}_declared_readonly: bool,\n"
         ));
     }
 
@@ -459,6 +505,7 @@ pub fn makepad_sync_all(controls: &[BoundControl], actions: &[DatasetAction]) ->
             ));
         }
     }
+    code.push_str(&bound_controls_readonly_sync(controls, "self.form."));
     code.push_str(&makepad_model_to_widget(controls));
     code
 }
@@ -484,6 +531,9 @@ pub struct DatasetGrid {
     pub grid_name: String,
     /// Identifier of the Dataset it shows.
     pub dataset_name: String,
+    /// Design-time `readonly` declared on the Grid (`true` keeps it read-only
+    /// even while the dataset is in `Edit`/`Insert`).
+    pub declared_readonly: bool,
 }
 
 /// The emitted grids that follow (and drive) an active Dataset adapter.
@@ -510,9 +560,14 @@ pub fn dataset_grids(
             continue;
         };
         if datasets.iter().any(|(d, _)| *d == dataset_name) {
+            let declared_readonly = matches!(
+                node.props.get("readonly"),
+                Some(crawrad_ir::Value::Bool(true))
+            );
             grids.push(DatasetGrid {
                 grid_name: crate::identificador(node.name())?,
                 dataset_name,
+                declared_readonly,
             });
         }
     }
@@ -525,9 +580,17 @@ pub fn dataset_grid_fields(grids: &[DatasetGrid], attr: &str) -> String {
         .iter()
         .map(|g| {
             let n = &g.grid_name;
+            let ro_attr = if attr.is_empty() {
+                ""
+            } else if g.declared_readonly {
+                "    #[rust(true)]\n"
+            } else {
+                attr
+            };
             format!(
                 "{attr}    pub {n}_ds_seen: Option<(crawrad_binding::DatasetState, usize)>,\n\
-                 {attr}    pub {n}_rec_seen: Option<usize>,\n"
+                 {attr}    pub {n}_rec_seen: Option<usize>,\n\
+                 {ro_attr}    pub {n}_declared_readonly: bool,\n"
             )
         })
         .collect()
@@ -545,6 +608,7 @@ pub fn dataset_grid_fields(grids: &[DatasetGrid], attr: &str) -> String {
 /// `rec_no` is the grid's current row; `set_row` makes `row` the grid's row.
 fn dataset_grid_follow(
     g: &DatasetGrid,
+    form: &str,
     reload: &str,
     opened: &str,
     rec_no: &str,
@@ -552,8 +616,10 @@ fn dataset_grid_follow(
 ) -> String {
     let n = &g.grid_name;
     let ds = &g.dataset_name;
+    let ro_expr = bound_control_readonly_expr(&format!("{n}_declared_readonly"), ds);
     format!(
-        "        if let Some(adapter) = self.{ds}_adapter.as_ref() {{\n\
+        "        {form}{n}.readonly = {ro_expr};\n\
+         \x20       if let Some(adapter) = self.{ds}_adapter.as_ref() {{\n\
          \x20           let seen = (adapter.state().get(), adapter.collection().len());\n\
          \x20           let browse = seen.0 == crawrad_binding::DatasetState::Browse;\n\
          \x20           if browse && self.{n}_ds_seen.is_some_and(|s| s != seen) {{\n\
@@ -587,6 +653,7 @@ pub fn makepad_dataset_grid_follow(grids: &[DatasetGrid]) -> String {
             let n = &g.grid_name;
             dataset_grid_follow(
                 g,
+                "self.form.",
                 &format!("self.{n}_opened = false;"),
                 &format!("self.{n}_opened"),
                 &format!(
@@ -608,6 +675,7 @@ pub fn egui_dataset_grid_follow(grids: &[DatasetGrid]) -> String {
             let n = &g.grid_name;
             dataset_grid_follow(
                 g,
+                "self.",
                 &format!("self.{n}_rows = None;"),
                 &format!("self.{n}_rows.is_some()"),
                 &format!("self.{n}_rows.as_ref().map_or(0, |rows| rows.rec_no())"),

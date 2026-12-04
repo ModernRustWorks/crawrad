@@ -2104,9 +2104,9 @@ fn unbound_grid_in_makepad_supports_cell_editing() {
         .conteudo
         .as_str();
 
-    assert!(designer_rs.contains("self.form.grid1.editing"));
+    assert!(designer_rs.contains("self.form.grid1.editing && !self.form.grid1.readonly"));
     assert!(designer_rs.contains(
-        "if let Some((col, row, text)) = self.ui.crawrad_string_grid(id!(grid1)).cell_edited(actions) {\n                self.form.grid1.cells.set(col, row, text);\n            }"
+        "if !self.form.grid1.readonly && let Some((col, row, text)) = self.ui.crawrad_string_grid(id!(grid1)).cell_edited(actions) {\n                self.form.grid1.cells.set(col, row, text);\n            }"
     ));
 }
 

@@ -313,12 +313,17 @@ impl CrawradStringGridRef {
             && (inner.layout != layout
                 || inner.cells != *cells
                 || inner.grid_lines != grid_lines
-                || inner.editing != editing)
+                || inner.editing != editing
+                || (!editing && inner.edited.is_some()))
         {
             inner.layout = layout;
             inner.cells = cells.clone();
             inner.grid_lines = grid_lines;
             inner.editing = editing;
+            if !editing {
+                inner.edited = None;
+                inner.focus_editor = false;
+            }
             inner.draw_color.redraw(cx);
         }
     }

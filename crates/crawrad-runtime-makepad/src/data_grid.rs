@@ -1444,6 +1444,10 @@ pub struct CrawradDataGrid {
     last_pointer_pos: DVec2,
     #[rust]
     modifiers: KeyModifiers,
+    /// Whether the grid control itself is read-only (persisted across
+    /// `set_source` reloads so the grid never briefly unlocks on reload).
+    #[rust]
+    read_only: bool,
     #[live(false)]
     // Disabled controls refuse input; see `enabled::crawrad_disabled`.
     pub disabled: bool,
@@ -3534,6 +3538,7 @@ impl CrawradDataGridRef {
         if let Some(mut inner) = self.borrow_mut() {
             let mut state = GridState::new(columns);
             state.writes_through(source.as_ref());
+            state.set_read_only(inner.read_only);
             state.marks.edited_row = MAKEPAD_EDITED_ROW;
             state.marks.new_row = MAKEPAD_NEW_ROW;
             if let Some(timing) = inner.custom_timing {
@@ -3583,6 +3588,34 @@ impl CrawradDataGridRef {
         if let Some(mut inner) = self.borrow_mut() {
             inner.view.view(id!(group_bar)).set_visible(cx, visible);
             inner.view.redraw(cx);
+        }
+    }
+
+    /// Whether the grid itself is read-only.
+    pub fn is_read_only(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.read_only)
+    }
+
+    /// Sets whether the grid itself is read-only: refuses in-cell editing and
+    /// row insertion without disabling, greying, or blocking row navigation.
+    pub fn set_read_only(&self, cx: &mut Cx, read_only: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            let changed = inner.read_only != read_only
+                || inner
+                    .state
+                    .as_ref()
+                    .is_some_and(|s| s.read_only != read_only);
+            inner.read_only = read_only;
+            if let Some(state) = &mut inner.state {
+                state.set_read_only(read_only);
+            }
+            if read_only {
+                inner.open_cell_list = false;
+                inner.focus_editor = false;
+            }
+            if changed {
+                inner.view.redraw(cx);
+            }
         }
     }
 

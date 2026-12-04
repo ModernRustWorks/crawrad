@@ -286,3 +286,115 @@ fn test_data_grid_column_properties_defaults() {
     assert!(col.resizable);
     assert!(col.movable);
 }
+
+struct WritableVecSource {
+    inner: VecSource,
+    writes: Arc<Mutex<Vec<String>>>,
+}
+
+impl RowSource for WritableVecSource {
+    fn schema(&self) -> &[ColumnInfo] {
+        self.inner.schema()
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        self.inner.capabilities()
+    }
+
+    fn count(&self, query: &Query) -> Result<usize, SourceError> {
+        self.inner.count(query)
+    }
+
+    fn fetch(&self, query: &Query, range: std::ops::Range<usize>) -> Result<Rows, SourceError> {
+        self.inner.fetch(query, range)
+    }
+
+    fn can_write(&self) -> bool {
+        true
+    }
+
+    fn update(&self, id: u64, changes: &[datagrid::Change]) -> Result<(), SourceError> {
+        self.writes
+            .lock()
+            .expect("writes lock")
+            .push(format!("update({id}, {})", changes.len()));
+        Ok(())
+    }
+
+    fn insert(&self, values: &[datagrid::Change]) -> Result<u64, SourceError> {
+        self.writes
+            .lock()
+            .expect("writes lock")
+            .push(format!("insert({})", values.len()));
+        Ok(1)
+    }
+}
+
+#[test]
+fn data_grid_set_read_only_refuses_edits_while_keeping_navigation() {
+    let mut store = Store::new();
+    store
+        .add(
+            "name",
+            Column::texts(vec![Some("Alice".into()), Some("Bob".into())]),
+        )
+        .expect("add name");
+    let schema = vec![ColumnInfo {
+        name: "name".into(),
+        kind: ColumnKind::Text,
+        nullable: false,
+        hint: DisplayHint::Plain,
+    }];
+    let writes = Arc::new(Mutex::new(Vec::new()));
+    let source: Arc<dyn RowSource> = Arc::new(WritableVecSource {
+        inner: VecSource::new(store, schema).expect("VecSource"),
+        writes: Arc::clone(&writes),
+    });
+    let columns = vec![GridColumn::new("name", "Name", ColumnAlign::Left)];
+    let mut grid = DataGrid::new(source, columns);
+
+    assert!(!grid.read_only());
+    grid.set_read_only(true);
+    assert!(grid.read_only());
+
+    let ctx = egui::Context::default();
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(5) && (grid.is_pending() || grid.total() != Some(2))
+    {
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| grid.show(ui));
+        out.textures_delta.clear();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(grid.total(), Some(2));
+
+    // Row navigation works while read-only.
+    grid.set_rec_no(1);
+    assert_eq!(grid.rec_no(), 1);
+
+    // Send F2 + typed text + Enter while read-only: no write may reach the source.
+    let mut input = egui::RawInput::default();
+    input.events.push(egui::Event::Key {
+        key: egui::Key::F2,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    input.events.push(egui::Event::Text("Changed".into()));
+    input.events.push(egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    });
+    let mut out = ctx.run_ui(input, |ui| grid.show(ui));
+    out.textures_delta.clear();
+    assert!(
+        writes.lock().expect("writes lock").is_empty(),
+        "read-only DataGrid must not write to its RowSource"
+    );
+
+    grid.set_read_only(false);
+    assert!(!grid.read_only());
+}

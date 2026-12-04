@@ -23,6 +23,10 @@ impl MakepadComponentCodegen for GridCodegen {
         true
     }
 
+    fn guards_own_readonly_actions(&self) -> bool {
+        true
+    }
+
     fn struct_definition(&self) -> String {
         struct_definition()
     }
@@ -107,7 +111,7 @@ pub fn emit_sync(doc: &Document, node: &Node, field: &str) -> String {
         "        let _ = self.form.{field}.visible;\n\
          \x20       let _ = self.form.{field}.enabled;\n\
          \x20       let _ = &self.form.{field}.hint;\n\
-         \x20       self.ui.crawrad_string_grid(id!({field})).set_grid(cx, crawrad_runtime::string_grid::GridLayout::from_props(self.form.{field}.col_count, self.form.{field}.row_count, self.form.{field}.fixed_cols, self.form.{field}.fixed_rows, self.form.{field}.default_col_width, self.form.{field}.default_row_height), &self.form.{field}.cells, self.form.{field}.grid_lines, self.form.{field}.editing);\n\
+         \x20       self.ui.crawrad_string_grid(id!({field})).set_grid(cx, crawrad_runtime::string_grid::GridLayout::from_props(self.form.{field}.col_count, self.form.{field}.row_count, self.form.{field}.fixed_cols, self.form.{field}.fixed_rows, self.form.{field}.default_col_width, self.form.{field}.default_row_height), &self.form.{field}.cells, self.form.{field}.grid_lines, self.form.{field}.editing && !self.form.{field}.readonly);\n\
          \x20       let _ = &self.form.{field}.data_source;\n\
          \x20       let _ = &self.form.{field}.table_name;\n\
          \x20       let _ = &self.form.{field}.group_bar;\n\
@@ -153,7 +157,8 @@ fn emit_bound_sync(doc: &Document, node: &Node, field: &str, engine: &str) -> St
          \x20           crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).set_source(cx, source, columns);\n\
          \x20           crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).set_row_height(self.form.{field}.default_row_height as f64);\n\
          \x20           crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).set_group_bar(cx, self.form.{field}.group_bar);\n\
-         \x20       }}\n"
+         \x20       }}\n\
+         \x20       crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).set_read_only(cx, self.form.{field}.readonly);\n"
     )
 }
 
@@ -285,7 +290,7 @@ pub fn emit_actions(
                     }
                 }
                 code.push_str(&format!(
-                    "        if let Some(mut check) = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).pending_check() {{\n\
+                    "        if !self.form.{field}.readonly && let Some(mut check) = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).pending_check() {{\n\
                      \x20           for cell in &mut check.cells {{\n\
                      \x20               match cell.field.as_str() {{\n\
                      {check_arms}\
@@ -309,7 +314,7 @@ pub fn emit_actions(
                     }
                 }
                 code.push_str(&format!(
-                    "        if let Some(mut req) = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).pending_button() {{\n\
+                    "        if !self.form.{field}.readonly && let Some(mut req) = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).pending_button() {{\n\
                      \x20           match req.field.as_str() {{\n\
                      {btn_arms}\
                      \x20               _ => {{}}\n\
@@ -336,7 +341,7 @@ pub fn emit_actions(
          \x20       }}\n"
     ));
     code.push_str(&format!(
-        "        if let Some((col, row, text)) = self.ui.crawrad_string_grid(id!({field})).cell_edited(actions) {{\n\
+        "        if !self.form.{field}.readonly && let Some((col, row, text)) = self.ui.crawrad_string_grid(id!({field})).cell_edited(actions) {{\n\
          \x20           self.form.{field}.cells.set(col, row, text);\n\
          \x20       }}\n"
     ));

@@ -1644,6 +1644,11 @@ pub struct GridState {
     pub in_flight: Option<RowEdit>,
     /// Whether the source writes (`RowSource::can_write`).
     pub can_write: bool,
+    /// Whether the grid control itself is read-only (classic RAD `ReadOnly`,
+    /// or driven by a bound dataset outside `Edit`/`Insert`). Refuses editing
+    /// and row insertion while keeping navigation, selection, sorting,
+    /// filtering, and visual appearance intact.
+    pub read_only: bool,
     /// The visual position of the focused cell's column.
     pub focus_col: usize,
     /// Generation signature of rows seen by `text_requests`.
@@ -1687,6 +1692,7 @@ impl GridState {
             edit: None,
             in_flight: None,
             can_write: false,
+            read_only: false,
             focus_col: 0,
             seen_screen: None,
             custom_texts: std::collections::BTreeMap::new(),
@@ -1855,9 +1861,34 @@ impl GridState {
         }
     }
 
-    /// Whether the grid edits at all: the source writes and some column is not ReadOnly.
-    pub fn is_editable(&self) -> bool {
+    /// Sets whether the grid itself is read-only.
+    ///
+    /// Refuses in-cell editing and row insertion while keeping row selection,
+    /// navigation, sorting, filtering, and visual appearance intact. Turning
+    /// read-only on drops any open row edit so no pending mutation survives the
+    /// transition (e.g. a dataset returning from `Edit`/`Insert` to `Browse`).
+    pub fn set_read_only(&mut self, read_only: bool) {
+        self.read_only = read_only;
+        if read_only {
+            self.undo_row();
+            self.pending_check = None;
+            self.pending_button = None;
+            self.check_move = None;
+        }
+    }
+
+    /// Whether the grid's source and columns support editing at all (ignoring
+    /// the grid-level `read_only` flag). Used to keep layout geometry such as
+    /// the edit-indicator gutter stable when `read_only` toggles between
+    /// `Browse` and `Edit`/`Insert`.
+    fn structurally_editable(&self) -> bool {
         self.can_write && self.columns.iter().any(|c| !c.read_only)
+    }
+
+    /// Whether the grid edits at all: not read-only, the source writes, and
+    /// some column is not ReadOnly.
+    pub fn is_editable(&self) -> bool {
+        !self.read_only && self.structurally_editable()
     }
 
     /// The column shown at visual `position` (its index in `columns`).
@@ -3160,7 +3191,10 @@ impl GridState {
             lines.push(self.row_line(new_index, 0, None, self.marks.new_row));
         }
 
-        let gutter = self.is_editable();
+        // Keep the gutter width tied to source/column capability rather than
+        // `read_only`: toggling `read_only` (e.g. Browse <-> Edit/Insert) must
+        // never shift columns horizontally or change appearance (#74 / #47).
+        let gutter = self.structurally_editable();
         let open_editor = self
             .edit
             .as_ref()

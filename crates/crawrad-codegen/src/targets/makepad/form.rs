@@ -268,6 +268,10 @@ fn form_designer_rs_inner(
         }
     }
     sync_lines.push_str(&links.pre_sync);
+    sync_lines.push_str(&crate::targets::data_binding::bound_controls_readonly_sync(
+        &bound_controls,
+        "self.form.",
+    ));
     sync_lines.push_str(&crate::targets::data_binding::makepad_model_to_widget(
         &bound_controls,
     ));

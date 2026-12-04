@@ -25,6 +25,14 @@ pub trait MakepadComponentCodegen: Send + Sync {
         false
     }
 
+    /// Whether this component gates its own mutating actions on `readonly`
+    /// instead of letting `actions.rs` suppress read-only interactions
+    /// (such as row selection, hover tooltips, `OnGetText`, and `OnDrawCell`
+    /// on `Grid`).
+    fn guards_own_readonly_actions(&self) -> bool {
+        false
+    }
+
     #[crawrad_note::note(
         "targets-makepad-components-codegen-makepadcomponentcodegen-default-cursor"
     )]
