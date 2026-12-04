@@ -1,0 +1,408 @@
+//! The dataset's own field type system (epic #126, stage 1).
+//!
+//! The owner's constraint decides the whole design: a Delphi dataset takes its
+//! `TField` type *from the database*, and ours cannot, because our dataset is
+//! abstract. So [`FieldType`] is **ours**, closed, and names no backend; every
+//! backend maps INTO it.
+//!
+//! # Why the set is what it is
+//!
+//! The only backend that exists today is `portadb`, whose `DataType` is the
+//! SQLite storage-class set — `Integer`, `Real`, `Text`, `Blob`, `Boolean`.
+//! Five. Our set is deliberately richer, which inverts the question the epic
+//! asked: it is not that a backend type maps to nothing here, it is that
+//! several of **our** types have no backend counterpart yet, so they can only
+//! be declared by the designer. [`FieldType::from_portadb`] documents each
+//! mapping and [`FieldType::has_portadb_source`] names that asymmetry so
+//! nothing has to rediscover it.
+//!
+//! # Representation is deferred on purpose
+//!
+//! `crawrad-binding` depends on `crawrad-note`, `serde`, `portadb` and
+//! `tokio` — there is no date or decimal crate in it, and stage 1 is not the
+//! branch that adds one. So `Decimal`, `Date`, `Time` and `Timestamp` carry
+//! **validated** text rather than a parsed value. Validated, not merely
+//! stored: a `FieldValue::Decimal` that exists is a well-formed decimal, and a
+//! `FieldValue::Date` that exists is a real calendar date. What the variant
+//! *means* is fixed here; how it is held inside can tighten later without the
+//! type system changing, which is the whole point of the type system being
+//! ours.
+//!
+//! Money is why `Decimal` is not `f64`: `Float` exists for `portadb`'s `Real`,
+//! which genuinely is an `f64`, and `Decimal` keeps its digits exactly.
+
+use crawrad_note::note;
+use std::fmt;
+
+#[note("field-fieldtype")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum FieldType {
+    /// Single-line UTF-8 text. `portadb` `Text`.
+    Text,
+    /// Long text. No backend distinguishes it from [`FieldType::Text`]; it
+    /// exists because a memo binds to a multi-line editor and text to a
+    /// single-line one, which is a real difference in a RAD designer.
+    Memo,
+    /// 64-bit signed integer. `portadb` `Integer`.
+    Integer,
+    /// 64-bit binary float, inexact. `portadb` `Real`. Never use it for money.
+    Float,
+    /// Exact decimal, digits preserved. No backend counterpart; declared by
+    /// the designer. This is the one for money.
+    Decimal,
+    /// Boolean flag. `portadb` `Boolean`.
+    Boolean,
+    /// Calendar date, ISO-8601 `YYYY-MM-DD`. No backend counterpart.
+    Date,
+    /// Time of day, ISO-8601 `HH:MM:SS[.fff]`. No backend counterpart.
+    Time,
+    /// Date and time, ISO-8601 `YYYY-MM-DDTHH:MM:SS[.fff][Z]`. No backend
+    /// counterpart.
+    Timestamp,
+    /// Opaque binary data. `portadb` `Blob`.
+    Bytes,
+}
+
+impl FieldType {
+    #[note("field-fieldtype-all")]
+    pub const ALL: [FieldType; 10] = [
+        FieldType::Text,
+        FieldType::Memo,
+        FieldType::Integer,
+        FieldType::Float,
+        FieldType::Decimal,
+        FieldType::Boolean,
+        FieldType::Date,
+        FieldType::Time,
+        FieldType::Timestamp,
+        FieldType::Bytes,
+    ];
+
+    #[note("field-fieldtype-name")]
+    pub fn name(self) -> &'static str {
+        match self {
+            FieldType::Text => "text",
+            FieldType::Memo => "memo",
+            FieldType::Integer => "integer",
+            FieldType::Float => "float",
+            FieldType::Decimal => "decimal",
+            FieldType::Boolean => "boolean",
+            FieldType::Date => "date",
+            FieldType::Time => "time",
+            FieldType::Timestamp => "timestamp",
+            FieldType::Bytes => "bytes",
+        }
+    }
+
+    #[note("field-fieldtype-has-portadb-source")]
+    pub fn has_portadb_source(self) -> bool {
+        match self {
+            FieldType::Text
+            | FieldType::Integer
+            | FieldType::Float
+            | FieldType::Boolean
+            | FieldType::Bytes => true,
+            FieldType::Memo
+            | FieldType::Decimal
+            | FieldType::Date
+            | FieldType::Time
+            | FieldType::Timestamp => false,
+        }
+    }
+
+    #[note("field-fieldtype-parse")]
+    pub fn parse(self, text: &str) -> Result<FieldValue, String> {
+        match self {
+            FieldType::Text => Ok(FieldValue::Text(text.to_string())),
+            FieldType::Memo => Ok(FieldValue::Memo(text.to_string())),
+            FieldType::Integer => text
+                .trim()
+                .parse::<i64>()
+                .map(FieldValue::Integer)
+                .map_err(|err| format!("not an integer: {err}")),
+            FieldType::Float => text
+                .trim()
+                .parse::<f64>()
+                .map(FieldValue::Float)
+                .map_err(|err| format!("not a float: {err}")),
+            FieldType::Decimal => validate_decimal(text.trim())
+                .map(FieldValue::Decimal)
+                .map_err(|err| format!("not a decimal: {err}")),
+            FieldType::Boolean => parse_boolean(text.trim())
+                .map(FieldValue::Boolean)
+                .map_err(|err| format!("not a boolean: {err}")),
+            FieldType::Date => validate_date(text.trim())
+                .map(FieldValue::Date)
+                .map_err(|err| format!("not a date: {err}")),
+            FieldType::Time => validate_time(text.trim())
+                .map(FieldValue::Time)
+                .map_err(|err| format!("not a time: {err}")),
+            FieldType::Timestamp => validate_timestamp(text.trim())
+                .map(FieldValue::Timestamp)
+                .map_err(|err| format!("not a timestamp: {err}")),
+            FieldType::Bytes => decode_hex(text.trim())
+                .map(FieldValue::Bytes)
+                .map_err(|err| format!("not hex-encoded bytes: {err}")),
+        }
+    }
+}
+
+#[cfg(feature = "portadb")]
+impl FieldType {
+    #[note("field-fieldtype-from-portadb")]
+    pub fn from_portadb(data_type: portadb::DataType) -> Self {
+        match data_type {
+            portadb::DataType::Integer => FieldType::Integer,
+            portadb::DataType::Real => FieldType::Float,
+            portadb::DataType::Text => FieldType::Text,
+            portadb::DataType::Blob => FieldType::Bytes,
+            portadb::DataType::Boolean => FieldType::Boolean,
+        }
+    }
+}
+
+impl fmt::Display for FieldType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.name())
+    }
+}
+
+#[note("field-fieldvalue")]
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum FieldValue {
+    /// The field holds SQL NULL.
+    ///
+    /// Null is a **variant**, not `Option<FieldValue>`, and that is measured
+    /// rather than preferred. `portadb`'s own `Value` has `Null` as a variant,
+    /// so mirroring it keeps the conversion total. More decisively, the
+    /// transport is `BTreeMap<String, String>`, where a key can be *absent* —
+    /// a genuinely different condition from a key present and null. With
+    /// `Option<FieldValue>` the two would collapse into one `None`, so
+    /// `Option<FieldValue>` stays reserved for "no such field in the schema".
+    Null,
+    Text(String),
+    Memo(String),
+    Integer(i64),
+    Float(f64),
+    /// Exact decimal digits, as validated by [`FieldType::parse`].
+    Decimal(String),
+    Boolean(bool),
+    /// ISO-8601 `YYYY-MM-DD`.
+    Date(String),
+    /// ISO-8601 `HH:MM:SS[.fff]`.
+    Time(String),
+    /// ISO-8601 `YYYY-MM-DDTHH:MM:SS[.fff][Z]`.
+    Timestamp(String),
+    Bytes(Vec<u8>),
+}
+
+impl FieldValue {
+    #[note("field-fieldvalue-field-type")]
+    pub fn field_type(&self) -> Option<FieldType> {
+        match self {
+            FieldValue::Null => None,
+            FieldValue::Text(_) => Some(FieldType::Text),
+            FieldValue::Memo(_) => Some(FieldType::Memo),
+            FieldValue::Integer(_) => Some(FieldType::Integer),
+            FieldValue::Float(_) => Some(FieldType::Float),
+            FieldValue::Decimal(_) => Some(FieldType::Decimal),
+            FieldValue::Boolean(_) => Some(FieldType::Boolean),
+            FieldValue::Date(_) => Some(FieldType::Date),
+            FieldValue::Time(_) => Some(FieldType::Time),
+            FieldValue::Timestamp(_) => Some(FieldType::Timestamp),
+            FieldValue::Bytes(_) => Some(FieldType::Bytes),
+        }
+    }
+
+    #[note("field-fieldvalue-is-null")]
+    pub fn is_null(&self) -> bool {
+        matches!(self, FieldValue::Null)
+    }
+
+    #[note("field-fieldvalue-to-transport-string")]
+    pub fn to_transport_string(&self) -> String {
+        match self {
+            FieldValue::Null => String::new(),
+            FieldValue::Text(s) | FieldValue::Memo(s) => s.clone(),
+            FieldValue::Integer(n) => n.to_string(),
+            FieldValue::Float(x) => x.to_string(),
+            FieldValue::Decimal(s)
+            | FieldValue::Date(s)
+            | FieldValue::Time(s)
+            | FieldValue::Timestamp(s) => s.clone(),
+            FieldValue::Boolean(b) => b.to_string(),
+            FieldValue::Bytes(bytes) => encode_hex(bytes),
+        }
+    }
+}
+
+#[note("field-fielddescriptor")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct FieldDescriptor {
+    /// The field's name in the dataset schema.
+    pub name: String,
+    /// The field's type in our own system.
+    pub field_type: FieldType,
+    /// Whether the field admits NULL.
+    ///
+    /// Present in stage 1 because `portadb`'s `ColumnDef` already carries
+    /// `nullable`, so it is backend reality being mirrored rather than a
+    /// property being invented. `DisplayLabel`, mask, format and `required`
+    /// are stage 4's (the Inspector) and are deliberately absent.
+    pub nullable: bool,
+}
+
+impl FieldDescriptor {
+    #[note("field-fielddescriptor-new")]
+    pub fn new(name: impl Into<String>, field_type: FieldType) -> Self {
+        Self {
+            name: name.into(),
+            field_type,
+            nullable: true,
+        }
+    }
+
+    #[note("field-fielddescriptor-not-null")]
+    pub fn not_null(mut self) -> Self {
+        self.nullable = false;
+        self
+    }
+
+    #[note("field-fielddescriptor-parse")]
+    pub fn parse(&self, text: &str) -> Result<FieldValue, String> {
+        if text.is_empty() && self.nullable {
+            return Ok(FieldValue::Null);
+        }
+        self.field_type
+            .parse(text)
+            .map_err(|err| format!("field `{}`: {err}", self.name))
+    }
+}
+
+fn validate_decimal(text: &str) -> Result<String, String> {
+    let body = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let mut digits = 0usize;
+    let mut dots = 0usize;
+    for ch in body.chars() {
+        if ch.is_ascii_digit() {
+            digits += 1;
+        } else if ch == '.' {
+            dots += 1;
+        } else {
+            return Err(format!("unexpected character `{ch}`"));
+        }
+    }
+    if digits == 0 {
+        return Err("no digits".to_string());
+    }
+    if dots > 1 {
+        return Err("more than one decimal point".to_string());
+    }
+    Ok(text.to_string())
+}
+
+fn parse_boolean(text: &str) -> Result<bool, String> {
+    match text {
+        "true" | "True" | "TRUE" | "1" => Ok(true),
+        "false" | "False" | "FALSE" | "0" => Ok(false),
+        other => Err(format!("`{other}` is neither true nor false")),
+    }
+}
+
+fn days_in_month(year: i64, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 => 29,
+        2 => 28,
+        _ => 0,
+    }
+}
+
+fn validate_date(text: &str) -> Result<String, String> {
+    let parts: Vec<&str> = text.split('-').collect();
+    if parts.len() != 3 {
+        return Err("expected YYYY-MM-DD".to_string());
+    }
+    if parts[0].len() != 4 || parts[1].len() != 2 || parts[2].len() != 2 {
+        return Err("expected YYYY-MM-DD".to_string());
+    }
+    let year: i64 = parts[0].parse().map_err(|_| "year is not a number")?;
+    let month: u32 = parts[1].parse().map_err(|_| "month is not a number")?;
+    let day: u32 = parts[2].parse().map_err(|_| "day is not a number")?;
+    if !(1..=12).contains(&month) {
+        return Err(format!("month {month} is out of range"));
+    }
+    let max = days_in_month(year, month);
+    if day < 1 || day > max {
+        return Err(format!("{year}-{month:02} has no day {day}"));
+    }
+    Ok(text.to_string())
+}
+
+fn validate_time(text: &str) -> Result<String, String> {
+    let (clock, fraction) = match text.split_once('.') {
+        Some((clock, fraction)) => (clock, Some(fraction)),
+        None => (text, None),
+    };
+    let parts: Vec<&str> = clock.split(':').collect();
+    if parts.len() != 3 || parts.iter().any(|p| p.len() != 2) {
+        return Err("expected HH:MM:SS".to_string());
+    }
+    let hour: u32 = parts[0].parse().map_err(|_| "hour is not a number")?;
+    let minute: u32 = parts[1].parse().map_err(|_| "minute is not a number")?;
+    let second: u32 = parts[2].parse().map_err(|_| "second is not a number")?;
+    if hour > 23 {
+        return Err(format!("hour {hour} is out of range"));
+    }
+    if minute > 59 {
+        return Err(format!("minute {minute} is out of range"));
+    }
+    if second > 59 {
+        return Err(format!("second {second} is out of range"));
+    }
+    if let Some(fraction) = fraction
+        && (fraction.is_empty() || !fraction.chars().all(|c| c.is_ascii_digit()))
+    {
+        return Err("fractional seconds must be digits".to_string());
+    }
+    Ok(text.to_string())
+}
+
+fn validate_timestamp(text: &str) -> Result<String, String> {
+    let body = text.strip_suffix('Z').unwrap_or(text);
+    let (date, time) = body.split_once('T').ok_or("expected YYYY-MM-DDTHH:MM:SS")?;
+    validate_date(date)?;
+    validate_time(time)?;
+    Ok(text.to_string())
+}
+
+fn encode_hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(char::from_digit((byte >> 4) as u32, 16).expect("nibble is a hex digit"));
+        out.push(char::from_digit((byte & 0x0f) as u32, 16).expect("nibble is a hex digit"));
+    }
+    out
+}
+
+fn decode_hex(text: &str) -> Result<Vec<u8>, String> {
+    if !text.len().is_multiple_of(2) {
+        return Err("odd number of hex digits".to_string());
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = Vec::with_capacity(chars.len() / 2);
+    for pair in chars.chunks(2) {
+        let hi = pair[0]
+            .to_digit(16)
+            .ok_or_else(|| format!("`{}` is not a hex digit", pair[0]))?;
+        let lo = pair[1]
+            .to_digit(16)
+            .ok_or_else(|| format!("`{}` is not a hex digit", pair[1]))?;
+        out.push(((hi << 4) | lo) as u8);
+    }
+    Ok(out)
+}
