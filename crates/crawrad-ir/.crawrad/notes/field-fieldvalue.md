@@ -23,7 +23,7 @@ reserved for "no such field in the schema".
 # Examples
 
 ```rust
-use crawrad_binding::{FieldType, FieldValue};
+use crawrad_ir::field::{FieldType, FieldValue};
 
 assert_eq!(FieldValue::Null.field_type(), None);
 assert_eq!(FieldType::Integer.parse("7"), Ok(FieldValue::Integer(7)));

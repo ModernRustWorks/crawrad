@@ -15,7 +15,7 @@ Whether the field holds NULL.
 # Examples
 
 ```rust
-use crawrad_binding::FieldValue;
+use crawrad_ir::field::FieldValue;
 
 assert!(FieldValue::Null.is_null());
 assert!(!FieldValue::Text(String::new()).is_null());

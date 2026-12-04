@@ -17,13 +17,14 @@
 // important as the one in ADR 0002.
 #![forbid(unsafe_code)]
 
+pub mod drawing;
 /// **THE DRAWING VOCABULARY** — how a component paints itself, in data.
 ///
 /// Lives here, and not in the catalog, because the adapter that PAINTS intentionally
 /// does not depend on the catalog (ADR 0027: widget translates gesture, designer decides).
 /// `crawrad-ir` is what both sides already have — it is the same reason `Value`
 /// lives here.
-pub mod drawing;
+pub mod field;
 pub mod icon;
 
 pub mod binding;
@@ -837,3 +838,7 @@ mod tests;
 #[cfg(test)]
 #[path = "test/style_rule/test.rs"]
 mod style_rule_test;
+
+#[cfg(test)]
+#[path = "test/field/test.rs"]
+mod field_test;

@@ -27,7 +27,6 @@
 pub mod adapter;
 pub mod collection;
 pub mod converter;
-pub mod field;
 pub mod mode;
 pub mod observable;
 pub mod scalar;
@@ -39,7 +38,11 @@ pub use adapter::{
 };
 pub use collection::{CollectionBinding, CollectionChange};
 pub use converter::{ClosureConverter, DisplayFromStrConverter, IdentityConverter, ValueConverter};
-pub use field::{FieldDescriptor, FieldType, FieldValue};
+// The field contract lives in `crawrad-ir`, the floor designer, codegen and
+// runtime all share; re-exported here so a dataset's callers need one import.
+#[cfg(feature = "portadb")]
+pub use adapter::portadb_bridge::field_type_from_portadb;
+pub use crawrad_ir::field::{FieldDescriptor, FieldType, FieldValue};
 pub use mode::BindingMode;
 pub use observable::{Observable, SubscriptionId};
 pub use scalar::ScalarBinding;

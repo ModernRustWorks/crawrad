@@ -15,7 +15,7 @@ Marks the field as rejecting NULL.
 # Examples
 
 ```rust
-use crawrad_binding::{FieldDescriptor, FieldType};
+use crawrad_ir::field::{FieldDescriptor, FieldType};
 
 let id = FieldDescriptor::new("id", FieldType::Integer).not_null();
 assert!(!id.nullable);

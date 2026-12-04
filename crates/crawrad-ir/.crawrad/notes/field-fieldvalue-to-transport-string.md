@@ -26,7 +26,7 @@ dependency.
 # Examples
 
 ```rust
-use crawrad_binding::FieldValue;
+use crawrad_ir::field::FieldValue;
 
 assert_eq!(FieldValue::Bytes(vec![0x0f, 0xa0]).to_transport_string(), "0fa0");
 assert_eq!(FieldValue::Null.to_transport_string(), "");

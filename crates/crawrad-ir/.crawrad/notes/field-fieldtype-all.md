@@ -17,7 +17,7 @@ A list somebody has to remember to update is what this avoids.
 # Examples
 
 ```rust
-use crawrad_binding::FieldType;
+use crawrad_ir::field::FieldType;
 
 assert!(FieldType::ALL.contains(&FieldType::Decimal));
 ```

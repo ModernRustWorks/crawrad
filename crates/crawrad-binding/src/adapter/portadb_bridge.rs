@@ -9,8 +9,19 @@ use portadb::{DataSource, DataType, Dataset, Row, TableSchema, Value};
 
 use crate::adapter::dataset::{DataRecord, DatasetAdapter, DatasetState};
 use crate::adapter::store::RecordStore;
-use crate::field::{FieldDescriptor, FieldType};
+use crawrad_ir::field::{FieldDescriptor, FieldType};
 use crawrad_note::note;
+
+#[note("adapter-portadb-bridge-field-type-from-portadb")]
+pub fn field_type_from_portadb(data_type: DataType) -> FieldType {
+    match data_type {
+        DataType::Integer => FieldType::Integer,
+        DataType::Real => FieldType::Float,
+        DataType::Text => FieldType::Text,
+        DataType::Blob => FieldType::Bytes,
+        DataType::Boolean => FieldType::Boolean,
+    }
+}
 
 #[note("adapter-portadb-bridge-portadbbridge")]
 pub struct PortaDbBridge;
@@ -138,7 +149,7 @@ impl RecordStore for Dataset {
             .iter()
             .map(|c| FieldDescriptor {
                 name: c.name.clone(),
-                field_type: FieldType::from_portadb(c.data_type),
+                field_type: field_type_from_portadb(c.data_type),
                 nullable: c.nullable,
             })
             .collect()

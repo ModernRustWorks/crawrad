@@ -19,7 +19,7 @@ wrong question — ask the descriptor.
 # Examples
 
 ```rust
-use crawrad_binding::{FieldType, FieldValue};
+use crawrad_ir::field::{FieldType, FieldValue};
 
 assert_eq!(FieldValue::Integer(1).field_type(), Some(FieldType::Integer));
 assert_eq!(FieldValue::Null.field_type(), None);

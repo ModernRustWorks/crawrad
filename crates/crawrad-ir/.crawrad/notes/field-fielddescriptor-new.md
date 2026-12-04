@@ -20,7 +20,7 @@ for one that refuses it.
 # Examples
 
 ```rust
-use crawrad_binding::{FieldDescriptor, FieldType};
+use crawrad_ir::field::{FieldDescriptor, FieldType};
 
 assert!(FieldDescriptor::new("price", FieldType::Decimal).nullable);
 ```
