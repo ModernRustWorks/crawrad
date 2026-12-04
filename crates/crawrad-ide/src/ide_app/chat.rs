@@ -22,12 +22,14 @@ impl IdeApp {
         if !trimmed.starts_with('/') {
             return Slash::No;
         }
-        let Some(found) = crawrad_agent::SlashCommand::match_exact(trimmed) else {
+        use crawrad_agent::{CommandSource as Src, SlashCommand, slash_commands as sc};
+        let ws = self.raiz();
+        let Some(found) = SlashCommand::match_exact_in(trimmed, ws.as_deref()) else {
             return Slash::No;
         };
         // the first word matched ignoring case, and triggers are ASCII
         let rest = trimmed[found.trigger.len()..].trim();
-        match found.id {
+        match found.id.as_str() {
             "new" => {
                 let chat = self.painel(Panel::Chat);
                 for card in [
@@ -50,8 +52,9 @@ impl IdeApp {
             }
             "actions" => {
                 let list = |d: &crawrad_doc::Doc| {
-                    let mut nodes = d.ir().nodes.iter();
-                    nodes
+                    d.ir()
+                        .nodes
+                        .iter()
                         .find(|(_, n)| n.class == "ActionList")
                         .map(|(id, _)| id.clone())
                 };
@@ -78,14 +81,10 @@ impl IdeApp {
             }
             "acp" => {
                 if rest.is_empty() {
-                    let status = crawrad_agent::slash_commands::format_acp_status(&self.acp_config);
-                    self.display_chat_response(cx, &status);
+                    self.display_chat_response(cx, &sc::format_acp_status(&self.acp_config));
                 } else if rest.starts_with("test") {
                     let target = rest.strip_prefix("test").unwrap().trim().to_lowercase();
-                    self.display_chat_response(
-                        cx,
-                        crawrad_agent::slash_commands::acp_probing_message(),
-                    );
+                    self.display_chat_response(cx, sc::acp_probing_message());
                     let acp_cfg = self.acp_config.clone();
                     let (probe_tx, probe_rx) = std::sync::mpsc::channel();
                     self.chat.probe_rx = Some(probe_rx);
@@ -97,18 +96,12 @@ impl IdeApp {
                 } else if rest.starts_with("ask") {
                     let query = rest.strip_prefix("ask").unwrap().trim();
                     if query.is_empty() {
-                        self.display_chat_response(
-                            cx,
-                            crawrad_agent::slash_commands::acp_ask_usage(),
-                        );
+                        self.display_chat_response(cx, sc::acp_ask_usage());
                     } else {
                         return Slash::Send(query.to_string());
                     }
                 } else {
-                    self.display_chat_response(
-                        cx,
-                        crawrad_agent::slash_commands::acp_commands_help(),
-                    );
+                    self.display_chat_response(cx, sc::acp_commands_help());
                 }
                 Slash::Done
             }
@@ -138,30 +131,27 @@ impl IdeApp {
                     self.acp_config.auto_approve_plans = !self.acp_config.auto_approve_plans;
                     let _ = self.acp_config.save();
                     let on = self.acp_config.auto_approve_plans;
-                    let (state, button) = crawrad_agent::slash_commands::auto_approve_labels(on);
+                    let (state, button) = sc::auto_approve_labels(on);
                     let card = self.painel(Panel::Chat).view(plan);
                     card.button(id!(btn_plan_auto_approve)).set_text(cx, button);
-                    let said = crawrad_agent::slash_commands::plan_auto_toggled_message(state);
-                    self.display_chat_response(cx, &said);
+                    self.display_chat_response(cx, &sc::plan_auto_toggled_message(state));
                 } else if !rest.is_empty() {
                     self.chat_shows(cx, id!(ai_messages_view.ai_hero_view), false);
                     let card = self.painel(Panel::Chat).view(plan);
                     card.set_visible(cx, true);
                     let on = self.acp_config.auto_approve_plans;
                     card.label(id!(plan_status))
-                        .set_text(cx, crawrad_agent::slash_commands::plan_status_label(on));
-                    let (_, button) = crawrad_agent::slash_commands::auto_approve_labels(on);
+                        .set_text(cx, sc::plan_status_label(on));
+                    let (_, button) = sc::auto_approve_labels(on);
                     card.button(id!(btn_plan_auto_approve)).set_text(cx, button);
-                    return Slash::Send(crawrad_agent::slash_commands::plan_prompt_for(rest));
+                    return Slash::Send(sc::plan_prompt_for(rest));
                 } else {
-                    self.display_chat_response(cx, crawrad_agent::slash_commands::plan_usage());
+                    self.display_chat_response(cx, sc::plan_usage());
                 }
                 Slash::Done
             }
             "explain" | "refactor" | "test" | "docs" | "review" => {
-                if let Some(prompt_text) =
-                    crawrad_agent::slash_commands::build_command_prompt(found.trigger, rest)
-                {
+                if let Some(prompt_text) = sc::build_command_prompt(&found.trigger, rest) {
                     return Slash::Send(prompt_text);
                 }
                 Slash::Done
@@ -188,10 +178,20 @@ impl IdeApp {
             }
             "agent" => Slash::No,
             "help" => {
-                self.display_chat_response(cx, &crawrad_agent::slash_commands::help_text());
+                self.display_chat_response(cx, &sc::help_text_in(ws.as_deref()));
                 Slash::Done
             }
-            "teach" | "why" | "fix-explain" | "compare" => self.teacher_command(cx, found.id, rest),
+            c @ ("teach" | "why" | "fix-explain" | "compare") => self.teacher_command(cx, c, rest),
+            _ if matches!(found.source, Src::Workspace | Src::Global) => {
+                match sc::load_command(&found.id, ws.as_deref()) {
+                    Ok(cmd) => Slash::Send(sc::build_user_command_prompt(&cmd, rest)),
+                    Err(err) => {
+                        let msg = sc::format_command_error(&found.trigger, &err);
+                        self.display_chat_response(cx, &msg);
+                        Slash::Done
+                    }
+                }
+            }
             _ => Slash::No,
         }
     }

@@ -1367,7 +1367,7 @@ fn auth_token_no_longer_exists_in_the_type_or_on_disk() {
 #[test]
 fn todo_slash_command_do_catalogo_tem_despacho() {
     let shell_code = sem_comentario();
-    for cmd in crawrad_agent::SlashCommand::ALL {
+    for cmd in crawrad_agent::SlashCommand::builtins() {
         assert!(
             shell_code.contains(&format!("\"{}\"", cmd.id)),
             "command `{}` present in the catalog must have handling/dispatch in the shell",
