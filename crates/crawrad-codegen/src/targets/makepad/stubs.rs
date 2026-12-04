@@ -6,6 +6,7 @@ use crawrad_note::note;
 use std::path::PathBuf;
 
 pub const MARCA: &str = "\n    // New event handlers go here.\n";
+const CORPO_DO_STUB: &str = "        \n";
 
 fn marca_de_evento(componente: &str, evento: &str) -> String {
     format!("/// `{componente}.{evento}`")
@@ -28,7 +29,7 @@ fn bloco_do_stub(
             let args = crate::events::call_args_from_params(&params);
             format!("        self.base.{base_f}({args});\n")
         }
-        None => crate::events::stub_body(f),
+        None => CORPO_DO_STUB.to_string(),
     };
     format!(
         "\n    {}\n    pub fn {f}({params}) {{\n{body}    }}\n",
