@@ -29,7 +29,7 @@ hex digits. The message carries the detail, never a bare "invalid".
 # Examples
 
 ```rust
-use crawrad_binding::{FieldType, FieldValue};
+use crawrad_ir::field::{FieldType, FieldValue};
 
 assert_eq!(FieldType::Integer.parse("42"), Ok(FieldValue::Integer(42)));
 assert!(FieldType::Date.parse("2026-02-30").is_err());

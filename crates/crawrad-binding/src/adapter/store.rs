@@ -6,7 +6,7 @@
 use std::sync::{Arc, Mutex};
 
 use crate::adapter::dataset::{DataRecord, DatasetState};
-use crate::field::FieldDescriptor;
+use crawrad_ir::field::FieldDescriptor;
 use crawrad_note::note;
 
 #[note("adapter-store-recordstore")]
@@ -94,7 +94,7 @@ impl MemoryStore {
         let cursor = if has_records { Some(0) } else { None };
         let fields = schema_fields
             .iter()
-            .map(|s| FieldDescriptor::new(*s, crate::field::FieldType::Text))
+            .map(|s| FieldDescriptor::new(*s, crawrad_ir::field::FieldType::Text))
             .collect();
 
         Self {

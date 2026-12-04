@@ -26,7 +26,7 @@ string on a `NOT NULL` field is one of these errors, deliberately.
 # Examples
 
 ```rust
-use crawrad_binding::{FieldDescriptor, FieldType, FieldValue};
+use crawrad_ir::field::{FieldDescriptor, FieldType, FieldValue};
 
 let maybe = FieldDescriptor::new("qty", FieldType::Integer);
 assert_eq!(maybe.parse(""), Ok(FieldValue::Null));

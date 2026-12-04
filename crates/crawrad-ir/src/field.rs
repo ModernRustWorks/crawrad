@@ -1,42 +1,55 @@
-//! The dataset's own field type system (epic #126, stage 1).
+//! The dataset's field type system — the contract designer, codegen and
+//! runtime all read.
 //!
-//! The owner's constraint decides the whole design: a Delphi dataset takes its
+//! The owner's constraint decides the design: a Delphi dataset takes its
 //! `TField` type *from the database*, and ours cannot, because our dataset is
 //! abstract. So [`FieldType`] is **ours**, closed, and names no backend; every
 //! backend maps INTO it.
 //!
+//! # Why it lives here and not in the binding engine
+//!
+//! Stage 1 of epic #126 put it in `crawrad-binding`, where the dataset adapter
+//! is. Measured afterwards: **nothing on the IDE side depends on
+//! `crawrad-binding`** — not `crawrad-codegen`, not `crawrad-host`, not
+//! `crawrad-actions`. Only the runtime does. So codegen could not reach the
+//! type system it is supposed to emit accessors from.
+//!
+//! A type contract three layers share belongs under all three. This crate is
+//! that floor, and its own description already says so: *the property contract
+//! across runtimes*.
+//!
 //! # Why the set is what it is
 //!
-//! The only backend that exists today is `portadb`, whose `DataType` is the
-//! SQLite storage-class set — `Integer`, `Real`, `Text`, `Blob`, `Boolean`.
-//! Five. Our set is deliberately richer, which inverts the question the epic
-//! asked: it is not that a backend type maps to nothing here, it is that
-//! several of **our** types have no backend counterpart yet, so they can only
-//! be declared by the designer. [`FieldType::from_portadb`] documents each
-//! mapping and [`FieldType::has_portadb_source`] names that asymmetry so
-//! nothing has to rediscover it.
+//! The only backend today is `portadb`, whose types are the SQLite storage
+//! classes — integer, real, text, blob, boolean. Five. Our set is deliberately
+//! richer, which inverts the question the epic asked: no backend type maps to
+//! nothing here; it is five of **ours** that have no backend counterpart and
+//! can only be declared by the designer. [`FieldType::has_probe_source`] names
+//! that asymmetry so nothing has to rediscover it.
+//!
+//! `crawrad-binding` maps `portadb`'s in-process `DataType` into this enum;
+//! [`FieldType::from_probe_kind`] reads the same vocabulary as it crosses a
+//! process boundary from `crawrad-dbprobe`, which is the only form the IDE ever
+//! sees. One type system, two entry points, no second vocabulary.
 //!
 //! # Representation is deferred on purpose
 //!
-//! `crawrad-binding` depends on `crawrad-note`, `serde`, `portadb` and
-//! `tokio` — there is no date or decimal crate in it, and stage 1 is not the
-//! branch that adds one. So `Decimal`, `Date`, `Time` and `Timestamp` carry
-//! **validated** text rather than a parsed value. Validated, not merely
-//! stored: a `FieldValue::Decimal` that exists is a well-formed decimal, and a
-//! `FieldValue::Date` that exists is a real calendar date. What the variant
+//! This crate depends only on `serde` and the note macro; there is no date or
+//! decimal crate in it. So `Decimal`, `Date`, `Time` and `Timestamp` carry
+//! **validated** text rather than a parsed value. Validated, not merely stored:
+//! a `FieldValue::Date` that exists is a real calendar date. What the variant
 //! *means* is fixed here; how it is held inside can tighten later without the
-//! type system changing, which is the whole point of the type system being
-//! ours.
+//! type system changing, which is the point of the type system being ours.
 //!
-//! Money is why `Decimal` is not `f64`: `Float` exists for `portadb`'s `Real`,
+//! Money is why `Decimal` is not `f64`: `Float` exists for a backend's real,
 //! which genuinely is an `f64`, and `Decimal` keeps its digits exactly.
 
 use crawrad_note::note;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 #[note("field-fieldtype")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum FieldType {
     /// Single-line UTF-8 text. `portadb` `Text`.
     Text,
@@ -96,7 +109,7 @@ impl FieldType {
     }
 
     #[note("field-fieldtype-has-portadb-source")]
-    pub fn has_portadb_source(self) -> bool {
+    pub fn has_probe_source(self) -> bool {
         match self {
             FieldType::Text
             | FieldType::Integer
@@ -148,16 +161,16 @@ impl FieldType {
     }
 }
 
-#[cfg(feature = "portadb")]
 impl FieldType {
-    #[note("field-fieldtype-from-portadb")]
-    pub fn from_portadb(data_type: portadb::DataType) -> Self {
-        match data_type {
-            portadb::DataType::Integer => FieldType::Integer,
-            portadb::DataType::Real => FieldType::Float,
-            portadb::DataType::Text => FieldType::Text,
-            portadb::DataType::Blob => FieldType::Bytes,
-            portadb::DataType::Boolean => FieldType::Boolean,
+    #[note("field-fieldtype-from-probe-kind")]
+    pub fn from_probe_kind(kind: &str) -> Option<FieldType> {
+        match kind.trim().to_ascii_uppercase().as_str() {
+            "INTEGER" => Some(FieldType::Integer),
+            "REAL" => Some(FieldType::Float),
+            "TEXT" => Some(FieldType::Text),
+            "BLOB" => Some(FieldType::Bytes),
+            "BOOLEAN" => Some(FieldType::Boolean),
+            _ => None,
         }
     }
 }
@@ -169,8 +182,7 @@ impl fmt::Display for FieldType {
 }
 
 #[note("field-fieldvalue")]
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum FieldValue {
     /// The field holds SQL NULL.
     ///
@@ -239,8 +251,7 @@ impl FieldValue {
 }
 
 #[note("field-fielddescriptor")]
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FieldDescriptor {
     /// The field's name in the dataset schema.
     pub name: String,

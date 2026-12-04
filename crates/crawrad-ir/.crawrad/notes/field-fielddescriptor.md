@@ -23,7 +23,7 @@ them without guessing them now.
 # Examples
 
 ```rust
-use crawrad_binding::{FieldDescriptor, FieldType};
+use crawrad_ir::field::{FieldDescriptor, FieldType};
 
 let price = FieldDescriptor::new("price", FieldType::Decimal).not_null();
 assert_eq!(price.field_type, FieldType::Decimal);

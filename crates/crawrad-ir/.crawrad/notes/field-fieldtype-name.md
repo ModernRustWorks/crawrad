@@ -15,7 +15,7 @@ The type's stable lower-case name, for codegen and diagnostics.
 # Examples
 
 ```rust
-use crawrad_binding::FieldType;
+use crawrad_ir::field::FieldType;
 
 assert_eq!(FieldType::Timestamp.name(), "timestamp");
 ```

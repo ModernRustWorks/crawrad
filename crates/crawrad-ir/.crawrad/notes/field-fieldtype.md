@@ -25,8 +25,8 @@ today, offers the SQLite storage classes, so [`FieldType::Memo`],
 # Examples
 
 ```rust
-use crawrad_binding::FieldType;
+use crawrad_ir::field::FieldType;
 
 assert_eq!(FieldType::ALL.len(), 10);
-assert!(!FieldType::Decimal.has_portadb_source());
+assert!(!FieldType::Decimal.has_probe_source());
 ```
