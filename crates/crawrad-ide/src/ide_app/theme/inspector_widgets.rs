@@ -7,7 +7,7 @@ live_design! {
     use link::shaders::*;
     use link::crawrad_theme::*;
     pub CrawradInspectorRow = <View> {
-        width: Fill, height: (CRAWRAD_LINHA_INSPECTOR),
+        width: Fill, height: (CRAWRAD_LINHA_INSPECTOR), cursor: Default,
         flow: Right, align: { y: 0.5 },
         padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_FOLGA_DA_BARRA), top: 0., bottom: 0. }
         spacing: (CRAWRAD_ESPACO_S)

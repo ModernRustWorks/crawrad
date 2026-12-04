@@ -57,6 +57,7 @@ pub(crate) const TEMA_COMPLETO: &str = concat!(
 /// The palette components the IDE itself uses: defined by the runtime the
 /// generated apps share, not by the shell's theme.
 const PALETTE: &str = concat!(
+    include_str!("../../../../crawrad-runtime-makepad/src/borderless.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/list.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/card.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/breadcrumb.rs"),

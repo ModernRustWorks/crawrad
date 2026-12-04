@@ -267,7 +267,7 @@ live_design! {
     }
     // A text field. The background is `ground` — the same `extreme_bg_color`
     // that egui uses for input fields (`tema.rs:557`).
-    pub CrawradTextInput = <TextInput> {
+    pub CrawradTextInput = <CrawradEditableTextInput> {
         width: Fill, height: 24.0,
         margin: 0.,
         empty_text: ""
@@ -363,7 +363,7 @@ live_design! {
 
     // AI chat input field, integrated into the floating card.
     // Transparent so that the card provides a unified outline and background.
-    pub CrawradPromptInput = <TextInput> {
+    pub CrawradPromptInput = <CrawradEditableTextInput> {
         width: Fill, height: 38.0,
         margin: 0.,
         empty_text: "Ask anything, @ to mention, / for actions",
