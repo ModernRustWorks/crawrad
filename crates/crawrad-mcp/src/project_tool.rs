@@ -277,6 +277,9 @@ pub fn add_dependency_in_project(root: Option<PathBuf>, args: &Value) -> Answer 
 
 /// Dispatches workspace inspection and dependency queries.
 pub fn dispatch_workspace(name: &str, root: Option<PathBuf>, args: &Value) -> Option<Answer> {
+    if let Some(answer) = crate::skills_tool::dispatch(name, root.as_deref(), args) {
+        return Some(answer);
+    }
     match name {
         "project.get_tree" => Some(get_tree(root, args)),
         "project.get_dependencies" => Some(get_dependencies(root)),

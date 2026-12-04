@@ -30,27 +30,35 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "view",
             "ide",
             "dialog",
+            "skills",
         ],
     ),
     (
         "code",
         &[
             "editor", "code", "lsp", "file", "build", "edit", "review", "view", "ide", "dialog",
+            "skills",
         ],
     ),
     (
         "debug",
-        &["debug", "run", "build", "editor", "view", "ide", "dialog"],
+        &[
+            "debug", "run", "build", "editor", "view", "ide", "dialog", "skills",
+        ],
     ),
     (
         "project",
         &[
             "project", "explorer", "file", "build", "tools", "help", "view", "ide", "dialog",
+            "skills",
         ],
     ),
     // The AI chat and its agents: one slice an agent loads alone to
     // operate the chat — its actions, the ACP agent catalog, and the reads.
-    ("chat", &["chat", "acp", "ai", "view", "ide", "dialog"]),
+    (
+        "chat",
+        &["chat", "acp", "ai", "view", "ide", "dialog", "skills"],
+    ),
     // What extensions contribute: its prefix is the extension's choice,
     // not an IDE area, so it is matched by name — see `Toolset::is_extension`.
     (EXTENSIONS, &["view"]),
