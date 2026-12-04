@@ -74,7 +74,6 @@ impl SlintComponentCodegen for MaskEditCodegen {
         let hint_esc = util::escape_slint_string(hint);
         let en = layout::is_enabled(node);
         let vis = layout::is_visible(node);
-        let read_only = layout::is_readonly(node);
         let pos = layout::position(x, y);
 
         let mut out = String::new();
@@ -91,9 +90,6 @@ impl SlintComponentCodegen for MaskEditCodegen {
         }
         if !en {
             out.push_str("            enabled: false;\n");
-        }
-        if read_only {
-            out.push_str("            read-only: true;\n");
         }
         out.push_str(&format!(
             "            edited(val) => {{ root.{name}_edited(val); }}\n"

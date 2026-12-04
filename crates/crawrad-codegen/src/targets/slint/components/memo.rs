@@ -112,7 +112,6 @@ pub fn emit_actions(node: &Node, field: &str) -> Result<String, crate::Erro> {
 pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
     let name = identificador(node.name())?;
     let en = layout::is_enabled(node);
-    let read_only = layout::is_readonly(node);
     let pos = layout::position(x, y);
 
     let mut out = String::new();
@@ -123,9 +122,6 @@ pub fn emit_slint(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String,
     out.push_str(&format!("            text <=> root.{name}_text;\n"));
     if !en {
         out.push_str("            enabled: false;\n");
-    }
-    if read_only {
-        out.push_str("            read-only: true;\n");
     }
     out.push_str(&format!(
         "            edited(val) => {{ root.{name}_edited(val); }}\n"
