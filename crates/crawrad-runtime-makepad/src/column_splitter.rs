@@ -52,6 +52,9 @@ pub struct CrawradColumnSplitter {
     /// The finger's x and the width shown when it went down, while it lasts.
     #[rust]
     drag_from: Option<(f64, f64)>,
+    /// Whether this splitter armed `MouseCursor::ColResize` on hover or drag.
+    #[rust]
+    cursor_armed: bool,
     #[live(false)]
     // Disabled controls refuse input; see `enabled::crawrad_disabled`.
     pub disabled: bool,
@@ -62,34 +65,30 @@ impl Widget for CrawradColumnSplitter {
 
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
         if self.disabled {
-            // Disabled, refuse input.
+            // Disabled, refuse input; disarm if ColResize was active before disabling.
+            if self.disarm_cursor() {
+                cx.set_cursor(MouseCursor::Default);
+            }
             return;
         }
         if !self.visible {
-            // Invisible, skip event.
+            // Invisible, skip event; disarm if ColResize was active before hiding.
+            if self.disarm_cursor() {
+                cx.set_cursor(MouseCursor::Default);
+            }
             return;
         }
         let uid = self.widget_uid();
-        match event.hits(cx, self.area) {
-            Hit::FingerHoverIn(_) | Hit::FingerHoverOver(_) => {
-                cx.set_cursor(MouseCursor::ColResize)
-            }
-            Hit::FingerDown(e) => {
-                self.drag_from = Some((e.abs.x, self.column));
-                self.redraw(cx);
-            }
-            Hit::FingerMove(e) => {
-                cx.set_cursor(MouseCursor::ColResize);
-                if let Some((x0, w0)) = self.drag_from {
-                    let asked = CrawradColumnSplitterAction::Dragged(w0 + e.abs.x - x0);
-                    cx.widget_action(uid, &scope.path, asked);
-                }
-            }
-            Hit::FingerUp(_) => {
-                self.drag_from = None;
-                self.redraw(cx);
-            }
-            _ => {}
+        let hit = event.hits(cx, self.area);
+        let (cursor, action, redraw) = self.handle_hit(&hit);
+        if let Some(cursor) = cursor {
+            cx.set_cursor(cursor);
+        }
+        if let Some(action) = action {
+            cx.widget_action(uid, &scope.path, action);
+        }
+        if redraw {
+            self.redraw(cx);
         }
     }
 
@@ -109,6 +108,71 @@ impl Widget for CrawradColumnSplitter {
             self.draw_line.draw_abs(cx, line);
         }
         DrawStep::done()
+    }
+}
+
+impl CrawradColumnSplitter {
+    fn disarm_cursor(&mut self) -> bool {
+        if !self.cursor_armed {
+            return false;
+        }
+        self.cursor_armed = false;
+        self.drag_from = None;
+        true
+    }
+
+    /// Applies a pointer `Hit` to this splitter's state, returning the cursor
+    /// requested from the platform, any drag action, and whether to redraw.
+    pub fn handle_hit(
+        &mut self,
+        hit: &Hit,
+    ) -> (
+        Option<MouseCursor>,
+        Option<CrawradColumnSplitterAction>,
+        bool,
+    ) {
+        match hit {
+            Hit::FingerHoverIn(_) | Hit::FingerHoverOver(_) => {
+                self.cursor_armed = true;
+                (Some(MouseCursor::ColResize), None, false)
+            }
+            Hit::FingerHoverOut(_) => {
+                // Restore the arrow only when this widget armed ColResize and
+                // no drag is in progress: a drag owns ColResize until FingerUp.
+                if self.drag_from.is_none() && self.cursor_armed {
+                    self.cursor_armed = false;
+                    (Some(MouseCursor::Default), None, false)
+                } else {
+                    (None, None, false)
+                }
+            }
+            Hit::FingerDown(e) => {
+                self.drag_from = Some((e.abs.x, self.column));
+                self.cursor_armed = true;
+                (Some(MouseCursor::ColResize), None, true)
+            }
+            Hit::FingerMove(e) => {
+                self.cursor_armed = true;
+                let action = self
+                    .drag_from
+                    .map(|(x0, w0)| CrawradColumnSplitterAction::Dragged(w0 + e.abs.x - x0));
+                (Some(MouseCursor::ColResize), action, false)
+            }
+            Hit::FingerUp(e) => {
+                self.drag_from = None;
+                let cursor = if e.is_over {
+                    self.cursor_armed = true;
+                    Some(MouseCursor::ColResize)
+                } else if self.cursor_armed {
+                    self.cursor_armed = false;
+                    Some(MouseCursor::Default)
+                } else {
+                    None
+                };
+                (cursor, None, true)
+            }
+            _ => (None, None, false),
+        }
     }
 }
 

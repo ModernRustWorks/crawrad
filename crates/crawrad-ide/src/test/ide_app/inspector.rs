@@ -1797,3 +1797,258 @@ fn a_avancada_nasce_fechada_e_as_outras_nascem_abertas() {
          filter"
     );
 }
+
+/// Reads the `MouseCursor` declared on a widget template's expanded
+/// `animator.hover.on` state — the exact lookup Makepad's `Animator::animate_to`
+/// executes on `Hit::FingerHoverIn` (`makepad-platform-1.0.0/src/animator.rs:1053`).
+fn expanded_hover_cursor(
+    cx: &mut makepad_widgets::Cx,
+    file_suffix: &str,
+    path: &[makepad_widgets::LiveProp],
+) -> Option<makepad_widgets::MouseCursor> {
+    use makepad_widgets::*;
+
+    let reg_rc = cx.live_registry.clone();
+    let reg = reg_rc.borrow();
+    let file = reg
+        .live_files
+        .iter()
+        .find(|f| f.file_name.ends_with(file_suffix))
+        .unwrap_or_else(|| panic!("live file ending with `{file_suffix}` not registered"));
+    let nodes = &file.expanded.nodes;
+    let widget_idx = nodes
+        .child_by_path(0, path)
+        .unwrap_or_else(|| panic!("path {path:?} not found in `{}`", file.file_name));
+    let hover_on_idx = nodes
+        .child_by_path(
+            widget_idx,
+            &[
+                live_id!(animator).as_field(),
+                live_id!(hover).as_instance(),
+                live_id!(on).as_instance(),
+            ],
+        )
+        .unwrap_or_else(|| {
+            panic!(
+                "widget at {path:?} in `{}` has no `animator.hover.on` state",
+                file.file_name
+            )
+        });
+    assert!(
+        nodes
+            .child_by_name(hover_on_idx, live_id!(apply).as_field())
+            .is_some(),
+        "widget at {path:?} lost its inherited `animator.hover.on.apply` block"
+    );
+    let cursor_idx = nodes.child_by_name(hover_on_idx, live_id!(cursor).as_field())?;
+    Some(MouseCursor::new_apply(
+        cx,
+        &mut ApplyFrom::New.into(),
+        cursor_idx,
+        nodes,
+    ))
+}
+
+fn synthetic_hover_event() -> makepad_widgets::FingerHoverEvent {
+    use makepad_widgets::*;
+
+    FingerHoverEvent {
+        window_id: WindowId(0, 0),
+        abs: dvec2(100.0, 40.0),
+        digit_id: LiveId(0).into(),
+        device: DigitDevice::Mouse {
+            button: MouseButton::PRIMARY,
+        },
+        modifiers: KeyModifiers::default(),
+        time: 0.0,
+        rect: makepad_widgets::Rect::default(),
+    }
+}
+
+#[test]
+fn hovering_inspector_event_field_reports_text_cursor() {
+    use makepad_widgets::*;
+
+    let (mut cx, _app) = super::tests::create_test_ide_app();
+    let event_cursor = expanded_hover_cursor(
+        &mut cx,
+        "side_panels.rs",
+        &[
+            live_id!(CrawradPanelInspector).as_instance(),
+            live_id!(inspector_panel).as_instance(),
+            live_id!(inspector_list).as_instance(),
+            live_id!(RowEvent).as_instance(),
+            live_id!(value).as_instance(),
+        ],
+    );
+    assert_eq!(
+        event_cursor,
+        Some(MouseCursor::Text),
+        "hovering an Inspector event-handler field (`RowEvent.value`) must request MouseCursor::Text"
+    );
+
+    let prop_cursor = expanded_hover_cursor(
+        &mut cx,
+        "side_panels.rs",
+        &[
+            live_id!(CrawradPanelInspector).as_instance(),
+            live_id!(inspector_panel).as_instance(),
+            live_id!(inspector_list).as_instance(),
+            live_id!(RowText).as_instance(),
+            live_id!(value).as_instance(),
+        ],
+    );
+    assert_eq!(
+        prop_cursor,
+        Some(MouseCursor::Text),
+        "hovering an Inspector property value field (`RowText.value`) must request MouseCursor::Text"
+    );
+
+    let override_cursor = expanded_hover_cursor(
+        &mut cx,
+        "side_panels.rs",
+        &[
+            live_id!(CrawradPanelInspector).as_instance(),
+            live_id!(inspector_panel).as_instance(),
+            live_id!(inspector_list).as_instance(),
+            live_id!(RowEventOverride).as_instance(),
+            live_id!(line).as_instance(),
+            live_id!(value).as_instance(),
+        ],
+    );
+    assert_eq!(
+        override_cursor,
+        Some(MouseCursor::Text),
+        "hovering an Inspector override event field must request MouseCursor::Text"
+    );
+
+    // Remaining Inspector editable fields, chat composer, and dialog/rename base.
+    for (label, file_suffix, path) in [
+        (
+            "Inspector RowColor.caixa.value",
+            "side_panels.rs",
+            vec![
+                live_id!(CrawradPanelInspector).as_instance(),
+                live_id!(inspector_panel).as_instance(),
+                live_id!(inspector_list).as_instance(),
+                live_id!(RowColor).as_instance(),
+                live_id!(caixa).as_instance(),
+                live_id!(value).as_instance(),
+            ],
+        ),
+        (
+            "Inspector SubText.value",
+            "side_panels.rs",
+            vec![
+                live_id!(CrawradPanelInspector).as_instance(),
+                live_id!(inspector_panel).as_instance(),
+                live_id!(inspector_list).as_instance(),
+                live_id!(SubText).as_instance(),
+                live_id!(value).as_instance(),
+            ],
+        ),
+        (
+            "Inspector RowWhenOk.value",
+            "side_panels.rs",
+            vec![
+                live_id!(CrawradPanelInspector).as_instance(),
+                live_id!(inspector_panel).as_instance(),
+                live_id!(inspector_list).as_instance(),
+                live_id!(RowWhenOk).as_instance(),
+                live_id!(value).as_instance(),
+            ],
+        ),
+        (
+            "Chat composer CrawradPromptInput",
+            "workspace.rs",
+            vec![live_id!(CrawradPromptInput).as_instance()],
+        ),
+        (
+            "Dialog/rename base CrawradCampoDenso",
+            "inspector_widgets.rs",
+            vec![live_id!(CrawradCampoDenso).as_instance()],
+        ),
+        (
+            "Shared field base CrawradTextInput",
+            "workspace.rs",
+            vec![live_id!(CrawradTextInput).as_instance()],
+        ),
+    ] {
+        assert_eq!(
+            expanded_hover_cursor(&mut cx, file_suffix, &path),
+            Some(MouseCursor::Text),
+            "{label} must request MouseCursor::Text on hover"
+        );
+    }
+}
+
+fn inspector_splitter_widget() -> (makepad_widgets::Cx, makepad_widgets::WidgetRef) {
+    use makepad_widgets::*;
+
+    let (mut cx, app) = super::tests::create_test_ide_app();
+    let dock = app.ui.dock(super::layout::DOCK);
+    let panel = dock
+        .item_or_create(
+            &mut cx,
+            super::layout::tab_of(crawrad_actions::Panel::Inspector),
+            super::layout::template_of(crawrad_actions::Panel::Inspector),
+        )
+        .expect("Inspector panel must instantiate from the Dock");
+    let splitter = panel.widget(id!(name_splitter));
+    (cx, splitter)
+}
+
+#[test]
+fn hovering_inspector_splitter_reports_col_resize_cursor() {
+    use crawrad_runtime_makepad::column_splitter::CrawradColumnSplitter;
+    use makepad_widgets::*;
+
+    let (_cx, splitter_ref) = inspector_splitter_widget();
+    let mut splitter = splitter_ref
+        .borrow_mut::<CrawradColumnSplitter>()
+        .expect("inspector_panel.name_splitter must be a CrawradColumnSplitter");
+
+    let mut active_cursor = MouseCursor::Default;
+    let (requested, _, _) = splitter.handle_hit(&Hit::FingerHoverIn(synthetic_hover_event()));
+    if let Some(c) = requested {
+        active_cursor = c;
+    }
+    assert_eq!(
+        active_cursor,
+        MouseCursor::ColResize,
+        "hovering the Inspector column splitter must report MouseCursor::ColResize"
+    );
+}
+
+#[test]
+fn leaving_inspector_splitter_stops_reporting_col_resize() {
+    use crawrad_runtime_makepad::column_splitter::CrawradColumnSplitter;
+    use makepad_widgets::*;
+
+    let (_cx, splitter_ref) = inspector_splitter_widget();
+    let mut splitter = splitter_ref
+        .borrow_mut::<CrawradColumnSplitter>()
+        .expect("inspector_panel.name_splitter must be a CrawradColumnSplitter");
+
+    let mut active_cursor = MouseCursor::Default;
+    let (enter_cursor, _, _) = splitter.handle_hit(&Hit::FingerHoverIn(synthetic_hover_event()));
+    if let Some(c) = enter_cursor {
+        active_cursor = c;
+    }
+    assert_eq!(active_cursor, MouseCursor::ColResize);
+
+    let (leave_cursor, _, _) = splitter.handle_hit(&Hit::FingerHoverOut(synthetic_hover_event()));
+    if let Some(c) = leave_cursor {
+        active_cursor = c;
+    }
+    assert_ne!(
+        active_cursor,
+        MouseCursor::ColResize,
+        "leaving the Inspector column splitter must disarm MouseCursor::ColResize"
+    );
+    assert_eq!(
+        active_cursor,
+        MouseCursor::Default,
+        "leaving the Inspector column splitter must restore MouseCursor::Default"
+    );
+}

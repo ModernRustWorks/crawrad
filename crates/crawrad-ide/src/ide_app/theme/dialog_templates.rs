@@ -13,7 +13,7 @@ live_design! {
     pub CRAWRAD_DIALOGO_RODAPE = 36.0
     pub CRAWRAD_VEU = #0000009c
     pub CrawradDialogVeil = <ModalVeil> {
-        visible: false,
+        visible: false, cursor: Default,
         abs_pos: vec2(0.0, 0.0),
         width: Fill, height: Fill,
         align: { x: 0.5, y: 0.5 }
