@@ -2,7 +2,7 @@
 
 use super::{codegen::SlintComponentCodegen, util};
 use crate::{identificador, targets::slint::layout};
-use crawrad_ir::{Document, Node, Value};
+use crawrad_ir::{Document, Node};
 
 pub struct ListBoxCodegen;
 
@@ -65,14 +65,7 @@ impl SlintComponentCodegen for ListBoxCodegen {
     }
 
     fn slint_properties(&self, node: &Node) -> Vec<String> {
-        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
-        let selected_idx = match node.props.get("item_index") {
-            Some(Value::Int(i)) if *i >= 0 => *i,
-            _ => -1,
-        };
-        vec![format!(
-            "in-out property <int> {name}_current_item: {selected_idx};"
-        )]
+        vec![util::selected_index_property(node, "current_item")]
     }
 
     fn std_widgets(&self) -> &'static [&'static str] {

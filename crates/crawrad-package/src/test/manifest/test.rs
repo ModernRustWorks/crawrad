@@ -812,6 +812,7 @@ fn typed_collection_roundtrips_through_file() {
         },
         readonly: false,
         bindable: false,
+        runtime_state: false,
         options: Vec::new(),
         ref_class: None,
         tree_collection: false,

@@ -85,21 +85,12 @@ impl SlintComponentCodegen for DrawerCodegen {
             let h_name = identificador(&h)?;
             on_close_call = format!("                    f.form.{h_name}();\n");
         }
-        let tail = util::emit_sync_tail(16);
-        Ok(format!(
-            "        {{\n\
-             \x20           let form = app.clone();\n\
-             \x20           let weak = window.as_weak();\n\
-             \x20           window.on_{field}_close_clicked(move || {{\n\
-             \x20               if let Ok(mut f) = form.lock()\n\
-             \x20                   && f.form.{field}.enabled\n\
-             \x20               {{\n\
-             \x20                   f.form.{field}.opened = false;\n\
-             {on_close_call}\
-             \x20               }}\n\
-             {tail}\
-             \x20           }});\n\
-             \x20       }}\n"
+        let body = format!("                    f.form.{field}.opened = false;\n{on_close_call}");
+        Ok(util::emit_enabled_callback_action(
+            field,
+            "close_clicked",
+            "||",
+            &body,
         ))
     }
 
@@ -133,11 +124,10 @@ impl SlintComponentCodegen for DrawerCodegen {
         out.push_str("            border-width: 1px;\n");
         out.push_str("            border-color: Palette.border;\n");
         out.push_str("            clip: true;\n");
-        // `opened` is a catalogue `runtime_state` bool root-bound centrally by
-        // `mod.rs`; `inject_shared_bindings` composes this line with
-        // `root.{name}_visible` so opening or closing at runtime updates the
-        // window without ever greying or disabling the drawer.
-        out.push_str(&format!("            visible: root.{name}_opened;\n"));
+        // `visible` and `opened` are catalogue `runtime_state` bools composed
+        // centrally by `mod.rs::bindable_states` / `inject_shared_bindings`
+        // into `visible: root.{name}_visible && root.{name}_opened;`, without
+        // ever greying or disabling the drawer (#74 / #128).
         if show_header {
             out.push_str("            Rectangle {\n");
             out.push_str("                x: 0px;\n");

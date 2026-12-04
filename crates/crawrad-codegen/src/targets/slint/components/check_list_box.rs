@@ -210,7 +210,13 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
         };
         let flags: Vec<&str> = items
             .iter()
-            .map(|it| if checked_set.contains(it) { "true" } else { "false" })
+            .map(|it| {
+                if checked_set.contains(it) {
+                    "true"
+                } else {
+                    "false"
+                }
+            })
             .collect();
         if flags.is_empty() {
             vec![format!("in-out property <[bool]> {name}_checked;")]

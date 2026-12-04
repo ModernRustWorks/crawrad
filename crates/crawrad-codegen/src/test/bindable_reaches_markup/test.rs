@@ -85,10 +85,8 @@ fn primary_alias_for<'a>(class: &str, field_prop: &'a str) -> Option<&'a str> {
 
 /// Pre-existing Makepad debt already tracked under exact-equality ratchet in
 /// `src/test/state_is_read/test.rs::DIVIDA_MAKEPAD`.
-const MAKEPAD_PREEXISTING_DEBT: &[(&str, &str)] = &[
-    ("TabSheet", "visible"),
-    ("TabSheet", "enabled"),
-];
+const MAKEPAD_PREEXISTING_DEBT: &[(&str, &str)] =
+    &[("TabSheet", "visible"), ("TabSheet", "enabled")];
 
 fn wire_sample_state_and_events(desc: &ComponentDesc, node: &mut Node, field: &str) {
     for ev in [
@@ -111,10 +109,7 @@ fn wire_sample_state_and_events(desc: &ComponentDesc, node: &mut Node, field: &s
     if desc.props.iter().any(|p| p.key == "items") {
         let items = if desc.class == "TreeView" || desc.class == "ListView" {
             crawrad_ir::Item::list_to(&[
-                crawrad_ir::Item::with_children(
-                    "Alpha",
-                    vec![crawrad_ir::Item::new("AlphaChild")],
-                ),
+                crawrad_ir::Item::with_children("Alpha", vec![crawrad_ir::Item::new("AlphaChild")]),
                 crawrad_ir::Item::new("Beta"),
             ])
         } else {
@@ -241,7 +236,7 @@ fn form_with_all_components(target: &str) -> (Document, Vec<PlacedControl>) {
                 .instantiate("TabSheet", *name, Rect::new(0.0, 24.0, 200.0, 120.0))
                 .expect("TabSheet instantiates");
             tab.set_name(*name);
-            tab.set_text(&format!("Page {}", idx + 1));
+            tab.set_text(format!("Page {}", idx + 1));
             doc.add_child(&pgc_id, tab).expect("add TabSheet");
             placed.push(placed_from_desc(tab_desc, (*name).to_string()));
         }
@@ -256,11 +251,7 @@ fn form_with_all_components(target: &str) -> (Document, Vec<PlacedControl>) {
         && let Some(drawer_desc) = reg.get("Drawer").filter(|d| d.supports(target))
     {
         let mut nested = reg
-            .instantiate(
-                "Drawer",
-                "nested_drawer",
-                Rect::new(4.0, 4.0, 140.0, 100.0),
-            )
+            .instantiate("Drawer", "nested_drawer", Rect::new(4.0, 4.0, 140.0, 100.0))
             .expect("nested Drawer instantiates");
         nested.set_name("nested_drawer");
         wire_sample_state_and_events(drawer_desc, &mut nested, "nested_drawer");
@@ -442,11 +433,7 @@ fn slint_header_declares_property(slint_header: &str, prop_name: &str) -> bool {
         }
         if let Some(after_gt) = trimmed.rfind('>') {
             let decl = trimmed[after_gt + 1..].trim();
-            let name = decl
-                .split([':', ';'])
-                .next()
-                .map(str::trim)
-                .unwrap_or("");
+            let name = decl.split([':', ';']).next().map(str::trim).unwrap_or("");
             if name == prop_name {
                 return true;
             }
@@ -570,9 +557,10 @@ fn has_non_lhs_read(code: &str, prefix: &str, field: &str, prop: &str) -> bool {
 }
 
 /// Scans `.slint` markup for baked constant visibility compounds such as
-/// `visible: root.<field>_visible && (true && false);` or `&& (true && true);`
-/// (the exact #128 shape) and for `readonly` or `opened`/`collapsed` derived
-/// from `enabled` (carrying #74's rule).
+/// `visible: root.<field>_visible && (true && false);` or `&& false;`
+/// (the exact #128 shape) and for `readonly`, `enabled`, or `opacity` mixing
+/// appearance/enabling with read-only or open/collapsed state (carrying #74's
+/// rule).
 fn slint_markup_binding_antipatterns(slint_tree: &str) -> Vec<String> {
     let mut violations = Vec::new();
     for (idx, line) in slint_tree.lines().enumerate() {
@@ -581,7 +569,11 @@ fn slint_markup_binding_antipatterns(slint_tree: &str) -> Vec<String> {
             && (trimmed.contains("true && false")
                 || trimmed.contains("true && true")
                 || trimmed.contains("false && true")
-                || trimmed.contains("false && false"))
+                || trimmed.contains("false && false")
+                || trimmed.contains("&& false")
+                || trimmed.contains("&& (false)")
+                || trimmed.contains("&& true")
+                || trimmed.contains("&& (true)"))
         {
             violations.push(format!(
                 "line {}: `visible:` bakes a design-time boolean literal instead of binding a root property: `{trimmed}`",
@@ -591,6 +583,16 @@ fn slint_markup_binding_antipatterns(slint_tree: &str) -> Vec<String> {
         if trimmed.starts_with("read-only:") && trimmed.contains("_enabled") {
             violations.push(format!(
                 "line {}: `read-only:` depends on `_enabled` (violates #74): `{trimmed}`",
+                idx + 1
+            ));
+        }
+        if trimmed.starts_with("enabled:")
+            && (trimmed.contains("_readonly")
+                || trimmed.contains("_opened")
+                || trimmed.contains("_collapsed"))
+        {
+            violations.push(format!(
+                "line {}: `enabled:` depends on non-enabled state (violates #74 / #128): `{trimmed}`",
                 idx + 1
             ));
         }
@@ -611,7 +613,9 @@ fn slint_markup_binding_antipatterns(slint_tree: &str) -> Vec<String> {
 /// General Slint check #1: every `PropDesc::runtime_state` property declared on
 /// every visual Slint class must declare a root property, push it in `sync_ui`,
 /// and reach `.slint` markup (or a Rust callback guard for `readonly` on
-/// widgets without a native Slint `read-only` property).
+/// widgets without a native Slint `read-only` property). Every non-`readonly`
+/// setter pushed in `sync_ui` for that property must itself be read in markup
+/// so a dead setter cannot hide behind a live sibling in the same lock block.
 fn check_slint_runtime_state_reaches_markup(
     designer: &str,
     placed: &[PlacedControl],
@@ -643,6 +647,7 @@ fn check_slint_runtime_state_reaches_markup(
             }
 
             let mut any_in_markup = false;
+            let mut dead_non_readonly_setters = Vec::new();
             for setter_prop in &matched_setters {
                 if !slint_header_declares_property(slint_header, setter_prop) {
                     violations.push(format!(
@@ -652,6 +657,8 @@ fn check_slint_runtime_state_reaches_markup(
                 }
                 if contains_ident_access(slint_tree, &format!("root.{setter_prop}")) {
                     any_in_markup = true;
+                } else if !setter_prop.ends_with("_readonly") {
+                    dead_non_readonly_setters.push(setter_prop.clone());
                 }
             }
 
@@ -663,6 +670,11 @@ fn check_slint_runtime_state_reaches_markup(
                     "[slint] {} ({}): runtime-state property `{prop_key}` (`{kind:?}`) never reaches `.slint` markup via `root.{}_*` (setters: {:?})",
                     ctrl.class, ctrl.field, ctrl.field, matched_setters
                 ));
+            } else if !dead_non_readonly_setters.is_empty() {
+                violations.push(format!(
+                    "[slint] {} ({}): `sync_ui` pushes {:?} for `{prop_key}`, yet `.slint` markup never reads them",
+                    ctrl.class, ctrl.field, dead_non_readonly_setters
+                ));
             }
         }
     }
@@ -673,8 +685,8 @@ fn check_slint_runtime_state_reaches_markup(
 /// General Slint check #2 (zero-memory rule): every model field assigned or
 /// mutated by generated Slint callbacks in `app_main()` MUST:
 /// 1. be pushed by `sync_ui` via `window.set_<field>_*`,
-/// 2. have that root property declared on the Window AND read in the `.slint`
-///    element tree, and
+/// 2. have every pushed root property declared on the Window AND read in the
+///    `.slint` element tree, and
 /// 3. trigger `sync_ui(&window, &form)` at the end of the mutating callback.
 fn check_slint_assigned_properties_reach_markup(designer: &str) -> (usize, Vec<String>) {
     let (slint_header, slint_tree, sync_body, app_body) = split_slint_designer(designer);
@@ -713,6 +725,7 @@ fn check_slint_assigned_properties_reach_markup(designer: &str) -> (usize, Vec<S
         }
 
         let mut reaches_markup = false;
+        let mut dead_setters = Vec::new();
         for setter_prop in &setters {
             if !slint_header_declares_property(slint_header, setter_prop) {
                 violations.push(format!(
@@ -721,12 +734,19 @@ fn check_slint_assigned_properties_reach_markup(designer: &str) -> (usize, Vec<S
             }
             if contains_ident_access(slint_tree, &format!("root.{setter_prop}")) {
                 reaches_markup = true;
+            } else if !setter_prop.ends_with("_readonly") {
+                dead_setters.push(setter_prop.clone());
             }
         }
         if !reaches_markup {
             violations.push(format!(
                 "[slint] {class} ({field}): callback assigns `f.form.{field}.{prop}`, `sync_ui` sets {:?}, yet `.slint` markup never reads any `root.{field}_*` property for it",
                 setters
+            ));
+        } else if !dead_setters.is_empty() {
+            violations.push(format!(
+                "[slint] {class} ({field}): callback assigns `f.form.{field}.{prop}` and `sync_ui` writes {:?}, yet `.slint` markup never reads them",
+                dead_setters
             ));
         }
     }
@@ -765,9 +785,6 @@ fn check_makepad_runtime_and_assigned(
             continue;
         }
         for (prop_key, _) in &ctrl.runtime_props {
-            if MAKEPAD_PREEXISTING_DEBT.contains(&(ctrl.class.as_str(), prop_key.as_str())) {
-                continue;
-            }
             let candidates = candidate_struct_fields(&ctrl.class, prop_key);
             let read_in_sync = candidates.iter().any(|cand| {
                 contains_ident_access(sync_body, &format!("self.form.{}.{cand}", ctrl.field))
@@ -777,6 +794,17 @@ fn check_makepad_runtime_and_assigned(
                     actions_body,
                     &format!("self.form.{}.readonly", ctrl.field),
                 );
+            let is_known_debt =
+                MAKEPAD_PREEXISTING_DEBT.contains(&(ctrl.class.as_str(), prop_key.as_str()));
+            if is_known_debt {
+                if read_in_sync || read_in_actions {
+                    violations.push(format!(
+                        "[makepad] {} ({}): `{prop_key}` is now read — delete it from `MAKEPAD_PREEXISTING_DEBT`",
+                        ctrl.class, ctrl.field
+                    ));
+                }
+                continue;
+            }
             if !read_in_sync && !read_in_actions {
                 violations.push(format!(
                     "[makepad] {} ({}): runtime-state property `{prop_key}` is never read in `sync_ui`",
@@ -794,8 +822,7 @@ fn check_makepad_runtime_and_assigned(
         let target_prop = primary_alias_for(class, &prop).unwrap_or(&prop);
         let is_registry_prop = reg.get(class).is_some_and(|d| {
             d.props.iter().any(|p| {
-                p.key == target_prop
-                    || candidate_struct_fields(class, p.key).contains(&target_prop)
+                p.key == target_prop || candidate_struct_fields(class, p.key).contains(&target_prop)
             })
         });
         if !is_registry_prop {
@@ -852,6 +879,18 @@ fn check_egui_runtime_and_assigned(
         let Some(class) = classes.get(&field) else {
             continue;
         };
+        // Non-visual dialogs (`MessageDialog`) populate output-only return
+        // fields (`modal_result`) that are NOT catalogue properties so the
+        // user's `on_close` handler can inspect them. Every visual component
+        // field and every catalogue property on any component stays checked.
+        if let Some(desc) = reg.get(class) {
+            let is_registry_prop = desc.props.iter().any(|p| {
+                p.key == prop || candidate_struct_fields(class, p.key).contains(&prop.as_str())
+            });
+            if !desc.visual && !is_registry_prop {
+                continue;
+            }
+        }
         checked_mutations += 1;
         if !has_non_lhs_read(show_body, "self.", &field, &prop) {
             violations.push(format!(
@@ -879,8 +918,7 @@ fn every_runtime_state_property_reaches_markup_across_all_targets() {
         slint_runtime_count >= 120,
         "expected >= 120 visual Slint runtime-state properties across catalogue, got {slint_runtime_count}"
     );
-    let slint_violations =
-        check_slint_runtime_state_reaches_markup(&slint_designer, &slint_placed);
+    let slint_violations = check_slint_runtime_state_reaches_markup(&slint_designer, &slint_placed);
     assert!(
         slint_violations.is_empty(),
         "Slint runtime-state property dropped or baked as literal:\n  {}",
@@ -942,13 +980,19 @@ fn committed_examples_include_drawer_and_bind_every_assigned_property() {
         .and_then(Path::parent)
         .expect("workspace root");
 
-    let slint_path =
-        workspace.join("examples/slint/state_properties/state_properties/src/form_main.designer.rs");
+    let slint_path = workspace
+        .join("examples/slint/state_properties/state_properties/src/form_main.designer.rs");
     let slint_src = std::fs::read_to_string(&slint_path)
         .expect("committed slint state_properties designer must exist");
     assert!(
         slint_src.contains("pub struct Drawer") && slint_src.contains("pub drawer1: Drawer,"),
         "committed slint example must include a Drawer so the guard covers it"
+    );
+    assert!(
+        slint_src.contains("in-out property <bool> drawer1_opened: false;")
+            && slint_src.contains("visible: root.drawer1_visible && root.drawer1_opened;")
+            && slint_src.contains("window.set_drawer1_opened(app_guard.form.drawer1.opened);"),
+        "committed slint example must bind and sync `drawer1.opened` dynamically (never baked literal)"
     );
     let (slint_checked, slint_hits) = check_slint_assigned_properties_reach_markup(&slint_src);
     assert!(
@@ -1085,19 +1129,56 @@ fn the_guard_bites_on_every_dropped_baked_or_unsynced_model_property() {
     );
 
     // 4. Carrying #74's rule: implementing `opened` via `opacity` dimming or
-    //    `read-only` via `enabled` is rejected.
+    //    `read-only` via `enabled` (or `enabled` via `readonly`) is rejected.
     let bad_antipatterns = "\
         drawer1 := Rectangle {\n\
             opacity: root.drawer1_opened ? 1.0 : 0.45;\n\
         }\n\
         edt1 := LineEdit {\n\
             read-only: !root.edt1_enabled;\n\
+            enabled: !root.edt1_readonly;\n\
         }\n";
     let hits = slint_markup_binding_antipatterns(bad_antipatterns);
     assert_eq!(
         hits.len(),
-        2,
-        "guard must reject greying on `opened` and deriving `read-only` from `enabled`: {hits:?}"
+        3,
+        "guard must reject greying on `opened`, `read-only` from `enabled`, and `enabled` from `readonly`: {hits:?}"
+    );
+
+    // 4b. Dead sibling setter inside a multi-setter `sync_ui` block: `chips1_item_index`
+    //     reaches markup, but `chips1_items` pushed in the same lock block does not.
+    let dead_sibling = "\
+        export component FormMainWindow inherits Window {\n\
+            in-out property <int> chips1_item_index: 0;\n\
+            in-out property <[string]> chips1_items: [\"A\"];\n\
+            chips1 := HorizontalLayout {\n\
+                for item[index] in [\"A\"]: Rectangle {\n\
+                    background: index == root.chips1_item_index ? red : blue;\n\
+                }\n\
+            }\n\
+        }\n\
+        pub struct FormMain {\n\
+            pub chips1: Chips,\n\
+        }\n\
+        fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {\n\
+            if let Ok(app_guard) = app.lock() {\n\
+                window.set_chips1_item_index(app_guard.form.chips1.item_index as i32);\n\
+                window.set_chips1_items(app_guard.form.chips1.items.clone().into());\n\
+            }\n\
+        }\n\
+        pub fn app_main() {\n\
+            window.on_chips1_removed(move |idx| {\n\
+                if let Ok(mut f) = form.lock() {\n\
+                    f.form.chips1.items.remove(idx as usize);\n\
+                }\n\
+                sync_ui(&window, &form);\n\
+            });\n\
+        }\n";
+    let (_, sibling_hits) = check_slint_assigned_properties_reach_markup(dead_sibling);
+    assert_eq!(
+        sibling_hits.len(),
+        1,
+        "guard must catch a dead setter sharing a `sync_ui` block with a live setter: {sibling_hits:?}"
     );
 
     // 5. Makepad write-only field in `handle_actions` never read in `sync_ui`.
@@ -1133,4 +1214,133 @@ fn the_guard_bites_on_every_dropped_baked_or_unsynced_model_property() {
         1,
         "egui guard must catch write-only `drawer1.opened` in show(): {egui_hits:?}"
     );
+}
+
+/// Proves that Slint's central binding seam (`synced_shared_states`,
+/// `bindable_states`, `dims_outer_when_disabled`, `inject_shared_bindings`)
+/// derives directly from `crawrad-registry`'s `PropDesc::runtime_state` rather
+/// than hand-kept component class lists, excludes non-visual components like
+/// `Timer`/`StatusPanel`, and preserves #74's appearance rule.
+#[test]
+fn bindable_states_derives_from_catalogue_runtime_state() {
+    let reg = Registry::builtin();
+
+    // Non-visual components (Timer, StatusPanel, MenuItem, MessageDialog, ...)
+    // receive NO Slint root properties or outer-element bindings.
+    for non_visual in [
+        "Timer",
+        "StatusPanel",
+        "MenuItem",
+        "MainMenu",
+        "PopupMenu",
+        "MessageDialog",
+        "OpenDialog",
+        "SaveDialog",
+        "ActionList",
+        "Action",
+        "ImageList",
+        "ListColumn",
+    ] {
+        assert!(
+            !slint_components::emits_slint_element(non_visual),
+            "{non_visual} must not emit a Slint element"
+        );
+        assert!(
+            slint_components::synced_shared_states(non_visual).is_empty(),
+            "{non_visual} must not declare Slint shared states"
+        );
+        assert!(
+            slint_components::bindable_states(non_visual, "Rectangle").is_empty(),
+            "{non_visual} must have empty bindable_states"
+        );
+        assert!(
+            !slint_components::dims_outer_when_disabled(non_visual, "Rectangle"),
+            "{non_visual} must not dim outer element"
+        );
+    }
+
+    // Drawer: `visible` and `opened` derive from `runtime_state` and compose
+    // onto `visible:` centrally; `enabled` dims outer `Rectangle` via opacity.
+    assert_eq!(
+        slint_components::bindable_states("Drawer", "Rectangle"),
+        vec![("visible", "visible"), ("opened", "visible")]
+    );
+    assert!(slint_components::dims_outer_when_disabled(
+        "Drawer",
+        "Rectangle"
+    ));
+    let injected_drawer = slint_components::inject_shared_bindings(
+        "Drawer",
+        "drawer1",
+        "        drawer1 := Rectangle {\n            width: 200.0px;\n        }\n",
+    );
+    assert!(
+        injected_drawer.contains("visible: root.drawer1_visible && root.drawer1_opened;"),
+        "Drawer central injection must compose visible and opened: {injected_drawer}"
+    );
+    assert!(
+        injected_drawer.contains("opacity: root.drawer1_enabled ? 1.0 : 0.45;"),
+        "Drawer central injection must dim only on enabled: {injected_drawer}"
+    );
+
+    // Edit (`LineEdit`): natively accepts `visible`, `enabled`, `read-only`
+    // without dimming via opacity.
+    assert_eq!(
+        slint_components::bindable_states("Edit", "LineEdit"),
+        vec![
+            ("visible", "visible"),
+            ("enabled", "enabled"),
+            ("readonly", "read-only"),
+        ]
+    );
+    assert!(!slint_components::dims_outer_when_disabled(
+        "Edit", "LineEdit"
+    ));
+
+    // CheckBox (`CheckBox`): natively accepts `visible` and `enabled`, does NOT
+    // accept `read-only` (refused by Slint's CheckBox), while `synced_shared_states`
+    // still derives `checked` and `readonly` directly from `runtime_state`.
+    assert_eq!(
+        slint_components::bindable_states("CheckBox", "CheckBox"),
+        vec![("visible", "visible"), ("enabled", "enabled")]
+    );
+    let chk_synced = slint_components::synced_shared_states("CheckBox");
+    for expected in ["visible", "enabled", "readonly", "checked"] {
+        assert!(
+            chk_synced.contains(&expected),
+            "CheckBox synced_shared_states missing catalogue runtime_state `{expected}`: {chk_synced:?}"
+        );
+    }
+
+    // Every visual Slint class in the catalogue has its synced boolean states
+    // match `PropDesc::runtime_state && PropKind::Bool` (for fields on its struct).
+    for desc in reg.all().filter(|d| d.supports("slint")) {
+        if !slint_components::emits_slint_element(desc.class) {
+            continue;
+        }
+        let synced = slint_components::synced_shared_states(desc.class);
+        assert!(
+            synced.contains(&"visible"),
+            "visual Slint class `{}` missing `visible` in synced_shared_states",
+            desc.class
+        );
+        for prop in desc
+            .props
+            .iter()
+            .filter(|p| p.runtime_state && p.kind == PropKind::Bool)
+        {
+            let has_struct_field = slint_components::for_class(desc.class).is_some_and(|c| {
+                c.struct_definition()
+                    .contains(&format!("pub {}:", prop.key))
+            });
+            if has_struct_field {
+                assert!(
+                    synced.contains(&prop.key),
+                    "visual Slint class `{}` declares runtime_state bool `{}` on struct yet synced_shared_states omitted it",
+                    desc.class,
+                    prop.key
+                );
+            }
+        }
+    }
 }

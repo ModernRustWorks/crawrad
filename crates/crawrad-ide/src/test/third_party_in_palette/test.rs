@@ -133,6 +133,7 @@ fn o_terceiro_de_outro_alvo_nao_aparece() {
             kind: crawrad_registry::external::ExternalKind::Text,
             readonly: false,
             bindable: false,
+            runtime_state: false,
             options: Vec::new(),
             ref_class: None,
             tree_collection: false,

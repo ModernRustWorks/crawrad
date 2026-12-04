@@ -193,6 +193,7 @@ fn third_party_component_has_its_properties_accepted() {
         kind: ExternalKind::Text,
         readonly: false,
         bindable: false,
+        runtime_state: false,
         options: Vec::new(),
         ref_class: None,
         tree_collection: false,

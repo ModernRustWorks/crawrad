@@ -106,21 +106,9 @@ impl SlintComponentCodegen for ScrollBarCodegen {
                 calls.push_str(&format!("                    f.form.{h_name}();\n"));
             }
         }
-        let tail = util::emit_sync_tail(16);
-        Ok(format!(
-            "        {{\n\
-             \x20           let form = app.clone();\n\
-             \x20           let weak = window.as_weak();\n\
-             \x20           window.on_{field}_changed(move |val| {{\n\
-             \x20               if let Ok(mut f) = form.lock()\n\
-             \x20                   && f.form.{field}.enabled\n\
-             \x20               {{\n\
-             \x20                   f.form.{field}.position = val;\n\
-             {calls}\
-             \x20               }}\n\
-             {tail}\
-             \x20           }});\n\
-             \x20       }}\n"
+        let body = format!("                    f.form.{field}.position = val;\n{calls}");
+        Ok(util::emit_enabled_callback_action(
+            field, "changed", "|val|", &body,
         ))
     }
 

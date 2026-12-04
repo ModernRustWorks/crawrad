@@ -366,7 +366,16 @@ fn test_slint_generator_emits_lists_and_numerical_controls() {
             .conteudo
             .contains("lst_items := StandardListView")
     );
-    assert!(slint_file.conteudo.contains("current-item: 0;"));
+    assert!(
+        slint_file
+            .conteudo
+            .contains("in-out property <int> lst_items_current_item: 0;")
+    );
+    assert!(
+        slint_file
+            .conteudo
+            .contains("current-item <=> root.lst_items_current_item;")
+    );
     assert!(
         slint_file
             .conteudo
@@ -1168,10 +1177,7 @@ fn test_slint_slice1_components() {
         sc.contains("text: \"5\";"),
         "Badge effective count text missing"
     );
-    assert!(
-        sc.contains("color: Palette.foreground;"),
-        "Badge text color missing"
-    );
+    assert!(sc.contains("color: #f2f2fa;"), "Badge text color missing");
     assert!(
         sc.contains("clicked => { root.bdg_count_clicked(); }"),
         "Badge click wiring missing"
@@ -1194,7 +1200,13 @@ fn test_slint_slice1_components() {
     assert!(sc.contains("visible: true;"), "Chips visible missing");
     assert!(sc.contains("enabled: true;"), "Chips enabled missing");
     assert!(
-        sc.contains("for item[index] in [\"Rust\", \"egui\", \"Makepad\"]: Rectangle {"),
+        sc.contains(
+            "in-out property <[string]> chp_tags_items: [\"Rust\", \"egui\", \"Makepad\"];"
+        ),
+        "Chips items root property missing"
+    );
+    assert!(
+        sc.contains("for item[index] in root.chp_tags_items: Rectangle {"),
         "Chips repeater missing"
     );
     assert!(
@@ -1253,11 +1265,15 @@ fn test_slint_slice1_components() {
         "Breadcrumb repeater missing"
     );
     assert!(
-        // Both literals here come from the FORM, not from the generator: the
+        sc.contains("in-out property <int> brc_path_item_index: 2;"),
+        "Breadcrumb item_index root property missing"
+    );
+    assert!(
+        // Both colours here come from the FORM, not from the generator: the
         // scenario sets segment_color, and current_color keeps its semantic
         // default. A colour the user picked must reach the markup verbatim --
         // only the generator's own structural colours became Palette tokens.
-        sc.contains("color: index == 2 ? #E0612B : #45464B;"),
+        sc.contains("color: index == root.brc_path_item_index ? #E0612B : #45464B;"),
         "Breadcrumb current color binding missing"
     );
     assert!(
@@ -1287,19 +1303,25 @@ fn test_slint_slice1_components() {
     assert!(sc.contains("width: 280.0px;"), "Pagination width missing");
     assert!(sc.contains("height: 28.0px;"), "Pagination height missing");
     assert!(
+        sc.contains("in-out property <int> pag_nav_page_index: 2;"),
+        "Pagination page_index root property missing"
+    );
+    assert!(
         sc.contains("Text { text: \"‹\";"),
         "Pagination prev arrow missing"
     );
     assert!(
-        sc.contains("clicked => { root.pag_nav_page_changed(1); }"),
+        sc.contains(
+            "clicked => { root.pag_nav_page_changed(max(root.pag_nav_page_index - 1, 0)); }"
+        ),
         "Pagination prev wiring missing"
     );
     assert!(
-        sc.contains("Text { text: \"3\"; color: Palette.alternate-background;"),
+        sc.contains("Text { text: \"3\"; color: root.pag_nav_page_index == 2 ? Palette.alternate-background : Palette.foreground;"),
         "Pagination active page button missing"
     );
     assert!(
-        sc.contains("Text { text: \"1\"; color: Palette.foreground;"),
+        sc.contains("Text { text: \"1\"; color: root.pag_nav_page_index == 0 ? Palette.alternate-background : Palette.foreground;"),
         "Pagination inactive page button missing"
     );
     assert!(
@@ -1307,7 +1329,9 @@ fn test_slint_slice1_components() {
         "Pagination next arrow missing"
     );
     assert!(
-        sc.contains("clicked => { root.pag_nav_page_changed(3); }"),
+        sc.contains(
+            "clicked => { root.pag_nav_page_changed(min(root.pag_nav_page_index + 1, 4)); }"
+        ),
         "Pagination next wiring missing"
     );
     assert!(
@@ -1552,13 +1576,16 @@ fn test_slint_slice2_components() {
         sc.contains("border-color: Palette.border;"),
         "Drawer border-color missing"
     );
-    // The Drawer is the one component whose visibility is COMPOSED: the
-    // shared `visible` state AND being open. The two must both survive --
-    // a blanket replacement of the `visible:` line silently dropped the
-    // open half once, and this assertion is what caught it.
+    // The Drawer's visibility is COMPOSED centrally from its two catalogue
+    // `runtime_state` booleans: `visible` AND `opened`. Neither may be baked as
+    // a design-time literal (#128).
     assert!(
-        sc.contains("visible: root.drw_menu_visible && (true && true);"),
-        "Drawer must AND the shared visible state with its own composed one"
+        sc.contains("in-out property <bool> drw_menu_opened: true;"),
+        "Drawer opened root property missing"
+    );
+    assert!(
+        sc.contains("visible: root.drw_menu_visible && root.drw_menu_opened;"),
+        "Drawer must AND the shared visible state with live root opened state"
     );
     assert!(sc.contains("height: 32px;"), "Drawer header height missing");
     assert!(sc.contains("text: \"Navigation\";"), "Drawer title missing");
@@ -1812,12 +1839,16 @@ fn test_slint_slice3_components() {
         "CategoryPanel width missing"
     );
     assert!(
-        sc.contains("height: 160.0px;"),
-        "CategoryPanel height missing"
+        sc.contains("in-out property <bool> cat_group_collapsed: false;"),
+        "CategoryPanel collapsed root property missing"
     );
     assert!(
-        sc.contains("text: \"- General\";"),
-        "CategoryPanel header text missing"
+        sc.contains("height: root.cat_group_collapsed ? 24.0px : 160.0px;"),
+        "CategoryPanel height binding missing"
+    );
+    assert!(
+        sc.contains("text: root.cat_group_collapsed ? \"+ General\" : \"- General\";"),
+        "CategoryPanel header text binding missing"
     );
     assert!(
         sc.contains("clicked => { root.cat_group_header_clicked(); }"),
@@ -2549,8 +2580,12 @@ fn test_slint_slice5_components() {
         "CheckListBox checkbox element missing"
     );
     assert!(
-        sc.contains("checked: true;"),
-        "CheckListBox checkbox checked status missing"
+        sc.contains("in-out property <[bool]> clb_tasks_checked: [true, true, false];"),
+        "CheckListBox checked root property missing"
+    );
+    assert!(
+        sc.contains("checked: root.clb_tasks_checked[0];"),
+        "CheckListBox checkbox checked binding missing"
     );
     assert!(
         sc.contains("text: \"Setup\";"),

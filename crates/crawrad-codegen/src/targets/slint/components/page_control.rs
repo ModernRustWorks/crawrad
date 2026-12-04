@@ -90,12 +90,8 @@ impl SlintComponentCodegen for TabSheetCodegen {
         emit_tab_sheet_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
-        format!(
-            "        if let Ok(app_guard) = app.lock() {{\n\
-             \x20           window.set_{field}_active_page(app_guard.form.{field}.active_page as i32);\n\
-             \x20       }}\n"
-        )
+    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
+        String::new()
     }
 
     fn emit_actions(
@@ -263,7 +259,9 @@ pub fn emit_slint(
             out.push_str("                        border-width: 1px;\n");
             out.push_str("                        border-color: Palette.border;\n");
             out.push_str("                        Text {\n");
-            out.push_str(&format!("                            text: \"{tab_caption}\";\n"));
+            out.push_str(&format!(
+                "                            text: \"{tab_caption}\";\n"
+            ));
             out.push_str("                            color: Palette.foreground;\n");
             out.push_str("                            font-size: 11px;\n");
             out.push_str("                            horizontal-alignment: center;\n");

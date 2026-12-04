@@ -405,6 +405,7 @@ fn catalogo_com_os_cinco_verbos() -> Registry {
         kind: tipo,
         readonly: false,
         bindable: false,
+        runtime_state: false,
         options: Vec::new(),
         ref_class: None,
         tree_collection: false,

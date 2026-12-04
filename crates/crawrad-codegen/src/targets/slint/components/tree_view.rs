@@ -257,19 +257,12 @@ impl SlintComponentCodegen for TreeViewCodegen {
 
     fn slint_properties(&self, node: &Node) -> Vec<String> {
         let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
-        let selected_idx = match node.props.get("item_index") {
-            Some(Value::Int(i)) if *i >= 0 => *i,
-            _ => -1,
-        };
         let items = match node.props.get("items") {
             Some(v) => Item::list_from(v),
             None => Vec::new(),
         };
         fn count_items(nodes: &[Item]) -> usize {
-            nodes
-                .iter()
-                .map(|n| 1 + count_items(&n.children))
-                .sum()
+            nodes.iter().map(|n| 1 + count_items(&n.children)).sum()
         }
         let total = count_items(&items);
         let collapsed = crate::targets::shared::collapsed_preorder(&items);
@@ -277,7 +270,13 @@ impl SlintComponentCodegen for TreeViewCodegen {
             format!("in-out property <[bool]> {name}_collapsed;")
         } else {
             let flags: Vec<&str> = (0..total)
-                .map(|i| if collapsed.contains(&i) { "true" } else { "false" })
+                .map(|i| {
+                    if collapsed.contains(&i) {
+                        "true"
+                    } else {
+                        "false"
+                    }
+                })
                 .collect();
             format!(
                 "in-out property <[bool]> {name}_collapsed: [{}];",
@@ -285,7 +284,7 @@ impl SlintComponentCodegen for TreeViewCodegen {
             )
         };
         vec![
-            format!("in-out property <int> {name}_selected_index: {selected_idx};"),
+            util::selected_index_property(node, "selected_index"),
             collapsed_prop,
         ]
     }

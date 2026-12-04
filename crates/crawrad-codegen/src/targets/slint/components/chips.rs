@@ -123,7 +123,7 @@ impl SlintComponentCodegen for ChipsCodegen {
         &self,
         // chips doc
         _doc: &Document,
-        reg: &crawrad_registry::Registry,
+        _reg: &crawrad_registry::Registry,
         node: &Node,
         // chips bounds
         x: f32,

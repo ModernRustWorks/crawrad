@@ -50,125 +50,144 @@ export component FormMainWindow inherits Window {
     callback color_box1_changed(string);
     callback date_time_picker1_edited(string);
     callback radio_group1_selected(int);
-    in-out property <bool> btn_enabled_visible: true;
     in-out property <bool> btn_enabled_enabled: true;
-    in-out property <bool> button2_visible: true;
+    in-out property <bool> btn_enabled_visible: true;
     in-out property <bool> button2_enabled: true;
-    in-out property <bool> button3_visible: true;
+    in-out property <bool> button2_visible: true;
     in-out property <bool> button3_enabled: true;
-    in-out property <bool> label1_visible: true;
+    in-out property <bool> button3_visible: true;
     in-out property <bool> label1_enabled: true;
-    in-out property <bool> edit1_visible: true;
+    in-out property <bool> label1_visible: true;
+    in-out property <string> edit1_text: "edit1";
     in-out property <bool> edit1_enabled: true;
+    in-out property <bool> edit1_visible: true;
     in-out property <bool> edit1_readonly: false;
-    in-out property <bool> memo1_visible: true;
+    in-out property <string> memo1_text: "Line1\nLine2\nLine3";
     in-out property <bool> memo1_enabled: true;
+    in-out property <bool> memo1_visible: true;
     in-out property <bool> memo1_readonly: false;
-    in-out property <bool> mask_edit1_visible: true;
+    in-out property <string> mask_edit1_text: "";
     in-out property <bool> mask_edit1_enabled: true;
+    in-out property <bool> mask_edit1_visible: true;
     in-out property <bool> mask_edit1_readonly: false;
     in-out property <string> spin_edit1_text: "0";
     in-out property <bool> spin_edit1_read_only: false;
-    in-out property <bool> spin_edit1_visible: true;
     in-out property <bool> spin_edit1_enabled: true;
+    in-out property <bool> spin_edit1_visible: true;
     in-out property <bool> spin_edit1_readonly: false;
     in-out property <int> combo_box1_current_index: -1;
-    in-out property <bool> combo_box1_visible: true;
     in-out property <bool> combo_box1_enabled: true;
+    in-out property <bool> combo_box1_visible: true;
     in-out property <bool> combo_box1_readonly: false;
-    in-out property <bool> check_box1_checked: false;
-    in-out property <bool> check_box1_visible: true;
     in-out property <bool> check_box1_enabled: true;
+    in-out property <bool> check_box1_visible: true;
     in-out property <bool> check_box1_readonly: false;
-    in-out property <bool> radio_button1_checked: false;
-    in-out property <bool> radio_button1_visible: true;
+    in-out property <bool> check_box1_checked: false;
     in-out property <bool> radio_button1_enabled: true;
+    in-out property <bool> radio_button1_visible: true;
     in-out property <bool> radio_button1_readonly: false;
-    in-out property <bool> toggle1_checked: false;
-    in-out property <bool> toggle1_visible: true;
+    in-out property <bool> radio_button1_checked: false;
     in-out property <bool> toggle1_enabled: true;
+    in-out property <bool> toggle1_visible: true;
     in-out property <bool> toggle1_readonly: false;
+    in-out property <bool> toggle1_checked: false;
     in-out property <float> track_bar1_value: 0.0;
-    in-out property <bool> track_bar1_visible: true;
     in-out property <bool> track_bar1_enabled: true;
+    in-out property <bool> track_bar1_visible: true;
     in-out property <bool> track_bar1_readonly: false;
-    in-out property <bool> progress_bar1_visible: true;
+    in-out property <float> progress_bar1_fraction: 0.0000;
     in-out property <bool> progress_bar1_enabled: true;
-    in-out property <bool> scroll_bar1_visible: true;
+    in-out property <bool> progress_bar1_visible: true;
+    in-out property <float> scroll_bar1_value: 0.0;
     in-out property <bool> scroll_bar1_enabled: true;
-    in-out property <bool> list_box1_visible: true;
+    in-out property <bool> scroll_bar1_visible: true;
+    in-out property <int> list_box1_current_item: -1;
     in-out property <bool> list_box1_enabled: true;
-    in-out property <bool> check_list_box1_visible: true;
+    in-out property <bool> list_box1_visible: true;
+    in-out property <[bool]> check_list_box1_checked: [false, false, false];
     in-out property <bool> check_list_box1_enabled: true;
+    in-out property <bool> check_list_box1_visible: true;
     in-out property <bool> check_list_box1_readonly: false;
-    in-out property <bool> list_view1_visible: true;
+    in-out property <int> list_view1_item_index: -1;
     in-out property <bool> list_view1_enabled: true;
-    in-out property <bool> tree_view1_visible: true;
+    in-out property <bool> list_view1_visible: true;
+    in-out property <int> tree_view1_selected_index: -1;
+    in-out property <[bool]> tree_view1_collapsed: [false, false, false, false];
     in-out property <bool> tree_view1_enabled: true;
+    in-out property <bool> tree_view1_visible: true;
     in property <[[string]]> grid1_cells;
-    in-out property <bool> grid1_visible: true;
+    in-out property <int> grid1_selected_col: -1;
+    in-out property <int> grid1_selected_row: -1;
     in-out property <bool> grid1_enabled: true;
+    in-out property <bool> grid1_visible: true;
     in-out property <bool> grid1_readonly: false;
-    in-out property <bool> multi_select1_visible: true;
     in-out property <bool> multi_select1_enabled: true;
+    in-out property <bool> multi_select1_visible: true;
     in-out property <bool> multi_select1_readonly: false;
     in-out property <int> chips1_item_index: -1;
-    in-out property <bool> chips1_visible: true;
+    in-out property <[string]> chips1_items: ["Rust", "egui", "Makepad"];
     in-out property <bool> chips1_enabled: true;
+    in-out property <bool> chips1_visible: true;
     in-out property <bool> chips1_readonly: false;
-    in-out property <bool> badge1_visible: true;
     in-out property <bool> badge1_enabled: true;
-    in-out property <bool> button4_visible: true;
+    in-out property <bool> badge1_visible: true;
     in-out property <bool> button4_enabled: true;
-    in-out property <bool> bit_btn1_visible: true;
+    in-out property <bool> button4_visible: true;
     in-out property <bool> bit_btn1_enabled: true;
-    in-out property <bool> speed_button1_visible: true;
+    in-out property <bool> bit_btn1_visible: true;
     in-out property <bool> speed_button1_enabled: true;
-    in-out property <bool> link_label1_visible: true;
+    in-out property <bool> speed_button1_visible: true;
     in-out property <bool> link_label1_enabled: true;
-    in-out property <bool> image1_visible: true;
+    in-out property <bool> link_label1_visible: true;
     in-out property <bool> image1_enabled: true;
-    in-out property <bool> shape1_visible: true;
+    in-out property <bool> image1_visible: true;
     in-out property <bool> shape1_enabled: true;
-    in-out property <bool> paint_box1_visible: true;
+    in-out property <bool> shape1_visible: true;
     in-out property <bool> paint_box1_enabled: true;
-    in-out property <bool> bevel1_visible: true;
+    in-out property <bool> paint_box1_visible: true;
     in-out property <bool> bevel1_enabled: true;
-    in-out property <bool> panel1_visible: true;
+    in-out property <bool> bevel1_visible: true;
     in-out property <bool> panel1_enabled: true;
-    in-out property <bool> group_box1_visible: true;
+    in-out property <bool> panel1_visible: true;
     in-out property <bool> group_box1_enabled: true;
-    in-out property <bool> category_panel1_visible: true;
+    in-out property <bool> group_box1_visible: true;
     in-out property <bool> category_panel1_enabled: true;
-    in-out property <bool> card1_visible: true;
+    in-out property <bool> category_panel1_visible: true;
+    in-out property <bool> category_panel1_collapsed: false;
     in-out property <bool> card1_enabled: true;
-    in-out property <bool> page_control1_visible: true;
+    in-out property <bool> card1_visible: true;
+    in-out property <int> page_control1_active_page: 0;
     in-out property <bool> page_control1_enabled: true;
-    in-out property <bool> scroll_box1_visible: true;
+    in-out property <bool> page_control1_visible: true;
     in-out property <bool> scroll_box1_enabled: true;
-    in-out property <bool> splitter1_visible: true;
+    in-out property <bool> scroll_box1_visible: true;
     in-out property <bool> splitter1_enabled: true;
-    in-out property <bool> drawer1_visible: true;
+    in-out property <bool> splitter1_visible: true;
     in-out property <bool> drawer1_enabled: true;
-    in-out property <bool> breadcrumb1_visible: true;
+    in-out property <bool> drawer1_visible: true;
+    in-out property <bool> drawer1_opened: false;
+    in-out property <int> breadcrumb1_item_index: -1;
     in-out property <bool> breadcrumb1_enabled: true;
-    in-out property <bool> pagination1_visible: true;
+    in-out property <bool> breadcrumb1_visible: true;
+    in-out property <int> pagination1_page_index: 0;
     in-out property <bool> pagination1_enabled: true;
-    in-out property <bool> status_bar1_visible: true;
+    in-out property <bool> pagination1_visible: true;
     in-out property <bool> status_bar1_enabled: true;
-    in-out property <bool> tool_bar1_visible: true;
+    in-out property <bool> status_bar1_visible: true;
     in-out property <bool> tool_bar1_enabled: true;
+    in-out property <bool> tool_bar1_visible: true;
     in-out property <color> color_box1_color: #000000;
     in-out property <string> color_box1_label: "Black";
-    in-out property <bool> color_box1_visible: true;
     in-out property <bool> color_box1_enabled: true;
+    in-out property <bool> color_box1_visible: true;
     in-out property <bool> color_box1_readonly: false;
-    in-out property <bool> date_time_picker1_visible: true;
+    in-out property <string> date_time_picker1_text: "01/01/2000";
     in-out property <bool> date_time_picker1_enabled: true;
+    in-out property <bool> date_time_picker1_visible: true;
     in-out property <bool> date_time_picker1_readonly: false;
     in-out property <int> radio_group1_selected_index: -1;
-    in-out property <bool> radio_group1_visible: true;
     in-out property <bool> radio_group1_enabled: true;
+    in-out property <bool> radio_group1_visible: true;
     in-out property <bool> radio_group1_readonly: false;
 
         btn_enabled := Button {
@@ -213,7 +232,7 @@ export component FormMainWindow inherits Window {
             x: 280.0px; y: 550.0px;
             width: 230.0px;
             height: 44.0px;
-            text: "edit1";
+            text <=> root.edit1_text;
             edited(val) => { root.edit1_edited(val); }
         }
         memo1 := TextEdit {
@@ -223,7 +242,7 @@ export component FormMainWindow inherits Window {
             x: 540.0px; y: 706.0px;
             width: 230.0px;
             height: 90.0px;
-            text: "Line1\nLine2\nLine3";
+            text <=> root.memo1_text;
             edited(val) => { root.memo1_edited(val); }
         }
         mask_edit1 := LineEdit {
@@ -233,7 +252,7 @@ export component FormMainWindow inherits Window {
             x: 1060.0px; y: 373.0px;
             width: 230.0px;
             height: 44.0px;
-            text: "";
+            text <=> root.mask_edit1_text;
             edited(val) => { root.mask_edit1_edited(val); }
         }
         spin_edit1 := Rectangle {
@@ -380,7 +399,7 @@ export component FormMainWindow inherits Window {
             Rectangle {
                 x: 0px;
                 y: 0px;
-                width: parent.width * 0.00;
+                width: parent.width * root.progress_bar1_fraction;
                 height: parent.height;
                 background: Palette.accent-background;
             }
@@ -393,7 +412,7 @@ export component FormMainWindow inherits Window {
             height: 44.0px;
             minimum: 0.0;
             maximum: 100.0;
-            value: 0.0;
+            value <=> root.scroll_bar1_value;
             changed(val) => { root.scroll_bar1_changed(val); }
         }
         list_box1 := StandardListView {
@@ -407,6 +426,7 @@ export component FormMainWindow inherits Window {
                 { text: "Item2" },
                 { text: "Item3" },
             ];
+            current-item <=> root.list_box1_current_item;
             current-item-changed(idx) => { root.list_box1_current_item_changed(idx); }
         }
         check_list_box1 := Rectangle {
@@ -428,6 +448,7 @@ export component FormMainWindow inherits Window {
                     spacing: 6px;
                     alignment: start;
                     check_list_box1_chk_0 := CheckBox {
+                        checked: root.check_list_box1_checked[0];
                         enabled: root.check_list_box1_enabled;
                         toggled => { if (root.check_list_box1_readonly) { self.checked = !self.checked; } else { root.check_list_box1_toggled(0, self.checked); } }
                     }
@@ -441,6 +462,7 @@ export component FormMainWindow inherits Window {
                     spacing: 6px;
                     alignment: start;
                     check_list_box1_chk_1 := CheckBox {
+                        checked: root.check_list_box1_checked[1];
                         enabled: root.check_list_box1_enabled;
                         toggled => { if (root.check_list_box1_readonly) { self.checked = !self.checked; } else { root.check_list_box1_toggled(1, self.checked); } }
                     }
@@ -454,6 +476,7 @@ export component FormMainWindow inherits Window {
                     spacing: 6px;
                     alignment: start;
                     check_list_box1_chk_2 := CheckBox {
+                        checked: root.check_list_box1_checked[2];
                         enabled: root.check_list_box1_enabled;
                         toggled => { if (root.check_list_box1_readonly) { self.checked = !self.checked; } else { root.check_list_box1_toggled(2, self.checked); } }
                     }
@@ -479,6 +502,7 @@ export component FormMainWindow inherits Window {
             VerticalLayout {
                 list_view1_row_0 := Rectangle {
                     height: 22px;
+                    background: root.list_view1_item_index == 0 ? Palette.accent-background.transparentize(0.75) : transparent;
                     HorizontalLayout {
                         padding-left: 6px;
                         padding-right: 6px;
@@ -502,6 +526,7 @@ export component FormMainWindow inherits Window {
                 }
                 list_view1_row_1 := Rectangle {
                     height: 22px;
+                    background: root.list_view1_item_index == 1 ? Palette.accent-background.transparentize(0.75) : transparent;
                     HorizontalLayout {
                         padding-left: 6px;
                         padding-right: 6px;
@@ -542,12 +567,13 @@ export component FormMainWindow inherits Window {
                 alignment: start;
                 tree_view1_node_0 := Rectangle {
                     height: 20px;
+                    background: root.tree_view1_selected_index == 0 ? Palette.accent-background.transparentize(0.75) : transparent;
                     HorizontalLayout {
                         padding-left: 4px;
                         spacing: 4px;
                         alignment: start;
                         Text {
-                            text: "▶ ";
+                            text: root.tree_view1_collapsed[0] ? "▶ " : "▼ ";
                             font-size: 11px;
                             vertical-alignment: center;
                         }
@@ -562,8 +588,9 @@ export component FormMainWindow inherits Window {
                         clicked => { root.tree_view1_node_clicked(0); }
                     }
                 }
-                tree_view1_node_1 := Rectangle {
+                if !root.tree_view1_collapsed[0]: tree_view1_node_1 := Rectangle {
                     height: 20px;
+                    background: root.tree_view1_selected_index == 1 ? Palette.accent-background.transparentize(0.75) : transparent;
                     HorizontalLayout {
                         padding-left: 18px;
                         spacing: 4px;
@@ -584,8 +611,9 @@ export component FormMainWindow inherits Window {
                         clicked => { root.tree_view1_node_clicked(1); }
                     }
                 }
-                tree_view1_node_2 := Rectangle {
+                if !root.tree_view1_collapsed[0]: tree_view1_node_2 := Rectangle {
                     height: 20px;
+                    background: root.tree_view1_selected_index == 2 ? Palette.accent-background.transparentize(0.75) : transparent;
                     HorizontalLayout {
                         padding-left: 18px;
                         spacing: 4px;
@@ -608,6 +636,7 @@ export component FormMainWindow inherits Window {
                 }
                 tree_view1_node_3 := Rectangle {
                     height: 20px;
+                    background: root.tree_view1_selected_index == 3 ? Palette.accent-background.transparentize(0.75) : transparent;
                     HorizontalLayout {
                         padding-left: 4px;
                         spacing: 4px;
@@ -654,6 +683,7 @@ export component FormMainWindow inherits Window {
                         padding: 0px;
                         for cell[c] in row: Rectangle {
                             width: 80px;
+                            background: (c == root.grid1_selected_col && r == root.grid1_selected_row) ? Palette.accent-background.transparentize(0.75) : transparent;
                             border-width: 1px;
                             border-color: Palette.border;
                             Text {
@@ -716,7 +746,7 @@ export component FormMainWindow inherits Window {
             height: 56.0px;
             spacing: 6px;
             alignment: start;
-            for item[index] in ["Rust", "egui", "Makepad"]: Rectangle {
+            for item[index] in root.chips1_items: Rectangle {
                 border-radius: 12.0px;
                 background: index == root.chips1_item_index ? Palette.accent-background : Palette.border;
                 border-width: 1px;
@@ -854,7 +884,7 @@ export component FormMainWindow inherits Window {
             opacity: root.category_panel1_enabled ? 1.0 : 0.45;
             x: 800.0px; y: 621.0px;
             width: 230.0px;
-            height: 160.0px;
+            height: root.category_panel1_collapsed ? 24.0px : 160.0px;
             background: Palette.alternate-background;
             border-width: 1px;
             border-color: Palette.border;
@@ -868,7 +898,7 @@ export component FormMainWindow inherits Window {
                 Text {
                     x: 8px;
                     y: 4px;
-                    text: "- CategoryPanel";
+                    text: root.category_panel1_collapsed ? "+ CategoryPanel" : "- CategoryPanel";
                     color: Palette.foreground;
                     font-size: 11px;
                 }
@@ -917,6 +947,7 @@ export component FormMainWindow inherits Window {
             border-width: 1px;
             border-color: Palette.border;
             clip: true;
+            property <int> active-page: root.page_control1_active_page;
         }
         scroll_box1 := Rectangle {
             visible: root.scroll_box1_visible;
@@ -943,7 +974,7 @@ export component FormMainWindow inherits Window {
             }
         }
         drawer1 := Rectangle {
-            visible: root.drawer1_visible && (true && false);
+            visible: root.drawer1_visible && root.drawer1_opened;
             opacity: root.drawer1_enabled ? 1.0 : 0.45;
             x: 1320.0px; y: 296.0px;
             width: 230.0px;
@@ -993,7 +1024,7 @@ export component FormMainWindow inherits Window {
                 alignment: start;
                 Text {
                     text: item;
-                    color: index == -1 ? #E0612B : #45464B;
+                    color: index == root.breadcrumb1_item_index ? #E0612B : #45464B;
                     font-size: 12px;
                     vertical-alignment: center;
                     TouchArea {
@@ -1027,17 +1058,17 @@ export component FormMainWindow inherits Window {
                 Text { text: "‹"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
                     enabled: root.pagination1_enabled;
-                    clicked => { root.pagination1_page_changed(0); }
+                    clicked => { root.pagination1_page_changed(max(root.pagination1_page_index - 1, 0)); }
                 }
             }
             Rectangle {
                 width: 24px;
                 height: 44.0px;
                 border-radius: 4.0px;
-                background: Palette.accent-background;
+                background: root.pagination1_page_index == 0 ? Palette.accent-background : Palette.control-background;
                 border-width: 1px;
                 border-color: Palette.border;
-                Text { text: "1"; color: Palette.alternate-background; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: "1"; color: root.pagination1_page_index == 0 ? Palette.alternate-background : Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
                     enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(0); }
@@ -1047,10 +1078,10 @@ export component FormMainWindow inherits Window {
                 width: 24px;
                 height: 44.0px;
                 border-radius: 4.0px;
-                background: Palette.control-background;
+                background: root.pagination1_page_index == 1 ? Palette.accent-background : Palette.control-background;
                 border-width: 1px;
                 border-color: Palette.border;
-                Text { text: "2"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: "2"; color: root.pagination1_page_index == 1 ? Palette.alternate-background : Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
                     enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(1); }
@@ -1060,10 +1091,10 @@ export component FormMainWindow inherits Window {
                 width: 24px;
                 height: 44.0px;
                 border-radius: 4.0px;
-                background: Palette.control-background;
+                background: root.pagination1_page_index == 2 ? Palette.accent-background : Palette.control-background;
                 border-width: 1px;
                 border-color: Palette.border;
-                Text { text: "3"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: "3"; color: root.pagination1_page_index == 2 ? Palette.alternate-background : Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
                     enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(2); }
@@ -1073,10 +1104,10 @@ export component FormMainWindow inherits Window {
                 width: 24px;
                 height: 44.0px;
                 border-radius: 4.0px;
-                background: Palette.control-background;
+                background: root.pagination1_page_index == 3 ? Palette.accent-background : Palette.control-background;
                 border-width: 1px;
                 border-color: Palette.border;
-                Text { text: "4"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: "4"; color: root.pagination1_page_index == 3 ? Palette.alternate-background : Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
                     enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(3); }
@@ -1086,10 +1117,10 @@ export component FormMainWindow inherits Window {
                 width: 24px;
                 height: 44.0px;
                 border-radius: 4.0px;
-                background: Palette.control-background;
+                background: root.pagination1_page_index == 4 ? Palette.accent-background : Palette.control-background;
                 border-width: 1px;
                 border-color: Palette.border;
-                Text { text: "5"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: "5"; color: root.pagination1_page_index == 4 ? Palette.alternate-background : Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
                     enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(4); }
@@ -1099,10 +1130,10 @@ export component FormMainWindow inherits Window {
                 width: 24px;
                 height: 44.0px;
                 border-radius: 4.0px;
-                background: Palette.control-background;
+                background: root.pagination1_page_index == 5 ? Palette.accent-background : Palette.control-background;
                 border-width: 1px;
                 border-color: Palette.border;
-                Text { text: "6"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: "6"; color: root.pagination1_page_index == 5 ? Palette.alternate-background : Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
                     enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(5); }
@@ -1112,10 +1143,10 @@ export component FormMainWindow inherits Window {
                 width: 24px;
                 height: 44.0px;
                 border-radius: 4.0px;
-                background: Palette.control-background;
+                background: root.pagination1_page_index == 6 ? Palette.accent-background : Palette.control-background;
                 border-width: 1px;
                 border-color: Palette.border;
-                Text { text: "7"; color: Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
+                Text { text: "7"; color: root.pagination1_page_index == 6 ? Palette.alternate-background : Palette.foreground; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
                     enabled: root.pagination1_enabled;
                     clicked => { root.pagination1_page_changed(6); }
@@ -1131,7 +1162,7 @@ export component FormMainWindow inherits Window {
                 Text { text: "›"; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
                 TouchArea {
                     enabled: root.pagination1_enabled;
-                    clicked => { root.pagination1_page_changed(1); }
+                    clicked => { root.pagination1_page_changed(min(root.pagination1_page_index + 1, 9)); }
                 }
             }
         }
@@ -1293,7 +1324,7 @@ export component FormMainWindow inherits Window {
                     alignment: center;
                     horizontal-stretch: 1;
                     date_time_picker1_input := TextInput {
-                        text: "01/01/2000";
+                        text <=> root.date_time_picker1_text;
                         color: Palette.foreground;
                         font-size: 13px;
                         single-line: true;
@@ -2329,52 +2360,67 @@ pub struct FormMainApp {
 #[allow(unused_variables)]
 fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
         if let Ok(app_guard) = app.lock() {
-                         window.set_btn_enabled_visible(app_guard.form.btn_enabled.visible);
-                     }
-        if let Ok(app_guard) = app.lock() {
                          window.set_btn_enabled_enabled(app_guard.form.btn_enabled.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_button2_visible(app_guard.form.button2.visible);
+                         window.set_btn_enabled_visible(app_guard.form.btn_enabled.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_button2_enabled(app_guard.form.button2.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_button3_visible(app_guard.form.button3.visible);
+                         window.set_button2_visible(app_guard.form.button2.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_button3_enabled(app_guard.form.button3.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_label1_visible(app_guard.form.label1.visible);
+                         window.set_button3_visible(app_guard.form.button3.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_label1_enabled(app_guard.form.label1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_edit1_visible(app_guard.form.edit1.visible);
+                         window.set_label1_visible(app_guard.form.label1.visible);
                      }
+        if let Ok(app_guard) = app.lock()
+            && window.get_edit1_text().as_str() != app_guard.form.edit1.text
+        {
+            window.set_edit1_text(app_guard.form.edit1.text.as_str().into());
+        }
         if let Ok(app_guard) = app.lock() {
                          window.set_edit1_enabled(app_guard.form.edit1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_edit1_visible(app_guard.form.edit1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_edit1_readonly(app_guard.form.edit1.readonly);
+                     }
+        if let Ok(app_guard) = app.lock()
+            && window.get_memo1_text().as_str() != app_guard.form.memo1.text
+        {
+            window.set_memo1_text(app_guard.form.memo1.text.as_str().into());
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_memo1_enabled(app_guard.form.memo1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_memo1_visible(app_guard.form.memo1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_memo1_enabled(app_guard.form.memo1.enabled);
-                     }
-        if let Ok(app_guard) = app.lock() {
                          window.set_memo1_readonly(app_guard.form.memo1.readonly);
+                     }
+        if let Ok(app_guard) = app.lock()
+            && window.get_mask_edit1_text().as_str() != app_guard.form.mask_edit1.text
+        {
+            window.set_mask_edit1_text(app_guard.form.mask_edit1.text.as_str().into());
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_mask_edit1_enabled(app_guard.form.mask_edit1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_mask_edit1_visible(app_guard.form.mask_edit1.visible);
-                     }
-        if let Ok(app_guard) = app.lock() {
-                         window.set_mask_edit1_enabled(app_guard.form.mask_edit1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_mask_edit1_readonly(app_guard.form.mask_edit1.readonly);
@@ -2389,10 +2435,10 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
             }
         }
         if let Ok(app_guard) = app.lock() {
-                         window.set_spin_edit1_visible(app_guard.form.spin_edit1.visible);
+                         window.set_spin_edit1_enabled(app_guard.form.spin_edit1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_spin_edit1_enabled(app_guard.form.spin_edit1.enabled);
+                         window.set_spin_edit1_visible(app_guard.form.spin_edit1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_spin_edit1_readonly(app_guard.form.spin_edit1.readonly);
@@ -2402,100 +2448,135 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
             window.set_combo_box1_current_index(idx);
         }
         if let Ok(app_guard) = app.lock() {
-                         window.set_combo_box1_visible(app_guard.form.combo_box1.visible);
+                         window.set_combo_box1_enabled(app_guard.form.combo_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_combo_box1_enabled(app_guard.form.combo_box1.enabled);
+                         window.set_combo_box1_visible(app_guard.form.combo_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_combo_box1_readonly(app_guard.form.combo_box1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
-            window.set_check_box1_checked(app_guard.form.check_box1.checked);
-        }
-        if let Ok(app_guard) = app.lock() {
-                         window.set_check_box1_visible(app_guard.form.check_box1.visible);
+                         window.set_check_box1_enabled(app_guard.form.check_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_check_box1_enabled(app_guard.form.check_box1.enabled);
+                         window.set_check_box1_visible(app_guard.form.check_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_check_box1_readonly(app_guard.form.check_box1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
-            window.set_radio_button1_checked(app_guard.form.radio_button1.checked);
-        }
-        if let Ok(app_guard) = app.lock() {
-                         window.set_radio_button1_visible(app_guard.form.radio_button1.visible);
+                         window.set_check_box1_checked(app_guard.form.check_box1.checked);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_radio_button1_enabled(app_guard.form.radio_button1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_radio_button1_visible(app_guard.form.radio_button1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_radio_button1_readonly(app_guard.form.radio_button1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
-            window.set_toggle1_checked(app_guard.form.toggle1.checked);
-        }
-        if let Ok(app_guard) = app.lock() {
-                         window.set_toggle1_visible(app_guard.form.toggle1.visible);
+                         window.set_radio_button1_checked(app_guard.form.radio_button1.checked);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_toggle1_enabled(app_guard.form.toggle1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_toggle1_visible(app_guard.form.toggle1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_toggle1_readonly(app_guard.form.toggle1.readonly);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_toggle1_checked(app_guard.form.toggle1.checked);
                      }
         if let Ok(app_guard) = app.lock() {
             window.set_track_bar1_value(app_guard.form.track_bar1.position as f32);
         }
         if let Ok(app_guard) = app.lock() {
-                         window.set_track_bar1_visible(app_guard.form.track_bar1.visible);
+                         window.set_track_bar1_enabled(app_guard.form.track_bar1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_track_bar1_enabled(app_guard.form.track_bar1.enabled);
+                         window.set_track_bar1_visible(app_guard.form.track_bar1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_track_bar1_readonly(app_guard.form.track_bar1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
+            let span = app_guard.form.progress_bar1.max - app_guard.form.progress_bar1.min;
+            let frac = if span > 0 {
+                ((app_guard.form.progress_bar1.position - app_guard.form.progress_bar1.min) as f32 / span as f32).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            window.set_progress_bar1_fraction(frac);
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_progress_bar1_enabled(app_guard.form.progress_bar1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_progress_bar1_visible(app_guard.form.progress_bar1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_progress_bar1_enabled(app_guard.form.progress_bar1.enabled);
+            window.set_scroll_bar1_value(app_guard.form.scroll_bar1.position);
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_scroll_bar1_enabled(app_guard.form.scroll_bar1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_scroll_bar1_visible(app_guard.form.scroll_bar1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_scroll_bar1_enabled(app_guard.form.scroll_bar1.enabled);
+            let idx = app_guard.form.list_box1.selected.map_or(-1, |i| i as i32);
+            window.set_list_box1_current_item(idx);
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_list_box1_enabled(app_guard.form.list_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_list_box1_visible(app_guard.form.list_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_list_box1_enabled(app_guard.form.list_box1.enabled);
+            let flags: Vec<bool> = app_guard.form.check_list_box1.items
+                .iter()
+                .map(|it| app_guard.form.check_list_box1.checked_items.iter().any(|c| c == it))
+                .collect();
+            window.set_check_list_box1_checked(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(flags))));
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_check_list_box1_enabled(app_guard.form.check_list_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_check_list_box1_visible(app_guard.form.check_list_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_check_list_box1_enabled(app_guard.form.check_list_box1.enabled);
+                         window.set_check_list_box1_readonly(app_guard.form.check_list_box1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_check_list_box1_readonly(app_guard.form.check_list_box1.readonly);
+            window.set_list_view1_item_index(app_guard.form.list_view1.item_index as i32);
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_list_view1_enabled(app_guard.form.list_view1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_list_view1_visible(app_guard.form.list_view1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_list_view1_enabled(app_guard.form.list_view1.enabled);
+            let idx = app_guard.form.tree_view1.selected.map_or(-1, |i| i as i32);
+            window.set_tree_view1_selected_index(idx);
+            let total = crawrad_runtime::tree::count(&app_guard.form.tree_view1.items);
+            let flags: Vec<bool> = (0..total)
+                .map(|i| app_guard.form.tree_view1.collapsed.contains(&i))
+                .collect();
+            window.set_tree_view1_collapsed(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(flags))));
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_tree_view1_enabled(app_guard.form.tree_view1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_tree_view1_visible(app_guard.form.tree_view1.visible);
-                     }
-        if let Ok(app_guard) = app.lock() {
-                         window.set_tree_view1_enabled(app_guard.form.tree_view1.enabled);
                      }
         {
             if let Ok(app_guard) = app.lock() {
@@ -2508,163 +2589,186 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                     row_models.push(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(col_strings))));
                 }
                 window.set_grid1_cells(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(row_models))));
+                let (sel_col, sel_row) = app_guard.form.grid1.selected.map_or((-1, -1), |(c, r)| (c as i32, r as i32));
+                window.set_grid1_selected_col(sel_col);
+                window.set_grid1_selected_row(sel_row);
             }
         }
         if let Ok(app_guard) = app.lock() {
-                         window.set_grid1_visible(app_guard.form.grid1.visible);
+                         window.set_grid1_enabled(app_guard.form.grid1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_grid1_enabled(app_guard.form.grid1.enabled);
+                         window.set_grid1_visible(app_guard.form.grid1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_grid1_readonly(app_guard.form.grid1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_multi_select1_visible(app_guard.form.multi_select1.visible);
+                         window.set_multi_select1_enabled(app_guard.form.multi_select1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_multi_select1_enabled(app_guard.form.multi_select1.enabled);
+                         window.set_multi_select1_visible(app_guard.form.multi_select1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_multi_select1_readonly(app_guard.form.multi_select1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
             window.set_chips1_item_index(app_guard.form.chips1.item_index as i32);
+            let items: Vec<slint::SharedString> = app_guard.form.chips1.items
+                .iter()
+                .map(|s| slint::SharedString::from(s.as_str()))
+                .collect();
+            window.set_chips1_items(slint::ModelRc::from(std::rc::Rc::new(slint::VecModel::from(items))));
         }
         if let Ok(app_guard) = app.lock() {
-                         window.set_chips1_visible(app_guard.form.chips1.visible);
+                         window.set_chips1_enabled(app_guard.form.chips1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_chips1_enabled(app_guard.form.chips1.enabled);
+                         window.set_chips1_visible(app_guard.form.chips1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_chips1_readonly(app_guard.form.chips1.readonly);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_badge1_visible(app_guard.form.badge1.visible);
-                     }
-        if let Ok(app_guard) = app.lock() {
                          window.set_badge1_enabled(app_guard.form.badge1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_button4_visible(app_guard.form.button4.visible);
+                         window.set_badge1_visible(app_guard.form.badge1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_button4_enabled(app_guard.form.button4.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_bit_btn1_visible(app_guard.form.bit_btn1.visible);
+                         window.set_button4_visible(app_guard.form.button4.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_bit_btn1_enabled(app_guard.form.bit_btn1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_speed_button1_visible(app_guard.form.speed_button1.visible);
+                         window.set_bit_btn1_visible(app_guard.form.bit_btn1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_speed_button1_enabled(app_guard.form.speed_button1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_link_label1_visible(app_guard.form.link_label1.visible);
+                         window.set_speed_button1_visible(app_guard.form.speed_button1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_link_label1_enabled(app_guard.form.link_label1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_image1_visible(app_guard.form.image1.visible);
+                         window.set_link_label1_visible(app_guard.form.link_label1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_image1_enabled(app_guard.form.image1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_shape1_visible(app_guard.form.shape1.visible);
+                         window.set_image1_visible(app_guard.form.image1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_shape1_enabled(app_guard.form.shape1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_paint_box1_visible(app_guard.form.paint_box1.visible);
+                         window.set_shape1_visible(app_guard.form.shape1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_paint_box1_enabled(app_guard.form.paint_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_bevel1_visible(app_guard.form.bevel1.visible);
+                         window.set_paint_box1_visible(app_guard.form.paint_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_bevel1_enabled(app_guard.form.bevel1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_panel1_visible(app_guard.form.panel1.visible);
+                         window.set_bevel1_visible(app_guard.form.bevel1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_panel1_enabled(app_guard.form.panel1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_group_box1_visible(app_guard.form.group_box1.visible);
+                         window.set_panel1_visible(app_guard.form.panel1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_group_box1_enabled(app_guard.form.group_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_category_panel1_visible(app_guard.form.category_panel1.visible);
+                         window.set_group_box1_visible(app_guard.form.group_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_category_panel1_enabled(app_guard.form.category_panel1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_card1_visible(app_guard.form.card1.visible);
+                         window.set_category_panel1_visible(app_guard.form.category_panel1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_category_panel1_collapsed(app_guard.form.category_panel1.collapsed);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_card1_enabled(app_guard.form.card1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_page_control1_visible(app_guard.form.page_control1.visible);
+                         window.set_card1_visible(app_guard.form.card1.visible);
                      }
+        if let Ok(app_guard) = app.lock() {
+            window.set_page_control1_active_page(app_guard.form.page_control1.active_page as i32);
+        }
         if let Ok(app_guard) = app.lock() {
                          window.set_page_control1_enabled(app_guard.form.page_control1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_scroll_box1_visible(app_guard.form.scroll_box1.visible);
+                         window.set_page_control1_visible(app_guard.form.page_control1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_scroll_box1_enabled(app_guard.form.scroll_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_splitter1_visible(app_guard.form.splitter1.visible);
+                         window.set_scroll_box1_visible(app_guard.form.scroll_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_splitter1_enabled(app_guard.form.splitter1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_drawer1_visible(app_guard.form.drawer1.visible);
+                         window.set_splitter1_visible(app_guard.form.splitter1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_drawer1_enabled(app_guard.form.drawer1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
+                         window.set_drawer1_visible(app_guard.form.drawer1.visible);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_drawer1_opened(app_guard.form.drawer1.opened);
+                     }
+        if let Ok(app_guard) = app.lock() {
+            window.set_breadcrumb1_item_index(app_guard.form.breadcrumb1.item_index as i32);
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_breadcrumb1_enabled(app_guard.form.breadcrumb1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
                          window.set_breadcrumb1_visible(app_guard.form.breadcrumb1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_breadcrumb1_enabled(app_guard.form.breadcrumb1.enabled);
+            window.set_pagination1_page_index(app_guard.form.pagination1.page_index as i32);
+        }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_pagination1_enabled(app_guard.form.pagination1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_pagination1_visible(app_guard.form.pagination1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_pagination1_enabled(app_guard.form.pagination1.enabled);
+                         window.set_status_bar1_enabled(app_guard.form.status_bar1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_status_bar1_visible(app_guard.form.status_bar1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_status_bar1_enabled(app_guard.form.status_bar1.enabled);
+                         window.set_tool_bar1_enabled(app_guard.form.tool_bar1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_tool_bar1_visible(app_guard.form.tool_bar1.visible);
-                     }
-        if let Ok(app_guard) = app.lock() {
-                         window.set_tool_bar1_enabled(app_guard.form.tool_bar1.enabled);
                      }
         {
             if let Ok(app_guard) = app.lock() {
@@ -2681,19 +2785,29 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
             }
         }
         if let Ok(app_guard) = app.lock() {
-                         window.set_color_box1_visible(app_guard.form.color_box1.visible);
+                         window.set_color_box1_enabled(app_guard.form.color_box1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_color_box1_enabled(app_guard.form.color_box1.enabled);
+                         window.set_color_box1_visible(app_guard.form.color_box1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_color_box1_readonly(app_guard.form.color_box1.readonly);
                      }
-        if let Ok(app_guard) = app.lock() {
-                         window.set_date_time_picker1_visible(app_guard.form.date_time_picker1.visible);
-                     }
+        if let Ok(mut app_guard) = app.lock() {
+            let kind = crawrad_runtime::date_time::DateTimeKind::parse_kind(&app_guard.form.date_time_picker1.kind);
+            let current = window.get_date_time_picker1_text();
+            if let Some(t) = crawrad_runtime::date_time::box_text(kind, current.as_str(), &app_guard.form.date_time_picker1.date_time) {
+                app_guard.form.date_time_picker1.shown = t.clone();
+                window.set_date_time_picker1_text(t.into());
+            } else if current.as_str() != app_guard.form.date_time_picker1.shown {
+                window.set_date_time_picker1_text(app_guard.form.date_time_picker1.shown.as_str().into());
+            }
+        }
         if let Ok(app_guard) = app.lock() {
                          window.set_date_time_picker1_enabled(app_guard.form.date_time_picker1.enabled);
+                     }
+        if let Ok(app_guard) = app.lock() {
+                         window.set_date_time_picker1_visible(app_guard.form.date_time_picker1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_date_time_picker1_readonly(app_guard.form.date_time_picker1.readonly);
@@ -2703,10 +2817,10 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
             window.set_radio_group1_selected_index(idx);
         }
         if let Ok(app_guard) = app.lock() {
-                         window.set_radio_group1_visible(app_guard.form.radio_group1.visible);
+                         window.set_radio_group1_enabled(app_guard.form.radio_group1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
-                         window.set_radio_group1_enabled(app_guard.form.radio_group1.enabled);
+                         window.set_radio_group1_visible(app_guard.form.radio_group1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
                          window.set_radio_group1_readonly(app_guard.form.radio_group1.readonly);
@@ -2959,21 +3073,29 @@ pub fn app_main() {
         }
         {
             let form = app.clone();
+            let weak = window.as_weak();
             window.on_scroll_bar1_changed(move |val| {
                 if let Ok(mut f) = form.lock()
                     && f.form.scroll_bar1.enabled
                 {
                     f.form.scroll_bar1.position = val;
                 }
+                if let Some(window) = weak.upgrade() {
+                    sync_ui(&window, &form);
+                }
             });
         }
         {
             let form = app.clone();
+            let weak = window.as_weak();
             window.on_list_box1_current_item_changed(move |idx| {
                 if let Ok(mut f) = form.lock()
                     && f.form.list_box1.enabled
                 {
                     f.form.list_box1.selected = if idx >= 0 { Some(idx as usize) } else { None };
+                }
+                if let Some(window) = weak.upgrade() {
+                    sync_ui(&window, &form);
                 }
             });
         }
@@ -3002,22 +3124,30 @@ pub fn app_main() {
         }
         {
             let form = app.clone();
+            let weak = window.as_weak();
             window.on_list_view1_selected(move |idx| {
                 if let Ok(mut f) = form.lock()
                     && f.form.list_view1.enabled
                 {
                     f.form.list_view1.item_index = idx as i64;
                 }
+                if let Some(window) = weak.upgrade() {
+                    sync_ui(&window, &form);
+                }
             });
         }
         {
             let form = app.clone();
+            let weak = window.as_weak();
             window.on_tree_view1_node_clicked(move |idx| {
                 if let Ok(mut f) = form.lock()
                     && f.form.tree_view1.enabled
                 {
                     f.form.tree_view1.selected = Some(idx as usize);
                     f.form.tree_view1.toggle_collapse(idx as usize);
+                }
+                if let Some(window) = weak.upgrade() {
+                    sync_ui(&window, &form);
                 }
             });
         }
@@ -3067,16 +3197,21 @@ pub fn app_main() {
         }
         {
             let form = app.clone();
+            let weak = window.as_weak();
             window.on_category_panel1_header_clicked(move || {
                 if let Ok(mut f) = form.lock()
                     && f.form.category_panel1.enabled
                 {
                     f.form.category_panel1.collapsed = !f.form.category_panel1.collapsed;
                 }
+                if let Some(window) = weak.upgrade() {
+                    sync_ui(&window, &form);
+                }
             });
         }
         {
             let form = app.clone();
+            let weak = window.as_weak();
             window.on_page_control1_tab_changed(move |idx| {
                 if let Ok(mut f) = form.lock()
                     && f.form.page_control1.enabled
@@ -3084,35 +3219,50 @@ pub fn app_main() {
                     f.form.page_control1.active_page = idx as usize;
                     f.form.page_control1.active_tab = idx as usize;
                 }
+                if let Some(window) = weak.upgrade() {
+                    sync_ui(&window, &form);
+                }
             });
         }
         {
             let form = app.clone();
+            let weak = window.as_weak();
             window.on_drawer1_close_clicked(move || {
                 if let Ok(mut f) = form.lock()
                     && f.form.drawer1.enabled
                 {
                     f.form.drawer1.opened = false;
                 }
+                if let Some(window) = weak.upgrade() {
+                    sync_ui(&window, &form);
+                }
             });
         }
         {
             let form = app.clone();
+            let weak = window.as_weak();
             window.on_breadcrumb1_clicked(move |idx| {
                 if let Ok(mut f) = form.lock()
                     && f.form.breadcrumb1.enabled
                 {
                     f.form.breadcrumb1.item_index = idx as i64;
                 }
+                if let Some(window) = weak.upgrade() {
+                    sync_ui(&window, &form);
+                }
             });
         }
         {
             let form = app.clone();
+            let weak = window.as_weak();
             window.on_pagination1_page_changed(move |idx| {
                 if let Ok(mut f) = form.lock()
                     && f.form.pagination1.enabled
                 {
                     f.form.pagination1.page_index = idx as i64;
+                }
+                if let Some(window) = weak.upgrade() {
+                    sync_ui(&window, &form);
                 }
             });
         }

@@ -93,21 +93,12 @@ impl SlintComponentCodegen for PaginationCodegen {
             let h_name = identificador(&h)?;
             calls.push_str(&format!("                    f.form.{h_name}();\n"));
         }
-        let tail = util::emit_sync_tail(16);
-        Ok(format!(
-            "        {{\n\
-             \x20           let form = app.clone();\n\
-             \x20           let weak = window.as_weak();\n\
-             \x20           window.on_{field}_page_changed(move |idx| {{\n\
-             \x20               if let Ok(mut f) = form.lock()\n\
-             \x20                   && f.form.{field}.enabled\n\
-             \x20               {{\n\
-             \x20                   f.form.{field}.page_index = idx as i64;\n\
-             {calls}\
-             \x20               }}\n\
-             {tail}\
-             \x20           }});\n\
-             \x20       }}\n"
+        let body = format!("                    f.form.{field}.page_index = idx as i64;\n{calls}");
+        Ok(util::emit_enabled_callback_action(
+            field,
+            "page_changed",
+            "|idx|",
+            &body,
         ))
     }
 
