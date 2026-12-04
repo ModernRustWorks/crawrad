@@ -1,13 +1,16 @@
-//! The gate that **compiles a generated project on all three targets**
-//! (slint, makepad, egui) from the full `state_properties` catalogue form.
+//! The gate that **compiles and lints a generated project on all three
+//! targets** (slint, makepad, egui) from the full `state_properties` catalogue
+//! form.
 //!
 //! Unit tests assert on the generator's output as text, which cannot catch
-//! type mismatches against the generated state struct or language/edition
+//! type mismatches against the generated state struct, language/edition
 //! constructs accepted by this crate but rejected by the generated project
-//! (issue #87). This gate generates `state_properties` -- which carries every
-//! component with `enabled`, `visible` or `readonly` -- creates the Cargo
-//! project the IDE would create (`cargo new` + `cargo add`), and runs
-//! `cargo build` on each target, asserting the exit code.
+//! (issue #87), or Clippy warnings inside generated code (issue #103). This
+//! gate generates `state_properties` -- which carries every component with
+//! `enabled`, `visible` or `readonly` -- creates the Cargo project the IDE
+//! would create (`cargo new` + `cargo add`), and runs both `cargo build` and
+//! `cargo clippy --all-targets -- -D warnings` on each target, asserting both
+//! exit codes.
 //!
 //! `#[ignore]` like its neighbours: it calls `cargo` inside `cargo`.
 //!
@@ -150,10 +153,11 @@ fn clean_src(dest: &Path) {
     }
 }
 
-/// **The gate.** The `state_properties` form generates and compiles via
-/// `cargo build` on all three targets (slint, makepad, egui).
+/// **The gate.** The `state_properties` form generates, compiles via
+/// `cargo build`, and passes `cargo clippy --all-targets -- -D warnings` on
+/// all three targets (slint, makepad, egui).
 #[test]
-#[ignore = "builds real projects on all three targets; run with --ignored"]
+#[ignore = "builds and lints real projects on all three targets; run with --ignored"]
 fn state_properties_form_compiles_on_all_three_targets() {
     let reg = Registry::builtin();
     let doc = state_properties_form();
@@ -172,20 +176,41 @@ fn state_properties_form_compiles_on_all_three_targets() {
             .unwrap_or_else(|err| panic!("[{}] code generation failed: {err}", target.name));
         crawrad_codegen::escrever(&dest, &files).expect("write the generated project");
 
-        let (code, text) = cargo(&dest, &["build"]);
-        let ok = code == Some(0);
+        let (build_code, build_text) = cargo(&dest, &["build"]);
+        let build_ok = build_code == Some(0);
         println!(
-            "{}: exit={code:?} ({})",
+            "{} [build]: exit={build_code:?} ({})",
             target.name,
-            if ok { "ok" } else { "FAILED" }
+            if build_ok { "ok" } else { "FAILED" }
         );
-        if !ok {
-            failures.push(format!("=== {} (exit {code:?}) ===\n{text}", target.name));
+        if !build_ok {
+            failures.push(format!(
+                "=== {} build (exit {build_code:?}) ===\n{build_text}",
+                target.name
+            ));
+            continue;
+        }
+
+        // `-D warnings` after `--` applies only to the generated crate, not to
+        // its dependencies (issue #103).
+        let (clippy_code, clippy_text) =
+            cargo(&dest, &["clippy", "--all-targets", "--", "-D", "warnings"]);
+        let clippy_ok = clippy_code == Some(0);
+        println!(
+            "{} [clippy]: exit={clippy_code:?} ({})",
+            target.name,
+            if clippy_ok { "ok" } else { "FAILED" }
+        );
+        if !clippy_ok {
+            failures.push(format!(
+                "=== {} clippy (exit {clippy_code:?}) ===\n{clippy_text}",
+                target.name
+            ));
         }
     }
     assert!(
         failures.is_empty(),
-        "the generated state_properties project failed `cargo build`:\n\n{}",
+        "the generated state_properties project failed `cargo build` or `cargo clippy --all-targets -- -D warnings`:\n\n{}",
         failures.join("\n")
     );
 }

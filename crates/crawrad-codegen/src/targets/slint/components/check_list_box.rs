@@ -71,28 +71,53 @@ impl SlintComponentCodegen for CheckListBoxCodegen {
     ) -> Result<String, crate::Erro> {
         // check_list_box on_change handler
         let on_change_call = util::format_handler_call(node, "on_change")?;
-        let lock_open = util::emit_lock_readonly_open(field, 16);
         let close = util::emit_lock_sync_close(16);
+        let p = " ".repeat(if on_change_call.is_empty() { 20 } else { 24 });
+        let toggle_body = format!(
+            "{p}if on {{\n\
+             {p}    if !f.form.{field}.checked_items.iter().any(|s| s == &item) {{\n\
+             {p}        f.form.{field}.checked_items.push(item);\n\
+             {p}    }}\n\
+             {p}}} else if let Some(pos) = f.form.{field}.checked_items.iter().position(|s| s == &item) {{\n\
+             {p}    f.form.{field}.checked_items.remove(pos);\n\
+             {p}}}\n"
+        );
         // Slint's `CheckBox` widget has no `read-only` property; refuse toggles
         // both in the markup callback (reverting `self.checked`) and here in Rust.
+        //
+        // When `on_change` is wired, it runs AFTER the index/item lookup so it
+        // still fires even if `idx` is negative or out of bounds; collapsing the
+        // lookup into the outer `let` chain would suppress `on_change` on a miss.
+        // When `on_change` is unwired, nothing follows the inner block, so
+        // folding it into one `let` chain preserves behaviour and avoids
+        // `clippy::collapsible_if` (`edition = "2024"`, `dependencies.rs:292`).
+        let lock_block = if on_change_call.is_empty() {
+            format!(
+                "                if let Ok(mut f) = form.lock()\n\
+                 \x20                   && !f.form.{field}.readonly\n\
+                 \x20                   && let Ok(uidx) = usize::try_from(idx)\n\
+                 \x20                   && let Some(item) = f.form.{field}.items.get(uidx).cloned()\n\
+                 \x20               {{\n\
+                 {toggle_body}"
+            )
+        } else {
+            let lock_open = util::emit_lock_readonly_open(field, 16);
+            format!(
+                "{lock_open}\
+                 \x20                   if let Ok(uidx) = usize::try_from(idx)\n\
+                 \x20                       && let Some(item) = f.form.{field}.items.get(uidx).cloned()\n\
+                 \x20                   {{\n\
+                 {toggle_body}\
+                 \x20                   }}\n\
+                 {on_change_call}"
+            )
+        };
         Ok(format!(
             "        {{\n\
              \x20           let form = app.clone();\n\
              \x20           let weak = window.as_weak();\n\
              \x20           window.on_{field}_toggled(move |idx, on| {{\n\
-             {lock_open}\
-             \x20                   if let Ok(uidx) = usize::try_from(idx)\n\
-             \x20                       && let Some(item) = f.form.{field}.items.get(uidx).cloned()\n\
-             \x20                   {{\n\
-             \x20                       if on {{\n\
-             \x20                           if !f.form.{field}.checked_items.iter().any(|s| s == &item) {{\n\
-             \x20                               f.form.{field}.checked_items.push(item);\n\
-             \x20                           }}\n\
-             \x20                       }} else if let Some(pos) = f.form.{field}.checked_items.iter().position(|s| s == &item) {{\n\
-             \x20                           f.form.{field}.checked_items.remove(pos);\n\
-             \x20                       }}\n\
-             \x20                   }}\n\
-             {on_change_call}\
+             {lock_block}\
              {close}"
         ))
     }
