@@ -10,13 +10,6 @@ impl EguiComponentCodegen for RadioButtonCodegen {
         "RadioButton"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["checked"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_RADIOBUTTON)
     }
@@ -71,10 +64,18 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
         Some(h) => format!("                self.{}();\n", identificador(&h)?),
         None => String::new(),
     };
+    let mut sibling_locks = String::new();
+    for (_, outro) in radios.iter().filter(|(p, o)| *p == pai && o != nome) {
+        sibling_locks.push_str(&format!(
+            " && !(self.{outro}.checked && self.{outro}.readonly)"
+        ));
+    }
     let depois = if exclusao.is_empty() && chamada.is_empty() {
-        "            let _ = clicked;\n".to_string()
+        format!("            let _ = (clicked, self.{nome}.readonly);\n")
     } else {
-        format!("            if clicked {{\n{exclusao}{chamada}            }}\n")
+        format!(
+            "            if clicked && !self.{nome}.readonly{sibling_locks} {{\n{exclusao}{chamada}            }}\n"
+        )
     };
     let corpo = format!(
         "        if self.{nome}.visible {{\n\

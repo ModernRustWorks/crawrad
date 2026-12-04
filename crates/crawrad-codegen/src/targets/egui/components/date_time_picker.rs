@@ -14,13 +14,6 @@ impl EguiComponentCodegen for DateTimePickerCodegen {
         "DateTimePicker"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["date_time", "shown"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(STATE)
     }
@@ -92,11 +85,16 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20               egui::pos2((r.max.x - icon_w).max(r.min.x), r.max.y),\n\
          \x20           );\n\
          \x20           let res = ui.add_enabled_ui(is_enabled, |ui| {{\n\
-         \x20               let mut __ro_copy = self.{name}.shown.clone();\n\
-         \x20               let __ro_target = if self.{name}.readonly {{ &mut __ro_copy }} else {{ &mut self.{name}.shown }};\n\
+         \x20               let mut text_view: &str;\n\
+         \x20               let text_buf: &mut dyn egui::TextBuffer = if self.{name}.readonly {{\n\
+         \x20                   text_view = self.{name}.shown.as_str();\n\
+         \x20                   &mut text_view\n\
+         \x20               }} else {{\n\
+         \x20                   &mut self.{name}.shown\n\
+         \x20               }};\n\
          \x20               ui.put(\n\
          \x20                   text_rect,\n\
-         \x20                   egui::TextEdit::singleline(__ro_target)\n\
+         \x20                   egui::TextEdit::singleline(text_buf)\n\
          \x20                       .id(edit_id)\n\
          \x20                       .frame(egui::Frame::NONE.inner_margin(egui::Margin {{ left: 6, right: 2, top: 2, bottom: 2 }}))\n\
          \x20                       .desired_width(f32::INFINITY)\n\
@@ -115,7 +113,7 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20               egui::FontId::proportional(13.0),\n\
          \x20               icon_color,\n\
          \x20           );\n\
-         \x20           if res.has_focus() {{\n\
+         \x20           if res.has_focus() && !self.{name}.readonly {{\n\
          \x20               let (up, down) = ui.input(|i| {{\n\
          \x20                   (i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::ArrowDown))\n\
          \x20               }});\n\
@@ -137,7 +135,7 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                   }}\n\
          \x20               }}\n\
          \x20           }}\n\
-         \x20           if res.changed() {{\n\
+         \x20           if res.changed() && !self.{name}.readonly {{\n\
          \x20               hold_text(ui.ctx(), res.id, &mut self.{name}.shown, |t, at| crawrad_runtime::mask::EditMask::parse(mask_str).hold_edit(&before, t, at));\n\
          \x20               if let Some(iso) = crawrad_runtime::date_time::shown_to_iso(kind, &self.{name}.shown) {{\n\
          \x20                   self.{name}.date_time = crawrad_runtime::date_time::clamp_iso(\n\

@@ -11,13 +11,6 @@ impl EguiComponentCodegen for CheckListBoxCodegen {
         "CheckListBox"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["checked_items"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_CHECKLISTBOX)
     }
@@ -108,7 +101,9 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                       .show(ui, |ui| {{\n\
          \x20                           for (i, text) in self.{name}.items.iter().enumerate() {{\n\
          \x20                               let mut checked = self.{name}.checked_items.iter().any(|s| s == text);\n\
-         \x20                               if ui.checkbox(&mut checked, text.as_str()).changed() {{\n\
+         \x20                               if self.{name}.readonly {{\n\
+         \x20                                   readonly_checkbox(ui, checked, false, text.as_str());\n\
+         \x20                               }} else if ui.checkbox(&mut checked, text.as_str()).changed() {{\n\
          \x20                                   toggle_idx = Some((i, checked));\n\
          \x20                               }}\n\
          \x20                           }}\n\

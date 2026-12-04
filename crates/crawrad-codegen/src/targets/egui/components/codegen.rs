@@ -11,11 +11,6 @@ pub trait EguiComponentCodegen: Send + Sync {
     #[crawrad_note::note("targets-egui-components-codegen-eguicomponentcodegen-emit")]
     fn emit(&self, ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro>;
 
-    #[crawrad_note::note("targets-egui-components-codegen-eguicomponentcodegen-value-fields")]
-    fn value_fields(&self) -> &'static [&'static str] {
-        &[]
-    }
-
     #[crawrad_note::note("targets-egui-components-codegen-eguicomponentcodegen-state-text")]
     fn state_text(&self) -> Option<StateText> {
         None

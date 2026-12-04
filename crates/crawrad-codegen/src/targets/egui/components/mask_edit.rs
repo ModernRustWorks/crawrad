@@ -24,7 +24,7 @@ impl EguiComponentCodegen for MaskEditCodegen {
         let reshape = format!(
             "            // the mask shapes what was typed; the cursor goes to\n\
              \x20           // the next editable position\n\
-             \x20           if res.changed() {{\n\
+             \x20           if res.changed() && !self.{name}.readonly {{\n\
              \x20               hold_text(ui.ctx(), res.id, &mut self.{name}.text, |t, at| crawrad_runtime::mask::EditMask::parse(&self.{name}.edit_mask).hold_edit(&before, t, at));\n\
              \x20           }}\n"
         );

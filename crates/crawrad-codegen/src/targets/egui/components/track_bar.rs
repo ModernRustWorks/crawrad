@@ -10,13 +10,6 @@ impl EguiComponentCodegen for TrackBarCodegen {
         "TrackBar"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["position"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_TRACKBAR)
     }
@@ -38,15 +31,20 @@ impl EguiComponentCodegen for TrackBarCodegen {
              \x20               // a vertical bar has `Min` at the top, as the\n\
              \x20               // classic one; egui's starts its range at the bottom\n\
              \x20               let (lo, hi) = (self.{nome}.min, self.{nome}.max);\n\
-             \x20               let slider = if self.{nome}.orientation == \"Vertical\" {{\n\
-             \x20                   egui::Slider::new(&mut self.{nome}.position, hi..=lo).vertical()\n\
+             \x20               let vertical = self.{nome}.orientation == \"Vertical\";\n\
+             \x20               let mut resp = if self.{nome}.readonly {{\n\
+             \x20                   readonly_track_bar(ui, r, self.{nome}.position, lo, hi, vertical)\n\
              \x20               }} else {{\n\
-             \x20                   egui::Slider::new(&mut self.{nome}.position, lo..=hi)\n\
+             \x20                   let slider = if vertical {{\n\
+             \x20                       egui::Slider::new(&mut self.{nome}.position, hi..=lo).vertical()\n\
+             \x20                   }} else {{\n\
+             \x20                       egui::Slider::new(&mut self.{nome}.position, lo..=hi)\n\
+             \x20                   }};\n\
+             \x20                   ui.put(r, slider)\n\
              \x20               }};\n\
-             \x20               let mut resp = ui.put(r, slider);\n\
              \x20               // `PageSize`: PageDown moves toward `Max`, PageUp\n\
              \x20               // toward `Min`, as the classic bar does\n\
-             \x20               if resp.has_focus() {{\n\
+             \x20               if resp.has_focus() && !self.{nome}.readonly {{\n\
              \x20                   let (down, up) = ui.input(|i| {{\n\
              \x20                       (i.num_presses(egui::Key::PageDown), i.num_presses(egui::Key::PageUp))\n\
              \x20                   }});\n\
@@ -59,7 +57,7 @@ impl EguiComponentCodegen for TrackBarCodegen {
              \x20                       }}\n\
              \x20                   }}\n\
              \x20               }}\n\
-             \x20               if resp.changed() {{\n\
+             \x20               if resp.changed() && !self.{nome}.readonly {{\n\
              {on_change}\
              \x20               }}\n\
              \x20           }});\n\

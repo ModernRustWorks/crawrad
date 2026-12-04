@@ -11,13 +11,6 @@ impl EguiComponentCodegen for ComboBoxCodegen {
         "ComboBox"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["selected", "text"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_COMBOBOX)
     }
@@ -92,13 +85,18 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20               let caret_w = 22.0f32;\n\
          \x20               let text_rect = egui::Rect::from_min_max(r.min, egui::pos2(r.max.x - caret_w, r.max.y));\n\
          \x20               let caret_rect = egui::Rect::from_min_max(egui::pos2(r.max.x - caret_w, r.min.y), r.max);\n\
-         \x20           let mut __ro_copy = self.{nome}.text.clone();\n\
-         \x20           let __ro_target = if self.{nome}.readonly {{ &mut __ro_copy }} else {{ &mut self.{nome}.text }};\n\
-         \x20               let text_res = w.put(text_rect, egui::TextEdit::singleline(__ro_target));\n\
+         \x20               let mut text_view: &str;\n\
+         \x20               let text_buf: &mut dyn egui::TextBuffer = if self.{nome}.readonly {{\n\
+         \x20                   text_view = self.{nome}.text.as_str();\n\
+         \x20                   &mut text_view\n\
+         \x20               }} else {{\n\
+         \x20                   &mut self.{nome}.text\n\
+         \x20               }};\n\
+         \x20               let text_res = w.put(text_rect, egui::TextEdit::singleline(text_buf));\n\
          \x20               let caret_res = w.put(caret_rect, egui::Button::new(\"▾\"));\n\
          \x20               let popup_id = ui.make_persistent_id(concat!({id}, \"_popup\"));\n\
          \x20               let mut is_open = ui.data(|d| d.get_temp::<bool>(popup_id).unwrap_or(false));\n\
-         \x20               if text_res.changed() {{\n\
+         \x20               if text_res.changed() && !self.{nome}.readonly {{\n\
          \x20                   is_open = true;\n\
          \x20               }}\n\
          \x20               if caret_res.clicked() {{\n\
@@ -107,14 +105,17 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20               let filtered = crawrad_runtime::list_selection::matching(&self.{nome}.items, &self.{nome}.text);\n\
          \x20               let mut chosen = None;\n\
          \x20               if text_res.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {{\n\
-         \x20                   match filtered.first() {{\n\
-         \x20                       Some(first) if is_open => chosen = Some(*first),\n\
-         \x20                       _ => {{\n\
-         \x20                           self.{nome}.selected = self.{nome}.items.iter().position(|t| t == &self.{nome}.text);\n\
+         \x20                   if !self.{nome}.readonly {{\n\
+         \x20                       match filtered.first() {{\n\
+         \x20                           Some(first) if is_open => chosen = Some(*first),\n\
+         \x20                           _ => {{\n\
+         \x20                               self.{nome}.selected = self.{nome}.items.iter().position(|t| t == &self.{nome}.text);\n\
+         \x20                           }}\n\
          \x20                       }}\n\
          \x20                   }}\n\
          \x20                   is_open = false;\n\
          \x20               }}\n\
+         \x20               let mut close_popup = false;\n\
          \x20               egui::Popup::from_response(&text_res)\n\
          \x20                   .open_bool(&mut is_open)\n\
          \x20                   .width(r.width())\n\
@@ -124,11 +125,18 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                           for i in &filtered {{\n\
          \x20                               let text = self.{nome}.items[*i].as_str();\n\
          \x20                               if ui.selectable_label(self.{nome}.selected == Some(*i), text).clicked() {{\n\
-         \x20                                   chosen = Some(*i);\n\
+         \x20                                   if self.{nome}.readonly {{\n\
+         \x20                                       close_popup = true;\n\
+         \x20                                   }} else {{\n\
+         \x20                                       chosen = Some(*i);\n\
+         \x20                                   }}\n\
          \x20                               }}\n\
          \x20                           }}\n\
          \x20                       }});\n\
          \x20                   }});\n\
+         \x20               if close_popup {{\n\
+         \x20                   is_open = false;\n\
+         \x20               }}\n\
          \x20               if let Some(i) = chosen {{\n\
          \x20                   self.{nome}.selected = Some(i);\n\
          \x20                   self.{nome}.text = self.{nome}.items[i].clone();\n\
@@ -148,13 +156,14 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                   .show_ui(&mut w, |ui| {{\n\
          \x20                       for (i, text) in self.{nome}.items.iter().enumerate() {{\n\
          \x20                           if ui\n\
-         \x20                               .selectable_value(\n\
-         \x20                                   &mut self.{nome}.selected,\n\
-         \x20                                   Some(i),\n\
+         \x20                               .selectable_label(\n\
+         \x20                                   self.{nome}.selected == Some(i),\n\
          \x20                                   text.as_str(),\n\
          \x20                               )\n\
          \x20                               .clicked()\n\
+         \x20                               && !self.{nome}.readonly\n\
          \x20                           {{\n\
+         \x20                               self.{nome}.selected = Some(i);\n\
          \x20                               picked = true;\n\
          \x20                           }}\n\
          \x20                       }}\n\

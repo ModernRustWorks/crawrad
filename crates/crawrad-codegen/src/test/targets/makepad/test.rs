@@ -3599,9 +3599,8 @@ fn readonly_refuses_the_change_on_makepad_and_on_egui() {
         );
     }
 
-    // EGUI: immediate mode writes straight into the state, so the value is
-    // put BACK after the frame has drawn. The control still looks and feels
-    // normal — that is what separates ReadOnly from Enabled.
+    // EGUI: each control refuses the mutation up front (never via snapshot-
+    // and-restore `__ro`, and never by greying out with `enabled`).
     let eg = crate::GeradorRxp
         .gerar(&doc, "meu_app", &reg)
         .expect("egui must generate");
@@ -3610,17 +3609,15 @@ fn readonly_refuses_the_change_on_makepad_and_on_egui() {
         .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
         .expect("the designer file")
         .conteudo;
+    assert!(
+        !eg_src.contains("let __ro = ") && !eg_src.contains("if let Some(__ro) = __ro {"),
+        "egui must prevent readonly input at the source, never snapshot-and-restore"
+    );
     for (class, name) in &cases {
-        let snapshot = format!("if self.{name}.readonly {{ Some(self.{name}.clone()) }}");
+        let field_ro = format!("self.{name}.readonly");
         assert!(
-            eg_src.contains(&snapshot),
-            "egui: {class} must take a copy before the frame draws"
-        );
-        let restore = format!("self.{name}.");
-        let at = eg_src.find(&snapshot).expect("the copy, asserted above");
-        assert!(
-            eg_src[at..].contains("if let Some(__ro) = __ro {") && eg_src[at..].contains(&restore),
-            "egui: {class} must put its value back"
+            eg_src.contains(&field_ro),
+            "egui: {class} must check `{field_ro}` in its drawing to prevent mutation"
         );
     }
 

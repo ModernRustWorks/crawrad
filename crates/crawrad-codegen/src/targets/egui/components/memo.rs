@@ -73,15 +73,20 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                              job.keep_trailing_whitespace = true;\n\
          \x20                              ui.fonts_mut(|f| f.layout_job(job))\n\
          \x20                          }};\n\
-         \x20                          let mut __ro_copy = self.{nome}.text.clone();\n\
-         \x20                          let __ro_target = if self.{nome}.readonly {{ &mut __ro_copy }} else {{ &mut self.{nome}.text }};\n\
+         \x20                          let mut text_view: &str;\n\
+         \x20                          let text_buf: &mut dyn egui::TextBuffer = if self.{nome}.readonly {{\n\
+         \x20                              text_view = self.{nome}.text.as_str();\n\
+         \x20                              &mut text_view\n\
+         \x20                          }} else {{\n\
+         \x20                              &mut self.{nome}.text\n\
+         \x20                          }};\n\
          \x20                          if ui.add(\n\
-         \x20                              egui::TextEdit::multiline(__ro_target)\n\
+         \x20                              egui::TextEdit::multiline(text_buf)\n\
          \x20                                  .id(edit_id)\n\
          \x20                                  .frame(egui::Frame::NONE)\n\
          \x20                                  .desired_width(f32::INFINITY)\n\
          \x20                                  .layouter(&mut memo_layouter){leitura}\n\
-         \x20                          ).changed() {{\n\
+         \x20                          ).changed() && !self.{nome}.readonly {{\n\
          \x20                              changed = true;\n\
          \x20                          }}"
     );

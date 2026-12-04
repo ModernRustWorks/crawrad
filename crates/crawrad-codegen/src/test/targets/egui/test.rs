@@ -564,22 +564,23 @@ fn edit_component_properties_and_events_in_egui() {
         designer.contains(".horizontal_align(halign)"),
         "horizontal_align option"
     );
-    // This used to demand `.interactive(!readonly)`, which egui documents as
-    // "you cannot interact with the text (neither edit or select it)" -- so
-    // the assertion was pinning the defect: a read-only field would not even
-    // take the caret, and the owner reported exactly that. ReadOnly refuses
-    // the EDIT and keeps focus, caret, selection and Ctrl+C; only the write
-    // target changes.
+    // ReadOnly binds a non-mutable `TextBuffer` (`&mut &str`) so egui refuses
+    // the mutation at the source while keeping focus, selection and Ctrl+C,
+    // and gates `res.changed()` with `!readonly` so no handler fires.
     assert!(
-        designer.contains("let __ro_target = if self.edt_input.readonly"),
-        "read-only: edits must go to a throwaway copy, not disable the field"
+        designer.contains("let text_buf: &mut dyn egui::TextBuffer = if self.edt_input.readonly {")
+            && designer.contains("text_view = self.edt_input.text.as_str();")
+            && designer.contains("&mut text_view"),
+        "read-only: must bind non-mutable `&mut &str` TextBuffer, not disable the field"
     );
     assert!(
         !designer.contains(".interactive(!self.edt_input.readonly)"),
         "read-only must not be implemented by turning interaction off"
     );
     assert!(
-        designer.contains("if res.changed() && self.edt_input.numbers_only {"),
+        designer.contains(
+            "if res.changed() && !self.edt_input.readonly && self.edt_input.numbers_only {"
+        ),
         "numbers filter"
     );
     assert!(
@@ -588,7 +589,9 @@ fn edit_component_properties_and_events_in_egui() {
     );
 
     assert!(
-        designer.contains("if res.changed() {\n                self.edt_change();"),
+        designer.contains(
+            "if res.changed() && !self.edt_input.readonly {\n                self.edt_change();"
+        ),
         "on_change dispatch"
     );
     // The focus pair goes through the router, which fires once per
@@ -1276,11 +1279,11 @@ fn unbound_grid_in_egui_supports_cell_editing() {
         .as_str();
 
     assert!(designer.contains("egui::TextEdit::singleline"));
-    // only a grid with Editing on opens the editor on a double click
+    // only a grid with Editing on and ReadOnly off opens the editor on a double click
     let lines: Vec<&str> = designer.lines().map(str::trim).collect();
     assert!(lines.windows(2).any(|pair| pair
         == [
-            "if self.grid1.editing && response.double_clicked() {",
+            "if self.grid1.editing && !self.grid1.readonly && response.double_clicked() {",
             "self.grid1.editor = Some(self.grid1.cells.get(col, row).to_string());",
         ]));
     assert!(designer.contains("editor: None"));
@@ -1872,7 +1875,7 @@ fn egui_combobox_emits_dropdown_style_and_text_edit() {
     assert!(
         designer_rs
             .conteudo
-            .contains("egui::TextEdit::singleline(__ro_target)")
+            .contains("egui::TextEdit::singleline(text_buf)")
     );
     assert!(
         designer_rs

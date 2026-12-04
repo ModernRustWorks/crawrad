@@ -11,13 +11,6 @@ impl EguiComponentCodegen for RadioGroupCodegen {
         "RadioGroup"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["item_index"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_RADIOGROUP)
     }
@@ -92,7 +85,7 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20               for (i, item) in self.{name}.items.iter().enumerate() {{\n\
          \x20                   let at = inner.min + egui::vec2((i / rows) as f32 * cell.x, (i % rows) as f32 * cell.y);\n\
          \x20                   let on = self.{name}.item_index == i as i64;\n\
-         \x20                   if ui.put(egui::Rect::from_min_size(at, cell), egui::RadioButton::new(on, item.as_str())).clicked() {{\n\
+         \x20                   if ui.put(egui::Rect::from_min_size(at, cell), egui::RadioButton::new(on, item.as_str())).clicked() && !self.{name}.readonly {{\n\
          \x20                       picked = Some(i as i64);\n\
          \x20                   }}\n\
          \x20               }}\n\

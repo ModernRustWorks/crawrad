@@ -10,13 +10,6 @@ impl EguiComponentCodegen for SpinEditCodegen {
         "SpinEdit"
     }
 
-    // What the person changes by operating it. `ReadOnly` puts these
-    // back after the frame has drawn, so the control still looks and
-    // feels normal and simply does not change.
-    fn value_fields(&self) -> &'static [&'static str] {
-        &["value"]
-    }
-
     fn state_text(&self) -> Option<StateText> {
         Some(ESTADO_SPINEDIT)
     }
@@ -76,21 +69,28 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
         )
     };
     let edit_text = text_edit_widget("&mut text");
-    let edit_ro = text_edit_widget("&mut __ro_text");
+    let edit_ro = text_edit_widget("&mut text_view");
     let editor_block = if is_inheriting {
         let label = readonly_label(&format!("self.{name}_ext.display(self.{name}.value)"));
         format!(
             "                if self.{name}.editor_enabled {{\n\
-             \x20                   // the typed text lives while focused and is read back on leave\n\
-             \x20                   let mut text = ui.data_mut(|d| d.get_temp::<String>(edit_id)).unwrap_or_else(|| self.{name}_ext.display(self.{name}.value));\n\
-             \x20                   let resp = ui.put(field, {edit_text});\n\
-             \x20                   if resp.has_focus() {{\n\
-             \x20                       ui.data_mut(|d| d.insert_temp(edit_id, text.clone()));\n\
-             \x20                   }} else {{\n\
+             \x20                   if self.{name}.readonly {{\n\
              \x20                       ui.data_mut(|d| d.remove::<String>(edit_id));\n\
-             \x20                   }}\n\
-             \x20                   if resp.lost_focus() && let Some(v) = self.{name}_ext.parse(&text) {{\n\
-             \x20                       self.{name}.value = v;\n\
+             \x20                       let display = self.{name}_ext.display(self.{name}.value);\n\
+             \x20                       let mut text_view = display.as_str();\n\
+             \x20                       ui.put(field, {edit_ro});\n\
+             \x20                   }} else {{\n\
+             \x20                       // the typed text lives while focused and is read back on leave\n\
+             \x20                       let mut text = ui.data_mut(|d| d.get_temp::<String>(edit_id)).unwrap_or_else(|| self.{name}_ext.display(self.{name}.value));\n\
+             \x20                       let resp = ui.put(field, {edit_text});\n\
+             \x20                       if resp.has_focus() {{\n\
+             \x20                           ui.data_mut(|d| d.insert_temp(edit_id, text.clone()));\n\
+             \x20                       }} else {{\n\
+             \x20                           ui.data_mut(|d| d.remove::<String>(edit_id));\n\
+             \x20                       }}\n\
+             \x20                       if resp.lost_focus() && let Some(v) = self.{name}_ext.parse(&text) {{\n\
+             \x20                           self.{name}.value = v;\n\
+             \x20                       }}\n\
              \x20                   }}\n\
              \x20               }} else {{\n\
              {label}\
@@ -101,8 +101,9 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
         format!(
             "                if self.{name}.editor_enabled {{\n\
              \x20                   if self.{name}.readonly {{\n\
-             \x20                       // Bind a throwaway copy so caret and selection work without mutating the value.\n\
-             \x20                       let mut __ro_text = self.{name}.value.to_string();\n\
+             \x20                       ui.data_mut(|d| d.remove::<String>(edit_id));\n\
+             \x20                       let display = self.{name}.value.to_string();\n\
+             \x20                       let mut text_view = display.as_str();\n\
              \x20                       ui.put(field, {edit_ro});\n\
              \x20                   }} else {{\n\
              \x20                       // Bare TextEdit instead of DragValue: DragValue draws its own\n\
