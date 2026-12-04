@@ -337,8 +337,9 @@ fn ui_rs_inner(
     ));
     for g in &dataset_grids {
         padroes.push_str(&format!(
-            "            {n}_ds_seen: None,\n            {n}_rec_seen: None,\n",
-            n = g.grid_name
+            "            {n}_ds_seen: None,\n            {n}_rec_seen: None,\n            {n}_declared_readonly: {ro},\n",
+            n = g.grid_name,
+            ro = g.declared_readonly
         ));
     }
     if !bound_controls.is_empty() || !dataset_actions.is_empty() {

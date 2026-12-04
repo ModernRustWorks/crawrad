@@ -333,6 +333,7 @@ fn bound(
          \x20               grid.set_group_bar(self.{nome}.group_bar);\n\
          \x20               grid\n\
          \x20           }});\n\
+         \x20           rows.set_read_only(self.{nome}.readonly);\n\
          \x20           let mut builder = egui::UiBuilder::new().max_rect(r);\n\
          \x20           if !self.{nome}.enabled {{\n\
          \x20               builder = builder.disabled();\n\

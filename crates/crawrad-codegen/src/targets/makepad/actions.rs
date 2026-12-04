@@ -30,7 +30,9 @@ pub fn generate_actions_dispatch(
         // Unlike `Enabled` it draws NOTHING — a read-only field in a classic
         // RAD form is a normal-looking field you simply cannot change — so
         // there is no counterpart here to the `_dim` layer.
-        let guard = if components::has_readonly_field(effective) {
+        let guard = if components::has_readonly_field(effective)
+            && !components::guards_own_readonly_actions(effective)
+        {
             format!("self.form.{field}.enabled && !self.form.{field}.readonly")
         } else {
             format!("self.form.{field}.enabled")

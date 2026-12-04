@@ -4311,3 +4311,101 @@ fn an_unavailable_source_says_backend_error_once() {
         .to_string();
     assert_eq!(shown, "backend error: database file not found: C:/p/a.db");
 }
+
+#[test]
+fn grid_level_read_only_refuses_editing_and_inserting_while_keeping_navigation_and_appearance() {
+    let mut state = editable_grid(&["name", "city"]);
+    let raw0 = [Some("Alice".to_string()), Some("Recife".to_string())];
+    let raw1 = [Some("Bob".to_string()), Some("Natal".to_string())];
+    let screen = datagrid::Screen {
+        lines: vec![
+            datagrid::ScreenLine::Row {
+                index: 0,
+                id: 1,
+                cells: raw0.to_vec(),
+            },
+            datagrid::ScreenLine::Row {
+                index: 1,
+                id: 2,
+                cells: raw1.to_vec(),
+            },
+        ],
+        total: Some(2),
+        ..Default::default()
+    };
+
+    assert!(state.is_editable());
+    assert!(state.view(&screen, Instant::now()).gutter);
+
+    // Turning grid-level read_only on (e.g. Browse mode) refuses all editing
+    // and insertion while keeping layout (gutter), navigation, and sorting intact.
+    state.set_read_only(true);
+    assert!(!state.is_editable());
+    assert!(!state.column_editable(0));
+    assert!(!state.column_editable(1));
+    assert!(
+        state.view(&screen, Instant::now()).gutter,
+        "toggling read_only must not shift columns by hiding the gutter"
+    );
+
+    // Editing keys on the current row are refused with no editor opened.
+    assert_eq!(
+        state.edit_key(EditKey::F2, Some(&row(0, 1, &raw0)), 2),
+        EditOutcome::Ignored
+    );
+    assert_eq!(
+        state.edit_key(EditKey::Enter, Some(&row(0, 1, &raw0)), 2),
+        EditOutcome::Ignored
+    );
+    assert_eq!(
+        state.edit_key(EditKey::Char("Z".into()), Some(&row(0, 1, &raw0)), 2),
+        EditOutcome::Ignored
+    );
+    assert_eq!(
+        state.edit_key(EditKey::Insert, Some(&row(0, 1, &raw0)), 2),
+        EditOutcome::Ignored
+    );
+    assert!(state.edit.is_none());
+
+    // Clicking the same row must NOT open an editor, while clicking another
+    // row MUST still move the cursor (browsing records).
+    let _ = state.click_cell(&row(0, 1, &raw0), 0);
+    assert!(state.edit.is_none());
+
+    let _ = state.click_cell(&row(1, 2, &raw1), 1);
+    assert_eq!(state.rec_no, 1);
+    assert_eq!(state.focus_col, 1);
+    assert!(state.edit.is_none());
+
+    // Down on the last row must NOT add a new row while read-only, while Up
+    // still navigates back to row 0 and Left/Right still move column focus.
+    assert_eq!(
+        state.edit_key(EditKey::Down, Some(&row(1, 2, &raw1)), 2),
+        EditOutcome::Ignored
+    );
+    assert!(state.edit.is_none());
+    let _ = state.edit_key(EditKey::Up, Some(&row(1, 2, &raw1)), 2);
+    assert_eq!(state.rec_no, 0);
+    let _ = state.edit_key(EditKey::Left, Some(&row(0, 1, &raw0)), 2);
+    assert_eq!(state.focus_col, 0);
+
+    // Sorting a column header while browsing still works.
+    let q = state.click_header(0);
+    assert_eq!(q.sort.len(), 1);
+
+    // Turning read_only back off (e.g. entering Edit/Insert) restores editing.
+    state.set_read_only(false);
+    assert!(state.is_editable());
+    assert_eq!(
+        state.edit_key(EditKey::F2, Some(&row(0, 1, &raw0)), 2),
+        EditOutcome::Handled
+    );
+    assert!(state.edit.is_some());
+
+    // Returning to read_only mid-edit drops the pending row edit cleanly.
+    state.set_read_only(true);
+    assert!(state.edit.is_none());
+    assert!(state.pending_check.is_none());
+    assert!(state.pending_button.is_none());
+    assert!(state.check_move.is_none());
+}

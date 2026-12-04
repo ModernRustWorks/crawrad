@@ -854,13 +854,21 @@ pub struct App {
     #[rust]
     pub edt_name_text_bound: String,
     #[rust]
+    pub edt_name_declared_readonly: bool,
+    #[rust]
     pub edt_email_text_bound: String,
     #[rust]
+    pub edt_email_declared_readonly: bool,
+    #[rust]
     pub edt_city_text_bound: String,
+    #[rust]
+    pub edt_city_declared_readonly: bool,
     #[rust]
     pub grid1_ds_seen: Option<(crawrad_binding::DatasetState, usize)>,
     #[rust]
     pub grid1_rec_seen: Option<usize>,
+    #[rust]
+    pub grid1_declared_readonly: bool,
     #[rust]
     pub grid1_opened: bool,
     #[rust]
@@ -901,6 +909,9 @@ impl App {
         if self.form.btn_cancel.text != self.form.act_cancel.text {
             self.form.btn_cancel.text = self.form.act_cancel.text.clone();
         }
+        self.form.edt_name.readonly = self.edt_name_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
+        self.form.edt_email.readonly = self.edt_email_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
+        self.form.edt_city.readonly = self.edt_city_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
         if let Some(adapter) = self.dst1_adapter.as_ref() {
             let val = adapter.field_or_create("name").get();
             if val != self.edt_name_text_bound {
@@ -925,6 +936,7 @@ impl App {
                 self.edt_city_text_bound = val;
             }
         }
+        self.form.grid1.readonly = self.grid1_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
         if let Some(adapter) = self.dst1_adapter.as_ref() {
             let seen = (adapter.state().get(), adapter.collection().len());
             let browse = seen.0 == crawrad_binding::DatasetState::Browse;
@@ -972,6 +984,7 @@ impl App {
             crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_row_height(self.form.grid1.default_row_height as f64);
             crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_group_bar(cx, self.form.grid1.group_bar);
         }
+        crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_read_only(cx, self.form.grid1.readonly);
         self.ui.widget(id!(lbl_name)).set_visible(cx, self.form.lbl_name.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(lbl_name), self.form.lbl_name.enabled);
         self.ui.widget(id!(lbl_name_dim)).set_visible(cx, self.form.lbl_name.visible && !self.form.lbl_name.enabled);

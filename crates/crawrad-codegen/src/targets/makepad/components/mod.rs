@@ -176,6 +176,10 @@ pub fn has_readonly_field(class: &str) -> bool {
     for_class(class).is_some_and(|c| c.struct_definition().contains("pub readonly: bool,"))
 }
 
+pub fn guards_own_readonly_actions(class: &str) -> bool {
+    for_class(class).is_some_and(|c| c.guards_own_readonly_actions())
+}
+
 #[note("targets-makepad-components-dim-overlay")]
 pub fn needs_dim_overlay(class: &str) -> bool {
     for_class(class).is_some_and(|c| c.needs_dim_overlay())

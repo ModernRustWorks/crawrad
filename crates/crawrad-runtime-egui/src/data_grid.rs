@@ -308,6 +308,22 @@ impl DataGrid {
         self.group_bar = visible;
     }
 
+    /// Whether the grid itself is read-only.
+    pub fn read_only(&self) -> bool {
+        self.state.read_only
+    }
+
+    /// Sets whether the grid itself is read-only: refuses in-cell editing and
+    /// row insertion without disabling, greying, or blocking row navigation.
+    pub fn set_read_only(&mut self, read_only: bool) {
+        if self.state.read_only != read_only {
+            self.state.set_read_only(read_only);
+            if read_only {
+                self.open_cell_list = false;
+            }
+        }
+    }
+
     /// The height of every data row.
     pub fn row_height(&self) -> f32 {
         self.row_height

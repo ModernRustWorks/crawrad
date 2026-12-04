@@ -2766,7 +2766,7 @@ impl App {
         let _ = self.form.grid1.visible;
         let _ = self.form.grid1.enabled;
         let _ = &self.form.grid1.hint;
-        self.ui.crawrad_string_grid(id!(grid1)).set_grid(cx, crawrad_runtime::string_grid::GridLayout::from_props(self.form.grid1.col_count, self.form.grid1.row_count, self.form.grid1.fixed_cols, self.form.grid1.fixed_rows, self.form.grid1.default_col_width, self.form.grid1.default_row_height), &self.form.grid1.cells, self.form.grid1.grid_lines, self.form.grid1.editing);
+        self.ui.crawrad_string_grid(id!(grid1)).set_grid(cx, crawrad_runtime::string_grid::GridLayout::from_props(self.form.grid1.col_count, self.form.grid1.row_count, self.form.grid1.fixed_cols, self.form.grid1.fixed_rows, self.form.grid1.default_col_width, self.form.grid1.default_row_height), &self.form.grid1.cells, self.form.grid1.grid_lines, self.form.grid1.editing && !self.form.grid1.readonly);
         let _ = &self.form.grid1.data_source;
         let _ = &self.form.grid1.table_name;
         let _ = &self.form.grid1.group_bar;
@@ -3507,11 +3507,11 @@ impl MatchEvent for App {
                 }
             }
         }
-        if self.form.grid1.enabled && !self.form.grid1.readonly {
+        if self.form.grid1.enabled {
             if let Some((col, row)) = self.ui.crawrad_string_grid(id!(grid1)).cell_selected(actions) {
                 self.form.grid1.selected = Some((col, row));
             }
-            if let Some((col, row, text)) = self.ui.crawrad_string_grid(id!(grid1)).cell_edited(actions) {
+            if !self.form.grid1.readonly && let Some((col, row, text)) = self.ui.crawrad_string_grid(id!(grid1)).cell_edited(actions) {
                 self.form.grid1.cells.set(col, row, text);
             }
         }

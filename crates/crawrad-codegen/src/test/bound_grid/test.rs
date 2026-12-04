@@ -750,3 +750,60 @@ fn a_grid_on_a_query_dataset_does_not_follow_it() {
         assert!(!code.contains("grid1_ds_seen"), "{code}");
     }
 }
+
+#[test]
+fn bound_grid_pushes_readonly_and_follows_dataset_can_modify_in_both_targets() {
+    let r = catalog();
+
+    // 1. Direct Connection-bound grid honours its own `readonly` property.
+    let conn_doc = form(&r, true);
+    let makepad_conn = designer(&GeradorMakepad, &conn_doc, &r);
+    assert!(
+        makepad_conn.contains(
+            "crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_read_only(cx, self.form.grid1.readonly);"
+        ),
+        "Makepad bound grid must push readonly to CrawradDataGrid:\n{makepad_conn}"
+    );
+    let egui_conn = designer(&GeradorRxp, &conn_doc, &r);
+    assert!(
+        egui_conn.contains("rows.set_read_only(self.grid1.readonly);"),
+        "egui bound grid must push readonly to DataGrid:\n{egui_conn}"
+    );
+
+    // 2. Dataset-bound grid derives `grid1.readonly` from `declared_readonly || !can_modify()`.
+    let mut ds_doc = grid_and_edit_form(&r);
+    ds_doc
+        .node_mut("grid1")
+        .expect("grid1")
+        .props
+        .insert("readonly".to_string(), Value::Bool(true));
+
+    let makepad_ds = designer(&GeradorMakepad, &ds_doc, &r);
+    assert!(
+        makepad_ds.contains("    #[rust(true)]\n    pub grid1_declared_readonly: bool,"),
+        "Makepad dataset grid must preserve declared_readonly=true:\n{makepad_ds}"
+    );
+    assert!(
+        makepad_ds.contains("self.form.grid1.readonly = self.grid1_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
+        "Makepad dataset grid readonly must follow declared_readonly || !can_modify():\n{makepad_ds}"
+    );
+    assert!(
+        makepad_ds.contains("set_read_only(cx, self.form.grid1.readonly);"),
+        "Makepad dataset grid must forward readonly to CrawradDataGrid:\n{makepad_ds}"
+    );
+
+    let egui_ds = designer(&GeradorRxp, &ds_doc, &r);
+    assert!(
+        egui_ds.contains("pub grid1_declared_readonly: bool,")
+            && egui_ds.contains("grid1_declared_readonly: true,"),
+        "egui dataset grid must preserve declared_readonly=true:\n{egui_ds}"
+    );
+    assert!(
+        egui_ds.contains("self.grid1.readonly = self.grid1_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
+        "egui dataset grid readonly must follow declared_readonly || !can_modify():\n{egui_ds}"
+    );
+    assert!(
+        egui_ds.contains("rows.set_read_only(self.grid1.readonly);"),
+        "egui dataset grid must forward readonly to DataGrid:\n{egui_ds}"
+    );
+}
