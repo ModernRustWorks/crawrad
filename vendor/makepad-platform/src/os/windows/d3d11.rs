@@ -644,8 +644,26 @@ impl D3d11Cx {
     
     pub fn new() -> D3d11Cx {
         unsafe {
-            let factory: IDXGIFactory2 = CreateDXGIFactory2(0).unwrap();
-            let adapter = factory.EnumAdapters(0).unwrap();
+            // CrawRAD patch (continues the one below): DXGI and the display
+            // adapter are NOT the same requirement, and upstream unwrapped
+            // both as if they were.
+            //
+            // The factory is kept in `D3d11Cx` and is what creates every
+            // window's swap chain (`CreateSwapChainForHwnd`, above), so with
+            // no DXGI there is no window surface at all and WARP cannot help:
+            // the honest outcome is a message somebody can read.
+            let factory: IDXGIFactory2 = CreateDXGIFactory2(0).unwrap_or_else(|dxgi| panic!(
+                "makepad: this Windows installation has no usable DXGI ({dxgi:?}). \
+                 DXGI creates the window surface itself, so there is no software \
+                 fallback for it -- Direct3D 11 cannot present anything here."
+            ));
+            // The adapter, by contrast, is used ONLY for the hardware attempt
+            // below and is never stored; the WARP path passes `None` and does
+            // not need one. So a machine reporting no display adapter at all
+            // -- a headless VM, a container, a server with the GPU disabled --
+            // must ROUTE TO WARP rather than die here. Upstream's `.unwrap()`
+            // made the fallback unreachable in exactly the case it exists for.
+            let adapter = factory.EnumAdapters(0);
             let mut device: Option<ID3D11Device> = None;
             let mut context: Option<ID3D11DeviceContext> = None;
             let mut query: Option<ID3D11Query> = None;
@@ -670,12 +688,18 @@ impl D3d11Cx {
             // can never exercise the fallback, which would otherwise ship
             // unproven; it is also how support can ask a user to try the
             // software path on their own machine.
+            // MAKEPAD_FORCE_NO_ADAPTER is the twin of MAKEPAD_FORCE_WARP and
+            // exists for the same reason: a machine that HAS an adapter can
+            // never exercise the no-adapter route, so it would otherwise ship
+            // unproven.
             let forced = std::env::var("MAKEPAD_FORCE_WARP").is_ok();
-            let hardware = if forced {
+            let no_adapter = adapter.is_err()
+                || std::env::var("MAKEPAD_FORCE_NO_ADAPTER").is_ok();
+            let hardware = if forced || no_adapter {
                 Err(windows_core::Error::from_win32())
             } else {
                 D3D11CreateDevice(
-                    &adapter,
+                    adapter.as_ref().expect("no_adapter is false, so this is Ok"),
                     D3D_DRIVER_TYPE_UNKNOWN,
                     HINSTANCE(0),
                     D3D11_CREATE_DEVICE_FLAG(0),
@@ -700,9 +724,14 @@ impl D3d11Cx {
                     None,
                     Some(&mut context)
                 ).unwrap_or_else(|warp| panic!(
-                    "makepad: no Direct3D 11 device available. The display adapter \
-                     refused ({gpu:?}), and WARP, the software rasterizer built \
-                     into Windows, also refused ({warp:?})."
+                    "makepad: no Direct3D 11 device available. {}, and WARP, the \
+                     software rasterizer built into Windows, also refused \
+                     ({warp:?}).",
+                    if no_adapter {
+                        "this machine reports no display adapter at all".to_string()
+                    } else {
+                        format!("the display adapter refused ({gpu:?})")
+                    }
                 ));
             }
 
