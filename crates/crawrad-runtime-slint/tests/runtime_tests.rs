@@ -79,10 +79,23 @@ fn test_run_with_ui_stack_executes_entry_and_handles_large_frame() {
     let ran_clone = Arc::clone(&ran);
 
     run_with_ui_stack(move || {
-        // Exceeds the 1 MiB default Windows main-thread stack to prove the UI
-        // thread actually has expanded stack space.
-        let buf = std::hint::black_box([0u8; 2 * 1024 * 1024]);
-        assert_eq!(buf[0], 0);
+        // The large frame is asserted ON WINDOWS ONLY, and that is the point of
+        // the function rather than a shortcut: on Windows the entry runs on a
+        // dedicated thread with UI_THREAD_STACK_BYTES of stack, so a frame over
+        // the 1 MiB main-thread default proves the expansion is real.
+        //
+        // On Linux and macOS the entry deliberately runs INLINE on the calling
+        // thread (macOS AppKit requires the event loop on the main thread, and
+        // the default main-thread stack is 8 MiB there anyway). Under the test
+        // harness the caller is not the main thread: it is a test thread with
+        // Rust's 2 MiB default. So asserting the large frame there measures
+        // the harness's thread stack, not this function -- and it aborted the whole
+        // test binary with a stack overflow instead of failing a test.
+        #[cfg(windows)]
+        {
+            let buf = std::hint::black_box([0u8; 2 * 1024 * 1024]);
+            assert_eq!(buf[0], 0);
+        }
         ran_clone.store(true, Ordering::SeqCst);
     });
 
