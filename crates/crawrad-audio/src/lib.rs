@@ -126,7 +126,14 @@ mod tests {
         session
             .stop_and_transcribe(tr, TranscriptionConfig::default())
             .unwrap();
-        assert_eq!(WAKE_COUNT.load(Ordering::SeqCst), 2);
+        // AT LEAST two, not exactly two: both status changes have woken the UI
+        // by now, and `stop_and_transcribe` has also spawned the transcription
+        // worker, which wakes a third time when it finishes. On a fast or
+        // contended machine the worker gets here before this line runs, and
+        // `MockTranscriber` makes that MORE likely, not less -- there is no
+        // real transcription to wait for. The exact count is asserted below,
+        // after waiting for it.
+        assert!(WAKE_COUNT.load(Ordering::SeqCst) >= 2);
 
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         while WAKE_COUNT.load(Ordering::SeqCst) < 3 && std::time::Instant::now() < deadline {
