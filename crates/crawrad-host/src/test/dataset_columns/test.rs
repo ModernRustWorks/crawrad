@@ -3,6 +3,7 @@
 use super::*;
 use crawrad_ir::Node;
 use crawrad_ir::binding::{BindingDef, BindingMode};
+use crawrad_ir::field::{FieldDescriptor, FieldType};
 
 /// A form with `conn1` (url), `dst1` (table) and an Edit bound to `dst1`.
 fn form(url: Option<&str>, table: Option<&str>, connection: Option<&str>) -> Document {
@@ -122,8 +123,13 @@ fn a_relative_sqlite_file_is_resolved_against_the_project() {
 #[test]
 fn the_probe_answer_is_read_both_ways() {
     assert_eq!(
-        parse_answer(r#"{"columns":["id","name"]}"#),
-        Ok(vec!["id".to_string(), "name".to_string()])
+        parse_answer(
+            r#"{"columns":["id","name"],"kinds":["INTEGER","TEXT"],"nullable":[false,true]}"#
+        ),
+        Ok(vec![
+            FieldDescriptor::new("id", FieldType::Integer).not_null(),
+            FieldDescriptor::new("name", FieldType::Text),
+        ])
     );
     assert_eq!(
         parse_answer(r#"{"error":"no table named 'x'"}"#),
@@ -167,7 +173,10 @@ fn ready_columns_are_what_the_inspector_gets() {
     let mut cache = DatasetColumns::with_probe(|| None, probe);
     cache.cache.insert(
         ("sqlite://C:/p/app.db".into(), "clients".into()),
-        ColumnState::Ready(vec!["id".into(), "name".into()]),
+        ColumnState::Ready(vec![
+            FieldDescriptor::new("id", FieldType::Integer).not_null(),
+            FieldDescriptor::new("name", FieldType::Text),
+        ]),
     );
     assert_eq!(
         cache.columns(&doc, Some(proj), "dst1"),
@@ -184,7 +193,12 @@ fn the_probe_answer_lands_in_the_cache_on_pump() {
     let proj = Path::new("C:/p");
     let mut cache = DatasetColumns::with_probe(
         || Some(PathBuf::from("probe")),
-        |_, url, table| Ok(vec![url.to_string(), table.to_string()]),
+        |_, url, table| {
+            Ok(vec![
+                FieldDescriptor::new(url, FieldType::Text),
+                FieldDescriptor::new(table, FieldType::Text),
+            ])
+        },
     );
     cache.ensure(&doc, 1, Some(proj));
     assert_eq!(
@@ -225,4 +239,109 @@ fn a_dataset_a_property_references_is_probed_too() {
         cache.state("sqlite://C:/p/app.db", "cities"),
         Some(&ColumnState::Loading)
     );
+}
+
+#[test]
+fn the_probe_answer_becomes_typed_fields_at_the_boundary() {
+    let answer = parse_answer(
+        r#"{"columns":["id","name","price","when"],
+            "kinds":["INTEGER","TEXT","REAL","TEXT"],
+            "nullable":[false,true,true,true]}"#,
+    )
+    .expect("a well-formed answer");
+
+    assert_eq!(answer.len(), 4);
+    assert_eq!(answer[0].name, "id");
+    assert_eq!(answer[0].field_type, FieldType::Integer);
+    assert!(!answer[0].nullable, "a PRIMARY KEY is NOT NULL");
+    assert_eq!(answer[1].field_type, FieldType::Text);
+    assert!(answer[1].nullable);
+
+    // REAL is an f64 and must arrive as Float, never as Decimal: the IDE must
+    // not promise an exactness the database does not have.
+    assert_eq!(answer[2].field_type, FieldType::Float);
+    assert_ne!(answer[2].field_type, FieldType::Decimal);
+
+    // A date stored as TEXT stays Text. The probe cannot know it is a date and
+    // must not guess; only the designer can say so.
+    assert_eq!(answer[3].field_type, FieldType::Text);
+}
+
+#[test]
+fn the_fallbacks_only_ever_weaken_the_claim_never_strengthen_it() {
+    // An older probe binary beside a newer IDE: they ship as separate files, so
+    // this really happens. No `kinds` at all.
+    let old_probe = parse_answer(r#"{"columns":["id","name"]}"#).expect("names alone");
+    assert_eq!(old_probe.len(), 2, "the field list must still arrive");
+    for field in &old_probe {
+        assert_eq!(
+            field.field_type,
+            FieldType::Text,
+            "an unknown type reads as Text, the weakest claim"
+        );
+        assert!(field.nullable, "unknown nullability reads as nullable");
+    }
+
+    // A kind name this contract does not cover: same direction.
+    let exotic = parse_answer(r#"{"columns":["area"],"kinds":["GEOGRAPHY"]}"#).expect("one column");
+    assert_eq!(exotic[0].field_type, FieldType::Text);
+
+    // The point of the rule: no fallback ever produces a type that claims MORE
+    // than the probe said. Decimal and the temporal types assert structure the
+    // probe never reports, so a fallback must never reach them.
+    for answer in [&old_probe, &exotic] {
+        for field in answer.iter() {
+            assert!(
+                !matches!(
+                    field.field_type,
+                    FieldType::Decimal | FieldType::Date | FieldType::Time | FieldType::Timestamp
+                ),
+                "a fallback reached {}, which claims more than the probe reported",
+                field.field_type
+            );
+        }
+    }
+}
+
+#[test]
+fn columns_is_the_names_of_fields_with_no_parallel_path() {
+    let mut doc = Document::new("root", "Form");
+    doc.nodes
+        .insert("eng".into(), Node::new("eng", "Connection"));
+    doc.nodes.insert("dst".into(), Node::new("dst", "Dataset"));
+    if let Some(eng) = doc.nodes.get_mut("eng") {
+        eng.props
+            .insert("url".into(), Value::Str("sqlite://shop.db".into()));
+    }
+    if let Some(dst) = doc.nodes.get_mut("dst") {
+        dst.props.insert("table".into(), Value::Str("items".into()));
+        dst.props
+            .insert("connection".into(), Value::Ref("eng".into()));
+    }
+
+    let mut cache = DatasetColumns::with_probe(
+        || Some(PathBuf::from("probe")),
+        |_, _, _| {
+            Ok(vec![
+                FieldDescriptor::new("id", FieldType::Integer).not_null(),
+                FieldDescriptor::new("price", FieldType::Float),
+            ])
+        },
+    );
+    cache.cache.insert(
+        ("sqlite://shop.db".to_string(), "items".to_string()),
+        ColumnState::Ready(vec![
+            FieldDescriptor::new("id", FieldType::Integer).not_null(),
+            FieldDescriptor::new("price", FieldType::Float),
+        ]),
+    );
+
+    let fields = cache.fields(&doc, None, "dst").expect("fields");
+    let columns = cache.columns(&doc, None, "dst").expect("columns");
+    assert_eq!(
+        columns,
+        fields.iter().map(|f| f.name.clone()).collect::<Vec<_>>(),
+        "columns() must be the names of fields(), derived and not stored twice"
+    );
+    assert_eq!(fields[1].field_type, FieldType::Float);
 }
