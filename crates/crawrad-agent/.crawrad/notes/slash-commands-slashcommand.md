@@ -17,5 +17,7 @@ A registered slash command available in the AI chat input.
 ```rust
 use crawrad_agent::SlashCommand;
 
-assert!(!SlashCommand::ALL.is_empty());
+// The compiled-in commands. User-written ones are discovered from disk
+// and are not in this list.
+assert!(!SlashCommand::builtins().is_empty());
 ```
