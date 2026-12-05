@@ -12,9 +12,9 @@ signature: "pub enum FieldType"
 
 The dataset's own field type. Closed, and it names no backend.
 
-A Delphi dataset takes its `TField` type from the database; ours cannot,
-because the dataset is abstract. So this enum is **ours** and every backend
-maps INTO it — that is what makes the dataset abstract rather than a
+In the classic RAD IDE a dataset takes each field's type from the database;
+ours cannot, because the dataset is abstract. So this enum is **ours** and
+every backend maps INTO it — that is what makes the dataset abstract rather than a
 Firebird in disguise.
 
 The set is wider than any backend's on purpose. `portadb`, the only backend
