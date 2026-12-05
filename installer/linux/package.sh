@@ -43,7 +43,7 @@ EOF
 # repository, with `2>/dev/null || echo warning` wrapped around it -- so every
 # AppImage ever built went out with no icon and the step stayed green (#147).
 # It is a hard failure now: an AppImage with no icon is not a package we ship.
-python3 "$ROOT/scripts/ico-to-png.py" "$ROOT/crates/crawrad-ide/crawrad.ico" "$APPDIR/crawrad.png"
+python3 "$ROOT/tools/bundle/ico_to_png.py" "$ROOT/crates/crawrad-ide/crawrad.ico" "$APPDIR/crawrad.png"
 # appimagetool also looks for the icon under the usual icon theme path.
 ICONDIR="$APPDIR/usr/share/icons/hicolor/256x256/apps"
 mkdir -p "$ICONDIR"
