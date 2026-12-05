@@ -20,8 +20,24 @@ pub struct Sample {
 #[note("max-sample-rows")]
 pub const MAX_SAMPLE_ROWS: usize = 50;
 
+/// A table's schema: each column's name, kind name and nullability.
+///
+/// The kind is the same vocabulary [`kind_name`] prints on the sample path, so
+/// the IDE reads one set of names however it asked. It crosses as a **string**
+/// on purpose: this program is a separate executable beside the IDE and does
+/// not share the IDE's types.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Schema {
+    /// Column names, in the table's order.
+    pub columns: Vec<String>,
+    /// Each column's kind name, parallel to `columns`.
+    pub kinds: Vec<String>,
+    /// Whether each column admits NULL, parallel to `columns`.
+    pub nullable: Vec<bool>,
+}
+
 #[note("columns")]
-pub fn columns(url: &str, table: &str) -> Result<Vec<String>, String> {
+pub fn columns(url: &str, table: &str) -> Result<Schema, String> {
     check_target(url, table)?;
     let options = portadb::ConnectOptions::new(url);
     block_on(async {
@@ -34,8 +50,15 @@ pub fn columns(url: &str, table: &str) -> Result<Vec<String>, String> {
         if schema.columns().is_empty() {
             return Err(format!("no table named '{table}'"));
         }
-        let cols = schema.columns().iter().map(|c| c.name.clone()).collect();
-        Ok(cols)
+        Ok(Schema {
+            columns: schema.columns().iter().map(|c| c.name.clone()).collect(),
+            kinds: schema
+                .columns()
+                .iter()
+                .map(|c| kind_name(c.data_type).to_string())
+                .collect(),
+            nullable: schema.columns().iter().map(|c| c.nullable).collect(),
+        })
     })
 }
 
@@ -293,8 +316,13 @@ pub fn answer(args: &[String]) -> (i32, String) {
         }
     } else {
         match columns(&url, &table) {
-            Ok(cols) => {
-                let json = serde_json::json!({ "columns": cols }).to_string();
+            Ok(schema) => {
+                let json = serde_json::json!({
+                    "columns": schema.columns,
+                    "kinds": schema.kinds,
+                    "nullable": schema.nullable,
+                })
+                .to_string();
                 (0, json)
             }
             Err(err) => {

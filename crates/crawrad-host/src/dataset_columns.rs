@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use crawrad_ir::field::{FieldDescriptor, FieldType};
 use crawrad_ir::{Document, Value};
 use crawrad_note::note;
 use crawrad_os::tasks::{TaskEvent, TaskId, TaskManager};
@@ -66,14 +67,14 @@ pub fn make_url_absolute(url: &str, project_dir: Option<&Path>) -> String {
 pub enum ColumnState {
     /// The probe is running.
     Loading,
-    /// The columns, in the table's order.
-    Ready(Vec<String>),
+    /// The fields, in the table's order.
+    Ready(Vec<FieldDescriptor>),
     /// Why there are none.
     Failed(String),
 }
 
 type Key = (String, String);
-type Answer = Result<Vec<String>, String>;
+type Answer = Result<Vec<FieldDescriptor>, String>;
 
 #[note("dataset-columns-datasetcolumns")]
 pub struct DatasetColumns {
@@ -112,6 +113,24 @@ impl DatasetColumns {
         self.cache.get(&(url.to_string(), table.to_string()))
     }
 
+    /// The dataset's fields, typed.
+    ///
+    /// [`DatasetColumns::columns`] is the names of these, so the schema is
+    /// described in one place and the two cannot drift — the same seam shape
+    /// `RecordStore::fields` uses on the runtime side.
+    pub fn fields(
+        &self,
+        doc: &Document,
+        project_dir: Option<&Path>,
+        dataset_id: &str,
+    ) -> Option<Vec<FieldDescriptor>> {
+        let key = key_of(doc, project_dir, dataset_id)?;
+        match self.cache.get(&key) {
+            Some(ColumnState::Ready(fields)) => Some(fields.clone()),
+            _ => None,
+        }
+    }
+
     #[note("dataset-columns-datasetcolumns-columns")]
     pub fn columns(
         &self,
@@ -119,11 +138,8 @@ impl DatasetColumns {
         project_dir: Option<&Path>,
         dataset_id: &str,
     ) -> Option<Vec<String>> {
-        let key = key_of(doc, project_dir, dataset_id)?;
-        match self.cache.get(&key) {
-            Some(ColumnState::Ready(cols)) => Some(cols.clone()),
-            _ => None,
-        }
+        self.fields(doc, project_dir, dataset_id)
+            .map(|fields| fields.into_iter().map(|f| f.name).collect())
     }
 
     #[note("dataset-columns-datasetcolumns-answer")]
@@ -135,7 +151,7 @@ impl DatasetColumns {
     ) -> Option<Result<Vec<String>, String>> {
         let key = key_of(doc, project_dir, dataset_id)?;
         match self.cache.get(&key)? {
-            ColumnState::Ready(cols) => Some(Ok(cols.clone())),
+            ColumnState::Ready(fields) => Some(Ok(fields.iter().map(|f| f.name.clone()).collect())),
             ColumnState::Failed(why) => Some(Err(why.clone())),
             ColumnState::Loading => None,
         }
@@ -247,14 +263,58 @@ pub(crate) fn run_probe(exe: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// Reads the probe's answer and joins its vocabulary to the field contract.
+///
+/// The probe is a **separate executable** beside the IDE, so what crosses is
+/// JSON: names, kind names and nullability. `FieldType::from_probe_kind` is the
+/// single place that vocabulary becomes a type.
+///
+/// Two cases fall back to [`FieldType::Text`], and the direction is the reason
+/// it is safe: `kinds` missing altogether (an older probe binary beside a newer
+/// IDE, which really can happen because they ship as separate files), and a
+/// kind name this contract does not cover. **Weakening a claim is safe;
+/// strengthening it is not.** `Text` says less structure than the column has,
+/// which costs the Inspector a detail; claiming more — a real as a decimal, say
+/// — would promise a precision that does not exist. A missing `nullable` is
+/// read as nullable for the same reason: it is the weaker claim.
+///
+/// # Errors
+///
+/// Returns the probe's own `error` when it reported one, or that it gave no
+/// answer at all.
 #[note("dataset-columns-parse-answer")]
 pub fn parse_answer(text: &str) -> Answer {
     let json: serde_json::Value = serde_json::from_str(text.trim())
         .map_err(|e| format!("crawrad-dbprobe answered something that is not JSON: {e}"))?;
     if let Some(cols) = json.get("columns").and_then(|c| c.as_array()) {
+        let strings = |key: &str| -> Vec<String> {
+            json.get(key)
+                .and_then(|k| k.as_array())
+                .map(|a| {
+                    a.iter()
+                        .map(|v| v.as_str().unwrap_or_default().to_string())
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let kinds = strings("kinds");
+        let nullable: Vec<bool> = json
+            .get("nullable")
+            .and_then(|n| n.as_array())
+            .map(|a| a.iter().map(|v| v.as_bool().unwrap_or(true)).collect())
+            .unwrap_or_default();
         return Ok(cols
             .iter()
-            .filter_map(|c| c.as_str().map(str::to_string))
+            .enumerate()
+            .filter_map(|(i, c)| c.as_str().map(|name| (i, name)))
+            .map(|(i, name)| FieldDescriptor {
+                name: name.to_string(),
+                field_type: kinds
+                    .get(i)
+                    .and_then(|k| FieldType::from_probe_kind(k))
+                    .unwrap_or(FieldType::Text),
+                nullable: nullable.get(i).copied().unwrap_or(true),
+            })
             .collect());
     }
     Err(json

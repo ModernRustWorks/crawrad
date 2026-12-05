@@ -16,15 +16,39 @@ fn columns_and_answer_work_on_sqlite_table() {
         let engine = portadb::Engine::connect(&options).await.unwrap();
         engine
             .execute(
-                "CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT, active INTEGER);",
+                "CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT NOT NULL, active INTEGER);",
                 &portadb::params![],
             )
             .await
             .unwrap();
     });
 
-    let cols = columns(&url, "clients").unwrap();
-    assert_eq!(cols, vec!["id", "name", "active"]);
+    let schema = columns(&url, "clients").unwrap();
+    assert_eq!(schema.columns, vec!["id", "name", "active"]);
+    // The kinds come from the live table, not from a guess: `active INTEGER`
+    // reads as INTEGER even though the column is used as a flag, because that
+    // is what SQLite declares. Only the designer can call it a boolean.
+    assert_eq!(schema.kinds, vec!["INTEGER", "TEXT", "INTEGER"]);
+    // Nullability is READ, not assumed — `name TEXT NOT NULL` is the column
+    // that proves it, because without a `false` here the vector could be
+    // hardcoded to true and nobody would notice.
+    //
+    // And `id` is `true`, which looks wrong and is not: in SQLite an
+    // `INTEGER PRIMARY KEY` is an alias for the rowid and accepts NULL to
+    // auto-assign one, so the table really does declare it nullable. Measured,
+    // not assumed — the first version of this test asserted `false` and SQLite
+    // disagreed.
+    assert_eq!(schema.nullable, vec![true, false, true]);
+    assert_eq!(
+        schema.kinds.len(),
+        schema.columns.len(),
+        "kinds stay parallel"
+    );
+    assert_eq!(
+        schema.nullable.len(),
+        schema.columns.len(),
+        "nullable stays parallel"
+    );
 
     let err_missing = columns(&url, "missing_table").unwrap_err();
     assert_eq!(err_missing, "no table named 'missing_table'");
@@ -49,6 +73,13 @@ fn columns_and_answer_work_on_sqlite_table() {
         val_ok["columns"],
         serde_json::json!(["id", "name", "active"])
     );
+    // The type crosses the process boundary, which is the whole point: the IDE
+    // has no database driver and reads these names through `from_probe_kind`.
+    assert_eq!(
+        val_ok["kinds"],
+        serde_json::json!(["INTEGER", "TEXT", "INTEGER"])
+    );
+    assert_eq!(val_ok["nullable"], serde_json::json!([true, false, true]));
 
     let _ = std::fs::remove_file(&db_path);
 }
