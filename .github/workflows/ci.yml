@@ -36,6 +36,16 @@ jobs:
         run: |
           if [ -f Cargo.toml ]; then echo "rust=true" >> "$GITHUB_OUTPUT"; else echo "rust=false" >> "$GITHUB_OUTPUT"; echo "No Cargo.toml yet: build jobs skipped."; fi
 
+      # The bundler's own unit tests. They ran NOWHERE before: `test_msix.py`
+      # sat beside `msix.py` unexecuted by the gate and by CI, so a defect in
+      # the release tooling could only be found by pushing a tag -- which is
+      # how the v0.1.2 tag failed in all three installer jobs. They cost
+      # seconds and this job already gates the rest through `ok`.
+      - name: Bundler unit tests
+        shell: bash
+        working-directory: tools/bundle
+        run: python3 -m unittest discover -p "test_*.py" -v
+
   # The full local gate (format, clippy with -D warnings for every target,
   # tests, architecture gates, licences), the same script contributors run.
   windows:

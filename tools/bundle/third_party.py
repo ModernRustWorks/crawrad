@@ -102,11 +102,43 @@ def standard_text(expression: str, authors: list[str]) -> tuple[str, str] | None
 
 
 def external_packages(meta: dict) -> list[dict]:
-    """Every package in the resolved graph that is not a workspace member."""
+    """Every package the DISTRIBUTED binaries carry, and no other.
+
+    This used to take every node in the resolved graph, which is not the same
+    set: `cargo metadata` resolves DEV-dependencies too. The notice therefore
+    claimed packages the product never ships, and a licence we never distribute
+    could stop the release outright -- `slint-interpreter`, a dev-dependency of
+    `crawrad-codegen` used to compile generated markup in a TEST, reaches
+    `i-slint-backend-qt`, whose licence (`GPL-3.0-only OR` two Slint commercial
+    refs) has no notice text to render.
+
+    So walk from the workspace members and follow NORMAL and BUILD edges only,
+    refusing dev ones. The direction matters: narrowing a legal notice is the
+    dangerous side, because failing to declare something we DO ship is worse
+    than declaring too much. Hence the rule drops a package only when EVERY
+    edge that reaches it is a dev edge -- anything reachable normally stays,
+    even if a test also reaches it.
+    """
     members = set(meta["workspace_members"])
     by_id = {p["id"]: p for p in meta["packages"]}
-    resolved = {n["id"] for n in meta["resolve"]["nodes"]}
-    out = [by_id[i] for i in resolved if i not in members and i in by_id]
+    nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
+
+    queue = [m for m in members if m in nodes]
+    visited = set(queue)
+    while queue:
+        for dep in nodes[queue.pop()]["deps"]:
+            # `kind` is absent/None for a normal dependency, "dev" or "build"
+            # otherwise. A dep with no `dep_kinds` at all is treated as normal.
+            kinds = dep.get("dep_kinds") or [{}]
+            if all((k.get("kind") or "normal") == "dev" for k in kinds):
+                continue
+            nxt = dep["pkg"]
+            if nxt not in visited:
+                visited.add(nxt)
+                if nxt in nodes:
+                    queue.append(nxt)
+
+    out = [by_id[i] for i in visited if i not in members and i in by_id]
     return sorted(out, key=lambda p: (p["name"], p["version"]))
 
 
