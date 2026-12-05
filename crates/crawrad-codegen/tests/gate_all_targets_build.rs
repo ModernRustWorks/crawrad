@@ -62,6 +62,30 @@ fn targets() -> Vec<Target> {
 fn cargo(dest: &Path, args: &[&str]) -> (Option<i32>, String) {
     let out = Command::new(env!("CARGO"))
         .args(args)
+        // Pin the Slint style instead of letting it resolve to "native", which
+        // reads a file a RESTORED CI cache does not carry. `i-slint-backend-
+        // selector`'s build script writes `SLINT_DEFAULT_STYLE.txt` two levels
+        // above its `OUT_DIR`, and `i-slint-compiler`'s type loader reads it
+        // while the `slint::slint!` macro expands. `Swatinem/rust-cache` keeps
+        // the fingerprints that let cargo consider that build script fresh but
+        // prunes the file itself, so the macro failed with
+        //
+        //     couldn't read .../target/debug/build/SLINT_DEFAULT_STYLE.txt
+        //
+        // Measured on 05/12/2026: the run on `main` that PASSED reported "No
+        // cache found", and the next run, which restored that same run's cache,
+        // failed here twice. So this was not flaky and not specific to one
+        // branch -- a cold cache hid it and every later pull request would
+        // have hit it.
+        //
+        // `fluent` is not an arbitrary pick: it is what `native` resolves to on
+        // Windows, where this gate runs, and on a Linux or macOS machine
+        // without Qt. In `i-slint-compiler`'s type loader an explicit style
+        // short-circuits before the file is ever looked for, so the gate stops
+        // depending on build-script output that CI does not preserve. The one
+        // thing it no longer exercises is the native-style RESOLUTION, which is
+        // Slint's own code reading its own artefact, not ours.
+        .env("SLINT_STYLE", "fluent")
         .env_remove("CARGO_TARGET_DIR")
         .env_remove("RUSTFLAGS")
         .current_dir(dest)

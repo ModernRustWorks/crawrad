@@ -34,6 +34,17 @@ const CRATE_NAME: &str = "gate_slint_debug_run";
 fn cargo(dest: &Path, args: &[&str]) -> (bool, String) {
     let out = Command::new(env!("CARGO"))
         .args(args)
+        // Pin the style, exactly as `gate_all_targets_build.rs` does, and for
+        // the same measured reason: letting it resolve to "native" makes the
+        // `slint::slint!` macro read `SLINT_DEFAULT_STYLE.txt`, which a
+        // RESTORED `Swatinem/rust-cache` does not carry while still keeping the
+        // fingerprints that stop the build script re-writing it.
+        //
+        // These are the only two gates that build a Slint project, and each has
+        // its own `cargo` helper, so the pair has to be kept in step. Fixing
+        // one and not the other just moves the red: that is how this twin was
+        // found, in the CI run of the change that fixed the first.
+        .env("SLINT_STYLE", "fluent")
         .env_remove("CARGO_TARGET_DIR")
         .env_remove("RUSTFLAGS")
         .current_dir(dest)
