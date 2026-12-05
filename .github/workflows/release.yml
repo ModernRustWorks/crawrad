@@ -57,6 +57,33 @@ jobs:
           if (-not $iscc) { choco install innosetup -y --no-progress; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           & $iscc "/DAppVersion=$env:VERSION" installer\windows\crawrad.iss
           Compress-Archive -Path target\bundle\CrawRAD -DestinationPath "target\installer\CrawRAD-$env:VERSION-windows-x64.zip"
+      # The Microsoft Store package. `tools/bundle/msix.py` existed and was
+      # complete -- it fills `installer/windows/msix/AppxManifest.xml`, stages
+      # the bundle beside the Store assets and packs it with the Windows SDK's
+      # `makeappx.exe` -- but NOTHING called it, so no release ever carried a
+      # `.msix`. The file lands in `target/installer` as
+      # `CrawRAD-<version>-windows-x64.msix`, which the upload glob below
+      # already matches, so it reaches the draft with the installers.
+      #
+      # The three identity values come from Partner Center > Product identity
+      # and cannot be invented: the Store rejects a package whose Identity Name
+      # or Publisher does not match the account exactly. They are repository
+      # VARIABLES rather than secrets because every Store app publishes them in
+      # its own manifest. While they are unset the script prints "MSIX skipped"
+      # and exits 0 ON PURPOSE, so this step never fails a release -- it simply
+      # starts producing the package the moment the variables exist.
+      #
+      # Deliberately UNSIGNED: the Store re-signs on submission. A sideloadable
+      # build would need a certificate, which is a separate decision.
+      - name: MSIX (Microsoft Store)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_DISPLAY: ${{ vars.STORE_PUBLISHER_DISPLAY }}
+        run: python tools/bundle/msix.py --version "$VERSION"
+
       - name: Linux packages
         if: runner.os == 'Linux'
         run: bash installer/linux/package.sh
