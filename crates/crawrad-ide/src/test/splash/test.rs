@@ -1,7 +1,7 @@
 //! End-to-end guards for the IDE's splash screen metadata and layout.
 //!
 //! `crawrad-splash` has its own crate version (`0.1.0`), distinct from the
-//! shipped IDE binary's product version (`crawrad-ide`, `0.1.1`). These tests
+//! shipped IDE binary's product version (`crawrad-ide`, `0.1.2`). These tests
 //! verify that `crawrad-ide` hands its own `CARGO_PKG_VERSION` and workspace
 //! metadata to the splash, that the splash actually renders them, and that both
 //! fit unclipped at every supported splash size.
@@ -98,7 +98,7 @@ fn splash_renders_product_version_and_never_splash_crate_version() {
     // THIS GUARD IS NOW MOSTLY BLIND, ON PURPOSE, AND THE REASON MATTERS.
     //
     // It used to catch the splash showing its own crate version instead of the
-    // product's, which was checkable because they differ (0.1.1 vs 0.1.0).
+    // product's, which was checkable because they differ (0.1.2 vs 0.1.0).
     // Since the splash shows major.minor only, BOTH shorten to "0.1" and the
     // screen can no longer tell them apart. It fires again the day the two
     // crates differ in major or minor, and until then it proves nothing.
