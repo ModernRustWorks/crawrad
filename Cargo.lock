@@ -920,6 +920,7 @@ dependencies = [
 name = "crawrad-binding"
 version = "0.1.0"
 dependencies = [
+ "crawrad-ir",
  "crawrad-note",
  "portadb",
  "serde",

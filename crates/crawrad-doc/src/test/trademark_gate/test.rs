@@ -7,11 +7,22 @@ fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The files git tracks — what the project ships. A file only on this
-/// machine (a build folder, a scratch note) is not the project's.
+/// The files that are the project's — what it ships, plus what is about to.
 ///
-/// Prefers `.gate-tracked` recorded by `gate.ps1` before container runs,
-/// then falls back to `git ls-files -z`. Panics if both fail.
+/// A file only on this machine (a build folder, a scratch note) is not the
+/// project's, and `.gitignore` is what says so. But a **new source file not
+/// committed yet** IS the project's: it is one `git add` away, and the gate
+/// has to catch a mention in it BEFORE it lands, not after.
+///
+/// That distinction is why this asks git for `--cached --others
+/// --exclude-standard` rather than tracked files alone. Measured the hard way:
+/// the field contract (#138) was written with two mentions, the gate ran green
+/// because the file was still untracked, and it turned red only once the
+/// commit made it tracked — the worst possible moment, with the mention
+/// already in history.
+///
+/// Prefers `.gate-tracked` recorded by `gate.ps1` before container runs, then
+/// falls back to git. Panics if both fail.
 fn tracked_files(root: &Path) -> Vec<String> {
     let snapshot = root.join(".gate-tracked");
     if snapshot.is_file()
@@ -25,7 +36,13 @@ fn tracked_files(root: &Path) -> Vec<String> {
     }
 
     let mut git = std::process::Command::new("git");
-    git.arg("-C").arg(root).args(["ls-files", "-z"]);
+    git.arg("-C").arg(root).args([
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+    ]);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -130,4 +147,54 @@ fn a_mark_in_the_file_name_is_caught() {
     let found = mentions_by_file(&dir, std::slice::from_ref(&name));
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(found, vec![(name, 1)]);
+}
+
+/// **A mention in a file not committed yet is caught — and `.gitignore` is
+/// still obeyed.**
+///
+/// The two halves must both hold, and they pull in opposite directions: widen
+/// the set and local junk starts failing the gate; keep it narrow and a new
+/// source file slips in uncounted until the commit. So the test proves each.
+#[test]
+fn a_mention_in_an_uncommitted_source_file_is_already_the_projects() {
+    let temp = std::env::temp_dir().join(format!("tm_gate_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::create_dir_all(temp.join("ignored")).expect("temp dir");
+
+    let mut init = std::process::Command::new("git");
+    init.arg("-C").arg(&temp).arg("init");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        init.creation_flags(0x0800_0000);
+    }
+    let ok = init.output().is_ok_and(|o| o.status.success());
+    if !ok {
+        let _ = std::fs::remove_dir_all(&temp);
+        panic!("could not init a temporary repository to measure the gate against");
+    }
+
+    // Spelled in parts so this test file does not itself count as a mention —
+    // the same trick `marks()` uses.
+    let mark = ["del", "phi"].concat();
+    std::fs::write(temp.join(".gitignore"), "ignored/\n").expect("gitignore");
+    std::fs::write(temp.join("new_source.rs"), format!("// a {mark} dataset\n")).expect("source");
+    std::fs::write(temp.join("ignored/junk.rs"), format!("// a {mark} note\n")).expect("junk");
+
+    let files = tracked_files(&temp);
+    let found = mentions_by_file(&temp, &files);
+    let _ = std::fs::remove_dir_all(&temp);
+
+    assert!(
+        found
+            .iter()
+            .any(|(f, n)| f.contains("new_source") && *n == 1),
+        "a mention in an uncommitted source file went uncounted, which is how \
+         #138's two mentions reached history: {found:?}"
+    );
+    assert!(
+        !found.iter().any(|(f, _)| f.contains("junk")),
+        "a file `.gitignore` excludes was counted, so local junk can now fail \
+         the gate: {found:?}"
+    );
 }

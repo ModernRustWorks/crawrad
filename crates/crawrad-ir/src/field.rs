@@ -1,10 +1,10 @@
 //! The dataset's field type system — the contract designer, codegen and
 //! runtime all read.
 //!
-//! The owner's constraint decides the design: a Delphi dataset takes its
-//! `TField` type *from the database*, and ours cannot, because our dataset is
-//! abstract. So [`FieldType`] is **ours**, closed, and names no backend; every
-//! backend maps INTO it.
+//! The owner's constraint decides the design: in the classic RAD IDE a
+//! dataset takes each field's type *from the database*, and ours cannot,
+//! because our dataset is abstract. So [`FieldType`] is **ours**, closed, and
+//! names no backend; every backend maps INTO it.
 //!
 //! # Why it lives here and not in the binding engine
 //!
