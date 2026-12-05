@@ -48,6 +48,8 @@ timeline
 - **Form checker**: problems pinned on the canvas, one-click fixes
 - **Sizes tab**: the form at several sizes, overflows in red
 - **Translations**: preview the form, or run the app, in any language
+- **Component picker** at the top of the Object Inspector: reach any
+  component of the form from one list
 
 </td><td width="50%" valign="top">
 
@@ -80,6 +82,8 @@ timeline
 - **Tests panel**: `cargo test` as a tree, a click goes to the assert
 - Release report: size per build, Size page, Shrink dialog
 - Seven project templates ([reference](docs/src/reference/templates.md))
+- Example projects that cannot rot: the Windows gate builds every one of
+  them ([examples/](examples/))
 
 </td></tr>
 <tr><td valign="top">
@@ -98,6 +102,10 @@ timeline
   [shortcuts](docs/src/reference/shortcuts.md))
 - Welcome page, auto save, recovery of unsaved work
 - Desktop layouts per project; settings in SQLite
+- **The manual** in mdBook: tutorials, how-to, reference, concepts
+  ([docs/src](docs/src/))
+- A panic with no console still leaves a record: the crash report is written
+  to disk first, and the box then says where it is
 
 </td></tr>
 </table>
@@ -108,11 +116,7 @@ timeline
 
 | | Item | Why it matters |
 |:--:|---|---|
-| 📘 | **The manual**: tutorials, how-to guides, reference, concepts (mdBook) | Every tutorial step is done in the real IDE and captured |
-| 🧪 | **`examples/` folder** of small real projects | Each one is compiled by CI, so none can rot |
-| 🔎 | **Component picker** at the top of the Object Inspector | Reach any component of the form from one list |
-| ▶️ | **Run progress card** in the centre of the IDE | You see the build; it closes itself when the app opens |
-| 🩺 | **Crash reports with file and line** | Any report a user sends points at the exact line |
+| 📸 | **Pictures for the manual**: every tutorial step done in the real IDE and captured | The manual has 30 pages and 4 images, so the steps are written and not shown |
 
 ---
 
@@ -120,24 +124,24 @@ timeline
 
 | Area | Planned | Issue |
 |---|---|:--:|
-| 🐞 Debugging | Panic trace viewer for your running app: your frames first, a click opens the line | [#2](https://github.com/ModernRustWorks/crawrad/issues/2) |
-| 🌿 Source control | Git inside the IDE: changes, gutter diff, branches, history, conflicts | [#11](https://github.com/ModernRustWorks/crawrad/issues/11) |
-| 🗄️ Data | **PortaDB**: one database layer, a provider per engine, SQL checked at compile time | [#1](https://github.com/ModernRustWorks/crawrad/issues/1) |
-| 🌐 Web | Live reload | [#15](https://github.com/ModernRustWorks/crawrad/issues/15) |
-| 🌐 Web | Publish as a static folder | [#16](https://github.com/ModernRustWorks/crawrad/issues/16) |
-| 📱 Mobile | Run on an Android device or emulator | [#18](https://github.com/ModernRustWorks/crawrad/issues/18) |
-| 🧰 Toolchain | Missing targets (wasm32, Android) installed in one click | [#14](https://github.com/ModernRustWorks/crawrad/issues/14) |
-| ▶️ Run | Build progress for web and mobile Run | [#17](https://github.com/ModernRustWorks/crawrad/issues/17) |
-| 🗂️ Templates | Installable templates with wizards and a public gallery | [#12](https://github.com/ModernRustWorks/crawrad/issues/12) |
-| 🎮 Templates | Game projects: design the flow visually | [#7](https://github.com/ModernRustWorks/crawrad/issues/7) |
-| ⚡ Templates | GPU projects with CUDA | [#5](https://github.com/ModernRustWorks/crawrad/issues/5) |
-| ⛓️ Templates | Educational blockchain | [#4](https://github.com/ModernRustWorks/crawrad/issues/4) |
-| 🎨 Editor | Colour schemes | [#10](https://github.com/ModernRustWorks/crawrad/issues/10) |
-| 🌍 Editor | Any language through installable language packages | [#9](https://github.com/ModernRustWorks/crawrad/issues/9) |
-| 🐍 Editor | Python with Rust through PyO3 | [#8](https://github.com/ModernRustWorks/crawrad/issues/8) |
-| ✔️ Quality | Lint manager for rustc, Clippy and custom rules | [#13](https://github.com/ModernRustWorks/crawrad/issues/13) |
-| 💻 Terminal | Built-in terminal panel | [#3](https://github.com/ModernRustWorks/crawrad/issues/3) |
-| 📝 Notes | The note crate published for any Rust project | [#6](https://github.com/ModernRustWorks/crawrad/issues/6) |
+| 🐞 Debugging | Panic trace viewer for your running app: your frames first, a click opens the line | [#152](https://github.com/ModernRustWorks/crawrad/issues/152) |
+| 🌿 Source control | Git inside the IDE: changes, gutter diff, branches, history, conflicts | [#153](https://github.com/ModernRustWorks/crawrad/issues/153) |
+| 🗄️ Data | **PortaDB**: one database layer, a provider per engine, SQL checked at compile time | [#154](https://github.com/ModernRustWorks/crawrad/issues/154) |
+| 🌐 Web | Live reload | [#155](https://github.com/ModernRustWorks/crawrad/issues/155) |
+| 🌐 Web | Publish as a static folder | [#156](https://github.com/ModernRustWorks/crawrad/issues/156) |
+| 📱 Mobile | Run on an Android device or emulator | [#157](https://github.com/ModernRustWorks/crawrad/issues/157) |
+| 🧰 Toolchain | Missing targets (wasm32, Android) installed in one click | [#158](https://github.com/ModernRustWorks/crawrad/issues/158) |
+| ▶️ Run | Build progress for web and mobile Run | [#159](https://github.com/ModernRustWorks/crawrad/issues/159) |
+| 🗂️ Templates | Installable templates with wizards and a public gallery | [#160](https://github.com/ModernRustWorks/crawrad/issues/160) |
+| 🎮 Templates | Game projects: design the flow visually | [#161](https://github.com/ModernRustWorks/crawrad/issues/161) |
+| ⚡ Templates | GPU projects with CUDA | [#162](https://github.com/ModernRustWorks/crawrad/issues/162) |
+| ⛓️ Templates | Educational blockchain | [#163](https://github.com/ModernRustWorks/crawrad/issues/163) |
+| 🎨 Editor | Colour schemes | [#164](https://github.com/ModernRustWorks/crawrad/issues/164) |
+| 🌍 Editor | Any language through installable language packages | [#165](https://github.com/ModernRustWorks/crawrad/issues/165) |
+| 🐍 Editor | Python with Rust through PyO3 | [#166](https://github.com/ModernRustWorks/crawrad/issues/166) |
+| ✔️ Quality | Lint manager for rustc, Clippy and custom rules | [#167](https://github.com/ModernRustWorks/crawrad/issues/167) |
+| 💻 Terminal | Built-in terminal panel | [#168](https://github.com/ModernRustWorks/crawrad/issues/168) |
+| 📝 Notes | The note crate published for any Rust project | [#169](https://github.com/ModernRustWorks/crawrad/issues/169) |
 
 <div align="center">
 
