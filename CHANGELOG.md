@@ -2,6 +2,76 @@
 
 Notable changes to CrawRAD. Each entry links the issue that tracks it.
 
+## 0.1.2 — the beta catches up
+
+110 commits since 0.1.1. The published build predates the single tab strip, so
+this release is mostly about the IDE behaving the way it looks like it should.
+
+- **One tab per form.** The strip shows a form once, with its loose files after
+  it, instead of a separate tab for the designer and the code
+  ([#13](https://github.com/ModernRustWorks/crawrad/issues/13)).
+- **File › Recent**, the submenu of recent projects
+  ([#14](https://github.com/ModernRustWorks/crawrad/issues/14)).
+- **Visible, Enabled and ReadOnly actually reach the screen.** They were
+  partly decorative: a disabled control still took clicks and still accepted
+  the call, a disabled text input was emitted as read-only so it kept focus,
+  and ReadOnly was conflated with Disabled — it now keeps the caret and refuses
+  the edit instead of greying the control out. A bound control is read-only in
+  Browse and writable only in Edit or Insert
+  ([#41](https://github.com/ModernRustWorks/crawrad/issues/41),
+  [#46](https://github.com/ModernRustWorks/crawrad/issues/46),
+  [#67](https://github.com/ModernRustWorks/crawrad/issues/67),
+  [#82](https://github.com/ModernRustWorks/crawrad/issues/82),
+  [#127](https://github.com/ModernRustWorks/crawrad/issues/127),
+  [#130](https://github.com/ModernRustWorks/crawrad/issues/130)).
+- **The Stop button stops what Run started.** It could start something it could
+  not then stop.
+- **The designer shows itself.** Placing a component from the catalogue left
+  the designer hidden.
+- **The splash shows a version you can read** — the splash itself never
+  appeared.
+- **Addons install from a catalogue**, each one verified by sha256 before it is
+  trusted ([#122](https://github.com/ModernRustWorks/crawrad/issues/122)), and
+  the `/` palette now finds commands you wrote on disk rather than only those
+  compiled into the binary
+  ([#121](https://github.com/ModernRustWorks/crawrad/issues/121)).
+- **Editor.** Completion after `self` offers the form's own components
+  ([#31](https://github.com/ModernRustWorks/crawrad/issues/31)); a completion
+  that times out no longer leaves the IDE waiting
+  ([#28](https://github.com/ModernRustWorks/crawrad/issues/28)); renaming an
+  event handler renames it in your unit and opens the editor there
+  ([#113](https://github.com/ModernRustWorks/crawrad/issues/113)).
+- **Object Inspector** offers Slint's own properties
+  ([#17](https://github.com/ModernRustWorks/crawrad/issues/17)), shows a text
+  cursor on editable fields, and drops the splitter cursor when the pointer
+  leaves ([#115](https://github.com/ModernRustWorks/crawrad/issues/115)).
+- **Components.** One control is one surface again — the ColorBox was drawing
+  as two colours; Pagination was showing four of its seven buttons; a ListView
+  given items drew an empty box because nothing gave it columns
+  ([#85](https://github.com/ModernRustWorks/crawrad/issues/85)); a RadioGroup
+  squeezed into half its height stacked its options
+  ([#70](https://github.com/ModernRustWorks/crawrad/issues/70)); the SpinEdit's
+  two arrows sit side by side; the date field stopped being a box inside a box
+  ([#86](https://github.com/ModernRustWorks/crawrad/issues/86)).
+- **The IDE opens on a machine with no GPU.** Where Direct3D 11 hardware is
+  unavailable it falls back to WARP, the software rasterizer built into
+  Windows. A machine reporting no display adapter at all -- a headless VM, a
+  container, a server with the GPU disabled -- used to die before reaching
+  that fallback ([#90](https://github.com/ModernRustWorks/crawrad/issues/90)).
+- **The project you get is yours.** A generated project no longer links the
+  runtime of the IDE that created it
+  ([#45](https://github.com/ModernRustWorks/crawrad/issues/45)), and it states
+  which generator wrote it.
+- **Datasets grew a typed field model** — each field has a type and says
+  whether it admits NULL, and that type now reaches the IDE instead of only
+  the column's name ([#126](https://github.com/ModernRustWorks/crawrad/issues/126)).
+
+### Not at parity yet
+
+Makepad is the reference target. Slint and Egui generate code that compiles and
+passes the project's own gates, but their runtimes are not at Makepad's level —
+Slint's especially. Work concentrates on one target at a time from here.
+
 ## 0.1.1 — fixes
 
 - **First start:** the buttons of the Environment Check (install, cancel) answer the mouse again — in 0.1.0 they ignored clicks, so the check could not be completed. The same fix reaches the Form Check and Notes dialogs.
