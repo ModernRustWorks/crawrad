@@ -27,6 +27,9 @@ let ctrl = BoundControl {
     mode: BindingMode::TwoWay,
     dataset_name: "ds".to_string(),
     engine_name: "engine".to_string(),
+    // Design-time `readonly`: `true` keeps the control read-only even while
+    // the dataset is in Edit or Insert.
+    declared_readonly: false,
 };
 assert_eq!(ctrl.class, "Edit");
 ```

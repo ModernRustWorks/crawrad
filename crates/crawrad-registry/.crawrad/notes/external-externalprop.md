@@ -32,6 +32,9 @@ let prop = ExternalProp {
     tree_collection: false,
     item_class: None,
     multiline: false,
+    // Live runtime UI state (visible, enabled, read-only) must stay bound at
+    // run time instead of baking as a design-time literal. `text` is not one.
+    runtime_state: false,
     hidden_when: None,
 };
 assert_eq!(prop.key, "text");
