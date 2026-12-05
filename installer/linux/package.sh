@@ -37,7 +37,16 @@ Exec=crawrad-ide
 Icon=crawrad
 Categories=Development;IDE;
 EOF
-cp "$ROOT/crates/crawrad-ide/crawrad.png" "$APPDIR/crawrad.png" 2>/dev/null \
-  || echo "warning: no crawrad.png icon"
+# The icon. It is NOT a file we keep: the icon of record is the `.ico` the
+# executable carries, and the PNG is made from it here, so the two cannot
+# drift. This used to copy a `crawrad.png` that has never existed in this
+# repository, with `2>/dev/null || echo warning` wrapped around it -- so every
+# AppImage ever built went out with no icon and the step stayed green (#147).
+# It is a hard failure now: an AppImage with no icon is not a package we ship.
+python3 "$ROOT/scripts/ico-to-png.py" "$ROOT/crates/crawrad-ide/crawrad.ico" "$APPDIR/crawrad.png"
+# appimagetool also looks for the icon under the usual icon theme path.
+ICONDIR="$APPDIR/usr/share/icons/hicolor/256x256/apps"
+mkdir -p "$ICONDIR"
+cp "$APPDIR/crawrad.png" "$ICONDIR/crawrad.png"
 ARCH=x86_64 appimagetool "$APPDIR" "$OUT/CrawRAD-$VERSION-x86_64.AppImage"
 echo "made $OUT/CrawRAD-$VERSION-x86_64.AppImage"
