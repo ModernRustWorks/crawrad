@@ -34,6 +34,9 @@ let prop = PropEntry {
     max: None,
     step: None,
     multiline: false,
+    // Live runtime UI state (visible, enabled, read-only) must stay bound at
+    // run time instead of baking as a design-time literal. `text` is not one.
+    runtime_state: false,
     hidden_when: None,
 };
 assert_eq!(prop.key, "text");
