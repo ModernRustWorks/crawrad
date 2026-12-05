@@ -2,6 +2,29 @@
 
 Notable changes to CrawRAD. Each entry links the issue that tracks it.
 
+## 0.1.3 — the release that actually ships
+
+0.1.2 was tagged and never published: all three installer jobs died in the
+`Bundle` step, so no draft was ever created. This version carries everything
+listed under 0.1.2 below — nothing in it was lost — plus the fixes to the
+release pipeline itself, and one thing that is new to users.
+
+- **A Microsoft Store package.** The release now builds
+  `CrawRAD-<version>-windows-x64.msix` beside the installers. The script that
+  assembles it was already written and complete; nothing ever ran it
+  ([#149](https://github.com/ModernRustWorks/crawrad/pull/149)).
+- **The third-party notice listed packages CrawRAD does not ship.** It was
+  built from the whole resolved dependency graph, which `cargo metadata`
+  populates with dev-dependencies, so it declared crates that only the test
+  suite pulls in — and stopped on a GPL crate reached through a
+  dev-dependency, which is what killed the 0.1.2 bundle. It now walks only the
+  graph the shipped binaries are built from
+  ([#146](https://github.com/ModernRustWorks/crawrad/pull/146)).
+- **The Slint gate failed on a restored CI cache**, not on anything in the
+  code: the style the gate resolved to depended on what the cache happened to
+  hold. It is now pinned
+  ([#148](https://github.com/ModernRustWorks/crawrad/pull/148)).
+
 ## 0.1.2 — the beta catches up
 
 110 commits since 0.1.1. The published build predates the single tab strip, so
