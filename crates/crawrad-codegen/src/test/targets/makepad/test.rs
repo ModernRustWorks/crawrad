@@ -3739,9 +3739,6 @@ fn pagination_lays_out_all_max_buttons_slots_makepad() {
     );
 }
 
-/// Builds one `Edit` with the given label, text and height, and returns
-/// everything the Makepad target emitted for it.
-
 /// **The patch takes the colour of what the APP really paints behind it.**
 ///
 /// Found by pixels, not by reading: on 06/12/2026 the generated application
@@ -3822,6 +3819,8 @@ fn edit_with_label_inside(container: &str) -> String {
     files.iter().map(|f| f.conteudo.as_str()).collect()
 }
 
+/// Builds one `Edit` with the given label, text and height, and returns
+/// everything the Makepad target emitted for it.
 fn edit_with_label(label: &str, text: &str, h: f32) -> String {
     let mut doc = Document::new("Form1", "Form");
     let reg = crawrad_registry::Registry::builtin();
