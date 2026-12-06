@@ -132,3 +132,21 @@ fn every_class_icon_draws_what_it_says() {
         }
     }
 }
+
+/// `ALL` is the list everything else counts on: the strip's cells, the gates
+/// above, and `chrome_kind`, which panics if a role is missing from it.
+#[test]
+fn the_chrome_roles_are_all_in_all() {
+    use crate::icon_strip::chrome_kind;
+
+    let mut seen = Vec::new();
+    for role in Chrome::ALL {
+        let k = chrome_kind(*role);
+        assert!(
+            !seen.contains(&(k as i64)),
+            "{role:?} shares a cell with another"
+        );
+        seen.push(k as i64);
+    }
+    assert_eq!(seen.len(), Chrome::ALL.len());
+}

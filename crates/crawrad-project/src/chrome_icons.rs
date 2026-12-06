@@ -634,35 +634,29 @@ impl Chrome {
                 LineTo(10.2, 11.0),
                 Stroke,
             ],
-            // Three bars read as a BAR CHART. The palette is a box with the
-            // shapes in it, which is what the panel actually holds.
+            // Three bars read as a BAR CHART; then a box with three shapes in
+            // it was legible at 48 px and a crowd at 16. Three shapes with air
+            // between them is the most this grid holds: a square, a circle, a
+            // triangle. A fourth made it a cluster of blobs at actual size.
             Self::Components => &[
-                Box {
-                    x: 2.2,
-                    y: 2.2,
-                    w: 11.6,
-                    h: 11.6,
-                    r: 1.4,
+                Rect {
+                    x: 2.4,
+                    y: 2.4,
+                    w: 5.2,
+                    h: 5.2,
                 },
                 Stroke,
                 Circle {
-                    x: 5.6,
-                    y: 5.6,
-                    r: 1.7,
+                    x: 11.2,
+                    y: 5.0,
+                    r: 2.6,
                 },
-                Fill,
-                MoveTo(10.4, 3.9),
-                LineTo(12.1, 7.3),
-                LineTo(8.7, 7.3),
+                Stroke,
+                MoveTo(4.6, 13.6),
+                LineTo(8.0, 7.8),
+                LineTo(11.4, 13.6),
                 ClosePath,
-                Fill,
-                Rect {
-                    x: 4.2,
-                    y: 9.0,
-                    w: 7.6,
-                    h: 2.8,
-                },
-                Fill,
+                Stroke,
             ],
             Self::Inspector => &[
                 Rect {
@@ -824,19 +818,22 @@ impl Chrome {
             ],
 
             // ---- the chat's tools ---------------------------------------------
+            // The paperclip, as one line: down the long side, round the
+            // bottom, up the short side. The first draft doubled back twice
+            // and read as a leaf.
             Self::Attach => &[
-                MoveTo(11.2, 6.0),
-                LineTo(6.0, 11.2),
-                LineTo(4.6, 9.8),
-                LineTo(9.8, 4.6),
-                LineTo(11.8, 4.6),
-                LineTo(12.6, 6.4),
-                LineTo(12.0, 8.2),
-                LineTo(6.8, 13.4),
-                LineTo(4.0, 13.4),
-                LineTo(2.6, 11.0),
-                LineTo(3.4, 8.6),
-                LineTo(7.6, 4.4),
+                MoveTo(11.6, 3.4),
+                LineTo(11.6, 11.0),
+                LineTo(11.0, 12.8),
+                LineTo(9.4, 13.6),
+                LineTo(7.4, 13.2),
+                LineTo(6.4, 11.6),
+                LineTo(6.4, 4.2),
+                LineTo(7.0, 2.8),
+                LineTo(8.4, 2.4),
+                LineTo(9.6, 3.0),
+                LineTo(10.0, 4.4),
+                LineTo(10.0, 11.2),
                 Stroke,
             ],
             Self::Memory => &[
