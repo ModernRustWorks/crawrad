@@ -46,11 +46,7 @@ type IconStepRef = crawrad_ir::icon::IconStep;
 #[test]
 #[ignore = "writes a picture for a human; run with --ignored --nocapture"]
 fn write_the_drawn_chrome_icons() {
-    let drawn: Vec<_> = Chrome::ALL
-        .iter()
-        .copied()
-        .filter_map(|r| r.steps().map(|s| (r, s)))
-        .collect();
+    let drawn: Vec<_> = Chrome::ALL.iter().map(|&r| (r, r.steps())).collect();
 
     const COLS: usize = 8;
     const CELL: usize = 64;

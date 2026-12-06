@@ -51,14 +51,16 @@ use crawrad_note::note;
 use crate::icons::Chrome;
 
 impl Chrome {
-    /// **The drawing of this role**, or `None` while it is still a glyph.
+    /// **The drawing of this role.** Every role has one.
     ///
-    /// The `None` arm is the debt the ratchet counts
-    /// (`crate::test::chrome_icons`): it only ever shrinks, and when it
-    /// reaches zero `codicon.ttf` leaves the repository.
+    /// It began as an `Option`, with a ratchet counting the roles still
+    /// answered by a glyph (49, then 34, then 20). At zero the `None` arm
+    /// became unreachable code, and the ratchet with it: a new role that
+    /// nobody draws is now a **compile error**, which is a stronger guard than
+    /// any test and costs nothing to keep.
     #[note("chrome-icons-steps")]
-    pub fn steps(self) -> Option<&'static [IconStep]> {
-        Some(match self {
+    pub fn steps(self) -> &'static [IconStep] {
+        match self {
             // ---- the pointing set: one chevron, turned ---------------------
             Self::ChevronDown => &[
                 MoveTo(4.5, 6.5),
@@ -533,8 +535,458 @@ impl Chrome {
                 Fill,
             ],
 
-            _ => return None,
-        })
+            // ---- undo and redo: one arc, mirrored ---------------------------
+            Self::Undo => &[
+                MoveTo(3.2, 6.2),
+                LineTo(6.6, 6.2),
+                LineTo(9.4, 7.0),
+                LineTo(11.6, 8.8),
+                LineTo(12.6, 11.4),
+                Stroke,
+                MoveTo(6.4, 3.0),
+                LineTo(6.4, 9.4),
+                LineTo(2.6, 6.2),
+                ClosePath,
+                Fill,
+            ],
+            Self::Redo => &[
+                MoveTo(12.8, 6.2),
+                LineTo(9.4, 6.2),
+                LineTo(6.6, 7.0),
+                LineTo(4.4, 8.8),
+                LineTo(3.4, 11.4),
+                Stroke,
+                MoveTo(9.6, 9.4),
+                LineTo(9.6, 3.0),
+                LineTo(13.4, 6.2),
+                ClosePath,
+                Fill,
+            ],
+
+            // ---- the wrench of Build ------------------------------------------
+            //
+            // Two drafts failed on the contact sheet: a thin outlined wrench
+            // read as a PEN, and a hammer read as a letter T. This one is the
+            // wrench as a silhouette -- a diagonal handle with two prongs --
+            // and a silhouette is what survives 16 px.
+            Self::Build => &[
+                MoveTo(3.2, 11.4),
+                LineTo(8.4, 6.2),
+                LineTo(10.0, 7.8),
+                LineTo(4.8, 13.0),
+                ClosePath,
+                Fill,
+                MoveTo(8.2, 2.6),
+                LineTo(10.0, 4.4),
+                LineTo(7.8, 6.6),
+                LineTo(6.0, 4.8),
+                ClosePath,
+                Fill,
+                MoveTo(11.6, 2.8),
+                LineTo(13.4, 4.6),
+                LineTo(11.2, 6.8),
+                LineTo(9.4, 5.0),
+                ClosePath,
+                Fill,
+                MoveTo(8.6, 5.4),
+                LineTo(10.6, 7.4),
+                LineTo(9.4, 8.6),
+                LineTo(7.4, 6.6),
+                ClosePath,
+                Fill,
+            ],
+
+            // ---- the eye of Preview ------------------------------------------
+            Self::Preview => &[
+                MoveTo(2.2, 8.0),
+                LineTo(4.6, 5.4),
+                LineTo(8.0, 4.4),
+                LineTo(11.4, 5.4),
+                LineTo(13.8, 8.0),
+                LineTo(11.4, 10.6),
+                LineTo(8.0, 11.6),
+                LineTo(4.6, 10.6),
+                ClosePath,
+                Stroke,
+                Circle {
+                    x: 8.0,
+                    y: 8.0,
+                    r: 1.8,
+                },
+                Fill,
+            ],
+
+            // ---- the rail's four destinations --------------------------------
+            // Two pages for the files, three books for the library, a property
+            // row for the inspector, a crate for the packages.
+            Self::Explorer => &[
+                MoveTo(2.4, 4.2),
+                LineTo(6.6, 4.2),
+                LineTo(8.8, 6.4),
+                LineTo(8.8, 13.4),
+                LineTo(2.4, 13.4),
+                ClosePath,
+                Stroke,
+                MoveTo(6.2, 2.6),
+                LineTo(10.4, 2.6),
+                LineTo(13.0, 5.2),
+                LineTo(13.0, 11.0),
+                LineTo(10.2, 11.0),
+                Stroke,
+            ],
+            // Three bars read as a BAR CHART. The palette is a box with the
+            // shapes in it, which is what the panel actually holds.
+            Self::Components => &[
+                Box {
+                    x: 2.2,
+                    y: 2.2,
+                    w: 11.6,
+                    h: 11.6,
+                    r: 1.4,
+                },
+                Stroke,
+                Circle {
+                    x: 5.6,
+                    y: 5.6,
+                    r: 1.7,
+                },
+                Fill,
+                MoveTo(10.4, 3.9),
+                LineTo(12.1, 7.3),
+                LineTo(8.7, 7.3),
+                ClosePath,
+                Fill,
+                Rect {
+                    x: 4.2,
+                    y: 9.0,
+                    w: 7.6,
+                    h: 2.8,
+                },
+                Fill,
+            ],
+            Self::Inspector => &[
+                Rect {
+                    x: 2.4,
+                    y: 3.2,
+                    w: 4.0,
+                    h: 4.0,
+                },
+                Stroke,
+                MoveTo(8.0, 4.2),
+                LineTo(13.4, 4.2),
+                Stroke,
+                MoveTo(8.0, 6.4),
+                LineTo(11.6, 6.4),
+                Stroke,
+                Rect {
+                    x: 2.4,
+                    y: 9.0,
+                    w: 4.0,
+                    h: 4.0,
+                },
+                Stroke,
+                MoveTo(8.0, 10.0),
+                LineTo(13.4, 10.0),
+                Stroke,
+                MoveTo(8.0, 12.2),
+                LineTo(11.6, 12.2),
+                Stroke,
+            ],
+            Self::Packages => &[
+                MoveTo(8.0, 2.6),
+                LineTo(13.6, 5.4),
+                LineTo(13.6, 10.8),
+                LineTo(8.0, 13.6),
+                LineTo(2.4, 10.8),
+                LineTo(2.4, 5.4),
+                ClosePath,
+                Stroke,
+                MoveTo(2.4, 5.4),
+                LineTo(8.0, 8.2),
+                LineTo(13.6, 5.4),
+                Stroke,
+                MoveTo(8.0, 8.2),
+                LineTo(8.0, 13.6),
+                Stroke,
+            ],
+            Self::ExtensionViews => &[
+                Rect {
+                    x: 2.4,
+                    y: 2.4,
+                    w: 4.6,
+                    h: 4.6,
+                },
+                Stroke,
+                Rect {
+                    x: 9.0,
+                    y: 2.4,
+                    w: 4.6,
+                    h: 4.6,
+                },
+                Stroke,
+                Rect {
+                    x: 2.4,
+                    y: 9.0,
+                    w: 4.6,
+                    h: 4.6,
+                },
+                Stroke,
+                MoveTo(11.3, 8.6),
+                LineTo(13.8, 11.1),
+                LineTo(11.3, 13.6),
+                LineTo(8.8, 11.1),
+                ClosePath,
+                Fill,
+            ],
+            Self::Tests => &[
+                MoveTo(6.2, 2.6),
+                LineTo(6.2, 6.6),
+                LineTo(3.2, 12.0),
+                LineTo(12.8, 12.0),
+                LineTo(9.8, 6.6),
+                LineTo(9.8, 2.6),
+                Stroke,
+                MoveTo(5.2, 2.6),
+                LineTo(10.8, 2.6),
+                Stroke,
+                MoveTo(4.6, 9.6),
+                LineTo(11.4, 9.6),
+                Stroke,
+            ],
+
+            // ---- the gear ----------------------------------------------------
+            //
+            // The first draft put the teeth on as plain radial strokes and the
+            // thing read as a SUN on the contact sheet. A gear is recognised
+            // by the teeth having WIDTH: each one is a convex quad from the
+            // ring out, and the ring is drawn over them.
+            Self::Settings => &[
+                MoveTo(11.14, 7.39),
+                LineTo(13.36, 7.34),
+                LineTo(13.36, 8.66),
+                LineTo(11.14, 8.61),
+                ClosePath,
+                Fill,
+                MoveTo(10.65, 9.79),
+                LineTo(12.26, 11.32),
+                LineTo(11.32, 12.26),
+                LineTo(9.79, 10.65),
+                ClosePath,
+                Fill,
+                MoveTo(8.61, 11.14),
+                LineTo(8.66, 13.36),
+                LineTo(7.34, 13.36),
+                LineTo(7.39, 11.14),
+                ClosePath,
+                Fill,
+                MoveTo(6.21, 10.65),
+                LineTo(4.68, 12.26),
+                LineTo(3.74, 11.32),
+                LineTo(5.35, 9.79),
+                ClosePath,
+                Fill,
+                MoveTo(4.86, 8.61),
+                LineTo(2.64, 8.66),
+                LineTo(2.64, 7.34),
+                LineTo(4.86, 7.39),
+                ClosePath,
+                Fill,
+                MoveTo(5.35, 6.21),
+                LineTo(3.74, 4.68),
+                LineTo(4.68, 3.74),
+                LineTo(6.21, 5.35),
+                ClosePath,
+                Fill,
+                MoveTo(7.39, 4.86),
+                LineTo(7.34, 2.64),
+                LineTo(8.66, 2.64),
+                LineTo(8.61, 4.86),
+                ClosePath,
+                Fill,
+                MoveTo(9.79, 5.35),
+                LineTo(11.32, 3.74),
+                LineTo(12.26, 4.68),
+                LineTo(10.65, 6.21),
+                ClosePath,
+                Fill,
+                Circle {
+                    x: 8.0,
+                    y: 8.0,
+                    r: 3.6,
+                },
+                Stroke,
+                Circle {
+                    x: 8.0,
+                    y: 8.0,
+                    r: 1.5,
+                },
+                Stroke,
+            ],
+
+            // ---- the chat's tools ---------------------------------------------
+            Self::Attach => &[
+                MoveTo(11.2, 6.0),
+                LineTo(6.0, 11.2),
+                LineTo(4.6, 9.8),
+                LineTo(9.8, 4.6),
+                LineTo(11.8, 4.6),
+                LineTo(12.6, 6.4),
+                LineTo(12.0, 8.2),
+                LineTo(6.8, 13.4),
+                LineTo(4.0, 13.4),
+                LineTo(2.6, 11.0),
+                LineTo(3.4, 8.6),
+                LineTo(7.6, 4.4),
+                Stroke,
+            ],
+            Self::Memory => &[
+                Circle {
+                    x: 8.0,
+                    y: 6.6,
+                    r: 3.4,
+                },
+                Stroke,
+                MoveTo(6.2, 10.4),
+                LineTo(9.8, 10.4),
+                Stroke,
+                MoveTo(6.6, 12.2),
+                LineTo(9.4, 12.2),
+                Stroke,
+            ],
+            Self::Mcp => &[
+                Box {
+                    x: 5.0,
+                    y: 6.4,
+                    w: 6.0,
+                    h: 4.4,
+                    r: 1.0,
+                },
+                Stroke,
+                MoveTo(6.4, 6.4),
+                LineTo(6.4, 3.0),
+                Stroke,
+                MoveTo(9.6, 6.4),
+                LineTo(9.6, 3.0),
+                Stroke,
+                MoveTo(8.0, 10.8),
+                LineTo(8.0, 13.4),
+                Stroke,
+            ],
+            Self::History => &[
+                Circle {
+                    x: 8.0,
+                    y: 8.0,
+                    r: 5.2,
+                },
+                Stroke,
+                MoveTo(8.0, 4.6),
+                LineTo(8.0, 8.2),
+                LineTo(10.8, 9.6),
+                Stroke,
+            ],
+            Self::Agent => &[
+                Box {
+                    x: 3.2,
+                    y: 5.2,
+                    w: 9.6,
+                    h: 7.6,
+                    r: 1.6,
+                },
+                Stroke,
+                Circle {
+                    x: 6.2,
+                    y: 8.6,
+                    r: 1.0,
+                },
+                Fill,
+                Circle {
+                    x: 9.8,
+                    y: 8.6,
+                    r: 1.0,
+                },
+                Fill,
+                MoveTo(8.0, 2.4),
+                LineTo(8.0, 5.2),
+                Stroke,
+                Circle {
+                    x: 8.0,
+                    y: 2.4,
+                    r: 0.9,
+                },
+                Fill,
+            ],
+            // A star is CONCAVE, and a concave fill paints a speck here. So
+            // the sparkle is two convex rhombi crossed over each other, which
+            // is the same picture and is a shape this rasterizer can make.
+            Self::Sparkle => &[
+                MoveTo(7.6, 2.2),
+                LineTo(9.2, 7.8),
+                LineTo(7.6, 13.4),
+                LineTo(6.0, 7.8),
+                ClosePath,
+                Fill,
+                MoveTo(2.0, 7.8),
+                LineTo(7.6, 6.2),
+                LineTo(13.2, 7.8),
+                LineTo(7.6, 9.4),
+                ClosePath,
+                Fill,
+            ],
+            Self::Queue => &[
+                MoveTo(8.0, 2.4),
+                LineTo(13.8, 5.4),
+                LineTo(8.0, 8.4),
+                LineTo(2.2, 5.4),
+                ClosePath,
+                Stroke,
+                MoveTo(2.8, 8.4),
+                LineTo(8.0, 11.0),
+                LineTo(13.2, 8.4),
+                Stroke,
+                MoveTo(2.8, 11.0),
+                LineTo(8.0, 13.6),
+                LineTo(13.2, 11.0),
+                Stroke,
+            ],
+            Self::NewForm => &[
+                Box {
+                    x: 2.2,
+                    y: 3.0,
+                    w: 11.6,
+                    h: 10.0,
+                    r: 1.2,
+                },
+                Stroke,
+                MoveTo(2.2, 6.2),
+                LineTo(13.8, 6.2),
+                Stroke,
+                Circle {
+                    x: 4.2,
+                    y: 4.6,
+                    r: 0.7,
+                },
+                Fill,
+                Circle {
+                    x: 6.4,
+                    y: 4.6,
+                    r: 0.7,
+                },
+                Fill,
+            ],
+            Self::CollapseAll => &[
+                MoveTo(4.4, 6.4),
+                LineTo(8.0, 2.8),
+                LineTo(11.6, 6.4),
+                Stroke,
+                MoveTo(4.4, 9.6),
+                LineTo(8.0, 13.2),
+                LineTo(11.6, 9.6),
+                Stroke,
+                MoveTo(3.0, 8.0),
+                LineTo(13.0, 8.0),
+                Stroke,
+            ],
+        }
     }
 }
 
