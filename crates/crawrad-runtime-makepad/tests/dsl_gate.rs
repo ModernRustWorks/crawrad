@@ -103,6 +103,17 @@ live_design! {
             text: "ok"
         }
 
+        // The five drawn icons of #89. Each is a live preset that overrides
+        // `fn pixel`, so each carries a shader of its own -- and a shader is
+        // only compiled when something instances it, which is what the
+        // `new_from_ptr` calls below are for.
+        icon_base_template: <CrawradIcon> {}
+        icon_chevron_up_template: <CrawradIconChevronUp> {}
+        icon_chevron_down_template: <CrawradIconChevronDown> {}
+        icon_close_template: <CrawradIconClose> {}
+        icon_calendar_template: <CrawradIconCalendar> {}
+        icon_clock_template: <CrawradIconClock> {}
+
         edit_template: <TextInput> {
             width: 80,
             height: 24,
@@ -131,6 +142,18 @@ pub struct ProbeCanvas {
     button_template: Option<LivePtr>,
     #[live]
     edit_template: Option<LivePtr>,
+    #[live]
+    icon_base_template: Option<LivePtr>,
+    #[live]
+    icon_chevron_up_template: Option<LivePtr>,
+    #[live]
+    icon_chevron_down_template: Option<LivePtr>,
+    #[live]
+    icon_close_template: Option<LivePtr>,
+    #[live]
+    icon_calendar_template: Option<LivePtr>,
+    #[live]
+    icon_clock_template: Option<LivePtr>,
 }
 
 impl Widget for ProbeCanvas {
@@ -140,6 +163,43 @@ impl Widget for ProbeCanvas {
         self.draw_background.draw_walk(cx, walk);
         DrawStep::done()
     }
+}
+
+/// The icon probe: the five drawn icons of issue #89, each with its own
+/// `fn pixel`.
+///
+/// This is the only thing that can check them without a window. The icons
+/// replaced characters (`▲ ▼ × 📅 🕒`) precisely because a character can go
+/// missing in silence; a shader that names a field that does not exist goes
+/// missing in silence too, and this is where that stops. Measured: the gate's
+/// own documentation (line 52) records that a non-existent field inside a
+/// `fn pixel` comes out red here.
+#[test]
+#[ignore = "gate probe; the parent runs it in a child process"]
+fn probe_icons() {
+    if std::env::var(PROBE_VAR).is_err() {
+        return;
+    }
+
+    let mut cx = prepare::<ProbeCanvas>(register_probe);
+    let Some(probe) = ProbeCanvas::new_main(&mut cx) else {
+        panic!("the icon probe was not found in the expanded DSL");
+    };
+
+    // A preset is only a shader once somebody instances it.
+    for (name, ptr) in [
+        ("CrawradIcon", probe.icon_base_template),
+        ("CrawradIconChevronUp", probe.icon_chevron_up_template),
+        ("CrawradIconChevronDown", probe.icon_chevron_down_template),
+        ("CrawradIconClose", probe.icon_close_template),
+        ("CrawradIconCalendar", probe.icon_calendar_template),
+        ("CrawradIconClock", probe.icon_clock_template),
+    ] {
+        let icon = WidgetRef::new_from_ptr(&mut cx, ptr);
+        assert!(!icon.is_empty(), "`{name}` produced no widget");
+    }
+
+    println!("{MARK_OK}");
 }
 
 // ---------------------------------------------------------------------------
@@ -201,6 +261,15 @@ fn collect_errors(text: &str) -> Vec<String> {
 /// it (`live_registry.rs:952`) and only its file has its dependencies scanned
 /// (`live_cx.rs:373`). That is why every DSL under test needs a probe of its
 /// own, with a `Cx` of its own — a `Cx` has exactly one main module.
+/// What `ProbeCanvas` needs registered: the drawn icons of #89, which its DSL
+/// now names, and then this file's own `live_design`. Two probes share it --
+/// `control_probe` instances the probe widget too, so leaving the icons out
+/// here would turn the SHARED widget's DSL red, not just the icon test's.
+fn register_probe(cx: &mut Cx) {
+    crawrad_runtime_makepad::icon::live_design(cx);
+    live_design(cx);
+}
+
 fn prepare<W: LiveNew>(register: fn(&mut Cx)) -> Cx {
     let mut cx = Cx::new(Box::new(|_, _| {}));
 
@@ -422,7 +491,7 @@ fn control_probe() {
         return;
     }
 
-    let mut cx = prepare::<ProbeCanvas>(live_design);
+    let mut cx = prepare::<ProbeCanvas>(register_probe);
 
     let Some(probe) = ProbeCanvas::new_main(&mut cx) else {
         panic!("the control probe was not found in the expanded DSL");
@@ -544,6 +613,11 @@ fn the_string_grid_dsl_is_sound() {
 
 /// The gate over the control DSL. If this one goes green with a proving mutation
 /// applied, the whole gate is broken.
+#[test]
+fn the_drawn_icons_dsl_is_sound() {
+    demand("probe_icons");
+}
+
 #[test]
 fn the_control_dsl_is_sound() {
     demand("control_probe");
