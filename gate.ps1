@@ -28,7 +28,7 @@
     Linux in Docker step, and the reason why is written in its section below.
 
 .PARAMETER Fast
-    Skips the expensive steps: the two `#[ignore]` gates (~2.5 min), the two
+    Skips the expensive steps: the three `#[ignore]` gates (~5 min), the two
     `cargo clippy --target` (~1 min cold, seconds warm), and the Linux suite
     inside Docker (8 s warm, 80 s cold). This is the mode for iterating. The
     mode appears on the first line, in the summary, and on the last line — a
@@ -230,7 +230,7 @@ $LINUX_REGISTRY_VOLUME = 'crawrad-linux-registry'
 # `crawrad-ide` pass in the container. Excluding the crate would have thrown away 245
 # proofs to avoid looking at 8.
 #
-# What does NOT run: `--include-ignored`. The two `#[ignore]` gates call
+# What does NOT run: `--include-ignored`. The three `#[ignore]` gates call
 # `cargo add` from inside the test, which requires container networking and a second
 # compilation of all of `eframe` — and what they evaluate is the GENERATED PROJECT,
 # which is a Windows product and already has its own dedicated step here on Windows.
@@ -761,11 +761,14 @@ if ($Fast) {
     $noLinuxProof = '-Fast'
 }
 else {
-    # `--include-ignored` is NOT a convenience: without it the two most expensive gates
+    # `--include-ignored` is NOT a convenience: without it the most expensive gates
     # of the project remain inert. `gate_fase3` generates a Cargo project, compiles for
     # real and drives click headless; `gate_sem_avisos` generates six
-    # documents and requires clean `clippy -D warnings` on each.
-    Invoke-Step 'tests + two expensive gates' @('cargo', 'test', '--workspace', '--', '--include-ignored')
+    # documents and requires clean `clippy -D warnings` on each; and
+    # `gate_makepad_dsl_expands` (#180) expands the GENERATED application's
+    # `live_design!`, which no compiler ever reads, and proves in the same run
+    # that it can still see a defect.
+    Invoke-Step 'tests + three expensive gates' @('cargo', 'test', '--workspace', '--', '--include-ignored')
 
     # The shipped examples are projects the IDE created: each one must still build,
     # warning-free, so none of them rots behind a change to the runtime.
