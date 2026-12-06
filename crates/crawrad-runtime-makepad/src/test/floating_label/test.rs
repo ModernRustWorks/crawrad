@@ -64,6 +64,46 @@ fn marks_in(label: &str, text: &str, hint: &str, h: f32, inside: Option<&str>) -
     probe.marks().to_vec()
 }
 
+/// Paints one control of the given class, with a label, and hands back its
+/// marks together with the room its class asks the clip for above the box.
+fn marks_and_overhang(class: &str, props: &[(&str, &str)]) -> (Vec<Mark>, f32) {
+    let mut doc = Document::new("form", "Form");
+    if let Some(form) = doc.node_mut("form") {
+        form.set_rect(Rect::new(0.0, 0.0, 800.0, 600.0));
+    }
+    let reg = Registry::builtin();
+    let mut node = reg
+        .instantiate(class, "probe", Rect::new(X, Y, W, 24.0))
+        .expect("the catalogue instantiates the class");
+    node.props.insert(
+        "makepad.TextLabel".into(),
+        Value::Str("Data de nascimento".into()),
+    );
+    for (k, v) in props {
+        node.props.insert((*k).into(), Value::Str((*v).into()));
+    }
+    doc.add_child("form", node).expect("the form takes it");
+    let mut rt = MakepadRuntime::new();
+    rt.open(&doc).expect("the runtime opens the document");
+    let mut probe = Probe::default();
+    let mut p = Brush::probing(&mut probe, Transformacao::new(0.0, 0.0, 1.0));
+    paint_controls(
+        &mut p,
+        &rt.ctls,
+        &rt.ordem,
+        rt.modo,
+        rt.form_rect,
+        rt.form_font.as_ref(),
+    );
+    let ctl = rt
+        .ctls
+        .values()
+        .find(|c| c.class == class)
+        .expect("the control is there");
+    let room = crate::components::desenho_de(class).overhang_top(ctl, 10.0);
+    (probe.marks().to_vec(), room)
+}
+
 /// Every text the canvas wrote, as `(what, font size, top)`.
 fn texts(marks: &[Mark]) -> Vec<(String, Option<f32>, f32)> {
     marks
@@ -75,6 +115,55 @@ fn texts(marks: &[Mark]) -> Vec<(String, Option<f32>, f32)> {
                 .map(|t| (t, m.font_size, m.rect.pos.y as f32))
         })
         .collect()
+}
+
+/// **The room above the box is measured from the text the field SHOWS.**
+///
+/// The owner saw this one on the canvas on 06/12/2026: the date field's label
+/// cut in half at the top. The cause was the same question answered twice —
+/// `draw` floated the label from the SHOWN text (a date is never empty, a
+/// mask shows its placeholders), while `overhang_top` asked `c.text`, found
+/// it empty, and gave the clip no room at all.
+///
+/// A `MaskEdit` with nothing typed is the sharpest case: `c.text` is empty,
+/// and what it shows is not.
+#[test]
+fn the_room_above_comes_from_the_text_the_field_shows() {
+    use crawrad_component::text_line::{floating_label, font_px};
+
+    let (marks, room) = marks_and_overhang("MaskEdit", &[("edit_mask", "000.000.000-00")]);
+    let shown: Vec<_> = texts(&marks).into_iter().map(|t| t.0).collect();
+    assert!(
+        shown.iter().any(|t| t == "Data de nascimento"),
+        "a MaskEdit showing its mask must float its label: {shown:?}"
+    );
+    let g = floating_label(10.0);
+    assert!(
+        (room - g.height / 2.0).abs() < 0.01,
+        "the label floats and the clip gives it {room} px: it would be cut in \
+         half, which is exactly the defect he pointed at"
+    );
+    let _ = font_px(10.0);
+}
+
+/// **The canvas does not paint a label the application will not show** (#582).
+///
+/// The `DateTimePicker` draws through `draw_text_box` and would get the
+/// floating label for free, but its own emitter writes none — so on 06/12 it
+/// showed one on the canvas and nothing in the running app. Until #184 turns
+/// both sides on together, it carries none, and asks for no room either.
+#[test]
+fn the_date_field_carries_no_label_while_the_app_shows_none() {
+    let (marks, room) = marks_and_overhang("DateTimePicker", &[]);
+    let shown: Vec<_> = texts(&marks).into_iter().map(|t| t.0).collect();
+    assert!(
+        !shown.iter().any(|t| t == "Data de nascimento"),
+        "the canvas painted a label the generated application does not: {shown:?}"
+    );
+    assert_eq!(
+        room, 0.0,
+        "a class with no label must not grow its clip upward"
+    );
 }
 
 /// A field with no label draws exactly what it drew before #33.

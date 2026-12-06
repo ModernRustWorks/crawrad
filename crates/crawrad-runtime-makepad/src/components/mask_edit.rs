@@ -23,20 +23,27 @@ impl ComponentDrawing for Drawing {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
-        let mask = match c.props.get("edit_mask") {
-            Some(Value::Str(s)) => s.as_str(),
-            _ => "",
-        };
         draw_text_box(
             p,
             c,
             r,
-            &crawrad_runtime::mask::shown_text(mask, &c.text),
+            &self.shown_text(c),
             scene,
+            self.carries_floating_label(),
         );
     }
 
-    fn overhang_top(&self, c: &MakepadCtl, points: f32) -> f32 {
-        crate::components::edit::label_overhang(c, points, &c.text)
+    fn carries_floating_label(&self) -> bool {
+        true
+    }
+
+    /// The mask shows its placeholders even with nothing typed, and THAT is
+    /// what floats the label — asking `c.text` here is what cut it in two.
+    fn shown_text(&self, c: &MakepadCtl) -> String {
+        let mask = match c.props.get("edit_mask") {
+            Some(Value::Str(s)) => s.as_str(),
+            _ => "",
+        };
+        crawrad_runtime::mask::shown_text(mask, &c.text)
     }
 }

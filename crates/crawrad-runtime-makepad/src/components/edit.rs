@@ -24,11 +24,11 @@ impl ComponentDrawing for Desenho {
     // text does NOT pass through `sem_acelerador` — typed content is content, and
     // an `&` there is an `&`, as in the RXP (`crawrad-runtime-egui/src/lib.rs:2492-2498`).
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
-        draw_text_box(p, c, r, &c.text, scene);
+        draw_text_box(p, c, r, &c.text, scene, self.carries_floating_label());
     }
 
-    fn overhang_top(&self, c: &MakepadCtl, points: f32) -> f32 {
-        label_overhang(c, points, &c.text)
+    fn carries_floating_label(&self) -> bool {
+        true
     }
 }
 
@@ -54,7 +54,14 @@ pub fn label_overhang(c: &MakepadCtl, points: f32, text: &str) -> f32 {
 }
 
 #[crawrad_note::note("components-edit-draw-text-box")]
-pub fn draw_text_box(p: &mut Brush, c: &MakepadCtl, r: Rect, text: &str, scene: &Scene) {
+pub fn draw_text_box(
+    p: &mut Brush,
+    c: &MakepadCtl,
+    r: Rect,
+    text: &str,
+    scene: &Scene,
+    labelled: bool,
+) {
     p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
     let dentro = p.inset(r);
 
@@ -84,7 +91,7 @@ pub fn draw_text_box(p: &mut Brush, c: &MakepadCtl, r: Rect, text: &str, scene: 
         Some(Value::Str(s)) => s.as_str(),
         _ => "",
     };
-    let floats = !label.is_empty() && !text.is_empty();
+    let floats = labelled && !label.is_empty() && !text.is_empty();
     if floats {
         use crawrad_component::text_line::{LABEL_INSET_X, LABEL_PAD_X, floating_label};
         let g = floating_label(p.font_points());

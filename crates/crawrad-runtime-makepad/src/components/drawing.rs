@@ -176,8 +176,36 @@ pub trait ComponentDrawing: Sync {
     /// It takes the font in POINTS because the label's size is 75 % of the
     /// field's text, and the field may be inheriting that from the form.
     #[note("components-drawing-componentdrawing-overhang-top")]
-    fn overhang_top(&self, _c: &MakepadCtl, _points: f32) -> f32 {
-        0.0
+    fn overhang_top(&self, c: &MakepadCtl, points: f32) -> f32 {
+        if !self.carries_floating_label() {
+            return 0.0;
+        }
+        crate::components::edit::label_overhang(c, points, &self.shown_text(c))
+    }
+
+    /// **Does this class carry the floating label of #33?**
+    ///
+    /// The switch is here, and not a list of class names somewhere, because
+    /// it has to say the same thing as the GENERATOR: a class that paints a
+    /// label the application will not show makes the canvas lie (#582). That
+    /// is why the `DateTimePicker` answers `false` today even though it draws
+    /// through [`crate::components::edit::draw_text_box`] — it has an
+    /// emitter of its own, with no label in it yet (#184).
+    #[note("components-drawing-componentdrawing-carries-floating-label")]
+    fn carries_floating_label(&self) -> bool {
+        false
+    }
+
+    /// **The text this class SHOWS**, which is not always `c.text`.
+    ///
+    /// A `MaskEdit` shows its mask's placeholders over an empty value; a
+    /// `DateTimePicker` shows a formatted date and keeps nothing in `text` at
+    /// all. Whether the label floats, and how much room the clip has to give
+    /// it, are decided from this one answer — computing it twice is exactly
+    /// how the label came to be cut in half on 06/12/2026.
+    #[note("components-drawing-componentdrawing-shown-text")]
+    fn shown_text(&self, c: &MakepadCtl) -> String {
+        c.text.clone()
     }
 
     #[note("components-drawing-componentdrawing-draws-over-children")]

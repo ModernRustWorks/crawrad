@@ -23,6 +23,28 @@ impl ComponentDrawing for Drawing {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
+        draw_text_box(
+            p,
+            c,
+            r,
+            &self.shown_text(c),
+            scene,
+            self.carries_floating_label(),
+        );
+    }
+
+    /// **No floating label here yet, and that is on purpose** (#184).
+    ///
+    /// This class draws through [`draw_text_box`], so it would get the label
+    /// for free — but it has an `emit_dsl` of its own, with no label in it.
+    /// Painting one here would make the canvas show what the application
+    /// does not, which is the lie #582 forbids. The two sides are turned on
+    /// together, in #184, or not at all.
+    fn carries_floating_label(&self) -> bool {
+        false
+    }
+
+    fn shown_text(&self, c: &MakepadCtl) -> String {
         let kind = match c.props.get("kind") {
             Some(Value::Enum(s)) | Some(Value::Str(s)) => DateTimeKind::parse_kind(s),
             _ => DateTimeKind::Date,
@@ -31,11 +53,6 @@ impl ComponentDrawing for Drawing {
             Some(Value::Str(s)) if !s.is_empty() => s.as_str(),
             _ => kind.default_value(),
         };
-        let shown = iso_to_shown(kind, date_time);
-        draw_text_box(p, c, r, &shown, scene);
-    }
-
-    fn overhang_top(&self, c: &MakepadCtl, points: f32) -> f32 {
-        crate::components::edit::label_overhang(c, points, &c.text)
+        iso_to_shown(kind, date_time)
     }
 }

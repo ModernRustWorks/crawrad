@@ -7,7 +7,7 @@ author:
 created: 
 title: "draw_text_box"
 tags: []
-signature: "pub fn draw_text_box (p : & mut Brush , c : & MakepadCtl , r : Rect , text : & str , scene : & Scene)"
+signature: "pub fn draw_text_box (p : & mut Brush , c : & MakepadCtl , r : Rect , text : & str , scene : & Scene , labelled : bool)"
 ---
 
 Draws a single-line text box of the Edit family.
@@ -27,6 +27,7 @@ use crawrad_runtime_makepad::components::edit::draw_text_box;
 use crawrad_runtime_makepad::components::Scene;
 
 fn example(brush: &mut Brush, ctl: &MakepadCtl, rect: Rect, scene: &Scene) {
-    draw_text_box(brush, ctl, rect, "Hello", scene);
+    // `labelled`: only a class that the GENERATOR also labels passes true.
+    draw_text_box(brush, ctl, rect, "Hello", scene, true);
 }
 ```
