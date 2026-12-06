@@ -6,9 +6,18 @@ use crate::targets::makepad::layout;
 use crate::targets::makepad::state;
 use crawrad_ir::{Document, Node};
 
+/// What this class paints behind the children it holds (#33): the
+/// floating label's patch is cut out of exactly this colour, so the
+/// emitter below and `fills_background` must never drift apart.
+pub const BACKGROUND: &str = "#252526";
+
 pub struct StatusBarCodegen;
 
 impl MakepadComponentCodegen for StatusBarCodegen {
+    fn fills_background(&self, node: &Node) -> Option<String> {
+        super::codegen::own_colour_or(node, BACKGROUND)
+    }
+
     fn class(&self) -> &'static str {
         "StatusBar"
     }
@@ -146,7 +155,7 @@ impl MakepadComponentCodegen for StatusBarCodegen {
              \x20               width: {w}, height: {h},\n\
              \x20               flow: Overlay,\n\
              \x20               show_bg: true,\n\
-             \x20               draw_bg: {{ color: #252526 }},\n\
+             \x20               draw_bg: {{ color: {BACKGROUND} }},\n\
              \x20               lbl = <Label> {{\n\
              \x20                   width: Fill, height: Fill,\n\
              \x20                   draw_text: {{ color: #cccccc, text_style: {{ font_size: 9.0 }} }},\n\

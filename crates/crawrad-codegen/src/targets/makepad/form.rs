@@ -929,10 +929,15 @@ pub fn background_behind(doc: &Document, node_id: &str) -> String {
         let Some(n) = doc.node(&ancestor) else {
             continue;
         };
-        if crate::targets::shared::parenting::paints_own_background(n)
-            && let Some(crawrad_ir::Value::Color(c)) = n.props.get("color")
+        // The question is NOT the RAD `ParentColor` one. A `Panel` with
+        // `ParentColor` on still paints its own chrome in the generated app,
+        // and a field on it has THAT behind it -- measured in pixels on
+        // 06/12/2026, when the patch came out #242424 over a #252538 panel.
+        // So the class answers, with the same constant its emitter writes.
+        if let Some(codegen) = super::components::for_class(&n.class)
+            && let Some(fill) = codegen.fills_background(n)
         {
-            return crate::targets::shared::dsl_colour(&c.to_hex());
+            return fill;
         }
     }
     match doc.node(&doc.root) {

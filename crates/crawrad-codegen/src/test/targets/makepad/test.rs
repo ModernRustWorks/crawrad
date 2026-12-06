@@ -3741,6 +3741,87 @@ fn pagination_lays_out_all_max_buttons_slots_makepad() {
 
 /// Builds one `Edit` with the given label, text and height, and returns
 /// everything the Makepad target emitted for it.
+
+/// **The patch takes the colour of what the APP really paints behind it.**
+///
+/// Found by pixels, not by reading: on 06/12/2026 the generated application
+/// put a `#242424` patch -- the form's colour -- on a field sitting on a
+/// `Panel` that the same application paints `#252538`. A rectangle of the
+/// wrong dark, right on the border, which is precisely what option C of #33
+/// promised would be invisible.
+///
+/// The cause was asking the wrong question. `paints_own_background` answers
+/// the RAD rule about whose colour WINS; a `Panel` with `ParentColor` on
+/// still paints its own chrome, and the child still has that behind it. Now
+/// the class answers, through `MakepadComponentCodegen::fills_background`,
+/// with the very constant its own emitter writes.
+#[test]
+fn the_patch_takes_the_colour_of_what_the_app_paints_behind_the_field() {
+    use crate::targets::makepad::components;
+
+    let patch = |src: &str| {
+        let marker = "draw_bg: { color: ";
+        let at = src
+            .find("edt_label = <View>")
+            .unwrap_or_else(|| panic!("no floating label in the generated form"));
+        let from = src[at..].find(marker).unwrap() + at + marker.len();
+        src[from..].split(' ').next().unwrap().to_string()
+    };
+
+    // on the form itself: the form's own colour
+    let on_form = edit_with_label("Nome fantasia", "Metalurgica Andrade", 24.0);
+    assert_eq!(
+        patch(&on_form),
+        crate::targets::makepad::drawing::FORM_BG_COLOR,
+        "on the form the patch is not the form's colour"
+    );
+
+    // on each container that paints: ITS colour, and the same string the
+    // container's own emitter wrote into the DSL
+    for (class, fill) in [
+        ("Panel", components::panel::BACKGROUND),
+        ("GroupBox", components::group_box::BACKGROUND),
+        ("ScrollBox", components::scroll_box::BACKGROUND),
+    ] {
+        let src = edit_with_label_inside(class);
+        assert_eq!(
+            patch(&src),
+            fill,
+            "inside a {class} the patch is painted in the wrong colour — on \
+             screen that is a rectangle of another dark sitting on the border"
+        );
+        assert!(
+            src.contains(&format!("draw_bg: {{ color: {fill} }}")),
+            "the {class} itself stopped painting {fill}: the patch would now \
+             match nothing"
+        );
+    }
+}
+
+/// The same field, but inside a container of the given class.
+fn edit_with_label_inside(container: &str) -> String {
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+    let holder = reg
+        .instantiate(container, "holder", Rect::new(4.0, 4.0, 400.0, 120.0))
+        .unwrap();
+    let _ = doc.add_child("Form1", holder);
+    let mut n = reg
+        .instantiate("Edit", "edt", Rect::new(8.0, 8.0, 200.0, 24.0))
+        .unwrap();
+    n.props.insert(
+        "makepad.TextLabel".to_string(),
+        crawrad_ir::Value::Str("Nome fantasia".to_string()),
+    );
+    n.props.insert(
+        "text".to_string(),
+        crawrad_ir::Value::Str("Metalurgica Andrade".to_string()),
+    );
+    let _ = doc.add_child("holder", n);
+    let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+    files.iter().map(|f| f.conteudo.as_str()).collect()
+}
+
 fn edit_with_label(label: &str, text: &str, h: f32) -> String {
     let mut doc = Document::new("Form1", "Form");
     let reg = crawrad_registry::Registry::builtin();

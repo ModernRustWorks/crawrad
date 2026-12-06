@@ -6,9 +6,18 @@ use crate::identificador;
 use crate::targets::makepad::layout;
 use crawrad_ir::{Document, Node, Value};
 
+/// What this class paints behind the children it holds (#33): the
+/// floating label's patch is cut out of exactly this colour, so the
+/// emitter below and `fills_background` must never drift apart.
+pub const BACKGROUND: &str = "#1e1e2e";
+
 pub struct PageControlCodegen;
 
 impl MakepadComponentCodegen for PageControlCodegen {
+    fn fills_background(&self, node: &Node) -> Option<String> {
+        super::codegen::own_colour_or(node, BACKGROUND)
+    }
+
     fn class(&self) -> &'static str {
         "PageControl"
     }
@@ -72,6 +81,10 @@ impl MakepadComponentCodegen for PageControlCodegen {
 pub struct TabSheetCodegen;
 
 impl MakepadComponentCodegen for TabSheetCodegen {
+    fn fills_background(&self, node: &Node) -> Option<String> {
+        super::codegen::own_colour_or(node, BACKGROUND)
+    }
+
     fn class(&self) -> &'static str {
         "TabSheet"
     }
@@ -405,7 +418,7 @@ pub fn emit_dsl(
          \x20                   width: Fill, height: 24.0\n\
          \x20                   flow: Right\n\
          \x20                   show_bg: true\n\
-         \x20                   draw_bg: {{ color: #1e1e2e }}\n"
+         \x20                   draw_bg: {{ color: {BACKGROUND} }}\n"
     ));
 
     let active = match node.props.get("active_page") {

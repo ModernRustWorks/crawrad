@@ -7,12 +7,21 @@ use crate::identificador;
 use crate::targets::makepad::{layout, state};
 use crawrad_ir::{Document, Node};
 
+/// What this class paints behind the children it holds (#33): the
+/// floating label's patch is cut out of exactly this colour, so the
+/// emitter below and `fills_background` must never drift apart.
+pub const BACKGROUND: &str = "#1e1e2e";
+
 pub struct CategoryPanelCodegen;
 
 #[crawrad_note::note("targets-makepad-components-category-panel-header")]
 const HEADER: f32 = 24.0;
 
 impl MakepadComponentCodegen for CategoryPanelCodegen {
+    fn fills_background(&self, node: &Node) -> Option<String> {
+        super::codegen::own_colour_or(node, BACKGROUND)
+    }
+
     fn class(&self) -> &'static str {
         "CategoryPanel"
     }
@@ -112,7 +121,7 @@ impl MakepadComponentCodegen for CategoryPanelCodegen {
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Overlay\n\
              \x20               show_bg: true\n\
-             \x20               draw_bg: {{ color: #1e1e2e }}\n\
+             \x20               draw_bg: {{ color: {BACKGROUND} }}\n\
              \x20               body = <View> {{\n\
              \x20                   width: Fill, height: Fill\n\
              \x20                   flow: Overlay\n"
