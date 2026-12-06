@@ -2,6 +2,43 @@
 
 Notable changes to CrawRAD. Each entry links the issue that tracks it.
 
+## 0.1.4 — the icons, and the check that was missing
+
+0.1.3 was built and never published: it has everything below, and two icon
+defects that have been public since v0.1.0. Finding them one hour before
+publishing is what this version is about.
+
+- **The AppImage shipped with no icon.** `installer/linux/package.sh` copied a
+  `crawrad.png` that has never existed in the repository, and the failure was
+  swallowed by `2>/dev/null ||` — so the build printed `warning: no crawrad.png
+  icon` in the middle of a forty-minute log and reported success. The icon is
+  now derived from `crates/crawrad-ide/crawrad.ico`, the only icon of record,
+  and a missing one is fatal. Proved in a Linux container, in the finished
+  artifact: the AppImage carries a `.DirIcon` that is a 256x256 PNG
+  ([#147](https://github.com/ModernRustWorks/crawrad/issues/147)).
+- **The macOS app had no icon at all, and nothing could say so.**
+  `Contents/Resources` was created and left empty, and the generated
+  `Info.plist` named no icon — so there was no step that could fail. The
+  `.icns` is now built from the same `.ico`, with the retina slots that keep an
+  icon from looking soft, and macOS's own `sips` reads the container back
+  before the disk image is made
+  ([#173](https://github.com/ModernRustWorks/crawrad/issues/173)).
+- **The release now checks what it built.** On a tag, every package the
+  platform owes must be present and over a 1 MiB floor, the AppDir must carry
+  its `.DirIcon`, and the `.app` must name an icon that is really in
+  `Resources`. Both defects above shipped twice under a green pipeline; this
+  refuses the upload instead of writing a line in a log
+  ([#174](https://github.com/ModernRustWorks/crawrad/issues/174)).
+
+Nothing else changed for users: the IDE in 0.1.4 is the IDE that 0.1.3 built.
+
+### Still not proved, and said here rather than found later
+
+The suite proves the `.icns` container; what proves the icon **draws** on a Mac
+is a human looking at a Mac. The `.dmg` is not signed or notarized, so macOS
+refuses to open it until the user allows it by hand. The Windows zip has never
+had a smoke test. These live in `engineering/PORTOES-HUMANOS.md`, section 0.
+
 ## 0.1.3 — the release that actually ships
 
 0.1.2 was tagged and never published: all three installer jobs died in the
