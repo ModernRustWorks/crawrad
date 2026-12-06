@@ -90,6 +90,18 @@ jobs:
       - name: macOS disk image
         if: runner.os == 'macOS'
         run: bash installer/macos/package.sh
+      # The check that had to exist. Two icon defects (#147 Linux, #173 macOS)
+      # shipped in v0.1.0 AND v0.1.1 with the build reporting success every
+      # time, because the only thing that could have objected was a line of
+      # text inside a forty-minute log. This refuses the upload instead: every
+      # package the platform owes is present and not a stub, the AppDir carries
+      # the .DirIcon, and the .app names an icon that is really in Resources.
+      # Tags only -- a developer running the scripts by hand keeps the friendly
+      # skips.
+      - name: The tag checks what it built
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: python3 tools/bundle/verify_package.py --version "$VERSION" --os "$RUNNER_OS"
       - name: SBOM (CycloneDX, one per distributed binary)
         shell: bash
         run: |
