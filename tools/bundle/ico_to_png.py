@@ -30,8 +30,15 @@ import struct
 import sys
 
 
-def largest_png_frame(data):
-    """The bytes of the biggest PNG frame in an `.ico`, and its size in px."""
+PNG_MAGIC = b"\x89PNG\r\n\x1a\x0a"
+
+
+def png_frames(data):
+    """Every PNG frame of an `.ico`, as [(width, height, png_bytes)].
+
+    BMP frames are skipped: decoding one would be an image codec, and this is a
+    file copy. Nothing is re-encoded -- each frame comes out byte for byte.
+    """
     if len(data) < 6:
         raise SystemExit("not an .ico: file is %d bytes" % len(data))
     reserved, kind, count = struct.unpack("<HHH", data[:6])
@@ -40,12 +47,14 @@ def largest_png_frame(data):
             "not an .ico: reserved=%d type=%d frames=%d" % (reserved, kind, count)
         )
 
-    best = None
+    frames = []
     for i in range(count):
         head = 6 + i * 16
         entry = data[head : head + 16]
         if len(entry) < 16:
             raise SystemExit("truncated .ico: frame %d has no directory entry" % i)
+        # The directory holds each side in ONE byte, so 256 is written as 0.
+        # Read as 0, the biggest frame looks like the smallest.
         width, height = entry[0] or 256, entry[1] or 256
         size, offset = struct.unpack("<II", entry[8:16])
         frame = data[offset : offset + size]
@@ -54,18 +63,21 @@ def largest_png_frame(data):
                 "truncated .ico: frame %dx%d wants %d bytes, %d are there"
                 % (width, height, size, len(frame))
             )
-        if not frame.startswith(b"\x89PNG\r\n\x1a\x0a"):
-            continue  # a BMP frame; converting it would be a codec, not a copy
-        area = width * height
-        if best is None or area > best[0]:
-            best = (area, frame, width, height)
+        if frame.startswith(PNG_MAGIC):
+            frames.append((width, height, frame))
 
-    if best is None:
+    if not frames:
         raise SystemExit(
             "no PNG frame in the .ico: all %d frames are BMP, which this does "
             "not convert" % count
         )
-    return best[1], best[2], best[3]
+    return frames
+
+
+def largest_png_frame(data):
+    """The bytes of the biggest PNG frame in an `.ico`, and its size in px."""
+    width, height, png = max(png_frames(data), key=lambda f: f[0] * f[1])
+    return png, width, height
 
 
 def main(argv):
