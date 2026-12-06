@@ -125,11 +125,19 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         //   `color_disabled` in `makepad-widgets-1.0.0/src/button.rs:95-99`).
         //   Zeroing all five fill uniforms to `#0000` with `border_size: 0.0`
         //   and `border_radius: 0.0` produces alpha 0 in every state so only
-        //   the glyph paints over the field surface while keeping `Button` hit
+        //   the arrow paints over the field surface while keeping `Button` hit
         //   testing and `enabled::apply` intact;
         // * laying the buttons horizontally (`flow: Right`, `spacing: 0.0`)
         //   takes 32 px, and `right` padding reserves `STEPS + 6.0` so digits
         //   stop before the arrows.
+        //
+        // THE ARROWS ARE DRAWN, NOT TYPED (#89). They used to be the characters
+        // `U+25B2` and `U+25BC`, which are an icon only while some font on the
+        // user's machine carries them -- and when it does not, nothing says so.
+        // Each button now keeps its empty caption and hit area, and the picture
+        // is a sibling over it inside an overlay cell: the same arrangement
+        // `crate::glyph` uses for a button's bitmap, where the button keeps
+        // every click because the icon consumes no event.
         let read_only = matches!(
             node.props.get("readonly"),
             Some(crawrad_ir::Value::Bool(true))
@@ -150,8 +158,14 @@ impl MakepadComponentCodegen for SpinEditCodegen {
              \x20               {name}_edit = <TextInput> {{ width: Fill, height: {h}, margin: 0.0, padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}, empty_text: \"\"{ro_prop} }}\n\
              \x20               {name}_steps = <View> {{\n\
              \x20                   width: {STEPS:.1}, height: Fill, flow: Right, spacing: 0.0, margin: 0.0\n\
-             \x20                   {name}_up = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"▲\", draw_text: {{ text_style: {{ font_size: 8.0 }} }}, draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 }} }}\n\
-             \x20                   {name}_down = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"▼\", draw_text: {{ text_style: {{ font_size: 8.0 }} }}, draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 }} }}\n\
+             \x20                   {name}_up_cell = <View> {{ width: Fill, height: Fill, flow: Overlay, align: {{ x: 0.5, y: 0.5 }}\n\
+             \x20                       {name}_up = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"\", draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 }} }}\n\
+             \x20                       {name}_up_icon = <CrawradIconChevronUp> {{ }}\n\
+             \x20                   }}\n\
+             \x20                   {name}_down_cell = <View> {{ width: Fill, height: Fill, flow: Overlay, align: {{ x: 0.5, y: 0.5 }}\n\
+             \x20                       {name}_down = <Button> {{ width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: \"\", draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 }} }}\n\
+             \x20                       {name}_down_icon = <CrawradIconChevronDown> {{ }}\n\
+             \x20                   }}\n\
              \x20               }}\n\
              \x20           }}\n",
             right = STEPS + 6.0,
@@ -183,6 +197,11 @@ fn emit_sync_inner(field: &str, is_inheriting: bool) -> String {
          \x20           }}\n\
          \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_up), self.form.{field}.enabled);\n\
          \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_down), self.form.{field}.enabled);\n\
+         \x20           // the DRAWN arrow follows the button it sits over: a font\n\
+         \x20           // character never could, and a bright arrow on a dead\n\
+         \x20           // field is the lie this replaces\n\
+         \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_up_icon), self.form.{field}.enabled);\n\
+         \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_down_icon), self.form.{field}.enabled);\n\
          \x20       }}\n"
     )
 }

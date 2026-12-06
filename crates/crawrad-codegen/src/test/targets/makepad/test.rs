@@ -1170,8 +1170,13 @@ fn single_line_fields_centre_their_capitals() {
 
 /// The SpinEdit reads as one control: its two horizontal buttons sit side by
 /// side inside the field's frame (an overlay), flush with zero margin, zero
-/// corner radius and transparent fill so only the glyphs paint over the
+/// corner radius and transparent fill so only the arrows paint over the
 /// field's own surface.
+///
+/// The arrows are **drawn** since #89 — they were `U+25B2` and `U+25BC`, two
+/// characters that are an icon only while a font carries them. Each button
+/// keeps its empty caption and its whole hit area, with the picture over it in
+/// an overlay cell.
 #[test]
 fn spin_edit_buttons_sit_inside_the_field() {
     let mut doc = Document::new("Form1", "Form");
@@ -1191,10 +1196,42 @@ fn spin_edit_buttons_sit_inside_the_field() {
         !all.contains("flow: Down"),
         "step buttons must never be stacked vertically"
     );
-    assert!(all.contains("text: \"▲\""));
-    assert!(all.contains("text: \"▼\""));
+    // The arrows: drawn presets, not characters, and each over its own button.
+    assert!(
+        all.contains("sp_up_icon = <CrawradIconChevronUp>"),
+        "the up arrow must be the drawn preset"
+    );
+    assert!(
+        all.contains("sp_down_icon = <CrawradIconChevronDown>"),
+        "the down arrow must be the drawn preset"
+    );
+    assert_eq!(
+        all.matches("flow: Overlay, align: { x: 0.5, y: 0.5 }")
+            .count(),
+        2,
+        "each button needs its own overlay cell, or the icon lands on one of them"
+    );
+    // The buttons keep the click and give up the caption: an icon that
+    // consumed the finger would make the arrows unclickable.
+    assert_eq!(
+        all.matches("padding: 0.0, text: \"\"").count(),
+        2,
+        "both step buttons must carry an EMPTY caption"
+    );
+    // And the drawn arrow follows the control's state, which a font character
+    // never did. Named, not counted: the number of `enabled::apply` calls in
+    // the file belongs to whoever emits them, and an assertion on the total
+    // would break on a change that has nothing to do with the icons.
+    for id in ["sp_up_icon", "sp_down_icon"] {
+        assert!(
+            all.contains(&format!(
+                "enabled::apply(cx, &self.ui, id!({id}), self.form.sp.enabled)"
+            )),
+            "{id} must be dimmed with the button it sits over"
+        );
+    }
     // Each step button zeroes radius, border and all five `draw_bg` fill
-    // uniforms to `#0000` so only the glyph paints directly on top of the
+    // uniforms to `#0000` so only the arrow paints directly on top of the
     // TextInput surface.
     assert_eq!(
         all.matches(

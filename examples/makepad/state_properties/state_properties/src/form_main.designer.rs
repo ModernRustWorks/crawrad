@@ -1574,8 +1574,14 @@ live_design! {
                 spin_edit1_edit = <TextInput> { width: Fill, height: 44, margin: 0.0, padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 38.0 }, empty_text: "" }
                 spin_edit1_steps = <View> {
                     width: 32.0, height: Fill, flow: Right, spacing: 0.0, margin: 0.0
-                    spin_edit1_up = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "▲", draw_text: { text_style: { font_size: 8.0 } }, draw_bg: { border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 } }
-                    spin_edit1_down = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "▼", draw_text: { text_style: { font_size: 8.0 } }, draw_bg: { border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 } }
+                    spin_edit1_up_cell = <View> { width: Fill, height: Fill, flow: Overlay, align: { x: 0.5, y: 0.5 }
+                        spin_edit1_up = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "", draw_bg: { border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 } }
+                        spin_edit1_up_icon = <CrawradIconChevronUp> { }
+                    }
+                    spin_edit1_down_cell = <View> { width: Fill, height: Fill, flow: Overlay, align: { x: 0.5, y: 0.5 }
+                        spin_edit1_down = <Button> { width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: "", draw_bg: { border_radius: 0.0, border_size: 0.0, color: #0000, color_hover: #0000, color_down: #0000, color_focus: #0000, color_disabled: #0000 } }
+                        spin_edit1_down_icon = <CrawradIconChevronDown> { }
+                    }
                 }
             }
             combo_box1 = <CrawradComboBox> {
@@ -2007,14 +2013,17 @@ live_design! {
                             text: "Drawer"
                         }
                        filler = <View> { width: Fill, height: 1.0 }
-                       close_btn = <ButtonFlatter> {
+                       close_cell = <View> {
                             width: 24.0, height: 24.0
-                            padding: 0, margin: 0
-                            draw_text: {
-                                text_style: <THEME_FONT_REGULAR> { font_size: 11.0 },
-                                color: #a6adc7,
+                            flow: Overlay, align: { x: 0.5, y: 0.5 }
+                            close_btn = <ButtonFlatter> {
+                                width: Fill, height: Fill
+                                padding: 0, margin: 0
+                                text: ""
                             }
-                            text: "×"
+                            close_icon = <CrawradIconClose> {
+                                draw_icon: { color: #a6adc7 }
+                            }
                         }
                     }
                     divider = <View> {
@@ -2073,14 +2082,10 @@ live_design! {
                 }
                 date_time_picker1_icon = <View> {
                     width: 20.0, height: Fill
-                    align: { x: 0.5, y: 0.5 }
+                    flow: Overlay, align: { x: 0.5, y: 0.5 }
                     margin: { top: 2.0, right: 2.0, bottom: 2.0 }
-                    date_time_picker1_glyph = <Label> {
-                        width: Fit, height: Fit
-                        margin: 0.0, padding: 0.0
-                        text: "📅"
-                        draw_text: { text_style: { font_size: 10.0 } }
-                    }
+                    date_time_picker1_icon_date = <CrawradIconCalendar> { visible: true }
+                    date_time_picker1_icon_time = <CrawradIconClock> { visible: false }
                 }
             }
             radio_group1 = <CrawradRadioGroup> {
@@ -2562,6 +2567,11 @@ impl App {
             }
             crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_up), self.form.spin_edit1.enabled);
             crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_down), self.form.spin_edit1.enabled);
+            // the DRAWN arrow follows the button it sits over: a font
+            // character never could, and a bright arrow on a dead
+            // field is the lie this replaces
+            crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_up_icon), self.form.spin_edit1.enabled);
+            crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_down_icon), self.form.spin_edit1.enabled);
         }
         self.ui.widget(id!(combo_box1)).set_visible(cx, self.form.combo_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(combo_box1), self.form.combo_box1.enabled);
@@ -3156,11 +3166,12 @@ impl App {
             if ti.is_read_only() != read_only {
                 ti.set_is_read_only(cx, read_only);
             }
-            let icon = if self.form.date_time_picker1.kind == "dtkTime" { "🕒" } else { "📅" };
-            let glyph = self.ui.label(id!(date_time_picker1_glyph));
-            if glyph.text() != icon {
-                glyph.set_text(cx, icon);
-            }
+            // the DRAWN icon follows `kind`: both are in the tree
+            // and one is hidden, because a preset is the shader
+            // and a shader is not a string to reassign (#89)
+            let is_time = self.form.date_time_picker1.kind == "dtkTime";
+            self.ui.widget(id!(date_time_picker1_icon_date)).set_visible(cx, !is_time);
+            self.ui.widget(id!(date_time_picker1_icon_time)).set_visible(cx, is_time);
             let rgba = if self.form.date_time_picker1.parent_color { [0.0; 4] } else { self.form.date_time_picker1.color.to_f32() };
             crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(date_time_picker1_edit)), rgba, false);
         }

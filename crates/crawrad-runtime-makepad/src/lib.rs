@@ -50,6 +50,7 @@ pub mod enabled;
 pub mod events;
 pub mod glyph;
 pub mod history_panel;
+pub mod icon;
 pub mod keys;
 pub mod label;
 pub mod list;
@@ -138,6 +139,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::dialogs::live_design(cx);
     crate::diff_view::live_design(cx);
     crate::drawer::live_design(cx);
+    crate::icon::live_design(cx);
     crate::history_panel::live_design(cx);
     crate::welcome::live_design(cx);
     crate::list::live_design(cx);
