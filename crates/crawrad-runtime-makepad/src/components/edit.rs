@@ -23,13 +23,38 @@ impl ComponentDrawing for Desenho {
     // The field SINKS: background darker than the paper, with an outline. And its
     // text does NOT pass through `sem_acelerador` — typed content is content, and
     // an `&` there is an `&`, as in the RXP (`crawrad-runtime-egui/src/lib.rs:2492-2498`).
-    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        draw_text_box(p, c, r, &c.text);
+    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
+        draw_text_box(p, c, r, &c.text, scene);
+    }
+
+    fn overhang_top(&self, c: &MakepadCtl, points: f32) -> f32 {
+        label_overhang(c, points, &c.text)
     }
 }
 
+/// **How far above its box a text field draws** (#33), in px.
+///
+/// Half the floating label's line, when there IS one floating. The three
+/// classes that carry the label — `Edit`, `MaskEdit` and `DateTimePicker` —
+/// answer with this, and the clip of their own content grows by it; otherwise
+/// the border the label sits on would cut it in two.
+///
+/// The condition is deliberately the drawing's own: no label, or an empty
+/// field, and nothing is floating, so nothing needs the room.
+#[crawrad_note::note("components-edit-label-overhang")]
+pub fn label_overhang(c: &MakepadCtl, points: f32, text: &str) -> f32 {
+    let label = match c.props.get("makepad.TextLabel") {
+        Some(Value::Str(s)) => s.as_str(),
+        _ => "",
+    };
+    if label.is_empty() || text.is_empty() {
+        return 0.0;
+    }
+    crawrad_component::text_line::floating_label(points).height / 2.0
+}
+
 #[crawrad_note::note("components-edit-draw-text-box")]
-pub fn draw_text_box(p: &mut Brush, c: &MakepadCtl, r: Rect, text: &str) {
+pub fn draw_text_box(p: &mut Brush, c: &MakepadCtl, r: Rect, text: &str, scene: &Scene) {
     p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
     let dentro = p.inset(r);
 
@@ -45,10 +70,12 @@ pub fn draw_text_box(p: &mut Brush, c: &MakepadCtl, r: Rect, text: &str) {
 
     // ---- the field's own floating label (#33) -------------------------------
     //
-    // Where it goes is NOT decided here: it comes from
+    // **The owner's option C**: the label lands ON the top border, half above
+    // and half below, with the border INTERRUPTED behind it. Where it goes is
+    // NOT decided here — it comes from
     // `crawrad_component::text_line::floating_label`, the very function the
-    // Makepad emitter turns into the generated `padding`. One sum, two
-    // drawers — the rule #582 was opened for.
+    // Makepad emitter writes into the generated `live_design!`. One sum, two
+    // drawers: the rule #582 was opened for.
     //
     // Nothing has focus on a designer canvas, so what it shows is the OTHER
     // half of Flutter's `auto`: the label is up over content, and inside while
@@ -57,31 +84,41 @@ pub fn draw_text_box(p: &mut Brush, c: &MakepadCtl, r: Rect, text: &str) {
         Some(Value::Str(s)) => s.as_str(),
         _ => "",
     };
-    let geometry = crawrad_component::text_line::floating_label(r.size.y as f32, p.font_points());
-    let floats = !label.is_empty() && geometry.is_some() && !text.is_empty();
-    // Both lines get an area one pixel tall: `write_aligned` centres the text
-    // in the area it is given and clamps at zero, so a short area pins the
-    // line's TOP at `pos.y` — which is what the generated `padding` does to
-    // the same line in the app.
-    let dentro = match geometry {
-        Some(g) if floats => {
-            // The label's left edge is the INPUT's padding, 6 px, and not the
-            // canvas's own 4 px inset: it has to stand where the app stands it.
-            let band = Rect {
-                pos: dvec2(r.pos.x + p.medida(6.0), r.pos.y + p.medida(g.label_top)),
-                size: dvec2(dentro.size.x, 1.0),
+    let floats = !label.is_empty() && !text.is_empty();
+    if floats {
+        use crawrad_component::text_line::{LABEL_INSET_X, LABEL_PAD_X, floating_label};
+        let g = floating_label(p.font_points());
+        // The patch that cuts the border is the colour of what is BEHIND the
+        // field, which on a canvas is the paper or the container that fills
+        // itself. A patch in the wrong colour is worse than no patch.
+        let behind = scene.fill_behind(c);
+        // The label's TEXT lines up with the field's own text, 6 px in — the
+        // INPUT's padding, not the canvas's 4 px inset — so the patch starts
+        // its own padding to the left of that.
+        let x = r.pos.x + p.medida(LABEL_INSET_X - LABEL_PAD_X);
+        let y = r.pos.y + p.medida(g.top);
+        p.with_font(Some(g.points), Some(MAKEPAD_TEXT_DIM), |p| {
+            let w = p.measure(label).x + 2.0 * p.medida(LABEL_PAD_X);
+            // The patch goes out as a BOX and not as a background: on this
+            // canvas the background layer is painted under the boxes, so a
+            // background would land BEHIND the very border it has to cut.
+            // Inside the boxes layer the call order decides, and the field's
+            // own box went out above.
+            let patch = Rect {
+                pos: dvec2(x, y),
+                size: dvec2(w, p.medida(g.height)),
             };
+            p.rounded_box(patch, behind, behind, 0.0);
+            // `write_aligned` centres the text in the area it is given and
+            // clamps at zero, so an area one pixel tall pins the line's TOP at
+            // `pos.y` — which is where the generated DSL puts the same line.
             let line = Rect {
-                pos: dvec2(dentro.pos.x, r.pos.y + p.medida(g.text_top)),
-                size: dvec2(dentro.size.x, 1.0),
+                pos: dvec2(x + p.medida(LABEL_PAD_X), y),
+                size: dvec2(w, 1.0),
             };
-            p.with_font(Some(g.points), Some(MAKEPAD_TEXT_DIM), |p| {
-                p.write_aligned(band, label, MAKEPAD_TEXT_DIM, "taLeftJustify");
-            });
-            line
-        }
-        _ => dentro,
-    };
+            p.write_aligned(line, label, MAKEPAD_TEXT_DIM, "taLeftJustify");
+        });
+    }
 
     if !text.is_empty() {
         let display_text = if let Some(ch) = pwd_char {

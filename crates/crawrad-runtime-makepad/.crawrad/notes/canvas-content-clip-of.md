@@ -7,7 +7,7 @@ author:
 created: 
 title: "content_clip_of"
 tags: []
-signature: "pub fn content_clip_of (c : & MakepadCtl) -> Option < RectIr >"
+signature: "pub fn content_clip_of (c : & MakepadCtl , points : Option < f32 >) -> Option < RectIr >"
 ---
 
 The rectangle that clips a control's **own content** — its own box.
@@ -46,6 +46,10 @@ itself on purpose. The reason is in
 that keeps the exception from becoming a hole was written **before** the
 clip existed.
 
+The box grows upward by what the class declares as its overhang (#33), so a
+floating label that sits on the top border is not cut in two. The points are
+the field's effective font, because the label is 75 % of it.
+
 # Examples
 
 ```rust,no_run
@@ -54,6 +58,7 @@ use crawrad_runtime_makepad::canvas::content_clip_of;
 use crawrad_runtime_makepad::MakepadCtl;
 
 fn example(c: &MakepadCtl) {
-    let _clip = content_clip_of(c);
+    // `None` for the font: the overhang then uses the probe's 10 pt.
+    let _clip = content_clip_of(c, None);
 }
 ```

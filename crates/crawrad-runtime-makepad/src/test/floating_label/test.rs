@@ -11,6 +11,7 @@ use crawrad_registry::Registry;
 use crawrad_runtime::Runtime;
 
 use crate::canvas::{Brush, Layer, Mark, Probe, paint_controls};
+use crate::components::comum::{MAKEPAD_PANEL, MAKEPAD_PAPER};
 use crate::{MakepadRuntime, Transformacao};
 
 /// Where the field is put, and the size the whole sum is measured at.
@@ -20,11 +21,25 @@ const W: f32 = 200.0;
 
 /// Paints one `Edit` and hands back every mark the canvas left.
 fn marks_of(label: &str, text: &str, hint: &str, h: f32) -> Vec<Mark> {
+    marks_in(label, text, hint, h, None)
+}
+
+/// The same, with the field inside a container of the given class.
+fn marks_in(label: &str, text: &str, hint: &str, h: f32, inside: Option<&str>) -> Vec<Mark> {
     let mut doc = Document::new("form", "Form");
     if let Some(form) = doc.node_mut("form") {
         form.set_rect(Rect::new(0.0, 0.0, 800.0, 600.0));
     }
     let reg = Registry::builtin();
+    let mut parent = "form".to_string();
+    if let Some(class) = inside {
+        let box_node = reg
+            .instantiate(class, "holder", Rect::new(0.0, 0.0, 400.0, 300.0))
+            .expect("the catalogue instantiates the container");
+        parent = box_node.id.clone();
+        doc.add_child("form", box_node)
+            .expect("the form takes the container");
+    }
     let mut node = reg
         .instantiate("Edit", "probe", Rect::new(X, Y, W, h))
         .expect("the catalogue instantiates an Edit");
@@ -33,7 +48,7 @@ fn marks_of(label: &str, text: &str, hint: &str, h: f32) -> Vec<Mark> {
     node.props.insert("text".into(), Value::Str(text.into()));
     node.props
         .insert("text_hint".into(), Value::Str(hint.into()));
-    doc.add_child("form", node).expect("the form takes it");
+    doc.add_child(&parent, node).expect("the parent takes it");
     let mut rt = MakepadRuntime::new();
     rt.open(&doc).expect("the runtime opens the document");
     let mut probe = Probe::default();
@@ -112,12 +127,12 @@ fn the_hint_waits_its_turn_behind_the_label() {
     );
 }
 
-/// With content, the label floats to the band and the text moves under it —
-/// both at the offsets the shared geometry gives, and the label at 75 %.
+/// With content, the label climbs ONTO the border — at the offset the shared
+/// geometry gives, at 75 %, and **without moving the field's own text**.
 #[test]
 fn content_floats_the_label_to_where_the_app_puts_it() {
-    let geometry =
-        crawrad_component::text_line::floating_label(44.0, 10.0).expect("44 px holds a label band");
+    let g = crawrad_component::text_line::floating_label(10.0);
+    let still = texts(&marks_of("Nome fantasia", "", "", 44.0));
     let marks = texts(&marks_of("Nome fantasia", "Andrade", "type here", 44.0));
     assert_eq!(marks.len(), 2, "both lines are drawn: {marks:?}");
 
@@ -125,42 +140,78 @@ fn content_floats_the_label_to_where_the_app_puts_it() {
     assert_eq!(label, "Nome fantasia");
     assert_eq!(
         *label_size,
-        Some(geometry.points),
+        Some(g.points),
         "the floated label is not at the size the geometry declares"
     );
     assert_eq!(
         *label_top,
-        Y + geometry.label_top,
-        "the label band is not where the geometry puts it"
+        Y + g.top,
+        "the label is not ON the border where the geometry puts it"
+    );
+    assert!(
+        *label_top < Y,
+        "the label stayed inside the field instead of climbing onto the border"
     );
 
     let (content, content_size, content_top) = &marks[1];
     assert_eq!(content, "Andrade");
     assert_eq!(*content_size, None, "the content keeps the control's font");
     assert_eq!(
-        *content_top,
-        Y + geometry.text_top,
-        "the text line did not move under the label band"
+        *content_top, still[0].2,
+        "the field's own line MOVED when the label floated — option C exists          precisely so that it does not"
     );
 }
 
-/// At the Edit's birth size there is no band, so nothing floats and nothing
-/// moves: the field goes on drawing its content where it always did.
+/// **The patch that cuts the border is the colour of what is behind it.**
+///
+/// Not a constant: on the paper it is the paper, and inside a `Panel` it is
+/// the panel. A patch in the wrong colour is worse than no patch — it reads as
+/// a misplaced rectangle sitting on the field.
 #[test]
-fn the_birth_size_has_no_band_so_nothing_floats() {
-    assert!(
-        crawrad_component::text_line::floating_label(24.0, 10.0).is_none(),
-        "the premise of this test changed"
-    );
+fn the_patch_takes_the_colour_of_what_is_behind() {
+    let g = crawrad_component::text_line::floating_label(10.0);
+    for (inside, expected, what) in [
+        (None, MAKEPAD_PAPER, "the form's paper"),
+        (Some("Panel"), MAKEPAD_PANEL, "the panel it sits on"),
+    ] {
+        let marks = marks_in("Nome fantasia", "Andrade", "", 44.0, inside);
+        let patch = marks
+            .iter()
+            .filter(|m| m.layer == Layer::Box)
+            .find(|m| (m.rect.pos.y as f32 - (Y + g.top)).abs() < 0.01)
+            .unwrap_or_else(|| panic!("no patch was painted on the border inside {what}"));
+        assert_eq!(
+            patch.color, expected,
+            "the patch does not carry the colour of {what}"
+        );
+        assert!(
+            (patch.rect.size.y as f32 - g.height).abs() < 0.01,
+            "the patch is not as tall as the small line it has to clear"
+        );
+    }
+}
+
+/// **At the Edit's birth size the label floats just the same**, and that is
+/// what the owner bought with option C.
+///
+/// A reserved band inside the frame could not do this: 24 px does not hold a
+/// 10 px label over a 13.3 px line. On the border, the height never enters the
+/// sum.
+#[test]
+fn the_birth_size_floats_too_because_the_label_left_the_box() {
+    let g = crawrad_component::text_line::floating_label(10.0);
     let marks = texts(&marks_of("Nome fantasia", "Andrade", "", 24.0));
     assert_eq!(
         marks.len(),
-        1,
-        "a 24 px field has no room for a band: {marks:?}"
+        2,
+        "a 200x24 field has to carry its label as any other does: {marks:?}"
     );
-    assert_eq!(marks[0].0, "Andrade");
+    assert_eq!(marks[0].0, "Nome fantasia");
+    assert_eq!(marks[0].1, Some(g.points));
+    assert_eq!(marks[0].2, Y + g.top);
+    assert_eq!(marks[1].0, "Andrade");
     assert_eq!(
-        marks[0].1, None,
-        "nothing in a 24 px field is drawn at the small size"
+        marks[1].1, None,
+        "the field's own text was shrunk to make room, which option C never does"
     );
 }

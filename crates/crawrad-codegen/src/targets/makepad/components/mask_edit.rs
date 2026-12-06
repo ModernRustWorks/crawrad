@@ -54,7 +54,7 @@ impl MakepadComponentCodegen for MaskEditCodegen {
 
     fn emit_dsl(
         &self,
-        _doc: &Document,
+        doc: &Document,
         _reg: &crawrad_registry::Registry,
         node: &Node,
         x: f32,
@@ -62,7 +62,7 @@ impl MakepadComponentCodegen for MaskEditCodegen {
         w: f32,
         h: f32,
     ) -> Result<String, crate::Erro> {
-        edit::emit_dsl(node, x, y, w, h)
+        edit::emit_dsl(doc, node, x, y, w, h)
     }
 }
 

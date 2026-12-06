@@ -22,11 +22,21 @@ impl ComponentDrawing for Drawing {
         CLASS
     }
 
-    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
+    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
         let mask = match c.props.get("edit_mask") {
             Some(Value::Str(s)) => s.as_str(),
             _ => "",
         };
-        draw_text_box(p, c, r, &crawrad_runtime::mask::shown_text(mask, &c.text));
+        draw_text_box(
+            p,
+            c,
+            r,
+            &crawrad_runtime::mask::shown_text(mask, &c.text),
+            scene,
+        );
+    }
+
+    fn overhang_top(&self, c: &MakepadCtl, points: f32) -> f32 {
+        crate::components::edit::label_overhang(c, points, &c.text)
     }
 }

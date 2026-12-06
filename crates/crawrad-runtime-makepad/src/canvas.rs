@@ -553,8 +553,23 @@ pub fn clip_of(c: &MakepadCtl, form: RectIr) -> RectIr {
 }
 
 #[note("canvas-content-clip-of")]
-pub fn content_clip_of(c: &MakepadCtl) -> Option<RectIr> {
-    desenho_de(&c.class).clips_to_own_box().then_some(c.rect)
+pub fn content_clip_of(c: &MakepadCtl, points: Option<f32>) -> Option<RectIr> {
+    let drawing = desenho_de(&c.class);
+    if !drawing.clips_to_own_box() {
+        return None;
+    }
+    // #33: the floating label is half ABOVE the field's top border, so a clip
+    // at the box's own edge would cut it in two. The box grows upward by what
+    // the class declares, and by nothing else: the sides and the foot go on
+    // cutting, which is what makes a narrow field look narrow.
+    let over = drawing.overhang_top(c, points.unwrap_or(PROBE_FONT_POINTS as f32));
+    if over <= 0.0 {
+        return Some(c.rect);
+    }
+    let mut r = c.rect;
+    r.y -= over;
+    r.h += over;
+    Some(r)
 }
 
 // ---------------------------------------------------------------------------
@@ -1321,9 +1336,9 @@ pub(crate) fn paint_controls(
             // turtle stack (`turtle.rs:749-758`), so neither
             // needs to know about the other.
             Step::Paint(_) => {
-                let own = content_clip_of(c).map(|x| p.na_tela(x));
+                let (font_size, font_color) = effective_font(&c.props, form_font);
+                let own = content_clip_of(c, font_size).map(|x| p.na_tela(x));
                 paint_clipped(p, own, |p| {
-                    let (font_size, font_color) = effective_font(&c.props, form_font);
                     let font_color = if c.enabled { font_color } else { None };
                     p.with_font(font_size, font_color, |p| {
                         // **WHAT IS DECLARED COMES FIRST, and order is the rule.**

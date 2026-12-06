@@ -122,10 +122,19 @@ live_design! {
         // `font_size` inside a `Label`'s `draw_text`. Keep it a COPY of what
         // the emitter writes: a template that drifts from the emitter proves
         // the wrong thing.
+        // The shape the Makepad emitter writes for the floating label of #33,
+        // the owner's option C: a patch of background that CUTS the field's
+        // top border, with the small line on it. A negative `top` is what puts
+        // it half above that border, and `show_bg` + `draw_bg` are what make
+        // the cut; a wrong field in any of them would be silent in a generated
+        // application, which is why the shape is expanded here.
         floating_label_template: <View> {
             visible: false
             width: Fit, height: Fit
-            margin: {left: 14.0, top: 21.0}
+            margin: {left: 11.0, top: -5.0}
+            padding: {left: 3.0, right: 3.0}
+            show_bg: true
+            draw_bg: { color: #242424 }
             line = <Label> {
                 margin: 0.0, padding: 0.0
                 draw_text: { color: #a6adc8, text_style: { font_size: 7.5 } }

@@ -46,30 +46,35 @@ pub fn set_text_hint(cx: &mut Cx, input: &TextInputRef, text_hint: &str) {
 
 /// Drives the field's own floating label (#33).
 ///
-/// Where it is, whether it shows, and what the empty field says.
+/// Whether it shows, what it says, and what the empty field says.
 ///
-/// # Why this is one call and not four lines of generated code
+/// # Why this is one call and not three lines of generated code
 ///
-/// Four things move together here — the label's visibility, the label's text,
-/// the input's top padding and the input's `empty_text` — and three of them
-/// answer the SAME question: has the label floated? Emitting the question four
-/// times would be four chances for the generated form to hold two opinions at
-/// once (ADR 0036: the behaviour lives in the box, the generator emits a call).
+/// Three things move together here — the label's visibility, the label's text
+/// and the input's `empty_text` — and all three answer the SAME question: has
+/// the label floated? Emitting the question three times would be three chances
+/// for the generated form to hold two opinions at once (ADR 0036: the
+/// behaviour lives in the box, the generator emits a call).
+///
+/// # What is NOT here, and why
+///
+/// Geometry. In the owner's option C the label sits ON the field's top border,
+/// so **the field's text never moves**: there is no padding to switch, no
+/// height to know and no font size to compute at run time. All of that is
+/// static in the `live_design!` the generator writes, from the one geometry in
+/// [`crawrad_component::text_line::floating_label`]. The first version of this
+/// function took `box_h` and `points` for a reserved band inside the frame
+/// (option B) and switched the input's padding; the owner chose C, and the two
+/// parameters went with it.
 ///
 /// # The rule, which is Flutter's `floatingLabelBehavior: auto`
 ///
 /// - no label: nothing of this happens, and the field is what it was before
-///   #33 — this is the contract of the blank default;
-/// - label, but the box is too short for two lines
-///   ([`crawrad_component::text_line::floating_label`] answers [`None`]): the
-///   label stays inside as the placeholder and goes on the first keystroke;
-/// - label and room: the label is inside while the field is empty and
-///   unfocused, and rises small to the top band on focus or content, handing
-///   the inside over to `text_hint`.
-///
-/// `box_h` and `points` are the ones the DSL was written with, and they come
-/// in as literals for that reason: the widget's drawn rect is not available
-/// here, and a second measurement would be a second truth.
+///   #33 — the contract of the blank default;
+/// - label, field empty and unfocused: the label is INSIDE, as the
+///   placeholder, and `text_hint` waits its turn;
+/// - label, with focus or content: the label is up on the border and the
+///   inside goes back to `text_hint`.
 ///
 /// # Examples
 ///
@@ -81,11 +86,9 @@ pub fn set_text_hint(cx: &mut Cx, input: &TextInputRef, text_hint: &str) {
 ///     &self.ui,
 ///     id!(edt_name),
 ///     id!(edt_name_label),
-///     &self.form.edt_name.text_label,
+///     "Nome fantasia",
 ///     &self.form.edt_name.text_hint,
 ///     &self.form.edt_name.text,
-///     44.0,
-///     10.0,
 /// );
 /// ```
 #[note("edit-set-floating-label")]
@@ -97,17 +100,13 @@ pub fn set_floating_label(
     label_text: &str,
     hint: &str,
     text: &str,
-    box_h: f32,
-    points: f32,
 ) {
-    use crawrad_component::text_line::{cap_centred_top, floating_label, font_px};
-
     let input = ui.text_input(field);
     // The visibility is driven on the wrapping `View` and not on the `Label`:
     // `Widget::set_visible` has an empty default body in Makepad 1.0.0
     // (`widget.rs`), so a widget that does not override it accepts the call
     // and goes on being painted. `View` overrides it; that is the same reason
-    // the `TextInput` above sits inside one.
+    // the `TextInput` sits inside one.
     let holder = ui.view(label);
 
     if label_text.is_empty() {
@@ -116,23 +115,11 @@ pub fn set_floating_label(
         return;
     }
 
-    let geometry = floating_label(box_h, points);
-    let floats = geometry.is_some() && (input.key_focus(cx) || !text.is_empty());
+    let floats = input.key_focus(cx) || !text.is_empty();
     holder.set_visible(cx, floats);
-
-    let top = match geometry {
-        Some(g) if floats => {
-            holder.label(id!(line)).set_text(cx, label_text);
-            g.text_top
-        }
-        _ => cap_centred_top(box_h, font_px(points)).max(0.0),
-    };
-    input.apply_over(
-        cx,
-        live! {
-            padding: { top: (top as f64) }
-        },
-    );
+    if floats {
+        holder.label(id!(line)).set_text(cx, label_text);
+    }
     // Unfloated, the label occupies the inside; floated, it gives it back.
     set_text_hint(cx, &input, if floats { hint } else { label_text });
 }

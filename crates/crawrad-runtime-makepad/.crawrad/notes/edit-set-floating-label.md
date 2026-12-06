@@ -7,13 +7,16 @@ author:
 created: 
 title: "set_floating_label"
 tags: []
-signature: "pub fn set_floating_label (cx : & mut Cx, ui : & WidgetRef, field : & [LiveId], label : & [LiveId], label_text : & str, hint : & str, text : & str, box_h : f32, points : f32)"
+signature: "pub fn set_floating_label (cx : & mut Cx , ui : & WidgetRef , field : & [LiveId] , label : & [LiveId] , label_text : & str , hint : & str , text : & str ,)"
 ---
 
 Drives the field's own floating label (#33).
 
-Visibility, text, the input's top padding and `empty_text`, all from the one
-geometry in `crawrad_component::text_line::floating_label`.
+Whether it shows, what it says, and what the empty field says.
+
+No geometry: in the owner's option C the label sits ON the field's top border,
+so the field's text never moves and everything about position and size is
+static in the generated `live_design!`.
 
 Blank `label_text` means the field is exactly what it was before #33 existed.
 The box being too short for two lines means the label never floats — it stays
@@ -29,10 +32,8 @@ crawrad_runtime_makepad::edit::set_floating_label(
     &self.ui,
     id!(edt_name),
     id!(edt_name_label),
-    &self.form.edt_name.text_label,
+    "Nome fantasia",
     &self.form.edt_name.text_hint,
     &self.form.edt_name.text,
-    44.0,
-    10.0,
 );
 ```

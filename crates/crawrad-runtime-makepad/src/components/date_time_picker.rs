@@ -22,7 +22,7 @@ impl ComponentDrawing for Drawing {
         CLASS
     }
 
-    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
+    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
         let kind = match c.props.get("kind") {
             Some(Value::Enum(s)) | Some(Value::Str(s)) => DateTimeKind::parse_kind(s),
             _ => DateTimeKind::Date,
@@ -32,6 +32,10 @@ impl ComponentDrawing for Drawing {
             _ => kind.default_value(),
         };
         let shown = iso_to_shown(kind, date_time);
-        draw_text_box(p, c, r, &shown);
+        draw_text_box(p, c, r, &shown, scene);
+    }
+
+    fn overhang_top(&self, c: &MakepadCtl, points: f32) -> f32 {
+        crate::components::edit::label_overhang(c, points, &c.text)
     }
 }
