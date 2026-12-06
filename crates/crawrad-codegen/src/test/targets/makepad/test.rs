@@ -3738,3 +3738,136 @@ fn pagination_lays_out_all_max_buttons_slots_makepad() {
         "CrawradPagination must not size cells by full widget height, which truncates a 230x44 control to 4 page buttons"
     );
 }
+
+/// Builds one `Edit` with the given label, text and height, and returns
+/// everything the Makepad target emitted for it.
+fn edit_with_label(label: &str, text: &str, h: f32) -> String {
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+    let mut n = reg
+        .instantiate("Edit", "edt", Rect::new(8.0, 8.0, 200.0, h))
+        .unwrap();
+    n.props.insert(
+        "makepad.TextLabel".to_string(),
+        crawrad_ir::Value::Str(label.to_string()),
+    );
+    n.props
+        .insert("text".to_string(), crawrad_ir::Value::Str(text.to_string()));
+    let _ = doc.add_child("Form1", n);
+    let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+    files.iter().map(|f| f.conteudo.as_str()).collect()
+}
+
+/// **The Edit carries its own floating label (#33), and a field without one
+/// comes out byte for byte what it was.**
+///
+/// The three states of Flutter's `floatingLabelBehavior: auto`, measured in
+/// the emitted text rather than argued:
+///
+/// | the field | what is emitted |
+/// |---|---|
+/// | no label | no label widget, no overlay flow, no sync call |
+/// | label, empty, 44 px | label widget hidden, the label inside as `empty_text` |
+/// | label, with content, 44 px | label widget shown, the text pushed under it |
+/// | label, 24 px (the birth size) | the widget is there and never shows |
+///
+/// The geometry is NOT spelled out here: it is read back from
+/// `crawrad_component::text_line::floating_label`, which is the same function
+/// the emitter and the designer canvas call. A test that re-typed the numbers
+/// would pass while the two drawers disagreed, which is the whole defect of
+/// #582.
+#[test]
+fn the_edit_carries_its_own_floating_label() {
+    use crawrad_component::text_line::{cap_centred_top, floating_label, font_px};
+
+    // ---- no label: nothing of #33 reaches the generated form ---------------
+    let bare = edit_with_label("", "", 24.0);
+    assert!(
+        !bare.contains("edt_label"),
+        "a field with no label got a label widget"
+    );
+    assert!(
+        !bare.contains("flow: Overlay\n                edt ="),
+        "a field with no label got the overlay flow it does not need"
+    );
+    assert!(
+        !bare.contains("set_floating_label"),
+        "a field with no label got the sync call"
+    );
+    assert!(
+        bare.contains("width: Fit, height: Fit\n                edt = <TextInput>"),
+        "the wrapper of a labelless field changed shape"
+    );
+
+    let geometry = floating_label(44.0, 10.0).expect("44 px holds two lines");
+
+    // ---- label, empty and unfocused: the label IS the placeholder ----------
+    let empty = edit_with_label("Nome fantasia", "", 44.0);
+    assert!(
+        empty.contains("width: Fit, height: Fit, flow: Overlay"),
+        "the wrapper did not take the overlay flow the two children need"
+    );
+    assert!(
+        empty.contains("edt_label = <View> {\n                    visible: false"),
+        "the label should start hidden on an empty, unfocused field"
+    );
+    assert!(
+        empty.contains("empty_text: \"Nome fantasia\""),
+        "unfloated, the label has to be what the empty field says"
+    );
+    assert!(
+        empty.contains(&format!("font_size: {} }}", geometry.points)),
+        "the label is not at the 75 % the shared geometry declares"
+    );
+    assert!(
+        empty.contains(&format!(
+            "padding: {{ top: {:.1},",
+            cap_centred_top(44.0, font_px(10.0))
+        )),
+        "an unfloated field must keep the centred text it always had"
+    );
+    assert!(
+        empty.contains("crawrad_runtime_makepad::edit::set_floating_label(")
+            && empty.contains("\"Nome fantasia\",")
+            && empty.contains("44.0,")
+            && empty.contains("10.0,"),
+        "the sync call did not come out with the label, the height and the size"
+    );
+
+    // ---- label and content: it floated, and the text moved under it --------
+    let filled = edit_with_label("Nome fantasia", "Metalurgica Andrade", 44.0);
+    assert!(
+        filled.contains("edt_label = <View> {\n                    visible: true"),
+        "content on the field should have floated the label"
+    );
+    assert!(
+        filled.contains("empty_text: \"\""),
+        "floated, the label gives the inside back to the hint (empty here)"
+    );
+    assert!(
+        filled.contains(&format!("padding: {{ top: {:.1},", geometry.text_top)),
+        "the text line did not move under the label band"
+    );
+    assert!(
+        filled.contains(&format!("top: {}}}", 8.0 + geometry.label_top)),
+        "the label band is not where the shared geometry puts it"
+    );
+
+    // ---- the birth size: 24 px holds no band, so it never floats -----------
+    let short = edit_with_label("Nome fantasia", "Metalurgica Andrade", 24.0);
+    assert!(
+        floating_label(24.0, 10.0).is_none(),
+        "the premise of this case changed"
+    );
+    assert!(
+        short.contains("edt_label = <View> {\n                    visible: false"),
+        "a 24 px field has no room for a band and must not float the label"
+    );
+    assert!(
+        short.contains(&format!(
+            "padding: {{ top: {:.1},",
+            cap_centred_top(24.0, font_px(10.0))
+        )),
+        "a field too short for a band must keep its text exactly where it was"
+    );
+}

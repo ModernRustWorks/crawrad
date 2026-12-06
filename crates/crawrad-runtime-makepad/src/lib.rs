@@ -761,3 +761,7 @@ mod disabled_guard_test;
 #[cfg(test)]
 #[path = "test/readonly_appearance_guard/test.rs"]
 mod readonly_appearance_guard_test;
+
+#[cfg(test)]
+#[path = "test/floating_label/test.rs"]
+mod floating_label_test;

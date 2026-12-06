@@ -2191,6 +2191,45 @@ impl Props {
         )
     }
 
+    /// The field's own floating label, on the Makepad target (issue #33).
+    ///
+    /// **Blank by default, and that is the contract**: blank, the control draws
+    /// exactly as it did before this property existed, and the generator emits
+    /// byte for byte what it emitted before — no form that already exists
+    /// changes. Filled, the text sits inside the empty field and rises small
+    /// when there is focus or content: Flutter's `labelText` with
+    /// `floatingLabelBehavior: auto`, which is the shape the owner's own ERP
+    /// screens use.
+    ///
+    /// # Why the key carries `makepad.`
+    ///
+    /// ADR 0002: a property only enters the COMMON core when every target
+    /// honours it, and the gate of ADR 0010 enforces it — a field in a
+    /// generated struct that the drawing never reads is Inspector decoration.
+    /// The egui and slint targets are frozen by the owner's rule of 05/12/2026
+    /// (*"foco 100% no makepad"*), so an unprefixed key would put a property in
+    /// the Inspector of an egui project that does nothing there. Prefixed, the
+    /// Inspector shows it only where it works, which is the same road
+    /// `makepad.look` took on the TrackBar.
+    ///
+    /// When the other targets are unfrozen and draw it, the key loses the
+    /// prefix and the form migration renames it.
+    ///
+    /// It is NOT [`Props::text_hint`], and the two are not one property wearing
+    /// two names: a hint is a placeholder that disappears, while a label
+    /// survives the first keystroke by moving. Flutter keeps them apart for
+    /// that reason, and a field may legitimately carry both.
+    #[note("props-props-makepad-text-label")]
+    pub fn makepad_text_label(default: &str) -> PropDesc {
+        PropDesc::new_typed(
+            "makepad.TextLabel",
+            "TextLabel",
+            Value::Str(default.to_string()),
+            Category::Appearance,
+            PropKind::String,
+        )
+    }
+
     #[note("props-props-drop-down-count")]
     pub fn drop_down_count(default: i64) -> PropDesc {
         PropDesc::new_typed(

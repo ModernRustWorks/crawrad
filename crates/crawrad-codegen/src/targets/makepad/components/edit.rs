@@ -99,7 +99,7 @@ pub fn default_of(node: &Node, desc: &crawrad_registry::ComponentDesc, text: &st
     format!("{} {{ {body} }}", desc.class)
 }
 
-pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
+pub fn emit_sync(_doc: &Document, node: &Node, field: &str) -> String {
     let mut code = format!(
         "        let ti = self.ui.text_input(id!({field}));\n\
          \x20       if ti.text() != self.form.{field}.text {{\n\
@@ -114,6 +114,36 @@ pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
          \x20       crawrad_runtime_makepad::edit::set_text_hint(cx, &ti, &self.form.{field}.text_hint);\n\
          \x20       crawrad_runtime_makepad::edit::set_alignment(cx, &ti, &self.form.{field}.alignment);\n"
     ));
+    // ---- the floating label of #33 ------------------------------------------
+    //
+    // Emitted ONLY for a field that has one, so a form with no label gets the
+    // same `sync` it got before. `makepad.TextLabel` is a design-time key
+    // (ADR 0002's prefix: the other targets are frozen and do not draw it), so
+    // the label travels as a LITERAL and there is no struct field to read.
+    //
+    // It is this call, and not the line above, that owns `empty_text` from
+    // here on: unfloated, the label IS the placeholder. Two writers of one
+    // property would be two truths, so the call writes it last.
+    let text_label = layout::str_val(node, "makepad.TextLabel").unwrap_or("");
+    if !text_label.is_empty() {
+        let label_esc = text_label.replace('\\', "\\\\").replace('"', "\\\"");
+        // The height and the font size are the ones the DSL was written with.
+        let h = node.rect().map_or(24.0, |r| r.h);
+        let points = font_points(node);
+        code.push_str(&format!(
+            "        crawrad_runtime_makepad::edit::set_floating_label(\n\
+             \x20           cx,\n\
+             \x20           &self.ui,\n\
+             \x20           id!({field}),\n\
+             \x20           id!({field}_label),\n\
+             \x20           \"{label_esc}\",\n\
+             \x20           &self.form.{field}.text_hint,\n\
+             \x20           &self.form.{field}.text,\n\
+             \x20           {h:.1},\n\
+             \x20           {points:.1},\n\
+             \x20       );\n"
+        ));
+    }
     code
 }
 
@@ -170,6 +200,65 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     let text_esc = text.replace('\\', "\\\\").replace('"', "\\\"");
     let text_hint = layout::str_val(node, "text_hint").unwrap_or("");
     let hint_esc = text_hint.replace('\\', "\\\\").replace('"', "\\\"");
+    // ---- the field's own floating label (#33) --------------------------------
+    //
+    // The geometry is NOT decided here: it comes from
+    // `crawrad_component::text_line::floating_label`, the one place the
+    // designer canvas reads it from too. Two drawers, one sum — the rule of
+    // #582.
+    let text_label = layout::str_val(node, "makepad.TextLabel").unwrap_or("");
+    let label_esc = text_label.replace('\\', "\\\\").replace('"', "\\\"");
+    let points = font_points(node);
+    let geometry = crawrad_component::text_line::floating_label(h, points);
+    // Flutter's `floatingLabelBehavior: auto`, settled here for what the form
+    // shows before anybody touches it: nothing has focus yet, so the label is
+    // up only over content. The run time half (`edit::set_floating_label`)
+    // takes it from there, and it is what answers focus.
+    let floats = !text_label.is_empty() && geometry.is_some() && !text.is_empty();
+    // Unfloated, the label IS the placeholder — that is what makes a labelled
+    // field readable before the first click. The hint only gets the inside
+    // once the label has left it.
+    let empty_text = if text_label.is_empty() || floats {
+        hint_esc.clone()
+    } else {
+        label_esc.clone()
+    };
+    let (label_points, label_top) = match geometry {
+        Some(g) => (g.points, g.label_top),
+        // No room for two lines in this box: the label never floats here, so
+        // what is emitted is a widget that stays hidden. It is still emitted,
+        // because `set_floating_label` is what decides, and it decides over
+        // the same geometry.
+        None => (points * crawrad_component::text_line::FLOAT_SCALE, 1.0),
+    };
+    let label_x = x + 6.0;
+    let label_y = y + label_top;
+    // **Nothing of #33 is emitted for a field with no label**, and that is the
+    // contract of the blank default: the DSL below comes out byte for byte
+    // what it was, down to the wrapper's flow.
+    let (wrapper_flow, label_dsl) = if text_label.is_empty() {
+        (String::new(), String::new())
+    } else {
+        (
+            // With two children the default flow would lay the label AFTER the
+            // input instead of over it. Overlay starts both at the wrapper's
+            // origin, so each lands where its own margin says — which is how
+            // the input already landed when it was the only child.
+            ", flow: Overlay".to_string(),
+            format!(
+                "            \x20   {name}_label = <View> {{\n\
+                 \x20                   visible: {floats}\n\
+                 \x20                   width: Fit, height: Fit\n\
+                 \x20                   margin: {{left: {label_x}, top: {label_y}}}\n\
+                 \x20                   line = <Label> {{\n\
+                 \x20                       margin: 0.0, padding: 0.0\n\
+                 \x20                       draw_text: {{ color: #a6adc8, text_style: {{ font_size: {label_points} }} }}\n\
+                 \x20                       text: \"{label_esc}\"\n\
+                 \x20                   }}\n\
+                 \x20               }}\n"
+            ),
+        )
+    };
     let flags = util::text_input_flags(node);
     let numeric = if matches!(
         node.props.get("numbers_only"),
@@ -196,7 +285,10 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     // the line sits with its CAPITALS in the middle of the box, by the
     // one rule the runtime's own controls use; the theme's top padding put it
     // against the top of a fixed-height Edit.
-    let top = text_top(node, h);
+    let top = match geometry {
+        Some(g) if floats => g.text_top,
+        _ => text_top(node, h),
+    };
     let mut dsl = String::new();
     dsl.push_str(&format!(
         // A bare `TextInput` goes on being painted after `visible: false`:
@@ -209,17 +301,18 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
         // invariant requires the rect to stay on the widget named after the
         // control, which is the leaf.
         "            {name}_vis = <View> {{\n\
-         \x20               width: Fit, height: Fit\n\
+         \x20               width: Fit, height: Fit{wrapper_flow}\n\
          \x20               {name} = <TextInput> {{\n\
          \x20                   {pos}\n\
          \x20                   width: {w}, height: {h}\n\
          \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: 6.0 }}\n\
-         \x20                   empty_text: \"{hint_esc}\"\n\
+         \x20                   empty_text: \"{empty_text}\"\n\
          \x20                   text: \"{text_esc}\"\n\
          {flags}\
          {numeric}\
          {align_dsl}\
          \x20               }}\n\
+         {label_dsl}\
          \x20           }}\n"
     ));
     Ok(dsl)

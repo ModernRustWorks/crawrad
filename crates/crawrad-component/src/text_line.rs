@@ -144,6 +144,92 @@ pub fn chevron_layout(
     positions
 }
 
+/// How much of the field's font size the floating label keeps (issue #33).
+///
+/// Flutter's own number: a label that has floated is drawn at 75 % of the
+/// field's text (`material/input_decorator.dart`, `floatingLabelStyle`). It is
+/// a constant and not a knob because the two sides that draw this label -- the
+/// designer canvas and the generated app -- have to agree to the pixel.
+///
+/// # Examples
+///
+/// ```rust
+/// use crawrad_component::text_line::FLOAT_SCALE;
+///
+/// assert_eq!(FLOAT_SCALE, 0.75);
+/// ```
+pub const FLOAT_SCALE: f32 = 0.75;
+
+/// The gap kept above the floating label, in px.
+const LABEL_TOP_PAD: f32 = 1.0;
+
+/// The breathing room the two lines together must leave inside the box, in px.
+///
+/// Without it a 25.4 px box would "fit" two lines that touch the borders.
+const MIN_SLACK: f32 = 2.0;
+
+/// Where the two lines of a field with a floating label go.
+///
+/// All three numbers are offsets from the TOP of the field's box, in px, and
+/// they are what both drawers use: the designer canvas and the `padding` the
+/// generator writes into the Makepad `TextInput`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FloatingLabel {
+    /// Font size of the small label, in POINTS.
+    pub points: f32,
+    /// Top of the label's line box.
+    pub label_top: f32,
+    /// Top of the text's line box, under the label.
+    pub text_top: f32,
+}
+
+/// Where a field's floating label sits in a box `box_h` px tall, or [`None`]
+/// when it does not fit (issue #33).
+///
+/// # The `None` is the point, not a leftover
+///
+/// A CrawRAD `Edit` is born 200x24, and 24 px does NOT hold a label line over a
+/// text line: 10 px + 13.3 px + slack is 25.3 px. So on a field the designer
+/// left at its birth size the label does **not** float -- it stays inside as
+/// the placeholder and goes away on the first keystroke, which is Flutter's
+/// `floatingLabelBehavior: never`. Growing the control to make room would move
+/// what the designer placed, and that is not this property's business.
+///
+/// The threshold is a consequence of the font, not a constant: with the default
+/// 10 pt text the field needs ~26 px, and it is comfortable from ~36 px.
+///
+/// # Examples
+///
+/// ```rust
+/// use crawrad_component::text_line::floating_label;
+///
+/// // the Edit's birth size: no room, so no floating label
+/// assert!(floating_label(24.0, 10.0).is_none());
+///
+/// // a field drawn tall enough carries it
+/// let f = floating_label(44.0, 10.0).expect("44 px has room for both lines");
+/// assert_eq!(f.points, 7.5);
+/// assert_eq!(f.label_top, 1.0);
+/// assert!(f.text_top > 11.0, "the text line starts under the label band");
+/// ```
+pub fn floating_label(box_h: f32, points: f32) -> Option<FloatingLabel> {
+    if points <= 0.0 {
+        return None;
+    }
+    let small = points * FLOAT_SCALE;
+    let label_h = font_px(small);
+    let text_h = font_px(points);
+    if label_h + text_h + MIN_SLACK > box_h {
+        return None;
+    }
+    let band = LABEL_TOP_PAD + label_h;
+    Some(FloatingLabel {
+        points: small,
+        label_top: LABEL_TOP_PAD,
+        text_top: band + cap_centred_top(box_h - band, text_h).max(0.0),
+    })
+}
+
 #[cfg(test)]
 #[path = "test/text_line/test.rs"]
 mod tests;

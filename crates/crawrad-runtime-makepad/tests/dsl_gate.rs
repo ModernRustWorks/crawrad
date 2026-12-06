@@ -114,6 +114,25 @@ live_design! {
         icon_calendar_template: <CrawradIconCalendar> {}
         icon_clock_template: <CrawradIconClock> {}
 
+        // The floating label of #33, in the EXACT shape
+        // `crawrad-codegen/src/targets/makepad/components/edit.rs` writes into
+        // a generated form. Nothing expands a generated application's
+        // `live_design!` (issue #180), so this is where that shape is proved
+        // to parse, to accept `visible:` on a `View`, and to take a
+        // `font_size` inside a `Label`'s `draw_text`. Keep it a COPY of what
+        // the emitter writes: a template that drifts from the emitter proves
+        // the wrong thing.
+        floating_label_template: <View> {
+            visible: false
+            width: Fit, height: Fit
+            margin: {left: 14.0, top: 21.0}
+            line = <Label> {
+                margin: 0.0, padding: 0.0
+                draw_text: { color: #a6adc8, text_style: { font_size: 7.5 } }
+                text: "Nome fantasia"
+            }
+        }
+
         edit_template: <TextInput> {
             width: 80,
             height: 24,
@@ -142,6 +161,8 @@ pub struct ProbeCanvas {
     button_template: Option<LivePtr>,
     #[live]
     edit_template: Option<LivePtr>,
+    #[live]
+    floating_label_template: Option<LivePtr>,
     #[live]
     icon_base_template: Option<LivePtr>,
     #[live]
@@ -512,6 +533,15 @@ fn control_probe() {
     assert!(
         !edit.is_empty(),
         "the `edit_template` template produced no widget"
+    );
+    let label = WidgetRef::new_from_ptr(&mut cx, probe.floating_label_template);
+    assert!(
+        !label.is_empty(),
+        "the `floating_label_template` template produced no widget"
+    );
+    assert!(
+        !label.label(id!(line)).is_empty(),
+        "the floating label's own `line` is not a Label the app can reach"
     );
 
     println!("{MARK_OK}");

@@ -654,6 +654,24 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
         self.t.medida(v) as f64
     }
 
+    /// The font size in POINTS the brush is painting text with.
+    ///
+    /// The component's own, when it has one ([`crate::canvas::effective_font`]
+    /// put it here), and otherwise the baseline every other sum in the house
+    /// uses for a control with no font of its own. A drawing that needs the
+    /// SIZE to compute a layout — the floating label of #33 — asks here
+    /// instead of carrying a second default that could drift from this one.
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// let points = p.font_points();
+    /// ```
+    #[note("canvas-brush-brush-font-points")]
+    pub fn font_points(&self) -> f32 {
+        self.font_size.unwrap_or(PROBE_FONT_POINTS as f32)
+    }
+
     #[note("canvas-brush-brush-inset")]
     pub fn inset(&self, r: Rect) -> Rect {
         shrink(r, self.medida(4.0).max(2.0))

@@ -1,6 +1,9 @@
 //! Where a single line of text goes.
 
-use super::{CHEVRON_OVERLAP, CHEVRON_PADS, CHEVRON_TIP, cap_centred_top, chevron_layout, font_px};
+use super::{
+    CHEVRON_OVERLAP, CHEVRON_PADS, CHEVRON_TIP, FLOAT_SCALE, cap_centred_top, chevron_layout,
+    floating_label, font_px,
+};
 
 /// The Chips measure that gave the rule: a 24 px chip at 11 pt.
 #[test]
@@ -48,4 +51,53 @@ fn test_chevron_layout_multiple_segments() {
     assert_eq!(positions[0], (0.0, 74.0));
     assert_eq!(positions[1], (66.0, 94.0));
     assert_eq!(positions[2], (152.0, 74.0));
+}
+
+/// The two lines of a floating-label field never leave the box, and never
+/// touch each other — swept over every height from the Edit's birth size up.
+///
+/// A geometry test and not a drawing test: what it proves is that the only
+/// heights that answer `Some` are the ones where both line boxes fit inside
+/// the control with the slack the module declares. The drawing is checked
+/// where it is drawn (the canvas probe) and the emitted padding where it is
+/// emitted (the Makepad target's test).
+#[test]
+fn the_floating_label_and_the_text_both_stay_inside_the_box() {
+    let points = 10.0;
+    let label_h = font_px(points * FLOAT_SCALE);
+    let text_h = font_px(points);
+    let mut first_fit = None;
+    for h in 16..=80 {
+        let h = h as f32;
+        match floating_label(h, points) {
+            None => assert!(
+                label_h + text_h + 2.0 > h,
+                "{h} px was refused although the two lines fit in it"
+            ),
+            Some(f) => {
+                if first_fit.is_none() {
+                    first_fit = Some(h);
+                }
+                assert!(f.label_top >= 0.0, "the label left the box at the top");
+                assert!(
+                    f.text_top >= f.label_top + label_h,
+                    "at {h} px the text line ({}) climbs into the label band ({} + {label_h})",
+                    f.text_top,
+                    f.label_top
+                );
+                assert!(
+                    f.text_top + text_h <= h,
+                    "at {h} px the text line ends at {} , past the box",
+                    f.text_top + text_h
+                );
+                assert_eq!(f.points, 7.5, "the small size is 75% of 10 pt");
+            }
+        }
+    }
+    // The threshold is a measurement, not a guess: 10 pt text needs 26 px.
+    assert_eq!(
+        first_fit,
+        Some(26.0),
+        "the first height that holds a floating label changed"
+    );
 }
