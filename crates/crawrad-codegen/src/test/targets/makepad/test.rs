@@ -3871,3 +3871,57 @@ fn the_edit_carries_its_own_floating_label() {
         "a field too short for a band must keep its text exactly where it was"
     );
 }
+
+/// **The `sync` and the DSL must agree about the field's height (#33).**
+///
+/// They are written by two different functions reading two different things:
+/// `emit_dsl` is handed the height `form.rs` took from `rect_in_form`, and
+/// `emit_sync` reads the node's own rect. Today those are the same number by
+/// construction — `rect_in_form` shifts x and y through the containers and
+/// passes w and h through untouched — and this test is what notices the day
+/// that stops being true, because a sync that disagreed with the DSL would
+/// move a label the DSL had already placed.
+///
+/// The field goes INSIDE a `GroupBox` for that reason: a container is where
+/// the two reads would part company first.
+#[test]
+fn the_sync_reads_the_same_height_the_dsl_was_written_with() {
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+    let group = reg
+        .instantiate("GroupBox", "grp", Rect::new(10.0, 10.0, 300.0, 120.0))
+        .unwrap();
+    let _ = doc.add_child("Form1", group);
+    let mut edit = reg
+        .instantiate("Edit", "edt", Rect::new(12.0, 40.0, 200.0, 44.0))
+        .unwrap();
+    edit.props.insert(
+        "makepad.TextLabel".to_string(),
+        crawrad_ir::Value::Str("Nome fantasia".to_string()),
+    );
+    let _ = doc.add_child("grp", edit);
+    let all: String = GeradorMakepad
+        .gerar(&doc, "app", &reg)
+        .unwrap()
+        .iter()
+        .map(|f| f.conteudo.as_str())
+        .collect();
+
+    assert!(
+        all.contains("width: 200, height: 44"),
+        "the DSL did not come out with the height the designer gave the field"
+    );
+    let call = all
+        .split("set_floating_label(")
+        .nth(1)
+        .expect("the labelled field must get its sync call");
+    let call = &call[..call.find(");").expect("the call closes")];
+    assert!(
+        call.contains("44.0,"),
+        "the sync went looking for a different height than the DSL has: {call}"
+    );
+    assert!(
+        !call.contains("24.0,"),
+        "the sync fell back to the birth height for a field the form can locate: {call}"
+    );
+}

@@ -127,7 +127,17 @@ pub fn emit_sync(_doc: &Document, node: &Node, field: &str) -> String {
     let text_label = layout::str_val(node, "makepad.TextLabel").unwrap_or("");
     if !text_label.is_empty() {
         let label_esc = text_label.replace('\\', "\\\\").replace('"', "\\\"");
-        // The height and the font size are the ones the DSL was written with.
+        // **The height has to be the one the DSL above was written with**, or
+        // the first sync would move a label the DSL had already placed.
+        //
+        // Measured, not assumed: `form.rs` hands `emit_dsl` the rect of
+        // `Document::rect_in_form`, which shifts x and y through the
+        // containers and passes `w` and `h` through untouched
+        // (`crawrad-ir/src/lib.rs`, `rect_in_form`). So the node's own height
+        // IS that height, for a control inside a container too, and
+        // `the_sync_reads_the_same_height_the_dsl_was_written_with` is the
+        // test that keeps it that way if that function ever starts computing
+        // a size.
         let h = node.rect().map_or(24.0, |r| r.h);
         let points = font_points(node);
         code.push_str(&format!(
