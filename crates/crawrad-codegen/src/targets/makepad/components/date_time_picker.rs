@@ -77,11 +77,12 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20               ti.set_text(cx, &t);\n\
              \x20           }}\n\
              {flags_sync}\
-             \x20           let icon = if self.form.{field}.kind == \"dtkTime\" {{ \"🕒\" }} else {{ \"📅\" }};\n\
-             \x20           let glyph = self.ui.label(id!({field}_glyph));\n\
-             \x20           if glyph.text() != icon {{\n\
-             \x20               glyph.set_text(cx, icon);\n\
-             \x20           }}\n\
+             \x20           // the DRAWN icon follows `kind`: both are in the tree\n\
+             \x20           // and one is hidden, because a preset is the shader\n\
+             \x20           // and a shader is not a string to reassign (#89)\n\
+             \x20           let is_time = self.form.{field}.kind == \"dtkTime\";\n\
+             \x20           self.ui.widget(id!({field}_icon_date)).set_visible(cx, !is_time);\n\
+             \x20           self.ui.widget(id!({field}_icon_time)).set_visible(cx, is_time);\n\
              \x20           let rgba = if self.form.{field}.parent_color {{ [0.0; 4] }} else {{ self.form.{field}.color.to_f32() }};\n\
              \x20           crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!({field}_edit)), rgba, false);\n\
              \x20       }}\n"
@@ -174,7 +175,20 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
             Some(crawrad_ir::Value::Enum(s)) | Some(crawrad_ir::Value::Str(s)) => s.as_str(),
             _ => "dtkDate",
         };
-        let icon = if kind == "dtkTime" { "🕒" } else { "📅" };
+        // THE ICON IS DRAWN, NOT TYPED (#89), and this control is where the
+        // defect was first seen: the calendar `U+1F4C5` vanished from a capture
+        // taken with a renderer that carries no colour emoji -- no error, no
+        // fallback box, no log line -- and showed as a flat monochrome glyph
+        // under one renderer and a red-and-white emoji under another, because
+        // each resolved the same character against a different font.
+        //
+        // BOTH icons are emitted and one is hidden, instead of one icon that
+        // changes picture: a live preset IS the shader, chosen when the DSL is
+        // expanded, so `kind` switching at runtime toggles `visible` (the sync
+        // below) rather than swapping a string.
+        let is_time = kind == "dtkTime";
+        let date_visible = !is_time;
+        let time_visible = is_time;
         let flags =
             util::text_input_flags(node).replace("                ", "                    ");
         // Capitals centred in the box by `Edit`'s rule; explicit `height: {h}`
@@ -183,8 +197,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
         // ONE SURFACE: the `TextInput` provides the single frame and fills the
         // control rect, while `{name}_icon` overlays its right edge (same
         // overlay pattern as `SpinEdit`'s `_steps` strip) so the outline stays
-        // unbroken. `margin: 0.0, padding: 0.0` on the `Label` avoids Makepad
-        // 1.0's double-walk clipping (`label.rs`) and default theme padding.
+        // unbroken.
         Ok(format!(
             "            {name} = <View> {{\n\
              \x20               {pos}\n\
@@ -199,14 +212,10 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20               }}\n\
              \x20               {name}_icon = <View> {{\n\
              \x20                   width: {ICON_WIDTH:.1}, height: Fill\n\
-             \x20                   align: {{ x: 0.5, y: 0.5 }}\n\
+             \x20                   flow: Overlay, align: {{ x: 0.5, y: 0.5 }}\n\
              \x20                   margin: {{ top: {INSET:.1}, right: {INSET:.1}, bottom: {INSET:.1} }}\n\
-             \x20                   {name}_glyph = <Label> {{\n\
-             \x20                       width: Fit, height: Fit\n\
-             \x20                       margin: 0.0, padding: 0.0\n\
-             \x20                       text: \"{icon}\"\n\
-             \x20                       draw_text: {{ text_style: {{ font_size: 10.0 }} }}\n\
-             \x20                   }}\n\
+             \x20                   {name}_icon_date = <CrawradIconCalendar> {{ visible: {date_visible} }}\n\
+             \x20                   {name}_icon_time = <CrawradIconClock> {{ visible: {time_visible} }}\n\
              \x20               }}\n\
              \x20           }}\n",
             right = ICON_WIDTH + INSET + 4.0,

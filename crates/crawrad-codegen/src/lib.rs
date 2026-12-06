@@ -1189,6 +1189,14 @@ mod state_is_read_test;
 mod dead_egui_api_test;
 
 #[cfg(test)]
+#[path = "test/drawn_icons/test.rs"]
+mod drawn_icons_test;
+
+#[cfg(test)]
+#[path = "test/house_widget_exists/test.rs"]
+mod house_widget_exists_test;
+
+#[cfg(test)]
 #[path = "test/mark_crlf/test.rs"]
 mod mark_crlf_test;
 

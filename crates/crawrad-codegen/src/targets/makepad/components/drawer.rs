@@ -116,16 +116,28 @@ impl MakepadComponentCodegen for DrawerCodegen {
         let header_h = 32.0;
         let row_h = header_h - 1.0;
 
-        // One row (the title and the "×") over a divider. A right drawer puts
-        // the "×" at the left, next to the form; a left one at the far right.
-        let close_btn = "                       close_btn = <ButtonFlatter> {\n\
+        // One row (the title and the close button) over a divider. A right
+        // drawer puts the close button at the left, next to the form; a left
+        // one at the far right.
+        //
+        // THE CROSS IS DRAWN, NOT TYPED (#89). It used to be the character
+        // `U+00D7` -- a multiplication sign standing in for an icon, present
+        // only while some font on the user's machine carries it, and silently
+        // absent when none does. The button keeps its id, its size and its
+        // whole hit area with an empty caption, and `close_icon` paints over
+        // it inside an overlay cell: the icon consumes no event, so every
+        // click still reaches `close_btn`.
+        let close_btn = "                       close_cell = <View> {\n\
              \x20                           width: 24.0, height: 24.0\n\
-             \x20                           padding: 0, margin: 0\n\
-             \x20                           draw_text: {\n\
-             \x20                               text_style: <THEME_FONT_REGULAR> { font_size: 11.0 },\n\
-             \x20                               color: #a6adc7,\n\
+             \x20                           flow: Overlay, align: { x: 0.5, y: 0.5 }\n\
+             \x20                           close_btn = <ButtonFlatter> {\n\
+             \x20                               width: Fill, height: Fill\n\
+             \x20                               padding: 0, margin: 0\n\
+             \x20                               text: \"\"\n\
              \x20                           }\n\
-             \x20                           text: \"×\"\n\
+             \x20                           close_icon = <CrawradIconClose> {\n\
+             \x20                               draw_icon: { color: #a6adc7 }\n\
+             \x20                           }\n\
              \x20                       }\n";
         let title = format!(
             "                       title = <Label> {{\n\
