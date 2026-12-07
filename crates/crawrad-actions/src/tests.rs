@@ -781,8 +781,19 @@ fn run_generates_beforehand_and_is_thus_a_single_action() {
     assert_eq!(a.group, "Run");
     let (d, r, actions) = scenario();
     let e = (a.execute)(&ctx(&d, &r, &actions));
-    assert_eq!(e.file, Some(FileEffect::Run));
+    // No argument: the button, which runs for whatever this project ran for
+    // last (#182). The argument is what an agent or a CLI passes instead.
+    assert_eq!(e.file, Some(FileEffect::Run { platform: None }));
     assert!(e.transaction.is_none(), "running does not alter document");
+
+    let told_a_platform = ctx_with(&d, &r, &actions, Args::text("platform", "web"));
+    assert_eq!(
+        (a.execute)(&told_a_platform).file,
+        Some(FileEffect::Run {
+            platform: Some("web".to_string())
+        }),
+        "the platform asked for has to reach the shell"
+    );
 }
 
 #[test]

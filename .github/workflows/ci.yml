@@ -59,7 +59,10 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: rustfmt, clippy
-          targets: x86_64-unknown-linux-gnu, aarch64-apple-darwin
+          # wasm32: the multi-platform project type (#182) is built for the
+          # browser in the expensive pass, and that gate LINKS -- a Windows
+          # resource leaking into a wasm build is a link error, never a check one.
+          targets: x86_64-unknown-linux-gnu, aarch64-apple-darwin, wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:

@@ -14,6 +14,8 @@ mod color;
 pub mod dsl;
 #[path = "dialogs/exit.rs"]
 mod exit;
+#[path = "dialogs/platform.rs"]
+pub(crate) mod platform;
 pub(crate) use exit::AfterSaving;
 #[path = "dialogs/environment.rs"]
 pub mod environment;

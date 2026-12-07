@@ -40,6 +40,7 @@ pub mod package_manager;
 pub mod package_rows;
 pub mod page_look;
 pub mod panic_report;
+pub mod platforms;
 pub mod profile;
 pub mod project_options;
 pub mod project_template;

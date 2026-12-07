@@ -1678,9 +1678,6 @@ pub(crate) struct CargoPackage {
     pub(crate) targets: Vec<CargoTarget>,
     #[serde(default)]
     pub(crate) manifest_path: PathBuf,
-    /// `[package.metadata]`; `crawrad.platform = "web"` marks a browser app.
-    #[serde(default)]
-    pub(crate) metadata: serde_json::Value,
 }
 
 #[derive(serde::Deserialize)]

@@ -578,10 +578,29 @@ fn run_generates_compiles_and_launches() {
         "without a debug session, `Run` stopped falling through to `rodar_projeto`."
     );
     assert!(
-        c.contains("Some(crawrad_actions::FileEffect::Run)=>self.run_or_continue(cx)"),
-        "the `FileEffect::Run` arm of `apply_effect` does not call `rodar_projeto`. \
-         Issue #147 is back: the button dispatches, the action returns the \
-         right effect, and nothing happens."
+        c.contains("Some(crawrad_actions::FileEffect::Run{platform})=>"),
+        "the `FileEffect::Run` arm of `apply_effect` is gone. Issue #147 is          back: the button dispatches, the action returns the right effect,          and nothing happens."
+    );
+    assert!(
+        c.contains("Some(Ok(()))=>self.run_or_continue(cx)"),
+        "a Run told which platform to use no longer runs."
+    );
+    assert!(
+        c.contains("None=>self.run_or_continue(cx)"),
+        "a project with no platform question to ask no longer runs: the          ordinary Run button, for the nine projects in ten that have one          platform, does nothing."
+    );
+    // **The question is asked, once.** A multi-platform project that nobody
+    // has answered for opens the dialog instead of guessing (#182).
+    assert!(
+        c.contains("self.asking_platform=Some(asking)"),
+        "a multi-platform project no longer asks which platform: Run would          pick one silently."
+    );
+    // **A platform the project does not build for must NOT run.** Running the
+    // other one silently would be worse than doing nothing: the person asked
+    // for the browser and would get a window, without a word said (#182).
+    assert!(
+        c.contains("Some(Err(erro))=>err_res=Err(erro)"),
+        "a refused platform no longer stops the Run: `project.run` would accept          `platform` and then run something else."
     );
     assert!(
         c.contains("Some(crawrad_actions::FileEffect::Generate)=>self.gerar_projeto(cx)"),

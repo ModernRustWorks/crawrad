@@ -14,6 +14,7 @@ impl IdeApp {
         self.atender_actions(cx, actions);
         self.atender_standard(cx, actions);
         self.atender_imagelist(cx, actions);
+        self.answer_platform(cx, actions);
         self.atender_quit(cx, actions);
         self.handle_recover_dialog(cx, actions);
         self.atender_options(cx, actions);

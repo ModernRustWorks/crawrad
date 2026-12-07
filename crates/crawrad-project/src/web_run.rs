@@ -20,32 +20,18 @@ fn metadata(call: crawrad_os::process::CargoCall) -> Result<crate::workspace::Me
     serde_json::from_str(&out.stdout).map_err(|e| format!("parsing cargo metadata failed: {e}"))
 }
 
-#[note("web-run-is-web-project")]
-pub fn is_web_project(root: &Path, package: &str) -> bool {
-    // A workspace root has no `[package]`: the member's own manifest says it, and cargo knows which.
-    metadata(crawrad_os::process::CargoCall::metadata(root)).is_ok_and(|m| {
-        m.packages.iter().any(|p| {
-            p.name == package && p.metadata.pointer("/crawrad/platform") == Some(&"web".into())
-        })
-    })
-}
-
-/// Whether the member at `member` is a web project, from its own `Cargo.toml`
-/// (no `cargo metadata`: the Toolbox and the Designer ask while they draw).
+/// Whether the project at `member` is being built for the browser.
+///
+/// Its own `Cargo.toml` and `.crawrad/`, never `cargo metadata`: the Toolbox
+/// and the Designer ask this while they draw.
+///
+/// For a project of one family this is simply that family. For a
+/// multi-platform project (#182) it is the platform the person chose, so the
+/// design surface draws the page they are actually building -- one question
+/// with one answer, shared by Run, Build and the Designer.
 #[note("web-run-is-web-member")]
 pub fn is_web_member(member: &Path) -> bool {
-    std::fs::read_to_string(member.join("Cargo.toml"))
-        .ok()
-        .and_then(|t| t.parse::<toml::Table>().ok())
-        .and_then(|t| {
-            let platform = t
-                .get("package")?
-                .get("metadata")?
-                .get("crawrad")?
-                .get("platform")?;
-            Some(platform.as_str()? == "web")
-        })
-        .unwrap_or(false)
+    crate::platforms::chosen_family(member) == crate::platforms::PlatformFamily::Web
 }
 
 #[note("web-run-index-html")]

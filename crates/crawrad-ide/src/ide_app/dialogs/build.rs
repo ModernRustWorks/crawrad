@@ -39,7 +39,8 @@ impl IdeApp {
     #[note("ide-app-dialogs-build-ideapp-open-build")]
     pub(in super::super) fn open_build(&mut self, cx: &mut Cx) {
         self.build.dialog = true;
-        self.build.ensure_default_targets();
+        let m = self.active_member_folder();
+        self.build.ensure_default_targets_for(m.as_deref()); // the platform it runs for (#182)
         if self.build.env_vars.is_empty() {
             self.build.env_vars = vec![("RUST_LOG".into(), "info".into())];
         }

@@ -158,6 +158,15 @@ live_design! {
     pub CRAWRAD_ADDICON_CORPO = 340.0
     pub CRAWRAD_NOVO_ICONE_SIMBOLO = 66.0
 
+    pub CRAWRAD_PLATFORM_DLG_L = 470.0
+    // The body of a dialog is `height: Fill`, and a `Fit` dialog collapses it
+    // to nothing: measured on 07/12/2026 with the platform dialog, which came
+    // up as a title bar and three buttons with its question MISSING. Every
+    // dialog of this shape states its own body height.
+    pub CRAWRAD_PLATFORM_CORPO = 86.0
+    // "WebAssembly" does not fit the standard dialog button: it came out as
+    // "WebAssemb".
+    pub CRAWRAD_PLATFORM_BOTAO_L = 124.0
     pub CRAWRAD_QUIT_DLG_L = 470.0
     pub CRAWRAD_QUIT_CORPO = 139.0
     // The dialog warning sign, in the size that egui uses (`ICONE_DIALOGO`).

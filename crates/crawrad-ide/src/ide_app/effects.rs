@@ -204,7 +204,32 @@ impl IdeApp {
             Some(crawrad_actions::FileEffect::SetActiveProject(member)) => {
                 self.set_active_project(cx, member)
             }
-            Some(crawrad_actions::FileEffect::Run) => self.run_or_continue(cx),
+            Some(crawrad_actions::FileEffect::Run { platform }) => {
+                // A platform asked for is REMEMBERED and then run, which is
+                // the Flutter shape the owner named: `-d chrome` both chooses
+                // and sticks. A refusal (a project that does not build for
+                // what was asked) stops the Run -- running the other platform
+                // silently would be worse than doing nothing (#182).
+                let member = self.active_member_folder();
+                match platform.map(|key| match &member {
+                    Some(m) => crawrad_project::platforms::remember_by_key(m, &key),
+                    None => Err("no project is open to run".to_string()),
+                }) {
+                    Some(Err(erro)) => err_res = Err(erro),
+                    Some(Ok(())) => self.run_or_continue(cx),
+                    // Nobody said where this goes. A project that builds for
+                    // more than one platform is ASKED, once -- and after that
+                    // the button runs without a word, because the answer is
+                    // written in the project.
+                    None => match self.must_ask_the_platform() {
+                        Some(asking) => {
+                            self.asking_platform = Some(asking);
+                            self.refresh(cx);
+                        }
+                        None => self.run_or_continue(cx),
+                    },
+                }
+            }
             Some(crawrad_actions::FileEffect::OpenInEditor(_)) => {
                 self.status = Some(Self::SEM_ABRIR_NO_EDITOR.into())
             }

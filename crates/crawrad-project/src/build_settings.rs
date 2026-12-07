@@ -726,6 +726,40 @@ impl BuildState {
         });
     }
 
+    /// **The targets the Build dialog opens on, for THIS project** (#182).
+    ///
+    /// A project that builds for one platform is unchanged: the host machine,
+    /// which is what `ensure_default_targets` has always chosen. A project
+    /// that builds for more than one opens on the platform it last ran for --
+    /// otherwise Build and Run would disagree about where the program goes,
+    /// and the dialog would quietly offer to build the wrong thing.
+    ///
+    /// A selection that already belongs to the chosen platform is left alone:
+    /// ticking `Linux64` on a desktop project is an answer, not an accident.
+    #[note("build-settings-buildstate-ensure-default-targets-for")]
+    pub fn ensure_default_targets_for(&mut self, member: Option<&std::path::Path>) {
+        let family = member.map_or(crate::platforms::PlatformFamily::Desktop, |m| {
+            crate::platforms::chosen_family(m)
+        });
+        // A selection that does not belong to the chosen platform is not a
+        // choice, it is a leftover: measured by the gate for this function,
+        // which caught the desktop side keeping `[Wasm32]` because the old
+        // rule only ever replaced an EMPTY list.
+        let fits = self
+            .selected_targets
+            .iter()
+            .any(|t| family.targets().contains(t));
+        if family == crate::platforms::PlatformFamily::Desktop {
+            if !fits {
+                self.selected_targets.clear();
+            }
+            return self.ensure_default_targets();
+        }
+        if !fits {
+            self.selected_targets = family.targets().to_vec();
+        }
+    }
+
     #[note("build-settings-buildstate-ensure-default-targets")]
     pub fn ensure_default_targets(&mut self) {
         if self.selected_targets.is_empty()
