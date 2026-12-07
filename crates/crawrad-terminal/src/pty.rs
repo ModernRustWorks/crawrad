@@ -161,6 +161,17 @@ impl LiveTerminal {
     }
 }
 
+impl std::fmt::Debug for LiveTerminal {
+    /// Prints the grid's size, never the screen: a terminal's contents are
+    /// whatever the person was doing, and a log is not the place for it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LiveTerminal")
+            .field("columns", &self.size.columns)
+            .field("lines", &self.size.lines)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Drop for LiveTerminal {
     fn drop(&mut self) {
         self.notifier.0.send(Msg::Shutdown).ok();
