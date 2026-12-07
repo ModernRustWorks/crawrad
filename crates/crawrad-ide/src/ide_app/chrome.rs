@@ -43,8 +43,9 @@ impl IdeApp {
             match c.caption() {
                 Some(word) => {
                     button.set_text(cx, word);
-                    let glyph = self.bar_widget(*c, live_id!(glyph));
-                    glyph.set_text(cx, c.icon().glyph());
+                    let id = LiveId::from_str(c.widget());
+                    let path = [live_id!(top_titlebar), id, live_id!(icon_slot), live_id!(glyph)];
+                    self.write_chrome_icon(cx, &path, c.icon());
                 }
                 None if Self::DRAWS_ITS_ICON.contains(c) => {
                     let id = LiveId::from_str(c.widget());

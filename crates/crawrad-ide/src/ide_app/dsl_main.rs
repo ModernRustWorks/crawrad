@@ -67,7 +67,7 @@ pub CrawradMainUi = <Window> {
                     btn_play = <CrawradCaptionButton> {
                         margin: { left: (CRAWRAD_ESPACO_S) }
                         button = <CrawradSplitButton> { padding: { left: 31., right: 12., top: 0., bottom: 0. } }
-                        icon_slot = { glyph = { draw_text: { color: (CRAWRAD_GROUND) } } }
+                        icon_slot = { glyph = { draw_bg: { color: (CRAWRAD_GROUND) } } }
                     }
                     btn_play_menu = <CrawradSplitButton> {
                         width: 22.0, padding: 0.,

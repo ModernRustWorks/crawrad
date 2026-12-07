@@ -332,13 +332,8 @@ live_design! {
             width: Fit, height: Fill,
             align: { y: 0.5 },
             padding: { left: 9. }
-            glyph = <Label> {
-                draw_text: {
-                    color: (CRAWRAD_AVISO)
-                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_CABECALHO) }
-                }
-                text: ""
-            }
+            // The drawing, not a character of a font (#181).
+            glyph = <CrawradChromeIcon> { draw_bg: { color: (CRAWRAD_AVISO) } }
         }
     }
 
