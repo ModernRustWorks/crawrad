@@ -338,3 +338,38 @@ fn the_run_action_offers_every_platform_family() {
         );
     }
 }
+
+/// **The question is asked once, and only where there is a question.**
+#[test]
+fn only_an_unanswered_multi_platform_project_is_asked() {
+    use crate::platforms::{must_ask, remember_family};
+
+    let um = project_with(
+        "ask-single",
+        "[package.metadata.crawrad]\nplatforms = [\"web\"]\n",
+    );
+    assert!(
+        !must_ask(&um),
+        "a project of one platform has nothing to ask"
+    );
+    let _ = std::fs::remove_dir_all(&um);
+
+    let dois = project_with("ask-multi", BOTH);
+    assert!(must_ask(&dois), "nobody has answered yet");
+    remember_family(&dois, PlatformFamily::Web).expect("the browser is declared");
+    assert!(
+        !must_ask(&dois),
+        "the second Run must not ask again: the answer is written in the project"
+    );
+
+    // The project stops building for the browser; the old answer no longer
+    // stands, so the question comes back -- and it comes back only because
+    // there is still more than one platform to choose between.
+    std::fs::write(
+        dois.join("Cargo.toml"),
+        "[package]\nname = \"p\"\nversion = \"0.1.0\"\n[package.metadata.crawrad]\nplatforms = [\"desktop\", \"mobile\"]\n",
+    )
+    .expect("the project changes its platforms");
+    assert!(must_ask(&dois), "a stale answer is no answer");
+    let _ = std::fs::remove_dir_all(&dois);
+}

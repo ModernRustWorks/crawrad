@@ -212,7 +212,18 @@ impl IdeApp {
                 // silently would be worse than doing nothing (#182).
                 match platform.map(|key| self.remember_platform(&key)) {
                     Some(Err(erro)) => err_res = Err(erro),
-                    _ => self.run_or_continue(cx),
+                    Some(Ok(())) => self.run_or_continue(cx),
+                    // Nobody said where this goes. A project that builds for
+                    // more than one platform is ASKED, once -- and after that
+                    // the button runs without a word, because the answer is
+                    // written in the project.
+                    None => match self.must_ask_the_platform() {
+                        Some(asking) => {
+                            self.asking_platform = Some(asking);
+                            self.refresh(cx);
+                        }
+                        None => self.run_or_continue(cx),
+                    },
                 }
             }
             Some(crawrad_actions::FileEffect::OpenInEditor(_)) => {

@@ -158,6 +158,7 @@ live_design! {
     pub CRAWRAD_ADDICON_CORPO = 340.0
     pub CRAWRAD_NOVO_ICONE_SIMBOLO = 66.0
 
+    pub CRAWRAD_PLATFORM_DLG_L = 470.0
     pub CRAWRAD_QUIT_DLG_L = 470.0
     pub CRAWRAD_QUIT_CORPO = 139.0
     // The dialog warning sign, in the size that egui uses (`ICONE_DIALOGO`).

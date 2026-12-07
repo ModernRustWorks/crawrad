@@ -706,6 +706,13 @@ pub struct IdeApp {
     /// Background project creation tasks.
     #[rust]
     creation_tasks: CreationTasks,
+    /// Is the **Run on which platform?** dialog on screen (#182)?
+    ///
+    /// `Some` while it is, carrying the project it asks about and the
+    /// platforms that project declares. A project of one platform never puts
+    /// anything here.
+    #[rust]
+    asking_platform: Option<crate::ide_app::dialogs::platform::AskingPlatform>,
     /// Is the **Unsaved changes** dialog on screen?
     ///
     /// `Some` while it is: what to do once the answer is Save or Discard.

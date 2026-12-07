@@ -582,8 +582,18 @@ fn run_generates_compiles_and_launches() {
         "the `FileEffect::Run` arm of `apply_effect` is gone. Issue #147 is          back: the button dispatches, the action returns the right effect,          and nothing happens."
     );
     assert!(
-        c.contains("_=>self.run_or_continue(cx)"),
-        "the `FileEffect::Run` arm no longer falls through to `run_or_continue`,          so nothing runs."
+        c.contains("Some(Ok(()))=>self.run_or_continue(cx)"),
+        "a Run told which platform to use no longer runs."
+    );
+    assert!(
+        c.contains("None=>self.run_or_continue(cx)"),
+        "a project with no platform question to ask no longer runs: the          ordinary Run button, for the nine projects in ten that have one          platform, does nothing."
+    );
+    // **The question is asked, once.** A multi-platform project that nobody
+    // has answered for opens the dialog instead of guessing (#182).
+    assert!(
+        c.contains("self.asking_platform=Some(asking)"),
+        "a multi-platform project no longer asks which platform: Run would          pick one silently."
     );
     // **A platform the project does not build for must NOT run.** Running the
     // other one silently would be worse than doing nothing: the person asked

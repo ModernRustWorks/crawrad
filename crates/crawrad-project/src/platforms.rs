@@ -206,6 +206,25 @@ pub fn chosen_family(member: &Path) -> PlatformFamily {
     }
 }
 
+/// **Does Run have to ask before it runs?**
+///
+/// Only when the project builds for more than one platform AND no answer
+/// that still stands is written in it. The second Run goes straight through:
+/// being asked the same question every time is what makes people stop
+/// reading dialogs.
+#[note("platforms-must-ask")]
+pub fn must_ask(member: &Path) -> bool {
+    let declared = families_of_member(member);
+    if declared.len() < 2 {
+        return false;
+    }
+    let answered = std::fs::read_to_string(choice_file(member))
+        .ok()
+        .and_then(|t| PlatformFamily::from_key(t.trim()))
+        .is_some_and(|f| declared.contains(&f));
+    !answered
+}
+
 /// **Remembers the answer** for the next Run and the next Build.
 ///
 /// # Errors
