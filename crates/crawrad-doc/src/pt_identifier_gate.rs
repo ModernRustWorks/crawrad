@@ -16,7 +16,12 @@ use std::path::Path;
 /// as the rule requires, and `rotulos_das_abas` became `tab_labels` on its way
 /// past - so the count went DOWN by one and the gate, which demands equality,
 /// refused the old number. The grandfathered names were left alone.
-pub const MAX_PT_IDENTIFIERS: usize = 2_060;
+/// LOWERED on 07/12/2026 from 2,060 to 2,059. The platform dialog (#182) was
+/// written in English, and `IdeApp::remember_platform` -- which had one
+/// Portuguese local -- went away when the decision it wrapped moved down to
+/// `crawrad_project::platforms::remember_by_key`. The gate demands equality,
+/// so the count falls by the one name that left.
+pub const MAX_PT_IDENTIFIERS: usize = 2_059;
 
 /// Maximum allowed Portuguese directory and file paths across `crates/` and `components/`.
 pub const MAX_PT_PATHS: usize = 10;

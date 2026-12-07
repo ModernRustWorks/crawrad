@@ -80,6 +80,12 @@ impl IdeApp {
 
     #[note("ide-app-explorer-actions-ideapp-alvo-do-cargo")]
     pub(crate) fn alvo_do_cargo(&self) -> Option<(std::path::PathBuf, String)> {
+        let (root, membro) = self.cargo_root_and_member()?;
+        Some((root, crawrad_project::generator::package_name_in(&membro)))
+    }
+
+    /// The workspace the open file belongs to, and the member inside it.
+    fn cargo_root_and_member(&self) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
         let form = self.host.active_file().filter(|f| is_form(f));
         let file = form.map(Into::into).or_else(|| self.active_file_path());
         let file = file.as_deref();
@@ -89,8 +95,15 @@ impl IdeApp {
         let membro = file
             .and_then(crawrad_project::workspace::document_member)
             .unwrap_or(root.clone());
-        let pacote = crawrad_project::generator::package_name_in(&membro);
-        Some((root, pacote))
+        Some((root, membro))
+    }
+
+    /// **The folder of the project Run works on** -- the member, not the
+    /// workspace around it. What a project declares about itself (#182) is
+    /// written in that folder.
+    #[note("ide-app-explorer-actions-ideapp-active-member-folder")]
+    pub(crate) fn active_member_folder(&self) -> Option<std::path::PathBuf> {
+        self.cargo_root_and_member().map(|(_, member)| member)
     }
 
     #[note("ide-app-explorer-actions-ideapp-plano-de-geracao")]

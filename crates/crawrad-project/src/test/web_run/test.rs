@@ -13,49 +13,6 @@ fn send_request(url: &str, path: &str) -> String {
 }
 
 #[test]
-fn is_web_project_true_and_false() {
-    let dir = std::env::temp_dir().join(format!("crawrad-test-web-project-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let member = dir.join("demo");
-    std::fs::create_dir_all(member.join("src")).unwrap();
-    std::fs::write(
-        member.join("src").join("main.rs"),
-        "fn main() {}
-",
-    )
-    .unwrap();
-    // The IDE asks from the workspace root, which has no `[package]` of its own.
-    std::fs::write(
-        dir.join("Cargo.toml"),
-        "[workspace]
-members = [\"demo\"]
-resolver = \"3\"
-",
-    )
-    .unwrap();
-
-    let non_web_cargo = "[package]
-name = \"demo\"
-version = \"0.1.0\"
-edition = \"2024\"
-";
-    std::fs::write(member.join("Cargo.toml"), non_web_cargo).unwrap();
-    assert!(!is_web_project(&dir, "demo"));
-
-    let web_cargo = format!(
-        "{non_web_cargo}
-[package.metadata.crawrad]
-platform = \"web\"
-"
-    );
-    std::fs::write(member.join("Cargo.toml"), web_cargo).unwrap();
-    assert!(is_web_project(&dir, "demo"));
-    assert!(!is_web_project(&dir, "other"));
-
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-#[test]
 fn index_html_names_wasm_target() {
     let html = index_html("my_app");
     assert!(html.contains("<title>my_app</title>"));

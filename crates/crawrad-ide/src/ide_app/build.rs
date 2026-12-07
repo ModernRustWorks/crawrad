@@ -606,7 +606,12 @@ impl IdeApp {
             self.status = Some(format!("{acao} — {pacote} ready"));
             return;
         }
-        if crawrad_project::web_run::is_web_project(&raiz, &pacote) {
+        // The browser or a window: the project's remembered answer (#182).
+        // For a project of one platform that is simply what it is.
+        if self
+            .active_member_folder()
+            .is_some_and(|m| crawrad_project::web_run::is_web_member(&m))
+        {
             self.status = Some(self.web_run.start(&raiz, &pacote));
             return;
         }

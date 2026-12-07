@@ -54,7 +54,7 @@ impl Tool {
             }
             Tool::RustAnalyzer => "Completion, hover, go to definition and errors as you type.",
             Tool::Debugger => "Breakpoints and stepping. Run works without it.",
-            Tool::WebTarget => "Only for Web App projects.",
+            Tool::WebTarget => "For projects that build for the browser.",
         }
     }
 

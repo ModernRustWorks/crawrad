@@ -77,6 +77,7 @@ impl IdeApp {
         self.draw_actions(cx);
         self.draw_standard(cx);
         self.draw_imagelist(cx);
+        self.draw_platform(cx);
         self.draw_quit(cx);
         self.draw_recover(cx);
         self.draw_options(cx);

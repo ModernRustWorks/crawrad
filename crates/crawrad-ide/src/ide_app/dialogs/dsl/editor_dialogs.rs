@@ -504,6 +504,48 @@ live_design! {
                 }
             }
 
+            // **Which platform does this Run go to?** (#182)
+            //
+            // Only a project that declares more than one family ever sees it,
+            // and only until it is answered: the answer is written in the
+            // project and the next Run uses it without asking again.
+            pub CrawradPlatformDialog = <CrawradDialogVeil> {
+                dlg = <CrawradDialog> {
+                    width: (CRAWRAD_PLATFORM_DLG_L), height: Fit,
+
+                    <CrawradDialogTitleBar> {
+                        platform_title = <CrawradDialogTitle> { text: "Run on which platform?" }
+                    }
+
+                    <CrawradDialogBody> {
+                        height: (CRAWRAD_PLATFORM_CORPO),
+                        flow: Down,
+                        spacing: (CRAWRAD_ESPACO_S)
+                        platform_question = <CrawradLabel> {
+                            width: Fill, height: Fit,
+                            draw_text: {
+                                text_style: <THEME_FONT_BOLD> { font_size: (CRAWRAD_FONTE_CABECALHO) }
+                            }
+                            text: ""
+                        }
+                        platform_hint = <CrawradLabelMuted> {
+                            width: Fill, height: Fit,
+                            text: "Run and Build remember your answer."
+                        }
+                    }
+
+                    <CrawradDialogFooter> {
+                        <CrawradFiller> {}
+                        platform_desktop = <CrawradDialogPrimaryButton> { text: "Desktop" }
+                        platform_web = <CrawradDialogButton> {
+                            width: (CRAWRAD_PLATFORM_BOTAO_L), text: "WebAssembly"
+                        }
+                        platform_mobile = <CrawradDialogButton> { text: "Mobile" }
+                        platform_cancel = <CrawradDialogButton> { text: "Cancel" }
+                    }
+                }
+            }
+
             pub CrawradQuitDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> {
                     width: (CRAWRAD_QUIT_DLG_L), height: Fit,

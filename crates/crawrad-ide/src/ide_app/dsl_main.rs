@@ -354,6 +354,7 @@ pub CrawradMainUi = <Window> {
             standard_dialog = <CrawradStandardDialog> {}
             imagelist_dialog = <CrawradImagelistDialog> {}
             addicon_dialog = <CrawradAddiconDialog> {}
+            platform_dialog = <CrawradPlatformDialog> {}
             quit_dialog = <CrawradQuitDialog> {}
             // The IDE's one tooltip, styled as the generated app's.
             ide_tooltip = <Tooltip> {
