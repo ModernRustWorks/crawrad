@@ -628,10 +628,10 @@ live_design! {
             }
             text: ""
         }
-        btn_att_remove = <CrawradPanelClose> {
+        btn_att_remove = <CrawradDrawnPanelClose> {
             width: 16.0, height: 16.0,
             margin: 0.,
-            text: ""
+            button = { width: 16.0, height: 16.0, padding: 0. }
         }
     }
 

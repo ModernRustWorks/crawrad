@@ -313,7 +313,7 @@ live_design! {
     pub CrawradEmptyState = <View> {
         width: Fill, height: Fill, flow: Down, align: { x: 0.5, y: 0.5 }, spacing: 10.0,
         padding: { left: 28.0, right: 28.0 }
-        icon = <CrawradLabelMuted> { draw_text: { text_style: <CRAWRAD_FONT_ICONS> { font_size: 21.0 } } }
+        icon = <CrawradChromeIcon> { width: 21.0, height: 21.0 }
         title = <CrawradLabel> {
             text: "This project has no form"
             draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO), text_style: <THEME_FONT_BOLD> { font_size: (CRAWRAD_FONTE_CORPO) } }

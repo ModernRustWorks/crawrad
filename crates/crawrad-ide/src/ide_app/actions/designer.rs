@@ -173,7 +173,8 @@ impl IdeApp {
 
         if self
             .painel(Panel::Components)
-            .button(id!(add_item))
+            .widget(id!(add_item))
+            .button(id!(button))
             .clicked(actions)
             && let Some(alvo) = self.collection_selection()
         {

@@ -62,7 +62,7 @@ live_design! {
         structure_header = <CrawradPanelHeader> {
             title = { text: "Structure" }
             preencher = <View> { width: Fill, height: 0. }
-            add_item = <CrawradPanelClose> {}
+            add_item = <CrawradDrawnPanelClose> {}
         }
         // The document tree: a PortalList filled by handle_draw_2d, one row per node of the open form (ADR 0027).
         structure_tree = <View> {
@@ -111,7 +111,9 @@ live_design! {
                 }
                 picker_class = <CrawradLabelMuted> { text: "" }
                 <CrawradFiller> {}
-                picker_arrow = <CrawradLabelMuted> { text: "", draw_text: { text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_PEQUENO) } } }
+                picker_arrow = <CrawradChromeIcon> {
+                    width: (CRAWRAD_FONTE_PEQUENO), height: (CRAWRAD_FONTE_PEQUENO)
+                }
             }
         }
 

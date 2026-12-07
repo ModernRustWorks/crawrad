@@ -45,7 +45,10 @@ impl IdeApp {
             .map(|d| d.selection().to_vec())
             .unwrap_or_default();
         let pode_add = self.collection_selection().is_some();
-        let botao = self.painel(Panel::Components).button(id!(add_item));
+        let botao = self
+            .painel(Panel::Components)
+            .widget(id!(add_item))
+            .button(id!(button));
         Self::habilitar(cx, &botao, pode_add);
 
         let alvo = inspector::header(self.host.doc().map(|d| d.ir()), &sel);
@@ -54,7 +57,8 @@ impl IdeApp {
             let picker = self.painel(Panel::Inspector).view(id!(inspector_picker));
             picker.label(id!(picker_name)).set_text(cx, name);
             picker.label(id!(picker_class)).set_text(cx, class);
-            (picker.label(id!(picker_arrow))).set_text(cx, icon::Chrome::ChevronDown.glyph());
+            let seta = picker.view(id!(picker_arrow));
+            self.paint_chrome_icon(cx, &seta, icon::Chrome::ChevronDown);
             self.alvo_na_tela = alvo;
         }
         if sel != self.selecao_na_arvore {
@@ -173,9 +177,8 @@ impl IdeApp {
             .set_visible(cx, !no_form);
         let empty = p.view(id!(no_form));
         empty.set_visible(cx, no_form);
-        empty
-            .label(id!(icon))
-            .set_text(cx, icon::Chrome::NewForm.glyph());
+        let vazio = empty.view(id!(icon));
+        self.paint_chrome_icon(cx, &vazio, icon::Chrome::NewForm);
         let hint = crawrad_project::creation::new_form_hint(self.project_kind.is_some());
         empty.label(id!(hint)).set_text(cx, hint);
     }

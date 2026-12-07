@@ -250,6 +250,15 @@ impl IdeApp {
             draw_rows! { cx, proximo, abas_do_editor, tab_labels, live_id!(EditorTab), |item, i, rotulo| {
                 item.button(id!(tab_label)).set_text(cx, rotulo);
                 let dirty = f64::from(u8::from(dirty_tabs.get(i) == Some(&true)));
+                // **The tab's X stays on the font, and it is the only one.**
+                // Its alpha is `mix(1.0, hover, dirty)` INSIDE the button's
+                // shader -- the X hides while the file is dirty and comes
+                // back under the mouse, where the dot is. A drawing laid over
+                // the button cannot know the button's hover, so converting it
+                // would have quietly dropped that behaviour. It moves when
+                // the strip can be sampled from the button's own shader, or
+                // when hover is driven from the tab rects the IDE already
+                // tracks (#181).
                 let close = item.button(id!(tab_close));
                 close.set_text(cx, icon::Chrome::Close.glyph());
                 close.apply_over(
