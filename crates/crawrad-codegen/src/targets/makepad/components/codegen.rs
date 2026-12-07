@@ -50,6 +50,11 @@ pub trait MakepadComponentCodegen: Send + Sync {
         EnterKey::Untouched
     }
 
+    #[crawrad_note::note("targets-makepad-components-codegen-fills-background")]
+    fn fills_background(&self, _node: &Node) -> Option<String> {
+        None
+    }
+
     #[crawrad_note::note(
         "targets-makepad-components-codegen-makepadcomponentcodegen-struct-definition"
     )]
@@ -164,3 +169,18 @@ pub struct AppState {
 /// Backward-compatibility alias for MakepadComponentCodegen.
 pub use MakepadComponentCodegen as ComponentCodegen;
 use crawrad_note::note;
+
+/// The colour a container really paints, for [`MakepadComponentCodegen::fills_background`].
+///
+/// The user's own `Color` wins when `ParentColor` is off and the colour is not
+/// transparent; otherwise the class's own chrome -- the very literal the
+/// emitter writes into the DSL.
+#[crawrad_note::note("targets-makepad-components-codegen-own-colour-or")]
+pub fn own_colour_or(node: &Node, chrome: &str) -> Option<String> {
+    if crate::targets::shared::parenting::paints_own_background(node)
+        && let Some(crawrad_ir::Value::Color(c)) = node.props.get("color")
+    {
+        return Some(crate::targets::shared::dsl_colour(&c.to_hex()));
+    }
+    Some(chrome.to_string())
+}

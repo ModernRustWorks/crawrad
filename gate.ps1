@@ -336,6 +336,86 @@ function Get-FreeGb {
     catch { return $null }
 }
 
+# **WHAT IS EATING THE DRIVE, named, measured and with the command to clear it.**
+#
+# The alarm used to say one thing -- `git worktree list` -- and on 06/12/2026
+# that advice was a dead end: there was ONE worktree, nothing to remove, and
+# 46 GB left. The agent read the alarm twice, found nothing to do, and carried
+# on; the owner found the disk himself. An alarm that names the wrong consumer
+# is worse than no alarm, because it is obeyed.
+#
+# So this measures. Only `target/` subtrees and only when the drive is already
+# below the mark, which keeps it cheap: those are where Rust puts the GB.
+function Get-DiskHogs {
+    $hogs = New-Object System.Collections.ArrayList
+    $root = [System.IO.Path]::GetPathRoot((Resolve-Path -LiteralPath $PSScriptRoot).Path)
+    $candidates = New-Object System.Collections.ArrayList
+    [void]$candidates.Add((Join-Path $PSScriptRoot 'target'))
+    try {
+        foreach ($d in Get-ChildItem $root -Directory -Force -ErrorAction SilentlyContinue) {
+            if ($d.Name -in @('System Volume Information', 'Recovery', '$RECYCLE.BIN')) { continue }
+            $t = Join-Path $d.FullName 'target'
+            if (Test-Path -LiteralPath $t) { [void]$candidates.Add($t) }
+            foreach ($sub in Get-ChildItem $d.FullName -Directory -Force -ErrorAction SilentlyContinue) {
+                $t2 = Join-Path $sub.FullName 'target'
+                if (Test-Path -LiteralPath $t2) { [void]$candidates.Add($t2) }
+            }
+        }
+    }
+    catch { }
+    foreach ($t in ($candidates | Select-Object -Unique)) {
+        try {
+            $gb = [math]::Round(((Get-ChildItem $t -Recurse -File -Force -ErrorAction SilentlyContinue |
+                        Measure-Object -Sum Length).Sum) / 1GB, 1)
+        }
+        catch { $gb = 0 }
+        if ($gb -ge 0.5) {
+            $row = New-Object psobject
+            $row | Add-Member -MemberType NoteProperty -Name 'Gb' -Value $gb
+            $row | Add-Member -MemberType NoteProperty -Name 'Path' -Value $t
+            [void]$hogs.Add($row)
+        }
+    }
+    return ($hogs | Sort-Object -Property Gb -Descending)
+}
+
+# **The whole cleanup, in the order that pays, with the command for each line.**
+#
+# Read it as a list of ACTIONS, not as a warning. The last line is an action
+# too, and it is the one that was missed: the owner supervises the disk, so the
+# number goes in the answer he reads, not only in this log.
+function Show-DiskCleanup {
+    param([double]$FreeGb, [int]$Mark)
+    Write-Host ''
+    Write-Host "DISK LOW -- $FreeGb GB free, below the $Mark GB mark." -ForegroundColor Red
+    Write-Host '  A Rust gate writes GB. Do these, in this order:' -ForegroundColor Red
+    Write-Host ''
+    $hogs = Get-DiskHogs
+    if ($hogs) {
+        Write-Host '  1. THE `target/` DIRECTORIES, biggest first -- delete the ones that are' -ForegroundColor Red
+        Write-Host '     not this repo`s own, and `cargo clean` is NOT needed for those:' -ForegroundColor Red
+        foreach ($h in $hogs) {
+            Write-Host ("        {0,8:N1} GB  {1}" -f $h.Gb, $h.Path) -ForegroundColor Red
+        }
+        Write-Host '     A throwaway project at the root of the drive (a past session`s probe)' -ForegroundColor Red
+        Write-Host '     can go WHOLE, not just its target.' -ForegroundColor Red
+    }
+    Write-Host '  2. BRANCHES AND WORKTREES, which is housekeeping and not space:' -ForegroundColor Red
+    Write-Host '        gh pr list --state all --json number,state,headRefName' -ForegroundColor Red
+    Write-Host '        -> every branch whose PR is MERGED is leftover: delete it on the' -ForegroundColor Red
+    Write-Host '           remote (`git push origin --delete`) and locally (`git branch -D`,' -ForegroundColor Red
+    Write-Host '           because a squash merge makes `-d` refuse every branch).' -ForegroundColor Red
+    Write-Host '        -> a branch with NO PR, or a PR closed unmerged, may be the only copy' -ForegroundColor Red
+    Write-Host '           of its commits: `git rev-list --count main..<branch>` first, and' -ForegroundColor Red
+    Write-Host '           LEAVE IT ALONE if the count is not zero.' -ForegroundColor Red
+    Write-Host '        git worktree list   -> remove the ones whose subject is closed.' -ForegroundColor Red
+    Write-Host '  3. SAY IT TO THE OWNER, in the answer, with the number.' -ForegroundColor Red
+    Write-Host '     He supervises RAM and disk -- it is his rule, and this line exists' -ForegroundColor Red
+    Write-Host '     because the two runs of 06/12/2026 printed the alarm and nobody told' -ForegroundColor Red
+    Write-Host '     him. Printing is not reporting.' -ForegroundColor Red
+    Write-Host ''
+}
+
 function Record-Step {
     param([string]$Name, [string]$State, [double]$Seconds)
     $row = New-Object psobject
@@ -672,12 +752,7 @@ elseif ($freeGb -lt $HALT_FREE_GB) {
 }
 elseif ($freeGb -lt $MinFreeGb) {
     $diskAlarm = "$freeGb GB free, below the $MinFreeGb GB mark"
-    Write-Host ''
-    Write-Host "DISK LOW -- $diskAlarm." -ForegroundColor Red
-    Write-Host '  A Rust gate writes GB. Clean up before the drive, not after it.' -ForegroundColor Red
-    Write-Host '  `git worktree list` first: a closed subject does not need its' -ForegroundColor Red
-    Write-Host '  worktree, and removing it keeps every commit on the branch.' -ForegroundColor Red
-    Write-Host ''
+    Show-DiskCleanup -FreeGb $freeGb -Mark $MinFreeGb
 }
 else {
     Write-Host "DISK: $freeGb GB free (mark: $MinFreeGb GB)." -ForegroundColor Green
@@ -959,9 +1034,8 @@ if ($null -ne $freeAfter) {
     if ($freeAfter -lt $MinFreeGb) {
         $diskTail = " -- DISK AT $freeAfter GB FREE, BELOW THE $MinFreeGb GB MARK$diskTail"
         Write-Host ''
-        Write-Host "DISK LOW -- $freeAfter GB free$cost." -ForegroundColor Red
-        Write-Host '  Clear it before the next run: `git worktree list`, and remove the' -ForegroundColor Red
-        Write-Host '  worktree of every subject already closed. The branch survives.' -ForegroundColor Red
+        Write-Host "THIS RUN$cost." -ForegroundColor Red
+        Show-DiskCleanup -FreeGb $freeAfter -Mark $MinFreeGb
     }
     else {
         Write-Host ''

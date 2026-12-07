@@ -885,3 +885,43 @@ fn the_rounding_defaults_to_what_slint_already_emits() {
         );
     }
 }
+
+/// **The floating label is offered where it is drawn, and nowhere else (#33).**
+///
+/// `makepad.TextLabel` carries its prefix for the reason ADR 0002 gives: a
+/// property enters the common core when every target honours it, and until
+/// then offering it everywhere would put a control in the Inspector of an
+/// egui project that does nothing there. egui and slint are frozen by the
+/// owner's rule of 05/12/2026, so the prefix is what keeps the Inspector
+/// honest in the meantime.
+///
+/// When they are unfrozen and draw it, this test is the one that has to
+/// change — which is the point of writing it down.
+#[test]
+fn the_floating_label_is_offered_to_makepad_and_withheld_from_the_frozen_targets() {
+    let r = crate::Registry::builtin();
+    for class in ["Edit", "MaskEdit"] {
+        let d = r
+            .get(class)
+            .unwrap_or_else(|| panic!("{class} must be in the catalogue"));
+        let keys_for = |alvo: &str| -> Vec<&str> { d.props_for(alvo).map(|p| p.key).collect() };
+        assert!(
+            keys_for("makepad").contains(&"makepad.TextLabel"),
+            "{class}: the Inspector must offer it when Makepad is generating"
+        );
+        for other in ["egui", "slint", "win32"] {
+            assert!(
+                !keys_for(other).contains(&"makepad.TextLabel"),
+                "{class}: {other} does not draw it, so offering it would be a lie"
+            );
+        }
+        // And `text_hint` stays where it was: the two are different properties,
+        // and this one every target honours.
+        for alvo in ["makepad", "egui", "slint"] {
+            assert!(
+                keys_for(alvo).contains(&"text_hint"),
+                "{class}: {alvo} lost the hint it already had"
+            );
+        }
+    }
+}

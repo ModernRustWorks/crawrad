@@ -33,6 +33,13 @@ impl ComponentDrawing for Desenho {
         };
         p.write_caption(legenda, &c.text, text_color(c), false);
     }
+
+    /// It fills its own rectangle, so it is what shows behind a control
+    /// standing on it -- the floating label of #33 cuts the field's border in
+    /// this colour.
+    fn fills_background(&self) -> Option<[f32; 4]> {
+        Some(MAKEPAD_PANEL)
+    }
 }
 
 #[crawrad_note::note("components-panel-caixa-de-superficie")]

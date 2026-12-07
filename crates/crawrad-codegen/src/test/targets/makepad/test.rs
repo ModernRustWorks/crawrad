@@ -3738,3 +3738,227 @@ fn pagination_lays_out_all_max_buttons_slots_makepad() {
         "CrawradPagination must not size cells by full widget height, which truncates a 230x44 control to 4 page buttons"
     );
 }
+
+/// **The patch takes the colour of what the APP really paints behind it.**
+///
+/// Found by pixels, not by reading: on 06/12/2026 the generated application
+/// put a `#242424` patch -- the form's colour -- on a field sitting on a
+/// `Panel` that the same application paints `#252538`. A rectangle of the
+/// wrong dark, right on the border, which is precisely what option C of #33
+/// promised would be invisible.
+///
+/// The cause was asking the wrong question. `paints_own_background` answers
+/// the RAD rule about whose colour WINS; a `Panel` with `ParentColor` on
+/// still paints its own chrome, and the child still has that behind it. Now
+/// the class answers, through `MakepadComponentCodegen::fills_background`,
+/// with the very constant its own emitter writes.
+#[test]
+fn the_patch_takes_the_colour_of_what_the_app_paints_behind_the_field() {
+    use crate::targets::makepad::components;
+
+    let patch = |src: &str| {
+        let marker = "draw_bg: { color: ";
+        let at = src
+            .find("edt_label = <View>")
+            .unwrap_or_else(|| panic!("no floating label in the generated form"));
+        let from = src[at..].find(marker).unwrap() + at + marker.len();
+        src[from..].split(' ').next().unwrap().to_string()
+    };
+
+    // on the form itself: the form's own colour
+    let on_form = edit_with_label("Nome fantasia", "Metalurgica Andrade", 24.0);
+    assert_eq!(
+        patch(&on_form),
+        crate::targets::makepad::drawing::FORM_BG_COLOR,
+        "on the form the patch is not the form's colour"
+    );
+
+    // on each container that paints: ITS colour, and the same string the
+    // container's own emitter wrote into the DSL
+    for (class, fill) in [
+        ("Panel", components::panel::BACKGROUND),
+        ("GroupBox", components::group_box::BACKGROUND),
+        ("ScrollBox", components::scroll_box::BACKGROUND),
+    ] {
+        let src = edit_with_label_inside(class);
+        assert_eq!(
+            patch(&src),
+            fill,
+            "inside a {class} the patch is painted in the wrong colour — on \
+             screen that is a rectangle of another dark sitting on the border"
+        );
+        assert!(
+            src.contains(&format!("draw_bg: {{ color: {fill} }}")),
+            "the {class} itself stopped painting {fill}: the patch would now \
+             match nothing"
+        );
+    }
+}
+
+/// The same field, but inside a container of the given class.
+fn edit_with_label_inside(container: &str) -> String {
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+    let holder = reg
+        .instantiate(container, "holder", Rect::new(4.0, 4.0, 400.0, 120.0))
+        .unwrap();
+    let _ = doc.add_child("Form1", holder);
+    let mut n = reg
+        .instantiate("Edit", "edt", Rect::new(8.0, 8.0, 200.0, 24.0))
+        .unwrap();
+    n.props.insert(
+        "makepad.TextLabel".to_string(),
+        crawrad_ir::Value::Str("Nome fantasia".to_string()),
+    );
+    n.props.insert(
+        "text".to_string(),
+        crawrad_ir::Value::Str("Metalurgica Andrade".to_string()),
+    );
+    let _ = doc.add_child("holder", n);
+    let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+    files.iter().map(|f| f.conteudo.as_str()).collect()
+}
+
+/// Builds one `Edit` with the given label, text and height, and returns
+/// everything the Makepad target emitted for it.
+fn edit_with_label(label: &str, text: &str, h: f32) -> String {
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+    let mut n = reg
+        .instantiate("Edit", "edt", Rect::new(8.0, 8.0, 200.0, h))
+        .unwrap();
+    n.props.insert(
+        "makepad.TextLabel".to_string(),
+        crawrad_ir::Value::Str(label.to_string()),
+    );
+    n.props
+        .insert("text".to_string(), crawrad_ir::Value::Str(text.to_string()));
+    let _ = doc.add_child("Form1", n);
+    let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+    files.iter().map(|f| f.conteudo.as_str()).collect()
+}
+
+/// **The Edit carries its own floating label (#33), and a field without one
+/// comes out byte for byte what it was.**
+///
+/// The owner's option C, measured in the emitted text rather than argued:
+///
+/// | the field | what is emitted |
+/// |---|---|
+/// | no label | no label widget, no sync call, the wrapper untouched |
+/// | label, empty, 44 px | the label hidden, the label inside as `empty_text` |
+/// | label, with content, 44 px | the label shown ON the border, the field's text NOT moved |
+/// | label, with content, 24 px | the same, because the height never enters the sum |
+///
+/// The geometry is NOT spelled out here: it is read back from
+/// `crawrad_component::text_line::floating_label`, the same function the
+/// designer canvas calls. A test that re-typed the numbers would pass while
+/// the two drawers disagreed, which is the whole defect of #582.
+#[test]
+fn the_edit_carries_its_own_floating_label() {
+    use crawrad_component::text_line::{
+        LABEL_INSET_X, LABEL_PAD_X, cap_centred_top, floating_label, font_px,
+    };
+
+    let g = floating_label(10.0);
+    // What an unlabelled field writes for its own text, at each height. In
+    // option C the LABELLED field has to write the very same line.
+    let centred = |h: f32| format!("padding: {{ top: {:.1},", cap_centred_top(h, font_px(10.0)));
+
+    // ---- no label: nothing of #33 reaches the generated form ---------------
+    let bare = edit_with_label("", "", 24.0);
+    assert!(
+        !bare.contains("edt_label"),
+        "a field with no label got a label widget"
+    );
+    assert!(
+        !bare.contains("set_floating_label"),
+        "a field with no label got the sync call"
+    );
+    assert!(
+        bare.contains("width: Fit, height: Fit\n                edt = <TextInput>"),
+        "the wrapper of a labelless field changed shape"
+    );
+
+    // ---- label, empty and unfocused: the label IS the placeholder ----------
+    let empty = edit_with_label("Nome fantasia", "", 44.0);
+    assert!(
+        empty.contains("width: Fit, height: Fit\n                edt = <TextInput>"),
+        "the wrapper changed shape for a labelled field — the label is its \
+         SIBLING precisely so that it does not"
+    );
+    assert!(
+        empty.contains("}\n            edt_label = <View> {"),
+        "the label did not come out as a sibling of the field's wrapper"
+    );
+    assert!(
+        empty.contains("edt_label = <View> {\n                visible: false"),
+        "the label should start hidden on an empty, unfocused field"
+    );
+    assert!(
+        empty.contains("empty_text: \"Nome fantasia\""),
+        "unfloated, the label has to be what the empty field says"
+    );
+    assert!(
+        empty.contains(&format!("font_size: {} }}", g.points)),
+        "the label is not at the 75 % the shared geometry declares"
+    );
+    assert!(
+        empty.contains(&centred(44.0)),
+        "an unfloated field must keep the centred text it always had"
+    );
+    assert!(
+        empty.contains("crawrad_runtime_makepad::edit::set_floating_label(")
+            && empty.contains("\"Nome fantasia\","),
+        "the sync call did not come out carrying the label"
+    );
+
+    // ---- label and content: it climbed ONTO the border ---------------------
+    let filled = edit_with_label("Nome fantasia", "Metalurgica Andrade", 44.0);
+    assert!(
+        filled.contains("edt_label = <View> {\n                visible: true"),
+        "content on the field should have floated the label"
+    );
+    assert!(
+        filled.contains("empty_text: \"\""),
+        "floated, the label gives the inside back to the hint (empty here)"
+    );
+    assert!(
+        filled.contains(&centred(44.0)),
+        "**the field's own text MOVED**: option C exists so that it does not"
+    );
+    assert!(
+        filled.contains(&format!(
+            "margin: {{left: {}, top: {}}}",
+            8.0 + LABEL_INSET_X - LABEL_PAD_X,
+            8.0 + g.top
+        )),
+        "the label is not ON the border where the shared geometry puts it"
+    );
+    assert!(
+        filled.contains(&format!(
+            "padding: {{left: {LABEL_PAD_X}, right: {LABEL_PAD_X}}}"
+        )),
+        "the patch has no padding, so the border would touch the letters"
+    );
+    assert!(
+        filled.contains("show_bg: true")
+            && filled.contains(&format!(
+                "draw_bg: {{ color: {} }}",
+                crate::targets::makepad::drawing::FORM_BG_COLOR
+            )),
+        "the patch that CUTS the border is not painted in the form's own colour"
+    );
+
+    // ---- the birth size: 200x24 carries the label exactly the same ---------
+    let short = edit_with_label("Nome fantasia", "Metalurgica Andrade", 24.0);
+    assert!(
+        short.contains("edt_label = <View> {\n                visible: true"),
+        "a 200x24 field has to float its label as any other does — on the \
+         border there is no height to run out of"
+    );
+    assert!(
+        short.contains(&centred(24.0)),
+        "a 24 px field must keep its text exactly where it always was"
+    );
+}

@@ -234,13 +234,10 @@ fn form_designer_rs_inner(
     };
     // A light form is a white page, and `thSystem` is one in the browser
     let light_page = page_light(root);
-    let bg_color = form_color
-        .as_deref()
-        .unwrap_or(if light_page == PageLight::Always {
-            "#ffffff"
-        } else {
-            drawing::FORM_BG_COLOR
-        });
+    // The same answer `form_background` gives, and it gives it to the floating
+    // label of #33 as well: one place says what the form paints.
+    let bg_color = form_background(root);
+    let bg_color = bg_color.as_str();
     let light_page_call = if form_color.is_none() && light_page == PageLight::InBrowser {
         "            #[cfg(target_arch = \"wasm32\")]\n\
          \x20           crawrad_runtime_makepad::look::light_page(cx, &self.ui);\n"
@@ -889,6 +886,64 @@ enum PageLight {
     InBrowser,
     /// `thDark`.
     Never,
+}
+
+/// **The colour the form paints behind everything.**
+///
+/// Its own `Color` when it has one, a white page when the form is declared
+/// light, and the theme's otherwise. It is a function because two callers need
+/// the same answer: the form itself, and the floating label of #33, which has
+/// to paint over the field's top border in the colour of whatever is behind
+/// the field.
+#[note("targets-makepad-form-form-background")]
+pub fn form_background(root: &Node) -> String {
+    match root.props.get("color") {
+        Some(crawrad_ir::Value::Color(c)) if c.a > 0 => {
+            crate::targets::shared::dsl_colour(&c.to_hex())
+        }
+        _ => {
+            if page_light(root) == PageLight::Always {
+                "#ffffff".to_string()
+            } else {
+                drawing::FORM_BG_COLOR.to_string()
+            }
+        }
+    }
+}
+
+/// **What is painted BEHIND this control** (#33).
+///
+/// The nearest container that paints its own background wins; if none does,
+/// the form's own colour does. That is not a guess about RAD semantics but the
+/// rule the house already states in
+/// [`crate::targets::shared::parenting::paints_own_background`]: with
+/// `ParentColor` on, a control paints NOTHING and whatever is behind it shows
+/// through, at any depth.
+///
+/// The floating label of #33 needs it because its patch of background CUTS
+/// the field's top border, and a patch in the wrong colour is worse than no
+/// patch at all.
+#[note("targets-makepad-form-background-behind")]
+pub fn background_behind(doc: &Document, node_id: &str) -> String {
+    for ancestor in doc.ancestors(node_id) {
+        let Some(n) = doc.node(&ancestor) else {
+            continue;
+        };
+        // The question is NOT the RAD `ParentColor` one. A `Panel` with
+        // `ParentColor` on still paints its own chrome in the generated app,
+        // and a field on it has THAT behind it -- measured in pixels on
+        // 06/12/2026, when the patch came out #242424 over a #252538 panel.
+        // So the class answers, with the same constant its emitter writes.
+        if let Some(codegen) = super::components::for_class(&n.class)
+            && let Some(fill) = codegen.fills_background(n)
+        {
+            return fill;
+        }
+    }
+    match doc.node(&doc.root) {
+        Some(root) => form_background(root),
+        None => drawing::FORM_BG_COLOR.to_string(),
+    }
 }
 
 fn page_light(root: &Node) -> PageLight {

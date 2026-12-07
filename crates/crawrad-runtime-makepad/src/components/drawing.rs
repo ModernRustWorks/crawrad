@@ -64,6 +64,48 @@ impl<'a> Scene<'a> {
         c.children.iter().filter_map(|f| self.todos.get(f))
     }
 
+    /// **What is painted BEHIND this control** (#33).
+    ///
+    /// The nearest ancestor that fills its own rectangle wins; when none does,
+    /// it is the form's paper. The same rule the generator applies to the
+    /// document (`targets::makepad::form::background_behind`), asked of the
+    /// scene instead — and the answer is a DIFFERENT colour on purpose: the
+    /// canvas paints its paper `MAKEPAD_PAPER` where the generated app paints
+    /// `#242424`. What the two sides share is the geometry, not the palette;
+    /// each has to be right in its own world, because this colour is what
+    /// CUTS the field's border behind a floating label.
+    ///
+    /// # Its limit, declared
+    ///
+    /// Only the classes that fill a rectangle on this canvas are listed, and a
+    /// container that paints nothing (`GroupBox`, `TabSheet`) correctly lets
+    /// the walk carry on past it. A container that starts filling has to be
+    /// added here, and the cost of forgetting is a patch of the wrong colour
+    /// on one field — visible at a glance, which is why this is a list and not
+    /// a guess.
+    #[note("components-drawing-scene-fill-behind")]
+    pub fn fill_behind(&self, c: &MakepadCtl) -> [f32; 4] {
+        let mut id = c.base.parent.clone();
+        // The same 64 of `Document::ancestors`: a corrupted tree with a cycle
+        // must not freeze the designer.
+        for _ in 0..64 {
+            let Some(parent) = self.todos.get(&id) else {
+                break;
+            };
+            // **Each class answers for itself** (`fills_background`), and that
+            // is not a style preference here: a list of class names in this
+            // file is what `the_per_component_file_answers_only_for_its_own_class`
+            // refused, and the refusal was right -- a new container that
+            // painted a background would have had to remember a list it does
+            // not own.
+            if let Some(fill) = crate::components::desenho_de(&parent.class).fills_background() {
+                return fill;
+            }
+            id = parent.base.parent.clone();
+        }
+        crate::components::comum::MAKEPAD_PAPER
+    }
+
     #[note("components-drawing-scene-children-of-class")]
     pub fn children_of_class<'b>(
         &'b self,
@@ -100,6 +142,70 @@ pub trait ComponentDrawing: Sync {
     #[note("components-drawing-componentdrawing-clips-to-own-box")]
     fn clips_to_own_box(&self) -> bool {
         true
+    }
+
+    /// **The colour this class fills its own rectangle with**, if it fills one.
+    ///
+    /// `None` -- the default -- means the class paints no background behind its
+    /// children, so whatever is behind IT shows through: `GroupBox` draws a
+    /// frame and nothing else, and that is why a panel's colour reaches a
+    /// control inside a group box on the panel.
+    ///
+    /// # Why the class answers, instead of a list somewhere
+    ///
+    /// The floating label of #33 needs to know what colour is behind a field,
+    /// to cut the field's border in that colour. The first version asked a
+    /// list of class names inside [`Scene::fill_behind`], and
+    /// `the_per_component_file_answers_only_for_its_own_class` refused it --
+    /// rightly: a container that starts filling its rectangle would have had
+    /// to remember to edit a list in another file. Here it declares it where
+    /// it draws it, one line away from the call that paints it.
+    #[note("components-drawing-componentdrawing-fills-background")]
+    fn fills_background(&self) -> Option<[f32; 4]> {
+        None
+    }
+
+    /// **How far above its own box this class draws, in px** (#33).
+    ///
+    /// Zero for everything but the three text fields, whose floating label
+    /// sits ON the top border and so half outside the rectangle. The clip of
+    /// the box's own content ([`crate::canvas::content_clip_of`]) grows by
+    /// this much, and only upward: a field goes on cutting its content at its
+    /// sides and at its foot, which is what makes a narrow field look narrow.
+    ///
+    /// It takes the font in POINTS because the label's size is 75 % of the
+    /// field's text, and the field may be inheriting that from the form.
+    #[note("components-drawing-componentdrawing-overhang-top")]
+    fn overhang_top(&self, c: &MakepadCtl, points: f32) -> f32 {
+        if !self.carries_floating_label() {
+            return 0.0;
+        }
+        crate::components::edit::label_overhang(c, points, &self.shown_text(c))
+    }
+
+    /// **Does this class carry the floating label of #33?**
+    ///
+    /// The switch is here, and not a list of class names somewhere, because
+    /// it has to say the same thing as the GENERATOR: a class that paints a
+    /// label the application will not show makes the canvas lie (#582). That
+    /// is why the `DateTimePicker` answers `false` today even though it draws
+    /// through [`crate::components::edit::draw_text_box`] — it has an
+    /// emitter of its own, with no label in it yet (#184).
+    #[note("components-drawing-componentdrawing-carries-floating-label")]
+    fn carries_floating_label(&self) -> bool {
+        false
+    }
+
+    /// **The text this class SHOWS**, which is not always `c.text`.
+    ///
+    /// A `MaskEdit` shows its mask's placeholders over an empty value; a
+    /// `DateTimePicker` shows a formatted date and keeps nothing in `text` at
+    /// all. Whether the label floats, and how much room the clip has to give
+    /// it, are decided from this one answer — computing it twice is exactly
+    /// how the label came to be cut in half on 06/12/2026.
+    #[note("components-drawing-componentdrawing-shown-text")]
+    fn shown_text(&self, c: &MakepadCtl) -> String {
+        c.text.clone()
     }
 
     #[note("components-drawing-componentdrawing-draws-over-children")]

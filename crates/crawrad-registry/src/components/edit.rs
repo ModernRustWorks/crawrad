@@ -14,6 +14,7 @@ pub fn edit() -> ComponentDesc {
             Props::password_char(""),
             Props::readonly(false),
             Props::text_hint(""),
+            Props::makepad_text_label(""),
             Props::numbers_only(false),
             Props::max_length(0),
             Props::alignment("taLeftJustify"),

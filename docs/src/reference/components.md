@@ -589,6 +589,7 @@ Class `MaskEdit` · born as `mask_edit1` · targets: all
 | PasswordChar | text | — | Behavior |
 | ReadOnly | true / false | false | Behavior |
 | TextHint | text | — | Appearance |
+| TextLabel | text | — | Appearance |
 | NumbersOnly | true / false | false | Behavior |
 | MaxLength | whole number 0..2147483647 | 0 | Behavior |
 | Alignment | one of: taLeftJustify, taCenter, taRightJustify | taLeftJustify | Appearance |
@@ -1330,6 +1331,7 @@ Class `Edit` · born as `edit1` · targets: all
 | PasswordChar | text | — | Behavior |
 | ReadOnly | true / false | false | Behavior |
 | TextHint | text | — | Appearance |
+| TextLabel | text | — | Appearance |
 | NumbersOnly | true / false | false | Behavior |
 | MaxLength | whole number 0..2147483647 | 0 | Behavior |
 | Alignment | one of: taLeftJustify, taCenter, taRightJustify | taLeftJustify | Appearance |

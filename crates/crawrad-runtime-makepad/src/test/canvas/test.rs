@@ -1328,7 +1328,7 @@ fn o_conteudo_e_recortado_pela_propria_caixa_do_controle() {
     let rt = runtime_do_vazamento();
     let c = rt.ctl("button3").expect("the child is in the model");
     assert_eq!(
-        content_clip_of(c),
+        content_clip_of(c, None),
         Some(c.rect),
         "the content clip is the ENTIRE box — neither shrunk nor enlarged"
     );
@@ -1363,7 +1363,7 @@ fn o_selo_do_nao_visual_escapa_do_recorte_da_propria_caixa() {
 
     let c = rt.ctl("ActionList1").expect("the badge is in the model");
     assert_eq!(
-        content_clip_of(c),
+        content_clip_of(c, None),
         None,
         "the badge writes the name OUTSIDE the rectangle: clipping it erases the name"
     );
@@ -1386,7 +1386,11 @@ fn o_recorte_do_pai_e_o_da_propria_caixa_nao_se_substituem() {
         .rect;
 
     assert_eq!(clip_of(c, rt.form_rect()), pai, "parent clip (#111)");
-    assert_eq!(content_clip_of(c), Some(c.rect), "own box clip (#129)");
+    assert_eq!(
+        content_clip_of(c, None),
+        Some(c.rect),
+        "own box clip (#129)"
+    );
     assert_ne!(
         clip_of(c, rt.form_rect()),
         c.rect,

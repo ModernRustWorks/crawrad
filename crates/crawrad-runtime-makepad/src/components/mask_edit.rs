@@ -22,11 +22,28 @@ impl ComponentDrawing for Drawing {
         CLASS
     }
 
-    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
+    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
+        draw_text_box(
+            p,
+            c,
+            r,
+            &self.shown_text(c),
+            scene,
+            self.carries_floating_label(),
+        );
+    }
+
+    fn carries_floating_label(&self) -> bool {
+        true
+    }
+
+    /// The mask shows its placeholders even with nothing typed, and THAT is
+    /// what floats the label — asking `c.text` here is what cut it in two.
+    fn shown_text(&self, c: &MakepadCtl) -> String {
         let mask = match c.props.get("edit_mask") {
             Some(Value::Str(s)) => s.as_str(),
             _ => "",
         };
-        draw_text_box(p, c, r, &crawrad_runtime::mask::shown_text(mask, &c.text));
+        crawrad_runtime::mask::shown_text(mask, &c.text)
     }
 }
