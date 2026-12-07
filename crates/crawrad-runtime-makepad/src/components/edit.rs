@@ -53,28 +53,36 @@ pub fn label_overhang(c: &MakepadCtl, points: f32, text: &str) -> f32 {
     crawrad_component::text_line::floating_label(points).height / 2.0
 }
 
-#[crawrad_note::note("components-edit-draw-text-box")]
-pub fn draw_text_box(
+/// The label a boxed field carries, or `""`.
+#[crawrad_note::note("components-edit-field-label")]
+pub fn field_label(c: &MakepadCtl) -> &str {
+    match c.props.get("makepad.TextLabel") {
+        Some(Value::Str(s)) => s.as_str(),
+        _ => "",
+    }
+}
+
+/// **The FRAME of a boxed field, and the label that hangs on it** (#184).
+///
+/// Every boxed field draws its box through here, so the floating label of
+/// #33 reaches all of them from one place -- as `InputDecoration` does in
+/// Flutter, where the label belongs to the decoration of the box and not to
+/// the editor inside it. What a class draws INSIDE the frame stays its own.
+///
+/// `content` is what the field is showing. The label floats over content and
+/// sits inside the box while there is none: the half of Flutter's
+/// `floatingLabelBehavior: auto` a canvas can answer, since nothing has
+/// focus on a designer canvas.
+#[crawrad_note::note("components-edit-draw-field-frame")]
+pub fn draw_field_frame(
     p: &mut Brush,
     c: &MakepadCtl,
     r: Rect,
-    text: &str,
+    content: &str,
     scene: &Scene,
     labelled: bool,
 ) {
     p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
-    let dentro = p.inset(r);
-
-    let alignment = match c.props.get("alignment") {
-        Some(Value::Enum(s)) | Some(Value::Str(s)) => s.as_str(),
-        _ => "taLeftJustify",
-    };
-
-    let pwd_char = match c.props.get("password_char") {
-        Some(Value::Str(s)) if !s.is_empty() => s.chars().next(),
-        _ => None,
-    };
-
     // ---- the field's own floating label (#33) -------------------------------
     //
     // **The owner's option C**: the label lands ON the top border, half above
@@ -91,7 +99,7 @@ pub fn draw_text_box(
         Some(Value::Str(s)) => s.as_str(),
         _ => "",
     };
-    let floats = labelled && !label.is_empty() && !text.is_empty();
+    let floats = labelled && !label.is_empty() && !content.is_empty();
     if floats {
         use crawrad_component::text_line::{LABEL_INSET_X, LABEL_PAD_X, floating_label};
         let g = floating_label(p.font_points());
@@ -126,6 +134,29 @@ pub fn draw_text_box(
             p.write_aligned(line, label, MAKEPAD_TEXT_DIM, "taLeftJustify");
         });
     }
+}
+
+#[crawrad_note::note("components-edit-draw-text-box")]
+pub fn draw_text_box(
+    p: &mut Brush,
+    c: &MakepadCtl,
+    r: Rect,
+    text: &str,
+    scene: &Scene,
+    labelled: bool,
+) {
+    draw_field_frame(p, c, r, text, scene, labelled);
+    let dentro = p.inset(r);
+
+    let alignment = match c.props.get("alignment") {
+        Some(Value::Enum(s)) | Some(Value::Str(s)) => s.as_str(),
+        _ => "taLeftJustify",
+    };
+
+    let pwd_char = match c.props.get("password_char") {
+        Some(Value::Str(s)) if !s.is_empty() => s.chars().next(),
+        _ => None,
+    };
 
     if !text.is_empty() {
         let display_text = if let Some(ch) = pwd_char {
@@ -141,7 +172,9 @@ pub fn draw_text_box(
         };
         // Unfloated, the LABEL is the placeholder, and the hint only gets the
         // inside once the label has left it — the same order the generated
-        // `empty_text` follows.
+        // `empty_text` follows. The label itself now comes from the frame
+        // (#184), which is the only thing that knows about it.
+        let label = field_label(c);
         let placeholder = if label.is_empty() { text_hint } else { label };
         if !placeholder.is_empty() {
             p.write_aligned(dentro, placeholder, MAKEPAD_TEXT_DIM, alignment);

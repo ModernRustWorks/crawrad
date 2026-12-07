@@ -224,63 +224,15 @@ pub fn emit_dsl(
     // The price of the choice is the patch of background that cuts the border:
     // it has to be the colour of whatever is BEHIND the field, and that is why
     // this function needs the document and not only the node.
-    use crawrad_component::text_line::{LABEL_INSET_X, LABEL_PAD_X, floating_label};
+    // The label hangs on the field's FRAME, so it is emitted by the one
+    // function every boxed field uses (#184). What stays here is the single
+    // decision this class makes: whether it floats before anybody touches
+    // the form -- Flutter's `auto`, settled for a form at rest.
     let text_label = layout::str_val(node, "makepad.TextLabel").unwrap_or("");
-    let label_esc = text_label.replace('\\', "\\\\").replace('"', "\\\"");
-    let points = font_points(node);
-    let geometry = floating_label(points);
-    // Flutter's `floatingLabelBehavior: auto`, settled here for what the form
-    // shows before anybody touches it: nothing has focus yet, so the label is
-    // up only over content. The run time half (`edit::set_floating_label`)
-    // takes it from there, and it is what answers focus.
     let floats = !text_label.is_empty() && !text.is_empty();
-    // Unfloated, the label IS the placeholder — that is what makes a labelled
-    // field readable before the first click. The hint only gets the inside
-    // once the label has left it.
-    let empty_text = if text_label.is_empty() || floats {
-        hint_esc.clone()
-    } else {
-        label_esc.clone()
-    };
-    let label_points = geometry.points;
-    // The label's TEXT lines up with the field's own text, so its patch of
-    // background starts its own padding to the left of that.
-    let label_x = x + LABEL_INSET_X - LABEL_PAD_X;
-    let label_y = y + geometry.top;
-    let behind = super::super::form::background_behind(doc, &node.id);
-    // **Nothing of #33 is emitted for a field with no label**, and that is the
-    // contract of the blank default: the DSL below comes out byte for byte
-    // what it was, down to the wrapper's flow.
-    let label_dsl = if text_label.is_empty() {
-        String::new()
-    } else {
-        // **The label is a SIBLING of the field's wrapper, not a child of
-        // it.** The wrapper is `Fit`, so a child half above its own top
-        // edge would be laid out against a box that does not reach there;
-        // the form's body is `flow: Overlay` and spans the whole form,
-        // which is what a label standing ON the border needs. It also
-        // leaves the wrapper byte for byte what it was.
-        //
-        // It comes out right AFTER its own field, so it paints over that
-        // field's border. A control emitted later would paint over the
-        // label — which only shows where two controls overlap, and the
-        // designer does not stack fields.
-        format!(
-            "            {name}_label = <View> {{\n\
-                 \x20               visible: {floats}\n\
-                 \x20               width: Fit, height: Fit\n\
-                 \x20               margin: {{left: {label_x}, top: {label_y}}}\n\
-                 \x20               padding: {{left: {LABEL_PAD_X}, right: {LABEL_PAD_X}}}\n\
-                 \x20               show_bg: true\n\
-                 \x20               draw_bg: {{ color: {behind} }}\n\
-                 \x20               line = <Label> {{\n\
-                 \x20                   margin: 0.0, padding: 0.0\n\
-                 \x20                   draw_text: {{ color: #a6adc8, text_style: {{ font_size: {label_points} }} }}\n\
-                 \x20                   text: \"{label_esc}\"\n\
-                 \x20               }}\n\
-                 \x20           }}\n"
-        )
-    };
+    let points = font_points(node);
+    let empty_text = super::field_label::inside_text(node, &hint_esc, floats);
+    let label_dsl = super::field_label::floating_label_dsl(doc, node, &name, x, y, points, floats);
     let flags = util::text_input_flags(node);
     let numeric = if matches!(
         node.props.get("numbers_only"),
@@ -346,7 +298,9 @@ pub fn text_top(node: &Node, h: f32) -> f32 {
 }
 
 #[crawrad_note::note("targets-makepad-components-edit-font-points")]
-fn font_points(node: &Node) -> f32 {
+/// The font size of a field, in points: the label's geometry is a fraction
+/// of it, so every boxed field asks the same question the same way (#184).
+pub(crate) fn font_points(node: &Node) -> f32 {
     let own_font = crate::targets::shared::parenting::uses_own_font(node);
     match node.props.get("font") {
         Some(crawrad_ir::Value::Font(f)) if own_font && f.size > 0.0 => f.size,

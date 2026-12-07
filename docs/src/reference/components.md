@@ -918,6 +918,7 @@ Class `SpinEdit` · born as `spin_edit1` · targets: all
 | MaxValue | whole number -2147483648..2147483647 | 0 | Behavior |
 | Increment | whole number 1..2147483647 | 1 | Behavior |
 | EditorEnabled | true / false | true | Behavior |
+| TextLabel | text | — | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 
@@ -1279,6 +1280,7 @@ Class `ComboBox` · born as `combo_box1` · targets: all
 | Style | one of: DropDownList, DropDown | DropDownList | Appearance |
 | Sorted | true / false | false | Behavior |
 | DropDownCount | whole number 1..100 | 8 | Appearance |
+| TextLabel | text | — | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 | Color | color | #00000000 | Appearance |
@@ -1901,6 +1903,7 @@ Class `DateTimePicker` · born as `date_time_picker1` · targets: all
 | MinDate | text | — | Behavior |
 | MaxDate | text | — | Behavior |
 | BorderRadius | whole number 0..512 | 4 | Appearance |
+| TextLabel | text | — | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 | Color | color | #00000000 | Appearance |

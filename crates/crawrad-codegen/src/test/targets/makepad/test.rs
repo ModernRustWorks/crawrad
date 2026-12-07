@@ -3962,3 +3962,62 @@ fn the_edit_carries_its_own_floating_label() {
         "a 24 px field must keep its text exactly where it always was"
     );
 }
+
+/// Emits a boxed field of `class` carrying `label`, and gives back the text.
+fn field_with_label(class: &str, prefix: &str, label: &str) -> String {
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+    let mut n = reg
+        .instantiate(class, prefix, Rect::new(8.0, 8.0, 200.0, 24.0))
+        .unwrap();
+    n.props.insert(
+        "makepad.TextLabel".to_string(),
+        crawrad_ir::Value::Str(label.to_string()),
+    );
+    let _ = doc.add_child("Form1", n);
+    let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+    files.iter().map(|f| f.conteudo.as_str()).collect()
+}
+
+/// **Every boxed field emits the floating label, and the DateTimePicker's
+/// divergence is closed** (#184).
+///
+/// The label hangs on the frame, as `InputDecoration` does in Flutter, so
+/// the classes that draw a box all carry it. This asks the emitted text for
+/// three things per class, because each one was a separate way to be wrong:
+///
+/// - the label's own widget EXISTS — the `DateTimePicker` painted it on the
+///   canvas and emitted nothing, so `Date of birth` floated in the designer
+///   and was absent in the running app (measured 06/12, rule #582);
+/// - it carries the label's TEXT, not an empty string;
+/// - a field with NO label emits no label widget at all, which is the
+///   contract of the blank default and what keeps every other example byte
+///   for byte what it was.
+#[test]
+fn every_boxed_field_emits_its_floating_label() {
+    for (class, prefix) in [
+        ("Edit", "edt"),
+        ("MaskEdit", "msk"),
+        ("SpinEdit", "spn"),
+        ("DateTimePicker", "dtp"),
+        ("ComboBox", "cbo"),
+    ] {
+        let com = field_with_label(class, prefix, "Date of birth");
+        assert!(
+            com.contains("_label = <View> {"),
+            "{class}: the floating label is not emitted, so the canvas would \
+             paint a label the application does not show (#582)"
+        );
+        assert!(
+            com.contains("text: \"Date of birth\""),
+            "{class}: the label widget came out without the label's text"
+        );
+
+        let sem = field_with_label(class, prefix, "");
+        assert!(
+            !sem.contains("_label = <View> {"),
+            "{class}: a field with NO label emitted one anyway — the blank \
+             default has to leave the output byte for byte what it was"
+        );
+    }
+}

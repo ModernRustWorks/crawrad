@@ -96,7 +96,7 @@ impl MakepadComponentCodegen for SpinEditCodegen {
 
     fn emit_dsl(
         &self,
-        _doc: &Document,
+        doc: &Document,
         _reg: &crawrad_registry::Registry,
         node: &Node,
         x: f32,
@@ -150,6 +150,17 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         } else {
             ""
         };
+        // The label hangs on the FRAME (#184): a SpinEdit always shows a
+        // number, so it always floats.
+        let label_dsl = super::field_label::floating_label_dsl(
+            doc,
+            node,
+            &name,
+            x,
+            y,
+            super::edit::font_points(node),
+            true,
+        );
         Ok(format!(
             "            {name} = <View> {{\n\
              \x20               {pos}\n\
@@ -167,7 +178,8 @@ impl MakepadComponentCodegen for SpinEditCodegen {
              \x20                       {name}_down_icon = <CrawradIconChevronDown> {{ }}\n\
              \x20                   }}\n\
              \x20               }}\n\
-             \x20           }}\n",
+             \x20           }}\n\
+             {label_dsl}",
             right = STEPS + 6.0,
         ))
     }

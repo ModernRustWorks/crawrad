@@ -851,10 +851,16 @@ fn slints_own_rounding_is_offered_to_slint_and_withheld_from_the_others() {
         }
         // AND THE LISTS MUST ACTUALLY DIFFER. Asserting one key in and one key out
         // would still pass if `props_for` returned everything for every target.
+        //
+        // The SETS, not their lengths: the first draft compared counts, and
+        // the day the DateTimePicker gained a makepad-only property (#184)
+        // the two lists reached the same size by different routes -- slint
+        // with its rounding, makepad with its label -- and the gate cried
+        // over filtering that was working perfectly.
         assert_ne!(
-            keys_for("slint").len(),
-            keys_for("makepad").len(),
-            "{class}: the two targets' property lists came out the same length"
+            keys_for("slint"),
+            keys_for("makepad"),
+            "{class}: the two targets were offered the very same properties"
         );
     }
 }

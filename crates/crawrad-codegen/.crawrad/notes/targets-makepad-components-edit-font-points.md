@@ -7,7 +7,7 @@ author:
 created: 
 title: "font_points"
 tags: []
-signature: "fn font_points (node : & Node) -> f32"
+signature: "pub (crate) fn font_points (node : & Node) -> f32"
 ---
 
 Returns the Edit control font size in points.
