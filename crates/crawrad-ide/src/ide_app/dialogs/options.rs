@@ -653,14 +653,14 @@ impl IdeApp {
             actions,
             &["opt_keymap_scheme", "opt_sr_keymap_scheme"],
         ) {
-            let novo = match pos {
+            let picked = match pos {
                 1 => crawrad_actions::KeymapScheme::Classic,
                 _ => crawrad_actions::KeymapScheme::Modern,
             };
-            if self.esquema_teclado != novo {
-                self.esquema_teclado = novo;
-                crate::ide_app::teclado::set_active_scheme(novo);
-                crawrad_project::workspace::update_preferences(|p| p.keymap_scheme = novo);
+            if self.esquema_teclado != picked {
+                self.esquema_teclado = picked;
+                crate::ide_app::teclado::set_active_scheme(picked);
+                crawrad_project::workspace::update_preferences(|p| p.keymap_scheme = picked);
                 self.redraw_options(cx);
             }
         }
@@ -734,10 +734,10 @@ impl IdeApp {
             // The LAST index, not 3: a scheme added to the list (#164)
             // would otherwise be unreachable, and picking the last entry
             // would hand back the wrong one.
-            let todos = crawrad_project::workspace::EditorColorScheme::ALL;
-            let novo = todos[pos.min(todos.len() - 1)];
-            if pref.editor_color_scheme != novo {
-                pref.pick_scheme(novo);
+            let schemes = crawrad_project::workspace::EditorColorScheme::ALL;
+            let picked = schemes[pos.min(schemes.len() - 1)];
+            if pref.editor_color_scheme != picked {
+                pref.pick_scheme(picked);
                 crawrad_project::workspace::save_preferences(pref);
                 self.aplicar_tema_editor(cx);
                 self.redraw_options(cx);
@@ -748,6 +748,29 @@ impl IdeApp {
             crawrad_project::workspace::update_preferences(|p| p.reset_colors());
             self.aplicar_tema_editor(cx);
             self.redraw_options(cx);
+        }
+
+        // The dialog itself lives in `crawrad_project::color_scheme_file`,
+        // where it can be driven without a window (#164). The shell's share
+        // is the button and the phrase.
+        if dlg.button(id!(opt_cs_export_btn)).clicked(actions) {
+            let pref = crawrad_project::workspace::read_preferences();
+            if let Some(frase) = crawrad_project::color_scheme_file::export_dialog(&pref) {
+                self.status = Some(frase);
+            }
+        }
+        if dlg.button(id!(opt_cs_import_btn)).clicked(actions) {
+            match crawrad_project::color_scheme_file::import_dialog() {
+                Some(Ok(esquema)) => {
+                    let scheme_name = esquema.name.clone();
+                    crawrad_project::workspace::update_preferences(|p| p.adopt_scheme(esquema));
+                    self.status = Some(format!("Colour scheme `{scheme_name}` is in use"));
+                    self.aplicar_tema_editor(cx);
+                    self.redraw_options(cx);
+                }
+                Some(Err(porque)) => self.status = Some(porque),
+                None => {}
+            }
         }
 
         if (0..15).any(|i| {

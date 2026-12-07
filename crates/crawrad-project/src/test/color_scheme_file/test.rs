@@ -108,3 +108,47 @@ fn the_file_introduces_itself_and_holds_an_awkward_name() {
     assert_eq!(back.name, "the \"best\" one");
     assert_eq!(back.base, EditorColorScheme::ModernLight);
 }
+
+/// **The whole trip through a real file on disk** (#164).
+///
+/// Everything the buttons do except the picker itself: the colours in the
+/// preferences go out to a file, and come back as the same colours. The
+/// picker is the one line this cannot reach -- driving `rfd` from a test
+/// would need an environment variable and an `unsafe` block, and this house
+/// allows neither -- so `export_dialog` is three lines around `write_to`,
+/// and `import_dialog` three around `read_file`, both proved here.
+#[test]
+fn the_buttons_export_and_import_through_a_real_file() {
+    use crate::color_scheme_file::{read_file, write_to};
+    use crate::workspace::Preferences;
+
+    let dir = std::env::temp_dir().join("crawrad-scheme-trip");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the scratch folder");
+    let file = dir.join("mine.toml");
+
+    let (syntax, diagnostic) = distinct();
+    let pref = Preferences {
+        editor_custom_colors: syntax.clone(),
+        editor_diagnostic_colors: diagnostic.clone(),
+        editor_color_scheme: EditorColorScheme::Custom,
+        ..Preferences::default()
+    };
+
+    let phrase = write_to(&file, &pref);
+    assert!(
+        phrase.contains("written to"),
+        "the status bar must say the file was written: {phrase}"
+    );
+    assert!(file.exists(), "the export wrote no file");
+
+    let back = read_file(&file).expect("what we just exported has to import");
+    assert_eq!(back.syntax.fields(), syntax.fields());
+    assert_eq!(back.diagnostic.fields(), diagnostic.fields());
+
+    // And a path that is not there says so instead of panicking.
+    let missing = read_file(&dir.join("nope.toml")).expect_err("a missing file is an error");
+    assert!(missing.contains("could not be read"), "{missing}");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

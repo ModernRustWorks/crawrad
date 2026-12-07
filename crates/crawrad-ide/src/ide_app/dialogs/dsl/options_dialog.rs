@@ -492,6 +492,9 @@ live_design! {
                                     opt_cs_preset_lbl = <CrawradLabelMuted> { width: Fit, height: Fit, text: "Color Theme Preset:" }
                                     opt_cs_preset = <CrawradOptionDrop> { width: 220.0 }
                                     opt_cs_reset_btn = <CrawradButton> { width: 110.0, height: 26.0, text: "Reset Default" }
+                                    // A scheme that can leave this machine, and come back (#164).
+                                    opt_cs_export_btn = <CrawradButton> { width: 90.0, height: 26.0, text: "Export..." }
+                                    opt_cs_import_btn = <CrawradButton> { width: 90.0, height: 26.0, text: "Import..." }
                                 }
 
                                 <View> {

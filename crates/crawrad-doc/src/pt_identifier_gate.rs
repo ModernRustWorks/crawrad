@@ -25,7 +25,11 @@ use std::path::Path;
 /// written in English throughout, and on its way through `draw.rs` the
 /// Explorer's row binding stopped being `linhas` -- the loop that reads it
 /// had to be touched anyway. One name left, so the count falls by one.
-pub const MAX_PT_IDENTIFIERS: usize = 2_058;
+/// LOWERED on 07/12/2026 from 2,058 to 2,056. The colour-scheme work (#164)
+/// is English throughout, and the Options dialog's scheme picker -- touched
+/// anyway to stop taking `ALL[pos.min(3)]` -- gave up `todos`, `novo` and
+/// `nome` on the way past.
+pub const MAX_PT_IDENTIFIERS: usize = 2_056;
 
 /// Maximum allowed Portuguese directory and file paths across `crates/` and `components/`.
 pub const MAX_PT_PATHS: usize = 10;

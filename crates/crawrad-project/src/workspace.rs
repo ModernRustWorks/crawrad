@@ -1225,6 +1225,21 @@ impl Preferences {
         }
     }
 
+    /// **Takes on an imported scheme** (#164).
+    ///
+    /// It lands as `Custom`, and that is not a detail: the colours came from
+    /// somebody else's file, so calling them `Modern Dark` would make the
+    /// drop-down lie about what the editor is drawing. The scheme it was
+    /// derived from is kept as the base, which is what the drop-down shows
+    /// in brackets and what a later Reset falls back through.
+    #[note("workspace-preferences-adopt-scheme")]
+    pub fn adopt_scheme(&mut self, imported: crate::color_scheme_file::ImportedScheme) {
+        self.editor_color_base = imported.base;
+        self.editor_custom_colors = imported.syntax;
+        self.editor_diagnostic_colors = imported.diagnostic;
+        self.editor_color_scheme = EditorColorScheme::Custom;
+    }
+
     #[note("workspace-preferences-reset-colors")]
     pub fn reset_colors(&mut self) {
         self.editor_color_scheme = EditorColorScheme::ModernDark;

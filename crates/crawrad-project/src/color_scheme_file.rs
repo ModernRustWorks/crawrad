@@ -157,3 +157,79 @@ fn escape(name: &str) -> String {
 #[cfg(test)]
 #[path = "test/color_scheme_file/test.rs"]
 mod test;
+
+/// **The text to write out for the colours in use.**
+///
+/// The shell picks the path and shows the phrase; what goes IN the file is
+/// decided here, beside the reader that takes it back.
+#[note("color-scheme-file-export-text")]
+pub fn export_text(pref: &crate::workspace::Preferences) -> String {
+    to_toml(
+        pref.editor_color_scheme.short_name(),
+        pref.editor_color_base,
+        &pref.editor_custom_colors,
+        &pref.editor_diagnostic_colors,
+    )
+}
+
+/// **Reads a scheme from a file on disk.**
+///
+/// # Errors
+///
+/// A phrase for the status bar, whether the file could not be opened or its
+/// contents are not a scheme -- the person wants one sentence either way.
+#[note("color-scheme-file-read-file")]
+pub fn read_file(path: &std::path::Path) -> Result<ImportedScheme, String> {
+    let text =
+        std::fs::read_to_string(path).map_err(|e| format!("The file could not be read: {e}"))?;
+    from_toml(&text)
+}
+
+/// **Asks for a path and writes the colours there** (#164).
+///
+/// The dialog lives here and not in the shell for two reasons: the shell's
+/// share of this feature is a button, and `crawrad_runtime::file_dialog`
+/// answers `CRAWRAD_FILE_DIALOG_ANSWER` -- so the whole trip, dialog
+/// included, is provable without a window.
+///
+/// Returns the phrase for the status bar, or `None` when the person
+/// cancelled: a cancel is not a failure and says nothing.
+#[note("color-scheme-file-export-dialog")]
+pub fn export_dialog(pref: &crate::workspace::Preferences) -> Option<String> {
+    let path = crawrad_runtime::file_dialog::pick_save(&request("Export colour scheme"))?;
+    Some(write_to(&path, pref))
+}
+
+/// **Writes the colours to a path already chosen**, and says what happened.
+///
+/// Split from the dialog so the half that touches the disk can be proved:
+/// driving `rfd` from a test would mean an environment variable and an
+/// `unsafe` block, and this house allows neither.
+#[note("color-scheme-file-write-to")]
+pub fn write_to(path: &std::path::Path, pref: &crate::workspace::Preferences) -> String {
+    match std::fs::write(path, export_text(pref)) {
+        Ok(()) => format!("Colour scheme written to {}", path.display()),
+        Err(e) => format!("The colour scheme could not be written: {e}"),
+    }
+}
+
+/// **Asks for a file and reads the colours in it** (#164).
+///
+/// `None` when the person cancelled. `Some(Err(..))` carries the phrase
+/// that says why the file was refused -- and nothing has changed.
+#[note("color-scheme-file-import-dialog")]
+pub fn import_dialog() -> Option<Result<ImportedScheme, String>> {
+    let chosen = crawrad_runtime::file_dialog::pick_open(&request("Import colour scheme"))?;
+    Some(read_file(chosen.first()?))
+}
+
+/// The dialog both halves share: one filter, one extension.
+fn request(title: &str) -> crawrad_runtime::file_dialog::FileDialogRequest {
+    crawrad_runtime::file_dialog::FileDialogRequest {
+        title: title.to_string(),
+        filter: "Colour scheme (*.toml)|*.toml".to_string(),
+        file_name: "crawrad-colours.toml".to_string(),
+        default_ext: "toml".to_string(),
+        ..Default::default()
+    }
+}
