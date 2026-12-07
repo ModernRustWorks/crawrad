@@ -143,6 +143,13 @@ pub struct Outcome {
     pub success: bool,
     /// Was it cancelled before completion?
     pub cancelled: bool,
+    /// **The status it exited with**, when there was one.
+    ///
+    /// `success` answers "did it work"; this answers "with what". A
+    /// terminal has to show the TRUE number -- a command that exits 3
+    /// reported as 1 sends a person looking for the wrong bug (#168).
+    /// `None` when the process was killed by a signal or cancelled.
+    pub code: Option<i32>,
     /// Standard output, untouched. For `--message-format=json` this is the
     /// diagnostics stream.
     pub stdout: String,
@@ -212,6 +219,7 @@ pub fn wait(cmd: &mut Command) -> Result<Outcome, String> {
     Ok(Outcome {
         success: raw.status.success(),
         cancelled: false,
+        code: raw.status.code(),
         // `from_utf8_lossy`: a compiler that prints a path with an invalid byte
         // in it must not take the verdict down with it.
         stdout: String::from_utf8_lossy(&raw.stdout).into_owned(),

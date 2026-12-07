@@ -296,7 +296,18 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `inspector::icon`, a second set of codicon code points.
 ///
 /// Measured by the gate itself: it refused 33_979 and printed 34_370.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_370;
+/// Raised to 34_375 on 07/12/2026 (+5) by the terminal panel RUNNING the
+/// command it is given (#168). What stood there appended
+/// `[Process completed with exit code 0]` and executed nothing: a person
+/// could type `cargo build`, read success, and believe it.
+///
+/// Five lines, because everything but the click went down: `run_once`, the
+/// per-shell flags and the transcript's shape all live in
+/// `crawrad-terminal`, where they are read in a test instead of on a
+/// screen. The shell reads the session's shell and folder, calls, and
+/// pastes what comes back.
+/// Measured by the gate itself: it refused 34_370 and printed 34_375.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_375;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

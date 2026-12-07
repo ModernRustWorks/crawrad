@@ -100,12 +100,17 @@ impl IdeApp {
             let inp = term_panel.text_input(id!(cli_prompt_input));
             let cmd = inp.text();
             if !cmd.trim().is_empty() {
-                let mut cur = buffer.text();
-                cur.push_str(&cmd);
-                cur.push_str("\nExecuting: ");
-                cur.push_str(&cmd);
-                cur.push_str("\n[Process completed with exit code 0]\n\nPS > ");
-                buffer.set_text(cx, &cur);
+                // **It RUNS now** (#168). What stood here appended
+                // `[Process completed with exit code 0]` and executed
+                // nothing, so a person could type `cargo build`, read
+                // success, and believe it.
+                let session = self.terminal.active_session();
+                let shell = session
+                    .and_then(|s| s.shell)
+                    .unwrap_or(crawrad_terminal::ShellType::Pwsh);
+                let cwd = session.map(|s| s.cwd.clone()).unwrap_or_default();
+                let ran = crawrad_terminal::run::run_once(shell, &cwd, &cmd);
+                buffer.set_text(cx, &(buffer.text() + &ran.transcript(&cmd)));
                 inp.set_text(cx, "");
             }
         } else if term_panel
