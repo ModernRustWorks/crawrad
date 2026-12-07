@@ -59,7 +59,8 @@ impl PropEditor for ColorRow {
             },
             Cell::Press {
                 slot: Slot::Button,
-                text: icon::OPEN_EDITOR.to_string(),
+                text: String::new(),
+                icon: Some(icon::OPEN_EDITOR),
             },
         ]
     }

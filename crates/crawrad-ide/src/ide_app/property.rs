@@ -125,6 +125,7 @@ impl IdeApp {
         rascunho_evento: Option<&EventEdit>,
         enums: &mut CacheDeOpcoes,
         mark: Option<bool>,
+        brush: &(Texture, f64),
     ) {
         if matches!(linha, inspector::Row::Prop(_) | inspector::Row::Event(_)) {
             let area = item.widget(id!(value)).area();
@@ -140,13 +141,17 @@ impl IdeApp {
         }
         let p = match linha {
             inspector::Row::Category { label, open } => {
-                item.label(id!(face.marca)).set_text(
+                let papel = match *open {
+                    true => inspector::icon::FOLD_OPEN,
+                    false => inspector::icon::FOLD_CLOSED,
+                };
+                let face = item.view(id!(face.marca));
+                super::class_icon_strip::chrome_into(
                     cx,
-                    if *open {
-                        inspector::icon::FOLD_OPEN
-                    } else {
-                        inspector::icon::FOLD_CLOSED
-                    },
+                    &face,
+                    super::class_icon_strip::chrome_of_row(papel),
+                    &brush.0,
+                    brush.1,
                 );
                 item.label(id!(face.nome)).set_text(cx, label);
                 return;
@@ -236,9 +241,24 @@ impl IdeApp {
                 inspector::Cell::Caption { text, .. } => {
                     item.label(caminho).set_text(cx, &text);
                 }
-                inspector::Cell::Press { slot, text } => {
-                    clear_shown |= slot == inspector::Slot::Clear && !text.is_empty();
-                    item.button(caminho).set_text(cx, &text);
+                inspector::Cell::Press { slot, text, icon } => {
+                    // A cell with an ICON draws it; one with text writes it.
+                    // The four that used to come through `text` were code
+                    // points of the inspector's own font set (#194).
+                    clear_shown |= slot == inspector::Slot::Clear && icon.is_some();
+                    match icon {
+                        Some(papel) => {
+                            let face = item.view(caminho);
+                            super::class_icon_strip::chrome_into(
+                                cx,
+                                &face,
+                                super::class_icon_strip::chrome_of_row(papel),
+                                &brush.0,
+                                brush.1,
+                            );
+                        }
+                        None => item.button(caminho).set_text(cx, &text),
+                    }
                 }
                 inspector::Cell::Swatch { rgba, .. } => {
                     let cor = vec4(

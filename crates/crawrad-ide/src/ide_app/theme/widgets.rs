@@ -439,6 +439,12 @@ live_design! {
                 }
                 text: ""
             }
+            // A submenu's chevron, where a command shows its keys (#194).
+            // It was a code point pushed through the label above.
+            atalho_icone = <CrawradChromeIcon> {
+                width: (CRAWRAD_FONTE_ICONE_LINHA), height: (CRAWRAD_FONTE_ICONE_LINHA),
+                visible: false
+            }
         }
     }
 

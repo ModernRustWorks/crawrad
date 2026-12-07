@@ -374,14 +374,18 @@ mod picture_row {
 
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
 
-    fn clear_text(e: &PictureEditor) -> String {
+    fn clear_icon(e: &PictureEditor) -> Option<icon::RowIcon> {
         e.cells()
             .into_iter()
             .find_map(|c| match c {
+                // The clear button is an ICON now, not a code point pushed
+                // through `text` (#194): what the test watches is whether
+                // it is THERE, which is what it always meant.
                 Cell::Press {
                     slot: Slot::Clear,
-                    text,
-                } => Some(text),
+                    icon,
+                    ..
+                } => Some(icon),
                 _ => None,
             })
             .expect("a picture row has a Clear cell")
@@ -390,7 +394,7 @@ mod picture_row {
     #[test]
     fn an_empty_picture_draws_no_clear_and_ignores_it() {
         let e = PictureEditor::new("Image1".into(), "picture", Picture::empty());
-        assert_eq!(clear_text(&e), "");
+        assert_eq!(clear_icon(&e), None);
         assert!(matches!(
             e.gesture(Slot::Clear, Gesture::Pressed),
             Outcome::Ignore
@@ -401,7 +405,7 @@ mod picture_row {
     fn a_held_picture_draws_the_clear_and_it_empties_the_property() {
         let held = Picture::from_bytes(PNG.to_vec()).with_source("logo.png");
         let e = PictureEditor::new("Image1".into(), "picture", held);
-        assert_eq!(clear_text(&e), icon::CLEAR);
+        assert_eq!(clear_icon(&e), Some(icon::CLEAR));
         match e.gesture(Slot::Clear, Gesture::Pressed) {
             Outcome::Set(Value::Picture(p)) => assert!(p.is_empty()),
             other => panic!("the `×` did not empty the picture: {other:?}"),
@@ -550,7 +554,8 @@ fn font_editor_shut_has_three_cells_and_runs_toggle_and_pick() {
         cells[0],
         Cell::Press {
             slot: Slot::Fold,
-            text: icon::FOLD_CLOSED.to_string(),
+            text: String::new(),
+            icon: Some(icon::FOLD_CLOSED),
         }
     );
     assert_eq!(
@@ -564,7 +569,8 @@ fn font_editor_shut_has_three_cells_and_runs_toggle_and_pick() {
         cells[2],
         Cell::Press {
             slot: Slot::Button,
-            text: icon::OPEN_EDITOR.to_string(),
+            text: String::new(),
+            icon: Some(icon::OPEN_EDITOR),
         }
     );
 

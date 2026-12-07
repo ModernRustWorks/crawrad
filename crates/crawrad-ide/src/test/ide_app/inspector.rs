@@ -112,6 +112,14 @@ fn texto(e: &Editor, slot: Slot) -> String {
     }
 }
 
+/// The ROLE a slot draws, for the cells that draw instead of writing (#194).
+fn papel(e: &Editor, slot: Slot) -> Option<crawrad_designer::inspector_icon::RowIcon> {
+    match celula(e, slot) {
+        Some(Cell::Press { icon, .. }) => icon,
+        outro => panic!("slot {slot:?} is not a button: {outro:?}"),
+    }
+}
+
 /// The value a gesture on a slot produces, or a panic naming what came back.
 fn valor(e: &Editor, slot: Slot, g: Gesture<'_>) -> Value {
     match e.gesture(slot, g) {
@@ -761,9 +769,10 @@ fn a_cor_tem_amostra_e_hexadecimal() {
          and it is what makes the row answer *what color is this?*"
     );
     assert_eq!(texto(&e, Slot::Value), "#2B579A");
+    // The button carries a ROLE now, not a code point (#194).
     assert_eq!(
-        texto(&e, Slot::Button),
-        crawrad_designer::inspector_icon::OPEN_EDITOR
+        papel(&e, Slot::Button),
+        Some(crawrad_designer::inspector_icon::OPEN_EDITOR)
     );
     assert!(matches!(
         e.gesture(Slot::Button, Gesture::Pressed),
@@ -1503,24 +1512,31 @@ fn todo_editor_nomeia_um_molde_plausivel() {
     }
 }
 
-/// The panel drawings exist in Codicons.
+/// **Every row icon of the Inspector is a drawing we own** (#194).
 ///
-/// A code point the font does not have is an **empty box** on screen, and
-/// nothing complains. The `cmap` reader is the one from `icon.rs` alongside,
-/// borrowed instead of copied: a third reader would be the third place to fix
-/// on the day the font changes format.
+/// What stood here checked that each one existed in `codicons.ttf`,
+/// because a code point the font does not have is an empty box and
+/// nothing complains. Those four are not font code points any more: they
+/// are names, mapped to roles of the one catalogue, and the catalogue is
+/// drawn by us. So the question changed with them -- the box cannot be
+/// empty, but the MAPPING can go stale, and that is what this watches.
 #[test]
-fn todo_desenho_do_inspector_existe_na_codicons() {
-    let tabela = super::icon_tests::codicons_code_points();
-    for desenho in inspector::icon::ALL {
-        for c in desenho.chars() {
-            assert!(
-                tabela.contains(&(c as u32)),
-                "the glyph U+{:04X} is not in Codicons — it would appear as an \
-                 empty box on the Inspector row",
-                c as u32
-            );
-        }
+fn todo_icone_de_linha_do_inspector_tem_desenho() {
+    use crawrad_project::icon_strip::chrome_kind;
+    use crawrad_project::icons::Chrome;
+
+    for linha in inspector::icon::ALL {
+        let papel = crate::ide_app::class_icon_strip::chrome_of_row(*linha);
+        assert!(
+            Chrome::ALL.contains(&papel),
+            "{linha:?} maps to a role that is not in the catalogue"
+        );
+        // And the role really has a cell in the strip: a kind beyond the
+        // strip's end samples nothing and draws a blank button.
+        assert!(
+            chrome_kind(papel) < crawrad_project::icon_strip::IconCells::default().count(),
+            "{linha:?} maps to {papel:?}, whose cell is past the end of the strip"
+        );
     }
 }
 

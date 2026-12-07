@@ -20,19 +20,47 @@
 
 use crawrad_note::note;
 #[note("inspector-icon-rowicon")]
-pub type RowIcon = &'static str;
+/// **The chrome role each row icon IS** (#194).
+///
+/// These four were code points of `codicon.ttf` -- a SECOND font set
+/// beside `Chrome`, which is why they outlived the first migration
+/// (#181). They are roles of the one catalogue now, so the Inspector's
+/// rows draw from the same strip as every other icon in the IDE, and the
+/// font has one fewer reason to exist.
+/// **What a row of the Inspector shows in its gutter** (#194).
+///
+/// These four were CODE POINTS of `codicon.ttf` -- a second font set
+/// beside `Chrome`, which is why they outlived the first migration
+/// (#181). They are names now, and the IDE turns a name into a drawing
+/// from the one strip, so nothing here knows what a font is.
+///
+/// The enum lives in this crate and the mapping lives in the IDE because
+/// `crawrad-project`, where `Chrome` is, depends on `crawrad-actions`,
+/// which depends on this one: pointing at it from here closes a cycle.
+/// The IDE sees both and is the right place to join them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RowIcon {
+    /// A branch that is folded.
+    FoldClosed,
+    /// A branch that is open.
+    FoldOpen,
+    /// "Open this in the editor".
+    OpenEditor,
+    /// "Empty this".
+    Clear,
+}
 
-#[note("inspector-icon-fold-closed")]
-pub const FOLD_CLOSED: RowIcon = "\u{eb70}";
+/// A branch that is folded.
+pub const FOLD_CLOSED: RowIcon = RowIcon::FoldClosed;
 
-#[note("inspector-icon-fold-open")]
-pub const FOLD_OPEN: RowIcon = "\u{eb6e}";
+/// A branch that is open.
+pub const FOLD_OPEN: RowIcon = RowIcon::FoldOpen;
 
-#[note("inspector-icon-open-editor")]
-pub const OPEN_EDITOR: RowIcon = "\u{ea7c}";
+/// "Open this in the editor".
+pub const OPEN_EDITOR: RowIcon = RowIcon::OpenEditor;
 
-#[note("inspector-icon-clear")]
-pub const CLEAR: RowIcon = "\u{ea76}";
+/// "Empty this".
+pub const CLEAR: RowIcon = RowIcon::Clear;
 
-#[note("inspector-icon-all")]
+/// Every row icon, for whoever draws them all.
 pub const ALL: &[RowIcon] = &[FOLD_CLOSED, FOLD_OPEN, OPEN_EDITOR, CLEAR];

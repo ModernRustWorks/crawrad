@@ -274,6 +274,7 @@ impl IdeApp {
                 // THE SPLITTER, on the list's own turtle (its area is mid-rebuild).
                 let (name_w, left) = self.name_splitter.layout(cx.turtle().rect().size.x);
                 splitter.as_crawrad_column_splitter().set_edge(name_w, left);
+                let inspector_brush = self.chrome_brush(cx);
                 lista.set_item_range(cx, 0, props.len());
                 let marks = match self.host.selection() {
                     [id] => self.form_check.props_of(id),
@@ -307,6 +308,7 @@ impl IdeApp {
                         self.edicao_de_evento.as_ref(),
                         &mut self.enums_na_tela,
                         mark,
+                        &inspector_brush,
                     );
                     // Each frame, as the Explorer writes its indent; a row with no name has no box.
                     (item.widget(id!(name_box))).apply_over(cx, live! { width: (name_w) });
@@ -368,6 +370,7 @@ impl IdeApp {
             } }
             // THE OPTIONS TREE: group that folds and item that switches pages.
             if let Some(mut lista) = opt_arvore.borrow_mut_if_eq(&proximo) {
+                let brush = self.chrome_brush(cx);
                 lista.set_item_range(cx, 0, opt_linhas.len());
                 self.dialog_rows.clear(); // what view.get_dialog reports as `rows`
                 while let Some(i) = lista.next_visible_item(cx) {
@@ -377,13 +380,17 @@ impl IdeApp {
                     match linha {
                         options::OptionRow::Group { name, open } => {
                             let item = lista.item(cx, i, live_id!(OptGrupo));
-                            item.label(id!(face.marca)).set_text(
+                            let papel = match *open {
+                                true => inspector::icon::FOLD_OPEN,
+                                false => inspector::icon::FOLD_CLOSED,
+                            };
+                            let face = item.view(id!(face.marca));
+                            super::class_icon_strip::chrome_into(
                                 cx,
-                                if *open {
-                                    inspector::icon::FOLD_OPEN
-                                } else {
-                                    inspector::icon::FOLD_CLOSED
-                                },
+                                &face,
+                                super::class_icon_strip::chrome_of_row(papel),
+                                &brush.0,
+                                brush.1,
                             );
                             item.label(id!(face.nome)).set_text(cx, name);
                             item.draw_all(cx, &mut Scope::empty());
@@ -523,6 +530,7 @@ impl IdeApp {
                 item.label(id!(disk)).set_text(cx, &row.disk);
             } }
             if let Some(mut lista) = std_lista.borrow_mut_if_eq(&proximo) {
+                let brush = self.chrome_brush(cx);
                 lista.set_item_range(cx, 0, std_linhas.len());
                 while let Some(i) = lista.next_visible_item(cx) {
                     let Some(linha) = std_linhas.get(i) else {
@@ -531,13 +539,17 @@ impl IdeApp {
                     match linha {
                         action_list::StandardRow::Group { name, open } => {
                             let item = lista.item(cx, i, live_id!(StdGrupo));
-                            item.label(id!(face.marca)).set_text(
+                            let papel = match *open {
+                                true => inspector::icon::FOLD_OPEN,
+                                false => inspector::icon::FOLD_CLOSED,
+                            };
+                            let face = item.view(id!(face.marca));
+                            super::class_icon_strip::chrome_into(
                                 cx,
-                                if *open {
-                                    inspector::icon::FOLD_OPEN
-                                } else {
-                                    inspector::icon::FOLD_CLOSED
-                                },
+                                &face,
+                                super::class_icon_strip::chrome_of_row(papel),
+                                &brush.0,
+                                brush.1,
                             );
                             item.label(id!(face.nome)).set_text(cx, name);
                             item.draw_all(cx, &mut Scope::empty());
@@ -808,15 +820,29 @@ impl IdeApp {
                 None if linha.tone == menu::Tone::Notice => Some(icon::Chrome::Lock),
                 None => linha.action.as_deref().and_then(icon::Chrome::for_action),
             };
-            // A submenu row shows its chevron where a command shows its keys.
-            let keys = match linha.submenu {
-                Some(_) => crawrad_designer::inspector_icon::FOLD_CLOSED,
-                None => linha.shortcut.as_deref().unwrap_or(""),
+            // A submenu row shows a chevron where a command shows its keys.
+            // It was a code point of the inspector's font pushed through the
+            // shortcut label (#194); it is drawn now, in the slot that draws.
+            let submenu = linha.submenu.is_some();
+            let keys = match submenu {
+                true => "",
+                false => linha.shortcut.as_deref().unwrap_or(""),
             };
             let face = item.view(id!(face.marca));
             face.set_visible(cx, mark.is_some());
             if let Some(papel) = mark {
                 super::class_icon_strip::chrome_into(cx, &face, papel, &brush.0, brush.1);
+            }
+            let chevron = item.view(id!(face.atalho_icone));
+            chevron.set_visible(cx, submenu);
+            if submenu {
+                super::class_icon_strip::chrome_into(
+                    cx,
+                    &chevron,
+                    icon::Chrome::ChevronRight,
+                    &brush.0,
+                    brush.1,
+                );
             }
             item.label(id!(face.rotulo)).set_text(cx, &linha.label);
             item.label(id!(face.atalho)).set_text(cx, keys);

@@ -110,3 +110,21 @@ pub(super) fn chrome_into(cx: &mut Cx, view: &ViewRef, role: Chrome, strip: &Tex
     view.apply_over(cx, live! { draw_bg: { kind: (kind), count: (count) } });
     view.set_texture(0, strip);
 }
+
+/// **The chrome role a row icon is** (#194).
+///
+/// The Inspector's four row icons were code points of a second font set.
+/// They are names now, and this is where the two catalogues meet: the IDE
+/// is the only crate that sees both, because `crawrad-project` (where
+/// `Chrome` lives) depends on `crawrad-actions`, which depends on the
+/// designer -- pointing at `Chrome` from there would close a cycle.
+#[note("ide-app-class-icon-strip-chrome-of-row")]
+pub(super) fn chrome_of_row(icon: crawrad_designer::inspector_icon::RowIcon) -> Chrome {
+    use crawrad_designer::inspector_icon::RowIcon;
+    match icon {
+        RowIcon::FoldClosed => Chrome::ChevronRight,
+        RowIcon::FoldOpen => Chrome::ChevronDown,
+        RowIcon::OpenEditor => Chrome::NewFile,
+        RowIcon::Clear => Chrome::ClearChat,
+    }
+}
