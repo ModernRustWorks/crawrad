@@ -177,6 +177,18 @@ live_design! {
             text_style: <CRAWRAD_FONT_ICONS> { font_size: 14.0 }
         }
     }
+
+    // The same tab-bar action, drawing its icon (#181).
+    pub CrawradDrawnActionIcon = <View> {
+        width: 26.0, height: (CRAWRAD_ABA_ALTURA),
+        flow: Overlay,
+        button = <CrawradActionIcon> {}
+        icone = <View> {
+            width: Fill, height: Fill,
+            align: { x: 0.5, y: 0.5 }
+            glyph = <CrawradChromeIcon> {}
+        }
+    }
     // The code editor TAB — one per open file. The ACTIVE tab has the color of the
     // editor (CRAWRAD_PAINEL) and blends into code; the inactive tab, CRAWRAD_ELEVADO.
     pub CrawradEditorTab = <View> {

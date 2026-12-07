@@ -11,7 +11,9 @@ impl IdeApp {
         let btn_stop_clicked = self.chat_tool("btn_prompt_stop").clicked(actions);
         let prompt_input = self.get_chat_prompt_input();
         let prompt_returned = prompt_input.returned(actions).is_some();
-        let hit = |path: &[LiveId]| chat_panel.button(path).clicked(actions);
+        // The header's buttons DRAW their icons (#181), so each is a button
+        // inside an overlay rather than the overlay itself.
+        let hit = |path: &[LiveId]| chat_panel.widget(path).button(id!(button)).clicked(actions);
 
         for (i, markdown) in self.chat.copy_texts.clone().iter().enumerate() {
             let card = chat_panel.view(&chat_bar::chat_card("reply_card", i));

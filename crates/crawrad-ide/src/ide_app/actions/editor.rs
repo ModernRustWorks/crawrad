@@ -119,7 +119,8 @@ impl IdeApp {
 
         // Action buttons of the editor tabs bar (AI, Split, More ...)
         if p_des
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai))
+            .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai))
+            .button(id!(button))
             .clicked(actions)
         {
             self.execute_with(
@@ -129,13 +130,15 @@ impl IdeApp {
             );
             self.sincronizar(cx);
         } else if p_des
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_split))
+            .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_split))
+            .button(id!(button))
             .clicked(actions)
         {
             self.status = Some("Editor: Split view".into());
             self.sincronizar(cx);
         } else if p_des
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
+            .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
+            .button(id!(button))
             .clicked(actions)
         {
             self.open_menu = Some(Aberto::EditorMore);

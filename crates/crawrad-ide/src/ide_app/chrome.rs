@@ -101,14 +101,16 @@ impl IdeApp {
 
         // THE AI PANEL CHROME: header and tools footer
         let chat = self.painel(Panel::Chat);
-        chat.widget(id!(ai_header.btn_ai_new))
-            .set_text(cx, icon::Chrome::New.glyph());
-        chat.widget(id!(ai_header.btn_ai_clear))
-            .set_text(cx, icon::Chrome::ClearChat.glyph());
-        chat.widget(id!(ai_header.btn_ai_history))
-            .set_text(cx, icon::Chrome::History.glyph());
-        chat.widget(id!(ai_header.btn_ai_settings))
-            .set_text(cx, icon::Chrome::Settings.glyph());
+        let pincel = self.chrome_brush(cx);
+        for (caminho, papel) in [
+            (id!(ai_header.btn_ai_new), icon::Chrome::New),
+            (id!(ai_header.btn_ai_clear), icon::Chrome::ClearChat),
+            (id!(ai_header.btn_ai_history), icon::Chrome::History),
+            (id!(ai_header.btn_ai_settings), icon::Chrome::Settings),
+        ] {
+            let face = chat.widget(caminho).view(id!(icone.glyph));
+            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &pincel.0, pincel.1);
+        }
 
         let badge_text = if self.acp_config.provider.contains("Claude") {
             "Claude"
@@ -393,7 +395,8 @@ impl IdeApp {
             Aberto::EditorMore => {
                 let p_des = self.painel(Panel::Design);
                 let rect = p_des
-                    .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
+                    .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
+                    .button(id!(button))
                     .area()
                     .rect(cx);
                 let x = rect.pos.x + rect.size.x - MENU_WIDTH;
@@ -594,7 +597,8 @@ impl IdeApp {
         let btn_settings = self.ui.button(id!(rail_settings.button)).area().rect(cx);
         let btn_more = self
             .painel(Panel::Design)
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
+            .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
+            .button(id!(button))
             .area()
             .rect(cx);
         let btn_language = self

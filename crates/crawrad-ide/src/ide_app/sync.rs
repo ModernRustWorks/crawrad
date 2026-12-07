@@ -139,15 +139,24 @@ impl IdeApp {
         self.sync_toolbox_empty_state(cx);
 
         let p_des = self.painel(Panel::Design);
-        p_des
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai))
-            .set_text(cx, icon::Chrome::Sparkle.glyph());
-        p_des
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_split))
-            .set_text(cx, icon::Chrome::SplitHorizontal.glyph());
-        p_des
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
-            .set_text(cx, icon::Chrome::More.glyph());
+        let pincel = self.chrome_brush(cx);
+        for (caminho, papel) in [
+            (
+                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai),
+                icon::Chrome::Sparkle,
+            ),
+            (
+                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_split),
+                icon::Chrome::SplitHorizontal,
+            ),
+            (
+                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more),
+                icon::Chrome::More,
+            ),
+        ] {
+            let face = p_des.widget(caminho).view(id!(icone.glyph));
+            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &pincel.0, pincel.1);
+        }
     }
 
     fn sync_toolbox_empty_state(&mut self, cx: &mut Cx) {
