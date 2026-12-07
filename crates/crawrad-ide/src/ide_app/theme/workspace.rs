@@ -16,13 +16,9 @@ live_design! {
             align: { y: 0.5 }
             padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_ESPACO_S) }
             spacing: (CRAWRAD_ESPACO_M)
-            visto = <CrawradLabel> {
-                width: (CRAWRAD_VISTO_LARGURA),
-                draw_text: {
-                    color: (CRAWRAD_ACENTO_TEXTO)
-                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_ICONE_LINHA) }
-                }
-                text: ""
+            visto = <CrawradChromeIcon> {
+                width: (CRAWRAD_VISTO_LARGURA), height: (CRAWRAD_FONTE_ICONE_LINHA),
+                draw_bg: { color: (CRAWRAD_ACENTO_TEXTO) }
             }
             icone = <CrawradClassIcon> {}
             nome = <CrawradLabel> {
@@ -176,6 +172,14 @@ live_design! {
             color_focus: (CRAWRAD_TEXTO_TERCIARIO)
             text_style: <CRAWRAD_FONT_ICONS> { font_size: 14.0 }
         }
+    }
+
+    // The same tab-bar action, drawing its icon (#181).
+    pub CrawradDrawnActionIcon = <View> {
+        width: 26.0, height: (CRAWRAD_ABA_ALTURA),
+        flow: Overlay,
+        button = <CrawradActionIcon> {}
+        icone = <CrawradIconFace> {}
     }
     // The code editor TAB — one per open file. The ACTIVE tab has the color of the
     // editor (CRAWRAD_PAINEL) and blends into code; the inactive tab, CRAWRAD_ELEVADO.

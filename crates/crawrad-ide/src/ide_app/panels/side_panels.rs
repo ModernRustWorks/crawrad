@@ -17,7 +17,7 @@ live_design! {
         toolbox_header = <CrawradPanelHeader> {
             title = { text: "Toolbox" }
             toolbox_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
         no_form = <CrawradEmptyState> { visible: false }
         toolbox_filter = <View> {
@@ -62,7 +62,7 @@ live_design! {
         structure_header = <CrawradPanelHeader> {
             title = { text: "Structure" }
             preencher = <View> { width: Fill, height: 0. }
-            add_item = <CrawradPanelClose> {}
+            add_item = <CrawradDrawnPanelClose> {}
         }
         // The document tree: a PortalList filled by handle_draw_2d, one row per node of the open form (ADR 0027).
         structure_tree = <View> {
@@ -89,7 +89,7 @@ live_design! {
             // The title is written from Rust (`Panel::label`): with the dock tabs collapsed, the panel needs its own name.
             title = { text: "" }
             inspector_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         // The component picker (the classic designer's Object Inspector combo): the inspected component's
@@ -111,7 +111,9 @@ live_design! {
                 }
                 picker_class = <CrawradLabelMuted> { text: "" }
                 <CrawradFiller> {}
-                picker_arrow = <CrawradLabelMuted> { text: "", draw_text: { text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_PEQUENO) } } }
+                picker_arrow = <CrawradChromeIcon> {
+                    width: (CRAWRAD_FONTE_PEQUENO), height: (CRAWRAD_FONTE_PEQUENO)
+                }
             }
         }
 
@@ -271,7 +273,7 @@ live_design! {
             spacing: 3.0,
             title = { text: "EXPLORER" } // only the title: the project line carries the actions
             explorer_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         explorer_body = <View> {
@@ -327,7 +329,7 @@ live_design! {
             title = { text: "" }
             packages_spacer = <CrawradFiller> {}
             packages_target = <CrawradLabelMuted> { text: "" }
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         packages_tabs = <View> {
@@ -399,13 +401,13 @@ live_design! {
             spacing: 3.0,
             title = { text: "" }
             debug_spacer = <CrawradFiller> {}
-            btn_dbg_continue = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_pause = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_step_over = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_step_into = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_step_out = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_stop = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_dbg_continue = <CrawradDrawnIconButton> { width: 22.0, height: 22.0, }
+            btn_dbg_pause = <CrawradDrawnIconButton> { width: 22.0, height: 22.0, }
+            btn_dbg_step_over = <CrawradDrawnIconButton> { width: 22.0, height: 22.0, }
+            btn_dbg_step_into = <CrawradDrawnIconButton> { width: 22.0, height: 22.0, }
+            btn_dbg_step_out = <CrawradDrawnIconButton> { width: 22.0, height: 22.0, }
+            btn_dbg_stop = <CrawradDrawnIconButton> { width: 22.0, height: 22.0, }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         debug_body = <View> {
@@ -430,7 +432,7 @@ live_design! {
 
     pub CrawradRefFileRow = <CrawradHeaderRowFrame> {
         face = {
-            chevron = <CrawradRowChevron> {}
+            chevron = <CrawradDrawnRowChevron> {}
             name = <CrawradLabel> { width: Fit, text: "" }
             folder = <CrawradLabelMuted> { width: Fit, text: "" }
             // `generated` / `read-only`: the line is not the user's.
@@ -468,7 +470,7 @@ live_design! {
         references_header = <CrawradPanelHeader> {
             title = { text: "" }
             references_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         references_body = <View> {
@@ -521,12 +523,9 @@ live_design! {
             flow: Right, align: { y: 0.5 },
             padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_ESPACO_S), top: 4., bottom: 4. }
             spacing: (CRAWRAD_ESPACO_S),
-            icon = <Label> {
-                draw_text: {
-                    color: (CRAWRAD_ERRO)
-                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_CORPO) }
-                }
-                text: ""
+            icon = <CrawradChromeIcon> {
+                width: (CRAWRAD_FONTE_CORPO), height: (CRAWRAD_FONTE_CORPO),
+                draw_bg: { color: (CRAWRAD_ERRO) }
             }
             message = <CrawradLabel> { width: Fill, text: "" }
             place = <CrawradMonoLabelMuted> { width: 170., text: "" }
@@ -546,12 +545,9 @@ live_design! {
             flow: Right,
             padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_ESPACO_S), top: 6., bottom: 6. }
             spacing: (CRAWRAD_ESPACO_S),
-            icon = <Label> {
-                draw_text: {
-                    color: (CRAWRAD_ERRO)
-                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_CORPO) }
-                }
-                text: ""
+            icon = <CrawradChromeIcon> {
+                width: (CRAWRAD_FONTE_CORPO), height: (CRAWRAD_FONTE_CORPO),
+                draw_bg: { color: (CRAWRAD_ERRO) }
             }
             text = <View> {
                 width: Fill, height: Fit, flow: Down, spacing: 3.,
@@ -650,7 +646,7 @@ live_design! {
 
     pub CrawradViewHeaderRow = <CrawradHeaderRowFrame> {
         face = {
-            chevron = <CrawradRowChevron> {}
+            chevron = <CrawradDrawnRowChevron> {}
             title = <CrawradLabel> { width: Fit, text: "" }
             spacer = <View> { width: Fill, height: 1. }
             count = <CrawradLabelMuted> { width: Fit, text: "" }
@@ -666,7 +662,7 @@ live_design! {
             spacing: (CRAWRAD_ESPACO_XS),
             align: { y: 0.5 },
             padding: { left: 22., right: (CRAWRAD_FOLGA_DA_BARRA), top: 2., bottom: 2. }
-            chevron = <CrawradRowChevron> {}
+            chevron = <CrawradDrawnRowChevron> {}
             dot = <View> {
                 width: 8., height: 8.,
                 show_bg: true,
@@ -697,7 +693,7 @@ live_design! {
             padding: { left: 22., right: (CRAWRAD_FOLGA_DA_BARRA), top: 2., bottom: 2. }
             name = <CrawradLabel> { width: Fit, text: "" }
             version = <CrawradLabelMuted> { width: Fill, text: "" }
-            uninstall = <CrawradPanelClose> { text: "" }
+            uninstall = <CrawradDrawnPanelClose> {}
         }
     }
 
@@ -707,7 +703,7 @@ live_design! {
         notes_header = <CrawradPanelHeader> {
             title = { text: "Notes" }
             notes_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
         notes_view = <NotesPanelView> {}
     }
@@ -720,8 +716,8 @@ live_design! {
             title = { text: "Extensions" }
             extensions_spacer = <CrawradFiller> {}
             // Install from Folder…: the glyph is written from the catalogue.
-            btn_install = <CrawradPanelClose> { text: "" }
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_install = <CrawradDrawnPanelClose> {}
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         extensions_filter = <View> {

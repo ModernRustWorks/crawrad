@@ -97,8 +97,8 @@ impl IdeApp {
             chip.set_visible(cx, i < texts.len());
             if let Some(t) = texts.get(i) {
                 chip.label(id!(att_text)).set_text(cx, t);
-                let close = chip.button(id!(btn_att_remove));
-                close.set_text(cx, icon::Chrome::Close.glyph());
+                let close = chip.widget(id!(btn_att_remove)).view(id!(icone.glyph));
+                self.paint_chrome_icon(cx, &close, icon::Chrome::Close);
             }
         }
         self.painel(Panel::Chat).redraw(cx);
@@ -123,7 +123,10 @@ impl IdeApp {
         let chips = self.get_chat_input_bar().view(id!(ai_attach_chips));
         let texts = self.attachment_chip_texts().into_iter().enumerate();
         let rows = texts.map(|(i, text)| {
-            let close = chips.view(&chip_slot(i)).button(id!(btn_att_remove));
+            let close = chips
+                .view(&chip_slot(i))
+                .widget(id!(btn_att_remove))
+                .button(id!(button));
             let r = close.area().rect(cx);
             serde_json::json!({"text": text, "remove": xywh(r)})
         });
@@ -140,7 +143,12 @@ impl IdeApp {
     #[note("ide-app-chat-attachments-ideapp-dispatch-attachment-clicks")]
     pub fn dispatch_attachment_clicks(&mut self, cx: &mut Cx, actions: &Actions) -> bool {
         let chips = self.get_chat_input_bar().view(id!(ai_attach_chips));
-        let close = |i: usize| chips.view(&chip_slot(i)).button(id!(btn_att_remove));
+        let close = |i: usize| {
+            chips
+                .view(&chip_slot(i))
+                .widget(id!(btn_att_remove))
+                .button(id!(button))
+        };
         let Some(i) = (0..MAX_ATTACHMENTS).find(|i| close(*i).clicked(actions)) else {
             return false;
         };

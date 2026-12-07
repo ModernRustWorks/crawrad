@@ -596,17 +596,14 @@ live_design! {
             flow: Right, align: { y: 0.5 },
             spacing: 2.0,
 
-            btn_q_send = <CrawradIconButton> {
+            btn_q_send = <CrawradDrawnIconButton> {
                 width: 22.0, height: 22.0,
-                text: ""
             }
-            btn_q_edit = <CrawradIconButton> {
+            btn_q_edit = <CrawradDrawnIconButton> {
                 width: 22.0, height: 22.0,
-                text: ""
             }
-            btn_q_del = <CrawradIconButton> {
+            btn_q_del = <CrawradDrawnIconButton> {
                 width: 22.0, height: 22.0,
-                text: ""
             }
         }
     }
@@ -628,10 +625,9 @@ live_design! {
             }
             text: ""
         }
-        btn_att_remove = <CrawradPanelClose> {
+        btn_att_remove = <CrawradDrawnPanelClose> {
             width: 16.0, height: 16.0,
             margin: 0.,
-            text: ""
         }
     }
 
@@ -686,9 +682,8 @@ live_design! {
             }
 
             queue_hdr_spacer = <CrawradFiller> {}
-            btn_queue_toggle = <CrawradIconButton> {
+            btn_queue_toggle = <CrawradDrawnIconButton> {
                 width: 22.0, height: 22.0,
-                text: ""
             }
         }
 
@@ -942,11 +937,11 @@ live_design! {
                     }
                 }
                 ai_hdr_spacer = <CrawradFiller> {}
-                btn_ai_new = <CrawradIconButton> { text: "" }
-                btn_ai_clear = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "" }
-                btn_ai_history = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "" }
-                btn_ai_settings = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "" }
-                btn_panel_close = <CrawradPanelClose> { text: "" }
+                btn_ai_new = <CrawradDrawnIconButton> { }
+                btn_ai_clear = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, }
+                btn_ai_history = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, }
+                btn_ai_settings = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, }
+                btn_panel_close = <CrawradDrawnPanelClose> {}
             }
 
             sep_ai_header = <CrawradSeparatorH> {}

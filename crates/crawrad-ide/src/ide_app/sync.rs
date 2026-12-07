@@ -45,7 +45,10 @@ impl IdeApp {
             .map(|d| d.selection().to_vec())
             .unwrap_or_default();
         let pode_add = self.collection_selection().is_some();
-        let botao = self.painel(Panel::Components).button(id!(add_item));
+        let botao = self
+            .painel(Panel::Components)
+            .widget(id!(add_item))
+            .button(id!(button));
         Self::habilitar(cx, &botao, pode_add);
 
         let alvo = inspector::header(self.host.doc().map(|d| d.ir()), &sel);
@@ -54,7 +57,8 @@ impl IdeApp {
             let picker = self.painel(Panel::Inspector).view(id!(inspector_picker));
             picker.label(id!(picker_name)).set_text(cx, name);
             picker.label(id!(picker_class)).set_text(cx, class);
-            (picker.label(id!(picker_arrow))).set_text(cx, icon::Chrome::ChevronDown.glyph());
+            let seta = picker.view(id!(picker_arrow));
+            self.paint_chrome_icon(cx, &seta, icon::Chrome::ChevronDown);
             self.alvo_na_tela = alvo;
         }
         if sel != self.selecao_na_arvore {
@@ -140,15 +144,24 @@ impl IdeApp {
         self.sync_toolbox_empty_state(cx);
 
         let p_des = self.painel(Panel::Design);
-        p_des
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai))
-            .set_text(cx, icon::Chrome::Sparkle.glyph());
-        p_des
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_split))
-            .set_text(cx, icon::Chrome::SplitHorizontal.glyph());
-        p_des
-            .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
-            .set_text(cx, icon::Chrome::More.glyph());
+        let brush = self.chrome_brush(cx);
+        for (caminho, papel) in [
+            (
+                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai),
+                icon::Chrome::Sparkle,
+            ),
+            (
+                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_split),
+                icon::Chrome::SplitHorizontal,
+            ),
+            (
+                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more),
+                icon::Chrome::More,
+            ),
+        ] {
+            let face = p_des.widget(caminho).view(id!(icone.glyph));
+            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush.0, brush.1);
+        }
     }
 
     fn sync_toolbox_empty_state(&mut self, cx: &mut Cx) {
@@ -165,9 +178,8 @@ impl IdeApp {
             .set_visible(cx, !no_form);
         let empty = p.view(id!(no_form));
         empty.set_visible(cx, no_form);
-        empty
-            .label(id!(icon))
-            .set_text(cx, icon::Chrome::NewForm.glyph());
+        let blank = empty.view(id!(icon));
+        self.paint_chrome_icon(cx, &blank, icon::Chrome::NewForm);
         let hint = crawrad_project::creation::new_form_hint(self.project_kind.is_some());
         empty.label(id!(hint)).set_text(cx, hint);
     }
@@ -409,7 +421,9 @@ impl IdeApp {
     }
 
     fn set_bar_button_enabled(&self, cx: &mut Cx, cmd: toolbar::Command, enabled: bool) {
-        Self::habilitar(cx, &self.bar_button(cmd), enabled);
+        // Through the whole widget: a command whose icon is a drawing has to
+        // grey the drawing too, and `bar_button` hands back only the button.
+        Self::habilitar_desenhado(cx, &self.bar_face(cmd), enabled);
     }
 
     #[note("ide-app-sync-ideapp-follow-save-buttons")]

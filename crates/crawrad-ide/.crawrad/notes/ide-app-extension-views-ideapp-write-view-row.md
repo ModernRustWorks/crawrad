@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::write_view_row"
 tags: []
-signature: "pub (super) fn write_view_row (cx : & mut Cx , item : & WidgetRef , row : & ViewRow)"
+signature: "pub (super) fn write_view_row (cx : & mut Cx , item : & WidgetRef , row : & ViewRow , strip : & Texture , count_cells : f64)"
 ---
 
 Draws an individual extension view row widget.

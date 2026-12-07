@@ -269,7 +269,34 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// that the first draft had made.
 /// Measured by the gate itself, never counted by hand: it refused 33_779 and
 /// printed 33_979.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33_979;
+/// Raised to 34_370 on 07/12/2026 (+391) by the chrome that DRAWS itself
+/// (#181): fifty-eight buttons and marks stopped writing a character of
+/// `codicon.ttf` and started drawing from the icon strip.
+///
+/// Every line of it is chrome, and the shape is forced by Makepad, not
+/// chosen: a `Button` cannot hold a child, and a texture can only be bound
+/// on a `View`. So an icon button becomes an overlay -- the button
+/// underneath, the drawing over it -- which is four lines where a button
+/// that wrote text was one. Fifty-eight of those is the number.
+///
+/// What was done before accepting it: the inner button FILLS the overlay, so
+/// an instance states its size once instead of twice (-16); the face is one
+/// shared template instead of a nested view per overlay (-26); and the three
+/// values the shader needs are written in a single place (`chrome_into`),
+/// called by a method when `self` is at hand and by a free function when a
+/// draw loop already borrows it.
+///
+/// Nothing was gained in exchange yet, and that is honest: the deletions
+/// come at the END of this migration, when the last widget leaves the font
+/// -- the theme's icon-font tokens, the `CRAWRAD_FONT_ICONS` text styles,
+/// and `Chrome::glyph` itself, which lives in `crawrad-project` and this
+/// count does not reach. Two widgets still hold the font and both are
+/// written down where they are: the editor tab's X, whose alpha follows the
+/// button's own hover, and the rows whose mark comes from
+/// `inspector::icon`, a second set of codicon code points.
+///
+/// Measured by the gate itself: it refused 33_979 and printed 34_370.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_370;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

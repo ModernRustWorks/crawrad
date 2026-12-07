@@ -46,9 +46,9 @@ live_design! {
                 flow: Right, align: { y: 0.5 },
                 spacing: 2.0,
 
-                btn_editor_ai = <CrawradActionIcon> {}
-                btn_editor_split = <CrawradActionIcon> {}
-                btn_editor_more = <CrawradActionIcon> {}
+                btn_editor_ai = <CrawradDrawnActionIcon> {}
+                btn_editor_split = <CrawradDrawnActionIcon> {}
+                btn_editor_more = <CrawradDrawnActionIcon> {}
             }
         }
         sep_editor_tabs = <CrawradSeparatorH> {

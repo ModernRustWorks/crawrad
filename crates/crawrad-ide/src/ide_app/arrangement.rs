@@ -395,16 +395,20 @@ impl IdeApp {
 
     #[note("ide-app-arrangement-ideapp-escrever-x-dos-paineis")]
     pub(super) fn escrever_x_dos_paineis(&mut self, cx: &mut Cx) {
+        // The X of every closeable panel DRAWS itself (#181).
         for p in Self::FECHAVEIS {
-            self.dock()
+            let x = self
+                .dock()
                 .item(layout::tab_of(*p))
-                .button(id!(btn_panel_close))
-                .set_text(cx, icon::Chrome::Close.glyph());
+                .view(id!(btn_panel_close.icone.glyph));
+            self.paint_chrome_icon(cx, &x, icon::Chrome::Close);
         }
-        self.dock()
+        let plus = self
+            .dock()
             .item(layout::tab_of(Panel::Components))
-            .button(id!(add_item))
-            .set_text(cx, icon::Chrome::New.glyph());
+            .widget(id!(add_item))
+            .view(id!(icone.glyph));
+        self.paint_chrome_icon(cx, &plus, icon::Chrome::New);
         // The crab before the menus: the same icon a new project starts with.
         if let Some(png) = crawrad_project::project_options::preview_png(
             crawrad_project::project_options::DEFAULT_ICON,

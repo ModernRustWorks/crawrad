@@ -250,6 +250,20 @@ impl IdeApp {
         botao.clone().set_disabled(cx, !ligado);
     }
 
+    /// **The same, for a button that DRAWS its icon** (#181).
+    ///
+    /// The button greys itself; the drawing is a sibling and has to be told,
+    /// which is what the owner saw on 07/12 -- the background changed, the
+    /// cursor changed, and the icon stayed bright.
+    #[note("ide-app-dialogs-actions-ideapp-habilitar-desenhado")]
+    pub(in super::super) fn habilitar_desenhado(cx: &mut Cx, overlay: &WidgetRef, ligado: bool) {
+        Self::habilitar(cx, &overlay.widget(id!(button)), ligado);
+        let apagado = f64::from(u8::from(!ligado));
+        overlay
+            .view(id!(icone.glyph))
+            .apply_over(cx, live! { draw_bg: { disabled: (apagado) } });
+    }
+
     pub(in super::super) fn redraw_actions(&mut self, cx: &mut Cx) {
         self.sincronizar(cx);
         let dlg = self.ui.view(id!(actions_dialog.dlg));

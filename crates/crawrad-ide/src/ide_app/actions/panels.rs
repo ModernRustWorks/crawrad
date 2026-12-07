@@ -95,7 +95,7 @@ impl IdeApp {
             if self
                 .dock()
                 .item(layout::tab_of(*p))
-                .button(id!(btn_panel_close))
+                .button(id!(btn_panel_close.button))
                 .clicked(actions)
             {
                 fechar = Some(*p);
@@ -133,19 +133,47 @@ impl IdeApp {
                     .flatten()
                     .map(|(p, _)| p)
             };
-            if item.button(id!(btn_exp_new_file)).clicked(actions) {
+            if item
+                .widget(id!(btn_exp_new_file))
+                .button(id!(button))
+                .clicked(actions)
+            {
                 create = Some((0, target()));
-            } else if item.button(id!(btn_exp_new_form)).clicked(actions) {
+            } else if item
+                .widget(id!(btn_exp_new_form))
+                .button(id!(button))
+                .clicked(actions)
+            {
                 create = Some((1, target()));
-            } else if item.button(id!(btn_exp_new_folder)).clicked(actions) {
+            } else if item
+                .widget(id!(btn_exp_new_folder))
+                .button(id!(button))
+                .clicked(actions)
+            {
                 create = Some((2, target()));
-            } else if item.button(id!(btn_ws_more)).clicked(actions) {
-                let r = item.button(id!(btn_ws_more)).area().rect(cx);
+            } else if item
+                .widget(id!(btn_ws_more))
+                .button(id!(button))
+                .clicked(actions)
+            {
+                let r = item
+                    .widget(id!(btn_ws_more))
+                    .button(id!(button))
+                    .area()
+                    .rect(cx);
                 dots_at = r.pos + dvec2(0.0, r.size.y);
                 create = Some((5, target()));
-            } else if item.button(id!(btn_exp_refresh)).clicked(actions) {
+            } else if item
+                .widget(id!(btn_exp_refresh))
+                .button(id!(button))
+                .clicked(actions)
+            {
                 create = Some((3, None));
-            } else if item.button(id!(btn_exp_collapse)).clicked(actions) {
+            } else if item
+                .widget(id!(btn_exp_collapse))
+                .button(id!(button))
+                .clicked(actions)
+            {
                 create = Some((4, None));
             }
         }

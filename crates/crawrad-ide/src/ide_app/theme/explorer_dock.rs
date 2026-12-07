@@ -15,6 +15,13 @@ live_design! {
         }
         text: ""
     }
+    // The same chevron, DRAWN (#181), for the rows that have moved: the
+    // References, Problems and Extensions lists. The label version above
+    // stays until the rows that still write a glyph into it move too.
+    pub CrawradDrawnRowChevron = <CrawradChromeIcon> {
+        width: (CRAWRAD_GOTEIRA), height: (CRAWRAD_FONTE_ICONE_LINHA),
+        draw_bg: { color: (CRAWRAD_TEXTO_DESABILITADO) }
+    }
     pub CrawradCategoryRow = <View> {
         width: Fill, height: Fit,
         flow: Overlay,
@@ -106,11 +113,11 @@ live_design! {
         width: Fill, height: Fill,
         flow: Right, align: { x: 1.0, y: 0.5 }, spacing: 3.0,
         padding: { right: (CRAWRAD_FOLGA_DA_BARRA) }
-        btn_exp_new_file = <CrawradIconButton> { width: 20.0, height: 20.0, padding: 0., text: "" }
-        btn_exp_new_form = <CrawradIconButton> { width: 20.0, height: 20.0, padding: 0., text: "" }
-        btn_exp_new_folder = <CrawradIconButton> { width: 20.0, height: 20.0, padding: 0., text: "" }
-        btn_exp_refresh = <CrawradIconButton> { width: 20.0, height: 20.0, padding: 0., text: "" }
-        btn_exp_collapse = <CrawradIconButton> { width: 20.0, height: 20.0, padding: 0., text: "" }
+        btn_exp_new_file = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
+        btn_exp_new_form = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
+        btn_exp_new_folder = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
+        btn_exp_refresh = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
+        btn_exp_collapse = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
     }
     // Every project sits in a discreet frame, icon and name together; the
     // active one turns orange, like the Designer's "Snap: ON" (owner, 13/11).
@@ -197,7 +204,7 @@ live_design! {
             width: Fill, height: Fill,
             flow: Right, align: { x: 1.0, y: 0.5 },
             padding: { right: (CRAWRAD_FOLGA_DA_BARRA) }
-            btn_ws_more = <CrawradIconButton> { width: 20.0, height: 20.0, padding: 0., text: "" }
+            btn_ws_more = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
         }
     }
     pub CrawradLegendRow = <CrawradBadgeRow> {
