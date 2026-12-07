@@ -24,13 +24,17 @@ impl ComponentDrawing for Desenho {
     // Closed, as it starts: the recessed field, the chosen item, and the arrow
     // button against the right edge. The button RISES, like any button — and
     // it is what indicates, without reading the text, that this opens a list.
-    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
+    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
         let escolhido = c
             .escolhido
             .and_then(|i| c.itens.get(i))
             .map(|i| i.text.clone())
             .unwrap_or_else(|| c.text.clone());
+        // The BOX comes from the shared frame (#184): a dropdown carries the
+        // floating label for the same reason a text field does -- the label
+        // hangs on the frame. It floats over a chosen item and sits inside
+        // the box while nothing is chosen.
+        crate::components::edit::draw_field_frame(p, c, r, &escolhido, scene, true);
         let lado = p.medida(LARGURA_DO_BOTAO).min(r.size.x * 0.5).max(6.0);
         let botao = Rect {
             pos: dvec2(r.pos.x + r.size.x - lado - 1.0, r.pos.y + 1.0),

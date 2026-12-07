@@ -27,16 +27,19 @@ impl ComponentDrawing for Drawing {
         CLASS
     }
 
-    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
+    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
+        let value = match c.props.get("value") {
+            Some(Value::Int(v)) => v.to_string(),
+            _ => "0".to_string(),
+        };
+        // The BOX comes from the shared frame (#184), so this field gets the
+        // floating label the `Edit` got in #33 without a line about labels
+        // here. A SpinEdit always shows a number, so the label always floats.
+        crate::components::edit::draw_field_frame(p, c, r, &value, scene, true);
         let steps = p.medida(STEPS).min(r.size.x);
         let field = Rect {
             pos: r.pos,
             size: dvec2((r.size.x - steps).max(0.0), r.size.y),
-        };
-        let value = match c.props.get("value") {
-            Some(Value::Int(v)) => v.to_string(),
-            _ => "0".to_string(),
         };
         p.write(p.inset(field), &value, text_color(c), false);
         let half = r.size.y / 2.0;
