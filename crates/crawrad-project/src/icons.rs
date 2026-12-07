@@ -1076,12 +1076,21 @@ impl ClassIcon {
                     r: 1.0,
                 },
                 Stroke,
+                // The bolt, in TWO convex triangles.
+                //
+                // It was one concave path, and this rasterizer fills the
+                // convex overlap of a path's edges: measured on 06/12/2026,
+                // the icon has been an empty box with a two-pixel speck in it
+                // for as long as it has existed, and nothing ever said so
+                // (#181). `IconError::FillIsNotConvex` says so now.
                 MoveTo(8.5, 3.5),
-                LineTo(5.0, 8.5),
-                LineTo(8.0, 8.5),
+                LineTo(8.0, 8.6),
+                LineTo(5.0, 8.6),
+                ClosePath,
+                Fill,
+                MoveTo(8.0, 7.4),
+                LineTo(11.0, 7.4),
                 LineTo(7.5, 12.5),
-                LineTo(11.0, 7.5),
-                LineTo(8.0, 7.5),
                 ClosePath,
                 Fill,
             ],

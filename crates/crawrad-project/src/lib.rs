@@ -8,6 +8,7 @@ pub mod build_fields;
 pub mod build_progress;
 pub mod build_report;
 pub mod build_settings;
+pub mod chrome_icons;
 pub mod code_templates;
 pub mod codicons;
 pub mod creation;

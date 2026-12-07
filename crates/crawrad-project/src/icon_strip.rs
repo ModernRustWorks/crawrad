@@ -40,9 +40,24 @@ pub fn icon_of(d: &crawrad_registry::ComponentDesc) -> Option<Vec<IconStep>> {
         .map(|base| base.steps().to_vec())
 }
 
+/// **Where the chrome icons sit in the strip.**
+///
+/// One strip, three blocks in this order: the catalogue's classes, the IDE's
+/// own 49 chrome roles (#181), then whatever a package brought in. Chrome goes
+/// BEFORE the extras on purpose -- its index is then a constant, while an
+/// extra's moves when a package is installed.
+#[note("icon-strip-chrome-kind")]
+pub fn chrome_kind(role: crate::icons::Chrome) -> f64 {
+    let idx = crate::icons::Chrome::ALL
+        .iter()
+        .position(|r| *r == role)
+        .expect("every role is in ALL");
+    (ClassIcon::ALL.len() + idx) as f64
+}
+
 #[note("icon-strip-strip-pixels")]
 pub fn strip_pixels(side: u32, extra: &[(String, Vec<IconStep>)]) -> (usize, usize, Vec<u32>) {
-    let count = ClassIcon::ALL.len() + extra.len();
+    let count = ClassIcon::ALL.len() + crate::icons::Chrome::ALL.len() + extra.len();
     let cell = (side * OVERSAMPLE) as usize;
     let width = count * cell;
     let height = cell;
@@ -52,6 +67,7 @@ pub fn strip_pixels(side: u32, extra: &[(String, Vec<IconStep>)]) -> (usize, usi
     let all_steps = ClassIcon::ALL
         .iter()
         .map(|icon| icon.steps())
+        .chain(crate::icons::Chrome::ALL.iter().map(|role| role.steps()))
         .chain(extra.iter().map(|(_, steps)| steps.as_slice()));
 
     for (k, steps) in all_steps.enumerate() {
@@ -93,13 +109,13 @@ impl IconCells {
             self.extra
                 .iter()
                 .position(|(c, _)| c == class)
-                .map(|idx| (ClassIcon::ALL.len() + idx) as f64)
+                .map(|idx| (ClassIcon::ALL.len() + crate::icons::Chrome::ALL.len() + idx) as f64)
         })
     }
 
     #[note("icon-strip-iconcells-count")]
     pub fn count(&self) -> f64 {
-        (ClassIcon::ALL.len() + self.extra.len()) as f64
+        (ClassIcon::ALL.len() + crate::icons::Chrome::ALL.len() + self.extra.len()) as f64
     }
 }
 

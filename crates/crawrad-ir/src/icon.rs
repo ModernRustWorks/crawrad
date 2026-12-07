@@ -47,6 +47,8 @@ pub enum IconError {
     LineWithoutStart(usize),
     OutOfGrid(usize),
     NotFinite(usize),
+    FillWindsBackwards(usize),
+    FillIsNotConvex(usize),
 }
 
 impl std::fmt::Display for IconError {
@@ -67,11 +69,56 @@ impl std::fmt::Display for IconError {
                 )
             }
             Self::NotFinite(i) => write!(f, "step {i} contains a non-finite number"),
+            Self::FillWindsBackwards(i) => write!(
+                f,
+                "the fill at step {i} winds backwards, so it paints NOTHING:                  list the points the other way round"
+            ),
+            Self::FillIsNotConvex(i) => write!(
+                f,
+                "the fill at step {i} is a CONCAVE polygon, and this rasterizer                  fills the convex overlap of a path's edges: it would paint a                  speck in the middle instead of the shape. Split it into convex                  pieces and fill each one"
+            ),
         }
     }
 }
 
 impl std::error::Error for IconError {}
+
+/// What a filled path is, as far as this rasterizer is concerned.
+///
+/// The fill is the **convex overlap of the half-planes** of the path's edges
+/// (an exact port of Makepad's `Sdf2d`), so only a convex polygon wound the
+/// right way paints the shape that was drawn. Both other answers are silent
+/// failures on screen, which is why they are errors here.
+enum FillShape {
+    /// Convex and wound the way the fill goes: it paints what it draws.
+    Good,
+    /// Convex, wound the other way: it paints nothing at all.
+    Backwards,
+    /// Concave: it paints the overlap, which is a speck or nothing.
+    Concave,
+}
+
+fn fill_shape(points: &[(f32, f32)]) -> FillShape {
+    let n = points.len();
+    let mut positive = false;
+    let mut negative = false;
+    for i in 0..n {
+        let (ax, ay) = points[i];
+        let (bx, by) = points[(i + 1) % n];
+        let (cx, cy) = points[(i + 2) % n];
+        let cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+        if cross > 1e-4 {
+            positive = true;
+        } else if cross < -1e-4 {
+            negative = true;
+        }
+    }
+    match (positive, negative) {
+        (true, true) => FillShape::Concave,
+        (false, true) => FillShape::Backwards,
+        _ => FillShape::Good,
+    }
+}
 
 #[note("icon-validate")]
 pub fn validate(steps: &[IconStep]) -> Result<(), IconError> {
@@ -83,6 +130,43 @@ pub fn validate(steps: &[IconStep]) -> Result<(), IconError> {
     };
     if !matches!(last, IconStep::Fill | IconStep::Stroke) {
         return Err(IconError::NothingPainted);
+    }
+
+    // **A fill that is concave, or wound backwards, is a silent lie.**
+    //
+    // Measured on 06/12/2026 while drawing the chrome icons (#181). Three
+    // arrow heads were simply absent from the picture, and every other check
+    // -- valid, inside the grid, enough ink in total -- stayed green. Then the
+    // catalogue turned out to be carrying a worse one: the SpeedButton's bolt
+    // is CONCAVE, so for as long as that icon has existed it has painted a
+    // two-pixel speck inside an empty box, and nothing ever said so.
+    //
+    // The check costs nothing, and it runs here so a third-party icon from a
+    // package meets it too.
+    let mut path: Vec<(f32, f32)> = Vec::new();
+    for (idx, step) in steps.iter().enumerate() {
+        match *step {
+            IconStep::MoveTo(x, y) => path = vec![(x, y)],
+            IconStep::LineTo(x, y) => path.push((x, y)),
+            IconStep::Fill => {
+                if path.len() >= 3 {
+                    match fill_shape(&path) {
+                        FillShape::Backwards => {
+                            return Err(IconError::FillWindsBackwards(idx));
+                        }
+                        FillShape::Concave => return Err(IconError::FillIsNotConvex(idx)),
+                        FillShape::Good => {}
+                    }
+                }
+                path.clear();
+            }
+            IconStep::Stroke => path.clear(),
+            // `ClosePath` CLOSES the path, it does not end it: clearing here
+            // made every check below see an empty path and pass everything,
+            // which is how this very gate shipped blind for its first hour.
+            IconStep::ClosePath => {}
+            _ => path.clear(),
+        }
     }
 
     let mut has_move_to = false;
