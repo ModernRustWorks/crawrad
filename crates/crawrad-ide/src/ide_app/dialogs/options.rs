@@ -731,7 +731,11 @@ impl IdeApp {
 
         if let Some(pos) = dlg.drop_down(id!(opt_cs_preset)).selected(actions) {
             let mut pref = crawrad_project::workspace::read_preferences();
-            let novo = crawrad_project::workspace::EditorColorScheme::ALL[pos.min(3)];
+            // The LAST index, not 3: a scheme added to the list (#164)
+            // would otherwise be unreachable, and picking the last entry
+            // would hand back the wrong one.
+            let todos = crawrad_project::workspace::EditorColorScheme::ALL;
+            let novo = todos[pos.min(todos.len() - 1)];
             if pref.editor_color_scheme != novo {
                 pref.pick_scheme(novo);
                 crawrad_project::workspace::save_preferences(pref);

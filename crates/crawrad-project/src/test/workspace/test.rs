@@ -1571,14 +1571,23 @@ fn pick_scheme_and_preset_labels_show_base() {
     assert_eq!(p.editor_color_scheme, EditorColorScheme::Custom);
     assert_eq!(p.editor_color_base, EditorColorScheme::Monokai);
 
+    // The LAST entry, not the fourth: `Custom` is the one that opens the
+    // colour fields and it stays at the end of the list, so a scheme added
+    // in the middle (#164's light one) must not move it.
     let labels = EditorColorScheme::preset_labels(p.editor_color_base);
-    assert_eq!(labels[3], "Custom (based on Vivid Dark)");
+    assert_eq!(
+        labels.last().map(String::as_str),
+        Some("Custom (based on Vivid Dark)")
+    );
 
     p.reset_colors();
     assert_eq!(p.editor_color_scheme, EditorColorScheme::ModernDark);
     assert_eq!(p.editor_color_base, EditorColorScheme::ModernDark);
     let reset_labels = EditorColorScheme::preset_labels(p.editor_color_base);
-    assert_eq!(reset_labels[3], "Custom (based on Modern Dark)");
+    assert_eq!(
+        reset_labels.last().map(String::as_str),
+        Some("Custom (based on Modern Dark)")
+    );
 }
 
 /// Editor color base and recent colors round trip through the preferences text format.
@@ -2119,4 +2128,51 @@ fn a_path_that_runs_through_a_file_is_refused_and_names_it() {
     assert_eq!(said.phrase, refused.phrase);
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// **Every scheme is reachable, and the light one really is light** (#164).
+///
+/// Three things, because each was a way for a scheme to exist and never be
+/// seen: the drop-down is `ALL` in order, so every entry must have a label;
+/// a scheme saved to disk must come back as itself; and `Custom` must stay
+/// LAST, because it is the entry that opens the colour fields and the
+/// Options dialog reads it by position.
+///
+/// The light one is checked through `is_dark`, which is the question the
+/// rest of the IDE actually asks -- the editor's bulb, the diff colours and
+/// the chat all read it, and until #164 nothing could make it false.
+#[test]
+fn every_colour_scheme_is_reachable_and_one_of_them_is_light() {
+    use crate::workspace::{EditorColorScheme as S, Preferences};
+
+    let labels = S::preset_labels(S::ModernDark);
+    assert_eq!(
+        labels.len(),
+        S::ALL.len(),
+        "the drop-down shows one label per scheme, so a scheme without one \
+         is a scheme nobody can pick"
+    );
+    assert_eq!(
+        S::ALL.last(),
+        Some(&S::Custom),
+        "`Custom` must stay last: the Options dialog takes it by position"
+    );
+    for s in S::ALL {
+        assert_eq!(
+            S::from_key(s.key()),
+            *s,
+            "{s:?} does not survive a round trip through its key, so it \
+             would come back as Modern Dark the next time the IDE opens"
+        );
+    }
+
+    let mut p = Preferences::default();
+    p.pick_scheme(S::ModernLight);
+    assert!(
+        !p.is_dark(),
+        "the light scheme reports a dark background, so the bulb, the diff \
+         colours and the chat would all dress for the wrong one"
+    );
+    p.pick_scheme(S::ModernDark);
+    assert!(p.is_dark(), "and the dark ones still say they are dark");
 }

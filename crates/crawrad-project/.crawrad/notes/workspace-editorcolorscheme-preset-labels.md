@@ -18,5 +18,6 @@ What the Color Scheme page's preset drop down shows, in [`Self::ALL`] order.
 use crawrad_project::workspace::EditorColorScheme;
 
 let labels = EditorColorScheme::preset_labels(EditorColorScheme::ModernDark);
-assert_eq!(labels.len(), 4);
+// One label per scheme, whatever the list holds.
+assert_eq!(labels.len(), EditorColorScheme::ALL.len());
 ```
