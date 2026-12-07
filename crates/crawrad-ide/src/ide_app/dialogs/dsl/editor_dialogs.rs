@@ -518,6 +518,7 @@ live_design! {
                     }
 
                     <CrawradDialogBody> {
+                        height: (CRAWRAD_PLATFORM_CORPO),
                         flow: Down,
                         spacing: (CRAWRAD_ESPACO_S)
                         platform_question = <CrawradLabel> {
@@ -536,7 +537,9 @@ live_design! {
                     <CrawradDialogFooter> {
                         <CrawradFiller> {}
                         platform_desktop = <CrawradDialogPrimaryButton> { text: "Desktop" }
-                        platform_web = <CrawradDialogButton> { text: "WebAssembly" }
+                        platform_web = <CrawradDialogButton> {
+                            width: (CRAWRAD_PLATFORM_BOTAO_L), text: "WebAssembly"
+                        }
                         platform_mobile = <CrawradDialogButton> { text: "Mobile" }
                         platform_cancel = <CrawradDialogButton> { text: "Cancel" }
                     }
