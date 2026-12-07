@@ -2,6 +2,7 @@
 
 pub mod actions;
 pub mod layout;
+pub mod pty;
 pub mod run;
 pub mod session;
 
