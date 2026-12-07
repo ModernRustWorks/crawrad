@@ -53,7 +53,7 @@ impl MakepadComponentCodegen for ComboBoxCodegen {
 
     fn emit_dsl(
         &self,
-        _doc: &Document,
+        doc: &Document,
         _reg: &crawrad_registry::Registry,
         node: &Node,
         x: f32,
@@ -61,7 +61,25 @@ impl MakepadComponentCodegen for ComboBoxCodegen {
         w: f32,
         h: f32,
     ) -> Result<String, crate::Erro> {
-        emit_dsl(node, x, y, w, h)
+        // **A dropdown carries the floating label too** (#184), and the
+        // reason is structural: the label hangs on the frame, which is why
+        // Flutter's `DropdownButtonFormField` takes the same decoration a
+        // text field does. The owner had never seen a combo with one, and
+        // the answer is that it is there, on the frame.
+        //
+        // It floats over a chosen item and sits inside the box while
+        // nothing is chosen -- `item_index` is `-1` at birth.
+        let chosen = !matches!(node.props.get("item_index"), Some(Value::Int(-1)) | None);
+        let label = super::field_label::floating_label_dsl(
+            doc,
+            node,
+            &identificador(node.name())?,
+            x,
+            y,
+            super::edit::font_points(node),
+            chosen,
+        );
+        Ok(emit_dsl(node, x, y, w, h)? + &label)
     }
 }
 

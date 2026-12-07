@@ -298,7 +298,9 @@ pub fn text_top(node: &Node, h: f32) -> f32 {
 }
 
 #[crawrad_note::note("targets-makepad-components-edit-font-points")]
-fn font_points(node: &Node) -> f32 {
+/// The font size of a field, in points: the label's geometry is a fraction
+/// of it, so every boxed field asks the same question the same way (#184).
+pub(crate) fn font_points(node: &Node) -> f32 {
     let own_font = crate::targets::shared::parenting::uses_own_font(node);
     match node.props.get("font") {
         Some(crawrad_ir::Value::Font(f)) if own_font && f.size > 0.0 => f.size,

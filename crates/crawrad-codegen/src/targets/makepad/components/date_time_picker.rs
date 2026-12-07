@@ -157,7 +157,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
 
     fn emit_dsl(
         &self,
-        _doc: &Document,
+        doc: &Document,
         _reg: &crawrad_registry::Registry,
         node: &Node,
         x: f32,
@@ -198,6 +198,22 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
         // control rect, while `{name}_icon` overlays its right edge (same
         // overlay pattern as `SpinEdit`'s `_steps` strip) so the outline stays
         // unbroken.
+        // **The label the canvas was already painting** (#184). This class
+        // draws through the shared frame, so `Date of birth` floated on the
+        // designer and was ABSENT in the running app -- measured on both
+        // sides on 06/12. A class that paints a label on the canvas and not
+        // in the application is worse than one that paints it nowhere: it
+        // breaks the rule that the designer draws what the app draws (#582).
+        let floats = !shown.is_empty();
+        let label_dsl = super::field_label::floating_label_dsl(
+            doc,
+            node,
+            &name,
+            x,
+            y,
+            super::edit::font_points(node),
+            floats,
+        );
         Ok(format!(
             "            {name} = <View> {{\n\
              \x20               {pos}\n\
@@ -217,7 +233,8 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20                   {name}_icon_date = <CrawradIconCalendar> {{ visible: {date_visible} }}\n\
              \x20                   {name}_icon_time = <CrawradIconClock> {{ visible: {time_visible} }}\n\
              \x20               }}\n\
-             \x20           }}\n",
+             \x20           }}\n\
+             {label_dsl}",
             right = ICON_WIDTH + INSET + 4.0,
         ))
     }
