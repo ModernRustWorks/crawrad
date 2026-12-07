@@ -653,12 +653,27 @@ impl IdeApp {
                 before { let linhas = package_rows.get_or_insert_with(|| self.linhas_dos_pacotes()); } |item, i, linha| {
                 Self::escrever_linha_de_pacote(cx, &item, linha);
             } }
+            let pincel_menu = self.chrome_brush(cx);
             if let Some(mut lista) = popup.borrow_mut_if_eq(&proximo) {
-                self.draw_menu_list(cx, &mut lista, &comandos, menu_highlight, &arranjo);
+                self.draw_menu_list(
+                    cx,
+                    &mut lista,
+                    &comandos,
+                    menu_highlight,
+                    &arranjo,
+                    &pincel_menu,
+                );
                 continue;
             }
             if let Some(mut lista) = sub_popup.borrow_mut_if_eq(&proximo) {
-                self.draw_menu_list(cx, &mut lista, &sub_comandos, submenu_highlight, &arranjo);
+                self.draw_menu_list(
+                    cx,
+                    &mut lista,
+                    &sub_comandos,
+                    submenu_highlight,
+                    &arranjo,
+                    &pincel_menu,
+                );
                 continue;
             }
 
@@ -755,6 +770,7 @@ impl IdeApp {
         rows: &[menu::Row],
         highlight: Option<usize>,
         arranjo: &std::collections::HashMap<LiveId, DockItem>,
+        pincel: &(Texture, f64),
     ) {
         lista.set_item_range(cx, 0, rows.len());
         while let Some(i) = lista.next_visible_item(cx) {
@@ -774,22 +790,25 @@ impl IdeApp {
                 _ => live_id!(ComandoCinza),
             };
             let item = lista.item(cx, i, molde);
-            let tick = match linha.panel_state {
-                Some(p) if self.painel_a_vista(arranjo, p) => icon::Chrome::Check.glyph(),
-                Some(_) => "",
-                None if linha.tone == menu::Tone::Notice => icon::Chrome::Lock.glyph(),
-                None => linha
-                    .action
-                    .as_deref()
-                    .and_then(icon::Chrome::for_action)
-                    .map_or("", |i| i.glyph()),
+            // The mark of a menu row: a tick for a panel on screen, a lock
+            // for a notice, otherwise the command's own icon -- and nothing
+            // at all for a row that has none (#181).
+            let marca = match linha.panel_state {
+                Some(p) if self.painel_a_vista(arranjo, p) => Some(icon::Chrome::Check),
+                Some(_) => None,
+                None if linha.tone == menu::Tone::Notice => Some(icon::Chrome::Lock),
+                None => linha.action.as_deref().and_then(icon::Chrome::for_action),
             };
             // A submenu row shows its chevron where a command shows its keys.
             let keys = match linha.submenu {
                 Some(_) => crawrad_designer::inspector_icon::FOLD_CLOSED,
                 None => linha.shortcut.as_deref().unwrap_or(""),
             };
-            item.label(id!(face.marca)).set_text(cx, tick);
+            let face = item.view(id!(face.marca));
+            face.set_visible(cx, marca.is_some());
+            if let Some(papel) = marca {
+                super::class_icon_strip::chrome_into(cx, &face, papel, &pincel.0, pincel.1);
+            }
             item.label(id!(face.rotulo)).set_text(cx, &linha.label);
             item.label(id!(face.atalho)).set_text(cx, keys);
             item.draw_all(cx, &mut Scope::empty());

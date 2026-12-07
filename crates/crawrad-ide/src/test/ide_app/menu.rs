@@ -732,8 +732,10 @@ fn the_tick_is_the_same_judgement_that_lights_the_rail() {
          notion of `open` beside the dock is the field that drifts the day the \
          user drags a tab"
     );
+    // The tick is a DRAWING now (#181), and it still comes from the one
+    // chrome table -- which is what this ever protected.
     assert!(
-        SHELL.contains("icon::Chrome::Check.glyph()"),
+        SHELL.contains("Some(icon::Chrome::Check)"),
         "the tick stopped coming from the one chrome table"
     );
 }

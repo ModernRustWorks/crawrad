@@ -417,13 +417,10 @@ live_design! {
             flow: Right,
             align: { y: 0.5 }
             padding: { left: (CRAWRAD_ESPACO_L), right: (CRAWRAD_ESPACO_L) }
-            marca = <CrawradLabel> {
-                width: (CRAWRAD_MENU_MARCA),
-                draw_text: {
-                    color: (CRAWRAD_ACENTO_TEXTO)
-                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_PEQUENO) }
-                }
-                text: ""
+            // The menu's mark is a DRAWING (#181): a tick for a panel on
+            // screen, a lock for a notice, or the command's own icon.
+            marca = <CrawradChromeIcon> {
+                width: (CRAWRAD_VISTO_LARGURA), height: (CRAWRAD_FONTE_ICONE_LINHA)
             }
             rotulo = <CrawradLabel> {
                 draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO) }
@@ -490,7 +487,7 @@ live_design! {
         face = {
             align: { y: 0.0 }
             padding: { top: (CRAWRAD_ESPACO_S) }
-            marca = { draw_text: { color: (CRAWRAD_AVISO) } }
+            marca = { draw_bg: { color: (CRAWRAD_AVISO) } }
             rotulo = {
                 width: Fill,
                 draw_text: {

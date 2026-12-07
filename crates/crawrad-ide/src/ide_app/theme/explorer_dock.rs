@@ -15,6 +15,13 @@ live_design! {
         }
         text: ""
     }
+    // The same chevron, DRAWN (#181), for the rows that have moved: the
+    // References, Problems and Extensions lists. The label version above
+    // stays until the rows that still write a glyph into it move too.
+    pub CrawradDrawnRowChevron = <CrawradChromeIcon> {
+        width: (CRAWRAD_GOTEIRA), height: (CRAWRAD_FONTE_ICONE_LINHA),
+        draw_bg: { color: (CRAWRAD_TEXTO_DESABILITADO) }
+    }
     pub CrawradCategoryRow = <View> {
         width: Fill, height: Fit,
         flow: Overlay,
@@ -34,12 +41,6 @@ live_design! {
     // The CHEVRON, which is dimmer than the type drawing: it is an affordance, not information.
     pub CrawradRowChevron = <CrawradRowGlyph> {
         draw_text: { color: (CRAWRAD_TEXTO_DESABILITADO) }
-    }
-    // The same chevron, drawn (#181). A row that has none hides it, where the
-    // label version simply wrote nothing.
-    pub CrawradDrawnRowChevron = <CrawradChromeIcon> {
-        width: (CRAWRAD_GOTEIRA), height: (CRAWRAD_FONTE_ICONE_LINHA),
-        draw_bg: { color: (CRAWRAD_TEXTO_DESABILITADO) }
     }
     // The frame every header row shares: the same box, the same breathing room,
     // the same touch band on top. Whoever derives it only says what goes INSIDE
