@@ -85,6 +85,31 @@ my_app/
         └── main.rs
 ```
 
+## Multi-platform Application
+
+One project and one codebase that builds either as a desktop window or as WebAssembly in the browser. Run and Build ask which one, and remember the answer.
+
+Platforms: Windows, Linux, macOS, WebAssembly.
+
+Files created for a project named `my_app` (a Cargo workspace with the project inside it):
+
+```text
+my_app/
+├── Cargo.toml   (workspace)
+├── .gitignore
+└── my_app/
+    ├── app.rc
+    ├── build.rs
+    ├── Cargo.toml
+    ├── icon.ico
+    ├── icon.png
+    └── src/
+        ├── form_main.designer.rs
+        ├── form_main.crawform
+        ├── form_main.rs
+        └── main.rs
+```
+
 ## Mobile App
 
 Cross-platform mobile application targeting Android and iOS with native touch gestures, responsive layout, and mobile window management.

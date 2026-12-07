@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::platforms::PlatformFamily;
 use crate::workspace::ProjectType;
 use crawrad_note::note;
 
@@ -23,6 +24,13 @@ pub struct TemplateDef {
     /// A desktop window app: it starts with the crab as its icon (`icon.ico`
     /// in the `.exe` via `build.rs` + `app.rc`, `icon.png` for the window).
     pub app_icon: bool,
+    /// **The platform families this template's code is written for** (#182).
+    ///
+    /// The badge above is a picture for the dialog; this is the list the
+    /// project is built from and the one written into its `Cargo.toml`, so
+    /// the IDE still knows after a restart. More than one family here is
+    /// what makes Run and Build ask which one.
+    pub families: &'static [PlatformFamily],
 }
 
 pub const TEMPLATES: &[TemplateDef] = &[
@@ -39,6 +47,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         supports_framework: true,
         tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n└── src/\n    ├── form_main.designer.rs\n    ├── form_main.crawform\n    ├── form_main.rs\n    └── main.rs",
         app_icon: true,
+        families: &[PlatformFamily::Desktop],
     },
     TemplateDef {
         id: "console_app",
@@ -53,6 +62,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         supports_framework: false,
         tree_format: "{name}/\n├── Cargo.toml\n└── src/\n    └── main.rs",
         app_icon: false,
+        families: &[PlatformFamily::Desktop],
     },
     TemplateDef {
         id: "library_crate",
@@ -67,6 +77,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         supports_framework: true,
         tree_format: "{name}/\n├── Cargo.toml\n├── crawrad.toml\n└── src/\n    └── lib.rs",
         app_icon: false,
+        families: &[PlatformFamily::Desktop],
     },
     TemplateDef {
         id: "wasm_app",
@@ -81,6 +92,22 @@ pub const TEMPLATES: &[TemplateDef] = &[
         supports_framework: true,
         tree_format: "{name}/\n├── Cargo.toml\n└── src/\n    ├── form_main.designer.rs\n    ├── form_main.crawform\n    ├── form_main.rs\n    └── main.rs",
         app_icon: false,
+        families: &[PlatformFamily::Web],
+    },
+    TemplateDef {
+        id: "multi_platform_app",
+        name: "Multi-platform Application",
+        subtitle: "One codebase; desktop or WebAssembly, chosen when you build.",
+        icon: "🧩",
+        category_idx: 0, // Desktop
+        base_type: ProjectType::Gui,
+        platforms_badge: "⊞ 🐧 🍎 🌐",
+        platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS    🌐 WebAssembly",
+        description: "One project and one codebase that builds either as a desktop window or as WebAssembly in the browser. Run and Build ask which one, and remember the answer.",
+        supports_framework: true,
+        tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n└── src/\n    ├── form_main.designer.rs\n    ├── form_main.crawform\n    ├── form_main.rs\n    └── main.rs",
+        app_icon: true,
+        families: &[PlatformFamily::Desktop, PlatformFamily::Web],
     },
     TemplateDef {
         id: "mobile_app",
@@ -95,6 +122,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         supports_framework: true,
         tree_format: "{name}/\n├── Cargo.toml\n├── src/\n│   ├── main.rs\n│   └── app.rs\n└── res/\n    └── icon.png",
         app_icon: false,
+        families: &[PlatformFamily::Mobile],
     },
     TemplateDef {
         id: "multiwindow_app",
@@ -109,6 +137,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         supports_framework: true,
         tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── forms/\n│   └── main.crawform\n├── icon.ico\n├── icon.png\n└── src/\n    ├── app.rs\n    └── main.rs",
         app_icon: true,
+        families: &[PlatformFamily::Desktop],
     },
     TemplateDef {
         id: "package_plugin",
@@ -123,6 +152,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         supports_framework: true,
         tree_format: "{name}/\n├── Cargo.toml\n├── plugin.toml\n└── src/\n    └── lib.rs",
         app_icon: false,
+        families: &[PlatformFamily::Desktop],
     },
     TemplateDef {
         id: "custom_template",
@@ -137,6 +167,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         supports_framework: true,
         tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n└── src/\n    ├── app.rs\n    └── main.rs",
         app_icon: true,
+        families: &[PlatformFamily::Desktop],
     },
 ];
 
@@ -215,6 +246,18 @@ pub fn create_project_template_with_options(
     Ok(root)
 }
 
+/// **The platform families a template produces**, by its id.
+///
+/// `TEMPLATES` is the one list; a template this IDE does not know produces a
+/// desktop project, which is what every fallback branch of the writer does.
+#[note("project-template-families-of-template")]
+pub fn families_of_template(template_id: &str) -> &'static [PlatformFamily] {
+    TEMPLATES
+        .iter()
+        .find(|t| t.id == template_id)
+        .map_or(&[PlatformFamily::Desktop], |t| t.families)
+}
+
 #[note("project-template-template-floor")]
 fn template_floor(template_id: &str, options: &ProjectTemplateOptions) -> (u32, u32) {
     match template_id {
@@ -250,7 +293,7 @@ fn refuse_a_platform_the_framework_cannot_reach(
 ) -> Result<(), String> {
     let card = crate::frameworks::of(options.framework);
     let missing = match template_id {
-        "wasm_app" if !card.web => "the browser",
+        "wasm_app" | "multi_platform_app" if !card.web => "the browser",
         "mobile_app" if !card.mobile => "phones",
         _ => return Ok(()),
     };
@@ -351,12 +394,34 @@ fn write_package(
         }
         "wasm_app" => {
             let mut toml = manifest(options.framework, true, options.use_binding);
-            toml.push_str("\n[package.metadata.crawrad]\nplatform = \"web\"\n");
+            // The list, not the old single word: one shape for every project,
+            // so a reader never has to care which template wrote it. What is
+            // already on disk saying `platform = "web"` still reads (#182).
+            toml.push_str(&crate::platforms::manifest_block(families_of_template(
+                template_id,
+            )));
             write_file(folder, "Cargo.toml", toml)?;
             let main_rs =
                 crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
             write_file(folder, "src/main.rs", main_rs)?;
             // A form, like the desktop app: the generated main shows it in the browser.
+            write_starter_form(folder, options.framework)?;
+        }
+        "multi_platform_app" => {
+            // A desktop app in every respect -- a form, a window, the crab in
+            // the .exe -- that ALSO says it builds for the browser. The code is
+            // the same code: measured on 07/12/2026, a generated Makepad project
+            // builds for `wasm32-unknown-unknown` unchanged, once the Windows
+            // resource stops leaking into non-Windows builds (the
+            // `CARGO_CFG_TARGET_OS` guard in `APP_BUILD_RS`).
+            let mut toml = manifest(options.framework, true, options.use_binding);
+            toml.push_str(&crate::platforms::manifest_block(families_of_template(
+                template_id,
+            )));
+            write_file(folder, "Cargo.toml", toml)?;
+            let main_rs =
+                crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
+            write_file(folder, "src/main.rs", main_rs)?;
             write_starter_form(folder, options.framework)?;
         }
         "mobile_app" => {
@@ -444,14 +509,26 @@ fn patch_group_platform(member: &Path) -> Result<(), String> {
 }
 
 /// What the generated `build.rs` does: the icon into the `.exe` on Windows.
-const APP_BUILD_RS: &str = "fn main() {
+///
+/// It reads `CARGO_CFG_TARGET_OS` instead of asking `cfg!(target_os = ..)`,
+/// and that is not a style choice. Inside a build script `cfg` describes the
+/// machine doing the BUILDING, so on Windows the old guard was always true.
+/// Measured on 07/12/2026 (#182): building a generated project for
+/// `wasm32-unknown-unknown` compiled `app.rc` anyway, and the link then died
+/// with `rust-lld: error: unknown file type: app.lib`. The project could not
+/// leave Windows, and nothing said why.
+pub(crate) const APP_BUILD_RS: &str = r#"fn main() {
     // The app's icon in the .exe (Explorer, taskbar, Alt+Tab): resource 1 (CrawRAD).
-    #[cfg(target_os = \"windows\")]
-    {
-        let _ = embed_resource::compile(\"app.rc\", embed_resource::NONE);
+    //
+    // The TARGET, not the host: inside a build script the cfg macros describe
+    // the machine compiling, so on Windows they would embed a Windows resource
+    // into a WebAssembly or Linux build and the linker would refuse it.
+    println!("cargo:rerun-if-changed=app.rc");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        let _ = embed_resource::compile("app.rc", embed_resource::NONE);
     }
 }
-";
+"#;
 
 /// What embeds the crab (already written as `icon.ico` + `icon.png`): `app.rc`, `build.rs`
 /// and its `embed-resource` build dependency (the version the IDE itself uses).
