@@ -57,26 +57,60 @@ pub CrawradMainUi = <Window> {
                     btn_redo = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, }
                     btn_save = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, }
                     btn_save_all = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, }
-                    btn_preview = <CrawradSplitButton> { width: (CRAWRAD_ALVO_ICONE), padding: 0., margin: { left: (CRAWRAD_ESPACO_XS) }, text: "",
-                        draw_bg: { color: (CRAWRAD_CONTROLE), color_hover: (CRAWRAD_BORDA_CONTROLE), color_down: (CRAWRAD_SELECAO_FORTE) }
-                        draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO), text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_CABECALHO) } } }
-                    btn_preview_menu = <CrawradSplitButton> { width: 18.0, padding: 0., margin: 0., text: "",
-                        draw_bg: { radius_left: 0.0, radius_right: (CRAWRAD_RAIO_BOTAO), color: (CRAWRAD_CONTROLE), color_hover: (CRAWRAD_BORDA_CONTROLE), color_down: (CRAWRAD_SELECAO_FORTE) }
-                        draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO), text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_PEQUENO) } } }
+                    btn_preview = <View> {
+                        width: (CRAWRAD_ALVO_ICONE), height: (CRAWRAD_ALVO_ICONE),
+                        flow: Overlay,
+                        margin: { left: (CRAWRAD_ESPACO_XS) }
+                        button = <CrawradSplitButton> {
+                            width: (CRAWRAD_ALVO_ICONE), padding: 0., margin: 0., text: "",
+                            draw_bg: { color: (CRAWRAD_CONTROLE), color_hover: (CRAWRAD_BORDA_CONTROLE), color_down: (CRAWRAD_SELECAO_FORTE) }
+                        }
+                        icone = <View> {
+                            width: Fill, height: Fill,
+                            align: { x: 0.5, y: 0.5 }
+                            glyph = <CrawradChromeIcon> { draw_bg: { color: (CRAWRAD_TEXTO_PRIMARIO) } }
+                        }
+                    }
+                    btn_preview_menu = <View> {
+                        width: 18.0, height: (CRAWRAD_ALVO_ICONE),
+                        flow: Overlay,
+                        button = <CrawradSplitButton> {
+                            width: 18.0, padding: 0., margin: 0., text: "",
+                            draw_bg: { radius_left: 0.0, radius_right: (CRAWRAD_RAIO_BOTAO), color: (CRAWRAD_CONTROLE), color_hover: (CRAWRAD_BORDA_CONTROLE), color_down: (CRAWRAD_SELECAO_FORTE) }
+                        }
+                        icone = <View> {
+                            width: Fill, height: Fill,
+                            align: { x: 0.5, y: 0.5 }
+                            glyph = <CrawradChromeIcon> {
+                                width: (CRAWRAD_FONTE_PEQUENO), height: (CRAWRAD_FONTE_PEQUENO),
+                                draw_bg: { color: (CRAWRAD_TEXTO_PRIMARIO) }
+                            }
+                        }
+                    }
                     btn_build = <CrawradCaptionButton> { margin: { left: (CRAWRAD_GRUPO_BARRA) } }
                     btn_play = <CrawradCaptionButton> {
                         margin: { left: (CRAWRAD_ESPACO_S) }
                         button = <CrawradSplitButton> { padding: { left: 31., right: 12., top: 0., bottom: 0. } }
                         icon_slot = { glyph = { draw_bg: { color: (CRAWRAD_GROUND) } } }
                     }
-                    btn_play_menu = <CrawradSplitButton> {
-                        width: 22.0, padding: 0.,
-                        draw_bg: {
-                            radius_left: 0.0, radius_right: (CRAWRAD_RAIO_BOTAO)
-                            color: (CRAWRAD_BOTAO_PRIMARIO_DOWN), color_hover: (CRAWRAD_BOTAO_PRIMARIO)
+                    btn_play_menu = <View> {
+                        width: 22.0, height: (CRAWRAD_ALVO_ICONE),
+                        flow: Overlay,
+                        button = <CrawradSplitButton> {
+                            width: 22.0, padding: 0., text: "",
+                            draw_bg: {
+                                radius_left: 0.0, radius_right: (CRAWRAD_RAIO_BOTAO)
+                                color: (CRAWRAD_BOTAO_PRIMARIO_DOWN), color_hover: (CRAWRAD_BOTAO_PRIMARIO)
+                            }
                         }
-                        draw_text: { text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_PEQUENO) } }
-                        text: ""
+                        icone = <View> {
+                            width: Fill, height: Fill,
+                            align: { x: 0.5, y: 0.5 }
+                            glyph = <CrawradChromeIcon> {
+                                width: (CRAWRAD_FONTE_PEQUENO), height: (CRAWRAD_FONTE_PEQUENO),
+                                draw_bg: { color: (CRAWRAD_GROUND) }
+                            }
+                        }
                     }
                     sep_debug = <CrawradBarSeparator> {}
                     tb_debug_pause = <CrawradDebugBarButton> { margin: 0. }

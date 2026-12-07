@@ -66,14 +66,17 @@ impl IdeApp {
         // a glyph, and each one moves as its button gains an icon view.
         self.write_chrome_icon(cx, id!(rail_settings.icone.glyph), icon::Chrome::Settings);
         let glifos: [(&[LiveId], icon::Chrome); 2] = [
-            (id!(top_titlebar.btn_play_menu), icon::Chrome::ChevronDown),
             (
-                id!(top_titlebar.btn_preview_menu),
+                id!(top_titlebar.btn_play_menu.icone.glyph),
+                icon::Chrome::ChevronDown,
+            ),
+            (
+                id!(top_titlebar.btn_preview_menu.icone.glyph),
                 icon::Chrome::ChevronDown,
             ),
         ];
         for (caminho, papel) in glifos {
-            self.ui.widget(caminho).set_text(cx, papel.glyph());
+            self.write_chrome_icon(cx, caminho, papel);
         }
         self.load_arrangement(cx);
         // The IDE's default on open is always to display the EXPLORER selected on the left
@@ -196,7 +199,8 @@ impl IdeApp {
     /// The toolbar commands whose buttons already draw their icon instead of
     /// writing a character of a font. The list shrinks to nothing as the rest
     /// move, and then it goes (#181).
-    const DRAWS_ITS_ICON: [toolbar::Command; 9] = [
+    const DRAWS_ITS_ICON: [toolbar::Command; 10] = [
+        toolbar::Command::Preview,
         toolbar::Command::Undo,
         toolbar::Command::Redo,
         toolbar::Command::Save,
@@ -622,7 +626,7 @@ impl IdeApp {
             .rect(cx);
         let btn_language = self
             .ui
-            .button(id!(top_titlebar.btn_preview_menu))
+            .widget(id!(top_titlebar.btn_preview_menu))
             .area()
             .rect(cx);
         barra.contains(p)
