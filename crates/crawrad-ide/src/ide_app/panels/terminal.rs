@@ -24,7 +24,7 @@ live_design! {
             btn_term_split_v = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "⊞" }
             btn_term_search = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "🔍" }
             btn_term_trash = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "🗑" }
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         // Terminal Search Bar (Ref 26)

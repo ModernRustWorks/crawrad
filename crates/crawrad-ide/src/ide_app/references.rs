@@ -151,7 +151,13 @@ impl IdeApp {
     }
 
     #[note("ide-app-references-ideapp-write-reference-row")]
-    pub(super) fn write_reference_row(cx: &mut Cx, item: &WidgetRef, row: &Row) {
+    pub(super) fn write_reference_row(
+        cx: &mut Cx,
+        item: &WidgetRef,
+        row: &Row,
+        strip: &Texture,
+        cells: f64,
+    ) {
         match row {
             Row::File {
                 name,
@@ -160,7 +166,15 @@ impl IdeApp {
                 mark,
                 open,
                 ..
-            } => Self::write_file_row(cx, item, [name, folder, mark.unwrap_or("")], *count, *open),
+            } => Self::write_file_row(
+                cx,
+                item,
+                [name, folder, mark.unwrap_or("")],
+                *count,
+                *open,
+                strip,
+                cells,
+            ),
             Row::Hit {
                 line,
                 before,
@@ -184,12 +198,15 @@ impl IdeApp {
         texts: [&str; 3],
         count: usize,
         open: bool,
+        strip: &Texture,
+        cells: f64,
     ) {
         let chevron = match open {
             true => icon::Chrome::ChevronDown,
             false => icon::Chrome::ChevronRight,
         };
-        item.label(id!(face.chevron)).set_text(cx, chevron.glyph());
+        let face = item.view(id!(face.chevron));
+        crate::ide_app::class_icon_strip::chrome_into(cx, &face, chevron, strip, cells);
         let [name, folder, mark] = texts;
         item.label(id!(face.name)).set_text(cx, name);
         item.label(id!(face.folder)).set_text(cx, folder);

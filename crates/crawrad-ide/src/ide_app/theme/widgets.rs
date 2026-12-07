@@ -136,6 +136,12 @@ live_design! {
             text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_RODAPE_ICONE) }
         }
     }
+    // The same footer icon, drawn (#181). It is a View, so its colour is
+    // `draw_bg` and not `draw_text`.
+    pub CrawradDrawnStatusIcon = <CrawradChromeIcon> {
+        width: (CRAWRAD_FONTE_RODAPE_ICONE), height: (CRAWRAD_FONTE_RODAPE_ICONE),
+        draw_bg: { color: (CRAWRAD_TEXTO_TERCIARIO) }
+    }
     pub CrawradLspIcon = <View> {
         width: 12.0, height: 12.0, show_bg: true,
         draw_bg: {
@@ -243,9 +249,41 @@ live_design! {
         }
     }
 
+    // **An icon button that DRAWS its icon** (#181): the button underneath,
+    // the drawing laid over it. A Button cannot hold a child and a texture
+    // can only be bound on a View, so the icon is a sibling in an overlay --
+    // the shape `CrawradCaptionButton` already had.
+    //
+    // It is a second template, not a change to `CrawradIconButton`, because
+    // fifty-one buttons use that one and they move panel by panel, each with
+    // its screen looked at. When the last one has moved, the font goes and
+    // this one takes the name.
+    // The face of a drawn button: the drawing, centred over whatever is
+    // underneath. One template, so an overlay is three lines and not six.
+    pub CrawradIconFace = <View> {
+        width: Fill, height: Fill,
+        align: { x: 0.5, y: 0.5 }
+        glyph = <CrawradChromeIcon> {}
+    }
+
+    pub CrawradDrawnIconButton = <View> {
+        width: (CRAWRAD_ALVO_ICONE), height: (CRAWRAD_ALVO_ICONE),
+        flow: Overlay,
+        // Fills the overlay, so an instance states its size ONCE -- on the
+        // wrapper -- instead of saying it again for the button inside.
+        button = <CrawradIconButton> { width: Fill, height: Fill, margin: 0., padding: 0., text: "" }
+        icone = <CrawradIconFace> {}
+    }
+
     pub CrawradPanelClose = <CrawradIconButton> {
         width: 20.0, height: 20.0,
         padding: 0.,
+        margin: { left: (CRAWRAD_ESPACO_S) }
+    }
+
+    // The same X, drawn (#181).
+    pub CrawradDrawnPanelClose = <CrawradDrawnIconButton> {
+        width: 20.0, height: 20.0,
         margin: { left: (CRAWRAD_ESPACO_S) }
     }
 
@@ -280,7 +318,7 @@ live_design! {
     pub CrawradEmptyState = <View> {
         width: Fill, height: Fill, flow: Down, align: { x: 0.5, y: 0.5 }, spacing: 10.0,
         padding: { left: 28.0, right: 28.0 }
-        icon = <CrawradLabelMuted> { draw_text: { text_style: <CRAWRAD_FONT_ICONS> { font_size: 21.0 } } }
+        icon = <CrawradChromeIcon> { width: 21.0, height: 21.0 }
         title = <CrawradLabel> {
             text: "This project has no form"
             draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO), text_style: <THEME_FONT_BOLD> { font_size: (CRAWRAD_FONTE_CORPO) } }
@@ -305,13 +343,8 @@ live_design! {
             width: Fit, height: Fill,
             align: { y: 0.5 },
             padding: { left: 9. }
-            glyph = <Label> {
-                draw_text: {
-                    color: (CRAWRAD_AVISO)
-                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_CABECALHO) }
-                }
-                text: ""
-            }
+            // The drawing, not a character of a font (#181).
+            glyph = <CrawradChromeIcon> { draw_bg: { color: (CRAWRAD_AVISO) } }
         }
     }
 
@@ -338,10 +371,9 @@ live_design! {
     }
 
     // A debugger command on the toolbar: lit only while a program is debugged.
-    pub CrawradDebugBarButton = <CrawradIconButton> {
+    pub CrawradDebugBarButton = <CrawradDrawnIconButton> {
         margin: { left: (CRAWRAD_ESPACO_XS) }
-        draw_text: { color: #4da3ff }
-        text: ""
+        icone = { glyph = { draw_bg: { color: #4da3ff } } }
     }
 
     pub CrawradMenuButton = <Button> {
@@ -390,13 +422,10 @@ live_design! {
             flow: Right,
             align: { y: 0.5 }
             padding: { left: (CRAWRAD_ESPACO_L), right: (CRAWRAD_ESPACO_L) }
-            marca = <CrawradLabel> {
-                width: (CRAWRAD_MENU_MARCA),
-                draw_text: {
-                    color: (CRAWRAD_ACENTO_TEXTO)
-                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_PEQUENO) }
-                }
-                text: ""
+            // The menu's mark is a DRAWING (#181): a tick for a panel on
+            // screen, a lock for a notice, or the command's own icon.
+            marca = <CrawradChromeIcon> {
+                width: (CRAWRAD_VISTO_LARGURA), height: (CRAWRAD_FONTE_ICONE_LINHA)
             }
             rotulo = <CrawradLabel> {
                 draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO) }
@@ -463,7 +492,7 @@ live_design! {
         face = {
             align: { y: 0.0 }
             padding: { top: (CRAWRAD_ESPACO_S) }
-            marca = { draw_text: { color: (CRAWRAD_AVISO) } }
+            marca = { draw_bg: { color: (CRAWRAD_AVISO) } }
             rotulo = {
                 width: Fill,
                 draw_text: {

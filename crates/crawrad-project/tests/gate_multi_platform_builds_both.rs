@@ -25,10 +25,18 @@ use std::process::Command;
 
 use crawrad_project::platforms::{PlatformFamily, families_of_member};
 
-/// Where the project is written: one place, reused between runs so the second
-/// run is warm (the house rule about a single place for test builds).
-fn scratch() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/gate-multi-platform")
+/// Where a test writes its project: one place per test, under the single
+/// folder this file owns, reused between runs so the second run is warm.
+///
+/// **One per test on purpose.** `cargo test` runs the tests of a binary in
+/// PARALLEL threads, and the first draft gave both of them the same folder:
+/// one wiped the other's project mid-run, and the failure read as if the
+/// template had refused to write. Measured by the gate itself the first time
+/// the two ran together.
+fn scratch(what: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/gate-multi-platform")
+        .join(what)
 }
 
 /// Builds `member` for `target` ("" = the host) and gives back cargo's own words.
@@ -52,7 +60,7 @@ fn build(member: &Path, target: &str) -> (bool, String) {
 #[test]
 #[ignore = "builds a generated project twice, including a WebAssembly link"]
 fn the_multi_platform_project_builds_for_the_desktop_and_for_the_browser() {
-    let dir = scratch();
+    let dir = scratch("both_ways");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the scratch folder");
 
@@ -130,7 +138,7 @@ fn fetch(url: &str, path: &str) -> (String, Vec<u8>) {
 #[test]
 #[ignore = "release wasm build, then serves it over a socket"]
 fn the_web_run_serves_a_multi_platform_project() {
-    let dir = scratch().join("served");
+    let dir = scratch("served");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the scratch folder");
 

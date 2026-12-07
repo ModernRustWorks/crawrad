@@ -6,7 +6,10 @@
 use crawrad_ir::icon::IconStep;
 use crawrad_note::note;
 use crawrad_project::icon_strip::{IconCells, extra_icons, strip_pixels};
+use crawrad_project::icons::Chrome;
 use makepad_widgets::*;
+
+use super::IdeApp;
 
 #[derive(Default)]
 pub(crate) struct ClassIconStrip {
@@ -62,4 +65,48 @@ impl super::IdeApp {
             .unwrap_or_default();
         self.class_icon_strip.texture(cx, dpi, extra)
     }
+}
+
+impl IdeApp {
+    /// **Draws a chrome role into the view at `path`** (#181).
+    ///
+    /// The chrome icons ride in the same strip as the class icons, in a block
+    /// of their own, so this is the class-icon shader pointed at a different
+    /// cell -- no second texture, no second upload.
+    #[note("ide-app-class-icon-strip-ideapp-write-chrome-icon")]
+    pub(super) fn write_chrome_icon(&mut self, cx: &mut Cx, path: &[LiveId], role: Chrome) {
+        let view = self.ui.view(path);
+        self.paint_chrome_icon(cx, &view, role);
+    }
+
+    /// The same, into a view already in hand -- a row of a list, a panel of
+    /// the dock -- which `self.ui` cannot reach by path.
+    #[note("ide-app-class-icon-strip-ideapp-paint-chrome-icon")]
+    pub(super) fn paint_chrome_icon(&mut self, cx: &mut Cx, view: &ViewRef, role: Chrome) {
+        let strip = self.class_icon_texture(cx);
+        let count = self.class_icon_strip.cells().count();
+        chrome_into(cx, view, role, &strip, count);
+    }
+
+    /// The strip and how many cells it holds, for a draw loop that has to
+    /// take them BEFORE it starts -- a closure over the rows cannot borrow
+    /// `self` again to ask.
+    #[note("ide-app-class-icon-strip-ideapp-chrome-brush")]
+    pub(super) fn chrome_brush(&mut self, cx: &mut Cx) -> (Texture, f64) {
+        let strip = self.class_icon_texture(cx);
+        let count = self.class_icon_strip.cells().count();
+        (strip, count)
+    }
+}
+
+/// **Paints a chrome role into `view`**, given the strip and its cell count.
+///
+/// The one place the shader's three values are written. Both callers exist
+/// for a reason: a method when `self` is at hand, and this when a draw loop
+/// already borrows it (#181).
+#[note("ide-app-class-icon-strip-chrome-into")]
+pub(super) fn chrome_into(cx: &mut Cx, view: &ViewRef, role: Chrome, strip: &Texture, count: f64) {
+    let kind = crawrad_project::icon_strip::chrome_kind(role);
+    view.apply_over(cx, live! { draw_bg: { kind: (kind), count: (count) } });
+    view.set_texture(0, strip);
 }

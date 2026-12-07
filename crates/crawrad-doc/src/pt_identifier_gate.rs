@@ -21,7 +21,11 @@ use std::path::Path;
 /// Portuguese local -- went away when the decision it wrapped moved down to
 /// `crawrad_project::platforms::remember_by_key`. The gate demands equality,
 /// so the count falls by the one name that left.
-pub const MAX_PT_IDENTIFIERS: usize = 2_059;
+/// LOWERED on 07/12/2026 from 2,059 to 2,058. The chrome wiring (#181) was
+/// written in English throughout, and on its way through `draw.rs` the
+/// Explorer's row binding stopped being `linhas` -- the loop that reads it
+/// had to be touched anyway. One name left, so the count falls by one.
+pub const MAX_PT_IDENTIFIERS: usize = 2_058;
 
 /// Maximum allowed Portuguese directory and file paths across `crates/` and `components/`.
 pub const MAX_PT_PATHS: usize = 10;

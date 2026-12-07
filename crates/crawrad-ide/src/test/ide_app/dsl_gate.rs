@@ -487,9 +487,19 @@ fn sonda_da_casca() {
             "tab {aba:?} of the Object Inspector is not a RadioButton"
         );
     }
+    // The gear is a button with its DRAWING laid over it (#181), so both
+    // halves have to be there: a button nobody can see is as broken as an
+    // icon nobody can press.
     assert!(
-        app.ui.button(id!(rail_settings)).borrow().is_some(),
+        app.ui.button(id!(rail_settings.button)).borrow().is_some(),
         "the gear at the foot of the rail vanished from the DSL"
+    );
+    assert!(
+        app.ui
+            .view(id!(rail_settings.icone.glyph))
+            .borrow()
+            .is_some(),
+        "the gear's drawing vanished from the DSL: the button would be blank"
     );
     assert!(
         doca.borrow().is_some(),

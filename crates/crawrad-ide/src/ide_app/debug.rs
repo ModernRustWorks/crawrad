@@ -159,16 +159,18 @@ impl IdeApp {
         };
         let panel = self.dock().item(layout::tab_of(Panel::Debug));
         for (button, role, action) in CONTROL_BAR {
-            let b = panel.button(button);
-            b.set_text(cx, role.glyph());
-            Self::habilitar(cx, &b, can(action));
+            // The six draw themselves (#181); the button underneath is what
+            // greys out, and it is still the one that takes the gesture.
+            let face = panel.widget(button).view(id!(icone.glyph));
+            self.paint_chrome_icon(cx, &face, *role);
+            Self::habilitar_desenhado(cx, &panel.widget(button), can(action));
         }
         // The toolbar's debugger group follows the same judgement.
         for c in toolbar::Command::ALL
             .iter()
             .filter(|c| c.action().starts_with("debug."))
         {
-            Self::habilitar(cx, &self.bar_button(*c), can(c.action()));
+            Self::habilitar_desenhado(cx, &self.bar_face(*c), can(c.action()));
         }
     }
 
@@ -177,7 +179,7 @@ impl IdeApp {
         let panel = self.dock().item(layout::tab_of(Panel::Debug));
         let pressed = CONTROL_BAR
             .iter()
-            .find(|(button, ..)| panel.button(button).clicked(actions));
+            .find(|(button, ..)| panel.widget(button).button(id!(button)).clicked(actions));
         if let Some((_, _, action)) = pressed {
             self.execute_with(cx, action, crawrad_actions::Args::none());
         }

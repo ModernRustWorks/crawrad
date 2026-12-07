@@ -50,10 +50,17 @@ impl IdeApp {
         self.redraw_panel_list(cx, Panel::Problems, list);
     }
 
-    pub(super) fn write_problem_row(cx: &mut Cx, item: &WidgetRef, row: &Row) {
+    pub(super) fn write_problem_row(
+        cx: &mut Cx,
+        item: &WidgetRef,
+        row: &Row,
+        strip: &Texture,
+        count: f64,
+    ) {
         if let Some(error) = row.error_icon() {
-            let glyph = [icon::Chrome::Warning, icon::Chrome::Error][usize::from(error)];
-            item.label(id!(face.icon)).set_text(cx, glyph.glyph());
+            let papel = [icon::Chrome::Warning, icon::Chrome::Error][usize::from(error)];
+            let face = item.view(id!(face.icon));
+            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, strip, count);
         }
         for (path, text) in row.labels() {
             let path: Vec<LiveId> = path.split('.').map(LiveId::from_str).collect();

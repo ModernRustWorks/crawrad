@@ -210,13 +210,24 @@ impl IdeApp {
                 live_id!(queue_items),
                 queue_slot(idx),
             ]);
-            if v.button(id!(btn_q_send)).clicked(actions) {
+            if v.widget(id!(btn_q_send))
+                .button(id!(button))
+                .clicked(actions)
+            {
                 self.enviar_ai_queue_item(cx, idx);
                 return true;
-            } else if v.button(id!(btn_q_edit)).clicked(actions) {
+            } else if v
+                .widget(id!(btn_q_edit))
+                .button(id!(button))
+                .clicked(actions)
+            {
                 self.editar_ai_queue_item(cx, idx);
                 return true;
-            } else if v.button(id!(btn_q_del)).clicked(actions) {
+            } else if v
+                .widget(id!(btn_q_del))
+                .button(id!(button))
+                .clicked(actions)
+            {
                 self.remove_ai_queue_item(cx, idx);
                 return true;
             }
@@ -366,12 +377,15 @@ impl IdeApp {
             .set_text(cx, &count.to_string());
 
         let toggle_icon = if !self.chat.queue_collapsed {
-            icon::Chrome::ChevronDown.glyph()
+            icon::Chrome::ChevronDown
         } else {
-            icon::Chrome::ChevronRight.glyph()
+            icon::Chrome::ChevronRight
         };
-        card.button(id!(queue_header.btn_queue_toggle))
-            .set_text(cx, toggle_icon);
+        let brush = self.chrome_brush(cx);
+        let face = card
+            .widget(id!(queue_header.btn_queue_toggle))
+            .view(id!(icone.glyph));
+        crate::ide_app::class_icon_strip::chrome_into(cx, &face, toggle_icon, &brush.0, brush.1);
 
         let items_view = card.view(id!(queue_items));
         items_view.set_visible(cx, !self.chat.queue_collapsed);
@@ -382,12 +396,16 @@ impl IdeApp {
                 if let Some(msg) = self.chat.queue.get(i) {
                     slot.set_visible(cx, true);
                     slot.label(id!(q_item_text)).set_text(cx, &msg.text);
-                    slot.button(id!(btn_q_send))
-                        .set_text(cx, icon::Chrome::ArrowRight.glyph());
-                    slot.button(id!(btn_q_edit))
-                        .set_text(cx, icon::Chrome::Edit.glyph());
-                    slot.button(id!(btn_q_del))
-                        .set_text(cx, icon::Chrome::ClearChat.glyph());
+                    for (botao, papel) in [
+                        (id!(btn_q_send), icon::Chrome::ArrowRight),
+                        (id!(btn_q_edit), icon::Chrome::Edit),
+                        (id!(btn_q_del), icon::Chrome::ClearChat),
+                    ] {
+                        let face = slot.widget(botao).view(id!(icone.glyph));
+                        crate::ide_app::class_icon_strip::chrome_into(
+                            cx, &face, papel, &brush.0, brush.1,
+                        );
+                    }
                 } else {
                     slot.set_visible(cx, false);
                 }
