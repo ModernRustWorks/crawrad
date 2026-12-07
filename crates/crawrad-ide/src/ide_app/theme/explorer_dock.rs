@@ -35,6 +35,12 @@ live_design! {
     pub CrawradRowChevron = <CrawradRowGlyph> {
         draw_text: { color: (CRAWRAD_TEXTO_DESABILITADO) }
     }
+    // The same chevron, drawn (#181). A row that has none hides it, where the
+    // label version simply wrote nothing.
+    pub CrawradDrawnRowChevron = <CrawradChromeIcon> {
+        width: (CRAWRAD_GOTEIRA), height: (CRAWRAD_FONTE_ICONE_LINHA),
+        draw_bg: { color: (CRAWRAD_TEXTO_DESABILITADO) }
+    }
     // The frame every header row shares: the same box, the same breathing room,
     // the same touch band on top. Whoever derives it only says what goes INSIDE
     // `face`, in the order it appears — nothing here decides content.

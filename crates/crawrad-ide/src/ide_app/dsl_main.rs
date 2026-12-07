@@ -213,22 +213,20 @@ pub CrawradMainUi = <Window> {
                     flow: Right, align: { y: 0.5 },
 
                     cell_target = <CrawradStatusCell> {
-                        ic_target = <CrawradStatusIcon> { text: "" }
+                        ic_target = <CrawradDrawnStatusIcon> {}
                         lbl_target = <CrawradStatusText> { text: "" }
                     }
                     cell_project = <CrawradStatusCell> {
                         lbl_project = <CrawradStatusText> { text: "" }
                     }
                     cell_problems = <CrawradStatusCell> {
-                        ic_errors = <CrawradStatusIcon> {
-                            text: "",
-                            draw_text: { color: (CRAWRAD_ERRO) }
+                        ic_errors = <CrawradDrawnStatusIcon> {
+                            draw_bg: { color: (CRAWRAD_ERRO) }
                         }
                         lbl_errors = <CrawradStatusText> { text: "" }
-                        ic_warnings = <CrawradStatusIcon> {
-                            text: "",
+                        ic_warnings = <CrawradDrawnStatusIcon> {
                             margin: { left: (CRAWRAD_ESPACO_S) },
-                            draw_text: { color: (CRAWRAD_AVISO) }
+                            draw_bg: { color: (CRAWRAD_AVISO) }
                         }
                         lbl_warnings = <CrawradStatusText> { text: "" }
                     }
@@ -253,7 +251,7 @@ pub CrawradMainUi = <Window> {
                         lbl_rev = <CrawradStatusText> { text: "" }
                     }
                     cell_zoom = <CrawradStatusCell> {
-                        ic_zoom = <CrawradStatusIcon> { text: "" }
+                        ic_zoom = <CrawradDrawnStatusIcon> {}
                         lbl_zoom = <CrawradStatusText> { text: "" }
                     }
                     // The framework's credit keeps its accent pill: moved down, not dimmed.

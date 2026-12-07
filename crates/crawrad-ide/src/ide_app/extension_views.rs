@@ -100,21 +100,37 @@ impl IdeApp {
     }
 
     #[note("ide-app-extension-views-ideapp-write-view-row")]
-    pub(super) fn write_view_row(cx: &mut Cx, item: &WidgetRef, row: &ViewRow) {
+    pub(super) fn write_view_row(
+        cx: &mut Cx,
+        item: &WidgetRef,
+        row: &ViewRow,
+        strip: &Texture,
+        count_cells: f64,
+    ) {
         let chevron = |open: bool| match open {
-            true => icon::Chrome::ChevronDown.glyph(),
-            false => icon::Chrome::ChevronRight.glyph(),
+            true => icon::Chrome::ChevronDown,
+            false => icon::Chrome::ChevronRight,
         };
+        let face = item.view(id!(face.chevron));
         match row {
             ViewRow::Header {
                 title, count, open, ..
             } => {
-                item.label(id!(face.chevron)).set_text(cx, chevron(*open));
+                face.set_visible(cx, true);
+                crate::ide_app::class_icon_strip::chrome_into(
+                    cx,
+                    &face,
+                    chevron(*open),
+                    strip,
+                    count_cells,
+                );
                 item.label(id!(face.title)).set_text(cx, title);
                 item.label(id!(face.count)).set_text(cx, &count.to_string());
             }
             ViewRow::Section { title, count } => {
-                item.label(id!(face.chevron)).set_text(cx, "");
+                // A section has no branch to fold: the chevron is hidden,
+                // where the label version simply wrote nothing (#181).
+                face.set_visible(cx, false);
                 item.label(id!(face.title)).set_text(cx, title);
                 let n = count.map_or_else(String::new, |c| c.to_string());
                 item.label(id!(face.count)).set_text(cx, &n);
@@ -122,8 +138,14 @@ impl IdeApp {
             ViewRow::Installed { name, version, .. } => {
                 item.label(id!(face.name)).set_text(cx, name);
                 item.label(id!(face.version)).set_text(cx, version);
-                let trash = icon::Chrome::ClearChat.glyph();
-                item.button(id!(face.uninstall)).set_text(cx, trash);
+                let lixeira = item.widget(id!(face.uninstall)).view(id!(icone.glyph));
+                crate::ide_app::class_icon_strip::chrome_into(
+                    cx,
+                    &lixeira,
+                    icon::Chrome::ClearChat,
+                    strip,
+                    count_cells,
+                );
             }
             ViewRow::Item {
                 depth,
@@ -136,8 +158,16 @@ impl IdeApp {
                 let indent = 8.0 + 14.0 * *depth as f64;
                 item.view(id!(face))
                     .apply_over(cx, live! { padding: { left: (indent) } });
-                let glyph = branch.map(chevron).unwrap_or("");
-                item.label(id!(face.chevron)).set_text(cx, glyph);
+                face.set_visible(cx, branch.is_some());
+                if let Some(aberto) = branch {
+                    crate::ide_app::class_icon_strip::chrome_into(
+                        cx,
+                        &face,
+                        chevron(*aberto),
+                        strip,
+                        count_cells,
+                    );
+                }
                 let (r, g, b) = kind_rgb(kind);
                 let a = if kind.is_empty() { 0.0 } else { 1.0 };
                 let color = vec4(r, g, b, a);

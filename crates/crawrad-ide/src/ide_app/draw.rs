@@ -614,20 +614,27 @@ impl IdeApp {
             } }
             // Where each row lands, for MCP to give a test to click.
             draw_rows! { cx, proximo, references_list, reference_rows, LiveId::from_str(linha.template()),
-                before { self.nav.references.rects.clear(); } |item, i, linha| {
-                Self::write_reference_row(cx, &item, linha);
+                before { self.nav.references.rects.clear(); let pincel = self.chrome_brush(cx); }
+                |item, i, linha| {
+                Self::write_reference_row(cx, &item, linha, &pincel.0, pincel.1);
             } then {
                 self.nav.references.rects.push((i, xywh(item.area().rect(cx))));
             } }
             draw_rows! { cx, proximo, problems_list, problem_rows, LiveId::from_str(linha.template()),
-                before { self.problems.rects.clear(); } |item, i, linha| {
-                Self::write_problem_row(cx, &item, linha);
+                before { self.problems.rects.clear(); let pincel = self.chrome_brush(cx); }
+                |item, i, linha| {
+                Self::write_problem_row(cx, &item, linha, &pincel.0, pincel.1);
             } then {
                 self.problems.rects.push((i, xywh(item.area().rect(cx))));
             } }
             draw_rows! { cx, proximo, views_list, view_rows, LiveId::from_str(row.template()),
-                before { self.ext_views.rects.clear(); self.ext_views.buttons.clear(); } |item, i, row| {
-                Self::write_view_row(cx, &item, row);
+                before {
+                    self.ext_views.rects.clear();
+                    self.ext_views.buttons.clear();
+                    let pincel = self.chrome_brush(cx);
+                }
+                |item, i, row| {
+                Self::write_view_row(cx, &item, row, &pincel.0, pincel.1);
             } then {
                 self.ext_views.rects.push((i, xywh(item.area().rect(cx))));
                 let b = item.button(id!(face.uninstall)).area().rect(cx);

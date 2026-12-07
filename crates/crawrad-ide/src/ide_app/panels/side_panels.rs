@@ -436,7 +436,7 @@ live_design! {
 
     pub CrawradRefFileRow = <CrawradHeaderRowFrame> {
         face = {
-            chevron = <CrawradRowChevron> {}
+            chevron = <CrawradDrawnRowChevron> {}
             name = <CrawradLabel> { width: Fit, text: "" }
             folder = <CrawradLabelMuted> { width: Fit, text: "" }
             // `generated` / `read-only`: the line is not the user's.
@@ -527,12 +527,9 @@ live_design! {
             flow: Right, align: { y: 0.5 },
             padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_ESPACO_S), top: 4., bottom: 4. }
             spacing: (CRAWRAD_ESPACO_S),
-            icon = <Label> {
-                draw_text: {
-                    color: (CRAWRAD_ERRO)
-                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_CORPO) }
-                }
-                text: ""
+            icon = <CrawradChromeIcon> {
+                width: (CRAWRAD_FONTE_CORPO), height: (CRAWRAD_FONTE_CORPO),
+                draw_bg: { color: (CRAWRAD_ERRO) }
             }
             message = <CrawradLabel> { width: Fill, text: "" }
             place = <CrawradMonoLabelMuted> { width: 170., text: "" }
@@ -552,12 +549,9 @@ live_design! {
             flow: Right,
             padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_ESPACO_S), top: 6., bottom: 6. }
             spacing: (CRAWRAD_ESPACO_S),
-            icon = <Label> {
-                draw_text: {
-                    color: (CRAWRAD_ERRO)
-                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_CORPO) }
-                }
-                text: ""
+            icon = <CrawradChromeIcon> {
+                width: (CRAWRAD_FONTE_CORPO), height: (CRAWRAD_FONTE_CORPO),
+                draw_bg: { color: (CRAWRAD_ERRO) }
             }
             text = <View> {
                 width: Fill, height: Fit, flow: Down, spacing: 3.,
@@ -656,7 +650,7 @@ live_design! {
 
     pub CrawradViewHeaderRow = <CrawradHeaderRowFrame> {
         face = {
-            chevron = <CrawradRowChevron> {}
+            chevron = <CrawradDrawnRowChevron> {}
             title = <CrawradLabel> { width: Fit, text: "" }
             spacer = <View> { width: Fill, height: 1. }
             count = <CrawradLabelMuted> { width: Fit, text: "" }
@@ -672,7 +666,7 @@ live_design! {
             spacing: (CRAWRAD_ESPACO_XS),
             align: { y: 0.5 },
             padding: { left: 22., right: (CRAWRAD_FOLGA_DA_BARRA), top: 2., bottom: 2. }
-            chevron = <CrawradRowChevron> {}
+            chevron = <CrawradDrawnRowChevron> {}
             dot = <View> {
                 width: 8., height: 8.,
                 show_bg: true,
@@ -703,7 +697,7 @@ live_design! {
             padding: { left: 22., right: (CRAWRAD_FOLGA_DA_BARRA), top: 2., bottom: 2. }
             name = <CrawradLabel> { width: Fit, text: "" }
             version = <CrawradLabelMuted> { width: Fill, text: "" }
-            uninstall = <CrawradPanelClose> { text: "" }
+            uninstall = <CrawradDrawnPanelClose> {}
         }
     }
 
@@ -726,7 +720,7 @@ live_design! {
             title = { text: "Extensions" }
             extensions_spacer = <CrawradFiller> {}
             // Install from Folder…: the glyph is written from the catalogue.
-            btn_install = <CrawradPanelClose> { text: "" }
+            btn_install = <CrawradDrawnPanelClose> {}
             btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 

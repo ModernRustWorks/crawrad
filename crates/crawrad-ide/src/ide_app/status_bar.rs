@@ -156,7 +156,7 @@ impl IdeApp {
     #[note("ide-app-status-bar-ideapp-escrever-icones-do-rodape")]
     pub(super) fn escrever_icones_do_rodape(&mut self, cx: &mut Cx) {
         for (slot, papel) in ICONS {
-            self.ui.label(slot).set_text(cx, papel.glyph());
+            self.write_chrome_icon(cx, slot, *papel);
         }
     }
 }

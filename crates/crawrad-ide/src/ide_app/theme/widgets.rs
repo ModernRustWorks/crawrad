@@ -136,6 +136,12 @@ live_design! {
             text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_RODAPE_ICONE) }
         }
     }
+    // The same footer icon, drawn (#181). It is a View, so its colour is
+    // `draw_bg` and not `draw_text`.
+    pub CrawradDrawnStatusIcon = <CrawradChromeIcon> {
+        width: (CRAWRAD_FONTE_RODAPE_ICONE), height: (CRAWRAD_FONTE_RODAPE_ICONE),
+        draw_bg: { color: (CRAWRAD_TEXTO_TERCIARIO) }
+    }
     pub CrawradLspIcon = <View> {
         width: 12.0, height: 12.0, show_bg: true,
         draw_bg: {
