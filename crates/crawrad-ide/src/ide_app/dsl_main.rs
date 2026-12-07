@@ -80,7 +80,9 @@ pub CrawradMainUi = <Window> {
                     }
                     sep_debug = <CrawradBarSeparator> {}
                     tb_debug_pause = <CrawradDebugBarButton> { margin: 0. }
-                    tb_debug_stop = <CrawradDebugBarButton> { draw_text: { color: (CRAWRAD_ERRO) } }
+                    tb_debug_stop = <CrawradDebugBarButton> {
+                        icone = { glyph = { draw_bg: { color: (CRAWRAD_ERRO) } } }
+                    }
                     tb_step_over = <CrawradDebugBarButton> {}
                     tb_step_into = <CrawradDebugBarButton> {}
                     tb_step_out = <CrawradDebugBarButton> {}

@@ -343,10 +343,17 @@ impl IdeApp {
                 continue;
             }
             // THE ICON SHEET: one chrome role per row.
-            draw_rows! { cx, proximo, ic_lista, icon::Chrome::ALL, live_id!(IconRow), |item, i, papel| {
+            draw_rows! { cx, proximo, ic_lista, icon::Chrome::ALL, live_id!(IconRow),
+                before { let pincel = self.chrome_brush(cx); }
+                |item, i, papel| {
                 item.label(id!(papel)).set_text(cx, &format!("{papel:?}"));
+                // The sheet shows OUR drawing at three sizes, which is what
+                // the dialog was always for: seeing the set as a set (#181).
                 for caminho in [id!(g16), id!(g24), id!(g32)] {
-                    item.label(caminho).set_text(cx, papel.glyph());
+                    let face = item.view(caminho);
+                    crate::ide_app::class_icon_strip::chrome_into(
+                        cx, &face, *papel, &pincel.0, pincel.1,
+                    );
                 }
                 item.label(id!(nome)).set_text(cx, papel.codicon_name());
             } }
@@ -658,7 +665,8 @@ impl IdeApp {
             let Some(mut lista) = arvore.borrow_mut_if_eq(&proximo) else {
                 continue;
             };
-            let strip = self.class_icon_texture(cx);
+            let pincel_visto = self.chrome_brush(cx);
+            let strip = pincel_visto.0.clone();
             lista.set_item_range(cx, 0, linhas.len());
             while let Some(i) = lista.next_visible_item(cx) {
                 let Some(linha) = linhas.get(i) else { continue };
@@ -668,14 +676,18 @@ impl IdeApp {
                     live_id!(Linha)
                 };
                 let item = lista.item(cx, i, molde);
-                item.label(id!(face.visto)).set_text(
-                    cx,
-                    if sel.contains(&linha.id) {
-                        icon::Chrome::Check.glyph()
-                    } else {
-                        ""
-                    },
-                );
+                let visto = item.view(id!(face.visto));
+                let marcado = sel.contains(&linha.id);
+                visto.set_visible(cx, marcado);
+                if marcado {
+                    crate::ide_app::class_icon_strip::chrome_into(
+                        cx,
+                        &visto,
+                        icon::Chrome::Check,
+                        &pincel_visto.0,
+                        pincel_visto.1,
+                    );
+                }
                 let recuo = RECUO_BASE + RECUO_POR_NIVEL * linha.nivel as f64;
                 item.widget(id!(face))
                     .apply_over(cx, live! { padding: { left: (recuo) } });

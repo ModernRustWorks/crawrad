@@ -366,10 +366,9 @@ live_design! {
     }
 
     // A debugger command on the toolbar: lit only while a program is debugged.
-    pub CrawradDebugBarButton = <CrawradIconButton> {
+    pub CrawradDebugBarButton = <CrawradDrawnIconButton> {
         margin: { left: (CRAWRAD_ESPACO_XS) }
-        draw_text: { color: #4da3ff }
-        text: ""
+        icone = { glyph = { draw_bg: { color: #4da3ff } } }
     }
 
     pub CrawradMenuButton = <Button> {

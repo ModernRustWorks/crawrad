@@ -196,11 +196,16 @@ impl IdeApp {
     /// The toolbar commands whose buttons already draw their icon instead of
     /// writing a character of a font. The list shrinks to nothing as the rest
     /// move, and then it goes (#181).
-    const DRAWS_ITS_ICON: [toolbar::Command; 4] = [
+    const DRAWS_ITS_ICON: [toolbar::Command; 9] = [
         toolbar::Command::Undo,
         toolbar::Command::Redo,
         toolbar::Command::Save,
         toolbar::Command::SaveAll,
+        toolbar::Command::DebugPause,
+        toolbar::Command::DebugStop,
+        toolbar::Command::StepOver,
+        toolbar::Command::StepInto,
+        toolbar::Command::StepOut,
     ];
 
     /// The WHOLE of a toolbar command's widget: the overlay when its icon is

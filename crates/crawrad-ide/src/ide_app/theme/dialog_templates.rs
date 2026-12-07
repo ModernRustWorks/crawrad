@@ -225,20 +225,14 @@ live_design! {
         spacing: (CRAWRAD_ESPACO_M)
         padding: { right: (CRAWRAD_FOLGA_DA_BARRA) }
         papel = <CrawradLabel> { width: (CRAWRAD_ICONES_COLUNA), text: "" }
-        g16 = <CrawradLabel> {
-            width: Fit,
-            draw_text: { text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_ICONE_P) } }
-            text: ""
+        g16 = <CrawradChromeIcon> {
+            width: (CRAWRAD_ICONE_P), height: (CRAWRAD_ICONE_P)
         }
-        g24 = <CrawradLabel> {
-            width: Fit,
-            draw_text: { text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_ICONE_M) } }
-            text: ""
+        g24 = <CrawradChromeIcon> {
+            width: (CRAWRAD_ICONE_M), height: (CRAWRAD_ICONE_M)
         }
-        g32 = <CrawradLabel> {
-            width: Fit,
-            draw_text: { text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_ICONE_G) } }
-            text: ""
+        g32 = <CrawradChromeIcon> {
+            width: (CRAWRAD_ICONE_G), height: (CRAWRAD_ICONE_G)
         }
         <CrawradFiller> {}
         nome = <CrawradLabelMuted> { width: Fit, text: "" }
