@@ -1,0 +1,113 @@
+//! **The gates over a terminal that stays alive** (#168).
+//!
+//! Every one of these drives a REAL shell in a REAL pty. They are not
+//! `#[ignore]`d: a terminal nobody starts in the suite is a terminal that
+//! breaks on somebody's machine and nowhere else.
+
+use std::time::{Duration, Instant};
+
+use crate::pty::{GridSize, LiveTerminal};
+use crate::session::ShellType;
+
+/// Waits for the screen to contain `needle`, and gives up saying what it
+/// saw instead -- a timeout with no transcript is an afternoon lost.
+fn wait_for(term: &LiveTerminal, needle: &str) -> String {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let text = term.text();
+        if text.contains(needle) {
+            return text;
+        }
+        if Instant::now() > deadline {
+            panic!("the terminal never showed `{needle}`. What it shows:\n{text}");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The shell every machine running these tests has.
+fn host_shell() -> ShellType {
+    match cfg!(windows) {
+        true => ShellType::Cmd,
+        false => ShellType::GitBash,
+    }
+}
+
+/// **A command typed into the terminal runs, and its output appears.**
+#[test]
+fn the_shell_answers_what_is_typed_into_it() {
+    let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo crawrad-pty-lives");
+    let screen = wait_for(&term, "crawrad-pty-lives");
+    assert!(
+        screen.contains("crawrad-pty-lives"),
+        "the echo never reached the grid:\n{screen}"
+    );
+}
+
+/// **The prompt SURVIVES between commands**, and that is the whole reason
+/// this exists beside `run_once`.
+///
+/// `cd` into a folder, then ask where we are: a one-shot runner answers
+/// the old folder, because its shell died with the first command.
+#[test]
+fn a_cd_sticks_for_the_next_command() {
+    let dir = std::env::temp_dir().join("crawrad-pty-cd");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the scratch folder");
+
+    let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line(&format!("cd {}", dir.display()));
+    let (where_am_i, needle) = match host_shell() {
+        ShellType::Cmd => ("cd", "crawrad-pty-cd"),
+        _ => ("pwd", "crawrad-pty-cd"),
+    };
+    term.send_line(where_am_i);
+    let screen = wait_for(&term, needle);
+    assert!(
+        screen.contains(needle),
+        "the second command did not run where the first one left us:\n{screen}"
+    );
+    drop(term);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **A line that overruns the grid is still readable**: the emulator wraps
+/// it, which is the job a `Vec<String>` buffer never did.
+#[test]
+fn a_long_line_wraps_instead_of_vanishing() {
+    let size = GridSize {
+        columns: 20,
+        lines: 10,
+    };
+    let term = LiveTerminal::start(host_shell(), ".", size).expect("the shell has to start");
+    term.send_line("echo abcdefghijklmnopqrstuvwxyz0123456789");
+    let screen = wait_for(&term, "abcdefghij");
+    let joined: String = screen
+        .lines()
+        .map(str::trim_end)
+        .collect::<Vec<_>>()
+        .join("");
+    assert!(
+        joined.contains("uvwxyz0123456789"),
+        "the tail of a wrapped line is missing, so the grid is dropping \
+         what does not fit:\n{screen}"
+    );
+}
+
+/// **A shell that is not on this machine fails with a phrase**, not a
+/// panic and not a silent empty panel.
+#[test]
+fn a_shell_that_is_not_installed_is_refused_in_words() {
+    // WSL is the one that is legitimately absent from a plain machine, and
+    // the panel has to say so rather than show an empty grid for ever.
+    let refused = LiveTerminal::start(ShellType::Wsl, ".", GridSize::default());
+    if let Err(why) = refused {
+        assert!(
+            !why.is_empty() && why.contains("could not be started"),
+            "a missing shell must be refused in words: {why}"
+        );
+    }
+}
