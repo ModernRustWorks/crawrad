@@ -53,10 +53,10 @@ pub CrawradMainUi = <Window> {
                     menu_help = <CrawradMenuButton> { text: "" }
 
                     sep_menu = <CrawradBarSeparator> {}
-                    btn_undo = <CrawradIconButton> { text: "" }
-                    btn_redo = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "" }
-                    btn_save = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "" }
-                    btn_save_all = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "" }
+                    btn_undo = <CrawradDrawnIconButton> { }
+                    btn_redo = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, }
+                    btn_save = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, }
+                    btn_save_all = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, }
                     btn_preview = <CrawradSplitButton> { width: (CRAWRAD_ALVO_ICONE), padding: 0., margin: { left: (CRAWRAD_ESPACO_XS) }, text: "",
                         draw_bg: { color: (CRAWRAD_CONTROLE), color_hover: (CRAWRAD_BORDA_CONTROLE), color_down: (CRAWRAD_SELECAO_FORTE) }
                         draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO), text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_CABECALHO) } } }
@@ -123,9 +123,25 @@ pub CrawradMainUi = <Window> {
                                 Destino = <CrawradRailButton> { text: "" }
                             }
 
-                            rail_settings = <CrawradRailButtonMuted> {
+                            // The gear DRAWS itself (#181): a button with the
+                            // chrome icon laid over it, which is the shape a
+                            // captioned toolbar button already had. A Button
+                            // cannot hold a child, and a texture can only be
+                            // bound on a View, so the icon is a sibling in an
+                            // overlay rather than the button's own text.
+                            rail_settings = <View> {
+                                width: Fit, height: Fit,
+                                flow: Overlay,
                                 margin: { left: 6.0, right: 6.0, top: 4.0, bottom: 6.0 },
-                                text: ""
+                                button = <CrawradRailButtonMuted> {
+                                    margin: 0.0,
+                                    text: ""
+                                }
+                                icone = <View> {
+                                    width: 36.0, height: 36.0,
+                                    align: { x: 0.5, y: 0.5 }
+                                    glyph = <CrawradChromeIcon> {}
+                                }
                             }
                         }
 

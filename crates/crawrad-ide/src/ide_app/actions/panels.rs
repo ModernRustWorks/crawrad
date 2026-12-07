@@ -95,7 +95,7 @@ impl IdeApp {
             if self
                 .dock()
                 .item(layout::tab_of(*p))
-                .button(id!(btn_panel_close))
+                .button(id!(btn_panel_close.button))
                 .clicked(actions)
             {
                 fechar = Some(*p);

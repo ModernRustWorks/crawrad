@@ -17,7 +17,7 @@ live_design! {
         toolbox_header = <CrawradPanelHeader> {
             title = { text: "Toolbox" }
             toolbox_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
         no_form = <CrawradEmptyState> { visible: false }
         toolbox_filter = <View> {
@@ -89,7 +89,7 @@ live_design! {
             // The title is written from Rust (`Panel::label`): with the dock tabs collapsed, the panel needs its own name.
             title = { text: "" }
             inspector_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         // The component picker (the classic designer's Object Inspector combo): the inspected component's
@@ -271,7 +271,7 @@ live_design! {
             spacing: 3.0,
             title = { text: "EXPLORER" } // only the title: the project line carries the actions
             explorer_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         explorer_body = <View> {
@@ -327,7 +327,7 @@ live_design! {
             title = { text: "" }
             packages_spacer = <CrawradFiller> {}
             packages_target = <CrawradLabelMuted> { text: "" }
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         packages_tabs = <View> {
@@ -405,7 +405,7 @@ live_design! {
             btn_dbg_step_into = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
             btn_dbg_step_out = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
             btn_dbg_stop = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         debug_body = <View> {
@@ -468,7 +468,7 @@ live_design! {
         references_header = <CrawradPanelHeader> {
             title = { text: "" }
             references_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         references_body = <View> {
@@ -707,7 +707,7 @@ live_design! {
         notes_header = <CrawradPanelHeader> {
             title = { text: "Notes" }
             notes_spacer = <CrawradFiller> {}
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
         notes_view = <NotesPanelView> {}
     }
@@ -721,7 +721,7 @@ live_design! {
             extensions_spacer = <CrawradFiller> {}
             // Install from Folder…: the glyph is written from the catalogue.
             btn_install = <CrawradPanelClose> { text: "" }
-            btn_panel_close = <CrawradPanelClose> { text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         extensions_filter = <View> {

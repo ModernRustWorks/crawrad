@@ -46,13 +46,20 @@ impl IdeApp {
                     let glyph = self.bar_widget(*c, live_id!(glyph));
                     glyph.set_text(cx, c.icon().glyph());
                 }
+                None if Self::DRAWS_ITS_ICON.contains(c) => {
+                    let id = LiveId::from_str(c.widget());
+                    let path = [live_id!(top_titlebar), id, live_id!(icone), live_id!(glyph)];
+                    self.write_chrome_icon(cx, &path, c.icon());
+                }
                 None => button.set_text(cx, c.icon().glyph()),
             }
         }
         self.write_debug_bar(cx);
         // The rest of the chrome: the gear at the bottom of the rail and the chevron menu of the Run button.
-        let glifos: [(&[LiveId], icon::Chrome); 3] = [
-            (id!(rail_settings), icon::Chrome::Settings),
+        // The gear draws itself from the strip (#181); the rest still writes
+        // a glyph, and each one moves as its button gains an icon view.
+        self.write_chrome_icon(cx, id!(rail_settings.icone.glyph), icon::Chrome::Settings);
+        let glifos: [(&[LiveId], icon::Chrome); 2] = [
             (id!(top_titlebar.btn_play_menu), icon::Chrome::ChevronDown),
             (
                 id!(top_titlebar.btn_preview_menu),
@@ -169,11 +176,24 @@ impl IdeApp {
     // its glyph are children named `part`; every other command IS its button.
     fn bar_widget(&self, c: toolbar::Command, part: LiveId) -> WidgetRef {
         let id = LiveId::from_str(c.widget());
-        match c.caption() {
-            Some(_) => self.ui.widget(&[live_id!(top_titlebar), id, part]),
-            None => self.ui.widget(&[live_id!(top_titlebar), id]),
+        // A command whose button DRAWS its icon (#181) has the same shape a
+        // captioned one always had: the button is a child named `button`,
+        // with the drawing laid over it.
+        match c.caption().is_some() || Self::DRAWS_ITS_ICON.contains(&c) {
+            true => self.ui.widget(&[live_id!(top_titlebar), id, part]),
+            false => self.ui.widget(&[live_id!(top_titlebar), id]),
         }
     }
+
+    /// The toolbar commands whose buttons already draw their icon instead of
+    /// writing a character of a font. The list shrinks to nothing as the rest
+    /// move, and then it goes (#181).
+    const DRAWS_ITS_ICON: [toolbar::Command; 4] = [
+        toolbar::Command::Undo,
+        toolbar::Command::Redo,
+        toolbar::Command::Save,
+        toolbar::Command::SaveAll,
+    ];
 
     #[note("ide-app-chrome-ideapp-menu-button")]
     pub(super) fn menu_button(&self, m: menu::Menu) -> WidgetRef {
@@ -355,7 +375,7 @@ impl IdeApp {
             | Aberto::CodeActions { em, .. } => (em.x, em.y),
             // The GEAR menu (Settings/Manage) opens above it in the Activity Rail.
             Aberto::SettingsRail => {
-                let rect = self.ui.button(id!(rail_settings)).area().rect(cx);
+                let rect = self.ui.button(id!(rail_settings.button)).area().rect(cx);
                 let x = rect.pos.x + rect.size.x + 4.0;
                 let y = rect.pos.y + rect.size.y - altura;
                 (x, y)
@@ -571,7 +591,7 @@ impl IdeApp {
         let barra = self.ui.widget(id!(top_titlebar)).area().rect(cx);
         let painel = self.ui.widget(id!(menu_popup)).area().rect(cx);
         let submenu = self.ui.widget(id!(menu_sub_popup)).area().rect(cx);
-        let btn_settings = self.ui.button(id!(rail_settings)).area().rect(cx);
+        let btn_settings = self.ui.button(id!(rail_settings.button)).area().rect(cx);
         let btn_more = self
             .painel(Panel::Design)
             .button(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))

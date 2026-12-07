@@ -278,9 +278,13 @@ fn click_on_rail_executes_catalog_action() {
 #[test]
 fn gear_is_not_panel_and_opens_options() {
     let c = compacto();
+    // The gear DRAWS its icon now (#181): the role is written into the
+    // strip-backed view instead of into the button's text. What this still
+    // protects is the same thing -- a button that starts blank in the DSL
+    // and is never given its icon.
     assert!(
-        c.contains("(id!(rail_settings),icon::Chrome::Settings)"),
-        "the gear lost its icon: it starts with blank text in the DSL"
+        c.contains("write_chrome_icon(cx,id!(rail_settings.icone.glyph),icon::Chrome::Settings)"),
+        "the gear lost its icon: it starts blank in the DSL and nothing draws it"
     );
     assert!(
         c.contains("self.open_options(cx);"),

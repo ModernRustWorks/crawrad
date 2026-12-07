@@ -6,7 +6,10 @@
 use crawrad_ir::icon::IconStep;
 use crawrad_note::note;
 use crawrad_project::icon_strip::{IconCells, extra_icons, strip_pixels};
+use crawrad_project::icons::Chrome;
 use makepad_widgets::*;
+
+use super::IdeApp;
 
 #[derive(Default)]
 pub(crate) struct ClassIconStrip {
@@ -61,5 +64,29 @@ impl super::IdeApp {
             .map(extra_icons)
             .unwrap_or_default();
         self.class_icon_strip.texture(cx, dpi, extra)
+    }
+}
+
+impl IdeApp {
+    /// **Draws a chrome role into the view at `path`** (#181).
+    ///
+    /// The chrome icons ride in the same strip as the class icons, in a block
+    /// of their own, so this is the class-icon shader pointed at a different
+    /// cell -- no second texture, no second upload.
+    #[note("ide-app-class-icon-strip-ideapp-write-chrome-icon")]
+    pub(super) fn write_chrome_icon(&mut self, cx: &mut Cx, path: &[LiveId], role: Chrome) {
+        let view = self.ui.view(path);
+        self.paint_chrome_icon(cx, &view, role);
+    }
+
+    /// The same, into a view already in hand -- a row of a list, a panel of
+    /// the dock -- which `self.ui` cannot reach by path.
+    #[note("ide-app-class-icon-strip-ideapp-paint-chrome-icon")]
+    pub(super) fn paint_chrome_icon(&mut self, cx: &mut Cx, view: &ViewRef, role: Chrome) {
+        let strip = self.class_icon_texture(cx);
+        let kind = crawrad_project::icon_strip::chrome_kind(role);
+        let count = self.class_icon_strip.cells().count();
+        view.apply_over(cx, live! { draw_bg: { kind: (kind), count: (count) } });
+        view.set_texture(0, &strip);
     }
 }

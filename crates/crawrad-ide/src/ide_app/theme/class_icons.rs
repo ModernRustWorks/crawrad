@@ -32,4 +32,13 @@ live_design! {
             }
         }
     }
+
+    // **A chrome icon**: the same shader as a class icon, pointed at another
+    // cell of the same strip (#181). The IDE's own buttons draw their icons
+    // from the drawings in `crawrad_project::icons::Chrome`, never from a
+    // font -- a role nobody drew does not compile, and nothing can go missing
+    // on a machine where a font did not install.
+    pub CrawradChromeIcon = <CrawradClassIcon> {
+        draw_bg: { color: (CRAWRAD_TEXTO_SECUNDARIO) }
+    }
 }

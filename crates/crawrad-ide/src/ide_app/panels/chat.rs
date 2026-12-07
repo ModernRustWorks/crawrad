@@ -946,7 +946,7 @@ live_design! {
                 btn_ai_clear = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "" }
                 btn_ai_history = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "" }
                 btn_ai_settings = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "" }
-                btn_panel_close = <CrawradPanelClose> { text: "" }
+                btn_panel_close = <CrawradDrawnPanelClose> {}
             }
 
             sep_ai_header = <CrawradSeparatorH> {}

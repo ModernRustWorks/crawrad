@@ -243,10 +243,37 @@ live_design! {
         }
     }
 
+    // **An icon button that DRAWS its icon** (#181): the button underneath,
+    // the drawing laid over it. A Button cannot hold a child and a texture
+    // can only be bound on a View, so the icon is a sibling in an overlay --
+    // the shape `CrawradCaptionButton` already had.
+    //
+    // It is a second template, not a change to `CrawradIconButton`, because
+    // fifty-one buttons use that one and they move panel by panel, each with
+    // its screen looked at. When the last one has moved, the font goes and
+    // this one takes the name.
+    pub CrawradDrawnIconButton = <View> {
+        width: (CRAWRAD_ALVO_ICONE), height: (CRAWRAD_ALVO_ICONE),
+        flow: Overlay,
+        button = <CrawradIconButton> { margin: 0., text: "" }
+        icone = <View> {
+            width: Fill, height: Fill,
+            align: { x: 0.5, y: 0.5 }
+            glyph = <CrawradChromeIcon> {}
+        }
+    }
+
     pub CrawradPanelClose = <CrawradIconButton> {
         width: 20.0, height: 20.0,
         padding: 0.,
         margin: { left: (CRAWRAD_ESPACO_S) }
+    }
+
+    // The same X, drawn (#181).
+    pub CrawradDrawnPanelClose = <CrawradDrawnIconButton> {
+        width: 20.0, height: 20.0,
+        margin: { left: (CRAWRAD_ESPACO_S) }
+        button = { width: 20.0, height: 20.0, padding: 0. }
     }
 
     pub CrawradPrimaryButton = <CrawradButton> {
