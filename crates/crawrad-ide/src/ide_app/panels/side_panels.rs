@@ -399,12 +399,18 @@ live_design! {
             spacing: 3.0,
             title = { text: "" }
             debug_spacer = <CrawradFiller> {}
-            btn_dbg_continue = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_pause = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_step_over = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_step_into = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_step_out = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
-            btn_dbg_stop = <CrawradIconButton> { width: 22.0, height: 22.0, padding: 0., text: "" }
+            btn_dbg_continue = <CrawradDrawnIconButton> { width: 22.0, height: 22.0,
+                button = { width: 22.0, height: 22.0, padding: 0. } }
+            btn_dbg_pause = <CrawradDrawnIconButton> { width: 22.0, height: 22.0,
+                button = { width: 22.0, height: 22.0, padding: 0. } }
+            btn_dbg_step_over = <CrawradDrawnIconButton> { width: 22.0, height: 22.0,
+                button = { width: 22.0, height: 22.0, padding: 0. } }
+            btn_dbg_step_into = <CrawradDrawnIconButton> { width: 22.0, height: 22.0,
+                button = { width: 22.0, height: 22.0, padding: 0. } }
+            btn_dbg_step_out = <CrawradDrawnIconButton> { width: 22.0, height: 22.0,
+                button = { width: 22.0, height: 22.0, padding: 0. } }
+            btn_dbg_stop = <CrawradDrawnIconButton> { width: 22.0, height: 22.0,
+                button = { width: 22.0, height: 22.0, padding: 0. } }
             btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 

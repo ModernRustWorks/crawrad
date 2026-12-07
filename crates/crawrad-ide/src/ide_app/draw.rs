@@ -570,13 +570,28 @@ impl IdeApp {
                 self.toolbox_rects = tb_rects;
             } }
             draw_rows! { cx, proximo, explorador, linhas, LiveId::from_str(linha.template()),
-                before { let linhas = explorer_rows.get_or_insert_with(|| self.linhas_do_explorer()); let mut exp_rects = Vec::new(); }
+                before {
+                    let linhas = explorer_rows.get_or_insert_with(|| self.linhas_do_explorer());
+                    let mut exp_rects = Vec::new();
+                    // The brush is taken BEFORE the rows: inside the closure
+                    // `self` is already borrowed (#181).
+                    let pincel = self.chrome_brush(cx);
+                }
                 |item, i, linha| {
                 Self::escrever_linha_do_explorer(cx, &item, linha);
                 match linha.template() {
-                    "GroupName" => item.button(id!(btn_ws_more)).set_text(cx, icon::Chrome::More.glyph()),
+                    "GroupName" => {
+                        let more = item.widget(id!(btn_ws_more)).view(id!(icone.glyph));
+                        super::class_icon_strip::chrome_into(
+                            cx,
+                            &more,
+                            icon::Chrome::More,
+                            &pincel.0,
+                            pincel.1,
+                        );
+                    }
                     t if t.starts_with("Member") => {
-                        Self::write_project_actions(cx, &item);
+                        Self::write_project_actions(cx, &item, &pincel.0, pincel.1);
                         // A long name ends in "…" so the actions never wrap.
                         let name = crawrad_project::workspace::shorten_end(linha.text(), PROJECT_NAME_MAX);
                         // Icon and name live in the project's frame.
@@ -763,16 +778,17 @@ impl IdeApp {
     }
 
     /// The Explorer's actions, on the project's name line (owner, 13/11).
-    fn write_project_actions(cx: &mut Cx, item: &WidgetRef) {
-        let glyphs = [
+    fn write_project_actions(cx: &mut Cx, item: &WidgetRef, strip: &Texture, count: f64) {
+        let roles = [
             (id!(btn_exp_new_file), icon::Chrome::NewFile),
             (id!(btn_exp_new_form), icon::Chrome::NewForm),
             (id!(btn_exp_new_folder), icon::Chrome::NewFolder),
             (id!(btn_exp_refresh), icon::Chrome::Refresh),
             (id!(btn_exp_collapse), icon::Chrome::CollapseAll),
         ];
-        for (button, glyph) in glyphs {
-            item.button(button).set_text(cx, glyph.glyph());
+        for (button, role) in roles {
+            let face = item.widget(button).view(id!(icone.glyph));
+            super::class_icon_strip::chrome_into(cx, &face, role, strip, count);
         }
     }
 }
