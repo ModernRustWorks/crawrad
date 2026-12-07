@@ -76,10 +76,13 @@ pub fn one_shot_args(shell: ShellType, command: &str) -> Vec<String> {
         ShellType::Wsl => vec![
             "-e".to_string(),
             "bash".to_string(),
-            "-lc".to_string(),
+            "-c".to_string(),
             command.to_string(),
         ],
-        ShellType::GitBash => vec!["-lc".to_string(), command.to_string()],
+        // `-c`, NOT `-lc`: a login shell runs the profile, and a profile
+        // that does `cd` throws away the folder the caller asked for. The
+        // Linux runner caught exactly that (#168).
+        ShellType::GitBash => vec!["-c".to_string(), command.to_string()],
     }
 }
 
