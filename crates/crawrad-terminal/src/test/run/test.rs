@@ -95,11 +95,11 @@ fn every_shell_has_its_own_one_shot_flags() {
     );
     assert_eq!(
         one_shot_args(ShellType::GitBash, "ls"),
-        ["-lc".to_string(), "ls".to_string()]
+        ["-c".to_string(), "ls".to_string()]
     );
     assert_eq!(
         one_shot_args(ShellType::Wsl, "ls"),
-        ["-e", "bash", "-lc", "ls"]
+        ["-e", "bash", "-c", "ls"]
     );
 }
 
