@@ -373,3 +373,49 @@ fn only_an_unanswered_multi_platform_project_is_asked() {
     assert!(must_ask(&dois), "a stale answer is no answer");
     let _ = std::fs::remove_dir_all(&dois);
 }
+
+/// **Build opens on what Run runs.** Otherwise the two would disagree about
+/// where the program goes, and the dialog would offer to build the wrong
+/// thing with everything looking normal.
+#[test]
+fn the_build_dialog_opens_on_the_platform_the_project_runs_for() {
+    use crate::build_settings::{BuildState, TargetPlatform};
+    use crate::platforms::remember_family;
+
+    // A project of one platform: the host, exactly as before this issue.
+    let one = project_with("build-single", "");
+    let mut state = BuildState::default();
+    state.ensure_default_targets_for(Some(&one));
+    let host = state.selected_targets.clone();
+    assert!(
+        !host.contains(&TargetPlatform::Wasm32),
+        "a desktop project must not open on the browser: {host:?}"
+    );
+    let _ = std::fs::remove_dir_all(&one);
+
+    // The same project, now building for both, with the browser chosen.
+    let both = project_with("build-multi", BOTH);
+    remember_family(&both, PlatformFamily::Web).expect("the browser is declared");
+    let mut state = BuildState::default();
+    state.ensure_default_targets_for(Some(&both));
+    assert_eq!(
+        state.selected_targets,
+        vec![TargetPlatform::Wasm32],
+        "Build did not open on the platform this project runs for"
+    );
+
+    // A desktop answer brings the host targets back.
+    remember_family(&both, PlatformFamily::Desktop).expect("the desktop is declared");
+    state.ensure_default_targets_for(Some(&both));
+    assert_eq!(
+        state.selected_targets, host,
+        "going back to the desktop did not bring the host target back"
+    );
+
+    // And a tick the person made for that platform is left alone.
+    remember_family(&both, PlatformFamily::Web).expect("the browser again");
+    state.selected_targets = vec![TargetPlatform::Wasm32];
+    state.ensure_default_targets_for(Some(&both));
+    assert_eq!(state.selected_targets, vec![TargetPlatform::Wasm32]);
+    let _ = std::fs::remove_dir_all(&both);
+}

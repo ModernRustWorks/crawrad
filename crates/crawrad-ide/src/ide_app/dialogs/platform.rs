@@ -55,8 +55,8 @@ impl IdeApp {
             cx,
             &crawrad_project::platforms::question_for(&asking.member),
         );
-        // A button per family the project DECLARES: offering a platform this
-        // project cannot build for would be a button that only says no.
+        // A button per family the project DECLARES: one for a platform it
+        // cannot build for would be a button that only ever says no.
         for (family, button) in Self::PLATFORM_BUTTONS {
             dlg.button(button)
                 .set_visible(cx, asking.families.contains(&family));
@@ -70,8 +70,7 @@ impl IdeApp {
         };
         let dlg = self.ui.view(id!(platform_dialog.dlg));
         if dlg.button(id!(platform_cancel)).clicked(actions) {
-            // Cancel answers nothing and runs nothing: the question comes
-            // back at the next Run, which is what cancelling means.
+            // Cancel answers nothing and runs nothing: the question returns.
             self.asking_platform = None;
             self.refresh(cx);
             return;
