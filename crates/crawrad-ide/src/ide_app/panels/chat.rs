@@ -598,15 +598,12 @@ live_design! {
 
             btn_q_send = <CrawradDrawnIconButton> {
                 width: 22.0, height: 22.0,
-                button = { width: 22.0, height: 22.0, padding: 0. }
             }
             btn_q_edit = <CrawradDrawnIconButton> {
                 width: 22.0, height: 22.0,
-                button = { width: 22.0, height: 22.0, padding: 0. }
             }
             btn_q_del = <CrawradDrawnIconButton> {
                 width: 22.0, height: 22.0,
-                button = { width: 22.0, height: 22.0, padding: 0. }
             }
         }
     }
@@ -631,7 +628,6 @@ live_design! {
         btn_att_remove = <CrawradDrawnPanelClose> {
             width: 16.0, height: 16.0,
             margin: 0.,
-            button = { width: 16.0, height: 16.0, padding: 0. }
         }
     }
 
@@ -688,7 +684,6 @@ live_design! {
             queue_hdr_spacer = <CrawradFiller> {}
             btn_queue_toggle = <CrawradDrawnIconButton> {
                 width: 22.0, height: 22.0,
-                button = { width: 22.0, height: 22.0, padding: 0. }
             }
         }
 

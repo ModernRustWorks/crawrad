@@ -381,11 +381,11 @@ impl IdeApp {
         } else {
             icon::Chrome::ChevronRight
         };
-        let pincel = self.chrome_brush(cx);
+        let brush = self.chrome_brush(cx);
         let face = card
             .widget(id!(queue_header.btn_queue_toggle))
             .view(id!(icone.glyph));
-        crate::ide_app::class_icon_strip::chrome_into(cx, &face, toggle_icon, &pincel.0, pincel.1);
+        crate::ide_app::class_icon_strip::chrome_into(cx, &face, toggle_icon, &brush.0, brush.1);
 
         let items_view = card.view(id!(queue_items));
         items_view.set_visible(cx, !self.chat.queue_collapsed);
@@ -403,7 +403,7 @@ impl IdeApp {
                     ] {
                         let face = slot.widget(botao).view(id!(icone.glyph));
                         crate::ide_app::class_icon_strip::chrome_into(
-                            cx, &face, papel, &pincel.0, pincel.1,
+                            cx, &face, papel, &brush.0, brush.1,
                         );
                     }
                 } else {

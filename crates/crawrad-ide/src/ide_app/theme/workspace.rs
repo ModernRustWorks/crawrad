@@ -179,11 +179,7 @@ live_design! {
         width: 26.0, height: (CRAWRAD_ABA_ALTURA),
         flow: Overlay,
         button = <CrawradActionIcon> {}
-        icone = <View> {
-            width: Fill, height: Fill,
-            align: { x: 0.5, y: 0.5 }
-            glyph = <CrawradChromeIcon> {}
-        }
+        icone = <CrawradIconFace> {}
     }
     // The code editor TAB — one per open file. The ACTIVE tab has the color of the
     // editor (CRAWRAD_PAINEL) and blends into code; the inactive tab, CRAWRAD_ELEVADO.

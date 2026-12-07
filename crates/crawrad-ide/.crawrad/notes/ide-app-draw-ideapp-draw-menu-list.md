@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::draw_menu_list"
 tags: []
-signature: "fn draw_menu_list (& self , cx : & mut Cx2d , lista : & mut PortalList , rows : & [menu :: Row] , highlight : Option < usize > , arranjo : & std :: collections :: HashMap < LiveId , DockItem > , pincel : & (Texture , f64) ,)"
+signature: "fn draw_menu_list (& self , cx : & mut Cx2d , lista : & mut PortalList , rows : & [menu :: Row] , highlight : Option < usize > , arranjo : & std :: collections :: HashMap < LiveId , DockItem > , brush : & (Texture , f64) ,)"
 ---
 
 Draws one menu panel's list — the bar menu's and its submenu's (#558).

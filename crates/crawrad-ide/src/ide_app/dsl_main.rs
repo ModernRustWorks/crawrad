@@ -65,10 +65,8 @@ pub CrawradMainUi = <Window> {
                             width: (CRAWRAD_ALVO_ICONE), padding: 0., margin: 0., text: "",
                             draw_bg: { color: (CRAWRAD_CONTROLE), color_hover: (CRAWRAD_BORDA_CONTROLE), color_down: (CRAWRAD_SELECAO_FORTE) }
                         }
-                        icone = <View> {
-                            width: Fill, height: Fill,
-                            align: { x: 0.5, y: 0.5 }
-                            glyph = <CrawradChromeIcon> { draw_bg: { color: (CRAWRAD_TEXTO_PRIMARIO) } }
+                        icone = <CrawradIconFace> {
+                            glyph = { draw_bg: { color: (CRAWRAD_TEXTO_PRIMARIO) } }
                         }
                     }
                     btn_preview_menu = <View> {
@@ -78,10 +76,8 @@ pub CrawradMainUi = <Window> {
                             width: 18.0, padding: 0., margin: 0., text: "",
                             draw_bg: { radius_left: 0.0, radius_right: (CRAWRAD_RAIO_BOTAO), color: (CRAWRAD_CONTROLE), color_hover: (CRAWRAD_BORDA_CONTROLE), color_down: (CRAWRAD_SELECAO_FORTE) }
                         }
-                        icone = <View> {
-                            width: Fill, height: Fill,
-                            align: { x: 0.5, y: 0.5 }
-                            glyph = <CrawradChromeIcon> {
+                        icone = <CrawradIconFace> {
+                            glyph = {
                                 width: (CRAWRAD_FONTE_PEQUENO), height: (CRAWRAD_FONTE_PEQUENO),
                                 draw_bg: { color: (CRAWRAD_TEXTO_PRIMARIO) }
                             }
@@ -103,10 +99,8 @@ pub CrawradMainUi = <Window> {
                                 color: (CRAWRAD_BOTAO_PRIMARIO_DOWN), color_hover: (CRAWRAD_BOTAO_PRIMARIO)
                             }
                         }
-                        icone = <View> {
-                            width: Fill, height: Fill,
-                            align: { x: 0.5, y: 0.5 }
-                            glyph = <CrawradChromeIcon> {
+                        icone = <CrawradIconFace> {
+                            glyph = {
                                 width: (CRAWRAD_FONTE_PEQUENO), height: (CRAWRAD_FONTE_PEQUENO),
                                 draw_bg: { color: (CRAWRAD_GROUND) }
                             }
@@ -173,11 +167,7 @@ pub CrawradMainUi = <Window> {
                                     margin: 0.0,
                                     text: ""
                                 }
-                                icone = <View> {
-                                    width: 36.0, height: 36.0,
-                                    align: { x: 0.5, y: 0.5 }
-                                    glyph = <CrawradChromeIcon> {}
-                                }
+                                icone = <CrawradIconFace> {}
                             }
                         }
 

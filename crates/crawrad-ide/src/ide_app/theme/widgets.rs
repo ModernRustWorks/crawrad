@@ -258,15 +258,21 @@ live_design! {
     // fifty-one buttons use that one and they move panel by panel, each with
     // its screen looked at. When the last one has moved, the font goes and
     // this one takes the name.
+    // The face of a drawn button: the drawing, centred over whatever is
+    // underneath. One template, so an overlay is three lines and not six.
+    pub CrawradIconFace = <View> {
+        width: Fill, height: Fill,
+        align: { x: 0.5, y: 0.5 }
+        glyph = <CrawradChromeIcon> {}
+    }
+
     pub CrawradDrawnIconButton = <View> {
         width: (CRAWRAD_ALVO_ICONE), height: (CRAWRAD_ALVO_ICONE),
         flow: Overlay,
-        button = <CrawradIconButton> { margin: 0., text: "" }
-        icone = <View> {
-            width: Fill, height: Fill,
-            align: { x: 0.5, y: 0.5 }
-            glyph = <CrawradChromeIcon> {}
-        }
+        // Fills the overlay, so an instance states its size ONCE -- on the
+        // wrapper -- instead of saying it again for the button inside.
+        button = <CrawradIconButton> { width: Fill, height: Fill, margin: 0., padding: 0., text: "" }
+        icone = <CrawradIconFace> {}
     }
 
     pub CrawradPanelClose = <CrawradIconButton> {
@@ -279,7 +285,6 @@ live_design! {
     pub CrawradDrawnPanelClose = <CrawradDrawnIconButton> {
         width: 20.0, height: 20.0,
         margin: { left: (CRAWRAD_ESPACO_S) }
-        button = { width: 20.0, height: 20.0, padding: 0. }
     }
 
     pub CrawradPrimaryButton = <CrawradButton> {

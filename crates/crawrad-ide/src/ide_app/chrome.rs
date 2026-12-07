@@ -110,7 +110,7 @@ impl IdeApp {
 
         // THE AI PANEL CHROME: header and tools footer
         let chat = self.painel(Panel::Chat);
-        let pincel = self.chrome_brush(cx);
+        let brush = self.chrome_brush(cx);
         for (caminho, papel) in [
             (id!(ai_header.btn_ai_new), icon::Chrome::New),
             (id!(ai_header.btn_ai_clear), icon::Chrome::ClearChat),
@@ -118,7 +118,7 @@ impl IdeApp {
             (id!(ai_header.btn_ai_settings), icon::Chrome::Settings),
         ] {
             let face = chat.widget(caminho).view(id!(icone.glyph));
-            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &pincel.0, pincel.1);
+            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush.0, brush.1);
         }
 
         let badge_text = if self.acp_config.provider.contains("Claude") {

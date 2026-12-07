@@ -144,7 +144,7 @@ impl IdeApp {
         self.sync_toolbox_empty_state(cx);
 
         let p_des = self.painel(Panel::Design);
-        let pincel = self.chrome_brush(cx);
+        let brush = self.chrome_brush(cx);
         for (caminho, papel) in [
             (
                 id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai),
@@ -160,7 +160,7 @@ impl IdeApp {
             ),
         ] {
             let face = p_des.widget(caminho).view(id!(icone.glyph));
-            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &pincel.0, pincel.1);
+            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush.0, brush.1);
         }
     }
 
@@ -178,8 +178,8 @@ impl IdeApp {
             .set_visible(cx, !no_form);
         let empty = p.view(id!(no_form));
         empty.set_visible(cx, no_form);
-        let vazio = empty.view(id!(icon));
-        self.paint_chrome_icon(cx, &vazio, icon::Chrome::NewForm);
+        let blank = empty.view(id!(icon));
+        self.paint_chrome_icon(cx, &blank, icon::Chrome::NewForm);
         let hint = crawrad_project::creation::new_form_hint(self.project_kind.is_some());
         empty.label(id!(hint)).set_text(cx, hint);
     }

@@ -403,12 +403,12 @@ impl IdeApp {
                 .view(id!(btn_panel_close.icone.glyph));
             self.paint_chrome_icon(cx, &x, icon::Chrome::Close);
         }
-        let mais = self
+        let plus = self
             .dock()
             .item(layout::tab_of(Panel::Components))
             .widget(id!(add_item))
             .view(id!(icone.glyph));
-        self.paint_chrome_icon(cx, &mais, icon::Chrome::New);
+        self.paint_chrome_icon(cx, &plus, icon::Chrome::New);
         // The crab before the menus: the same icon a new project starts with.
         if let Some(png) = crawrad_project::project_options::preview_png(
             crawrad_project::project_options::DEFAULT_ICON,

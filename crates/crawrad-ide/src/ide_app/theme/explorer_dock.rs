@@ -113,16 +113,11 @@ live_design! {
         width: Fill, height: Fill,
         flow: Right, align: { x: 1.0, y: 0.5 }, spacing: 3.0,
         padding: { right: (CRAWRAD_FOLGA_DA_BARRA) }
-        btn_exp_new_file = <CrawradDrawnIconButton> { width: 20.0, height: 20.0,
-            button = { width: 20.0, height: 20.0, padding: 0. } }
-        btn_exp_new_form = <CrawradDrawnIconButton> { width: 20.0, height: 20.0,
-            button = { width: 20.0, height: 20.0, padding: 0. } }
-        btn_exp_new_folder = <CrawradDrawnIconButton> { width: 20.0, height: 20.0,
-            button = { width: 20.0, height: 20.0, padding: 0. } }
-        btn_exp_refresh = <CrawradDrawnIconButton> { width: 20.0, height: 20.0,
-            button = { width: 20.0, height: 20.0, padding: 0. } }
-        btn_exp_collapse = <CrawradDrawnIconButton> { width: 20.0, height: 20.0,
-            button = { width: 20.0, height: 20.0, padding: 0. } }
+        btn_exp_new_file = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
+        btn_exp_new_form = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
+        btn_exp_new_folder = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
+        btn_exp_refresh = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
+        btn_exp_collapse = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
     }
     // Every project sits in a discreet frame, icon and name together; the
     // active one turns orange, like the Designer's "Snap: ON" (owner, 13/11).
@@ -209,8 +204,7 @@ live_design! {
             width: Fill, height: Fill,
             flow: Right, align: { x: 1.0, y: 0.5 },
             padding: { right: (CRAWRAD_FOLGA_DA_BARRA) }
-            btn_ws_more = <CrawradDrawnIconButton> { width: 20.0, height: 20.0,
-            button = { width: 20.0, height: 20.0, padding: 0. } }
+            btn_ws_more = <CrawradDrawnIconButton> { width: 20.0, height: 20.0, }
         }
     }
     pub CrawradLegendRow = <CrawradBadgeRow> {

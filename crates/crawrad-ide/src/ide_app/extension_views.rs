@@ -93,10 +93,10 @@ impl IdeApp {
     #[note("ide-app-extension-views-ideapp-write-extension-views")]
     pub(super) fn write_extension_views(&mut self, cx: &mut Cx) {
         let panel = self.dock().item(layout::tab_of(Panel::Extensions));
-        let instalar = panel
+        let install = panel
             .widget(id!(extensions_header.btn_install))
             .view(id!(icone.glyph));
-        self.paint_chrome_icon(cx, &instalar, icon::Chrome::New);
+        self.paint_chrome_icon(cx, &install, icon::Chrome::New);
         self.redraw_panel_list(cx, Panel::Extensions, id!(extensions_body.views_list));
     }
 
