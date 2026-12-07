@@ -64,7 +64,10 @@ impl Ran {
 #[note("run-one-shot-args")]
 pub fn one_shot_args(shell: ShellType, command: &str) -> Vec<String> {
     match shell {
-        ShellType::Cmd => vec!["/c".to_string(), command.to_string()],
+        // `/c` is cmd's; off Windows this variant IS the system shell, and
+        // `sh /c` would be a file called `/c`.
+        ShellType::Cmd if cfg!(windows) => vec!["/c".to_string(), command.to_string()],
+        ShellType::Cmd => vec!["-c".to_string(), command.to_string()],
         ShellType::Pwsh => vec![
             "-NoProfile".to_string(),
             "-Command".to_string(),

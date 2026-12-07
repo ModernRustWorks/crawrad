@@ -82,7 +82,13 @@ fn a_shell_that_is_not_there_says_so() {
 /// nothing and exit zero, which is the silent failure this file exists for.
 #[test]
 fn every_shell_has_its_own_one_shot_flags() {
-    assert_eq!(one_shot_args(ShellType::Cmd, "dir"), ["/c", "dir"]);
+    // Per platform: this variant is `cmd` on Windows and the system shell
+    // everywhere else, and `sh /c` would look for a file called `/c`.
+    let esperado: &[&str] = match cfg!(windows) {
+        true => &["/c", "dir"],
+        false => &["-c", "dir"],
+    };
+    assert_eq!(one_shot_args(ShellType::Cmd, "dir"), esperado);
     assert_eq!(
         one_shot_args(ShellType::Pwsh, "dir"),
         ["-NoProfile", "-Command", "dir"]
