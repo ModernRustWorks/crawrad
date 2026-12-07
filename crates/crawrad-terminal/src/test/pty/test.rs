@@ -111,3 +111,52 @@ fn a_shell_that_is_not_installed_is_refused_in_words() {
         );
     }
 }
+
+/// **A tab opened by the model has a shell running in it**, and typing
+/// into the model reaches that shell.
+///
+/// This is the seam between the panel and the pty: the panel only ever
+/// calls the model, so if the model does not carry the shell, the panel
+/// shows a dead screen and nobody can tell why.
+#[test]
+fn a_tab_opened_by_the_model_has_a_shell_in_it() {
+    use crate::TerminalModel;
+
+    let mut model = TerminalModel::new();
+    assert!(
+        model.active_text().is_none(),
+        "the Welcome tab is a page, not a shell, and must not claim to be one"
+    );
+
+    model.open_live_shell(host_shell(), ".");
+    model.send_line("echo model-reaches-the-shell");
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let shown = model.active_text().unwrap_or_default();
+        if shown.contains("model-reaches-the-shell") {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the model never showed the output of what it typed:\n{shown}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// **Closing a tab closes its shell.** A panel that forgets a tab must not
+/// leave a process behind.
+#[test]
+fn closing_a_tab_takes_its_shell_with_it() {
+    use crate::TerminalModel;
+
+    let mut model = TerminalModel::new();
+    let index = model.open_live_shell(host_shell(), ".");
+    assert!(model.active_text().is_some(), "the tab has a shell");
+    model.close_session(index);
+    assert!(
+        model.active_text().is_none(),
+        "the shell outlived the tab that owned it"
+    );
+}

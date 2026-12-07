@@ -797,6 +797,10 @@ pub struct IdeApp {
     /// Integrated terminal state and sessions (Aefos Terminal).
     #[rust]
     terminal: TerminalModel,
+    /// What the terminal's screen already shows, so a frame that changed
+    /// nothing asks for no redraw (#168).
+    #[rust]
+    terminal_shown: Option<String>,
     /// Pending AI code diff reviews.
     #[rust]
     pub diff_reviews: AiDiffReviews,
