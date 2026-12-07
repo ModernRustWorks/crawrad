@@ -249,7 +249,27 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// and inherited-base unit lookup into `crawrad-host::HostModel`, and
 /// handler-rename execution into `crawrad-codegen`/`crawrad-host`.
 /// Measured by the gate itself: it refused 33_781 and printed 33_779.
-pub const MAX_SHELL_SOURCE_LINES: usize = 33_779;
+/// Raised to 33_979 on 07/12/2026 (+200) by the **Run on which platform?**
+/// dialog, the shell's share of the multi-platform project type (#182). What
+/// is here is chrome and wiring, and nothing else: the dialog's `live_design!`
+/// block with its three buttons, the token for its body height and for the
+/// button that has to hold the word "WebAssembly", the state field that says
+/// it is on screen, its draw and its answer, and the `FileEffect::Run` arm
+/// that asks before running.
+/// Every DECISION went to `crawrad-project`, which this count does not reach,
+/// and each one is tested there without a window: `platforms::must_ask` (more
+/// than one family declared and no answer that still stands),
+/// `chosen_family` (the remembered answer, or the first family declared),
+/// `remember_family` and `remember_by_key` (which refuse a platform the
+/// project does not build for, by name), and `question_for` (what the dialog
+/// says). The first draft had the word-to-family parsing, the question's
+/// wording and the Run's platform fork in the shell; moving them down took
+/// this from 227 lines to 200, and sharing `cargo_root_and_member` between
+/// `alvo_do_cargo` and `active_member_folder` took out the copy of its body
+/// that the first draft had made.
+/// Measured by the gate itself, never counted by hand: it refused 33_779 and
+/// printed 33_979.
+pub const MAX_SHELL_SOURCE_LINES: usize = 33_979;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

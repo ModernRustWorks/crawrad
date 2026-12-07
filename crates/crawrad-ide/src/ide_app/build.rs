@@ -606,15 +606,12 @@ impl IdeApp {
             self.status = Some(format!("{acao} — {pacote} ready"));
             return;
         }
-        // WHICH platform this Run is for: the project's remembered answer
-        // (#182). For a project of one family that is simply its family, so
-        // nothing changed for them; for a multi-platform project this is the
-        // fork between a window and a browser tab.
-        let family = self
+        // The browser or a window: the project's remembered answer (#182).
+        // For a project of one platform that is simply what it is.
+        if self
             .active_member_folder()
-            .map(|m| crawrad_project::platforms::chosen_family(&m))
-            .unwrap_or(crawrad_project::platforms::PlatformFamily::Desktop);
-        if family == crawrad_project::platforms::PlatformFamily::Web {
+            .is_some_and(|m| crawrad_project::web_run::is_web_member(&m))
+        {
             self.status = Some(self.web_run.start(&raiz, &pacote));
             return;
         }

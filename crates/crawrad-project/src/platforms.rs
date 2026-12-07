@@ -225,6 +225,41 @@ pub fn must_ask(member: &Path) -> bool {
     !answered
 }
 
+/// **Remembers the answer, given the word a caller used.**
+///
+/// The word comes from an argument (`project.run --platform web`), so being
+/// wrong is ordinary and the refusal has to say what the words are.
+///
+/// # Errors
+///
+/// A phrase for the status bar: a word that is not a platform, or a platform
+/// this project does not build for.
+#[note("platforms-remember-by-key")]
+pub fn remember_by_key(member: &Path, key: &str) -> Result<(), String> {
+    let family = PlatformFamily::from_key(key).ok_or_else(|| {
+        format!(
+            "`{key}` is not a platform: {}",
+            PlatformFamily::ALL
+                .iter()
+                .map(|f| f.key())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    })?;
+    remember_family(member, family)
+}
+
+/// **The question the IDE asks** about a project that builds for more than
+/// one platform, in the project's own name.
+#[note("platforms-question-for")]
+pub fn question_for(member: &Path) -> String {
+    let name = member
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    format!("{name} builds for more than one platform.")
+}
+
 /// **Remembers the answer** for the next Run and the next Build.
 ///
 /// # Errors

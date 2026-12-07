@@ -210,7 +210,11 @@ impl IdeApp {
                 // and sticks. A refusal (a project that does not build for
                 // what was asked) stops the Run -- running the other platform
                 // silently would be worse than doing nothing (#182).
-                match platform.map(|key| self.remember_platform(&key)) {
+                let member = self.active_member_folder();
+                match platform.map(|key| match &member {
+                    Some(m) => crawrad_project::platforms::remember_by_key(m, &key),
+                    None => Err("no project is open to run".to_string()),
+                }) {
                     Some(Err(erro)) => err_res = Err(erro),
                     Some(Ok(())) => self.run_or_continue(cx),
                     // Nobody said where this goes. A project that builds for

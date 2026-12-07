@@ -32,22 +32,6 @@ impl IdeApp {
         }
     }
 
-    /// **Writes down which platform this project is to be built for** (#182).
-    ///
-    /// # Errors
-    ///
-    /// A phrase for the status bar: an unknown platform word, no project
-    /// open, or a platform this project does not declare.
-    #[note("ide-app-debug-ideapp-remember-platform")]
-    pub(super) fn remember_platform(&mut self, key: &str) -> Result<(), String> {
-        let family = crawrad_project::platforms::PlatformFamily::from_key(key)
-            .ok_or_else(|| format!("`{key}` is not a platform: desktop, web or mobile"))?;
-        let member = self
-            .active_member_folder()
-            .ok_or_else(|| "no project is open to run".to_string())?;
-        crawrad_project::platforms::remember_family(&member, family)
-    }
-
     #[note("ide-app-debug-ideapp-debug-command")]
     pub(super) fn debug_command(&mut self, command: Command) {
         if !self.host.debug_mut().send(command) {

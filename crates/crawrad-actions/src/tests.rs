@@ -786,9 +786,9 @@ fn run_generates_beforehand_and_is_thus_a_single_action() {
     assert_eq!(e.file, Some(FileEffect::Run { platform: None }));
     assert!(e.transaction.is_none(), "running does not alter document");
 
-    let com_alvo = ctx_with(&d, &r, &actions, Args::text("platform", "web"));
+    let told_a_platform = ctx_with(&d, &r, &actions, Args::text("platform", "web"));
     assert_eq!(
-        (a.execute)(&com_alvo).file,
+        (a.execute)(&told_a_platform).file,
         Some(FileEffect::Run {
             platform: Some("web".to_string())
         }),
