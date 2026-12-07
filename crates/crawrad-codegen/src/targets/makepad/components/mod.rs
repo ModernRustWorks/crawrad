@@ -24,6 +24,7 @@ pub mod combobox;
 pub mod date_time_picker;
 pub mod drawer;
 pub mod edit;
+pub mod field_label;
 pub mod grid;
 pub mod group_box;
 pub mod image;
