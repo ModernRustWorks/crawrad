@@ -344,19 +344,29 @@ fn the_stroke_constant_is_the_token() {
 #[test]
 fn every_icon_paints_something_in_its_own_cell() {
     let side = 16u32;
-    let count = ClassIcon::ALL.len();
+    // The strip is three blocks: the catalogue's classes, the IDE's 49 chrome
+    // roles (#181), then a package's extras. The count comes from `IconCells`
+    // so this cannot drift from the layout again -- it did, the day the chrome
+    // block arrived.
+    let count = crawrad_project::icon_strip::IconCells::default().count() as usize;
     let cell = (side * crawrad_project::icon_strip::OVERSAMPLE) as usize;
     let (width, height, buf) = crawrad_project::icon_strip::strip_pixels(side, &[]);
     assert_eq!(width, count * cell, "strip width mismatch");
     assert_eq!(height, cell, "strip height mismatch");
     assert_eq!(buf.len(), width * height, "strip buffer size mismatch");
 
-    for (k, icon) in ClassIcon::ALL.iter().enumerate() {
+    for k in 0..count {
         let painted = (0..cell).any(|y| (0..cell).any(|x| buf[y * width + k * cell + x] != 0));
+        let what = match ClassIcon::ALL.get(k) {
+            Some(icon) => icon.class().to_string(),
+            None => format!(
+                "{:?}",
+                crawrad_project::icons::Chrome::ALL[k - ClassIcon::ALL.len()]
+            ),
+        };
         assert!(
             painted,
-            "icon `{}` (index {k}) painted nothing in its cell",
-            icon.class()
+            "icon `{what}` (index {k}) painted nothing in its cell"
         );
     }
 }
@@ -443,7 +453,8 @@ fn a_third_party_icon_gets_its_own_cell() {
     let side = 16u32;
     let cell = (side * crawrad_project::icon_strip::OVERSAMPLE) as usize;
     let (width, height, buf) = crawrad_project::icon_strip::strip_pixels(side, &extra);
-    let expected_count = ClassIcon::ALL.len() + 1;
+    let base = crawrad_project::icon_strip::IconCells::default().count() as usize;
+    let expected_count = base + 1;
     assert_eq!(
         width,
         expected_count * cell,
@@ -452,7 +463,9 @@ fn a_third_party_icon_gets_its_own_cell() {
     assert_eq!(height, cell, "strip height mismatch");
     assert_eq!(buf.len(), width * height, "strip buffer size mismatch");
 
-    let k = ClassIcon::ALL.len();
+    // The extra sits AFTER the chrome block, which is why its index is not
+    // `ClassIcon::ALL.len()` any more.
+    let k = base;
     let painted = (0..cell).any(|y| (0..cell).any(|x| buf[y * width + k * cell + x] != 0));
     assert!(painted, "the extra cell painted nothing");
 
