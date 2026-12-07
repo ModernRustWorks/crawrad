@@ -20,45 +20,18 @@ fn metadata(call: crawrad_os::process::CargoCall) -> Result<crate::workspace::Me
     serde_json::from_str(&out.stdout).map_err(|e| format!("parsing cargo metadata failed: {e}"))
 }
 
-#[note("web-run-is-web-project")]
-pub fn is_web_project(root: &Path, package: &str) -> bool {
-    // A workspace root has no `[package]`: the member's own manifest says it, and cargo knows which.
-    metadata(crawrad_os::process::CargoCall::metadata(root)).is_ok_and(|m| {
-        m.packages
-            .iter()
-            .any(|p| p.name == package && first_family_is_web(&p.metadata))
-    })
-}
-
-/// Whether the FIRST family a package declares is the browser.
+/// Whether the project at `member` is being built for the browser.
 ///
-/// First, not any: a multi-platform project (#182) declares the desktop and
-/// the browser, and until the person has answered the Run question it opens
-/// as what it declared first. A project that says only `web` is unchanged.
+/// Its own `Cargo.toml` and `.crawrad/`, never `cargo metadata`: the Toolbox
+/// and the Designer ask this while they draw.
 ///
-/// Two shapes are read, because both exist on disk: the list
-/// `platforms = ["desktop", "web"]` that this IDE writes now, and the single
-/// `platform = "web"` the Web App template wrote before it.
-fn first_family_is_web(metadata: &serde_json::Value) -> bool {
-    if let Some(list) = metadata
-        .pointer("/crawrad/platforms")
-        .and_then(|v| v.as_array())
-    {
-        return list.first().and_then(|v| v.as_str())
-            == Some(crate::platforms::PlatformFamily::Web.key());
-    }
-    metadata
-        .pointer("/crawrad/platform")
-        .and_then(|v| v.as_str())
-        == Some(crate::platforms::PlatformFamily::Web.key())
-}
-
-/// Whether the member at `member` is a web project, from its own `Cargo.toml`
-/// (no `cargo metadata`: the Toolbox and the Designer ask while they draw).
+/// For a project of one family this is simply that family. For a
+/// multi-platform project (#182) it is the platform the person chose, so the
+/// design surface draws the page they are actually building -- one question
+/// with one answer, shared by Run, Build and the Designer.
 #[note("web-run-is-web-member")]
 pub fn is_web_member(member: &Path) -> bool {
-    crate::platforms::families_of_member(member).first()
-        == Some(&crate::platforms::PlatformFamily::Web)
+    crate::platforms::chosen_family(member) == crate::platforms::PlatformFamily::Web
 }
 
 #[note("web-run-index-html")]

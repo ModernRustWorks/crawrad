@@ -1103,7 +1103,17 @@ pub enum FileEffect {
     ///
     /// Always generates beforehand: running what was on disk while the design on
     /// screen is already different would be worse than not having the button.
-    Run,
+    ///
+    /// `platform` is the family to run for, by key (`desktop`, `web`,
+    /// `mobile`), and it is remembered for the next Run and the next Build.
+    /// `None` means the project's remembered answer, which is what pressing
+    /// the button does. It exists because a multi-platform project (#182) is
+    /// two destinations behind one gesture, and an agent or a CLI has to be
+    /// able to say which without a dialog -- the shape the owner named when
+    /// he described Flutter.
+    Run {
+        platform: Option<String>,
+    },
     /// Open the generated project in the system editor.
     ///
     /// §9 of the study is explicit: **do not write an editor in Phases 1–3** — an
@@ -3229,7 +3239,20 @@ fn base_catalogue() -> Vec<Action> {
         place: Place::TOP,
         // F5 is the modern convention; classic RAD IDE's F9 becomes a configurable scheme (ADR 0011).
         shortcut: Some("F5"),
-        params: &[],
+        params: &[Param {
+            name: "platform",
+            kind: ParamKind::Enum(&[]),
+            description: "the platform to build for; without it, the one this project ran for last",
+            list: false,
+            required: false,
+            domain: Some(Domain {
+                values: platform_choices,
+                // One Run row per platform would put three Runs in the Run
+                // menu for the one project in ten that has a choice. The
+                // question belongs to Run itself, not to the menu.
+                row_per_value: false,
+            }),
+        }],
         // **Not valid for whoever has nothing to run** (ADR 0018, Amendment 3).
         // Measured: in a `--lib` project the build passed and `cargo run -p <lib>`
         // answered `error: a bin target must be available for cargo run`
@@ -3242,8 +3265,10 @@ fn base_catalogue() -> Vec<Action> {
         // what is missing.
         view: ViewAffinity::Any,
         enabled: Need::Binary.only(),
-        execute: |_| Effect {
-            file: Some(FileEffect::Run),
+        execute: |c| Effect {
+            file: Some(FileEffect::Run {
+                platform: c.args.as_text("platform").map(str::to_string),
+            }),
             ..Effect::none()
         },
     });
@@ -4810,6 +4835,30 @@ fn panel_choices() -> Vec<Choice> {
             label: p.label(),
         })
         .collect()
+}
+
+/// The platform families a Run can be asked for (#182).
+///
+/// `crawrad-project` owns the model (`platforms::PlatformFamily`) and this
+/// crate does not depend on it, so the two lists are written twice -- and
+/// `the_run_action_offers_every_platform_family` over there refuses them to
+/// drift apart.
+#[note("platform-choices")]
+fn platform_choices() -> Vec<Choice> {
+    vec![
+        Choice {
+            id: "desktop",
+            label: "Desktop",
+        },
+        Choice {
+            id: "web",
+            label: "WebAssembly",
+        },
+        Choice {
+            id: "mobile",
+            label: "Mobile",
+        },
+    ]
 }
 
 #[note("side-choices")]

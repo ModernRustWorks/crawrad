@@ -174,3 +174,61 @@ pub fn manifest_block(families: &[PlatformFamily]) -> String {
 #[cfg(test)]
 #[path = "test/platforms/test.rs"]
 mod test;
+
+// --- The answer, remembered -------------------------------------------------
+//
+// "Run and Build ask which platform, and the last answer is the default."
+// The answer lives in the project, next to the other things the IDE remembers
+// about it, because the person expects to reopen the project tomorrow and
+// still be building for what they chose today.
+
+/// Where a project's chosen family is kept: `<member>/.crawrad/platform.txt`.
+fn choice_file(member: &Path) -> std::path::PathBuf {
+    member.join(".crawrad").join("platform.txt")
+}
+
+/// **The family this project builds for right now.**
+///
+/// The remembered answer when there is one and it is still declared;
+/// otherwise the first family the project declares. A project with one family
+/// never has a question to answer, so this is simply that family.
+#[note("platforms-chosen-family")]
+pub fn chosen_family(member: &Path) -> PlatformFamily {
+    let declared = families_of_member(member);
+    let remembered = std::fs::read_to_string(choice_file(member))
+        .ok()
+        .and_then(|t| PlatformFamily::from_key(t.trim()));
+    // Still declared? A project can stop building for the browser, and the
+    // answer from before must not outlive the question.
+    match remembered {
+        Some(family) if declared.contains(&family) => family,
+        _ => declared[0],
+    }
+}
+
+/// **Remembers the answer** for the next Run and the next Build.
+///
+/// # Errors
+///
+/// A phrase for the status bar: a family the project does not declare (which
+/// is a caller's mistake, not the person's), or the write failing.
+#[note("platforms-remember-family")]
+pub fn remember_family(member: &Path, family: PlatformFamily) -> Result<(), String> {
+    let declared = families_of_member(member);
+    if !declared.contains(&family) {
+        return Err(format!(
+            "this project does not build for {}: it declares {}",
+            family.label(),
+            declared
+                .iter()
+                .map(|f| f.label())
+                .collect::<Vec<_>>()
+                .join(" and ")
+        ));
+    }
+    let file = choice_file(member);
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("cannot write the choice: {e}"))?;
+    }
+    std::fs::write(&file, family.key()).map_err(|e| format!("cannot write the choice: {e}"))
+}

@@ -204,7 +204,17 @@ impl IdeApp {
             Some(crawrad_actions::FileEffect::SetActiveProject(member)) => {
                 self.set_active_project(cx, member)
             }
-            Some(crawrad_actions::FileEffect::Run) => self.run_or_continue(cx),
+            Some(crawrad_actions::FileEffect::Run { platform }) => {
+                // A platform asked for is REMEMBERED and then run, which is
+                // the Flutter shape the owner named: `-d chrome` both chooses
+                // and sticks. A refusal (a project that does not build for
+                // what was asked) stops the Run -- running the other platform
+                // silently would be worse than doing nothing (#182).
+                match platform.map(|key| self.remember_platform(&key)) {
+                    Some(Err(erro)) => err_res = Err(erro),
+                    _ => self.run_or_continue(cx),
+                }
+            }
             Some(crawrad_actions::FileEffect::OpenInEditor(_)) => {
                 self.status = Some(Self::SEM_ABRIR_NO_EDITOR.into())
             }

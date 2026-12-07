@@ -207,3 +207,134 @@ fn the_generated_build_script_asks_about_the_target_not_the_host() {
          WebAssembly or Linux build gets a Windows resource it cannot link.\n{script}"
     );
 }
+
+// --- The answer, remembered -------------------------------------------------
+
+/// Writes a project folder declaring `block` and gives its path back.
+fn project_with(nome: &str, block: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("crawrad-choice-{}-{nome}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the project folder");
+    std::fs::write(
+        dir.join("Cargo.toml"),
+        format!("[package]\nname = \"p\"\nversion = \"0.1.0\"\n{block}"),
+    )
+    .expect("write the manifest");
+    dir
+}
+
+const BOTH: &str = "[package.metadata.crawrad]\nplatforms = [\"desktop\", \"web\"]\n";
+
+/// Nobody has answered yet, so the project builds for what it declared first.
+#[test]
+fn with_no_answer_yet_the_first_family_is_the_one() {
+    use crate::platforms::chosen_family;
+
+    let dir = project_with("none", BOTH);
+    assert_eq!(chosen_family(&dir), PlatformFamily::Desktop);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **The last answer is the default**, which is the whole point of writing it
+/// inside the project instead of holding it in the session.
+#[test]
+fn the_answer_is_what_the_next_run_uses() {
+    use crate::platforms::{chosen_family, remember_family};
+
+    let dir = project_with("remember", BOTH);
+    remember_family(&dir, PlatformFamily::Web).expect("the project declares the browser");
+    assert_eq!(chosen_family(&dir), PlatformFamily::Web);
+    remember_family(&dir, PlatformFamily::Desktop).expect("and the desktop");
+    assert_eq!(chosen_family(&dir), PlatformFamily::Desktop);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **An answer must not outlive its question.** A project can stop building
+/// for the browser; the choice written when it still did would otherwise send
+/// Run down a path the project no longer has.
+#[test]
+fn an_answer_the_project_no_longer_declares_is_dropped() {
+    use crate::platforms::{chosen_family, remember_family};
+
+    let dir = project_with("stale", BOTH);
+    remember_family(&dir, PlatformFamily::Web).expect("the project declares the browser");
+    std::fs::write(
+        dir.join("Cargo.toml"),
+        "[package]\nname = \"p\"\nversion = \"0.1.0\"\n[package.metadata.crawrad]\nplatforms = [\"desktop\"]\n",
+    )
+    .expect("the project drops the browser");
+    assert_eq!(
+        chosen_family(&dir),
+        PlatformFamily::Desktop,
+        "the stale answer was used for a platform the project no longer declares"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A caller asking for a platform the project does not build for is a mistake
+/// in the caller -- the MCP, the CLI, a menu -- and it is told so by name.
+#[test]
+fn a_family_the_project_does_not_declare_is_refused() {
+    use crate::platforms::remember_family;
+
+    let dir = project_with(
+        "refuse",
+        "[package.metadata.crawrad]\nplatforms = [\"desktop\"]\n",
+    );
+    let err =
+        remember_family(&dir, PlatformFamily::Web).expect_err("it does not build for the browser");
+    assert!(
+        err.contains("WebAssembly") && err.contains("Desktop"),
+        "the refusal should name both what was asked and what the project has: {err}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A single-platform project has no question, so it never reads an answer --
+/// not even one left behind by hand.
+#[test]
+fn a_single_platform_project_ignores_an_answer_on_disk() {
+    use crate::platforms::chosen_family;
+
+    let dir = project_with("single", "[package.metadata.crawrad]\nplatform = \"web\"\n");
+    std::fs::create_dir_all(dir.join(".crawrad")).expect("the .crawrad folder");
+    std::fs::write(dir.join(".crawrad/platform.txt"), "desktop").expect("an answer by hand");
+    assert_eq!(chosen_family(&dir), PlatformFamily::Web);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **The catalogue and the model must offer the same platforms.**
+///
+/// `crawrad-actions` cannot see this crate, so `project.run`'s domain is
+/// written there by hand. A family added here and not there would be a
+/// platform the IDE builds for and no agent can ask for; the other way round
+/// is an argument that is accepted and then refused at the last moment.
+#[test]
+fn the_run_action_offers_every_platform_family() {
+    let run = crawrad_actions::catalogue()
+        .into_iter()
+        .find(|a| a.id == "project.run")
+        .expect("project.run is in the catalogue");
+    let param = run
+        .params
+        .iter()
+        .find(|p| p.name == "platform")
+        .expect("project.run takes a platform");
+    let domain = param.domain.expect("the platform argument has a domain");
+    let offered: Vec<_> = (domain.values)().into_iter().map(|c| c.id).collect();
+    let known: Vec<_> = PlatformFamily::ALL.iter().map(|f| f.key()).collect();
+    assert_eq!(
+        offered, known,
+        "the platforms `project.run` offers are not the ones this crate knows"
+    );
+    for choice in (domain.values)() {
+        let family = PlatformFamily::from_key(choice.id)
+            .unwrap_or_else(|| panic!("`{}` is not a platform family", choice.id));
+        assert_eq!(
+            choice.label,
+            family.label(),
+            "the catalogue and the model disagree on what to call {}",
+            choice.id
+        );
+    }
+}

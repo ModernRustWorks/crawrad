@@ -93,6 +93,28 @@ impl IdeApp {
         Some((root, pacote))
     }
 
+    /// **The folder of the project Run works on** -- the member, not the
+    /// workspace around it.
+    ///
+    /// `alvo_do_cargo` works this out and then throws it away, keeping the
+    /// package name. What a project declares about itself (#182: which
+    /// platforms it builds for, which one it last ran for) is written in the
+    /// member's own `Cargo.toml` and `.crawrad/`, so that folder is needed by
+    /// name.
+    #[note("ide-app-explorer-actions-ideapp-active-member-folder")]
+    pub(crate) fn active_member_folder(&self) -> Option<std::path::PathBuf> {
+        let form = self.host.active_file().filter(|f| is_form(f));
+        let file = form.map(Into::into).or_else(|| self.active_file_path());
+        let file = file.as_deref();
+        let root = file
+            .and_then(explorer::group_root_of)
+            .or_else(|| self.desktop_root.clone())?;
+        Some(
+            file.and_then(crawrad_project::workspace::document_member)
+                .unwrap_or(root),
+        )
+    }
+
     #[note("ide-app-explorer-actions-ideapp-plano-de-geracao")]
     pub(super) fn plano_de_geracao(
         &self,
