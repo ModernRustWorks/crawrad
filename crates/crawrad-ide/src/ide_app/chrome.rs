@@ -44,7 +44,12 @@ impl IdeApp {
                 Some(word) => {
                     button.set_text(cx, word);
                     let id = LiveId::from_str(c.widget());
-                    let path = [live_id!(top_titlebar), id, live_id!(icon_slot), live_id!(glyph)];
+                    let path = [
+                        live_id!(top_titlebar),
+                        id,
+                        live_id!(icon_slot),
+                        live_id!(glyph),
+                    ];
                     self.write_chrome_icon(cx, &path, c.icon());
                 }
                 None if Self::DRAWS_ITS_ICON.contains(c) => {
@@ -197,6 +202,14 @@ impl IdeApp {
         toolbar::Command::Save,
         toolbar::Command::SaveAll,
     ];
+
+    /// The WHOLE of a toolbar command's widget: the overlay when its icon is
+    /// a drawing, the button itself when it is not (#181).
+    #[note("ide-app-chrome-ideapp-bar-face")]
+    pub(super) fn bar_face(&self, c: toolbar::Command) -> WidgetRef {
+        self.ui
+            .widget(&[live_id!(top_titlebar), LiveId::from_str(c.widget())])
+    }
 
     #[note("ide-app-chrome-ideapp-menu-button")]
     pub(super) fn menu_button(&self, m: menu::Menu) -> WidgetRef {

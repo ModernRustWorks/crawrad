@@ -163,15 +163,14 @@ impl IdeApp {
             // greys out, and it is still the one that takes the gesture.
             let face = panel.widget(button).view(id!(icone.glyph));
             self.paint_chrome_icon(cx, &face, *role);
-            let b = panel.widget(button).button(id!(button));
-            Self::habilitar(cx, &b, can(action));
+            Self::habilitar_desenhado(cx, &panel.widget(button), can(action));
         }
         // The toolbar's debugger group follows the same judgement.
         for c in toolbar::Command::ALL
             .iter()
             .filter(|c| c.action().starts_with("debug."))
         {
-            Self::habilitar(cx, &self.bar_button(*c), can(c.action()));
+            Self::habilitar_desenhado(cx, &self.bar_face(*c), can(c.action()));
         }
     }
 

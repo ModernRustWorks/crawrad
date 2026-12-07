@@ -12,8 +12,15 @@ live_design! {
         draw_bg: {
             texture image: texture2d
             instance kind: 0.0
+            // **Greyed**, 0 or 1. The icon of a disabled button has to go
+            // quiet with it: as TEXT it did that by itself, because the
+            // button dimmed its own `draw_text`; as a drawing it is a
+            // sibling, and nothing was telling it (#181, the owner's eye on
+            // 07/12).
+            instance disabled: 0.0
             uniform count: (CRAWRAD_ICONE_QUANTIDADE)
             uniform grade: (CRAWRAD_ICONE_GRADE)
+            uniform color_off: (CRAWRAD_TEXTO_DESABILITADO)
             color: (CRAWRAD_TEXTO_TERCIARIO)
 
             fn pixel(self) -> vec4 {
@@ -28,7 +35,8 @@ live_design! {
                 }
                 let uv = vec2((self.kind + g.x / self.grade) / self.count, g.y / self.grade);
                 let a = sample2d(self.image, uv).x;
-                return vec4(self.color.rgb * self.color.a * a, self.color.a * a);
+                let c = mix(self.color, self.color_off, self.disabled);
+                return vec4(c.rgb * c.a * a, c.a * a);
             }
         }
     }

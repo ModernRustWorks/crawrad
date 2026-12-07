@@ -417,7 +417,9 @@ impl IdeApp {
     }
 
     fn set_bar_button_enabled(&self, cx: &mut Cx, cmd: toolbar::Command, enabled: bool) {
-        Self::habilitar(cx, &self.bar_button(cmd), enabled);
+        // Through the whole widget: a command whose icon is a drawing has to
+        // grey the drawing too, and `bar_button` hands back only the button.
+        Self::habilitar_desenhado(cx, &self.bar_face(cmd), enabled);
     }
 
     #[note("ide-app-sync-ideapp-follow-save-buttons")]
