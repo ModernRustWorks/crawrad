@@ -65,6 +65,9 @@ license = "GPL-3.0-only"
 authors = ["Isaque Pinheiro"]
 
 [workspace.dependencies]
+# The terminal emulator behind the IDE's panel (#168): the pty, the VTE
+# parser and the grid. Apache-2.0, which `deny.toml` already allows.
+alacritty_terminal = "0.26"
 crawrad-ir = { path = "crates/crawrad-ir", version = "0.1.0" }
 crawrad-registry = { path = "crates/crawrad-registry", version = "0.1.0" }
 crawrad-doc = { path = "crates/crawrad-doc", version = "0.1.0" }

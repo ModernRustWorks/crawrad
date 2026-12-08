@@ -342,7 +342,20 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// the last thing that needs it.
 /// Measured by the gate itself on the merged tree: it refused 34_405 and
 /// printed 34_549.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_549;
+/// Raised to 34_568 on 08/12/2026 (+19) by the terminal panel showing a
+/// LIVE shell (#168): the tab opens a pty instead of a dead buffer, the
+/// input bar types into the shell that is already running, and the screen
+/// follows what that shell writes.
+///
+/// Nineteen lines, and the pty is not among them: the shell, the parser,
+/// the grid and the map of which tab owns which shell all live in
+/// `crawrad-terminal`, driven by tests against a real shell. What is here
+/// is the refresh -- and it only writes when the screen CHANGED, because
+/// setting the same text every frame would ask Makepad to redraw for ever
+/// and an idle terminal would cost a core.
+/// Measured by the gate itself on the merged tree: it refused 34_549 and
+/// printed 34_568.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_568;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
