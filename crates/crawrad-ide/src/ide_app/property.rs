@@ -150,8 +150,7 @@ impl IdeApp {
                     cx,
                     &face,
                     super::class_icon_strip::chrome_of_row(papel),
-                    &brush.0,
-                    brush.1,
+                    brush,
                 );
                 item.label(id!(face.nome)).set_text(cx, label);
                 return;
@@ -253,8 +252,7 @@ impl IdeApp {
                                 cx,
                                 &face,
                                 super::class_icon_strip::chrome_of_row(papel),
-                                &brush.0,
-                                brush.1,
+                                brush,
                             );
                         }
                         None => item.button(caminho).set_text(cx, &text),

@@ -240,10 +240,18 @@ impl IdeApp {
         // that misses the cache walks the panel, reaches that list and panics.
         let splitter = self.painel(Panel::Inspector).widget(id!(name_splitter));
         while let Some(proximo) = self.ui.draw(cx, &mut Scope::empty()).step() {
-            draw_rows! { cx, proximo, trilho, visible_rail, live_id!(Destino), |item, i, &painel| {
-                item.set_text(cx, rail::glyph(painel));
+            draw_rows! { cx, proximo, trilho, visible_rail, live_id!(Destino),
+                before { let rail_brush = self.chrome_brush(cx); }
+                |item, i, &painel| {
+                // The rail draws its destinations now (#194). A panel with
+                // no role of its own shows nothing rather than a blank
+                // button's worth of empty text.
+                let face = item.view(id!(icone.glyph));
+                let role = crawrad_project::icons::rail_role(painel);
+                super::class_icon_strip::chrome_or_hide(cx, &face, role, &rail_brush);
                 let marca = f64::from(u8::from(self.painel_a_vista(&arranjo, painel)));
-                item.apply_over(cx, live! { draw_bg: { active: (marca) } });
+                item.button(id!(button))
+                    .apply_over(cx, live! { draw_bg: { active: (marca) } });
             } then {
                 rail_rects.push((painel, item.area().rect(cx)));
             } }
@@ -274,13 +282,7 @@ impl IdeApp {
                     .button(id!(button))
                     .apply_over(cx, live! { draw_bg: { dirty: (dirty) } });
                 let face = close.view(id!(icone));
-                super::class_icon_strip::chrome_into(
-                    cx,
-                    &face,
-                    icon::Chrome::Close,
-                    &tab_brush.0,
-                    tab_brush.1,
-                );
+                super::class_icon_strip::chrome_into(cx, &face, icon::Chrome::Close, &tab_brush);
                 let hovered = f64::from(u8::from(self.tab_close_hover == Some(i)));
                 face.apply_over(
                     cx,
@@ -385,9 +387,7 @@ impl IdeApp {
                 // the dialog was always for: seeing the set as a set (#181).
                 for caminho in [id!(g16), id!(g24), id!(g32)] {
                     let face = item.view(caminho);
-                    crate::ide_app::class_icon_strip::chrome_into(
-                        cx, &face, *papel, &brush.0, brush.1,
-                    );
+                    crate::ide_app::class_icon_strip::chrome_into(cx, &face, *papel, &brush);
                 }
                 item.label(id!(nome)).set_text(cx, papel.codicon_name());
             } }
@@ -412,8 +412,7 @@ impl IdeApp {
                                 cx,
                                 &face,
                                 super::class_icon_strip::chrome_of_row(papel),
-                                &brush.0,
-                                brush.1,
+                                &brush,
                             );
                             item.label(id!(face.nome)).set_text(cx, name);
                             item.draw_all(cx, &mut Scope::empty());
@@ -571,8 +570,7 @@ impl IdeApp {
                                 cx,
                                 &face,
                                 super::class_icon_strip::chrome_of_row(papel),
-                                &brush.0,
-                                brush.1,
+                                &brush,
                             );
                             item.label(id!(face.nome)).set_text(cx, name);
                             item.draw_all(cx, &mut Scope::empty());
@@ -632,17 +630,10 @@ impl IdeApp {
                 Self::escrever_linha_do_explorer(cx, &item, linha);
                 match linha.template() {
                     "GroupName" => {
-                        let more = item.widget(id!(btn_ws_more)).view(id!(icone.glyph));
-                        super::class_icon_strip::chrome_into(
-                            cx,
-                            &more,
-                            icon::Chrome::More,
-                            &brush.0,
-                            brush.1,
-                        );
+                        crate::ide_app::class_icon_strip::chrome_on_button(cx, &item, id!(btn_ws_more), icon::Chrome::More, &brush);
                     }
                     t if t.starts_with("Member") => {
-                        Self::write_project_actions(cx, &item, &brush.0, brush.1);
+                        Self::write_project_actions(cx, &item, &brush);
                         // A long name ends in "…" so the actions never wrap.
                         let name = crawrad_project::workspace::shorten_end(linha.text(), PROJECT_NAME_MAX);
                         // Icon and name live in the project's frame.
@@ -669,14 +660,14 @@ impl IdeApp {
             draw_rows! { cx, proximo, references_list, reference_rows, LiveId::from_str(linha.template()),
                 before { self.nav.references.rects.clear(); let brush = self.chrome_brush(cx); }
                 |item, i, linha| {
-                Self::write_reference_row(cx, &item, linha, &brush.0, brush.1);
+                Self::write_reference_row(cx, &item, linha, &brush);
             } then {
                 self.nav.references.rects.push((i, xywh(item.area().rect(cx))));
             } }
             draw_rows! { cx, proximo, problems_list, problem_rows, LiveId::from_str(linha.template()),
                 before { self.problems.rects.clear(); let brush = self.chrome_brush(cx); }
                 |item, i, linha| {
-                Self::write_problem_row(cx, &item, linha, &brush.0, brush.1);
+                Self::write_problem_row(cx, &item, linha, &brush);
             } then {
                 self.problems.rects.push((i, xywh(item.area().rect(cx))));
             } }
@@ -687,7 +678,7 @@ impl IdeApp {
                     let brush = self.chrome_brush(cx);
                 }
                 |item, i, row| {
-                Self::write_view_row(cx, &item, row, &brush.0, brush.1);
+                Self::write_view_row(cx, &item, row, &brush);
             } then {
                 self.ext_views.rects.push((i, xywh(item.area().rect(cx))));
                 let b = item.button(id!(face.uninstall)).area().rect(cx);
@@ -745,8 +736,7 @@ impl IdeApp {
                         cx,
                         &visto,
                         icon::Chrome::Check,
-                        &tick_brush.0,
-                        tick_brush.1,
+                        &tick_brush,
                     );
                 }
                 let recuo = RECUO_BASE + RECUO_POR_NIVEL * linha.nivel as f64;
@@ -854,10 +844,7 @@ impl IdeApp {
                 false => linha.shortcut.as_deref().unwrap_or(""),
             };
             let face = item.view(id!(face.marca));
-            face.set_visible(cx, mark.is_some());
-            if let Some(papel) = mark {
-                super::class_icon_strip::chrome_into(cx, &face, papel, &brush.0, brush.1);
-            }
+            super::class_icon_strip::chrome_or_hide(cx, &face, mark, brush);
             let chevron = item.view(id!(face.atalho_icone));
             chevron.set_visible(cx, submenu);
             if submenu {
@@ -865,8 +852,7 @@ impl IdeApp {
                     cx,
                     &chevron,
                     icon::Chrome::ChevronRight,
-                    &brush.0,
-                    brush.1,
+                    brush,
                 );
             }
             item.label(id!(face.rotulo)).set_text(cx, &linha.label);
@@ -876,7 +862,7 @@ impl IdeApp {
     }
 
     /// The Explorer's actions, on the project's name line (owner, 13/11).
-    fn write_project_actions(cx: &mut Cx, item: &WidgetRef, strip: &Texture, count: f64) {
+    fn write_project_actions(cx: &mut Cx, item: &WidgetRef, brush: &(Texture, f64)) {
         let roles = [
             (id!(btn_exp_new_file), icon::Chrome::NewFile),
             (id!(btn_exp_new_form), icon::Chrome::NewForm),
@@ -885,8 +871,7 @@ impl IdeApp {
             (id!(btn_exp_collapse), icon::Chrome::CollapseAll),
         ];
         for (button, role) in roles {
-            let face = item.widget(button).view(id!(icone.glyph));
-            super::class_icon_strip::chrome_into(cx, &face, role, strip, count);
+            crate::ide_app::class_icon_strip::chrome_on_button(cx, item, button, role, brush);
         }
     }
 }

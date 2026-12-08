@@ -314,8 +314,8 @@ fn every_toolbar_command_exists_in_the_catalogue() {
         Command::ALL.len(),
         "two toolbar buttons fire the same action"
     );
-    let glyphs: std::collections::HashSet<&str> =
-        Command::ALL.iter().map(|c| c.icon().glyph()).collect();
+    // The ROLE, not the glyph it used to be written with (#194).
+    let glyphs: std::collections::HashSet<_> = Command::ALL.iter().map(|c| c.icon()).collect();
     assert_eq!(
         glyphs.len(),
         Command::ALL.len(),

@@ -112,7 +112,7 @@ impl IdeApp {
             (id!(ai_header.btn_ai_settings), icon::Chrome::Settings),
         ] {
             let face = chat.widget(caminho).view(id!(icone.glyph));
-            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush.0, brush.1);
+            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush);
         }
 
         let badge_text = if self.acp_config.provider.contains("Claude") {

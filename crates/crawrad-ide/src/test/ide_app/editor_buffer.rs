@@ -88,9 +88,9 @@ fn the_dirty_dot_takes_the_place_of_the_x() {
         shader.contains("mix(1.0, self.hovered, self.dirty)"),
         "the icon stopped giving its place to the dirty dot"
     );
-    let desenho = include_str!("../../ide_app/draw.rs");
+    let drawing = include_str!("../../ide_app/draw.rs");
     assert!(
-        desenho.contains("hovered: (hovered)"),
+        drawing.contains("hovered: (hovered)"),
         "nothing tells the X whether the mouse is on it, so it would stay          hidden for ever on an unsaved file"
     );
 }

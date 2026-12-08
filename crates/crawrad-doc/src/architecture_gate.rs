@@ -307,7 +307,29 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// owns the picker. What is left is the click, the call and the status
 /// line, which is the shape the ratchet exists to force.
 /// Measured by the gate itself: it refused 34_370 and printed 34_400.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_400;
+/// Raised to 34_544 on 08/12/2026 (+144) by the END of the icon migration
+/// (#194): the editor tab's X, the debugger's rows, the Inspector's four
+/// row icons, the rail's destinations and the dialogs' warnings all stopped
+/// writing a character of a font. **`Chrome::glyph` is deleted**, and with
+/// it the four tests that existed only to ask whether a code point was in
+/// `codicon.ttf`.
+///
+/// The savings were taken first, and they are real: `chrome_into` takes the
+/// brush as ONE value instead of two, `chrome_or_hide` is the five places
+/// that drew-or-hid, `chrome_on_button` is the path from an item to its
+/// drawing, and `CrawradDrawnOver` is the overlay every drawn button
+/// derives from. Without them this would have been past 200.
+///
+/// What is left is the overlay itself, and that shape is Makepad's, not a
+/// choice: a `Button` cannot hold a child and a texture binds only on a
+/// `View`.
+///
+/// **The font file is still in the repository**, and the reason is written
+/// in `test/ide_app/icon.rs`: the completion list's and the breadcrumb's
+/// marks live in `crawrad-insight` as code points of that font. They are
+/// the last thing that needs it.
+/// Measured by the gate itself: it refused 34_400 and printed 34_544.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_544;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

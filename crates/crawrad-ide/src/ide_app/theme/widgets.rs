@@ -266,9 +266,15 @@ live_design! {
         glyph = <CrawradChromeIcon> {}
     }
 
-    pub CrawradDrawnIconButton = <View> {
-        width: (CRAWRAD_ALVO_ICONE), height: (CRAWRAD_ALVO_ICONE),
+    // **The frame of every drawn button**: something underneath, the drawing
+    // centred over it (#194). Whoever derives it says what the button is.
+    pub CrawradDrawnOver = <View> {
         flow: Overlay,
+        icone = <CrawradIconFace> {}
+    }
+
+    pub CrawradDrawnIconButton = <CrawradDrawnOver> {
+        width: (CRAWRAD_ALVO_ICONE), height: (CRAWRAD_ALVO_ICONE),
         // Fills the overlay, so an instance states its size ONCE -- on the
         // wrapper -- instead of saying it again for the button inside.
         button = <CrawradIconButton> { width: Fill, height: Fill, margin: 0., padding: 0., text: "" }

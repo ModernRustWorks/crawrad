@@ -83,9 +83,8 @@ impl IdeApp {
     /// the dock -- which `self.ui` cannot reach by path.
     #[note("ide-app-class-icon-strip-ideapp-paint-chrome-icon")]
     pub(super) fn paint_chrome_icon(&mut self, cx: &mut Cx, view: &ViewRef, role: Chrome) {
-        let strip = self.class_icon_texture(cx);
-        let count = self.class_icon_strip.cells().count();
-        chrome_into(cx, view, role, &strip, count);
+        let brush = self.chrome_brush(cx);
+        chrome_into(cx, view, role, &brush);
     }
 
     /// The strip and how many cells it holds, for a draw loop that has to
@@ -105,10 +104,11 @@ impl IdeApp {
 /// for a reason: a method when `self` is at hand, and this when a draw loop
 /// already borrows it (#181).
 #[note("ide-app-class-icon-strip-chrome-into")]
-pub(super) fn chrome_into(cx: &mut Cx, view: &ViewRef, role: Chrome, strip: &Texture, count: f64) {
+pub(super) fn chrome_into(cx: &mut Cx, view: &ViewRef, role: Chrome, brush: &(Texture, f64)) {
     let kind = crawrad_project::icon_strip::chrome_kind(role);
+    let count = brush.1;
     view.apply_over(cx, live! { draw_bg: { kind: (kind), count: (count) } });
-    view.set_texture(0, strip);
+    view.set_texture(0, &brush.0);
 }
 
 /// **The chrome role a row icon is** (#194).
@@ -127,4 +127,39 @@ pub(super) fn chrome_of_row(icon: crawrad_designer::inspector_icon::RowIcon) -> 
         RowIcon::OpenEditor => Chrome::NewFile,
         RowIcon::Clear => Chrome::ClearChat,
     }
+}
+
+/// **Draws a role into `view`, or hides it when there is none** (#194).
+///
+/// Five places had this written out: a chevron that is only there while a
+/// row has a branch, a mark that is only there while a menu row has one.
+/// Hiding is how "nothing" is said now -- the label version wrote an empty
+/// string into the same slot, which is a space the layout still paid for.
+#[note("ide-app-class-icon-strip-chrome-or-hide")]
+pub(super) fn chrome_or_hide(
+    cx: &mut Cx,
+    view: &ViewRef,
+    role: Option<Chrome>,
+    brush: &(Texture, f64),
+) {
+    view.set_visible(cx, role.is_some());
+    if let Some(role) = role {
+        chrome_into(cx, view, role, brush);
+    }
+}
+
+/// **Draws a role into the icon of a button that lives inside `item`.**
+///
+/// The path from an item to its drawing (`<button>.icone.glyph`) was
+/// written out at every call: the Explorer's header, the chat's header,
+/// the debugger's bar. One place knows it now (#194).
+#[note("ide-app-class-icon-strip-chrome-on-button")]
+pub(super) fn chrome_on_button(
+    cx: &mut Cx,
+    item: &WidgetRef,
+    button: &[LiveId],
+    role: Chrome,
+    brush: &(Texture, f64),
+) {
+    chrome_into(cx, &item.widget(button).view(id!(icone.glyph)), role, brush);
 }

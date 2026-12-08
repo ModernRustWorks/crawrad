@@ -266,13 +266,12 @@ impl IdeApp {
         brush: &(Texture, f64),
     ) {
         if let Row::Watch { .. } = row {
-            let x = item.widget(id!(face.fechar)).view(id!(icone.glyph));
-            crate::ide_app::class_icon_strip::chrome_into(
+            crate::ide_app::class_icon_strip::chrome_on_button(
                 cx,
-                &x,
+                item,
+                id!(face.fechar),
                 icon::Chrome::Close,
-                &brush.0,
-                brush.1,
+                brush,
             );
         }
         let opens = match row {
@@ -296,11 +295,8 @@ impl IdeApp {
                 (true, false) => Some(icon::Chrome::ChevronRight),
                 (true, true) => Some(icon::Chrome::ChevronDown),
             };
-            let marca = item.view(id!(face.marca));
-            marca.set_visible(cx, chevron.is_some());
-            if let Some(papel) = chevron {
-                crate::ide_app::class_icon_strip::chrome_into(cx, &marca, papel, &brush.0, brush.1);
-            }
+            let mark = item.view(id!(face.marca));
+            crate::ide_app::class_icon_strip::chrome_or_hide(cx, &mark, chevron, brush);
             let indent = 6.0 + 12.0 * depth as f64;
             item.view(id!(face))
                 .apply_over(cx, live! { padding: { left: (indent) } });
