@@ -387,7 +387,23 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// nothing the person did.
 /// Measured by the gate itself on the merged tree: it refused 34_574 and
 /// printed 34_544.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_544;
+///
+/// Raised to 34_559 on 08/12/2026 (+15) by the IDE drawing its icons again.
+///
+/// Every drawn icon in the chrome was INVISIBLE -- the whole activity rail
+/// and the whole toolbar -- from the day #194 landed until the owner asked
+/// why the IDE had no icons. An `Overlay` paints its children in the order
+/// they are declared, and `CrawradDrawnOver` declared the drawing itself:
+/// every shape derived from it added its button afterwards and so painted
+/// the button OVER its own icon.
+///
+/// Fifteen lines: the frame declares BOTH layers in painting order -- the
+/// empty one underneath first -- so a derived shape replaces the one
+/// underneath and keeps the order, and the reason is written where the next
+/// person will put a button in the wrong place.
+/// Measured by the gate itself on the merged tree: it refused 34_544 and
+/// printed 34_559.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_559;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

@@ -203,6 +203,36 @@ fn destination_list_is_not_hardcoded_in_dsl() {
         c.contains("Destino=<CrawradDrawnOver>") && c.contains("button=<CrawradRailButton>"),
         "rail button template disappeared from the DSL"
     );
+    // **And the frame declares the button BEFORE the drawing.** An `Overlay`
+    // paints its children in the order they are declared, and a field a
+    // derived shape replaces keeps the place it was declared in. With the
+    // drawing first, every button sits on top of its own icon: the whole
+    // rail and the whole toolbar went blank that way, in plain sight, until
+    // the owner asked why the IDE had no icons.
+    let frame = TEMA
+        .chars()
+        .filter(|ch| !ch.is_whitespace())
+        .collect::<String>();
+    // Up to the NEXT template, not up to the first `}`: the layer
+    // underneath is an empty `<View> {}` and its brace would cut the window
+    // before the drawing -- which is how this gate first read `icon: None`
+    // about a frame that has one.
+    let frame = frame
+        .split("pubCrawradDrawnOver=<View>{")
+        .nth(1)
+        .map(|rest| match rest.find("pubCrawrad") {
+            Some(end) => rest[..end].to_string(),
+            None => rest.to_string(),
+        })
+        .expect("the drawn frame is in the theme");
+    let under = frame.find("button=");
+    let drawing = frame.find("icone=");
+    assert!(
+        matches!((under, drawing), (Some(b), Some(i)) if b < i),
+        "`CrawradDrawnOver` must declare its button BEFORE its drawing: an \
+         Overlay paints in order, and the other way round every derived \
+         button covers its own icon. button at {under:?}, icon at {drawing:?}"
+    );
     // And the DIMMED template did not return on its own: it only makes sense while
     // there are destinations without a screen, and today there are none — see the top of
     // `ide_app/rail.rs`.

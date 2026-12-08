@@ -267,9 +267,20 @@ live_design! {
     }
 
     // **The frame of every drawn button**: something underneath, the drawing
-    // centred over it (#194). Whoever derives it says what the button is.
+    // centred over it (#194). Whoever derives it says what the thing
+    // underneath is, by REPLACING the empty one below.
+    //
+    // Both layers are declared here, in painting order, and that is the
+    // whole point: an `Overlay` paints its children in the order they are
+    // DECLARED, and a field replaced by a derived shape keeps the place it
+    // was declared in. This frame used to declare the drawing alone, so
+    // every shape that added its button afterwards painted the button OVER
+    // its own icon -- the whole rail and the whole toolbar went blank that
+    // way, in plain sight, until the owner asked why the IDE had no icons.
+    // `test/ide_app/rail.rs` pins the order now.
     pub CrawradDrawnOver = <View> {
         flow: Overlay,
+        button = <View> {}
         icone = <CrawradIconFace> {}
     }
 
