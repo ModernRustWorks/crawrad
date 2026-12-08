@@ -610,14 +610,25 @@ pub enum EditorColorScheme {
     ModernDark,
     ClassicDark,
     Monokai,
+    /// **The one scheme that is not dark** (#164).
+    ///
+    /// Every scheme this IDE shipped was dark, and `Preferences::is_dark`
+    /// existed all along answering a question nobody could make false --
+    /// the light bulb of the editor, the diff colours and the chat read it.
+    /// A person who works in daylight, or who presents on a projector, had
+    /// no scheme at all.
+    ModernLight,
     Custom,
 }
 
 impl EditorColorScheme {
+    /// **`Custom` is last on purpose**: the Options drop-down is this list
+    /// in order, and `Custom` is the entry that opens the colour fields.
     pub const ALL: &'static [Self] = &[
         Self::ModernDark,
         Self::ClassicDark,
         Self::Monokai,
+        Self::ModernLight,
         Self::Custom,
     ];
 
@@ -627,6 +638,7 @@ impl EditorColorScheme {
             Self::ModernDark => "Modern Dark",
             Self::ClassicDark => "Classic Dark",
             Self::Monokai => "Vivid Dark",
+            Self::ModernLight => "Modern Light",
             Self::Custom => "Custom",
         }
     }
@@ -637,6 +649,7 @@ impl EditorColorScheme {
             "Modern Dark".to_string(),
             "Classic Dark".to_string(),
             "Vivid Dark".to_string(),
+            "Modern Light".to_string(),
             format!("Custom (based on {})", base.short_name()),
         ]
     }
@@ -651,6 +664,7 @@ impl EditorColorScheme {
             Self::ModernDark => "Modern Dark (Default)",
             Self::ClassicDark => "Classic Dark",
             Self::Monokai => "Vivid Dark",
+            Self::ModernLight => "Modern Light",
             Self::Custom => "Custom...",
         }
     }
@@ -660,6 +674,7 @@ impl EditorColorScheme {
             Self::ModernDark => "modern-dark",
             Self::ClassicDark => "classic-dark",
             Self::Monokai => "monokai",
+            Self::ModernLight => "modern-light",
             Self::Custom => "custom",
         }
     }
@@ -668,6 +683,7 @@ impl EditorColorScheme {
         match s.trim().to_lowercase().as_str() {
             "classic-dark" | "classic" => Self::ClassicDark,
             "monokai" => Self::Monokai,
+            "modern-light" | "light" => Self::ModernLight,
             "custom" => Self::Custom,
             _ => Self::ModernDark,
         }
@@ -722,6 +738,29 @@ impl EditorColorScheme {
                 delimiter_highlight: [1.0, 1.0, 1.0, 1.0],
                 punctuator: [0.973, 0.973, 0.949, 1.0],
                 bg: [0.153, 0.157, 0.133, 1.0], // #272822
+            },
+            // **Light, and it is not the dark one inverted.** A scheme for
+            // daylight needs its own hues: the same red on white is a
+            // different reading, and a comment that is legible on #1e1e1e
+            // disappears on paper. These are the hues the convention
+            // settled on for a light editor -- strong blue for keywords,
+            // green comments, deep red strings -- with contrast measured
+            // against white rather than guessed.
+            Self::ModernLight => EditorTokenColors {
+                branch_keyword: [0.686, 0.0, 0.859, 1.0], // #af00db
+                loop_keyword: [0.686, 0.0, 0.859, 1.0],
+                other_keyword: [0.0, 0.0, 1.0, 1.0],    // #0000ff
+                typename: [0.149, 0.498, 0.600, 1.0],   // #267f99
+                function: [0.475, 0.369, 0.149, 1.0],   // #795e26
+                identifier: [0.122, 0.137, 0.157, 1.0], // #1f2328
+                comment: [0.0, 0.502, 0.0, 1.0],        // #008000
+                number: [0.035, 0.525, 0.345, 1.0],     // #098658
+                string: [0.639, 0.082, 0.082, 1.0],     // #a31515
+                constant: [0.035, 0.525, 0.345, 1.0],
+                delimiter: [0.016, 0.192, 0.980, 1.0], // #0431fa
+                delimiter_highlight: [0.0, 0.0, 0.0, 1.0],
+                punctuator: [0.122, 0.137, 0.157, 1.0],
+                bg: [1.0, 1.0, 1.0, 1.0], // #ffffff
             },
             Self::Custom => {
                 let def = Self::ModernDark.colors(custom);
@@ -950,6 +989,10 @@ impl EditorColorScheme {
             Self::Monokai => Some(palette([
                 "#f92672", "#66d9ef", "#a6e22e", "#f8f8f2", "#75715e", "#ae81ff", "#e6db74",
                 "#f8f8f2", "#272822",
+            ])),
+            Self::ModernLight => Some(palette([
+                "#0000ff", "#267f99", "#795e26", "#1f2328", "#008000", "#098658", "#a31515",
+                "#0431fa", "#ffffff",
             ])),
             Self::Custom => None,
         }
@@ -1180,6 +1223,21 @@ impl Preferences {
                 self.editor_custom_colors = preset;
             }
         }
+    }
+
+    /// **Takes on an imported scheme** (#164).
+    ///
+    /// It lands as `Custom`, and that is not a detail: the colours came from
+    /// somebody else's file, so calling them `Modern Dark` would make the
+    /// drop-down lie about what the editor is drawing. The scheme it was
+    /// derived from is kept as the base, which is what the drop-down shows
+    /// in brackets and what a later Reset falls back through.
+    #[note("workspace-preferences-adopt-scheme")]
+    pub fn adopt_scheme(&mut self, imported: crate::color_scheme_file::ImportedScheme) {
+        self.editor_color_base = imported.base;
+        self.editor_custom_colors = imported.syntax;
+        self.editor_diagnostic_colors = imported.diagnostic;
+        self.editor_color_scheme = EditorColorScheme::Custom;
     }
 
     #[note("workspace-preferences-reset-colors")]
