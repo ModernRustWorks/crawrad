@@ -325,8 +325,10 @@ impl IdeApp {
             fill_drop(cx, &dlg, id!(opt_cs_preset), presets, at);
 
             for (i, value) in pref.color_fields().into_iter().enumerate() {
-                let more = dlg.button(&scheme(i, "more"));
-                more.set_text(cx, crawrad_designer::inspector_icon::OPEN_EDITOR);
+                // The "..." of a colour field: a drawing now, not a code
+                // point of the inspector's font (#194).
+                let more = dlg.view(&scheme(i, "more"));
+                self.paint_chrome_icon(cx, &more, crawrad_project::icons::Chrome::More);
                 let input = dlg.text_input(&scheme(i, "val"));
                 if input.text() != value {
                     input.set_text(cx, value);

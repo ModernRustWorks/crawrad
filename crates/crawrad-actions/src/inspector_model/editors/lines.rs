@@ -72,7 +72,8 @@ impl PropEditor for Lines {
             // friction nobody notices and everybody tires of.
             Cell::Press {
                 slot: Slot::Button,
-                text: icon::OPEN_EDITOR.to_string(),
+                text: String::new(),
+                icon: Some(icon::OPEN_EDITOR),
             },
             Cell::Caption {
                 slot: Slot::Value,

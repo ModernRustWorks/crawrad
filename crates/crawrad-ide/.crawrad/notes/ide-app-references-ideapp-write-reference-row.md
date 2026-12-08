@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::write_reference_row"
 tags: []
-signature: "pub (super) fn write_reference_row (cx : & mut Cx , item : & WidgetRef , row : & Row , strip : & Texture , cells : f64)"
+signature: "pub (super) fn write_reference_row (cx : & mut Cx , item : & WidgetRef , row : & Row , brush : & (Texture , f64))"
 ---
 
 Renders a single row in the references results list widget.

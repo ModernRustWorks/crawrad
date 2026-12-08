@@ -7,7 +7,7 @@ author:
 created: 
 title: "chrome_into"
 tags: []
-signature: "pub (super) fn chrome_into (cx : & mut Cx , view : & ViewRef , role : Chrome , strip : & Texture , count : f64)"
+signature: "pub (super) fn chrome_into (cx : & mut Cx , view : & ViewRef , role : Chrome , brush : & (Texture , f64))"
 ---
 
 Paints a chrome role into a view, given the strip and its cell count.

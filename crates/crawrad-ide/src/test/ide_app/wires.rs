@@ -1106,9 +1106,14 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
     // AND THE DIRTY FILE BADGE, which is what separates *haven't saved yet* from
     // *saved*. Without it the editor saves silently or doesn't save silently, and
     // the user has no way of knowing which state they are in.
+    // The X is a drawing now (#194), so `dirty` goes to the button's own
+    // shader (which paints the dot) AND to the icon's (which steps aside
+    // for it). What this protects is the same: a tab that does not say the
+    // file is unsaved leaves the person guessing whether a save happened.
     assert!(
         c.contains("self.host.buffer(arquivo).is_some()")
-            && c.contains("draw_bg:{dirty:(dirty)}draw_text:{dirty:(dirty)}"),
+            && c.contains("draw_bg:{dirty:(dirty)}")
+            && c.contains("dirty:(dirty),hovered:(hovered)"),
         "the tab stopped marking the file with unsaved changes"
     );
     assert!(
@@ -1121,8 +1126,9 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
         c.contains("item.button(id!(tab_label)).set_text(cx,rotulo);"),
         "the tab stopped writing the file name"
     );
+    // The X is DRAWN from the catalogue now, not written from it (#194).
     assert!(
-        c.contains("set_text(cx,icon::Chrome::Close.glyph());"),
+        c.contains("icon::Chrome::Close,"),
         "the tab's `X` stopped coming from the icon catalog (ADR 0026)"
     );
 
@@ -1134,8 +1140,10 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
     );
 
     // 3. Both buttons, and the ORDER between them.
+    // The X is a button INSIDE an overlay now, because the drawing is laid
+    // over it (#194); what the order below protects is unchanged.
     let fechar = c
-        .find("item.button(id!(tab_close)).clicked(actions)")
+        .find("item.widget(id!(tab_close)).button(id!(button)).clicked(actions)")
         .expect("no one listens to the tab's `X`");
     let abrir = c
         .find("item.button(id!(tab_label)).clicked(actions)")

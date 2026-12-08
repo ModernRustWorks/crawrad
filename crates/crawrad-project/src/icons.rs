@@ -69,11 +69,6 @@ pub fn rail_role(panel: crawrad_actions::Panel) -> Option<Chrome> {
     }
 }
 
-#[note("icons-rail-glyph")]
-pub fn rail_glyph(panel: crawrad_actions::Panel) -> &'static str {
-    rail_role(panel).map(|r| r.glyph()).unwrap_or("")
-}
-
 pub const IC_NOTA: &str = concat!(
     "One row per chrome role, at 12 / 18 / 24 pt, with the Codicons name. ",
     "The egui shell compares TWO families here because it has two; this shell ",
@@ -82,7 +77,7 @@ pub const IC_NOTA: &str = concat!(
 );
 
 #[note("icons-chrome")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Chrome {
     Undo,
     Redo,
@@ -280,61 +275,6 @@ impl Chrome {
         Self::DebugStop,
         Self::Start,
     ];
-
-    #[note("icons-chrome-glyph")]
-    pub fn glyph(self) -> &'static str {
-        match self {
-            Self::Undo => "\u{eae2}",
-            Self::Redo => "\u{ebb0}",
-            Self::Save => "\u{eb4b}",
-            Self::SaveAll => "\u{eb49}",
-            Self::Build => "\u{eb6d}",
-            Self::Run => "\u{eb2c}",
-            Self::Preview => "\u{ea70}",
-            Self::Explorer => "\u{eaf0}",
-            Self::Components => "\u{eb9c}",
-            Self::Inspector => "\u{eb65}",
-            Self::Packages => "\u{eb29}",
-            Self::ExtensionViews => "\u{eae6}",
-            Self::Tests => "\u{ea79}",
-            Self::Settings => "\u{eb51}",
-            Self::New => "\u{ea60}",
-            Self::ClearChat => "\u{ea81}",
-            Self::Close => "\u{ea76}",
-            Self::Unsaved => "\u{ea71}",
-            Self::Check => "\u{eab2}",
-            Self::Error => "\u{ea87}",
-            Self::Warning => "\u{ea6c}",
-            Self::Zoom => "\u{eb81}",
-            Self::Attach => "\u{ec34}",
-            Self::Memory => "\u{ec1f}",
-            Self::Mcp => "\u{eb2d}",
-            Self::History => "\u{ea82}",
-            Self::Agent => "\u{eb08}",
-            Self::Sparkle => "\u{ec10}",
-            Self::SplitHorizontal => "\u{eb56}",
-            Self::More => "\u{ea7c}",
-            Self::ChevronDown => "\u{eab4}",
-            Self::ChevronRight => "\u{eab6}",
-            Self::ArrowRight => "\u{ea9c}",
-            Self::Edit => "\u{ea73}",
-            Self::Queue => "\u{ebd2}",
-            Self::NewFile => "\u{ea7f}",
-            Self::NewFolder => "\u{ea80}",
-            Self::NewForm => "\u{eb7f}",
-            Self::Refresh => "\u{eb37}",
-            Self::CollapseAll => "\u{eac5}",
-            Self::Lock => "\u{ea75}",
-            Self::Debug => "\u{eb91}",
-            Self::DebugContinue => "\u{eacf}",
-            Self::DebugPause => "\u{ead1}",
-            Self::StepOver => "\u{ead6}",
-            Self::StepInto => "\u{ead4}",
-            Self::StepOut => "\u{ead5}",
-            Self::DebugStop => "\u{ead7}",
-            Self::Start => "\u{eb70}",
-        }
-    }
 
     #[note("icons-chrome-for-action")]
     pub fn for_action(action: &str) -> Option<Self> {

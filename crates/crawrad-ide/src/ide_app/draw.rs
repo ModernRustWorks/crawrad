@@ -240,14 +240,27 @@ impl IdeApp {
         // that misses the cache walks the panel, reaches that list and panics.
         let splitter = self.painel(Panel::Inspector).widget(id!(name_splitter));
         while let Some(proximo) = self.ui.draw(cx, &mut Scope::empty()).step() {
-            draw_rows! { cx, proximo, trilho, visible_rail, live_id!(Destino), |item, i, &painel| {
-                item.set_text(cx, rail::glyph(painel));
+            draw_rows! { cx, proximo, trilho, visible_rail, live_id!(Destino),
+                before { let rail_brush = self.chrome_brush(cx); }
+                |item, i, &painel| {
+                // The rail draws its destinations now (#194). A panel with
+                // no role of its own shows nothing rather than a blank
+                // button's worth of empty text.
+                let face = item.view(id!(icone.glyph));
+                let role = crawrad_project::icons::rail_role(painel);
+                super::class_icon_strip::chrome_or_hide(cx, &face, role, &rail_brush);
                 let marca = f64::from(u8::from(self.painel_a_vista(&arranjo, painel)));
-                item.apply_over(cx, live! { draw_bg: { active: (marca) } });
+                item.button(id!(button))
+                    .apply_over(cx, live! { draw_bg: { active: (marca) } });
             } then {
                 rail_rects.push((painel, item.area().rect(cx)));
             } }
-            draw_rows! { cx, proximo, abas_do_editor, tab_labels, live_id!(EditorTab), |item, i, rotulo| {
+            draw_rows! { cx, proximo, abas_do_editor, tab_labels, live_id!(EditorTab),
+                before {
+                    let tab_brush = self.chrome_brush(cx);
+                    self.tab_close_rects.clear();
+                }
+                |item, i, rotulo| {
                 item.button(id!(tab_label)).set_text(cx, rotulo);
                 let dirty = f64::from(u8::from(dirty_tabs.get(i) == Some(&true)));
                 // **The tab's X stays on the font, and it is the only one.**
@@ -259,12 +272,24 @@ impl IdeApp {
                 // the strip can be sampled from the button's own shader, or
                 // when hover is driven from the tab rects the IDE already
                 // tracks (#181).
-                let close = item.button(id!(tab_close));
-                close.set_text(cx, icon::Chrome::Close.glyph());
-                close.apply_over(
+                // The X is a DRAWING now (#194), and it carries the rule the
+                // button's text used to: it gives its place to the orange dot
+                // while the file is unsaved, and comes back under the mouse.
+                // The hover comes from the rect, because a drawing laid over
+                // a button cannot see that button's own hover.
+                let close = item.widget(id!(tab_close));
+                close
+                    .button(id!(button))
+                    .apply_over(cx, live! { draw_bg: { dirty: (dirty) } });
+                let face = close.view(id!(icone));
+                super::class_icon_strip::chrome_into(cx, &face, icon::Chrome::Close, &tab_brush);
+                let hovered = f64::from(u8::from(self.tab_close_hover == Some(i)));
+                face.apply_over(
                     cx,
-                    live! { draw_bg: { dirty: (dirty) } draw_text: { dirty: (dirty) } },
+                    live! { draw_bg: { dirty: (dirty), hovered: (hovered) } },
                 );
+                self.tab_close_rects
+                    .push((i, close.area().rect(cx)));
                 let marca = f64::from(u8::from(aba_a_frente == Some(i)));
                 item.apply_over(cx, live! { draw_bg: { active: (marca) } });
             } }
@@ -274,6 +299,7 @@ impl IdeApp {
                 // THE SPLITTER, on the list's own turtle (its area is mid-rebuild).
                 let (name_w, left) = self.name_splitter.layout(cx.turtle().rect().size.x);
                 splitter.as_crawrad_column_splitter().set_edge(name_w, left);
+                let inspector_brush = self.chrome_brush(cx);
                 lista.set_item_range(cx, 0, props.len());
                 let marks = match self.host.selection() {
                     [id] => self.form_check.props_of(id),
@@ -307,6 +333,7 @@ impl IdeApp {
                         self.edicao_de_evento.as_ref(),
                         &mut self.enums_na_tela,
                         mark,
+                        &inspector_brush,
                     );
                     // Each frame, as the Explorer writes its indent; a row with no name has no box.
                     (item.widget(id!(name_box))).apply_over(cx, live! { width: (name_w) });
@@ -360,14 +387,13 @@ impl IdeApp {
                 // the dialog was always for: seeing the set as a set (#181).
                 for caminho in [id!(g16), id!(g24), id!(g32)] {
                     let face = item.view(caminho);
-                    crate::ide_app::class_icon_strip::chrome_into(
-                        cx, &face, *papel, &brush.0, brush.1,
-                    );
+                    crate::ide_app::class_icon_strip::chrome_into(cx, &face, *papel, &brush);
                 }
                 item.label(id!(nome)).set_text(cx, papel.codicon_name());
             } }
             // THE OPTIONS TREE: group that folds and item that switches pages.
             if let Some(mut lista) = opt_arvore.borrow_mut_if_eq(&proximo) {
+                let brush = self.chrome_brush(cx);
                 lista.set_item_range(cx, 0, opt_linhas.len());
                 self.dialog_rows.clear(); // what view.get_dialog reports as `rows`
                 while let Some(i) = lista.next_visible_item(cx) {
@@ -377,13 +403,16 @@ impl IdeApp {
                     match linha {
                         options::OptionRow::Group { name, open } => {
                             let item = lista.item(cx, i, live_id!(OptGrupo));
-                            item.label(id!(face.marca)).set_text(
+                            let papel = match *open {
+                                true => inspector::icon::FOLD_OPEN,
+                                false => inspector::icon::FOLD_CLOSED,
+                            };
+                            let face = item.view(id!(face.marca));
+                            super::class_icon_strip::chrome_into(
                                 cx,
-                                if *open {
-                                    inspector::icon::FOLD_OPEN
-                                } else {
-                                    inspector::icon::FOLD_CLOSED
-                                },
+                                &face,
+                                super::class_icon_strip::chrome_of_row(papel),
+                                &brush,
                             );
                             item.label(id!(face.nome)).set_text(cx, name);
                             item.draw_all(cx, &mut Scope::empty());
@@ -523,6 +552,7 @@ impl IdeApp {
                 item.label(id!(disk)).set_text(cx, &row.disk);
             } }
             if let Some(mut lista) = std_lista.borrow_mut_if_eq(&proximo) {
+                let brush = self.chrome_brush(cx);
                 lista.set_item_range(cx, 0, std_linhas.len());
                 while let Some(i) = lista.next_visible_item(cx) {
                     let Some(linha) = std_linhas.get(i) else {
@@ -531,13 +561,16 @@ impl IdeApp {
                     match linha {
                         action_list::StandardRow::Group { name, open } => {
                             let item = lista.item(cx, i, live_id!(StdGrupo));
-                            item.label(id!(face.marca)).set_text(
+                            let papel = match *open {
+                                true => inspector::icon::FOLD_OPEN,
+                                false => inspector::icon::FOLD_CLOSED,
+                            };
+                            let face = item.view(id!(face.marca));
+                            super::class_icon_strip::chrome_into(
                                 cx,
-                                if *open {
-                                    inspector::icon::FOLD_OPEN
-                                } else {
-                                    inspector::icon::FOLD_CLOSED
-                                },
+                                &face,
+                                super::class_icon_strip::chrome_of_row(papel),
+                                &brush,
                             );
                             item.label(id!(face.nome)).set_text(cx, name);
                             item.draw_all(cx, &mut Scope::empty());
@@ -597,17 +630,10 @@ impl IdeApp {
                 Self::escrever_linha_do_explorer(cx, &item, linha);
                 match linha.template() {
                     "GroupName" => {
-                        let more = item.widget(id!(btn_ws_more)).view(id!(icone.glyph));
-                        super::class_icon_strip::chrome_into(
-                            cx,
-                            &more,
-                            icon::Chrome::More,
-                            &brush.0,
-                            brush.1,
-                        );
+                        crate::ide_app::class_icon_strip::chrome_on_button(cx, &item, id!(btn_ws_more), icon::Chrome::More, &brush);
                     }
                     t if t.starts_with("Member") => {
-                        Self::write_project_actions(cx, &item, &brush.0, brush.1);
+                        Self::write_project_actions(cx, &item, &brush);
                         // A long name ends in "…" so the actions never wrap.
                         let name = crawrad_project::workspace::shorten_end(linha.text(), PROJECT_NAME_MAX);
                         // Icon and name live in the project's frame.
@@ -625,21 +651,23 @@ impl IdeApp {
                 self.explorer_rects = exp_rects;
             } }
             // THE PACKAGE MANAGER, via the same path and for the same reason.
-            draw_rows! { cx, proximo, depurador, debug_rows, LiveId::from_str(linha.template()), |item, i, linha| {
-                Self::write_debug_row(cx, &item, linha);
+            draw_rows! { cx, proximo, depurador, debug_rows, LiveId::from_str(linha.template()),
+                before { let debug_brush = self.chrome_brush(cx); }
+                |item, i, linha| {
+                Self::write_debug_row(cx, &item, linha, &debug_brush);
             } }
             // Where each row lands, for MCP to give a test to click.
             draw_rows! { cx, proximo, references_list, reference_rows, LiveId::from_str(linha.template()),
                 before { self.nav.references.rects.clear(); let brush = self.chrome_brush(cx); }
                 |item, i, linha| {
-                Self::write_reference_row(cx, &item, linha, &brush.0, brush.1);
+                Self::write_reference_row(cx, &item, linha, &brush);
             } then {
                 self.nav.references.rects.push((i, xywh(item.area().rect(cx))));
             } }
             draw_rows! { cx, proximo, problems_list, problem_rows, LiveId::from_str(linha.template()),
                 before { self.problems.rects.clear(); let brush = self.chrome_brush(cx); }
                 |item, i, linha| {
-                Self::write_problem_row(cx, &item, linha, &brush.0, brush.1);
+                Self::write_problem_row(cx, &item, linha, &brush);
             } then {
                 self.problems.rects.push((i, xywh(item.area().rect(cx))));
             } }
@@ -650,7 +678,7 @@ impl IdeApp {
                     let brush = self.chrome_brush(cx);
                 }
                 |item, i, row| {
-                Self::write_view_row(cx, &item, row, &brush.0, brush.1);
+                Self::write_view_row(cx, &item, row, &brush);
             } then {
                 self.ext_views.rects.push((i, xywh(item.area().rect(cx))));
                 let b = item.button(id!(face.uninstall)).area().rect(cx);
@@ -708,8 +736,7 @@ impl IdeApp {
                         cx,
                         &visto,
                         icon::Chrome::Check,
-                        &tick_brush.0,
-                        tick_brush.1,
+                        &tick_brush,
                     );
                 }
                 let recuo = RECUO_BASE + RECUO_POR_NIVEL * linha.nivel as f64;
@@ -808,15 +835,25 @@ impl IdeApp {
                 None if linha.tone == menu::Tone::Notice => Some(icon::Chrome::Lock),
                 None => linha.action.as_deref().and_then(icon::Chrome::for_action),
             };
-            // A submenu row shows its chevron where a command shows its keys.
-            let keys = match linha.submenu {
-                Some(_) => crawrad_designer::inspector_icon::FOLD_CLOSED,
-                None => linha.shortcut.as_deref().unwrap_or(""),
+            // A submenu row shows a chevron where a command shows its keys.
+            // It was a code point of the inspector's font pushed through the
+            // shortcut label (#194); it is drawn now, in the slot that draws.
+            let submenu = linha.submenu.is_some();
+            let keys = match submenu {
+                true => "",
+                false => linha.shortcut.as_deref().unwrap_or(""),
             };
             let face = item.view(id!(face.marca));
-            face.set_visible(cx, mark.is_some());
-            if let Some(papel) = mark {
-                super::class_icon_strip::chrome_into(cx, &face, papel, &brush.0, brush.1);
+            super::class_icon_strip::chrome_or_hide(cx, &face, mark, brush);
+            let chevron = item.view(id!(face.atalho_icone));
+            chevron.set_visible(cx, submenu);
+            if submenu {
+                super::class_icon_strip::chrome_into(
+                    cx,
+                    &chevron,
+                    icon::Chrome::ChevronRight,
+                    brush,
+                );
             }
             item.label(id!(face.rotulo)).set_text(cx, &linha.label);
             item.label(id!(face.atalho)).set_text(cx, keys);
@@ -825,7 +862,7 @@ impl IdeApp {
     }
 
     /// The Explorer's actions, on the project's name line (owner, 13/11).
-    fn write_project_actions(cx: &mut Cx, item: &WidgetRef, strip: &Texture, count: f64) {
+    fn write_project_actions(cx: &mut Cx, item: &WidgetRef, brush: &(Texture, f64)) {
         let roles = [
             (id!(btn_exp_new_file), icon::Chrome::NewFile),
             (id!(btn_exp_new_form), icon::Chrome::NewForm),
@@ -834,8 +871,25 @@ impl IdeApp {
             (id!(btn_exp_collapse), icon::Chrome::CollapseAll),
         ];
         for (button, role) in roles {
-            let face = item.widget(button).view(id!(icone.glyph));
-            super::class_icon_strip::chrome_into(cx, &face, role, strip, count);
+            crate::ide_app::class_icon_strip::chrome_on_button(cx, item, button, role, brush);
+        }
+    }
+}
+
+impl IdeApp {
+    /// **Which editor tab's X the pointer is over** (#194).
+    ///
+    /// A drawing laid over a button cannot see that button's own hover, so
+    /// the tab's X -- which gives its place to the unsaved dot and comes
+    /// back under the mouse -- is told from the rect the draw recorded.
+    #[note("ide-app-draw-ideapp-hint-tab-close")]
+    pub(super) fn hint_tab_close(&mut self, cx: &mut Cx, at: DVec2) {
+        let sobre = (self.tab_close_rects.iter())
+            .find(|(_, r)| r.contains(at))
+            .map(|(i, _)| *i);
+        if self.tab_close_hover != sobre {
+            self.tab_close_hover = sobre;
+            self.ui.redraw(cx);
         }
     }
 }

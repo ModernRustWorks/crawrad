@@ -27,7 +27,8 @@ fn build_command_has_expected_action_and_icon() {
 }
 
 #[test]
-fn build_chrome_role_glyph_and_name() {
-    assert_eq!(Chrome::Build.glyph(), "\u{eb6d}");
+fn build_chrome_role_has_its_name() {
+    // The role's NAME, not a glyph: `Chrome::glyph` went with the font
+    // (#194), and what is left names the drawing for the icon sheet.
     assert_eq!(Chrome::Build.codicon_name(), "tools");
 }

@@ -155,8 +155,7 @@ impl IdeApp {
         cx: &mut Cx,
         item: &WidgetRef,
         row: &Row,
-        strip: &Texture,
-        cells: f64,
+        brush: &(Texture, f64),
     ) {
         match row {
             Row::File {
@@ -172,8 +171,7 @@ impl IdeApp {
                 [name, folder, mark.unwrap_or("")],
                 *count,
                 *open,
-                strip,
-                cells,
+                brush,
             ),
             Row::Hit {
                 line,
@@ -198,15 +196,14 @@ impl IdeApp {
         texts: [&str; 3],
         count: usize,
         open: bool,
-        strip: &Texture,
-        cells: f64,
+        brush: &(Texture, f64),
     ) {
         let chevron = match open {
             true => icon::Chrome::ChevronDown,
             false => icon::Chrome::ChevronRight,
         };
         let face = item.view(id!(face.chevron));
-        crate::ide_app::class_icon_strip::chrome_into(cx, &face, chevron, strip, cells);
+        crate::ide_app::class_icon_strip::chrome_into(cx, &face, chevron, brush);
         let [name, folder, mark] = texts;
         item.label(id!(face.name)).set_text(cx, name);
         item.label(id!(face.folder)).set_text(cx, folder);
