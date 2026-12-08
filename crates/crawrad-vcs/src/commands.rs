@@ -65,12 +65,36 @@ fn has_head(root: &Path) -> bool {
 /// the local history (`crawrad_host::history`) is the only thing that may
 /// still hold a copy.
 ///
+/// **Only tracked paths.** `restore` restores from the index, and an
+/// untracked file is in no index: git answers `error: pathspec '<name>' did
+/// not match any file(s) known to git` and -- measured -- restores NOTHING
+/// in the call, not even the tracked paths beside it. A list the panel built
+/// from a selection holds both kinds, so splitting it is the caller's job,
+/// and `remove_untracked` is the other half.
+///
 /// # Errors
 ///
 /// A phrase for the status bar, with git's own words in it.
 #[note("commands-discard")]
 pub fn discard(root: &Path, paths: &[String]) -> Result<(), String> {
     git(root, &["restore", "--worktree", "--"], paths)
+}
+
+/// **Deletes** those untracked files from the disk.
+///
+/// The other half of discarding, for files git has never seen. `git clean
+/// --force` is git's own answer for them, so the person's `core.excludes`
+/// and `.gitignore` apply as they would in a terminal.
+///
+/// Nothing anywhere has a copy of these files: not a commit, not the index,
+/// not the stash. The panel asks first, by name and by count.
+///
+/// # Errors
+///
+/// A phrase for the status bar, with git's own words in it.
+#[note("commands-remove-untracked")]
+pub fn remove_untracked(root: &Path, paths: &[String]) -> Result<(), String> {
+    git(root, &["clean", "--force", "--quiet", "--"], paths)
 }
 
 /// Commits what is staged, with that message.

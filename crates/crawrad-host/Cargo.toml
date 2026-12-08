@@ -14,6 +14,7 @@ crawrad-ir = { workspace = true }
 crawrad-dap = { workspace = true }
 crawrad-os = { workspace = true }
 crawrad-project = { workspace = true }
+crawrad-vcs = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 similar = { workspace = true }
