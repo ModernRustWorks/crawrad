@@ -1,0 +1,86 @@
+use crawrad_actions::Panel;
+use makepad_code_editor::source_control_view::{
+    SourceControlAction, SourceControlViewRef, SourceControlViewWidgetRefExt,
+};
+use makepad_widgets::*;
+
+use crawrad_runtime_makepad::segment_list::drawn_rects;
+
+use super::{IdeApp, layout};
+
+impl IdeApp {
+    pub(super) fn sc_view(&self) -> SourceControlViewRef {
+        let tab = self.dock().item(layout::tab_of(Panel::SourceControl));
+        tab.source_control_view(id!(sc_view))
+    }
+
+    /// Asks git about the open project, and paints what it said.
+    pub(super) fn refresh_source_control(&mut self, cx: &mut Cx) {
+        let root = self.raiz_do_projeto();
+        if let Err(why) = self.source_control.open(&root) {
+            self.status = Some(why);
+        }
+        self.paint_source_control(cx);
+    }
+
+    pub(super) fn paint_source_control(&mut self, cx: &mut Cx) {
+        let (head, rows) = (
+            self.source_control.view_head(),
+            self.source_control.view_rows(),
+        );
+        self.sc_view().set_view(cx, head, rows);
+    }
+
+    pub(super) fn source_control_actions(&mut self, cx: &mut Cx, actions: &Actions) {
+        let answer = match self.sc_view().action(actions) {
+            SourceControlAction::None => return,
+            SourceControlAction::Refresh => return self.refresh_source_control(cx),
+            SourceControlAction::Message(text) => {
+                self.source_control.message = text;
+                Ok(())
+            }
+            SourceControlAction::Commit => self.source_control.commit().map(|said| {
+                self.status = Some(said);
+            }),
+            SourceControlAction::Fold(at) => {
+                self.source_control.fold_at(at);
+                Ok(())
+            }
+            SourceControlAction::Open(at) => {
+                if let Some(file) = self.source_control.file_at(at) {
+                    self.abrir_no_editor(cx, file);
+                }
+                Ok(())
+            }
+            SourceControlAction::Primary(at) => match self.source_control.primary_at(at) {
+                Some((action, paths)) => self.source_control.act(action, &paths),
+                None => Ok(()),
+            },
+            // The button only ASKS: the panel's own bar carries the question.
+            SourceControlAction::Discard(at) => {
+                self.source_control.ask_discard(at);
+                Ok(())
+            }
+            SourceControlAction::DiscardNow => self.source_control.discard_now(),
+            SourceControlAction::Keep => {
+                self.source_control.keep();
+                Ok(())
+            }
+        };
+        if let Err(why) = answer {
+            self.status = Some(why);
+        }
+        self.paint_source_control(cx);
+    }
+
+    pub(super) fn source_control_json(&self, cx: &Cx) -> serde_json::Value {
+        let view = self.sc_view();
+        let rects = drawn_rects(
+            cx,
+            &view.portal_list(),
+            view.rows_count(),
+            &view.captured_rects(),
+        );
+        serde_json::from_str(&view.rows_json_with_rects(&rects)).unwrap_or_default()
+    }
+}

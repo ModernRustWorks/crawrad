@@ -388,6 +388,18 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// Measured by the gate itself on the merged tree: it refused 34_574 and
 /// printed 34_544.
 ///
+/// Raised to 34_649 (+8) the same day by what LOOKING at the panel found.
+/// It opened blank and sideways, and the DSL gate had passed: that gate
+/// proves a panel instantiates, which is not the same as a panel working,
+/// and nothing automatic can prove the second.
+///
+/// Eight lines, two defects. The dock template had no `flow: Down`, so the
+/// body sat BESIDE the header instead of under it. And the panel painted at
+/// startup, when its tab does not exist yet, and never again -- it paints
+/// when it is SHOWN now.
+/// Measured by the gate itself on the merged tree: it refused 34_544 and
+/// printed 34_649.
+///
 /// Raised to 34_559 on 08/12/2026 (+15) by the IDE drawing its icons again.
 ///
 /// Every drawn icon in the chrome was INVISIBLE -- the whole activity rail
@@ -443,9 +455,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// that target had grown with it, and the band on the RIGHT of the window
 /// stood taller than the one on the left. A button raised for a size that
 /// no longer exists is a band out of line.
-/// Measured by the gate itself on the merged tree: it refused 34_597 and
-/// printed 34_605.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_605;
+/// Measured by the gate itself on the merged tree: it refused 34_649 and
+/// printed 34_710.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_710;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

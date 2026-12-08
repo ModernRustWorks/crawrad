@@ -58,6 +58,7 @@ pub fn rail_role(panel: crawrad_actions::Panel) -> Option<Chrome> {
         P::Debug => Some(Chrome::Debug),
         P::Extensions => Some(Chrome::ExtensionViews),
         P::Tests => Some(Chrome::Tests),
+        P::SourceControl => Some(Chrome::SourceControl),
         P::Design
         | P::Chat
         | P::Terminal
@@ -100,6 +101,8 @@ pub enum Chrome {
     ExtensionViews,
     /// The rail: the project's tests.
     Tests,
+    /// The rail: what git says about the project (#153).
+    SourceControl,
     /// The foot of the rail — and it is not a rail destination.
     Settings,
     /// **The `+` of a panel header** — create a new one of whatever this panel
@@ -238,6 +241,7 @@ impl Chrome {
         Self::Packages,
         Self::ExtensionViews,
         Self::Tests,
+        Self::SourceControl,
         Self::Settings,
         Self::New,
         Self::ClearChat,
@@ -301,6 +305,7 @@ impl Chrome {
             Self::Packages => "package",
             Self::ExtensionViews => "extensions",
             Self::Tests => "beaker",
+            Self::SourceControl => "source-control",
             Self::Settings => "settings-gear",
             Self::New => "add",
             Self::ClearChat => "trash",

@@ -61,6 +61,8 @@ pub enum Panel {
     Extensions,
     /// Every documentation, note and comment of the project, grouped by file.
     Notes,
+    /// What git says about the project, and the commit box (#153).
+    SourceControl,
     /// The project's `cargo test`, as a tree package › file › test.
     Tests,
     /// What the picked test printed, under the editor.
@@ -84,6 +86,7 @@ impl Panel {
         Self::Problems,
         Self::Extensions,
         Self::Notes,
+        Self::SourceControl,
         Self::Tests,
         Self::TestOutput,
         Self::FormCheck,
@@ -114,6 +117,7 @@ impl Panel {
             Self::Problems => "problems",
             Self::Extensions => "extensions",
             Self::Notes => "notes",
+            Self::SourceControl => "sourcecontrol",
             Self::Tests => "tests",
             Self::TestOutput => "testoutput",
             Self::FormCheck => "formcheck",
@@ -135,6 +139,7 @@ impl Panel {
             Self::Problems => "Problems",
             Self::Extensions => "Extensions",
             Self::Notes => "Notes",
+            Self::SourceControl => "Source Control",
             Self::Tests => "Tests",
             Self::TestOutput => "Test output",
             Self::FormCheck => "Form check",

@@ -16,6 +16,7 @@ use makepad_code_editor::form_check_view::*;
 use makepad_code_editor::release_size_view::*;
 use makepad_code_editor::environment_view::*;
 use makepad_code_editor::tests_panel_view::*;
+use makepad_code_editor::source_control_view::SourceControlView;
 use makepad_code_editor::code_view::CodeView;
 
 pub CrawradMainUi = <Window> {
@@ -220,6 +221,17 @@ pub CrawradMainUi = <Window> {
                             // EXTENSION VIEWS: `crawrad_extension_host::views`.
                             PanelExtensions = <CrawradPanelExtensions> {}
                             PanelNotes = <CrawradPanelNotes> {}
+                            // SOURCE CONTROL: `crawrad_host::source_control`.
+                            PanelSourcecontrol = <CrawradPanelLeft> {
+                                width: Fill, height: Fill,
+                                flow: Down,
+                                sc_header = <CrawradPanelHeader> {
+                                    title = { text: "Source Control" }
+                                    sc_spacer = <CrawradFiller> {}
+                                    btn_panel_close = <CrawradDrawnPanelClose> {}
+                                }
+                                sc_view = <SourceControlView> {}
+                            }
                             PanelTests = <CrawradPanelLeft> {
                                 tests_view = <TestsPanelView> {}
                             }

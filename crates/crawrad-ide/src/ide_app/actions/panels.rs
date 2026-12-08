@@ -115,6 +115,7 @@ impl IdeApp {
         self.references_list_clicks(cx, actions);
         self.problems_list_clicks(cx, actions);
         self.notes_actions(cx, actions);
+        self.source_control_actions(cx, actions);
         self.tests_actions(cx, actions);
         self.form_check_actions(cx, actions);
         self.extension_views_actions(cx, actions);

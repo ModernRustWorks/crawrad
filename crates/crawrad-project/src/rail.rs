@@ -59,6 +59,10 @@ pub const RAIL: &[Panel] = &[
     Panel::Tests,
     Panel::Debug,
     Panel::Extensions,
+    // Source control (#153) enters LAST, like every destination since the
+    // four the owner numbered looking at the screen: where it sits is his to
+    // say, and nothing above it moves for it.
+    Panel::SourceControl,
 ];
 
 #[note("rail-visible")]

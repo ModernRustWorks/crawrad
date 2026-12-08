@@ -65,13 +65,14 @@ fn rail_opens_in_owner_numbered_order() {
             // The approved mockup puts the flask right before Run and Debug.
             Panel::Tests,
             Panel::Debug,
-            Panel::Extensions
+            Panel::Extensions,
+            Panel::SourceControl
         ],
         "rail order changed. It was specified by the owner looking at the screen in \
          08/09/2026 — Explorer, Components, Inspector (`main.rs:313`) —, and the \
          package store comes after the panels, which is where its button is \
          on the egui rail (`main.rs:5734`). Run and Debug (issue #276) enters \
-         last, without touching the four numbered ones. The extensions' views          (#398) come after it, leaving every earlier place where it was."
+         last, without touching the four numbered ones. The extensions' views          (#398) come after it, leaving every earlier place where it was.          Source control (#153) enters last for the same reason: where it sits is          his to say, looking at the screen."
     );
 }
 

@@ -1,0 +1,713 @@
+//! The source control panel: what git says, arranged for drawing (#153).
+//!
+//! The model owns the three lists, the collapse state, the commit message
+//! and the selection. The shell draws what `lines` returns and calls `act`
+//! and `commit`; it decides nothing about git.
+//!
+//! Reading and writing both go through `crawrad-vcs`, which runs the
+//! person's own `git`. Nothing here parses git output.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use crawrad_note::note;
+use crawrad_vcs::commands;
+use crawrad_vcs::status::{self, Change, State, Status};
+
+/// The three lists the panel shows, in the order it shows them.
+///
+/// The order is not cosmetic: a conflict blocks the commit, so it is read
+/// first; what is staged is what the next commit will contain; what is only
+/// on disk comes last.
+#[note("source-control-group")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Group {
+    /// Files a merge left with both sides in them.
+    Merge,
+    /// What the next commit will contain.
+    Staged,
+    /// What changed on disk and is not staged, plus untracked files.
+    Unstaged,
+}
+
+impl Group {
+    /// Every group, in the order the panel draws them.
+    pub const ALL: [Group; 3] = [Group::Merge, Group::Staged, Group::Unstaged];
+
+    /// The heading the panel writes above the list.
+    #[note("source-control-group-title")]
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Merge => "MERGE CHANGES",
+            Self::Staged => "STAGED CHANGES",
+            Self::Unstaged => "CHANGES",
+        }
+    }
+}
+
+/// One file in one group, ready to draw.
+///
+/// The same file appears in two groups when part of it is staged and part is
+/// not — `index` and `worktree` both carry a change. That is a real state of
+/// a repository, and hiding one half of it would make the panel lie about
+/// what the next commit contains.
+#[note("source-control-filerow")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileRow {
+    /// Relative to the repository root, as git writes it: forward slashes.
+    pub path: String,
+    /// The file name alone.
+    pub name: String,
+    /// The folders above it, without a trailing slash; empty at the root.
+    pub folder: String,
+    /// The single letter git uses for what happened, for this group's side.
+    pub letter: &'static str,
+    /// Where a rename or a copy came from.
+    pub from: Option<String>,
+    /// Which list this row belongs to.
+    pub group: Group,
+}
+
+impl FileRow {
+    /// Whether this row is part of the next commit.
+    #[note("source-control-filerow-staged")]
+    pub fn staged(&self) -> bool {
+        self.group == Group::Staged
+    }
+}
+
+/// What the panel draws, top to bottom.
+#[note("source-control-line")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Line {
+    /// A group heading, with how many files it holds.
+    Head {
+        group: Group,
+        count: usize,
+        collapsed: bool,
+    },
+    /// One file under the heading above it.
+    File(FileRow),
+}
+
+/// What a button on a row or a heading does.
+#[note("source-control-action")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    /// Put the change into the next commit.
+    Stage,
+    /// Take the change out of the next commit, keeping it on disk.
+    Unstage,
+    /// Throw the change away and put the file back as the last commit left it.
+    Discard,
+}
+
+impl Action {
+    /// Whether the panel must ask before doing this.
+    ///
+    /// Discard is the only one that destroys work, and it destroys work that
+    /// git has no copy of. The question belongs to the panel, and this is
+    /// here so the panel cannot forget which action needs it.
+    #[note("source-control-action-asks-first")]
+    pub fn asks_first(self) -> bool {
+        self == Self::Discard
+    }
+}
+
+/// Why the Commit button cannot be pressed.
+///
+/// A grey button nobody can explain is a defect, so the panel always has a
+/// sentence to show next to it.
+#[note("source-control-blocked")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Blocked {
+    /// The open folder is not in a repository.
+    NoRepository,
+    /// A merge is unfinished; git itself refuses to commit in this state.
+    Conflicts(usize),
+    /// Nothing is staged, so the commit would be empty.
+    NothingStaged,
+    /// The message is empty or only whitespace.
+    NoMessage,
+}
+
+impl Blocked {
+    /// The sentence the panel shows beside the button.
+    #[note("source-control-blocked-say")]
+    pub fn say(&self) -> String {
+        match self {
+            Self::NoRepository => "This folder is not in a git repository.".to_string(),
+            Self::Conflicts(1) => {
+                "One file still has a conflict. Resolve it, then stage it.".to_string()
+            }
+            Self::Conflicts(n) => {
+                format!("{n} files still have conflicts. Resolve them, then stage them.")
+            }
+            Self::NothingStaged => "Nothing is staged, so the commit would be empty.".to_string(),
+            Self::NoMessage => "Write a commit message.".to_string(),
+        }
+    }
+}
+
+/// The panel's whole state.
+#[note("source-control")]
+#[derive(Debug, Clone, Default)]
+pub struct SourceControl {
+    root: Option<PathBuf>,
+    status: Status,
+    collapsed: BTreeSet<Group>,
+    /// What the person typed in the message box.
+    pub message: String,
+    /// Which drawn line is selected, as an index into `lines`.
+    pub selected: Option<usize>,
+    /// What a Discard is waiting to be confirmed for.
+    pending: Option<Vec<String>>,
+}
+
+impl SourceControl {
+    /// Points the panel at a folder, and reads what git says about it.
+    ///
+    /// A folder outside a repository is not an error: the panel says so and
+    /// every action refuses. This is the ordinary state of a new project
+    /// before `git init`.
+    ///
+    /// # Errors
+    ///
+    /// When the folder IS in a repository and git could not be asked.
+    #[note("source-control-open")]
+    pub fn open(&mut self, folder: &Path) -> Result<(), String> {
+        self.root = status::repo_root(folder);
+        self.status = Status::default();
+        self.selected = None;
+        if self.root.is_some() {
+            return self.refresh();
+        }
+        Ok(())
+    }
+
+    /// Asks git again, keeping the message, the collapse state and the folder.
+    ///
+    /// # Errors
+    ///
+    /// When git could not be run or answered with an error.
+    #[note("source-control-refresh")]
+    pub fn refresh(&mut self) -> Result<(), String> {
+        let Some(root) = self.root.clone() else {
+            return Ok(());
+        };
+        self.status = status::read(&root)?;
+        let lines = self.lines().len();
+        if let Some(at) = self.selected
+            && at >= lines
+        {
+            self.selected = lines.checked_sub(1);
+        }
+        Ok(())
+    }
+
+    /// The repository this panel is showing.
+    pub fn root(&self) -> Option<&Path> {
+        self.root.as_deref()
+    }
+
+    /// What git last said.
+    pub fn status(&self) -> &Status {
+        &self.status
+    }
+
+    /// Feeds the model a status directly, for a caller that already has one.
+    #[note("source-control-show")]
+    pub fn show(&mut self, root: PathBuf, status: Status) {
+        self.root = Some(root);
+        self.status = status;
+    }
+
+    /// The name beside the branch icon.
+    #[note("source-control-head")]
+    pub fn head(&self) -> String {
+        match (&self.root, &self.status.branch) {
+            (None, _) => "(no repository)".to_string(),
+            (Some(_), Some(branch)) => branch.clone(),
+            // git writes `(detached)` where a name goes, and so do we: the
+            // parentheses are what tell the person it is not a branch name.
+            (Some(_), None) => "(detached)".to_string(),
+        }
+    }
+
+    /// How far the branch is from its upstream, in words.
+    ///
+    /// Nothing when there is no upstream, when the branch has no commit yet,
+    /// or when it is level with the upstream — a panel that says "0 ahead,
+    /// 0 behind" is spending a line to say nothing.
+    #[note("source-control-tracking")]
+    pub fn tracking(&self) -> Option<String> {
+        if self.status.unborn || self.status.upstream.is_none() {
+            return None;
+        }
+        match (self.status.ahead, self.status.behind) {
+            (0, 0) => None,
+            (ahead, 0) => Some(format!("{ahead} ahead")),
+            (0, behind) => Some(format!("{behind} behind")),
+            (ahead, behind) => Some(format!("{ahead} ahead, {behind} behind")),
+        }
+    }
+
+    /// The one sentence the panel shows when there is no list to draw.
+    #[note("source-control-nothing-to-show")]
+    pub fn nothing_to_show(&self) -> Option<String> {
+        if self.root.is_none() {
+            return Some(Blocked::NoRepository.say());
+        }
+        if self.status.dirty() {
+            return None;
+        }
+        if self.status.unborn {
+            return Some("Nothing is committed yet, and nothing has changed.".to_string());
+        }
+        Some("Nothing has changed since the last commit.".to_string())
+    }
+
+    /// The files in one group, in git's own order.
+    #[note("source-control-rows")]
+    pub fn rows(&self, group: Group) -> Vec<FileRow> {
+        self.status
+            .changes
+            .iter()
+            .filter_map(|change| row_of(change, group))
+            .collect()
+    }
+
+    /// The paths in one group, for a heading's button.
+    #[note("source-control-paths")]
+    pub fn paths(&self, group: Group) -> Vec<String> {
+        self.rows(group).into_iter().map(|row| row.path).collect()
+    }
+
+    /// Everything the panel draws, top to bottom.
+    ///
+    /// A group with no files is not drawn at all, heading included: there is
+    /// nothing to say about it, and three empty headings above one changed
+    /// file read as a form rather than a list.
+    #[note("source-control-lines")]
+    pub fn lines(&self) -> Vec<Line> {
+        let mut lines = Vec::new();
+        for group in Group::ALL {
+            let rows = self.rows(group);
+            if rows.is_empty() {
+                continue;
+            }
+            let collapsed = self.collapsed.contains(&group);
+            lines.push(Line::Head {
+                group,
+                count: rows.len(),
+                collapsed,
+            });
+            if !collapsed {
+                lines.extend(rows.into_iter().map(Line::File));
+            }
+        }
+        lines
+    }
+
+    /// Folds a group away, or opens it again.
+    #[note("source-control-toggle")]
+    pub fn toggle(&mut self, group: Group) {
+        if !self.collapsed.insert(group) {
+            self.collapsed.remove(&group);
+        }
+    }
+
+    /// Whether a group is folded away.
+    pub fn is_collapsed(&self, group: Group) -> bool {
+        self.collapsed.contains(&group)
+    }
+
+    /// Moves the selection by `by` drawn lines, stopping at the ends.
+    #[note("source-control-move-selection")]
+    pub fn move_selection(&mut self, by: i64) {
+        let last = match self.lines().len() {
+            0 => {
+                self.selected = None;
+                return;
+            }
+            n => (n - 1) as i64,
+        };
+        let from = self.selected.unwrap_or(0) as i64;
+        self.selected = Some(from.saturating_add(by).clamp(0, last) as usize);
+    }
+
+    /// Does one of the three actions on some paths, then asks git again.
+    ///
+    /// # Errors
+    ///
+    /// When there is no repository, or when git refused — the message is
+    /// git's own.
+    #[note("source-control-act")]
+    pub fn act(&mut self, action: Action, paths: &[String]) -> Result<(), String> {
+        let Some(root) = self.root.clone() else {
+            return Err(Blocked::NoRepository.say());
+        };
+        match action {
+            Action::Stage => commands::stage(&root, paths)?,
+            Action::Unstage => commands::unstage(&root, paths)?,
+            Action::Discard => {
+                // Two commands, because git has two answers. `restore` works
+                // from the index and an untracked file is in no index: git
+                // refuses the WHOLE call, so one new file in the selection
+                // would leave every other file untouched and the panel
+                // showing an error about a pathspec. Measured, with a real
+                // repository, in `src/test/source_control/test.rs`.
+                let (tracked, fresh) = self.split_by_tracking(paths);
+                commands::discard(&root, &tracked)?;
+                commands::remove_untracked(&root, &fresh)?;
+            }
+        }
+        self.refresh()
+    }
+
+    /// Splits paths into the ones git tracks and the ones it has never seen.
+    ///
+    /// By what git last said, not by what is on disk: the panel acts on the
+    /// list it is showing.
+    #[note("source-control-split-by-tracking")]
+    pub fn split_by_tracking(&self, paths: &[String]) -> (Vec<String>, Vec<String>) {
+        let fresh: BTreeSet<&str> = self
+            .status
+            .changes
+            .iter()
+            .filter(|change| change.worktree == State::Untracked)
+            .map(|change| change.path.as_str())
+            .collect();
+        let mut tracked = Vec::new();
+        let mut untracked = Vec::new();
+        for path in paths {
+            match fresh.contains(path.as_str()) {
+                true => untracked.push(path.clone()),
+                false => tracked.push(path.clone()),
+            }
+        }
+        (tracked, untracked)
+    }
+
+    /// Why Commit cannot be pressed, or nothing when it can.
+    #[note("source-control-blocked-now")]
+    pub fn blocked(&self) -> Option<Blocked> {
+        if self.root.is_none() {
+            return Some(Blocked::NoRepository);
+        }
+        let conflicts = self.status.conflicted().len();
+        if conflicts > 0 {
+            return Some(Blocked::Conflicts(conflicts));
+        }
+        if self.rows(Group::Staged).is_empty() {
+            return Some(Blocked::NothingStaged);
+        }
+        if self.message.trim().is_empty() {
+            return Some(Blocked::NoMessage);
+        }
+        None
+    }
+
+    /// Commits what is staged, clears the message and asks git again.
+    ///
+    /// Returns what git printed about the new commit.
+    ///
+    /// # Errors
+    ///
+    /// With the sentence from `blocked` when the commit is not allowed, and
+    /// with git's own message when git refused.
+    #[note("source-control-commit")]
+    pub fn commit(&mut self) -> Result<String, String> {
+        if let Some(why) = self.blocked() {
+            return Err(why.say());
+        }
+        let root = self
+            .root
+            .clone()
+            .ok_or_else(|| Blocked::NoRepository.say())?;
+        let said = commands::commit(&root, &self.message)?;
+        self.message.clear();
+        self.refresh()?;
+        Ok(said)
+    }
+}
+
+/// How many characters of a folder the panel's row has room for.
+///
+/// How many characters of the FOLDER's font a row has room for.
+///
+/// Measured on the running IDE, five times, and not chosen: a 400-pixel
+/// panel draws about this much beside the letter and the two buttons.
+///
+/// It matters because the text that does not fit WRAPS -- this Makepad
+/// decides wrapping by the box and does not read `wrap:` on a label -- and a
+/// wrapped folder grows the row and climbs over the one above it. The row
+/// asks for `Fit`, so what does not fit must not be sent.
+///
+/// The NAME is never cut: it is the thing the person is looking for. The
+/// folder gets what the name leaves, and nothing when the name leaves
+/// nothing -- a file with a very long name shows no folder rather than a
+/// row whose buttons have been pushed off the panel.
+pub const ROW_ROOM: usize = 36;
+
+/// What one character of the name costs in the folder's characters.
+///
+/// The name is drawn in the code font at 9.0 and the folder in the plain one
+/// at 8.0, so counting both as one character each let a long name push the
+/// buttons off the panel -- measured, with the Stage button of the longest
+/// row cut in half.
+pub const NAME_WEIGHT: usize = 4;
+
+/// The folder's room on a row whose name is `name`.
+#[note("source-control-folder-room")]
+pub fn folder_room(name: &str) -> usize {
+    ROW_ROOM.saturating_sub(name.chars().count() * NAME_WEIGHT / 3)
+}
+
+/// The folder as the row shows it: the end of it, with the rest replaced.
+///
+/// The END, because that is the part that tells files apart -- a dozen
+/// crates all start `crates/`. The whole path stays in `FileRow::path`,
+/// which is what the MCP read and every command use.
+#[note("source-control-short-folder")]
+pub fn short_folder(folder: &str, room: usize) -> String {
+    if folder.chars().count() <= room {
+        return folder.to_string();
+    }
+    // A mark on its own says nothing, and a mark plus two letters says less
+    // than the space it costs.
+    if room < 6 {
+        return String::new();
+    }
+    // One character for the mark, and never a negative tail.
+    let keep = room.saturating_sub(1);
+    let tail: String = folder
+        .chars()
+        .rev()
+        .take(keep)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    format!("\u{2026}{tail}")
+}
+
+/// What the panel's head shows: `(branch, tracking, why Commit is blocked,
+/// Commit enabled, the sentence that replaces the list, the Discard
+/// question)`.
+pub type HeadParts = (String, String, String, bool, String, String);
+
+/// One drawn line, as the view paints it: `(heading, text, note, letter,
+/// folded, selected, staged, a Discard is offered)`.
+pub type RowParts = (bool, String, String, String, bool, bool, bool, bool);
+
+impl SourceControl {
+    /// The head, ready to paint.
+    #[note("source-control-view-head")]
+    pub fn view_head(&self) -> HeadParts {
+        let blocked = self.blocked();
+        (
+            self.head(),
+            self.tracking().unwrap_or_default(),
+            blocked.as_ref().map(Blocked::say).unwrap_or_default(),
+            blocked.is_none(),
+            self.nothing_to_show().unwrap_or_default(),
+            self.question().unwrap_or_default(),
+        )
+    }
+
+    /// Every drawn line, ready to paint.
+    #[note("source-control-view-rows")]
+    pub fn view_rows(&self) -> Vec<RowParts> {
+        self.lines()
+            .into_iter()
+            .enumerate()
+            .map(|(at, line)| {
+                let selected = self.selected == Some(at);
+                match line {
+                    Line::Head {
+                        group,
+                        count,
+                        collapsed,
+                    } => (
+                        true,
+                        group.title().to_string(),
+                        count.to_string(),
+                        String::new(),
+                        collapsed,
+                        selected,
+                        group == Group::Staged,
+                        group == Group::Unstaged,
+                    ),
+                    Line::File(row) => {
+                        let staged = row.staged();
+                        let room = folder_room(&row.name);
+                        (
+                            false,
+                            row.name,
+                            short_folder(&row.folder, room),
+                            row.letter.to_string(),
+                            false,
+                            selected,
+                            staged,
+                            row.group == Group::Unstaged,
+                        )
+                    }
+                }
+            })
+            .collect()
+    }
+
+    /// The drawn line at that index.
+    #[note("source-control-at")]
+    pub fn at(&self, at: usize) -> Option<Line> {
+        self.lines().into_iter().nth(at)
+    }
+
+    /// The file a drawn line is about, for opening it in the editor.
+    ///
+    /// Nothing for a heading, and nothing for a file git says is gone: there
+    /// is no file on disk to open.
+    #[note("source-control-file-at")]
+    pub fn file_at(&self, at: usize) -> Option<PathBuf> {
+        let Line::File(row) = self.at(at)? else {
+            return None;
+        };
+        let gone = row.letter == State::Deleted.letter();
+        let full = self.root.as_ref()?.join(&row.path);
+        match gone {
+            true => None,
+            false => Some(full),
+        }
+    }
+
+    /// Folds the heading at that line, if it is one.
+    #[note("source-control-fold-at")]
+    pub fn fold_at(&mut self, at: usize) {
+        if let Some(Line::Head { group, .. }) = self.at(at) {
+            self.toggle(group);
+        }
+    }
+
+    /// What the main button of that line does, and to what.
+    ///
+    /// Staging is also how a conflict is marked resolved -- that is git's own
+    /// answer, and the panel does not invent a second one.
+    #[note("source-control-primary-at")]
+    pub fn primary_at(&self, at: usize) -> Option<(Action, Vec<String>)> {
+        let (group, paths) = match self.at(at)? {
+            Line::Head { group, .. } => (group, self.paths(group)),
+            Line::File(row) => (row.group, vec![row.path.clone()]),
+        };
+        let action = match group {
+            Group::Staged => Action::Unstage,
+            Group::Merge | Group::Unstaged => Action::Stage,
+        };
+        Some((action, paths))
+    }
+
+    /// Asks the question a Discard needs, and holds what it is about.
+    ///
+    /// Only the unstaged list: what is staged is unstaged first, which is one
+    /// click and the reversible one, and a conflicted file is resolved rather
+    /// than thrown away.
+    #[note("source-control-ask-discard")]
+    pub fn ask_discard(&mut self, at: usize) -> bool {
+        let paths = match self.at(at) {
+            Some(Line::Head {
+                group: Group::Unstaged,
+                ..
+            }) => self.paths(Group::Unstaged),
+            Some(Line::File(row)) if row.group == Group::Unstaged => vec![row.path],
+            _ => return false,
+        };
+        if paths.is_empty() {
+            return false;
+        }
+        self.pending = Some(paths);
+        true
+    }
+
+    /// The question the panel shows while a Discard waits.
+    ///
+    /// It names the file when there is one and counts them when there are
+    /// more, and it says what cannot be undone, because nothing anywhere
+    /// holds a copy of what this throws away.
+    #[note("source-control-question")]
+    pub fn question(&self) -> Option<String> {
+        let paths = self.pending.as_ref()?;
+        let what = match paths.as_slice() {
+            [one] => format!("Throw away the changes in {one}?"),
+            many => format!("Throw away the changes in {} files?", many.len()),
+        };
+        Some(format!("{what} Nothing can bring them back."))
+    }
+
+    /// Does the Discard the question was about.
+    ///
+    /// # Errors
+    ///
+    /// When git refused, with git's own words. Nothing waiting is not an
+    /// error: it is a second click on a question already answered.
+    #[note("source-control-discard-now")]
+    pub fn discard_now(&mut self) -> Result<(), String> {
+        let Some(paths) = self.pending.take() else {
+            return Ok(());
+        };
+        self.act(Action::Discard, &paths)
+    }
+
+    /// Drops the question, keeping the files.
+    #[note("source-control-keep")]
+    pub fn keep(&mut self) {
+        self.pending = None;
+    }
+}
+
+/// The row a change makes in one group, when it belongs there.
+#[note("source-control-row-of")]
+pub fn row_of(change: &Change, group: Group) -> Option<FileRow> {
+    let state = match group {
+        Group::Merge => {
+            if !change.conflicted {
+                return None;
+            }
+            // Both sides carry letters for a conflict (`AA`, `UU`), and
+            // neither is the answer: what the row says is that the file is
+            // unmerged.
+            State::Untracked
+        }
+        // A conflicted file is in the merge list and nowhere else: it is
+        // neither staged nor an ordinary edit on disk.
+        Group::Staged if change.conflicted => return None,
+        Group::Unstaged if change.conflicted => return None,
+        Group::Staged => {
+            if !change.staged() {
+                return None;
+            }
+            change.index
+        }
+        Group::Unstaged => {
+            if change.worktree == State::Unchanged {
+                return None;
+            }
+            change.worktree
+        }
+    };
+    let (folder, name) = match change.path.rsplit_once('/') {
+        Some((folder, name)) => (folder.to_string(), name.to_string()),
+        None => (String::new(), change.path.clone()),
+    };
+    Some(FileRow {
+        path: change.path.clone(),
+        name,
+        folder,
+        letter: state.letter(),
+        from: change.from.clone(),
+        group,
+    })
+}
+
+#[cfg(test)]
+#[path = "test/source_control/test.rs"]
+mod tests;
