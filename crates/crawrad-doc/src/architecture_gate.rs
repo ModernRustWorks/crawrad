@@ -387,7 +387,19 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// Measured by the gate itself on the merged tree: it refused 34_574 and
 /// printed 34_671.
 ///
-/// Raised to 34_692 on 08/12/2026 (+21) by the change bars measuring against
+/// Raised to 34_679 (+8) the same day by what LOOKING at the panel found.
+/// It opened blank and sideways, and the DSL gate had passed: that gate
+/// proves a panel instantiates, which is not the same as a panel working,
+/// and nothing automatic can prove the second.
+///
+/// Eight lines, two defects. The dock template had no `flow: Down`, so the
+/// body sat BESIDE the header instead of under it. And the panel painted at
+/// startup, when its tab does not exist yet, and never again -- it paints
+/// when it is SHOWN now.
+/// Measured by the gate itself on the merged tree: it refused 34_671 and
+/// printed 34_679.
+///
+/// Raised to 34_700 on 08/12/2026 (+21) by the change bars measuring against
 /// git (#153). The bar beside the line numbers used to mean *changed since
 /// this session first showed the file* -- it meant nothing the next morning,
 /// because the session started again with the change already on disk. It
@@ -404,9 +416,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// AGAIN after a commit: every bar was measured against the commit before
 /// that one, and leaving them would show work as uncommitted that is now in
 /// the history.
-/// Measured by the gate itself on the merged tree: it refused 34_671 and
-/// printed 34_692.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_692;
+/// Measured by the gate itself on the merged tree: it refused 34_679 and
+/// printed 34_700.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_700;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
