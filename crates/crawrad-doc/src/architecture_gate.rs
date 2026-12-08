@@ -356,7 +356,21 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// Measured by the gate itself on the merged tree: it refused 34_549 and
 /// printed 34_568.
 ///
-/// Raised to 34_664 on 08/12/2026 (+96) by the Source Control panel (#153):
+/// Raised to 34_574 on 08/12/2026 (+6) by the browser Run showing its steps
+/// (#159). The Run card knew only what cargo said, and a browser Run is
+/// four steps of which three are silent in cargo's voice: install the
+/// target, build, package the page, start the server. It showed
+/// `Running demo...` for the whole trip.
+///
+/// Six lines, and five of them are the window drawing: the card is written
+/// by the task that does the work, in `crawrad_project::web_run`, and the
+/// window ADOPTS it. The decision of where a card from elsewhere goes moved
+/// down too (`BuildState::adopt`), which is what took the first draft from
+/// eleven lines to six.
+/// Measured by the gate itself on the merged tree: it refused 34_568 and
+/// printed 34_574.
+///
+/// Raised to 34_670 on 08/12/2026 (+96) by the Source Control panel (#153):
 /// the branch, the commit box and the three lists of changed files, docked
 /// like any other panel and with its own place on the rail.
 ///
@@ -370,9 +384,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// drawn* was written out in full in the Notes panel and again here, so it
 /// moved to `crawrad_runtime_makepad::segment_list::drawn_rects` -- outside
 /// the shell, where geometry belongs -- and took 18 lines with it.
-/// Measured by the gate itself on the merged tree: it refused 34_568 and
-/// printed 34_664.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_664;
+/// Measured by the gate itself on the merged tree: it refused 34_574 and
+/// printed 34_670.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_670;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
