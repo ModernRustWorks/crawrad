@@ -184,12 +184,23 @@ pub CrawradMainUi = <Window> {
                             rail_settings = <View> {
                                 width: Fit, height: Fit,
                                 flow: Overlay,
-                                margin: { left: 6.0, right: 6.0, top: 4.0, bottom: 6.0 },
+                                // No margin beside it, or the gear sits
+                                // off-centre and clipped while every icon
+                                // above it is centred in the column.
+                                margin: { left: 0.0, right: 0.0, top: 4.0, bottom: 6.0 },
                                 button = <CrawradRailButtonMuted> {
                                     margin: 0.0,
                                     text: ""
                                 }
-                                icone = <CrawradIconFace> {}
+                                // The gear lives IN the rail, so it is the
+                                // rail's size: at the ordinary one it sat
+                                // smaller than every icon above it.
+                                icone = <CrawradIconFace> {
+                                    glyph = {
+                                        width: (CRAWRAD_ICONE_TRILHO),
+                                        height: (CRAWRAD_ICONE_TRILHO)
+                                    }
+                                }
                             }
                         }
 

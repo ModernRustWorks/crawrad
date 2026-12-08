@@ -457,7 +457,21 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// no longer exists is a band out of line.
 /// Measured by the gate itself on the merged tree: it refused 34_649 and
 /// printed 34_710.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_710;
+///
+/// Raised to 34_721 on 08/12/2026 (+11) by the rail being centred and the
+/// gear belonging to it.
+///
+/// The column is 48 and the button was 52 -- 48 plus a margin on each side
+/// -- so four pixels went off the right edge: the icons looked glued to the
+/// right with a gap on the left, and the owner photographed exactly that.
+/// The button IS the column now, with the drawing centred in it.
+///
+/// The gear at the foot had a margin of its own and the ORDINARY icon size,
+/// so it sat smaller than everything above it and clipped. It is the rail's
+/// size now, with the rail's margins.
+/// Measured by the gate itself on the merged tree: it refused 34_710 and
+/// printed 34_721.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_721;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
