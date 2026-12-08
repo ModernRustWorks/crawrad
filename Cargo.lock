@@ -1367,6 +1367,7 @@ name = "crawrad-terminal"
 version = "0.1.0"
 dependencies = [
  "crawrad-note",
+ "crawrad-os",
 ]
 
 [[package]]
