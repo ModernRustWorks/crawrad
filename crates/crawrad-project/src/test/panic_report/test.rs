@@ -260,3 +260,24 @@ fn a_release_run_still_shows_the_person_their_own_function() {
         p[0].frames
     );
 }
+
+#[test]
+fn a_path_in_a_trace_is_absolute_by_its_own_shape_on_every_host() {
+    // The answer must not depend on the machine reading the trace: CI found
+    // this by running a Windows trace on a Linux runner, where
+    // `Path::is_absolute` says `C:\work\...` is relative and a dependency's
+    // frame landed in the person's own group.
+    assert!(looks_absolute(r"C:\work\demo\helper\src\lib.rs"));
+    assert!(looks_absolute("C:/work/demo/helper/src/lib.rs"));
+    assert!(looks_absolute(r"D:\a\_work\1\s\src\exe_common.inl"));
+    assert!(looks_absolute("/rustc/abc/library/std/src/rt.rs"));
+    assert!(looks_absolute(r"\\build\share\src\lib.rs"), "a UNC path");
+
+    assert!(!looks_absolute(r".\src\main.rs"));
+    assert!(!looks_absolute("src/main.rs"));
+    assert!(!looks_absolute(""));
+    // Not a drive: a crate called `c` with a module path would be, and the
+    // backtrace writes those too.
+    assert!(!looks_absolute("c:lib.rs"));
+    assert!(!looks_absolute("crate::thing"));
+}

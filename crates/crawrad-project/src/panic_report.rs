@@ -136,7 +136,20 @@ fn is_foreign(file: &str, root: &Path) -> bool {
     }
     let p = Path::new(file);
     let norm = |p: &Path| p.to_string_lossy().replace('\\', "/").to_lowercase();
-    p.is_absolute() && !norm(p).starts_with(&norm(root))
+    looks_absolute(file) && !norm(p).starts_with(&norm(root))
+}
+
+/// Whether a path in a backtrace is absolute, by its own shape.
+///
+/// Not `Path::is_absolute`, which answers for the machine ASKING. This text
+/// was written by another process, and `C:\work\...` is absolute wherever it
+/// is read. The standard library on Linux calls it relative, and that put a
+/// dependency's frame in the person's own group when a Windows trace was
+/// read on a Linux runner -- which is how CI found this.
+fn looks_absolute(file: &str) -> bool {
+    let f = file.replace('\\', "/");
+    let bytes = f.as_bytes();
+    f.starts_with('/') || matches!(bytes, [drive, b':', b'/', ..] if drive.is_ascii_alphabetic())
 }
 
 /// The thread and the rest after `panicked at `, from a `thread '…' panicked at` line.
