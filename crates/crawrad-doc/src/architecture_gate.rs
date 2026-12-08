@@ -296,7 +296,18 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `inspector::icon`, a second set of codicon code points.
 ///
 /// Measured by the gate itself: it refused 33_979 and printed 34_370.
-/// Raised to 34_375 on 07/12/2026 (+5) by the terminal panel RUNNING the
+/// Raised to 34_400 on 07/12/2026 (+30) by Export and Import of an editor
+/// colour scheme (#164): two buttons in the Options DSL and the arm that
+/// answers them.
+///
+/// The first draft put 71 lines here -- the file dialog, the write, the
+/// read and the phrasing of every failure. All of it went down to
+/// `crawrad_project::color_scheme_file`, including the DIALOG: the shell's
+/// share of a feature like this is a button, and `crawrad_runtime` already
+/// owns the picker. What is left is the click, the call and the status
+/// line, which is the shape the ratchet exists to force.
+/// Measured by the gate itself: it refused 34_370 and printed 34_400.
+/// Raised to 34_405 on 08/12/2026 (+5) by the terminal panel RUNNING the
 /// command it is given (#168). What stood there appended
 /// `[Process completed with exit code 0]` and executed nothing: a person
 /// could type `cargo build`, read success, and believe it.
@@ -306,8 +317,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `crawrad-terminal`, where they are read in a test instead of on a
 /// screen. The shell reads the session's shell and folder, calls, and
 /// pastes what comes back.
-/// Measured by the gate itself: it refused 34_370 and printed 34_375.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_375;
+/// Measured by the gate itself on the merged tree: it refused 34_400 and
+/// printed 34_405.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_405;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

@@ -11,6 +11,7 @@ pub mod build_settings;
 pub mod chrome_icons;
 pub mod code_templates;
 pub mod codicons;
+pub mod color_scheme_file;
 pub mod creation;
 pub mod desktop;
 pub mod diagnostics_model;
