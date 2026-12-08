@@ -85,7 +85,7 @@ live_design! {
 
     pub CRAWRAD_GOTEIRA = 18.0
     // Minimum width of an icon-only button.
-    pub CRAWRAD_ALVO_ICONE = 26.0
+    pub CRAWRAD_ALVO_ICONE = 30.0
     // Gap separating a button GROUP from its neighbor on the toolbar.
     pub CRAWRAD_GRUPO_BARRA = 7.0
     // Discrete corners. No pills.
@@ -177,7 +177,7 @@ live_design! {
         line_spacing: 1.2,
     }
 
-    pub CRAWRAD_ICONE_GRADE = 16.0
+    pub CRAWRAD_ICONE_GRADE = 28.0
 
     // Number of icons in the strip, equal to ClassIcon::ALL.len() (a test checks it).
     // Rows override it with the strip's real count (native + third-party icons).

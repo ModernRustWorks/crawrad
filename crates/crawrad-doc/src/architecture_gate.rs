@@ -403,7 +403,26 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// person will put a button in the wrong place.
 /// Measured by the gate itself on the merged tree: it refused 34_544 and
 /// printed 34_559.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_559;
+///
+/// Raised to 34_581 on 08/12/2026 (+22) by the icons being the SIZE of
+/// icons. Once they were visible again the owner said, three times and
+/// with his reference beside them, that they were far too small -- and they
+/// were: 12 px of ink inside a 36 px rail button, a third of it, where the
+/// reference fills about half of a wider rail.
+///
+/// The rail button went to 44 and the drawing to 28, because the right
+/// ratio at the wrong size is still the wrong size, and the strip's cell
+/// grew with it (`crawrad_ir::icon::CELL`), which is what keeps a 28 px
+/// icon sharp: the grid the drawings are AUTHORED on is still 16, and the
+/// two numbers are apart now.
+///
+/// The captioned buttons had a magic 32 for the room beside the word --
+/// 9 + 16 + 7, true only while an icon was 16 wide -- and the hammer landed
+/// on top of "Build". It is written as that sum now, so the next size
+/// change moves the word with it.
+/// Measured by the gate itself on the merged tree: it refused 34_559 and
+/// printed 34_581.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_581;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

@@ -349,11 +349,21 @@ live_design! {
     }
 
     // A toolbar command with its name: the icon (own colour) is a label over the button.
+    // The room the caption leaves for the drawing beside it: where the icon
+    // starts, how wide it is, and a gap before the word.
+    //
+    // It was a plain 32, which is 9 + 16 + 7 -- a number that only worked
+    // while an icon was 16 wide. The drawing grew to 28 and the hammer
+    // landed on top of "Build". It is written as the sum now, so the next
+    // size change moves the word with it.
     pub CrawradCaptionButton = <View> {
         width: Fit, height: (CRAWRAD_ALVO_ICONE),
         flow: Overlay,
         button = <CrawradButton> {
-            padding: { left: 32., right: (CRAWRAD_ESPACO_M), top: 0., bottom: 0. }
+            padding: {
+                left: (9.0 + CRAWRAD_ICONE_GRADE + 7.0),
+                right: (CRAWRAD_ESPACO_M), top: 0., bottom: 0.
+            }
             text: ""
         }
         icon_slot = <View> {
@@ -661,9 +671,13 @@ live_design! {
         }
     }
 
+    // **44 and not 36 since 08/12/2026.** The owner put his reference beside
+    // the IDE twice: the rail there is wider and its icons are absolutely
+    // bigger, not just bigger in proportion. A 24 px drawing in a 36 px
+    // button is the right ratio and still the wrong size.
     pub CrawradRailButton = <Button> {
-        width: 36.0, height: 36.0,
-        margin: { left: 6.0, right: 6.0, top: 3.0, bottom: 3.0 },
+        width: 44.0, height: 44.0,
+        margin: { left: 4.0, right: 4.0, top: 3.0, bottom: 3.0 },
         padding: 0.,
         align: { x: 0.5, y: 0.5 }
         draw_bg: {
