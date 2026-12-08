@@ -1076,3 +1076,28 @@ fn amending_through_the_panel_replaces_the_last_commit() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_file_is_found_when_the_folder_has_two_spellings() {
+    // git answers one spelling and the editor holds another: on macOS
+    // `/var/...` is a symlink to `/private/var/...`, and Windows can hand
+    // back an 8.3 short name. A plain prefix comparison then says "outside
+    // the repository" about a file that is inside it, and the change bars
+    // go quiet with nothing to say why.
+    //
+    // Both CI runners failed on exactly this before the fix.
+    let root = a_repository("two-spellings");
+    std::fs::write(root.join("kept.rs"), "one").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+
+    let other = std::fs::canonicalize(root.join("kept.rs")).expect("the file is there");
+    assert_eq!(
+        panel.relative(&other).as_deref(),
+        Some("kept.rs"),
+        "the other spelling of the same file was not recognised"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}

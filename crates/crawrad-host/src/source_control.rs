@@ -680,7 +680,18 @@ impl SourceControl {
     /// file that was never committed.
     #[note("source-control-relative")]
     pub fn relative(&self, file: &Path) -> Option<String> {
-        let inside = file.strip_prefix(self.root.as_ref()?).ok()?;
+        let root = self.root.as_deref()?;
+        let inside = match file.strip_prefix(root) {
+            Ok(rest) => rest.to_path_buf(),
+            // **The same folder has two spellings.** macOS answers
+            // `/private/var/...` for a path under `/var/...`, which is a
+            // symlink, and Windows can hand back an 8.3 short name. git
+            // gives one spelling and the editor the other, and a plain
+            // prefix comparison then says "outside the repository" about
+            // a file that is inside it -- the change bars go quiet and
+            // nothing says why. Measured on the CI of both.
+            Err(_) => real(file).strip_prefix(real(root)).ok()?.to_path_buf(),
+        };
         Some(inside.to_string_lossy().replace('\\', "/"))
     }
 
@@ -817,6 +828,12 @@ impl SourceControl {
     pub fn keep(&mut self) {
         self.pending = None;
     }
+}
+
+/// The path as the file system spells it, or the path itself when it cannot
+/// be asked -- a file that is not there has no other spelling.
+fn real(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// The row a change makes in one group, when it belongs there.
