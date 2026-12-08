@@ -412,17 +412,7 @@ impl IdeApp {
         );
         let now = std::time::Instant::now();
         let id = self.build_tasks.spawn("build", move |reporter| {
-            let mut cmd = call.progress_command();
-            let rep = &reporter;
-            let res = crawrad_os::process::stream(
-                &mut cmd,
-                |pipe, line| rep.progress(crawrad_project::build_progress::encode_line(pipe, line)),
-                || rep.is_cancelled(),
-            );
-            match res {
-                Ok(outcome) => reporter.done(outcome),
-                Err(error) => reporter.failed(error),
-            }
+            crawrad_project::build_run::into_card(call, reporter, Default::default());
         });
         self.build.running = Some((BuildMode::Run, id, now));
         self.build_clock = cx.start_timeout(0.1);

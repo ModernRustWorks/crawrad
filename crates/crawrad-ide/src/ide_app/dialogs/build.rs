@@ -420,17 +420,7 @@ impl IdeApp {
         self.build.switch_page(BuildPage::Command(mode));
         let now = std::time::Instant::now();
         let id = self.build_tasks.spawn("build", move |reporter| {
-            let mut cmd = cargo_call.progress_command();
-            let rep = &reporter;
-            let res = crawrad_os::process::stream(
-                &mut cmd,
-                |p, l| rep.progress(crawrad_project::build_progress::encode_line(p, l)),
-                || rep.is_cancelled(),
-            );
-            match res {
-                Ok(outcome) => reporter.done(outcome),
-                Err(err) => reporter.failed(err),
-            }
+            crawrad_project::build_run::into_card(cargo_call, reporter, Default::default());
         });
         self.build.running = Some((mode, id, now));
         self.build_clock = cx.start_timeout(0.1);
@@ -470,17 +460,7 @@ impl IdeApp {
         let cargo_call = crawrad_os::process::CargoCall::new(args.iter().copied(), &raiz);
         let now = std::time::Instant::now();
         let id = self.build_tasks.spawn("build", move |reporter| {
-            let mut cmd = cargo_call.progress_command();
-            let rep = &reporter;
-            let res = crawrad_os::process::stream(
-                &mut cmd,
-                |p, l| rep.progress(crawrad_project::build_progress::encode_line(p, l)),
-                || rep.is_cancelled(),
-            );
-            match res {
-                Ok(outcome) => reporter.done(outcome),
-                Err(err) => reporter.failed(err),
-            }
+            crawrad_project::build_run::into_card(cargo_call, reporter, Default::default());
         });
         self.build.running = Some((mode, id, now));
         self.build_clock = cx.start_timeout(0.1);

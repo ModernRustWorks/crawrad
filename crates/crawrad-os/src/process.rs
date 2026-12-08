@@ -99,6 +99,25 @@ impl CargoCall {
         Self::new(["metadata", "--format-version", "1", "--no-deps"], dir)
     }
 
+    /// The target triple this call builds for, when it names one.
+    ///
+    /// Both spellings cargo accepts: `--target x` and `--target=x`. Asked by
+    /// whoever has to make sure the toolchain HAS that target before the
+    /// build starts, which is the whole of #158 outside the browser Run.
+    #[note("process-cargocall-target")]
+    pub fn target(&self) -> Option<&str> {
+        let mut args = self.args.iter();
+        while let Some(arg) = args.next() {
+            if let Some(triple) = arg.strip_prefix("--target=") {
+                return (!triple.is_empty()).then_some(triple);
+            }
+            if arg == "--target" {
+                return args.next().map(String::as_str);
+            }
+        }
+        None
+    }
+
     #[note("process-cargocall-command")]
     pub fn command(&self) -> Command {
         let mut cmd = no_console("cargo");

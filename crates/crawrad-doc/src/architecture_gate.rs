@@ -369,7 +369,25 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// eleven lines to six.
 /// Measured by the gate itself on the merged tree: it refused 34_568 and
 /// printed 34_574.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_574;
+///
+/// LOWERED to 34_544 on 08/12/2026 (-30) by every build installing the
+/// target it needs (#158), which is the rest of that issue after the
+/// browser Run.
+///
+/// It went DOWN while gaining a feature, and that is the whole point of the
+/// shape this ratchet exists to force. Three places in the window wrote the
+/// same eleven lines -- take the call, make the progress command, stream it,
+/// encode each line for the card, answer the task -- and they are one line
+/// each now (`crawrad_project::build_run::into_card`). The install of a
+/// missing target went into that one place, so a Build, a Check, a Run and
+/// the whole workspace all got it without a line here.
+///
+/// What it replaces: a cross build on a machine without the target died in
+/// `error[E0463]: can't find crate for 'std'`, a true sentence about
+/// nothing the person did.
+/// Measured by the gate itself on the merged tree: it refused 34_574 and
+/// printed 34_544.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_544;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

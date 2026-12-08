@@ -15,6 +15,37 @@
 
 use crawrad_note::note;
 
+/// Installing a target: the triple, and where rustup's own lines go.
+pub type Install = fn(&str, &mut dyn FnMut(&str)) -> Result<(), String>;
+
+/// How the IDE gets a target onto the machine.
+///
+/// A pair of function pointers and not two direct calls because a unit test
+/// must never download fifteen megabytes: the test puts a stub here and
+/// still exercises the whole path, including the line the person reads
+/// while it happens.
+///
+/// It lives beside the two functions it defaults to, because both the
+/// browser Run (#159) and every cross build in the Build Manager (#158) ask
+/// the same question and must get the same answer.
+#[note("rust-target-targetgate")]
+pub struct TargetGate {
+    pub missing: fn(&str) -> bool,
+    /// Installs the target, and is given each line rustup writes: a target
+    /// is tens of megabytes, and what it says while it fetches is the only
+    /// sign the Run is still moving.
+    pub install: Install,
+}
+
+impl Default for TargetGate {
+    fn default() -> Self {
+        Self {
+            missing: needs_install,
+            install: install_watched,
+        }
+    }
+}
+
 /// Whether a `rustup target list` listing names `triple`.
 #[note("rust-target-has")]
 pub fn has(listing: &str, triple: &str) -> bool {
@@ -62,9 +93,23 @@ pub fn asked_for(build_output: &str) -> Option<String> {
 /// A phrase for the status bar.
 #[note("rust-target-install")]
 pub fn install(triple: &str) -> Result<(), String> {
+    install_watched(triple, &mut |_| {})
+}
+
+/// The same, giving `watch` each line rustup writes as it writes it.
+///
+/// A target is tens of megabytes, and rustup says what it is doing while it
+/// fetches. Passing those lines on is what lets the Run card show the
+/// download instead of a frozen sentence (#158).
+///
+/// # Errors
+///
+/// A phrase for the status bar.
+#[note("rust-target-install-watched")]
+pub fn install_watched(triple: &str, watch: &mut dyn FnMut(&str)) -> Result<(), String> {
     let mut command = crawrad_os::process::no_console("rustup");
     command.args(["target", "add", triple]);
-    let outcome = crawrad_os::process::wait(&mut command)?;
+    let outcome = crawrad_os::process::stream(&mut command, |_, line| watch(line), || false)?;
     if outcome.success {
         return Ok(());
     }
