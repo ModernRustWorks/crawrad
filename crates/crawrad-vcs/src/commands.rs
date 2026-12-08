@@ -171,6 +171,68 @@ pub fn committed(root: &Path, path: &str) -> Option<String> {
     git_out(root, &["show", &format!("HEAD:{path}")]).ok()
 }
 
+/// **Sends the branch to its upstream.**
+///
+/// # It must never wait for a password
+///
+/// A push that needs a credential and finds no terminal will sit there
+/// waiting for one, and the task that runs it is a thread of the IDE: the
+/// panel would hang with no way to say why. `GIT_TERMINAL_PROMPT=0` makes
+/// git fail instead, with its own sentence, which the panel can show.
+///
+/// The person's credential HELPER still works -- that is the point of
+/// running their git. What is refused is the prompt nobody can answer.
+///
+/// `--porcelain` so the answer is a line per ref in a shape made for
+/// reading, rather than the progress text git writes for a human.
+///
+/// # Errors
+///
+/// A phrase for the status bar, with git's own words in it: no upstream,
+/// no credential, the remote refused, or nothing to push.
+#[note("commands-push")]
+pub fn push(root: &Path) -> Result<String, String> {
+    git_quiet(root, &["push", "--porcelain"])
+}
+
+/// **Brings the upstream in, without a merge commit of its own.**
+///
+/// `--rebase`, and not a plain pull: a merge commit for every pull is the
+/// history nobody asked for, and the panel has no place to show a merge
+/// message. A conflict stops the rebase and the panel's merge list fills
+/// up, which is the state it already knows how to show.
+///
+/// # Errors
+///
+/// A phrase for the status bar, with git's own words in it -- including the
+/// one that says the rebase stopped on a conflict.
+#[note("commands-pull")]
+pub fn pull(root: &Path) -> Result<String, String> {
+    git_quiet(root, &["pull", "--rebase"])
+}
+
+/// Runs git with no way to ask a human anything.
+///
+/// Every command here runs on a thread of the IDE. One that waits for an
+/// answer waits for ever.
+fn git_quiet(root: &Path, args: &[&str]) -> Result<String, String> {
+    let mut command = crawrad_os::process::no_console("git");
+    command
+        .args(args)
+        .current_dir(root)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        // `ssh` asks on its own terminal, which `GIT_TERMINAL_PROMPT` does
+        // not reach: this is the same refusal for a key with a passphrase.
+        .env("GIT_SSH_COMMAND", "ssh -oBatchMode=yes");
+    let outcome =
+        crawrad_os::process::wait(&mut command).map_err(|e| format!("git could not run: {e}"))?;
+    if outcome.success {
+        let said = outcome.merged();
+        return Ok(said.trim().to_string());
+    }
+    Err(said(&outcome, args))
+}
+
 /// The subject line of the last commit, for the panel to show.
 ///
 /// # Errors

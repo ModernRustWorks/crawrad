@@ -190,9 +190,13 @@ impl CommitWay {
     }
 
     /// Whether this one does anything yet.
+    ///
+    /// All four do, since 08/12/2026. It stays because the panel has to be
+    /// able to offer a way it cannot yet perform without silently doing
+    /// nothing -- which is what the next one will need.
     #[note("source-control-commitway-is-wired")]
     pub fn is_wired(self) -> bool {
-        matches!(self, Self::Plain | Self::Amend)
+        true
     }
 
     /// What the panel warns before doing it, when it has to warn.
@@ -530,8 +534,20 @@ impl SourceControl {
             _ => commands::commit(&root, &self.message)?,
         };
         self.message.clear();
+        // The commit is MADE from here on. Whatever the remote does next,
+        // the work is safe and the sentence has to say so, or the person
+        // reads "failed" and believes they lost it.
+        let shared = match way {
+            CommitWay::AndPush => self.share(&root, false),
+            CommitWay::AndSync => self.share(&root, true),
+            _ => Ok(String::new()),
+        };
         self.refresh()?;
-        Ok(said)
+        match shared {
+            Ok(more) if more.is_empty() => Ok(said),
+            Ok(more) => Ok(format!("{said} - {more}")),
+            Err(why) => Err(format!("committed, and then {why}")),
+        }
     }
 }
 
@@ -722,6 +738,29 @@ impl SourceControl {
             return Ok(String::new());
         };
         self.commit_by(way)
+    }
+
+    /// Sends the branch out, and brings the other side in first when asked.
+    ///
+    /// Pull BEFORE push, never after: a push that is refused because the
+    /// upstream moved is the ordinary case, and asking the person to press
+    /// again for something the IDE could have done is the kind of errand a
+    /// panel exists to spare them.
+    ///
+    /// # Errors
+    ///
+    /// With git's own words, and with the step it stopped on named: the
+    /// commit is already made when this runs.
+    #[note("source-control-share")]
+    fn share(&self, root: &Path, bring_in_first: bool) -> Result<String, String> {
+        if bring_in_first {
+            commands::pull(root).map_err(|why| format!("the pull failed: {why}"))?;
+        }
+        commands::push(root).map_err(|why| format!("the push failed: {why}"))?;
+        Ok(match bring_in_first {
+            true => "pulled and pushed".to_string(),
+            false => "pushed".to_string(),
+        })
     }
 
     /// The drawn line at that index.
