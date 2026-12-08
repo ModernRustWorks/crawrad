@@ -149,6 +149,68 @@ impl Blocked {
     }
 }
 
+/// The ways of committing the panel offers, in the order it lists them.
+///
+/// The shape comes from the reference the owner gave (08/12/2026): one
+/// button with a menu beside it. Two of them work; the other two are named
+/// here on purpose rather than hidden, because what is taken off the screen
+/// is what gets forgotten -- they are the next brick of #153 and they say so
+/// when pressed.
+#[note("source-control-commitway")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommitWay {
+    /// A new commit with what is staged.
+    Plain,
+    /// Replace the last commit, keeping its parents.
+    Amend,
+    /// Commit, then push to the upstream.
+    AndPush,
+    /// Commit, then pull and push.
+    AndSync,
+}
+
+impl CommitWay {
+    /// Every way, in the order the menu lists them.
+    pub const ALL: [CommitWay; 4] = [
+        CommitWay::Plain,
+        CommitWay::Amend,
+        CommitWay::AndPush,
+        CommitWay::AndSync,
+    ];
+
+    /// What the menu row says.
+    #[note("source-control-commitway-label")]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Plain => "Commit",
+            Self::Amend => "Commit (Amend)",
+            Self::AndPush => "Commit & Push",
+            Self::AndSync => "Commit & Sync",
+        }
+    }
+
+    /// Whether this one does anything yet.
+    #[note("source-control-commitway-is-wired")]
+    pub fn is_wired(self) -> bool {
+        matches!(self, Self::Plain | Self::Amend)
+    }
+
+    /// What the panel warns before doing it, when it has to warn.
+    ///
+    /// Amending rewrites history: the last commit's hash changes, and a
+    /// commit already pushed comes back as a conflict for whoever pulled it.
+    #[note("source-control-commitway-warning")]
+    pub fn warning(self) -> Option<&'static str> {
+        match self {
+            Self::Amend => Some(
+                "This replaces the last commit. If it is already pushed, \
+                 everyone who pulled it gets a conflict.",
+            ),
+            _ => None,
+        }
+    }
+}
+
 /// The panel's whole state.
 #[note("source-control")]
 #[derive(Debug, Clone, Default)]
@@ -162,6 +224,8 @@ pub struct SourceControl {
     pub selected: Option<usize>,
     /// What a Discard is waiting to be confirmed for.
     pending: Option<Vec<String>>,
+    /// Whether the menu of ways to commit is open.
+    pub ways_open: bool,
 }
 
 impl SourceControl {
@@ -390,6 +454,20 @@ impl SourceControl {
     }
 
     /// Why Commit cannot be pressed, or nothing when it can.
+    /// Why that way of committing cannot be pressed, or nothing when it can.
+    ///
+    /// Amending carries the last commit's content, so an empty index is not
+    /// in its way: rewording is a real use of it.
+    #[note("source-control-blocked-for")]
+    pub fn blocked_for(&self, way: CommitWay) -> Option<Blocked> {
+        match (self.blocked(), way) {
+            (Some(Blocked::NothingStaged), CommitWay::Amend) => {
+                self.message.trim().is_empty().then_some(Blocked::NoMessage)
+            }
+            (other, _) => other,
+        }
+    }
+
     #[note("source-control-blocked-now")]
     pub fn blocked(&self) -> Option<Blocked> {
         if self.root.is_none() {
@@ -418,14 +496,39 @@ impl SourceControl {
     /// with git's own message when git refused.
     #[note("source-control-commit")]
     pub fn commit(&mut self) -> Result<String, String> {
-        if let Some(why) = self.blocked() {
+        self.commit_by(CommitWay::Plain)
+    }
+
+    /// Commits one of the ways the menu offers.
+    ///
+    /// Amending is allowed with nothing staged -- rewording the last commit
+    /// is a real use of it -- so only the plain one needs something to
+    /// carry.
+    ///
+    /// # Errors
+    ///
+    /// With the sentence from `blocked` when the commit is not allowed, with
+    /// a sentence naming the brick when the way is not wired yet, and with
+    /// git's own message when git refused.
+    #[note("source-control-commit-by")]
+    pub fn commit_by(&mut self, way: CommitWay) -> Result<String, String> {
+        if !way.is_wired() {
+            return Err(format!(
+                "{} is not wired yet: pushing is the next brick of #153.",
+                way.label()
+            ));
+        }
+        if let Some(why) = self.blocked_for(way) {
             return Err(why.say());
         }
         let root = self
             .root
             .clone()
             .ok_or_else(|| Blocked::NoRepository.say())?;
-        let said = commands::commit(&root, &self.message)?;
+        let said = match way {
+            CommitWay::Amend => commands::amend(&root, &self.message)?,
+            _ => commands::commit(&root, &self.message)?,
+        };
         self.message.clear();
         self.refresh()?;
         Ok(said)
@@ -579,6 +682,35 @@ impl SourceControl {
     pub fn relative(&self, file: &Path) -> Option<String> {
         let inside = file.strip_prefix(self.root.as_ref()?).ok()?;
         Some(inside.to_string_lossy().replace('\\', "/"))
+    }
+
+    /// The menu of ways to commit, ready to paint.
+    #[note("source-control-view-ways")]
+    pub fn view_ways(&self) -> Vec<(String, String, bool)> {
+        CommitWay::ALL
+            .into_iter()
+            .map(|way| {
+                (
+                    way.label().to_string(),
+                    way.warning().unwrap_or_default().to_string(),
+                    way.is_wired() && self.blocked_for(way).is_none(),
+                )
+            })
+            .collect()
+    }
+
+    /// Commits the way the menu row at that index names.
+    ///
+    /// # Errors
+    ///
+    /// As `commit_by`, and with nothing to say when the index is past the
+    /// menu -- a row that is not there was not pressed.
+    #[note("source-control-commit-way-at")]
+    pub fn commit_way_at(&mut self, at: usize) -> Result<String, String> {
+        let Some(way) = CommitWay::ALL.get(at).copied() else {
+            return Ok(String::new());
+        };
+        self.commit_by(way)
     }
 
     /// The drawn line at that index.

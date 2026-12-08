@@ -948,3 +948,129 @@ fn a_file_with_no_commit_behind_it_has_no_baseline() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ---------------------------------------------------------------------------
+// The ways of committing (the reference the owner gave, 08/12/2026)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_menu_lists_four_ways_in_the_order_of_the_reference() {
+    let labels: Vec<&str> = CommitWay::ALL.into_iter().map(CommitWay::label).collect();
+
+    assert_eq!(
+        labels,
+        vec!["Commit", "Commit (Amend)", "Commit & Push", "Commit & Sync"]
+    );
+}
+
+#[test]
+fn the_two_that_are_not_wired_say_so_instead_of_doing_nothing() {
+    let mut panel = panel(vec![change("a.rs", State::Modified, State::Unchanged)]);
+    panel.message = "a real message".to_string();
+
+    for way in [CommitWay::AndPush, CommitWay::AndSync] {
+        assert!(!way.is_wired());
+        let why = panel.commit_by(way).expect_err("it must refuse out loud");
+        assert!(why.contains("#153"), "{way:?} said: {why}");
+    }
+}
+
+#[test]
+fn amending_warns_that_it_rewrites_history_and_the_others_do_not() {
+    assert!(CommitWay::Amend.warning().is_some());
+    for way in [CommitWay::Plain, CommitWay::AndPush, CommitWay::AndSync] {
+        assert_eq!(way.warning(), None);
+    }
+}
+
+#[test]
+fn amending_needs_a_message_but_not_something_staged() {
+    // Rewording the last commit is a real use of it.
+    let mut panel = panel(vec![]);
+    panel.message = "a better message".to_string();
+
+    assert_eq!(panel.blocked(), Some(Blocked::NothingStaged));
+    assert_eq!(panel.blocked_for(CommitWay::Amend), None);
+
+    panel.message.clear();
+    assert_eq!(
+        panel.blocked_for(CommitWay::Amend),
+        Some(Blocked::NoMessage)
+    );
+}
+
+#[test]
+fn a_conflict_blocks_every_way_of_committing() {
+    let mut conflict = change("merged.rs", State::Added, State::Added);
+    conflict.conflicted = true;
+    let mut panel = panel(vec![conflict]);
+    panel.message = "a real message".to_string();
+
+    for way in CommitWay::ALL {
+        assert_eq!(
+            panel.blocked_for(way),
+            Some(Blocked::Conflicts(1)),
+            "{way:?} was offered during a merge"
+        );
+    }
+}
+
+#[test]
+fn the_menu_rows_carry_their_warning_and_whether_they_can_be_pressed() {
+    let mut panel = panel(vec![change("a.rs", State::Modified, State::Unchanged)]);
+    panel.message = "a real message".to_string();
+
+    let ways = panel.view_ways();
+    assert_eq!(ways.len(), 4);
+    assert_eq!(ways[0], ("Commit".to_string(), String::new(), true));
+    assert!(ways[1].2, "amend can be pressed");
+    assert!(!ways[1].1.is_empty(), "and it warns first");
+    assert!(!ways[2].2, "push is not wired");
+    assert!(!ways[3].2, "nor is sync");
+}
+
+#[test]
+fn a_row_past_the_menu_was_not_pressed() {
+    let mut panel = panel(vec![]);
+
+    assert_eq!(panel.commit_way_at(99), Ok(String::new()));
+}
+
+#[test]
+fn amending_through_the_panel_replaces_the_last_commit() {
+    let root = a_repository("amend");
+    std::fs::write(
+        root.join("kept.rs"),
+        "one
+",
+    )
+    .expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the frist commit".to_string();
+    panel.commit().expect("committed");
+
+    panel.message = "the first commit".to_string();
+    panel
+        .commit_by(CommitWay::Amend)
+        .expect("the message is replaced");
+
+    let said = crawrad_vcs::commands::last_commit(&root).expect("there is a commit");
+    assert_eq!(said, "the first commit");
+    let count = std::process::Command::new("git")
+        .args(["rev-list", "--count", "HEAD"])
+        .current_dir(&root)
+        .output()
+        .expect("git runs");
+    assert_eq!(
+        String::from_utf8_lossy(&count.stdout).trim(),
+        "1",
+        "amending must not add a commit"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}

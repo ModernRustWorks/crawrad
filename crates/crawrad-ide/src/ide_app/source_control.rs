@@ -28,7 +28,10 @@ impl IdeApp {
             self.source_control.view_head(),
             self.source_control.view_rows(),
         );
-        self.sc_view().set_view(cx, head, rows);
+        let ways = self.source_control.view_ways();
+        let view = self.sc_view();
+        view.set_view(cx, head, rows);
+        view.set_ways(cx, &ways, self.source_control.ways_open);
     }
 
     pub(super) fn source_control_actions(&mut self, cx: &mut Cx, actions: &Actions) {
@@ -38,6 +41,18 @@ impl IdeApp {
             SourceControlAction::Message(text) => {
                 self.source_control.message = text;
                 Ok(())
+            }
+            SourceControlAction::WaysMenu => {
+                self.source_control.ways_open = !self.source_control.ways_open;
+                Ok(())
+            }
+            SourceControlAction::CommitWay(at) => {
+                self.source_control.ways_open = false;
+                self.source_control.commit_way_at(at).map(|said| {
+                    self.status = Some(said);
+                    self.change_tracker = Default::default();
+                    self.rebase_change_bars(cx);
+                })
             }
             SourceControlAction::Commit => self.source_control.commit().map(|said| {
                 self.status = Some(said);
