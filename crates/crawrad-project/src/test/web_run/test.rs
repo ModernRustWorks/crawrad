@@ -222,3 +222,85 @@ fn the_missing_target_is_explained_and_everything_else_is_the_compilers_own_word
         "a real error is not rephrased"
     );
 }
+
+/// Written by the card test's stubs, which run beside the others.
+static CARD_INSTALLED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static LET_THE_CARD_INSTALL_FINISH: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[test]
+fn the_card_names_every_step_the_person_waited_for() {
+    use std::sync::atomic::Ordering::SeqCst;
+
+    // The card used to say `Running demo…` for the whole trip, because
+    // everything it knew came from cargo and three of the four steps are not
+    // cargo at all (#159).
+    CARD_INSTALLED.store(0, SeqCst);
+    LET_THE_CARD_INSTALL_FINISH.store(false, SeqCst);
+    let mut run = WebRun::default();
+    assert!(run.card().is_none(), "no Run, no card");
+    run.target.missing = |_| true;
+    run.target.install = |_| {
+        CARD_INSTALLED.fetch_add(1, SeqCst);
+        while !LET_THE_CARD_INSTALL_FINISH.load(SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Ok(())
+    };
+    let dir =
+        std::env::temp_dir().join(format!("crawrad-test-web-run-card-{}", std::process::id()));
+    run.start(&dir, "demo");
+
+    // While rustup works, the card says so -- and it is read from the task's
+    // own card, not from a channel that keeps only the last message.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    loop {
+        let card = run.card().expect("the Run made a card");
+        if card
+            .headline()
+            .ends_with("Installing the wasm32-unknown-unknown target")
+        {
+            assert!(card.is_running());
+            assert!(
+                card.headline().starts_with("Running demo"),
+                "{}",
+                card.headline()
+            );
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the card never named the install: {}",
+            card.headline()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    LET_THE_CARD_INSTALL_FINISH.store(true, SeqCst);
+
+    // The Run ends in a folder that is not a Cargo project, so it fails --
+    // and the card is CLOSED, which is what stops the window from drawing a
+    // progress bar for ever.
+    let ended = loop {
+        if let Some((line, _)) = run.pump()
+            && line.starts_with("web build failed: ")
+        {
+            break line;
+        }
+        assert!(std::time::Instant::now() < deadline, "the run never ended");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    let card = run.card().expect("the card outlives the Run");
+    assert!(!card.is_running(), "{}", card.headline());
+    assert_eq!(card.headline(), "Running demo failed");
+
+    // The reason is in the log, where the Output chip reads it.
+    let log = card.log_text();
+    assert!(
+        log.contains("Installing the wasm32-unknown-unknown target"),
+        "{log}"
+    );
+    assert!(
+        log.contains(ended.trim_start_matches("web build failed: ")),
+        "{log}"
+    );
+}

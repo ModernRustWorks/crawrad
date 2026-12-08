@@ -441,6 +441,12 @@ impl IdeApp {
 
     #[note("ide-app-build-ideapp-bombear-build")]
     pub(super) fn bombear_build(&mut self, cx: &mut Cx) {
+        // A browser Run writes its own card, and the window adopts it (#159).
+        if let Some(card) = self.web_run.card() {
+            self.build.adopt(BuildMode::Run, card);
+            self.draw_build(cx);
+            self.draw_build_run(cx);
+        }
         if let Some((status, url)) = self.web_run.pump() {
             url.map(|u| crawrad_runtime::shell::open_url(&u));
             self.status = Some(status);

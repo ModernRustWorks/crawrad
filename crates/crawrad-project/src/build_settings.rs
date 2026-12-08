@@ -284,6 +284,20 @@ impl BuildState {
         }
     }
 
+    /// Puts `card` in the slot for `m`, making the slot if there is none.
+    ///
+    /// For a card written somewhere else: a browser Run owns its own and the
+    /// window adopts whatever it says now (#159), where a desktop Run is fed
+    /// line by line. `start_run` is not the same thing -- it is the start of
+    /// a Run, and it forgets the last release's card.
+    #[note("build-settings-buildstate-adopt")]
+    pub fn adopt(&mut self, m: BuildMode, card: BuildProgress) {
+        match self.runs.iter_mut().find(|(mode, _)| *mode == m) {
+            Some((_, slot)) => *slot = card,
+            None => self.runs.push((m, card)),
+        }
+    }
+
     #[note("build-settings-buildstate-switch-page")]
     pub fn switch_page(&mut self, page: BuildPage) {
         if self.page != page {
