@@ -164,7 +164,6 @@ pub const QUIT: DialogSpec = DialogSpec {
     root: ["quit_dialog", "dlg"],
     controls: &[
         one("quit_title", ControlKind::Label),
-        one("quit_icone", ControlKind::Label),
         one("quit_pergunta", ControlKind::Label),
         one("quit_arquivo", ControlKind::Label),
         one("quit_aviso", ControlKind::Label),
@@ -406,7 +405,6 @@ pub const PERMISSION: DialogSpec = DialogSpec {
     root: ["permission_dialog", "dlg"],
     controls: &[
         one("perm_title", ControlKind::Label),
-        one("perm_icone", ControlKind::Label),
         one("perm_pergunta", ControlKind::Label),
         one("perm_badge", ControlKind::Label),
         one("perm_detalhes", ControlKind::Label),
