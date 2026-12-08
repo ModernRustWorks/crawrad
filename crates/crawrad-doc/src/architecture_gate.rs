@@ -471,7 +471,25 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// size now, with the rail's margins.
 /// Measured by the gate itself on the merged tree: it refused 34_710 and
 /// printed 34_721.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_721;
+///
+/// Raised to 34_733 on 08/12/2026 (+12), and the first of these lines is a
+/// correction: the commit before this one SAID the rail button was the
+/// column and the file never carried it -- the change was lost in a branch
+/// shuffle and the message went out anyway. The owner saw the same defect
+/// in the same place and said so again, which is the only reason it did not
+/// ship.
+///
+/// The button is 44 inside a 48 column with 2 of air on each side. It was
+/// 48 WITH a margin of 2 beside it, 52 in a column of 48, so four pixels
+/// went off the right edge and only the right-hand side paid.
+///
+/// **And the selected destination keeps the frame the mouse draws.** It
+/// appeared under the cursor and vanished on the click that selected it, so
+/// nothing on the rail said where you were -- the owner had to open a panel
+/// to find out which one was open.
+/// Measured by the gate itself on the merged tree: it refused 34_721 and
+/// printed 34_733.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_733;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

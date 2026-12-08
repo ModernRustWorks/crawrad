@@ -676,8 +676,15 @@ live_design! {
     // AND its icons are absolutely bigger, not bigger in proportion. A
     // drawing that fills the right fraction of too small a button is still
     // too small.
+    // **44 inside a 48 column**, with 2 of air on each side.
+    //
+    // It was 48 WITH a margin of 2 beside it -- 52 in a 48 column -- so four
+    // pixels went off the right edge: a thin margin on the left, nothing on
+    // the right, and the owner photographed it twice. The button and its
+    // margins have to add up to the column, or the column clips what is
+    // past it and only the right-hand side pays.
     pub CrawradRailButton = <Button> {
-        width: 48.0, height: 48.0,
+        width: 44.0, height: 44.0,
         margin: { left: 2.0, right: 2.0, top: 2.0, bottom: 2.0 },
         padding: 0.,
         align: { x: 0.5, y: 0.5 }
@@ -690,10 +697,15 @@ live_design! {
 
             fn pixel(self) -> vec4 {
                 let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                let is_hover_down = max(self.hover, self.down);
+                // **The selected one keeps the frame the mouse draws.**
+                // The frame used to appear under the cursor and vanish on
+                // the click that selected it, so nothing on the rail said
+                // where you were: the owner had to open a panel to find
+                // out which one was open.
+                let lit = max(max(self.hover, self.down), self.active);
                 let r = (CRAWRAD_RAIO);
                 sdf.box(0.5, 0.5, self.rect_size.x - 1.0, self.rect_size.y - 1.0, r);
-                sdf.fill(mix(self.color, self.color_hover, is_hover_down));
+                sdf.fill(mix(self.color, self.color_hover, lit));
 
                 // Active tab indicator bar on the left (modern-editor style):
                 if self.active > 0.5 {
