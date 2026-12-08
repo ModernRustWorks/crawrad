@@ -410,36 +410,6 @@ fn read_card(card: &Card) -> crate::build_progress::BuildProgress {
     card.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// The Run card of a browser Run, written by the task and read by the
-/// window (#159).
-///
-/// Shared and not sent through the task's progress channel because that
-/// channel carries one answer per frame: cargo writes its lines faster than
-/// the window draws, and a card fed from a channel that collapses would
-/// count the crates wrong. Here nothing is dropped, and the window reads
-/// whatever the truth is when it draws.
-type Card = std::sync::Arc<std::sync::Mutex<crate::build_progress::BuildProgress>>;
-
-/// Changes the card, through a panic in another thread if need be.
-///
-/// A poisoned lock means some other step panicked while holding it. The
-/// card is a progress report: losing the rest of it, and with it the
-/// person's only sight of what the Run is doing, is a worse answer than
-/// writing to a card whose last line may be odd.
-fn write_card(card: &Card, change: impl FnOnce(&mut crate::build_progress::BuildProgress)) {
-    change(&mut card.lock().unwrap_or_else(|e| e.into_inner()));
-    // The window draws when it is woken. Writing the card without waking it
-    // would leave the card right and the screen a minute behind -- the
-    // desktop build wakes once per cargo line through its reporter, and this
-    // is the same cost by the same measure.
-    crawrad_os::tasks::wake();
-}
-
-/// The card as it stands.
-fn read_card(card: &Card) -> crate::build_progress::BuildProgress {
-    card.lock().unwrap_or_else(|e| e.into_inner()).clone()
-}
-
 #[note("web-run-webrun")]
 #[derive(Default)]
 pub struct WebRun {
