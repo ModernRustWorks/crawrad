@@ -516,3 +516,67 @@ fn show_output_on_failed_run_reveals_problems_panel_and_does_not_open_build_dial
         "Problems panel must be revealed"
     );
 }
+
+/// Held by the stub below, which is a `fn` and so cannot capture.
+static LET_THE_WEB_INSTALL_FINISH: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[test]
+fn a_browser_run_draws_the_step_it_is_on() {
+    use crawrad_project::build_settings::BuildMode;
+    use std::sync::atomic::Ordering::SeqCst;
+
+    // The window used to show `Running demo…` from the click to the page,
+    // because the card only ever knew cargo's lines (#159). This drives the
+    // real pump and reads the card the window would draw.
+    let (mut cx, mut app) = create_test_ide_app();
+    LET_THE_WEB_INSTALL_FINISH.store(false, SeqCst);
+    app.build.mode = BuildMode::Run;
+    app.web_run.target.missing = |_| true;
+    app.web_run.target.install = |_| {
+        while !LET_THE_WEB_INSTALL_FINISH.load(SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Ok(())
+    };
+    // A folder that is not a Cargo project: the build after the install
+    // fails at once, and the step before it is what this test is about.
+    let dir = std::env::temp_dir().join(format!("crawrad-web-card-{}", std::process::id()));
+    app.web_run.start(&dir, "demo");
+
+    let headline = |app: &crate::ide_app::IdeApp| {
+        app.build
+            .run(BuildMode::Run)
+            .map(|c| c.headline())
+            .unwrap_or_default()
+    };
+    let mut said = String::new();
+    for _ in 0..600 {
+        app.bombear_build(&mut cx);
+        said = headline(&app);
+        if said.ends_with("Installing the wasm32-unknown-unknown target") {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(
+        said, "Running demo \u{2014} Installing the wasm32-unknown-unknown target",
+        "the window never showed the step the Run was on"
+    );
+
+    LET_THE_WEB_INSTALL_FINISH.store(true, SeqCst);
+    for _ in 0..600 {
+        app.bombear_build(&mut cx);
+        if app
+            .build
+            .run(BuildMode::Run)
+            .is_some_and(|c| !c.is_running())
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    // And the card closes, so the window stops drawing a bar that goes
+    // nowhere.
+    assert_eq!(headline(&app), "Running demo failed");
+}

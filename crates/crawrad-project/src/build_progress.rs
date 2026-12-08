@@ -126,6 +126,21 @@ impl BuildProgress {
         }
     }
 
+    /// A step the IDE is doing itself, and cargo is not (#159).
+    ///
+    /// Everything this card knew came from cargo's own lines, because the
+    /// desktop Run is one cargo call and nothing else. A browser Run is not:
+    /// it installs a target, builds, packages the page, and starts a server,
+    /// and three of those four say nothing in cargo's voice. The card showed
+    /// `Running demo…` for all of them, which is the same as showing
+    /// nothing.
+    #[note("build-progress-buildprogress-stage")]
+    pub fn stage(&mut self, action: &str, what: &str) {
+        self.current_action = Some(action.to_string());
+        self.current = Some(what.to_string());
+        self.log.push(format!("{action} {what}"));
+    }
+
     #[note("build-progress-buildprogress-finish")]
     pub fn finish(&mut self, f: Finish) {
         self.finished = Some(f);

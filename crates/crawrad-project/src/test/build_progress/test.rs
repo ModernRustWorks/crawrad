@@ -411,3 +411,30 @@ fn a_run_says_building_while_cargo_works() {
         "Building meu_app · 00:03"
     );
 }
+
+#[test]
+fn a_stage_is_a_step_the_ide_takes_itself() {
+    // Everything this card knew came from cargo's lines, and a browser Run
+    // is three steps that cargo never mentions (#159).
+    let mut card = BuildProgress::new("Running", "demo", "cargo build");
+    assert_eq!(card.headline(), "Running demo…");
+    card.stage("Installing", "the wasm32-unknown-unknown target");
+    assert_eq!(
+        card.headline(),
+        "Running demo — Installing the wasm32-unknown-unknown target"
+    );
+    card.stage("Packaging", "demo as a page");
+    assert_eq!(card.headline(), "Running demo — Packaging demo as a page");
+    // Each step is in the log too, so the Output chip tells the whole trip.
+    assert_eq!(
+        card.log(),
+        [
+            "> cargo build",
+            "Installing the wasm32-unknown-unknown target",
+            "Packaging demo as a page",
+        ]
+    );
+    // And a stage does not invent a crate count: that is cargo's to say.
+    assert_eq!(card.counter(), None);
+    assert_eq!(card.fraction(), None);
+}
