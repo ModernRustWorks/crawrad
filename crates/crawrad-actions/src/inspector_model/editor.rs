@@ -78,7 +78,14 @@ pub enum Cell {
     /// A word the row only shows.
     Caption { slot: Slot, text: String },
     /// A button, with what is written on it.
-    Press { slot: Slot, text: String },
+    /// A button. `text` is what it says; `icon` is what it DRAWS, and a
+    /// cell that has one says nothing -- the four row icons used to be
+    /// code points of a font pushed through `text` (#194).
+    Press {
+        slot: Slot,
+        text: String,
+        icon: Option<crawrad_designer::inspector_icon::RowIcon>,
+    },
     /// A patch of colour, as `r g b a`.
     Swatch { slot: Slot, rgba: [u8; 4] },
 }

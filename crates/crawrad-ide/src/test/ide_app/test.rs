@@ -436,6 +436,7 @@ fn after_failed_run_corner_card_is_hidden_and_problems_panel_holds_failure() {
         cancelled: false,
         stdout: String::new(),
         stderr: raw_err.to_string(),
+        code: Some(0),
     };
 
     let id = app.build_tasks.spawn("build", move |reporter| {

@@ -54,13 +54,12 @@ impl IdeApp {
         cx: &mut Cx,
         item: &WidgetRef,
         row: &Row,
-        strip: &Texture,
-        count: f64,
+        brush: &(Texture, f64),
     ) {
         if let Some(error) = row.error_icon() {
             let papel = [icon::Chrome::Warning, icon::Chrome::Error][usize::from(error)];
             let face = item.view(id!(face.icon));
-            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, strip, count);
+            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, brush);
         }
         for (path, text) in row.labels() {
             let path: Vec<LiveId> = path.split('.').map(LiveId::from_str).collect();

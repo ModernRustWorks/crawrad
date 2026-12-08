@@ -66,9 +66,9 @@ fn sem_aba_nao_ha_o_que_editar() {
 fn the_dirty_dot_takes_the_place_of_the_x() {
     let dsl = include_str!("../../ide_app/theme/workspace.rs");
     let close = &dsl[dsl
-        .find("tab_close = <Button>")
+        .find("tab_close = <View>")
         .expect("the tab's close button")..];
-    let close = &close[..close.find("text_style").unwrap()];
+    let close = &close[..close.find("icone =").unwrap()];
     assert!(
         close.contains("instance dirty: 0.0"),
         "the close button lost its dirty state"
@@ -78,9 +78,20 @@ fn the_dirty_dot_takes_the_place_of_the_x() {
         "the dot is the IDE's Rust orange"
     );
     assert!(close.contains("sdf.circle("), "the dot is drawn, not typed");
+    // The X is a DRAWING now (#194), so the rule moved with it: the icon's
+    // shader carries `mix(1.0, hovered, dirty)` and the IDE feeds `hovered`
+    // from the tab's rect, because a drawing over a button cannot see that
+    // button's hover. What this still protects is the BEHAVIOUR -- the dot
+    // takes the X's place, and the X comes back under the mouse.
+    let shader = include_str!("../../ide_app/theme/class_icons.rs");
     assert!(
-        close.contains("c.a * mix(1.0, self.hover, self.dirty)"),
-        "the X hides while dirty and comes back under the mouse"
+        shader.contains("mix(1.0, self.hovered, self.dirty)"),
+        "the icon stopped giving its place to the dirty dot"
+    );
+    let drawing = include_str!("../../ide_app/draw.rs");
+    assert!(
+        drawing.contains("hovered: (hovered)"),
+        "nothing tells the X whether the mouse is on it, so it would stay          hidden for ever on an unsaved file"
     );
 }
 

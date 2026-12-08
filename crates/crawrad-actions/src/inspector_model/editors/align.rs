@@ -70,6 +70,7 @@ impl PropEditor for Align {
             Cell::Press {
                 slot: Slot::Button,
                 text: self.current.clone(),
+                icon: None,
             },
         ]
     }

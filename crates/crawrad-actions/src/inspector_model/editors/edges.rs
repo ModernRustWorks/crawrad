@@ -84,11 +84,11 @@ impl PropEditor for Edges {
         vec![
             Cell::Press {
                 slot: Slot::Fold,
-                text: if self.open {
-                    icon::FOLD_OPEN.to_string()
-                } else {
-                    icon::FOLD_CLOSED.to_string()
-                },
+                text: String::new(),
+                icon: Some(match self.open {
+                    true => icon::FOLD_OPEN,
+                    false => icon::FOLD_CLOSED,
+                }),
             },
             Cell::Caption {
                 slot: Slot::Value,

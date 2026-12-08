@@ -43,6 +43,14 @@ pub const MIN_COPIES: usize = 3;
 /// `targets/slint/components/util.rs` now. The generated output did not change
 /// by one byte -- the codegen suite asserts it exactly and stayed green without
 /// a single test being edited.
+/// Held at 319 on 08/12/2026 by the chrome migration (#194), and that is
+/// the point: it went to 321 first, as every converted call site repeated
+/// the same five lines of drawing. Three helpers paid it back --
+/// `chrome_or_hide` for the five places that drew-or-hid an icon,
+/// `chrome_on_button` for the path from an item to its drawing, and
+/// `chrome_into` taking the brush as ONE value instead of two -- plus
+/// `CrawradDrawnOver`, the overlay every drawn button derives from.
+/// Measured by the gate itself after each one: 321, then 320, then 319.
 pub const MAX_DUPLICATED_WINDOWS: usize = 319;
 
 /// A code window duplicated at multiple locations within a crate.

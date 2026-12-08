@@ -29,7 +29,10 @@ use std::path::Path;
 /// is English throughout, and the Options dialog's scheme picker -- touched
 /// anyway to stop taking `ALL[pos.min(3)]` -- gave up `todos`, `novo` and
 /// `nome` on the way past.
-pub const MAX_PT_IDENTIFIERS: usize = 2_056;
+/// LOWERED on 08/12/2026 from 2,056 to 2,054 by the icon migration (#194):
+/// the names it touched were written in English, and `marca`, `desenho` and
+/// `pontos` left on the way past.
+pub const MAX_PT_IDENTIFIERS: usize = 2_054;
 
 /// Maximum allowed Portuguese directory and file paths across `crates/` and `components/`.
 pub const MAX_PT_PATHS: usize = 10;
