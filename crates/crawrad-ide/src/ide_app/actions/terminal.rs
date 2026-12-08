@@ -45,7 +45,7 @@ impl IdeApp {
 
         for (shell, cwd, clicked) in shells {
             if clicked {
-                self.terminal.open_shell(shell, &cwd);
+                self.terminal.open_live_shell(shell, &cwd);
                 term_panel
                     .view(id!(term_main_area.term_welcome_view))
                     .set_visible(cx, false);
@@ -100,17 +100,10 @@ impl IdeApp {
             let inp = term_panel.text_input(id!(cli_prompt_input));
             let cmd = inp.text();
             if !cmd.trim().is_empty() {
-                // **It RUNS now** (#168). What stood here appended
-                // `[Process completed with exit code 0]` and executed
-                // nothing, so a person could type `cargo build`, read
-                // success, and believe it.
-                let session = self.terminal.active_session();
-                let shell = session
-                    .and_then(|s| s.shell)
-                    .unwrap_or(crawrad_terminal::ShellType::Pwsh);
-                let cwd = session.map(|s| s.cwd.clone()).unwrap_or_default();
-                let ran = crawrad_terminal::run::run_once(shell, &cwd, &cmd);
-                buffer.set_text(cx, &(buffer.text() + &ran.transcript(&cmd)));
+                // **Typed into the shell that is already running** (#168),
+                // so `cd` sticks and a variable survives -- which is the
+                // difference between a terminal and a command runner.
+                self.terminal.send_line(&cmd);
                 inp.set_text(cx, "");
             }
         } else if term_panel
@@ -144,5 +137,26 @@ impl IdeApp {
                 }
             }
         }
+    }
+}
+
+impl IdeApp {
+    /// **Shows what the running shell has written since the last frame**
+    /// (#168).
+    ///
+    /// Only when it CHANGED: writing the same text every frame would ask
+    /// Makepad to redraw for ever, and an idle terminal would cost a core.
+    #[note("ide-app-actions-terminal-ideapp-refresh-terminal")]
+    pub(crate) fn refresh_terminal(&mut self, cx: &mut Cx) {
+        let Some(text) = self.terminal.active_text() else {
+            return;
+        };
+        if self.terminal_shown.as_deref() == Some(text.as_str()) {
+            return;
+        }
+        self.terminal_shown = Some(text.clone());
+        self.painel(Panel::Terminal)
+            .label(id!(lbl_term_buffer))
+            .set_text(cx, &text);
     }
 }

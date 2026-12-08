@@ -1,0 +1,15 @@
+[package]
+name = "crawrad-vcs"
+version = "0.1.0"
+description = "What git says about the open project: the branch, and what changed"
+edition.workspace = true
+license.workspace = true
+publish = false
+authors.workspace = true
+
+[dependencies]
+crawrad-note = { workspace = true }
+crawrad-os = { workspace = true }
+
+[lints]
+workspace = true

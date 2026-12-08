@@ -10,7 +10,20 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::navigation::Place;
-use crawrad_project::panic_report::{PanicSite, SourceSpot};
+use crawrad_project::panic_report::{FrameOrigin, PanicSite, SourceSpot};
+
+/// The frame groups under a panic, in the order they are shown, each with the
+/// heading that says what it is. Their order is the whole point of #152: the
+/// person's own code is read first, and nothing is thrown away to get it
+/// there.
+const GROUPS: [(FrameOrigin, &str); 3] = [
+    (FrameOrigin::Theirs, "CALLED FROM (YOUR CODE)"),
+    (FrameOrigin::Elsewhere, "IN DEPENDENCIES AND THE TOOLCHAIN"),
+    (
+        FrameOrigin::Unplaced,
+        "NAMED BUT NOT PLACED \u{2014} a Debug Run gives these a line",
+    ),
+];
 
 pub use crawrad_project::diagnostics_model::{Diagnostic, DiagnosticLocation, Severity};
 
@@ -246,11 +259,22 @@ impl Problems {
         rows
     }
 
-    /// Each panic, then the project's frames that led to it, as the mockup draws them.
+    /// Each panic, then its frames in three groups: the person's own first,
+    /// then the libraries, then the ones the build did not place (#152).
+    ///
+    /// Every frame the backtrace gave is here. What stood before showed only
+    /// the person's own and then said the rest were "hidden — see Full
+    /// output", which in two ordinary cases left them with nothing: a panic
+    /// raised inside a library has no frame of theirs at the top, and a
+    /// release Run places no frame at all.
     fn panic_rows(&self) -> Vec<Row> {
         let mut rows = Vec::new();
         for (site, p) in self.panics.iter().enumerate() {
-            let caller = p.frames.first().map(|f| short_function(&f.function));
+            // The caller shown beside the thread is the first frame that is
+            // THEIRS, never simply the first: in a library panic the first
+            // frame is `std::panicking::panic_handler`, which tells nobody
+            // anything.
+            let caller = p.theirs_first().map(|f| short_function(&f.function));
             rows.push(Row::Panic {
                 site,
                 message: p.message.lines().next().unwrap_or_default().to_string(),
@@ -260,20 +284,21 @@ impl Problems {
                     None => format!("thread '{}'", p.thread),
                 },
             });
-            if p.frames.is_empty() {
-                continue;
+            for (origin, heading) in GROUPS {
+                let group = p.frames_of(origin);
+                if group.is_empty() {
+                    continue;
+                }
+                rows.push(Row::Heading {
+                    text: heading.to_string(),
+                });
+                rows.extend(group.into_iter().map(|(frame, f)| Row::Frame {
+                    site,
+                    frame,
+                    function: f.function.clone(),
+                    place: f.spot.as_ref().map(spot_text).unwrap_or_default(),
+                }));
             }
-            let heading = |text: &str| Row::Heading { text: text.into() };
-            rows.push(heading("CALLED FROM (YOUR CODE)"));
-            rows.extend(p.frames.iter().enumerate().map(|(frame, f)| Row::Frame {
-                site,
-                frame,
-                function: f.function.clone(),
-                place: spot_text(&f.spot),
-            }));
-            rows.push(heading(
-                "Library and toolchain frames hidden \u{2014} see Full output.",
-            ));
         }
         rows
     }
@@ -304,7 +329,10 @@ impl Problems {
     pub fn panic_place(&self, site: usize, frame: Option<usize>) -> Option<Place> {
         let p = self.panics.get(site)?;
         let spot = match frame {
-            Some(i) => &p.frames.get(i)?.spot,
+            // A frame the build did not place has nowhere to go, and a click
+            // that silently does nothing is better than one that opens the
+            // wrong line.
+            Some(i) => p.frames.get(i)?.spot.as_ref()?,
             None => &p.spot,
         };
         let root = self.root.as_deref().unwrap_or(Path::new("."));

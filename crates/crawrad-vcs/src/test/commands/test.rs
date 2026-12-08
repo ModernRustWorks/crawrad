@@ -1,0 +1,156 @@
+use std::path::{Path, PathBuf};
+
+use super::{commit, discard, last_commit, stage, unstage};
+use crate::status::{State, read};
+
+/// A repository of its own for each test, built with the person's git.
+fn repo(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("crawrad-vcs-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the test folder");
+    run(&dir, &["init", "-q", "--initial-branch=main", "."]);
+    run(&dir, &["config", "user.email", "nobody@example.invalid"]);
+    run(&dir, &["config", "user.name", "Nobody"]);
+    // Hooks and signing of the machine running the tests must not reach in.
+    run(&dir, &["config", "commit.gpgsign", "false"]);
+    dir
+}
+
+fn run(dir: &Path, args: &[&str]) {
+    let mut command = crawrad_os::process::no_console("git");
+    command.args(args).current_dir(dir);
+    let out = crawrad_os::process::wait(&mut command).expect("git runs");
+    assert!(out.success, "git {args:?}: {}", out.merged());
+}
+
+fn write(dir: &Path, name: &str, text: &str) {
+    std::fs::write(dir.join(name), text).expect("the file");
+}
+
+fn state_of(dir: &Path, name: &str) -> (State, State) {
+    let status = read(dir).expect("git reads the repository");
+    status
+        .changes
+        .iter()
+        .find(|c| c.path == name)
+        .map(|c| (c.index, c.worktree))
+        .unwrap_or((State::Unchanged, State::Unchanged))
+}
+
+#[test]
+fn a_file_is_staged_then_unstaged_and_the_file_itself_is_untouched() {
+    let dir = repo("stage");
+    write(&dir, "kept.rs", "fn main() {}\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    assert_eq!(state_of(&dir, "kept.rs").0, State::Added);
+
+    unstage(&dir, &["kept.rs".to_string()]).expect("unstaged");
+    // Back to untracked, and still on disk: unstaging is not discarding.
+    assert_eq!(state_of(&dir, "kept.rs").0, State::Untracked);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("kept.rs")).expect("still there"),
+        "fn main() {}\n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_deletion_is_staged_too() {
+    // `git add` of a file that is gone is only a staged deletion with
+    // `--all`; without it, older git answers `did not match any files`.
+    let dir = repo("delete");
+    write(&dir, "going.rs", "fn main() {}\n");
+    stage(&dir, &["going.rs".to_string()]).expect("staged");
+    commit(&dir, "first").expect("committed");
+    std::fs::remove_file(dir.join("going.rs")).expect("removed");
+    stage(&dir, &["going.rs".to_string()]).expect("the deletion is staged");
+    assert_eq!(state_of(&dir, "going.rs").0, State::Deleted);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_commit_carries_a_message_of_several_lines_with_quotes_in_it() {
+    let dir = repo("commit");
+    write(&dir, "a.rs", "fn main() {}\n");
+    stage(&dir, &["a.rs".to_string()]).expect("staged");
+    // The shape that breaks a `-m`: newlines, a quote, a backtick and a
+    // character outside ASCII.
+    let message = "fix(ide): the Run card says \"Installing\"\n\nAnd a `backtick`, plus an em dash \u{2014} and acentuação.";
+    commit(&dir, message).expect("committed");
+
+    let subject = last_commit(&dir).expect("the last commit");
+    assert_eq!(subject, "fix(ide): the Run card says \"Installing\"");
+    let status = read(&dir).expect("git reads it");
+    assert!(!status.dirty(), "{:#?}", status.changes);
+
+    // And the message file does not stay behind: the next commit would
+    // silently reuse it.
+    assert!(!dir.join(".git").join("CRAWRAD_COMMITMSG").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_empty_message_is_refused_before_git_is_asked() {
+    let dir = repo("empty-msg");
+    write(&dir, "a.rs", "fn main() {}\n");
+    stage(&dir, &["a.rs".to_string()]).expect("staged");
+    let refusal = commit(&dir, "   \n  ").expect_err("refused");
+    assert_eq!(refusal, "a commit needs a message");
+    // Nothing happened: the file is still staged, waiting for a message.
+    assert_eq!(state_of(&dir, "a.rs").0, State::Added);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_commit_with_nothing_staged_fails_with_gits_own_words() {
+    let dir = repo("nothing");
+    write(&dir, "a.rs", "fn main() {}\n");
+    stage(&dir, &["a.rs".to_string()]).expect("staged");
+    commit(&dir, "first").expect("committed");
+    // Nothing staged now.
+    let refusal = commit(&dir, "again").expect_err("refused");
+    assert!(
+        refusal.to_lowercase().contains("nothing") || refusal.to_lowercase().contains("no changes"),
+        "git's own refusal should be shown, not ours: {refusal}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn discard_throws_the_change_away_and_leaves_the_committed_file() {
+    let dir = repo("discard");
+    write(&dir, "a.rs", "fn main() {}\n");
+    stage(&dir, &["a.rs".to_string()]).expect("staged");
+    commit(&dir, "first").expect("committed");
+    write(&dir, "a.rs", "fn main() { broken\n");
+    assert_eq!(state_of(&dir, "a.rs").1, State::Modified);
+
+    discard(&dir, &["a.rs".to_string()]).expect("discarded");
+    // Compared without the line endings: git checks the file out with the
+    // endings the person's `core.autocrlf` asks for, so on Windows the
+    // newline written above comes back as a carriage return and a newline.
+    // What is under test is the CONTENT returning, not whose newline won.
+    let back = std::fs::read_to_string(dir.join("a.rs")).expect("the file is back");
+    assert_eq!(back.replace("\r\n", "\n"), "fn main() {}\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_file_whose_name_looks_like_a_flag_is_still_a_file() {
+    // `--hard` as a file name is why every one of these passes paths after
+    // `--`. Without it git reads the person's own file as a flag.
+    let dir = repo("flagname");
+    write(&dir, "--hard", "not a flag\n");
+    stage(&dir, &["--hard".to_string()]).expect("staged");
+    assert_eq!(state_of(&dir, "--hard").0, State::Added);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn asking_for_nothing_is_not_a_failure() {
+    let dir = repo("nopaths");
+    assert_eq!(stage(&dir, &[]), Ok(()));
+    assert_eq!(unstage(&dir, &[]), Ok(()));
+    assert_eq!(discard(&dir, &[]), Ok(()));
+    let _ = std::fs::remove_dir_all(&dir);
+}

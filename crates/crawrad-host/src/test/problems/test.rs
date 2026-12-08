@@ -184,6 +184,9 @@ fn a_panic_leads_with_its_message_spot_and_the_projects_frames() {
     assert_eq!(p.reason, "The app panicked \u{2014} Run stopped");
     let rows = p.rows();
     let templates: Vec<&str> = rows.iter().map(Row::template).collect();
+    // Theirs under the first heading, the library frame under the second.
+    // Before #152 the second heading said the library frames were hidden,
+    // and the frame that explains the panic was not in the list at all.
     assert_eq!(
         templates,
         [
@@ -191,7 +194,20 @@ fn a_panic_leads_with_its_message_spot_and_the_projects_frames() {
             "ProblemHeading",
             "ProblemFrame",
             "ProblemFrame",
-            "ProblemHeading"
+            "ProblemHeading",
+            "ProblemFrame",
+        ]
+    );
+    assert_eq!(
+        rows.iter()
+            .filter_map(|r| match r {
+                Row::Heading { text } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>(),
+        [
+            "CALLED FROM (YOUR CODE)",
+            "IN DEPENDENCIES AND THE TOOLCHAIN"
         ]
     );
     assert_eq!(
@@ -203,8 +219,10 @@ fn a_panic_leads_with_its_message_spot_and_the_projects_frames() {
             meta: "thread 'main' \u{00b7} FormMain::divide".into(),
         }
     );
+    // The index is into the panic's frames and not into the list: the second
+    // frame of THEIRS is the third frame of the trace.
     assert!(
-        matches!(&rows[3], Row::Frame { frame: 1, place, .. } if place == "src/form_main.rs:30:13")
+        matches!(&rows[3], Row::Frame { frame: 2, place, .. } if place == "src/form_main.rs:30:13")
     );
 }
 
@@ -212,8 +230,8 @@ fn a_panic_leads_with_its_message_spot_and_the_projects_frames() {
 fn all_shows_panics_then_diagnostics_and_a_new_build_forgets_them() {
     let mut p = panicked();
     p.set_filter(Filter::Panics);
-    assert_eq!(p.rows().len(), 7);
-    assert!(matches!(p.rows()[5], Row::Problem { .. }));
+    assert_eq!(p.rows().len(), 8);
+    assert!(matches!(p.rows()[6], Row::Problem { .. }));
     p.populate(&[], None);
     assert!(p.panics.is_empty());
     assert_eq!(p.filter, Filter::All);
@@ -225,9 +243,57 @@ fn a_click_on_a_panic_or_a_frame_goes_to_its_line() {
     let at = p.panic_place(0, None).unwrap();
     assert!(at.file.ends_with(Path::new("src").join("form_main.rs")));
     assert_eq!((at.line, at.byte), (41, 8));
-    assert_eq!(p.panic_place(0, Some(1)).unwrap().line, 29);
+    assert_eq!(p.panic_place(0, Some(2)).unwrap().line, 29);
+    // Frame 1 is `std::rt::lang_start`, in a toolchain file that is not on
+    // this machine: the row is shown, and the click goes nowhere rather
+    // than somewhere wrong.
+    assert!(p.panic_place(0, Some(1)).is_none());
     assert!(p.panic_place(0, Some(9)).is_none());
     assert!(p.panic_place(3, None).is_none());
+}
+
+/// A release Run: the frames are named and the optimised build placed
+/// none of them. The shape is the one measured in
+/// `crawrad-project`'s `real_release.txt`.
+const RELEASE_PANIC: &str = "thread 'main' (19844) panicked at /rustc/abc/library/core/src/panicking.rs:271:5:\n\
+index out of bounds: the len is 2 but the index is 2\n\
+stack backtrace:\n\
+   0: core::panicking::panic_bounds_check\n\
+             at /rustc/abc/library/core/src/panicking.rs:271\n\
+   1: calc::main\n\
+   2: __ImageBase\n";
+
+#[test]
+fn a_release_run_says_what_it_has_instead_of_showing_an_empty_panic() {
+    let mut problems = Problems::default();
+    let root = std::env::temp_dir();
+    let sites = crawrad_project::panic_report::find_panics(RELEASE_PANIC, &root);
+    problems.show_panics(sites, RELEASE_PANIC, &root);
+    let rows = problems.rows();
+    let headings: Vec<&str> = rows
+        .iter()
+        .filter_map(|r| match r {
+            Row::Heading { text } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    // Nothing of theirs is placed, so there is no first heading -- and
+    // what there is says why, instead of a lone panic row with nothing
+    // under it, which is what this used to show.
+    assert_eq!(
+        headings,
+        [
+            "IN DEPENDENCIES AND THE TOOLCHAIN",
+            "NAMED BUT NOT PLACED \u{2014} a Debug Run gives these a line",
+        ]
+    );
+    // Their own function is in the list, which is the only sight of it
+    // an optimised build gives.
+    assert!(
+        rows.iter()
+            .any(|r| matches!(r, Row::Frame { function, .. } if function == "calc::main")),
+        "{rows:#?}"
+    );
 }
 
 #[test]

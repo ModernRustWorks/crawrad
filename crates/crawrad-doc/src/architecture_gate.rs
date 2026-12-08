@@ -342,7 +342,21 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// the last thing that needs it.
 /// Measured by the gate itself on the merged tree: it refused 34_405 and
 /// printed 34_549.
-/// Raised to 34_555 on 08/12/2026 (+6) by the browser Run showing its steps
+/// Raised to 34_568 on 08/12/2026 (+19) by the terminal panel showing a
+/// LIVE shell (#168): the tab opens a pty instead of a dead buffer, the
+/// input bar types into the shell that is already running, and the screen
+/// follows what that shell writes.
+///
+/// Nineteen lines, and the pty is not among them: the shell, the parser,
+/// the grid and the map of which tab owns which shell all live in
+/// `crawrad-terminal`, driven by tests against a real shell. What is here
+/// is the refresh -- and it only writes when the screen CHANGED, because
+/// setting the same text every frame would ask Makepad to redraw for ever
+/// and an idle terminal would cost a core.
+/// Measured by the gate itself on the merged tree: it refused 34_549 and
+/// printed 34_568.
+///
+/// Raised to 34_574 on 08/12/2026 (+6) by the browser Run showing its steps
 /// (#159). The Run card knew only what cargo said, and a browser Run is
 /// four steps of which three are silent in cargo's voice: install the
 /// target, build, package the page, start the server. It showed
@@ -353,10 +367,10 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// window ADOPTS it. The decision of where a card from elsewhere goes moved
 /// down too (`BuildState::adopt`), which is what took the first draft from
 /// eleven lines to six.
-/// Measured by the gate itself on the merged tree: it refused 34_549 and
-/// printed 34_555.
-/// Measured by the gate itself: it refused 34_400 and printed 34_406.
-/// LOWERED to 34_525 on 08/12/2026 (-30) by every build installing the
+/// Measured by the gate itself on the merged tree: it refused 34_568 and
+/// printed 34_574.
+///
+/// LOWERED to 34_544 on 08/12/2026 (-30) by every build installing the
 /// target it needs (#158), which is the rest of that issue after the
 /// browser Run.
 ///
@@ -371,9 +385,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// What it replaces: a cross build on a machine without the target died in
 /// `error[E0463]: can't find crate for 'std'`, a true sentence about
 /// nothing the person did.
-/// Measured by the gate itself on the merged tree: it refused 34_555 and
-/// printed 34_525.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_525;
+/// Measured by the gate itself on the merged tree: it refused 34_574 and
+/// printed 34_544.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_544;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
