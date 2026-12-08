@@ -29,6 +29,7 @@ use crawrad_doc::Doc;
 use crawrad_extension_host::ShellExtensionHost;
 use crawrad_host::HostModel;
 use crawrad_host::disk_watch::DiskWatch;
+use crawrad_host::source_control::SourceControl;
 use crawrad_insight::lsp_cell::LspCell;
 use crawrad_ir::{NodeId, Value};
 use makepad_code_editor::*;
@@ -237,6 +238,8 @@ mod references;
 mod rename;
 #[path = "ide_app/size_preview.rs"]
 mod size_preview;
+#[path = "ide_app/source_control.rs"]
+mod source_control;
 #[path = "ide_app/tests_panel.rs"]
 mod tests_panel;
 #[path = "ide_app/translations.rs"]
@@ -503,6 +506,9 @@ pub struct IdeApp {
     nav: NavHistory,
     #[rust]
     notes: NotesPanel,
+    /// What git says about the project, and the commit box (#153).
+    #[rust]
+    source_control: SourceControl,
     #[rust]
     inlay_hints_off: bool,
     /// rust-analyzer's pill while there is no client: offline, starting,

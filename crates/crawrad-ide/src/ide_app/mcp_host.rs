@@ -183,6 +183,7 @@ impl McpServer {
             "view.get_welcome" => Some(app.welcome_json(cx)),
             "view.get_explorer" => Some(app.explorer_drawn.clone()),
             "view.get_notes" => Some(app.notes_json(cx)),
+            "view.get_source_control" => Some(app.source_control_json(cx)),
             "view.get_tests" => Some(app.tests_json(cx)),
             "form.check" => Some(app.form_check_json()),
             "view.sizes" => Some(app.sizes_json()),

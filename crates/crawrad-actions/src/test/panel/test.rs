@@ -326,6 +326,7 @@ fn tab_and_template_names_never_change() {
         ("tab_problems", "PanelProblems"),
         ("tab_extensions", "PanelExtensions"),
         ("tab_notes", "PanelNotes"),
+        ("tab_sourcecontrol", "PanelSourcecontrol"),
         ("tab_tests", "PanelTests"),
         ("tab_testoutput", "PanelTestoutput"),
         ("tab_formcheck", "PanelFormcheck"),

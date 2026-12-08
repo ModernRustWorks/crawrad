@@ -1,0 +1,587 @@
+//! The Source Control panel: the branch, the message box, and the three
+//! lists of changed files (#153).
+//!
+//! The view paints what `crawrad_host::source_control` decided and reports
+//! what was pressed. It holds no opinion about git: which list a file is in,
+//! which button a row offers and whether Commit may be pressed all arrive
+//! already answered.
+
+use makepad_widgets::*;
+
+/// One drawn line.
+///
+/// `(heading, text, note, letter, folded, selected, staged, discard offered)`
+/// — a heading carries its title in `text` and its count in `note`; a file
+/// carries its name in `text` and the folders above it in `note`.
+///
+/// `staged` turns the main button's plus into a minus, and the last field is
+/// what shows the discard button at all. Both are decided by the model
+/// (`crawrad_host::source_control::view_rows`), so a row cannot offer a
+/// gesture the model would refuse.
+pub type ScRowParts = (bool, String, String, String, bool, bool, bool, bool);
+
+/// The head: `(branch, tracking, why Commit is blocked, Commit enabled, the
+/// one sentence that replaces the list, the Discard question)`.
+///
+/// The blocked sentence is shown whether or not the button is enabled,
+/// because a grey button with nothing beside it is the defect this panel
+/// exists to avoid repeating. The question is empty while nothing waits.
+pub type ScHeadParts = (String, String, String, bool, String, String);
+
+/// What the Source Control view was asked this frame.
+#[derive(Clone, Debug, DefaultNone, PartialEq)]
+pub enum SourceControlAction {
+    None,
+    /// Ask git again.
+    Refresh,
+    /// The commit message changed.
+    Message(String),
+    /// Commit what is staged.
+    Commit,
+    /// A heading was clicked: fold it or open it.
+    Fold(usize),
+    /// A file row was clicked: open the file.
+    Open(usize),
+    /// The row's or heading's main button: stage, or unstage.
+    Primary(usize),
+    /// The row's or heading's discard button: it only ASKS.
+    Discard(usize),
+    /// The question answered yes.
+    DiscardNow,
+    /// The question answered no.
+    Keep,
+}
+
+live_design! {
+    use link::shaders::*;
+    use link::widgets::*;
+    use link::theme::*;
+
+    ScText = <Label> {
+        width: Fit, height: Fit,
+        draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } color: #e7e7ea }
+        text: ""
+    }
+    ScMuted = <ScText> { draw_text: { color: #98989b } }
+    ScCode = <ScText> { draw_text: { text_style: <THEME_FONT_CODE> { font_size: 9.0 } } }
+
+    // The letter git writes for the change, in its own badge. Drawn, so the
+    // colour says the same thing as the letter for anyone who reads colour
+    // faster than text.
+    ScLetter = <RoundedView> {
+        width: 16.0, height: 16.0,
+        align: { x: 0.5, y: 0.5 },
+        // A 16 px pill takes 4, not 8: Makepad draws twice the border_radius.
+        draw_bg: { border_radius: 4.0, color: #00000000 }
+        mark = <ScCode> { draw_text: { text_style: { font_size: 8.5 } } text: "" }
+    }
+
+    ScChevron = <View> {
+        width: 10.0, height: 10.0,
+        show_bg: true,
+        draw_bg: {
+            instance open: 1.0
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let c = self.rect_size * 0.5;
+                if self.open > 0.5 {
+                    sdf.move_to(c.x - 3.0, c.y - 1.5);
+                    sdf.line_to(c.x, c.y + 1.5);
+                    sdf.line_to(c.x + 3.0, c.y - 1.5);
+                } else {
+                    sdf.move_to(c.x - 1.5, c.y - 3.0);
+                    sdf.line_to(c.x + 1.5, c.y);
+                    sdf.line_to(c.x - 1.5, c.y + 3.0);
+                }
+                sdf.stroke(#98989b, 1.2);
+                return sdf.result;
+            }
+        }
+    }
+
+    // `+` to stage and `-` to unstage: one button, one instance, so a row
+    // cannot show the wrong one while the model says otherwise.
+    ScPrimary = <Button> {
+        width: 20.0, height: 20.0, text: "", margin: 0.0, padding: 0.0
+        draw_bg: {
+            instance minus: 0.0
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let c = self.rect_size * 0.5;
+                let ink = mix(#b7b7ba, #ffffff, self.hover);
+                sdf.move_to(c.x - 4.0, c.y);
+                sdf.line_to(c.x + 4.0, c.y);
+                sdf.stroke(ink, 1.4);
+                if self.minus < 0.5 {
+                    sdf.move_to(c.x, c.y - 4.0);
+                    sdf.line_to(c.x, c.y + 4.0);
+                    sdf.stroke(ink, 1.4);
+                }
+                return sdf.result;
+            }
+        }
+    }
+
+    // The discard arrow: an open ring turning back on itself.
+    ScDiscard = <Button> {
+        width: 20.0, height: 20.0, text: "", margin: 0.0, padding: 0.0
+        draw_bg: {
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let c = self.rect_size * 0.5;
+                let ink = mix(#b7b7ba, #e2726b, self.hover);
+                sdf.arc_round_caps(c.x, c.y, 5.0, 2.0, 7.0, 1.3);
+                sdf.fill(ink);
+                sdf.move_to(c.x - 5.0, c.y - 4.0);
+                sdf.line_to(c.x - 5.0, c.y - 0.5);
+                sdf.line_to(c.x - 1.5, c.y - 0.5);
+                sdf.stroke(ink, 1.3);
+                return sdf.result;
+            }
+        }
+    }
+
+    ScRefresh = <Button> {
+        width: 22.0, height: 22.0, text: ""
+        draw_bg: {
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let c = self.rect_size * 0.5;
+                let ink = mix(#b7b7ba, #ffffff, self.hover);
+                sdf.arc_round_caps(c.x, c.y, 5.5, 0.6, 5.6, 1.4);
+                sdf.fill(ink);
+                sdf.move_to(c.x + 5.5, c.y - 4.5);
+                sdf.line_to(c.x + 5.5, c.y - 0.5);
+                sdf.line_to(c.x + 1.5, c.y - 0.5);
+                sdf.stroke(ink, 1.4);
+                return sdf.result;
+            }
+        }
+    }
+
+    ScRow = <View> {
+        width: Fill, height: 22.0,
+        flow: Overlay,
+        show_bg: true,
+        draw_bg: { color: #00000000 }
+        btn = <Button> {
+            width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: ""
+            draw_bg: { border_size: 0.0, color: #00000000, color_hover: #262a31, color_down: #262a31 }
+        }
+        face = <View> {
+            width: Fill, height: Fill,
+            flow: Right, align: { y: 0.5 },
+            padding: { left: 12.0, right: 8.0 },
+            spacing: 6.0,
+            // The folder is cut where its box ends instead of running past it
+            // and taking the two buttons off the panel with it.
+            clip_x: true,
+            chevron = <ScChevron> {}
+            // The letter sits on the LEFT, and it is not a matter of taste:
+            // on the right a deep folder pushed it off the row and it
+            // vanished, and a mark that is sometimes invisible is worse than
+            // one in a place that never moves.
+            letter = <ScLetter> {}
+            name = <ScCode> {}
+            // A FIXED box, because the two things that can go wrong here both
+            // did: let it grow (Fit) and a deep folder pushes the buttons off
+            // the panel; let it share (Fill) and the text wraps and the row
+            // climbs over the one above it. The whole path is still in the
+            // row's `path`, which is what the MCP read gives.
+            // `Fit`, so it never wraps -- this Makepad decides wrapping by
+            // the box and ignores `wrap:` on a label, and a wrapped folder
+            // grew the row and climbed over the one above it. What keeps it
+            // from pushing the buttons off the panel instead is that the
+            // model sends it already cut (`source_control::FOLDER_ROOM`).
+            note = <ScMuted> {
+                width: Fit, height: Fit,
+                draw_text: { text_style: { font_size: 8.0 } }
+            }
+            spacer = <View> { width: Fill, height: 1.0 }
+            discard = <ScDiscard> {}
+            primary = <ScPrimary> {}
+        }
+    }
+
+    pub SourceControlView = {{SourceControlView}} {
+        width: Fill, height: Fill,
+        flow: Down,
+        header = <View> {
+            width: Fill, height: Fit,
+            flow: Right, align: { y: 0.5 }, spacing: 8.0,
+            padding: { left: 12.0, right: 12.0, top: 10.0, bottom: 8.0 },
+            branch = <ScText> { draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 9.5 } } }
+            tracking = <ScMuted> { draw_text: { text_style: { font_size: 8.5 } } }
+            spacer = <View> { width: Fill, height: 1.0 }
+            refresh = <ScRefresh> {}
+        }
+        message = <TextInput> {
+            width: Fill, height: 26.0,
+            margin: { left: 12.0, right: 12.0, bottom: 6.0 },
+            empty_text: "Message"
+        }
+        commit_bar = <View> {
+            width: Fill, height: Fit,
+            flow: Down, spacing: 5.0,
+            padding: { left: 12.0, right: 12.0, bottom: 8.0 },
+            commit = <Button> {
+                width: Fit, height: 24.0,
+                padding: { left: 12.0, right: 12.0 },
+                text: "Commit"
+                draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffffff }
+                draw_bg: {
+                    border_radius: 4.0, border_size: 1.0,
+                    color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
+                    border_color_1: #de5a2b, border_color_2: #de5a2b
+                }
+            }
+            why = <ScMuted> {
+                width: Fill, height: Fit,
+                draw_text: { wrap: Word, text_style: { font_size: 8.5 } color: #8d8d90 }
+            }
+        }
+        // The question a Discard asks. It is a bar and not a dialog because
+        // the answer belongs beside the list it is about -- and because this
+        // panel must never throw work away on one click.
+        question_bar = <RoundedView> {
+            width: Fill, height: Fit,
+            flow: Down, spacing: 6.0,
+            margin: { left: 12.0, right: 12.0, bottom: 8.0 },
+            padding: 8.0,
+            visible: false,
+            draw_bg: { border_radius: 4.0, border_size: 1.0, color: #3a2224, border_color: #6b3530 }
+            question = <ScText> {
+                width: Fill, height: Fit,
+                draw_text: { text_style: { font_size: 8.5 } color: #f2a3a0 }
+            }
+            answers = <View> {
+                width: Fill, height: Fit,
+                flow: Right, spacing: 8.0,
+                discard_now = <Button> {
+                    width: Fit, height: 22.0,
+                    padding: { left: 10.0, right: 10.0 },
+                    text: "Discard"
+                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffffff }
+                    draw_bg: {
+                        border_radius: 4.0, border_size: 1.0,
+                        color: #8f3a35, color_hover: #a4433d, color_down: #7c312d,
+                        border_color_1: #8f3a35, border_color_2: #8f3a35
+                    }
+                }
+                keep = <Button> {
+                    width: Fit, height: 22.0,
+                    padding: { left: 10.0, right: 10.0 },
+                    text: "Keep"
+                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #e7e7ea }
+                    draw_bg: {
+                        border_radius: 4.0, border_size: 1.0,
+                        color: #2b2b2d, color_hover: #343437, color_down: #3a3a3d,
+                        border_color_1: #4d4f52, border_color_2: #4d4f52
+                    }
+                }
+            }
+        }
+        <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #2b2e30 } }
+        empty = <ScMuted> { margin: { left: 12.0, top: 10.0 } }
+        list = <PortalList> {
+            width: Fill, height: Fill,
+            scroll_bar: <ScrollBar> {}
+            ScRow = <ScRow> {}
+        }
+    }
+}
+
+/// The badge of a letter: its ink and its background.
+///
+/// git's own letters, and the colours the rest of the IDE already uses for
+/// the same three ideas — added green, changed amber, gone red.
+fn badge(letter: &str) -> (Vec4, Vec4) {
+    match letter {
+        "A" => (
+            vec4(0.624, 0.824, 0.549, 1.0),
+            vec4(0.122, 0.200, 0.133, 1.0),
+        ),
+        "M" | "T" => (
+            vec4(0.886, 0.729, 0.439, 1.0),
+            vec4(0.204, 0.173, 0.110, 1.0),
+        ),
+        "D" => (
+            vec4(0.949, 0.639, 0.627, 1.0),
+            vec4(0.227, 0.133, 0.141, 1.0),
+        ),
+        "R" | "C" => (vec4(0.561, 0.722, 1.0, 1.0), vec4(0.110, 0.149, 0.227, 1.0)),
+        // `U` is both untracked and unmerged, and neither is a change to
+        // something that was there: plain grey, like the folders.
+        _ => (
+            vec4(0.718, 0.718, 0.729, 1.0),
+            vec4(0.149, 0.161, 0.169, 1.0),
+        ),
+    }
+}
+
+/// The Source Control side view.
+#[derive(Live, LiveHook, Widget)]
+pub struct SourceControlView {
+    #[deref]
+    view: View,
+    #[rust]
+    rows: Vec<ScRowParts>,
+    #[rust]
+    row_rects: Vec<(usize, Rect)>,
+}
+
+impl Widget for SourceControlView {
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
+        let act = self.action(&actions);
+        if act != SourceControlAction::None {
+            cx.widget_action(self.widget_uid(), &scope.path, act);
+        }
+    }
+
+    fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        self.row_rects.clear();
+        while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
+            let holder = step.as_portal_list();
+            let Some(mut list) = holder.borrow_mut() else {
+                continue;
+            };
+            list.set_item_range(cx, 0, self.rows.len());
+            while let Some(i) = list.next_visible_item(cx) {
+                let Some((head, text, note, letter, folded, selected, staged, discardable)) =
+                    self.rows.get(i)
+                else {
+                    continue;
+                };
+                let item = list.item(cx, i, live_id!(ScRow));
+                let bg = match selected {
+                    true => vec4(0.114, 0.176, 0.239, 1.0),
+                    false => vec4(0.0, 0.0, 0.0, 0.0),
+                };
+                // A heading keeps its chevron and gets no letter; a file is
+                // the other way about, and both sit on the same row so the
+                // name of every file lines up with the name of its list.
+                let indent = if *head { 10.0 } else { 24.0 };
+                item.apply_over(
+                    cx,
+                    live! { draw_bg: { color: (bg) } face: { padding: { left: (indent) } } },
+                );
+                item.view(id!(face.chevron)).apply_over(
+                    cx,
+                    live! {
+                        width: (if *head { 10.0 } else { 0.0 }),
+                        draw_bg: { open: (if *folded { 0.0 } else { 1.0 }) }
+                    },
+                );
+                let name = item.label(id!(face.name));
+                name.set_text(cx, text);
+                let weight = match head {
+                    true => vec4(0.596, 0.596, 0.608, 1.0),
+                    false => vec4(0.906, 0.906, 0.918, 1.0),
+                };
+                name.apply_over(cx, live! { draw_text: { color: (weight) } });
+                item.label(id!(face.note)).set_text(cx, note);
+                let badge_view = item.view(id!(face.letter));
+                badge_view.set_visible(cx, !*head);
+                if !*head {
+                    let (ink, back) = badge(letter);
+                    badge_view.apply_over(cx, live! { draw_bg: { color: (back) } });
+                    let mark = badge_view.label(id!(mark));
+                    mark.set_text(cx, letter);
+                    mark.apply_over(cx, live! { draw_text: { color: (ink) } });
+                }
+                item.button(id!(face.primary)).apply_over(
+                    cx,
+                    live! { draw_bg: { minus: (if *staged { 1.0 } else { 0.0 }) } },
+                );
+                // The model decides where a discard is offered at all: not on
+                // what is staged (unstage it first -- one click, and the
+                // reversible one) and not on a conflict (it is resolved).
+                item.button(id!(face.discard)).set_visible(cx, *discardable);
+                item.draw_all(cx, scope);
+                let r = item.area().rect(cx);
+                if r.size.x > 0.0 && r.size.y > 0.0 {
+                    self.row_rects.push((i, r));
+                }
+            }
+        }
+        DrawStep::done()
+    }
+}
+
+impl SourceControlView {
+    /// Paints the head and the lists.
+    pub fn set_view(&mut self, cx: &mut Cx, head: ScHeadParts, rows: Vec<ScRowParts>) {
+        let (branch, tracking, why, can_commit, empty, question) = head;
+        self.view.label(id!(header.branch)).set_text(cx, &branch);
+        self.view
+            .label(id!(header.tracking))
+            .set_text(cx, &tracking);
+        self.view.label(id!(commit_bar.why)).set_text(cx, &why);
+        let commit = self.view.button(id!(commit_bar.commit));
+        commit.set_enabled(cx, can_commit);
+        let shade = match can_commit {
+            true => vec4(0.871, 0.353, 0.169, 1.0),
+            false => vec4(0.208, 0.208, 0.216, 1.0),
+        };
+        commit.apply_over(
+            cx,
+            live! { draw_bg: { color: (shade), border_color_1: (shade), border_color_2: (shade) } },
+        );
+        let bar = self.view.view(id!(question_bar));
+        bar.set_visible(cx, !question.is_empty());
+        bar.label(id!(question)).set_text(cx, &question);
+        let label = self.view.label(id!(empty));
+        label.set_text(cx, &empty);
+        label.set_visible(cx, !empty.is_empty());
+        self.rows = rows;
+        self.view.portal_list(id!(list)).redraw(cx);
+        self.redraw(cx);
+    }
+
+    /// Writes the message box, for a caller that changed it elsewhere.
+    pub fn set_message(&mut self, cx: &mut Cx, message: &str) {
+        self.view.text_input(id!(message)).set_text(cx, message);
+    }
+
+    /// What the user did this frame.
+    pub fn action(&mut self, actions: &Actions) -> SourceControlAction {
+        for a in actions {
+            if let Some(w) = a.downcast_ref::<WidgetAction>()
+                && w.widget_uid == self.widget_uid()
+                && let Some(act) = w.action.downcast_ref::<SourceControlAction>()
+            {
+                return act.clone();
+            }
+        }
+        if self.view.button(id!(header.refresh)).clicked(actions) {
+            return SourceControlAction::Refresh;
+        }
+        if self.view.button(id!(commit_bar.commit)).clicked(actions) {
+            return SourceControlAction::Commit;
+        }
+        let yes = id!(question_bar.answers.discard_now);
+        if self.view.button(yes).clicked(actions) {
+            return SourceControlAction::DiscardNow;
+        }
+        if self
+            .view
+            .button(id!(question_bar.answers.keep))
+            .clicked(actions)
+        {
+            return SourceControlAction::Keep;
+        }
+        if let Some(text) = self.view.text_input(id!(message)).changed(actions) {
+            return SourceControlAction::Message(text);
+        }
+        let list = self.view.portal_list(id!(list));
+        for (i, item) in list.items_with_actions(actions) {
+            // The two buttons are read BEFORE the row, because they sit on
+            // top of it: a click on `+` is also a click on the row.
+            if item.button(id!(face.primary)).clicked(actions) {
+                return SourceControlAction::Primary(i);
+            }
+            if item.button(id!(face.discard)).clicked(actions) {
+                return SourceControlAction::Discard(i);
+            }
+            if !item.button(id!(btn)).clicked(actions) {
+                continue;
+            }
+            return match self.rows.get(i).is_some_and(|row| row.0) {
+                true => SourceControlAction::Fold(i),
+                false => SourceControlAction::Open(i),
+            };
+        }
+        SourceControlAction::None
+    }
+
+    /// Where each visible row was drawn during the last frame.
+    pub fn captured_rects(&self) -> Vec<(usize, Rect)> {
+        self.row_rects.clone()
+    }
+
+    /// How many lines the panel is holding.
+    pub fn rows_count(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// The panel as the MCP reads it.
+    pub fn rows_json_with_rects(&self, rects: &[(usize, [f64; 4])]) -> String {
+        let rows: Vec<serde_json::Value> = self
+            .rows
+            .iter()
+            .enumerate()
+            .map(
+                |(i, (head, text, note, letter, folded, selected, staged, discardable))| {
+                    let rect = rects.iter().find(|(n, _)| *n == i).map(|(_, r)| *r);
+                    serde_json::json!({
+                        "head": head,
+                        "text": text,
+                        "note": note,
+                        "letter": letter,
+                        "folded": folded,
+                        "selected": selected,
+                        "staged": staged,
+                        "discardable": discardable,
+                        "rect": rect,
+                    })
+                },
+            )
+            .collect();
+        serde_json::json!({
+            "branch": self.view.label(id!(header.branch)).text(),
+            "tracking": self.view.label(id!(header.tracking)).text(),
+            "why": self.view.label(id!(commit_bar.why)).text(),
+            "empty": self.view.label(id!(empty)).text(),
+            "question": self.view.view(id!(question_bar)).label(id!(question)).text(),
+            "message": self.view.text_input(id!(message)).text(),
+            "rows": rows,
+        })
+        .to_string()
+    }
+}
+
+impl SourceControlViewRef {
+    pub fn set_view(&self, cx: &mut Cx, head: ScHeadParts, rows: Vec<ScRowParts>) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.set_view(cx, head, rows);
+        }
+    }
+
+    pub fn set_message(&self, cx: &mut Cx, message: &str) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.set_message(cx, message);
+        }
+    }
+
+    pub fn action(&self, actions: &Actions) -> SourceControlAction {
+        self.borrow_mut()
+            .map(|mut inner| inner.action(actions))
+            .unwrap_or(SourceControlAction::None)
+    }
+
+    /// Where each visible row was drawn during the last frame.
+    pub fn captured_rects(&self) -> Vec<(usize, Rect)> {
+        self.borrow()
+            .map(|inner| inner.captured_rects())
+            .unwrap_or_default()
+    }
+
+    /// The list itself, for a caller that measures geometry.
+    pub fn portal_list(&self) -> PortalListRef {
+        match self.borrow() {
+            Some(inner) => inner.view.portal_list(id!(list)),
+            None => PortalListRef::default(),
+        }
+    }
+
+    pub fn rows_count(&self) -> usize {
+        self.borrow().map(|inner| inner.rows_count()).unwrap_or(0)
+    }
+
+    pub fn rows_json_with_rects(&self, rects: &[(usize, [f64; 4])]) -> String {
+        self.borrow()
+            .map(|inner| inner.rows_json_with_rects(rects))
+            .unwrap_or_default()
+    }
+}

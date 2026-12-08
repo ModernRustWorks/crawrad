@@ -1125,6 +1125,7 @@ dependencies = [
  "crawrad-note",
  "crawrad-os",
  "crawrad-project",
+ "crawrad-vcs",
  "serde_json",
  "sha2 0.10.9",
  "similar",

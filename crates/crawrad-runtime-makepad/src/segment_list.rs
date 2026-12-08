@@ -283,6 +283,38 @@ pub fn rect_of(r: Rect) -> [f64; 4] {
     [r.pos.x, r.pos.y, r.size.x, r.size.y]
 }
 
+/// **Where each row of a panel's list was drawn**, for an MCP read.
+///
+/// Two answers, and the first one is the one to trust: a widget that recorded
+/// its rows while drawing already knows, and a row that scrolled out of sight
+/// has no rectangle at all. Only when nothing was recorded does this walk the
+/// list and ask it, which is what a panel that has not been drawn yet needs.
+///
+/// It lives here because three panels had the same twenty lines written out,
+/// and because it is geometry: the shell is not where this has to be read.
+#[crawrad_note::note("segment-list-drawn-rects")]
+pub fn drawn_rects(
+    cx: &Cx,
+    list: &PortalListRef,
+    count: usize,
+    captured: &[(usize, Rect)],
+) -> Vec<(usize, [f64; 4])> {
+    let seen = || captured.iter().map(|(i, r)| (*i, *r)).collect::<Vec<_>>();
+    let walked = || {
+        (0..count)
+            .filter_map(|i| list.get_item(i).map(|(_, item)| (i, item.area().rect(cx))))
+            .collect::<Vec<_>>()
+    };
+    let rows = match captured.is_empty() {
+        true => walked(),
+        false => seen(),
+    };
+    rows.into_iter()
+        .filter(|(_, r)| r.size.x > 0.0 && r.size.y > 0.0)
+        .map(|(i, r)| (i, rect_of(r)))
+        .collect()
+}
+
 #[cfg(test)]
 #[path = "test/segment_list/test.rs"]
 mod tests;

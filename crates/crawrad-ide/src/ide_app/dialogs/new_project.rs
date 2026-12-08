@@ -818,6 +818,7 @@ impl IdeApp {
         let instance = std::env::var("CRAWRAD_INSTANCE").unwrap_or_else(|_| "default".to_string());
         crate::ide_app::mcp_host::sync_workspace_mcp_config(raiz, &instance);
         self.refresh_notes(cx);
+        self.refresh_source_control(cx);
         self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
     }
 

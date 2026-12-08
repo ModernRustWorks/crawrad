@@ -30,6 +30,7 @@ impl MatchEvent for IdeApp {
             self.restore_desktop(cx, &root, true);
         }
         self.refresh_notes(cx);
+        self.refresh_source_control(cx);
         // Window bounds are fitted in handle_event via fit_on_screen_once.
     }
 

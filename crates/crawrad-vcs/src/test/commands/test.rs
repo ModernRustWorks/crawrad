@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{commit, discard, last_commit, stage, unstage};
+use super::{commit, discard, last_commit, remove_untracked, stage, unstage};
 use crate::status::{State, read};
 
 /// A repository of its own for each test, built with the person's git.
@@ -152,5 +152,68 @@ fn asking_for_nothing_is_not_a_failure() {
     assert_eq!(stage(&dir, &[]), Ok(()));
     assert_eq!(unstage(&dir, &[]), Ok(()));
     assert_eq!(discard(&dir, &[]), Ok(()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn discard_refuses_the_whole_call_when_one_path_is_untracked() {
+    // Measured, and it is why the panel splits the list: `restore` works
+    // from the index, an untracked file is in no index, and git answers
+    // `did not match any file(s) known to git` -- having restored NOTHING,
+    // not even the tracked file named beside it.
+    let dir = repo("discard-mixed");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+    write(&dir, "kept.rs", "one\ntwo\n");
+    write(&dir, "fresh.rs", "new\n");
+
+    let why = discard(&dir, &["kept.rs".to_string(), "fresh.rs".to_string()])
+        .expect_err("git refuses the pathspec");
+    assert!(why.contains("fresh.rs"), "git said: {why}");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("kept.rs")).expect("still there"),
+        "one\ntwo\n",
+        "the tracked file was not restored either"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn remove_untracked_deletes_the_new_file_and_leaves_the_rest() {
+    let dir = repo("clean");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+    write(&dir, "fresh.rs", "new\n");
+    assert_eq!(state_of(&dir, "fresh.rs").1, State::Untracked);
+
+    remove_untracked(&dir, &["fresh.rs".to_string()]).expect("removed");
+
+    assert!(!dir.join("fresh.rs").exists(), "the new file is gone");
+    assert!(
+        dir.join("kept.rs").exists(),
+        "the committed file is untouched"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn remove_untracked_leaves_a_tracked_file_alone() {
+    // `clean` only ever touches what git does not track, and this is what
+    // makes the panel's split safe in the other direction too.
+    let dir = repo("clean-tracked");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+    write(&dir, "kept.rs", "one\ntwo\n");
+
+    remove_untracked(&dir, &["kept.rs".to_string()]).expect("git says nothing to do");
+
+    assert_eq!(
+        std::fs::read_to_string(dir.join("kept.rs")).expect("still there"),
+        "one\ntwo\n"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

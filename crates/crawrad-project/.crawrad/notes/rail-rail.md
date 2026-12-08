@@ -7,7 +7,7 @@ author:
 created: 
 title: "RAIL"
 tags: []
-signature: "pub const RAIL : & [Panel] = & [Panel :: Explorer , Panel :: Components , Panel :: Inspector , Panel :: Packages , Panel :: Tests , Panel :: Debug , Panel :: Extensions ,]"
+signature: "pub const RAIL : & [Panel] = & [Panel :: Explorer , Panel :: Components , Panel :: Inspector , Panel :: Packages , Panel :: Tests , Panel :: Debug , Panel :: Extensions , Panel :: SourceControl ,]"
 ---
 
 The rail, top to bottom.
