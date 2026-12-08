@@ -259,10 +259,21 @@ impl IdeApp {
     }
 
     #[note("ide-app-debug-ideapp-write-debug-row")]
-    pub(super) fn write_debug_row(cx: &mut Cx, item: &WidgetRef, row: &Row) {
+    pub(super) fn write_debug_row(
+        cx: &mut Cx,
+        item: &WidgetRef,
+        row: &Row,
+        brush: &(Texture, f64),
+    ) {
         if let Row::Watch { .. } = row {
-            item.button(id!(face.fechar))
-                .set_text(cx, icon::Chrome::Close.glyph());
+            let x = item.widget(id!(face.fechar)).view(id!(icone.glyph));
+            crate::ide_app::class_icon_strip::chrome_into(
+                cx,
+                &x,
+                icon::Chrome::Close,
+                &brush.0,
+                brush.1,
+            );
         }
         let opens = match row {
             Row::Variable {
@@ -277,12 +288,19 @@ impl IdeApp {
             _ => None,
         };
         if let Some((depth, reference, open)) = opens {
+            // A variable with nothing under it has no chevron, and hiding
+            // it is how that is said now -- the label version wrote an
+            // empty string into the same slot (#194).
             let chevron = match (reference != 0, open) {
-                (false, _) => "",
-                (true, false) => icon::Chrome::ChevronRight.glyph(),
-                (true, true) => icon::Chrome::ChevronDown.glyph(),
+                (false, _) => None,
+                (true, false) => Some(icon::Chrome::ChevronRight),
+                (true, true) => Some(icon::Chrome::ChevronDown),
             };
-            item.label(id!(face.marca)).set_text(cx, chevron);
+            let marca = item.view(id!(face.marca));
+            marca.set_visible(cx, chevron.is_some());
+            if let Some(papel) = chevron {
+                crate::ide_app::class_icon_strip::chrome_into(cx, &marca, papel, &brush.0, brush.1);
+            }
             let indent = 6.0 + 12.0 * depth as f64;
             item.view(id!(face))
                 .apply_over(cx, live! { padding: { left: (indent) } });

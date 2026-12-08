@@ -40,25 +40,19 @@ impl IdeApp {
         }
         for c in toolbar::Command::ALL {
             let button = self.bar_button(*c);
-            match c.caption() {
+            // EVERY command draws its icon now (#194). A captioned one keeps
+            // the slot beside its word; the rest have the drawing laid over
+            // the button, and there is no longer an exception list.
+            let id = LiveId::from_str(c.widget());
+            let slot = match c.caption() {
                 Some(word) => {
                     button.set_text(cx, word);
-                    let id = LiveId::from_str(c.widget());
-                    let path = [
-                        live_id!(top_titlebar),
-                        id,
-                        live_id!(icon_slot),
-                        live_id!(glyph),
-                    ];
-                    self.write_chrome_icon(cx, &path, c.icon());
+                    live_id!(icon_slot)
                 }
-                None if Self::DRAWS_ITS_ICON.contains(c) => {
-                    let id = LiveId::from_str(c.widget());
-                    let path = [live_id!(top_titlebar), id, live_id!(icone), live_id!(glyph)];
-                    self.write_chrome_icon(cx, &path, c.icon());
-                }
-                None => button.set_text(cx, c.icon().glyph()),
-            }
+                None => live_id!(icone),
+            };
+            let path = [live_id!(top_titlebar), id, slot, live_id!(glyph)];
+            self.write_chrome_icon(cx, &path, c.icon());
         }
         self.write_debug_bar(cx);
         // The rest of the chrome: the gear at the bottom of the rail and the chevron menu of the Run button.
@@ -190,27 +184,9 @@ impl IdeApp {
         // A command whose button DRAWS its icon (#181) has the same shape a
         // captioned one always had: the button is a child named `button`,
         // with the drawing laid over it.
-        match c.caption().is_some() || Self::DRAWS_ITS_ICON.contains(&c) {
-            true => self.ui.widget(&[live_id!(top_titlebar), id, part]),
-            false => self.ui.widget(&[live_id!(top_titlebar), id]),
-        }
+        // Every command's button is a child now: captioned or not.
+        self.ui.widget(&[live_id!(top_titlebar), id, part])
     }
-
-    /// The toolbar commands whose buttons already draw their icon instead of
-    /// writing a character of a font. The list shrinks to nothing as the rest
-    /// move, and then it goes (#181).
-    const DRAWS_ITS_ICON: [toolbar::Command; 10] = [
-        toolbar::Command::Preview,
-        toolbar::Command::Undo,
-        toolbar::Command::Redo,
-        toolbar::Command::Save,
-        toolbar::Command::SaveAll,
-        toolbar::Command::DebugPause,
-        toolbar::Command::DebugStop,
-        toolbar::Command::StepOver,
-        toolbar::Command::StepInto,
-        toolbar::Command::StepOut,
-    ];
 
     /// The WHOLE of a toolbar command's widget: the overlay when its icon is
     /// a drawing, the button itself when it is not (#181).

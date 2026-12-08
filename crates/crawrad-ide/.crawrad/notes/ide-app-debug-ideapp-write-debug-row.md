@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::write_debug_row"
 tags: []
-signature: "pub (super) fn write_debug_row (cx : & mut Cx , item : & WidgetRef , row : & Row)"
+signature: "pub (super) fn write_debug_row (cx : & mut Cx , item : & WidgetRef , row : & Row , brush : & (Texture , f64))"
 ---
 
 One row of the Run and Debug list.

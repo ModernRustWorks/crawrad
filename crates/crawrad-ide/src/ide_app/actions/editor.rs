@@ -70,7 +70,11 @@ impl IdeApp {
             for (i, item) in tira.items_with_actions(actions) {
                 let i = match self.host.strip_target(i) {
                     crawrad_host::StripClick::Form(f) => {
-                        if item.button(id!(tab_close)).clicked(actions) {
+                        if item
+                            .widget(id!(tab_close))
+                            .button(id!(button))
+                            .clicked(actions)
+                        {
                             form_to_close = Some(f);
                         } else if item.button(id!(tab_label)).clicked(actions) {
                             form_to_front = Some(f);
@@ -79,7 +83,11 @@ impl IdeApp {
                     }
                     crawrad_host::StripClick::File(a) => a,
                 };
-                if item.button(id!(tab_close)).clicked(actions) {
+                if item
+                    .widget(id!(tab_close))
+                    .button(id!(button))
+                    .clicked(actions)
+                {
                     fechar = Some(i);
                 } else if item.button(id!(tab_label)).clicked(actions) {
                     abrir = Some(i);

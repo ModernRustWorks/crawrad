@@ -231,41 +231,53 @@ live_design! {
                 text_style: <THEME_FONT_REGULAR> { font_size: (CRAWRAD_FONTE_CORPO) }
             }
         }
-        tab_close = <Button> {
+        tab_close = <View> {
             width: (CRAWRAD_ABA_FECHAR), height: (CRAWRAD_ABA_FECHAR),
-            margin: 0., padding: 0.,
-            align: { x: 0.5, y: 0.5 }
-            draw_bg: {
-                color_dither: 0.0
-                border_radius: 0.0
-                color: #0000
-                color_hover: (CRAWRAD_CONTROLE)
-                color_down: (CRAWRAD_CONTROLE)
-                color_focus: #0000
-                border_size: 0.0
-                instance dirty: 0.0
-                uniform color_dot: (CRAWRAD_ACENTO)
-                fn pixel(self) -> vec4 {
-                    let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                    sdf.box(0.0, 0.0, self.rect_size.x, self.rect_size.y, 2.0);
-                    sdf.fill(mix(self.color, self.color_hover, max(self.hover, self.down)));
-                    sdf.circle(self.rect_size.x * 0.5, self.rect_size.y * 0.5, 3.5);
-                    sdf.fill(vec4(self.color_dot.rgb, self.color_dot.a * self.dirty * (1.0 - self.hover)));
-                    return sdf.result;
+            flow: Overlay,
+            // The button keeps its own shader -- the orange dot that
+            // says the file is unsaved is painted there -- and the X is
+            // DRAWN over it (#194). The drawing carries the same rule the
+            // button's text used to: it gives its place to the dot while
+            // the file is dirty, and comes back under the mouse.
+            button = <Button> {
+                width: (CRAWRAD_ABA_FECHAR), height: (CRAWRAD_ABA_FECHAR),
+                margin: 0., padding: 0.,
+                align: { x: 0.5, y: 0.5 }
+                draw_bg: {
+                    color_dither: 0.0
+                    border_radius: 0.0
+                    color: #0000
+                    color_hover: (CRAWRAD_CONTROLE)
+                    color_down: (CRAWRAD_CONTROLE)
+                    color_focus: #0000
+                    border_size: 0.0
+                    instance dirty: 0.0
+                    uniform color_dot: (CRAWRAD_ACENTO)
+                    fn pixel(self) -> vec4 {
+                        let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                        sdf.box(0.0, 0.0, self.rect_size.x, self.rect_size.y, 2.0);
+                        sdf.fill(mix(self.color, self.color_hover, max(self.hover, self.down)));
+                        sdf.circle(self.rect_size.x * 0.5, self.rect_size.y * 0.5, 3.5);
+                        sdf.fill(vec4(self.color_dot.rgb, self.color_dot.a * self.dirty * (1.0 - self.hover)));
+                        return sdf.result;
+                    }
+                }
+                draw_text: {
+                    // The X hides while the tab is dirty, unless the mouse is on it.
+                    instance dirty: 0.0
+                    fn get_color(self) -> vec4 {
+                        let c = mix(mix(self.color, self.color_hover, self.hover), self.color_down, self.down);
+                        return vec4(c.rgb, c.a * mix(1.0, self.hover, self.dirty));
+                    }
+                    color: (CRAWRAD_TEXTO_TERCIARIO)
+                    color_hover: (CRAWRAD_TEXTO_PRIMARIO)
+                    color_down: (CRAWRAD_TEXTO_PRIMARIO)
+                    color_focus: (CRAWRAD_TEXTO_TERCIARIO)
+                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_ABA_FECHAR) }
                 }
             }
-            draw_text: {
-                // The X hides while the tab is dirty, unless the mouse is on it.
-                instance dirty: 0.0
-                fn get_color(self) -> vec4 {
-                    let c = mix(mix(self.color, self.color_hover, self.hover), self.color_down, self.down);
-                    return vec4(c.rgb, c.a * mix(1.0, self.hover, self.dirty));
-                }
-                color: (CRAWRAD_TEXTO_TERCIARIO)
-                color_hover: (CRAWRAD_TEXTO_PRIMARIO)
-                color_down: (CRAWRAD_TEXTO_PRIMARIO)
-                color_focus: (CRAWRAD_TEXTO_TERCIARIO)
-                text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_ABA_FECHAR) }
+            icone = <CrawradChromeIcon> {
+                width: (CRAWRAD_ABA_FECHAR), height: (CRAWRAD_ABA_FECHAR)
             }
         }
     }

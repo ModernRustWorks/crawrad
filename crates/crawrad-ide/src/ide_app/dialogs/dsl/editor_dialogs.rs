@@ -559,13 +559,10 @@ live_design! {
                         flow: Right,
                         spacing: (CRAWRAD_ESPACO_L)
                         // THE WARNING SIGN, in the body of the dialog icon.
-                        quit_icone = <CrawradLabel> {
-                            width: Fit, height: Fit,
-                            draw_text: {
-                                color: (CRAWRAD_AVISO)
-                                text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_AVISO) }
-                            }
-                            text: ""
+                        // The warning is a DRAWING (#194), like every other icon.
+                        quit_icone = <CrawradChromeIcon> {
+                            width: (CRAWRAD_FONTE_AVISO), height: (CRAWRAD_FONTE_AVISO),
+                            draw_bg: { color: (CRAWRAD_AVISO) }
                         }
                         <View> {
                             width: Fill, height: Fill,
@@ -611,13 +608,9 @@ live_design! {
                             spacing: (CRAWRAD_ESPACO_M),
                             align: { y: 0.5 },
 
-                            perm_icone = <CrawradLabel> {
-                                width: Fit, height: Fit,
-                                draw_text: {
-                                    color: (CRAWRAD_AVISO),
-                                    text_style: <CRAWRAD_FONT_ICONS> { font_size: (CRAWRAD_FONTE_AVISO) }
-                                }
-                                text: ""
+                            perm_icone = <CrawradChromeIcon> {
+                                width: (CRAWRAD_FONTE_AVISO), height: (CRAWRAD_FONTE_AVISO),
+                                draw_bg: { color: (CRAWRAD_AVISO) }
                             }
                             perm_pergunta = <CrawradLabel> {
                                 width: Fill, height: Fit,

@@ -117,6 +117,7 @@ impl AppMain for IdeApp {
             self.hint_inherited_badge(cx, mm.abs);
             self.hint_form_check_pin(cx, mm.abs);
             self.hint_menu_row(cx, mm.abs);
+            self.hint_tab_close(cx, mm.abs);
             self.hint_toolbox_row(cx, mm.abs);
             // Back to the arrow only on LEAVING our divisor: a dock splitter sets
             // its own resize cursor once, on hover-in, and a reset every move undid it.

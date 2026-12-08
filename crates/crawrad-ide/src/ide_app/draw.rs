@@ -247,7 +247,12 @@ impl IdeApp {
             } then {
                 rail_rects.push((painel, item.area().rect(cx)));
             } }
-            draw_rows! { cx, proximo, abas_do_editor, tab_labels, live_id!(EditorTab), |item, i, rotulo| {
+            draw_rows! { cx, proximo, abas_do_editor, tab_labels, live_id!(EditorTab),
+                before {
+                    let tab_brush = self.chrome_brush(cx);
+                    self.tab_close_rects.clear();
+                }
+                |item, i, rotulo| {
                 item.button(id!(tab_label)).set_text(cx, rotulo);
                 let dirty = f64::from(u8::from(dirty_tabs.get(i) == Some(&true)));
                 // **The tab's X stays on the font, and it is the only one.**
@@ -259,12 +264,30 @@ impl IdeApp {
                 // the strip can be sampled from the button's own shader, or
                 // when hover is driven from the tab rects the IDE already
                 // tracks (#181).
-                let close = item.button(id!(tab_close));
-                close.set_text(cx, icon::Chrome::Close.glyph());
-                close.apply_over(
+                // The X is a DRAWING now (#194), and it carries the rule the
+                // button's text used to: it gives its place to the orange dot
+                // while the file is unsaved, and comes back under the mouse.
+                // The hover comes from the rect, because a drawing laid over
+                // a button cannot see that button's own hover.
+                let close = item.widget(id!(tab_close));
+                close
+                    .button(id!(button))
+                    .apply_over(cx, live! { draw_bg: { dirty: (dirty) } });
+                let face = close.view(id!(icone));
+                super::class_icon_strip::chrome_into(
                     cx,
-                    live! { draw_bg: { dirty: (dirty) } draw_text: { dirty: (dirty) } },
+                    &face,
+                    icon::Chrome::Close,
+                    &tab_brush.0,
+                    tab_brush.1,
                 );
+                let hovered = f64::from(u8::from(self.tab_close_hover == Some(i)));
+                face.apply_over(
+                    cx,
+                    live! { draw_bg: { dirty: (dirty), hovered: (hovered) } },
+                );
+                self.tab_close_rects
+                    .push((i, close.area().rect(cx)));
                 let marca = f64::from(u8::from(aba_a_frente == Some(i)));
                 item.apply_over(cx, live! { draw_bg: { active: (marca) } });
             } }
@@ -637,8 +660,10 @@ impl IdeApp {
                 self.explorer_rects = exp_rects;
             } }
             // THE PACKAGE MANAGER, via the same path and for the same reason.
-            draw_rows! { cx, proximo, depurador, debug_rows, LiveId::from_str(linha.template()), |item, i, linha| {
-                Self::write_debug_row(cx, &item, linha);
+            draw_rows! { cx, proximo, depurador, debug_rows, LiveId::from_str(linha.template()),
+                before { let debug_brush = self.chrome_brush(cx); }
+                |item, i, linha| {
+                Self::write_debug_row(cx, &item, linha, &debug_brush);
             } }
             // Where each row lands, for MCP to give a test to click.
             draw_rows! { cx, proximo, references_list, reference_rows, LiveId::from_str(linha.template()),
@@ -862,6 +887,24 @@ impl IdeApp {
         for (button, role) in roles {
             let face = item.widget(button).view(id!(icone.glyph));
             super::class_icon_strip::chrome_into(cx, &face, role, strip, count);
+        }
+    }
+}
+
+impl IdeApp {
+    /// **Which editor tab's X the pointer is over** (#194).
+    ///
+    /// A drawing laid over a button cannot see that button's own hover, so
+    /// the tab's X -- which gives its place to the unsaved dot and comes
+    /// back under the mouse -- is told from the rect the draw recorded.
+    #[note("ide-app-draw-ideapp-hint-tab-close")]
+    pub(super) fn hint_tab_close(&mut self, cx: &mut Cx, at: DVec2) {
+        let sobre = (self.tab_close_rects.iter())
+            .find(|(_, r)| r.contains(at))
+            .map(|(i, _)| *i);
+        if self.tab_close_hover != sobre {
+            self.tab_close_hover = sobre;
+            self.ui.redraw(cx);
         }
     }
 }
