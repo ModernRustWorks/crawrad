@@ -48,18 +48,27 @@ fn the_command_runs_where_it_was_told_to() {
     let dir = std::env::temp_dir().join("crawrad-term-cwd");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the scratch folder");
-    std::fs::write(dir.join("a-file-only-here.txt"), "x").expect("the marker file");
+    std::fs::write(dir.join("a-file-only-here.txt"), "marker").expect("the marker file");
 
-    let ran = run_once(
-        host_shell(),
-        &dir.display().to_string(),
-        "dir a-file-only-here.txt",
-    );
+    // `type` on cmd, `cat` everywhere else. The first version said `dir`,
+    // which exists on Windows and on Linux and NOT on macOS -- that runner
+    // answered `bash: dir: command not found`, and the test blamed the
+    // working directory for it.
+    let read_it = match host_shell() {
+        ShellType::Cmd => "type a-file-only-here.txt",
+        _ => "cat a-file-only-here.txt",
+    };
+    let ran = run_once(host_shell(), &dir.display().to_string(), read_it);
     assert_eq!(
         ran.code,
         Some(0),
         "the marker file was not found, so the command did not run in the \
          folder it was given: {:?}",
+        ran.text
+    );
+    assert!(
+        ran.text.contains("marker"),
+        "the file's contents did not come back: {:?}",
         ran.text
     );
     let _ = std::fs::remove_dir_all(&dir);
