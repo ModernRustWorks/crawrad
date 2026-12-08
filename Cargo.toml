@@ -31,6 +31,7 @@ members = [
     "crates/crawrad-dap",
     "crates/crawrad-dap-rust",
     "crates/crawrad-terminal",
+    "crates/crawrad-vcs",
     "crates/crawrad-extension-host",
     "crates/crawrad-ext-todo",
     "crates/crawrad-mcp",
@@ -96,6 +97,7 @@ crawrad-framing = { path = "crates/crawrad-framing", version = "0.1.0" }
 crawrad-dap = { path = "crates/crawrad-dap", version = "0.1.0" }
 crawrad-dap-rust = { path = "crates/crawrad-dap-rust", version = "0.1.0" }
 crawrad-terminal = { path = "crates/crawrad-terminal", version = "0.1.0" }
+crawrad-vcs = { path = "crates/crawrad-vcs", version = "0.1.0" }
 crawrad-extension-host = { path = "crates/crawrad-extension-host", version = "0.1.0" }
 crawrad-mcp = { path = "crates/crawrad-mcp", version = "0.1.0" }
 crawrad-agent = { path = "crates/crawrad-agent", version = "0.1.0" }
