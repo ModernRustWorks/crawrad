@@ -552,3 +552,256 @@ fn discarding_a_mixed_selection_discards_both_kinds() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ---------------------------------------------------------------------------
+// What the view is handed
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_head_carries_the_reason_and_the_button_state_together() {
+    let mut panel = panel(vec![change("dirty.rs", State::Unchanged, State::Modified)]);
+    let (branch, tracking, why, can_commit, empty, question) = panel.view_head();
+
+    assert_eq!(branch, "main");
+    assert_eq!(tracking, "");
+    assert_eq!(why, Blocked::NothingStaged.say());
+    assert!(!can_commit, "nothing is staged");
+    assert_eq!(empty, "", "there is a list to draw");
+    assert_eq!(question, "", "nothing is waiting to be discarded");
+
+    let mut ready = panel.status().clone();
+    ready.changes = vec![change("staged.rs", State::Modified, State::Unchanged)];
+    panel.show(PathBuf::from("/repo"), ready);
+    panel.message = "a real message".to_string();
+    let (_, _, why, can_commit, _, _) = panel.view_head();
+    assert_eq!(why, "", "a button that can be pressed needs no excuse");
+    assert!(can_commit);
+}
+
+#[test]
+fn a_staged_row_offers_a_minus_and_no_discard() {
+    let panel = panel(vec![change("staged.rs", State::Modified, State::Unchanged)]);
+    let rows = panel.view_rows();
+
+    // The heading, then the file.
+    assert_eq!(rows.len(), 2);
+    let (head, text, note, letter, _, _, staged, discardable) = rows[0].clone();
+    assert!(head);
+    assert_eq!(text, "STAGED CHANGES");
+    assert_eq!(note, "1", "a heading counts its files");
+    assert_eq!(letter, "");
+    assert!(staged, "the staged heading unstages");
+    assert!(!discardable, "nothing staged is thrown away from here");
+
+    let (head, text, _, letter, _, _, staged, discardable) = rows[1].clone();
+    assert!(!head);
+    assert_eq!(text, "staged.rs");
+    assert_eq!(letter, "M");
+    assert!(staged);
+    assert!(!discardable);
+}
+
+#[test]
+fn only_an_unstaged_row_offers_a_discard() {
+    let mut conflict = change("merged.rs", State::Added, State::Added);
+    conflict.conflicted = true;
+    let panel = panel(vec![
+        conflict,
+        change("dirty.rs", State::Unchanged, State::Modified),
+    ]);
+
+    let offered: Vec<(String, bool)> = panel
+        .view_rows()
+        .into_iter()
+        .map(|row| (row.1, row.7))
+        .collect();
+    assert_eq!(
+        offered,
+        vec![
+            ("MERGE CHANGES".to_string(), false),
+            ("merged.rs".to_string(), false),
+            ("CHANGES".to_string(), true),
+            ("dirty.rs".to_string(), true),
+        ]
+    );
+}
+
+#[test]
+fn the_selected_line_is_marked_in_the_rows() {
+    let mut panel = panel(vec![change("dirty.rs", State::Unchanged, State::Modified)]);
+    panel.selected = Some(1);
+
+    let marked: Vec<bool> = panel.view_rows().into_iter().map(|row| row.5).collect();
+    assert_eq!(marked, vec![false, true]);
+}
+
+#[test]
+fn a_click_on_a_heading_folds_and_a_click_on_a_file_does_not() {
+    let mut panel = panel(vec![change("dirty.rs", State::Unchanged, State::Modified)]);
+
+    panel.fold_at(0);
+    assert!(panel.is_collapsed(Group::Unstaged));
+
+    panel.fold_at(0);
+    assert!(!panel.is_collapsed(Group::Unstaged));
+    panel.fold_at(1);
+    assert!(
+        !panel.is_collapsed(Group::Unstaged),
+        "a file row is not a fold"
+    );
+}
+
+#[test]
+fn the_main_button_stages_a_change_and_unstages_a_staged_one() {
+    let panel = panel(vec![
+        change("staged.rs", State::Modified, State::Unchanged),
+        change("dirty.rs", State::Unchanged, State::Modified),
+    ]);
+
+    assert_eq!(
+        panel.primary_at(0),
+        Some((Action::Unstage, vec!["staged.rs".to_string()])),
+        "the staged heading unstages its whole list"
+    );
+    assert_eq!(
+        panel.primary_at(1),
+        Some((Action::Unstage, vec!["staged.rs".to_string()]))
+    );
+    assert_eq!(
+        panel.primary_at(3),
+        Some((Action::Stage, vec!["dirty.rs".to_string()]))
+    );
+    assert_eq!(panel.primary_at(99), None);
+}
+
+#[test]
+fn the_main_button_of_a_conflict_stages_it_because_that_is_how_git_resolves() {
+    let mut conflict = change("merged.rs", State::Added, State::Added);
+    conflict.conflicted = true;
+    let panel = panel(vec![conflict]);
+
+    assert_eq!(
+        panel.primary_at(1),
+        Some((Action::Stage, vec!["merged.rs".to_string()]))
+    );
+}
+
+#[test]
+fn opening_a_row_gives_the_full_path_and_refuses_a_heading() {
+    let panel = panel(vec![change("src/a.rs", State::Unchanged, State::Modified)]);
+
+    assert_eq!(panel.file_at(0), None, "a heading is not a file");
+    assert_eq!(
+        panel.file_at(1),
+        Some(PathBuf::from("/repo").join("src/a.rs"))
+    );
+}
+
+#[test]
+fn a_deleted_file_has_nothing_to_open() {
+    // An editor opening an empty buffer over a deleted path is how a deletion
+    // gets undone by accident.
+    let panel = panel(vec![change("gone.rs", State::Unchanged, State::Deleted)]);
+
+    assert_eq!(panel.file_at(1), None);
+}
+
+// ---------------------------------------------------------------------------
+// The question a Discard needs
+// ---------------------------------------------------------------------------
+
+#[test]
+fn discard_asks_before_it_does_anything() {
+    let mut panel = panel(vec![change("dirty.rs", State::Unchanged, State::Modified)]);
+
+    assert_eq!(panel.question(), None);
+    assert!(panel.ask_discard(1));
+    assert_eq!(
+        panel.question().as_deref(),
+        Some("Throw away the changes in dirty.rs? Nothing can bring them back.")
+    );
+    assert_eq!(panel.view_head().5, panel.question().unwrap());
+}
+
+#[test]
+fn the_question_counts_the_files_when_a_heading_asks_it() {
+    let mut panel = panel(vec![
+        change("a.rs", State::Unchanged, State::Modified),
+        change("b.rs", State::Unchanged, State::Modified),
+    ]);
+
+    assert!(panel.ask_discard(0));
+    assert_eq!(
+        panel.question().as_deref(),
+        Some("Throw away the changes in 2 files? Nothing can bring them back.")
+    );
+}
+
+#[test]
+fn nothing_staged_and_no_conflict_can_be_discarded_from_here() {
+    let mut conflict = change("merged.rs", State::Added, State::Added);
+    conflict.conflicted = true;
+    let mut panel = panel(vec![
+        conflict,
+        change("staged.rs", State::Modified, State::Unchanged),
+    ]);
+
+    for at in 0..panel.lines().len() {
+        assert!(!panel.ask_discard(at), "line {at} offered a discard");
+    }
+    assert_eq!(panel.question(), None);
+}
+
+#[test]
+fn keeping_drops_the_question_and_changes_nothing() {
+    let mut panel = panel(vec![change("dirty.rs", State::Unchanged, State::Modified)]);
+    assert!(panel.ask_discard(1));
+
+    panel.keep();
+
+    assert_eq!(panel.question(), None);
+    assert_eq!(
+        panel.rows(Group::Unstaged).len(),
+        1,
+        "the file is still there"
+    );
+}
+
+#[test]
+fn a_discard_nobody_asked_for_does_nothing() {
+    // The second click on a question already answered must not throw away
+    // whatever happens to be selected.
+    let mut panel = panel(vec![change("dirty.rs", State::Unchanged, State::Modified)]);
+
+    panel
+        .discard_now()
+        .expect("nothing waiting is not an error");
+
+    assert_eq!(panel.rows(Group::Unstaged).len(), 1);
+}
+
+#[test]
+fn answering_the_question_throws_the_change_away() {
+    let root = a_repository("question");
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the first commit".to_string();
+    panel.commit().expect("committed");
+    std::fs::write(root.join("kept.rs"), "one\ntwo\n").expect("written");
+    panel.refresh().expect("read again");
+
+    assert!(panel.ask_discard(1));
+    panel.discard_now().expect("discarded");
+
+    let back = std::fs::read_to_string(root.join("kept.rs")).expect("still there");
+    assert_eq!(back.replace("\r\n", "\n"), "one\n");
+    assert_eq!(panel.question(), None);
+    assert!(panel.lines().is_empty());
+
+    let _ = std::fs::remove_dir_all(&root);
+}

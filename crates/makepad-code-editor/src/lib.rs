@@ -35,6 +35,7 @@ pub mod semantic;
 pub mod session;
 pub mod settings;
 pub mod snippet;
+pub mod source_control_view;
 pub mod str;
 pub mod tests_panel_view;
 pub mod text;
@@ -78,6 +79,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::action_bulb_view::live_design(cx);
     crate::note_icon::live_design(cx);
     crate::notes_panel_view::live_design(cx);
+    crate::source_control_view::live_design(cx);
     crate::tests_panel_view::live_design(cx);
     crate::environment_view::live_design(cx);
     crate::form_check_view::live_design(cx);

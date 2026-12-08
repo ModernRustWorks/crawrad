@@ -6,7 +6,9 @@ use makepad_code_editor::notes_panel_view::{
 };
 use makepad_widgets::*;
 
-use super::{IdeApp, layout, xywh};
+use crawrad_runtime_makepad::segment_list::drawn_rects;
+
+use super::{IdeApp, layout};
 
 impl IdeApp {
     pub(super) fn refresh_notes(&mut self, cx: &mut Cx) {
@@ -57,24 +59,13 @@ impl IdeApp {
     }
 
     pub(crate) fn measured_notes_rects(&self, cx: &Cx) -> Vec<(usize, [f64; 4])> {
-        if !self.notes_rects.is_empty() {
-            return (self.notes_rects.iter())
-                .filter(|(_, r)| r.size.x > 0.0 && r.size.y > 0.0)
-                .map(|(i, r)| (*i, xywh(*r)))
-                .collect();
-        }
-        let list = self.notes_view().portal_list();
-        let count = self.notes_view().rows_count();
-        let mut rects = Vec::new();
-        for i in 0..count {
-            if let Some((_, item)) = list.get_item(i) {
-                let r = item.area().rect(cx);
-                if r.size.x > 0.0 && r.size.y > 0.0 {
-                    rects.push((i, xywh(r)));
-                }
-            }
-        }
-        rects
+        let view = self.notes_view();
+        drawn_rects(
+            cx,
+            &view.portal_list(),
+            view.rows_count(),
+            &self.notes_rects,
+        )
     }
 
     pub(super) fn notes_json(&self, cx: &Cx) -> serde_json::Value {

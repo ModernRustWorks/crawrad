@@ -513,6 +513,15 @@ pub fn build_tools_list_with_registry(
     });
 
     list.push(ToolDefinition {
+        name: "view.get_source_control".to_string(),
+        description: "[Operation: Read] The Source Control panel as drawn (#153): the branch, how far it is from its upstream, the commit message, whether Commit can be pressed and the sentence saying why not, the question a Discard is waiting on, and each drawn line — a heading (`head: true`, with its count in `note`) or a file (name in `text`, its folders in `note`, git's letter in `letter`), with `staged`, `discardable`, `folded`, `selected` and its `rect` [x, y, w, h] in window pixels. Does not change the view".to_string(),
+        input_schema: json!({
+            "type": "object",
+            "properties": {}
+        }),
+    });
+
+    list.push(ToolDefinition {
         name: "view.get_tests".to_string(),
         description: "[Operation: Read] The Tests side panel as drawn (#927): the summary line, the Passed/Failed/Ignored chips, and each tree row (package, file, test) with its depth, mark (0 failed, 1 passed, 2 ignored, 3 not run), text, note, open and selected state and its rect [x, y, w, h] in window pixels. Does not change the view".to_string(),
         input_schema: json!({

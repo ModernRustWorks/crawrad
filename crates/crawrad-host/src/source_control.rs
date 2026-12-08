@@ -160,6 +160,8 @@ pub struct SourceControl {
     pub message: String,
     /// Which drawn line is selected, as an index into `lines`.
     pub selected: Option<usize>,
+    /// What a Discard is waiting to be confirmed for.
+    pending: Option<Vec<String>>,
 }
 
 impl SourceControl {
@@ -427,6 +429,177 @@ impl SourceControl {
         self.message.clear();
         self.refresh()?;
         Ok(said)
+    }
+}
+
+/// What the panel's head shows: `(branch, tracking, why Commit is blocked,
+/// Commit enabled, the sentence that replaces the list, the Discard
+/// question)`.
+pub type HeadParts = (String, String, String, bool, String, String);
+
+/// One drawn line, as the view paints it: `(heading, text, note, letter,
+/// folded, selected, staged, a Discard is offered)`.
+pub type RowParts = (bool, String, String, String, bool, bool, bool, bool);
+
+impl SourceControl {
+    /// The head, ready to paint.
+    #[note("source-control-view-head")]
+    pub fn view_head(&self) -> HeadParts {
+        let blocked = self.blocked();
+        (
+            self.head(),
+            self.tracking().unwrap_or_default(),
+            blocked.as_ref().map(Blocked::say).unwrap_or_default(),
+            blocked.is_none(),
+            self.nothing_to_show().unwrap_or_default(),
+            self.question().unwrap_or_default(),
+        )
+    }
+
+    /// Every drawn line, ready to paint.
+    #[note("source-control-view-rows")]
+    pub fn view_rows(&self) -> Vec<RowParts> {
+        self.lines()
+            .into_iter()
+            .enumerate()
+            .map(|(at, line)| {
+                let selected = self.selected == Some(at);
+                match line {
+                    Line::Head {
+                        group,
+                        count,
+                        collapsed,
+                    } => (
+                        true,
+                        group.title().to_string(),
+                        count.to_string(),
+                        String::new(),
+                        collapsed,
+                        selected,
+                        group == Group::Staged,
+                        group == Group::Unstaged,
+                    ),
+                    Line::File(row) => {
+                        let staged = row.staged();
+                        (
+                            false,
+                            row.name,
+                            row.folder,
+                            row.letter.to_string(),
+                            false,
+                            selected,
+                            staged,
+                            row.group == Group::Unstaged,
+                        )
+                    }
+                }
+            })
+            .collect()
+    }
+
+    /// The drawn line at that index.
+    #[note("source-control-at")]
+    pub fn at(&self, at: usize) -> Option<Line> {
+        self.lines().into_iter().nth(at)
+    }
+
+    /// The file a drawn line is about, for opening it in the editor.
+    ///
+    /// Nothing for a heading, and nothing for a file git says is gone: there
+    /// is no file on disk to open.
+    #[note("source-control-file-at")]
+    pub fn file_at(&self, at: usize) -> Option<PathBuf> {
+        let Line::File(row) = self.at(at)? else {
+            return None;
+        };
+        let gone = row.letter == State::Deleted.letter();
+        let full = self.root.as_ref()?.join(&row.path);
+        match gone {
+            true => None,
+            false => Some(full),
+        }
+    }
+
+    /// Folds the heading at that line, if it is one.
+    #[note("source-control-fold-at")]
+    pub fn fold_at(&mut self, at: usize) {
+        if let Some(Line::Head { group, .. }) = self.at(at) {
+            self.toggle(group);
+        }
+    }
+
+    /// What the main button of that line does, and to what.
+    ///
+    /// Staging is also how a conflict is marked resolved -- that is git's own
+    /// answer, and the panel does not invent a second one.
+    #[note("source-control-primary-at")]
+    pub fn primary_at(&self, at: usize) -> Option<(Action, Vec<String>)> {
+        let (group, paths) = match self.at(at)? {
+            Line::Head { group, .. } => (group, self.paths(group)),
+            Line::File(row) => (row.group, vec![row.path.clone()]),
+        };
+        let action = match group {
+            Group::Staged => Action::Unstage,
+            Group::Merge | Group::Unstaged => Action::Stage,
+        };
+        Some((action, paths))
+    }
+
+    /// Asks the question a Discard needs, and holds what it is about.
+    ///
+    /// Only the unstaged list: what is staged is unstaged first, which is one
+    /// click and the reversible one, and a conflicted file is resolved rather
+    /// than thrown away.
+    #[note("source-control-ask-discard")]
+    pub fn ask_discard(&mut self, at: usize) -> bool {
+        let paths = match self.at(at) {
+            Some(Line::Head {
+                group: Group::Unstaged,
+                ..
+            }) => self.paths(Group::Unstaged),
+            Some(Line::File(row)) if row.group == Group::Unstaged => vec![row.path],
+            _ => return false,
+        };
+        if paths.is_empty() {
+            return false;
+        }
+        self.pending = Some(paths);
+        true
+    }
+
+    /// The question the panel shows while a Discard waits.
+    ///
+    /// It names the file when there is one and counts them when there are
+    /// more, and it says what cannot be undone, because nothing anywhere
+    /// holds a copy of what this throws away.
+    #[note("source-control-question")]
+    pub fn question(&self) -> Option<String> {
+        let paths = self.pending.as_ref()?;
+        let what = match paths.as_slice() {
+            [one] => format!("Throw away the changes in {one}?"),
+            many => format!("Throw away the changes in {} files?", many.len()),
+        };
+        Some(format!("{what} Nothing can bring them back."))
+    }
+
+    /// Does the Discard the question was about.
+    ///
+    /// # Errors
+    ///
+    /// When git refused, with git's own words. Nothing waiting is not an
+    /// error: it is a second click on a question already answered.
+    #[note("source-control-discard-now")]
+    pub fn discard_now(&mut self) -> Result<(), String> {
+        let Some(paths) = self.pending.take() else {
+            return Ok(());
+        };
+        self.act(Action::Discard, &paths)
+    }
+
+    /// Drops the question, keeping the files.
+    #[note("source-control-keep")]
+    pub fn keep(&mut self) {
+        self.pending = None;
     }
 }
 

@@ -740,6 +740,36 @@ impl Chrome {
                 ClosePath,
                 Fill,
             ],
+            // A branch: the trunk between two nodes, and one growing off it.
+            // Measured against the gates, not guessed: a node any higher puts
+            // ink on row 0, which `paints_inside_the_optical_box` refuses.
+            Self::SourceControl => &[
+                Circle {
+                    x: 4.5,
+                    y: 4.0,
+                    r: 1.8,
+                },
+                Stroke,
+                Circle {
+                    x: 4.5,
+                    y: 12.0,
+                    r: 1.8,
+                },
+                Stroke,
+                Circle {
+                    x: 11.5,
+                    y: 4.0,
+                    r: 1.8,
+                },
+                Stroke,
+                MoveTo(4.5, 5.8),
+                LineTo(4.5, 10.2),
+                Stroke,
+                MoveTo(4.5, 8.0),
+                LineTo(11.5, 8.0),
+                LineTo(11.5, 5.8),
+                Stroke,
+            ],
             Self::Tests => &[
                 MoveTo(6.2, 2.6),
                 LineTo(6.2, 6.6),

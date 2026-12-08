@@ -151,6 +151,7 @@ pub fn view_read_message(name: &str) -> Option<&'static str> {
         "view.get_welcome" => Some("Welcome page read."),
         "view.get_explorer" => Some("Explorer read."),
         "view.get_notes" => Some("Notes panel read."),
+        "view.get_source_control" => Some("Source Control panel read."),
         "view.get_tests" => Some("Tests panel read."),
         "form.check" => Some("Form checked."),
         "view.sizes" => Some("Sizes preview read."),
