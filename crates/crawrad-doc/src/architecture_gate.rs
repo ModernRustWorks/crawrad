@@ -307,7 +307,19 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// owns the picker. What is left is the click, the call and the status
 /// line, which is the shape the ratchet exists to force.
 /// Measured by the gate itself: it refused 34_370 and printed 34_400.
-/// Raised to 34_544 on 08/12/2026 (+144) by the END of the icon migration
+/// Raised to 34_405 on 08/12/2026 (+5) by the terminal panel RUNNING the
+/// command it is given (#168). What stood there appended
+/// `[Process completed with exit code 0]` and executed nothing: a person
+/// could type `cargo build`, read success, and believe it.
+///
+/// Five lines, because everything but the click went down: `run_once`, the
+/// per-shell flags and the transcript's shape all live in
+/// `crawrad-terminal`, where they are read in a test instead of on a
+/// screen. The shell reads the session's shell and folder, calls, and
+/// pastes what comes back.
+/// Measured by the gate itself on the merged tree: it refused 34_400 and
+/// printed 34_405.
+/// Raised to 34_549 on 08/12/2026 (+144) by the END of the icon migration
 /// (#194): the editor tab's X, the debugger's rows, the Inspector's four
 /// row icons, the rail's destinations and the dialogs' warnings all stopped
 /// writing a character of a font. **`Chrome::glyph` is deleted**, and with
@@ -328,8 +340,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// in `test/ide_app/icon.rs`: the completion list's and the breadcrumb's
 /// marks live in `crawrad-insight` as code points of that font. They are
 /// the last thing that needs it.
-/// Measured by the gate itself: it refused 34_400 and printed 34_544.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_544;
+/// Measured by the gate itself on the merged tree: it refused 34_405 and
+/// printed 34_549.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_549;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

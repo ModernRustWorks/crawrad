@@ -9,6 +9,9 @@ use std::thread::{JoinHandle, spawn};
 
 use crawrad_note::note;
 
+/// The one target a browser build needs.
+const WEB_TARGET: &str = "wasm32-unknown-unknown";
+
 /// `cargo metadata` of the workspace at `root` (`call` says whether with dependencies).
 fn metadata(call: crawrad_os::process::CargoCall) -> Result<crate::workspace::Metadata, String> {
     let out = crawrad_os::process::wait(&mut call.command())?;
@@ -80,26 +83,42 @@ fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// A wasm build's failure, said in words the person can act on.
+///
+/// Only one failure gets its own sentence, and it is the one that is not
+/// their fault: a missing target. `error[E0463]: can't find crate for 'std'`
+/// is a true sentence about nothing they did, and it is what this path
+/// showed until #158. Every other failure is theirs to read, and is passed
+/// through untouched.
+#[note("web-run-explain-failure")]
+pub fn explain_failure(report: &str) -> String {
+    let Some(triple) = crate::rust_target::asked_for(report) else {
+        return report.to_string();
+    };
+    // Reached when the check before the build could not be made -- no
+    // rustup on this machine -- or when the install itself failed. Either
+    // way the IDE cannot do it for them, so it says what to run.
+    format!(
+        "this machine has no {triple} target, which is what a browser build \
+         needs. Install it with `rustup target add {triple}` and Run again.\n\n{report}"
+    )
+}
+
 #[note("web-run-build-package")]
 pub fn build_package(root: &Path, package: &str) -> Result<PathBuf, String> {
     // With dependencies: their `resources/` folders go into the page.
     let call = crawrad_os::process::CargoCall::new(["metadata", "--format-version", "1"], root);
     let metadata = metadata(call)?;
     let target_dir = &metadata.target_directory;
-    let args = [
-        "build",
-        "--target",
-        "wasm32-unknown-unknown",
-        "--release",
-        "-p",
-        package,
-    ];
+    let args = ["build", "--target", WEB_TARGET, "--release", "-p", package];
     let outcome =
         crawrad_os::process::wait(&mut crawrad_os::process::CargoCall::new(args, root).command())?;
     if !outcome.success {
-        return Err(outcome
-            .report()
-            .unwrap_or_else(|| "wasm build failed".to_string()));
+        return Err(explain_failure(
+            &outcome
+                .report()
+                .unwrap_or_else(|| "wasm build failed".to_string()),
+        ));
     }
 
     let package_dir = target_dir.join("crawrad-web").join(package);
@@ -107,7 +126,7 @@ pub fn build_package(root: &Path, package: &str) -> Result<PathBuf, String> {
 
     let wasm_file_name = format!("{}.wasm", package.replace('-', "_"));
     let wasm_src = target_dir
-        .join("wasm32-unknown-unknown")
+        .join(WEB_TARGET)
         .join("release")
         .join(&wasm_file_name);
     let wasm_dst = package_dir.join(format!("{package}.wasm"));
@@ -315,18 +334,51 @@ impl Drop for WebServer {
 /// The packaging task's answer: the served folder and the package, or cargo's error.
 type Packaged = Result<(PathBuf, String), String>;
 
+/// How Run gets the browser target onto the machine.
+///
+/// It is a field and not two calls because a unit test must never download
+/// fifteen megabytes: the test puts a stub here and still exercises the
+/// whole path, including the line the person reads while it happens.
+#[note("web-run-targetgate")]
+pub struct TargetGate {
+    pub missing: fn(&str) -> bool,
+    pub install: fn(&str) -> Result<(), String>,
+}
+
+impl Default for TargetGate {
+    fn default() -> Self {
+        Self {
+            missing: crate::rust_target::needs_install,
+            install: crate::rust_target::install,
+        }
+    }
+}
+
 #[note("web-run-webrun")]
 #[derive(Default)]
 pub struct WebRun {
     tasks: crawrad_os::tasks::TaskManager<Packaged>,
     server: Option<WebServer>,
+    pub target: TargetGate,
 }
 
 impl WebRun {
     #[note("web-run-webrun-start")]
     pub fn start(&mut self, root: &Path, package: &str) -> String {
         let (root, owned) = (root.to_path_buf(), package.to_string());
+        let (missing, install) = (self.target.missing, self.target.install);
         self.tasks.spawn("web-run", move |reporter| {
+            // A browser build needs a target the machine may not have, and
+            // being told to go and run rustup by hand is not an answer a RAD
+            // IDE gives (#158). The Run click installs it.
+            if missing(WEB_TARGET) {
+                reporter.progress(format!("installing the {WEB_TARGET} target…"));
+                if let Err(why) = install(WEB_TARGET) {
+                    reporter.done(Err(why));
+                    return;
+                }
+            }
+            reporter.progress(format!("building {owned} for the browser…"));
             reporter.done(build_package(&root, &owned).map(|dir| (dir, owned)));
         });
         format!("building {package} for the browser…")
@@ -342,7 +394,13 @@ impl WebRun {
                     .map_err(|e| e.to_string()),
                 crawrad_os::tasks::TaskEvent::Done(Err(e))
                 | crawrad_os::tasks::TaskEvent::Failed(e) => Err(e),
-                crawrad_os::tasks::TaskEvent::Progress(_) => continue,
+                // The install step can take half a minute. A status line that
+                // still says "building" while rustup downloads a target is
+                // the same lie in a smaller place.
+                crawrad_os::tasks::TaskEvent::Progress(text) => {
+                    answer = Some((text, None));
+                    continue;
+                }
             };
             answer = Some(match served {
                 Ok((server, package)) => {
