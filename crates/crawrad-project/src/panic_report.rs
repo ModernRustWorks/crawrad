@@ -36,20 +36,40 @@ impl SourceSpot {
     }
 }
 
-/// One frame of the backtrace that is the project's code.
+/// Whose code a frame is, which is what decides where it is shown (#152).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameOrigin {
+    /// A file of the project: what the person wrote, or what the designer
+    /// writes for them. Theirs either way, and it leads the list.
+    Theirs,
+    /// A dependency, the standard library or the toolchain. Present, and
+    /// below: a panic in a library is still answered by the frame that
+    /// called it, and hiding the library frame hides the reason.
+    Elsewhere,
+    /// A frame the backtrace names and does not place. A release build
+    /// writes these: the function is there, the `at` line is not. Shown
+    /// last, with what to do about it, because the name alone is still the
+    /// only sight of the person's own code in such a trace.
+    Unplaced,
+}
+
+/// One frame of the backtrace.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     /// `crate::module::function`, as the backtrace names it.
     pub function: String,
-    pub spot: SourceSpot,
+    /// Where it is, when the backtrace says: a release build does not.
+    pub spot: Option<SourceSpot>,
+    pub origin: FrameOrigin,
 }
 
-/// One panic: the thread, the message, where, and the project's frames.
+/// One panic: the thread, the message, where, and the backtrace's frames.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PanicSite {
     pub thread: String,
     pub message: String,
     pub spot: SourceSpot,
+    /// Every frame the backtrace gave, in the order it gave them.
     pub frames: Vec<Frame>,
 }
 
@@ -58,6 +78,24 @@ impl PanicSite {
     pub fn headline(&self, package: &str) -> String {
         let first = self.message.lines().next().unwrap_or_default();
         format!("{package} panicked: {first} — {}", self.spot.label())
+    }
+
+    /// The frames of one origin, in the backtrace's order, with their index.
+    ///
+    /// The index is into `frames` and not into the answer: a click has to
+    /// find the frame again, and the list is drawn in groups.
+    pub fn frames_of(&self, origin: FrameOrigin) -> Vec<(usize, &Frame)> {
+        self.frames
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.origin == origin)
+            .collect()
+    }
+
+    /// The first frame that is the person's own: the one that answers
+    /// "where did this come from", in a panic raised inside a library.
+    pub fn theirs_first(&self) -> Option<&Frame> {
+        self.frames.iter().find(|f| f.origin == FrameOrigin::Theirs)
     }
 }
 
@@ -75,7 +113,7 @@ fn spot_at_end(text: &str) -> Option<SourceSpot> {
     (!file.is_empty()).then_some(SourceSpot { file, line, column })
 }
 
-/// A file the designer rewrites: its frames are not the user's code.
+/// A file the designer rewrites: a line in it is not a line to open.
 fn is_generated(file: &str) -> bool {
     file.ends_with(".designer.rs")
 }
@@ -98,7 +136,20 @@ fn is_foreign(file: &str, root: &Path) -> bool {
     }
     let p = Path::new(file);
     let norm = |p: &Path| p.to_string_lossy().replace('\\', "/").to_lowercase();
-    p.is_absolute() && !norm(p).starts_with(&norm(root))
+    looks_absolute(file) && !norm(p).starts_with(&norm(root))
+}
+
+/// Whether a path in a backtrace is absolute, by its own shape.
+///
+/// Not `Path::is_absolute`, which answers for the machine ASKING. This text
+/// was written by another process, and `C:\work\...` is absolute wherever it
+/// is read. The standard library on Linux calls it relative, and that put a
+/// dependency's frame in the person's own group when a Windows trace was
+/// read on a Linux runner -- which is how CI found this.
+fn looks_absolute(file: &str) -> bool {
+    let f = file.replace('\\', "/");
+    let bytes = f.as_bytes();
+    f.starts_with('/') || matches!(bytes, [drive, b':', b'/', ..] if drive.is_ascii_alphabetic())
 }
 
 /// The thread and the rest after `panicked at `, from a `thread '…' panicked at` line.
@@ -117,14 +168,29 @@ pub fn find_panics(output: &str, root: &Path) -> Vec<PanicSite> {
     let lines: Vec<&str> = output.lines().collect();
     let mut found: Vec<PanicSite> = Vec::new();
     let mut i = 0;
+    // Frames are read only between `stack backtrace:` and the blank line or
+    // `note:` that ends it. Before #152 a frame needed an `at` line to exist
+    // at all, which made it almost impossible to mistake app output for one;
+    // now that a NAMED frame counts, the section has to be respected, or a
+    // line of the person's own logging that happens to read `3: something`
+    // becomes a frame of their backtrace.
+    let mut in_trace = false;
     while i < lines.len() {
         let Some((thread, rest)) = panic_line(lines[i]) else {
-            if let Some(last) = found.last_mut() {
-                i = read_frames(&lines, i, root, last);
+            let trimmed = lines[i].trim();
+            if trimmed == "stack backtrace:" {
+                in_trace = true;
+            } else if in_trace {
+                if trimmed.is_empty() || trimmed.starts_with("note: ") {
+                    in_trace = false;
+                } else if let Some(last) = found.last_mut() {
+                    i = read_frames(&lines, i, root, last);
+                }
             }
             i += 1;
             continue;
         };
+        in_trace = false;
         // Older shape: `panicked at 'message', src/x.rs:1:2`.
         let old = rest
             .strip_prefix('\'')
@@ -166,8 +232,8 @@ pub fn find_panics(output: &str, root: &Path) -> Vec<PanicSite> {
     found
 }
 
-/// Reads a backtrace frame at `i` (`  5: name` then `at path:l:c`) into `site`
-/// when it is the project's; returns the last line it used.
+/// Reads a backtrace frame at `i` (`  5: name`, then `at path:l:c` when the
+/// build has line information) into `site`; returns the last line it used.
 fn read_frames(lines: &[&str], i: usize, root: &Path, site: &mut PanicSite) -> usize {
     let head = lines[i].trim_start();
     let Some((n, function)) = head.split_once(": ") else {
@@ -176,19 +242,39 @@ fn read_frames(lines: &[&str], i: usize, root: &Path, site: &mut PanicSite) -> u
     if n.is_empty() || !n.chars().all(|c| c.is_ascii_digit()) {
         return i;
     }
+    let function = function.trim().to_string();
     let Some(spot) = lines
         .get(i + 1)
         .and_then(|l| l.trim_start().strip_prefix("at "))
         .and_then(spot_at_end)
     else {
+        // A release build names the function and does not place it. Dropping
+        // it threw away the only sight of the person's own code in such a
+        // trace: `3: panic_app::main`, with no `at` line under it.
+        site.frames.push(Frame {
+            function,
+            spot: None,
+            origin: FrameOrigin::Unplaced,
+        });
         return i;
     };
-    if !is_foreign(&spot.file, root) && !is_generated(&spot.file) {
-        site.frames.push(Frame {
-            function: function.trim().to_string(),
-            spot,
-        });
+    // A `.designer.rs` frame stays out, as it always has: it is a file the
+    // designer rewrites, so a click would open a line that moves. The house
+    // answer for a generated place is to point at the FORM instead
+    // (`diagnostics_model`), and doing that needs a source map this parser
+    // does not have. Until it does, the frame is not offered.
+    if is_generated(&spot.file) {
+        return i + 1;
     }
+    let origin = match is_foreign(&spot.file, root) {
+        true => FrameOrigin::Elsewhere,
+        false => FrameOrigin::Theirs,
+    };
+    site.frames.push(Frame {
+        function,
+        spot: Some(spot),
+        origin,
+    });
     i + 1
 }
 
