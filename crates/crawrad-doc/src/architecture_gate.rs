@@ -387,13 +387,13 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// Measured by the gate itself on the merged tree: it refused 34_574 and
 /// printed 34_671.
 ///
-/// Raised to 34_693 on 08/12/2026 (+22) by the change bars measuring against
+/// Raised to 34_692 on 08/12/2026 (+21) by the change bars measuring against
 /// git (#153). The bar beside the line numbers used to mean *changed since
 /// this session first showed the file* -- it meant nothing the next morning,
 /// because the session started again with the change already on disk. It
 /// means *not in a commit yet* now, and it keeps that meaning across runs.
 ///
-/// Twenty-two lines, and the decision is not among them: `git show HEAD:path`
+/// Twenty-one lines, and the decision is not among them: `git show HEAD:path`
 /// is `crawrad_vcs::commands::committed`, and turning the editor's absolute
 /// path into the one git would know is `source_control::relative` -- where
 /// the backslash becomes a slash, because `git show HEAD:src\a.rs` finds
@@ -405,8 +405,8 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// that one, and leaving them would show work as uncommitted that is now in
 /// the history.
 /// Measured by the gate itself on the merged tree: it refused 34_671 and
-/// printed 34_693.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_693;
+/// printed 34_692.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_692;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
