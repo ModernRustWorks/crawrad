@@ -726,3 +726,27 @@ fn collect_rs(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
         }
     }
 }
+
+#[test]
+fn a_call_says_which_target_it_builds_for() {
+    use super::CargoCall;
+
+    // Both spellings, because both are written: the Build Manager assembles
+    // `--target x` and a person's extra arguments may say `--target=x`.
+    let spaced = CargoCall::new(["build", "--target", "aarch64-linux-android"], ".");
+    assert_eq!(spaced.target(), Some("aarch64-linux-android"));
+    let joined = CargoCall::new(["build", "--target=wasm32-unknown-unknown"], ".");
+    assert_eq!(joined.target(), Some("wasm32-unknown-unknown"));
+
+    // A host build names none, and that is not a missing target: it is no
+    // question to ask.
+    assert_eq!(CargoCall::build("app", ".").target(), None);
+    // And a flag with nothing after it is not a triple.
+    assert_eq!(CargoCall::new(["build", "--target"], ".").target(), None);
+    assert_eq!(CargoCall::new(["build", "--target="], ".").target(), None);
+    // `--target-dir` is a different flag and must not be read as this one.
+    assert_eq!(
+        CargoCall::new(["build", "--target-dir", "/tmp/t"], ".").target(),
+        None
+    );
+}

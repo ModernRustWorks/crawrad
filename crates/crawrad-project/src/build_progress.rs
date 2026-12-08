@@ -94,6 +94,12 @@ impl BuildProgress {
                     ("Compiling", "Compiling ", true),
                     ("Checking", "Checking ", true),
                     ("Compiling", "Fresh ", false),
+                    // Not cargo's: `build_run` writes it when it installs a
+                    // target the build needs (#158). It is here and not in a
+                    // channel of its own because the card already reads one
+                    // channel, and a sentence shaped like cargo's needs the
+                    // window to learn nothing.
+                    ("Installing", "Installing ", true),
                 ]
                 .iter()
                 .find_map(|&(action, prefix, logged)| {

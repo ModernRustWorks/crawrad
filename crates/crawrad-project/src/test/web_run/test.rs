@@ -72,7 +72,7 @@ fn web_run_reports_a_failed_package_and_has_nothing_to_stop() {
     // The target is NOT asked about on this machine: a unit test that
     // downloads fifteen megabytes is a unit test that fails on an aeroplane.
     run.target.missing = |_| false;
-    run.target.install = |_| panic!("nothing should be installed when nothing is missing");
+    run.target.install = |_, _| panic!("nothing should be installed when nothing is missing");
     assert_eq!(run.start(&dir, "demo"), "building demo for the browser…");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     let answer = loop {
@@ -127,7 +127,7 @@ fn a_missing_browser_target_is_installed_by_the_run_click_and_said_out_loud() {
     // the stub returns in microseconds, every event lands in one `drain`, and
     // the line the person reads is only ever overwritten -- which is a fact
     // about the test, not about the product.
-    run.target.install = |_| {
+    run.target.install = |_, _| {
         INSTALLED.fetch_add(1, SeqCst);
         while !LET_THE_INSTALL_FINISH.load(SeqCst) {
             std::thread::sleep(std::time::Duration::from_millis(5));
@@ -179,7 +179,7 @@ fn a_missing_browser_target_is_installed_by_the_run_click_and_said_out_loud() {
 fn an_install_that_fails_ends_the_run_with_rustups_own_words() {
     let mut run = WebRun::default();
     run.target.missing = |_| true;
-    run.target.install = |_| Err("rustup: could not download the target".to_string());
+    run.target.install = |_, _| Err("rustup: could not download the target".to_string());
     run.start(std::path::Path::new("."), "demo");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     let answer = loop {
@@ -240,7 +240,7 @@ fn the_card_names_every_step_the_person_waited_for() {
     let mut run = WebRun::default();
     assert!(run.card().is_none(), "no Run, no card");
     run.target.missing = |_| true;
-    run.target.install = |_| {
+    run.target.install = |_, _| {
         CARD_INSTALLED.fetch_add(1, SeqCst);
         while !LET_THE_CARD_INSTALL_FINISH.load(SeqCst) {
             std::thread::sleep(std::time::Duration::from_millis(5));

@@ -378,26 +378,6 @@ impl Drop for WebServer {
 /// The packaging task's answer: the served folder and the package, or cargo's error.
 type Packaged = Result<(PathBuf, String), String>;
 
-/// How Run gets the browser target onto the machine.
-///
-/// It is a field and not two calls because a unit test must never download
-/// fifteen megabytes: the test puts a stub here and still exercises the
-/// whole path, including the line the person reads while it happens.
-#[note("web-run-targetgate")]
-pub struct TargetGate {
-    pub missing: fn(&str) -> bool,
-    pub install: fn(&str) -> Result<(), String>,
-}
-
-impl Default for TargetGate {
-    fn default() -> Self {
-        Self {
-            missing: crate::rust_target::needs_install,
-            install: crate::rust_target::install,
-        }
-    }
-}
-
 /// The Run card of a browser Run, written by the task and read by the
 /// window (#159).
 ///
@@ -433,7 +413,7 @@ fn read_card(card: &Card) -> crate::build_progress::BuildProgress {
 pub struct WebRun {
     tasks: crawrad_os::tasks::TaskManager<Packaged>,
     server: Option<WebServer>,
-    pub target: TargetGate,
+    pub target: crate::rust_target::TargetGate,
     card: Option<Card>,
     /// When the Run was clicked, which is what the card's clock counts.
     started: Option<std::time::Instant>,
@@ -461,7 +441,8 @@ impl WebRun {
             if missing(WEB_TARGET) {
                 say("Installing", &format!("the {WEB_TARGET} target"));
                 reporter.progress(format!("installing the {WEB_TARGET} target…"));
-                if let Err(why) = install(WEB_TARGET) {
+                let mut watch = |line: &str| write_card(&card, |c| c.append_log_line(line));
+                if let Err(why) = install(WEB_TARGET, &mut watch) {
                     write_card(&card, |c| c.append_log_line(why.clone()));
                     reporter.done(Err(why));
                     return;
