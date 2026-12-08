@@ -871,3 +871,82 @@ fn a_file_with_no_commit_behind_it_has_no_baseline() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_folder_that_fits_is_shown_whole() {
+    assert_eq!(short_folder("src", 26), "src");
+    assert_eq!(short_folder("", 26), "");
+    let exact = "a".repeat(26);
+    assert_eq!(
+        short_folder(&exact, 26),
+        exact,
+        "exactly the room is not too much"
+    );
+}
+
+#[test]
+fn a_folder_too_deep_keeps_its_end_and_never_grows() {
+    // The end is what tells files apart: a dozen crates all start `crates/`.
+    let deep = "crates/crawrad-ide/src/ide_app";
+    let short = short_folder(deep, 26);
+
+    assert!(
+        short.ends_with("src/ide_app"),
+        "it kept the wrong end: {short}"
+    );
+    assert!(
+        short.starts_with('\u{2026}'),
+        "it did not say it was cut: {short}"
+    );
+    assert_eq!(
+        short.chars().count(),
+        26,
+        "a row has room for 26 and not one more: what does not fit WRAPS, \
+         and a wrapped folder climbs over the row above it"
+    );
+}
+
+#[test]
+fn the_rows_carry_the_short_folder_and_the_path_stays_whole() {
+    let deep = "crates/crawrad-ide/src/ide_app/source_control.rs";
+    let panel = panel(vec![change(deep, State::Unchanged, State::Modified)]);
+
+    let (_, name, note, ..) = panel.view_rows()[1].clone();
+    assert_eq!(name, "source_control.rs");
+    assert_eq!(
+        note.chars().count(),
+        folder_room(&name),
+        "the folder gets what the name leaves"
+    );
+    assert_eq!(
+        panel.rows(Group::Unstaged)[0].path,
+        deep,
+        "what a command is given is never the shortened one"
+    );
+}
+
+#[test]
+fn shortening_never_panics_on_a_tiny_room() {
+    for room in 0..4 {
+        let _ = short_folder("crates/crawrad-ide/src", room);
+    }
+}
+
+#[test]
+fn a_very_long_name_leaves_no_folder_instead_of_pushing_the_buttons_off() {
+    let long = "a".repeat(ROW_ROOM);
+    let path = format!("crates/crawrad-ide/src/{long}");
+    let panel = panel(vec![change(&path, State::Unchanged, State::Modified)]);
+
+    let (_, name, note, ..) = panel.view_rows()[1].clone();
+    assert_eq!(name, long, "the name is never cut");
+    assert_eq!(note, "", "and the folder gives way instead");
+}
+
+#[test]
+fn a_name_costs_more_room_than_a_folder_character() {
+    // The name is the code font at 9.0 and the folder the plain one at 8.0:
+    // counting both as one cut the Stage button in half on the longest row.
+    assert!(folder_room("a.rs") > folder_room("a_much_longer_name.rs"));
+    assert_eq!(folder_room(&"a".repeat(ROW_ROOM)), 0);
+}

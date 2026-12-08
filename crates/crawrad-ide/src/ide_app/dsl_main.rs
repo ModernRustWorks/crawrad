@@ -207,6 +207,8 @@ pub CrawradMainUi = <Window> {
                             PanelNotes = <CrawradPanelNotes> {}
                             // SOURCE CONTROL: `crawrad_host::source_control`.
                             PanelSourcecontrol = <CrawradPanelLeft> {
+                                width: Fill, height: Fill,
+                                flow: Down,
                                 sc_header = <CrawradPanelHeader> {
                                     title = { text: "Source Control" }
                                     sc_spacer = <CrawradFiller> {}

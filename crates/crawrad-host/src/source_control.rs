@@ -432,6 +432,66 @@ impl SourceControl {
     }
 }
 
+/// How many characters of a folder the panel's row has room for.
+///
+/// How many characters of the FOLDER's font a row has room for.
+///
+/// Measured on the running IDE, five times, and not chosen: a 400-pixel
+/// panel draws about this much beside the letter and the two buttons.
+///
+/// It matters because the text that does not fit WRAPS -- this Makepad
+/// decides wrapping by the box and does not read `wrap:` on a label -- and a
+/// wrapped folder grows the row and climbs over the one above it. The row
+/// asks for `Fit`, so what does not fit must not be sent.
+///
+/// The NAME is never cut: it is the thing the person is looking for. The
+/// folder gets what the name leaves, and nothing when the name leaves
+/// nothing -- a file with a very long name shows no folder rather than a
+/// row whose buttons have been pushed off the panel.
+pub const ROW_ROOM: usize = 36;
+
+/// What one character of the name costs in the folder's characters.
+///
+/// The name is drawn in the code font at 9.0 and the folder in the plain one
+/// at 8.0, so counting both as one character each let a long name push the
+/// buttons off the panel -- measured, with the Stage button of the longest
+/// row cut in half.
+pub const NAME_WEIGHT: usize = 4;
+
+/// The folder's room on a row whose name is `name`.
+#[note("source-control-folder-room")]
+pub fn folder_room(name: &str) -> usize {
+    ROW_ROOM.saturating_sub(name.chars().count() * NAME_WEIGHT / 3)
+}
+
+/// The folder as the row shows it: the end of it, with the rest replaced.
+///
+/// The END, because that is the part that tells files apart -- a dozen
+/// crates all start `crates/`. The whole path stays in `FileRow::path`,
+/// which is what the MCP read and every command use.
+#[note("source-control-short-folder")]
+pub fn short_folder(folder: &str, room: usize) -> String {
+    if folder.chars().count() <= room {
+        return folder.to_string();
+    }
+    // A mark on its own says nothing, and a mark plus two letters says less
+    // than the space it costs.
+    if room < 6 {
+        return String::new();
+    }
+    // One character for the mark, and never a negative tail.
+    let keep = room.saturating_sub(1);
+    let tail: String = folder
+        .chars()
+        .rev()
+        .take(keep)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    format!("\u{2026}{tail}")
+}
+
 /// What the panel's head shows: `(branch, tracking, why Commit is blocked,
 /// Commit enabled, the sentence that replaces the list, the Discard
 /// question)`.
@@ -481,10 +541,11 @@ impl SourceControl {
                     ),
                     Line::File(row) => {
                         let staged = row.staged();
+                        let room = folder_room(&row.name);
                         (
                             false,
                             row.name,
-                            row.folder,
+                            short_folder(&row.folder, room),
                             row.letter.to_string(),
                             false,
                             selected,
