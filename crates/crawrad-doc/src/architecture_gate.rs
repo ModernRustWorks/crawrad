@@ -319,7 +319,30 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// pastes what comes back.
 /// Measured by the gate itself on the merged tree: it refused 34_400 and
 /// printed 34_405.
-/// Raised to 34_424 on 08/12/2026 (+19) by the terminal panel showing a
+/// Raised to 34_549 on 08/12/2026 (+144) by the END of the icon migration
+/// (#194): the editor tab's X, the debugger's rows, the Inspector's four
+/// row icons, the rail's destinations and the dialogs' warnings all stopped
+/// writing a character of a font. **`Chrome::glyph` is deleted**, and with
+/// it the four tests that existed only to ask whether a code point was in
+/// `codicon.ttf`.
+///
+/// The savings were taken first, and they are real: `chrome_into` takes the
+/// brush as ONE value instead of two, `chrome_or_hide` is the five places
+/// that drew-or-hid, `chrome_on_button` is the path from an item to its
+/// drawing, and `CrawradDrawnOver` is the overlay every drawn button
+/// derives from. Without them this would have been past 200.
+///
+/// What is left is the overlay itself, and that shape is Makepad's, not a
+/// choice: a `Button` cannot hold a child and a texture binds only on a
+/// `View`.
+///
+/// **The font file is still in the repository**, and the reason is written
+/// in `test/ide_app/icon.rs`: the completion list's and the breadcrumb's
+/// marks live in `crawrad-insight` as code points of that font. They are
+/// the last thing that needs it.
+/// Measured by the gate itself on the merged tree: it refused 34_405 and
+/// printed 34_549.
+/// Raised to 34_568 on 08/12/2026 (+19) by the terminal panel showing a
 /// LIVE shell (#168): the tab opens a pty instead of a dead buffer, the
 /// input bar types into the shell that is already running, and the screen
 /// follows what that shell writes.
@@ -330,9 +353,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// is the refresh -- and it only writes when the screen CHANGED, because
 /// setting the same text every frame would ask Makepad to redraw for ever
 /// and an idle terminal would cost a core.
-/// Measured by the gate itself on the merged tree: it refused 34_405 and
-/// printed 34_424.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_424;
+/// Measured by the gate itself on the merged tree: it refused 34_549 and
+/// printed 34_568.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_568;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

@@ -44,15 +44,15 @@ impl PropEditor for PictureEditor {
         // An empty picture has nothing to clear, and the `×` says so by not
         // being drawn: a button that does nothing is the dead control this
         // panel does not keep.
-        let clear = if self.picture.is_empty() {
-            ""
-        } else {
-            icon::CLEAR
+        let clear = match self.picture.is_empty() {
+            true => None,
+            false => Some(icon::CLEAR),
         };
         let mut cells = super::collection::open_cells(self.picture.to_string());
         cells.push(Cell::Press {
             slot: Slot::Clear,
-            text: clear.to_string(),
+            text: String::new(),
+            icon: clear,
         });
         cells
     }

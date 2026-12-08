@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::escrever_linha"
 tags: []
-signature: "pub (super) fn escrever_linha (cx : & mut Cx2d , item : & WidgetRef , novo : bool , indice : usize , linha : & inspector :: Row , rascunho : Option < & Edicao > , rascunho_evento : Option < & EventEdit > , enums : & mut CacheDeOpcoes , mark : Option < bool > ,)"
+signature: "pub (super) fn escrever_linha (cx : & mut Cx2d , item : & WidgetRef , novo : bool , indice : usize , linha : & inspector :: Row , rascunho : Option < & Edicao > , rascunho_evento : Option < & EventEdit > , enums : & mut CacheDeOpcoes , mark : Option < bool > , brush : & (Texture , f64) ,)"
 ---
 
 Writes an Inspector row into the widget that its template created.

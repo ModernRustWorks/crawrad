@@ -74,7 +74,6 @@ pub fn visible(has_form: bool) -> Vec<Panel> {
 }
 
 /// The rail's icons live beside the chrome table they come from (`crawrad_project::icons`).
-pub use crate::icons::rail_glyph as glyph;
 use crawrad_note::note;
 
 #[cfg(test)]

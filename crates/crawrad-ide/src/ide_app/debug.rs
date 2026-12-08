@@ -259,10 +259,20 @@ impl IdeApp {
     }
 
     #[note("ide-app-debug-ideapp-write-debug-row")]
-    pub(super) fn write_debug_row(cx: &mut Cx, item: &WidgetRef, row: &Row) {
+    pub(super) fn write_debug_row(
+        cx: &mut Cx,
+        item: &WidgetRef,
+        row: &Row,
+        brush: &(Texture, f64),
+    ) {
         if let Row::Watch { .. } = row {
-            item.button(id!(face.fechar))
-                .set_text(cx, icon::Chrome::Close.glyph());
+            crate::ide_app::class_icon_strip::chrome_on_button(
+                cx,
+                item,
+                id!(face.fechar),
+                icon::Chrome::Close,
+                brush,
+            );
         }
         let opens = match row {
             Row::Variable {
@@ -277,12 +287,16 @@ impl IdeApp {
             _ => None,
         };
         if let Some((depth, reference, open)) = opens {
+            // A variable with nothing under it has no chevron, and hiding
+            // it is how that is said now -- the label version wrote an
+            // empty string into the same slot (#194).
             let chevron = match (reference != 0, open) {
-                (false, _) => "",
-                (true, false) => icon::Chrome::ChevronRight.glyph(),
-                (true, true) => icon::Chrome::ChevronDown.glyph(),
+                (false, _) => None,
+                (true, false) => Some(icon::Chrome::ChevronRight),
+                (true, true) => Some(icon::Chrome::ChevronDown),
             };
-            item.label(id!(face.marca)).set_text(cx, chevron);
+            let mark = item.view(id!(face.marca));
+            crate::ide_app::class_icon_strip::chrome_or_hide(cx, &mark, chevron, brush);
             let indent = 6.0 + 12.0 * depth as f64;
             item.view(id!(face))
                 .apply_over(cx, live! { padding: { left: (indent) } });
