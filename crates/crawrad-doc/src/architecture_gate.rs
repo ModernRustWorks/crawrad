@@ -422,7 +422,18 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// change moves the word with it.
 /// Measured by the gate itself on the merged tree: it refused 34_559 and
 /// printed 34_581.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_581;
+///
+/// Raised to 34_597 on 08/12/2026 (+16) by the rail having a size of its
+/// OWN. One size for every drawn icon was the mistake behind the round
+/// before this one: it bloated the top of the IDE and still left the side
+/// flat, which is exactly what the owner said when he saw it.
+///
+/// The numbers are the reference's, measured and not chosen: a title-bar
+/// action there is 16 px, and the activity bar is 48 px wide with a 24 px
+/// icon. Our ink is 75% of its box, so 20 and 28 give the same 15 and 22.
+/// Measured by the gate itself on the merged tree: it refused 34_581 and
+/// printed 34_597.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_597;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

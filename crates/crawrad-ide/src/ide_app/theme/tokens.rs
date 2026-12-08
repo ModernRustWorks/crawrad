@@ -177,7 +177,15 @@ live_design! {
         line_spacing: 1.2,
     }
 
-    pub CRAWRAD_ICONE_GRADE = 28.0
+    // **The ordinary drawn icon: 20.** Measured against the reference the
+    // owner uses, not chosen: a title-bar action there is a 16 px icon, and
+    // our ink is 75% of its box, so 20 gives the same 15 px of ink.
+    pub CRAWRAD_ICONE_GRADE = 20.0
+    // **The activity rail's: 28.** The rail is the one place that is meant
+    // to stand out, and it is 24 px in a 48 px bar there -- about 22 px of
+    // ink, which 28 gives. One size for both was the mistake that bloated
+    // the top of this IDE and still left the side flat.
+    pub CRAWRAD_ICONE_TRILHO = 28.0
 
     // Number of icons in the strip, equal to ClassIcon::ALL.len() (a test checks it).
     // Rows override it with the strip's real count (native + third-party icons).

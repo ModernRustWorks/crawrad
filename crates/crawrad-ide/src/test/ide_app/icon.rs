@@ -159,17 +159,25 @@ fn the_grid_and_the_stroke_are_one_for_all() {
     // cell is rasterised at is `CELL` (24), which is what keeps a 20 px icon
     // sharp.
     assert!(
-        THEME.contains("pub CRAWRAD_ICONE_GRADE = 28.0"),
-        "the drawn icon size is no longer 28"
+        THEME.contains("pub CRAWRAD_ICONE_GRADE = 20.0"),
+        "the ordinary drawn icon size is no longer 20"
+    );
+    // **Two sizes, and the rail's is the bigger one.** One size for both
+    // was the mistake: it bloated the top of the IDE and still left the
+    // side flat. The reference draws 16 px in a title bar and 24 px in a
+    // 48 px activity bar, and our ink is 75% of its box.
+    assert!(
+        THEME.contains("pub CRAWRAD_ICONE_TRILHO = 28.0"),
+        "the rail's drawn icon size is no longer 28"
     );
     // And the cell is READ from the theme, not written here twice: a cell
     // smaller than the size an icon is drawn at stretches every icon.
     let drawn: f32 = THEME
-        .split("pub CRAWRAD_ICONE_GRADE = ")
+        .split("pub CRAWRAD_ICONE_TRILHO = ")
         .nth(1)
         .and_then(|rest| rest.split_whitespace().next())
         .and_then(|n| n.parse().ok())
-        .expect("the theme states the drawn icon size");
+        .expect("the theme states the rail's drawn icon size");
     assert!(
         crawrad_ir::icon::CELL >= drawn,
         "the strip's cell ({}) is smaller than the {drawn} an icon is drawn \

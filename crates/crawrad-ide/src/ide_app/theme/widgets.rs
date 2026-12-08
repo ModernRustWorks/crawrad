@@ -671,13 +671,14 @@ live_design! {
         }
     }
 
-    // **44 and not 36 since 08/12/2026.** The owner put his reference beside
-    // the IDE twice: the rail there is wider and its icons are absolutely
-    // bigger, not just bigger in proportion. A 24 px drawing in a 36 px
-    // button is the right ratio and still the wrong size.
+    // **48 and not 36 since 08/12/2026**, which is the reference's own bar.
+    // The owner put it beside the IDE three times: the rail there is wider
+    // AND its icons are absolutely bigger, not bigger in proportion. A
+    // drawing that fills the right fraction of too small a button is still
+    // too small.
     pub CrawradRailButton = <Button> {
-        width: 44.0, height: 44.0,
-        margin: { left: 4.0, right: 4.0, top: 3.0, bottom: 3.0 },
+        width: 48.0, height: 48.0,
+        margin: { left: 2.0, right: 2.0, top: 2.0, bottom: 2.0 },
         padding: 0.,
         align: { x: 0.5, y: 0.5 }
         draw_bg: {

@@ -157,13 +157,20 @@ pub CrawradMainUi = <Window> {
                                 // The TEMPLATE of a destination: see `rail.rs`.
                                 // A rail destination DRAWS its icon (#194):
                                 // button underneath, drawing over it.
-                                // Only the layer UNDERNEATH: the drawing is
-                                // the frame's, declared after it, and
-                                // replacing a field keeps its place in the
-                                // painting order.
+                                // The layer underneath, and the one size in
+                                // the IDE that is meant to stand out. The
+                                // drawing itself is the frame's, declared
+                                // after the button: replacing a field keeps
+                                // its place in the painting order.
                                 Destino = <CrawradDrawnOver> {
                                     width: Fit, height: Fit,
                                     button = <CrawradRailButton> { text: "" }
+                                    icone = {
+                                        glyph = {
+                                            width: (CRAWRAD_ICONE_TRILHO),
+                                            height: (CRAWRAD_ICONE_TRILHO)
+                                        }
+                                    }
                                 }
                             }
 
