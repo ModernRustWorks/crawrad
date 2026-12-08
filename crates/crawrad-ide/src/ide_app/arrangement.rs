@@ -158,6 +158,12 @@ impl IdeApp {
         if p == Panel::Problems {
             self.write_problems(cx);
         }
+        // A panel paints when it is SHOWN, not when the IDE started: its tab
+        // does not exist until then, so `set_view` at startup wrote into a
+        // widget that was not there and the panel opened blank.
+        if p == Panel::SourceControl {
+            self.refresh_source_control(cx);
+        }
         if p == Panel::Tests {
             self.open_tests(cx);
         }

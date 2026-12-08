@@ -173,13 +173,33 @@ live_design! {
             flow: Right, align: { y: 0.5 },
             padding: { left: 12.0, right: 8.0 },
             spacing: 6.0,
+            // The folder is cut where its box ends instead of running past it
+            // and taking the two buttons off the panel with it.
+            clip_x: true,
             chevron = <ScChevron> {}
+            // The letter sits on the LEFT, and it is not a matter of taste:
+            // on the right a deep folder pushed it off the row and it
+            // vanished, and a mark that is sometimes invisible is worse than
+            // one in a place that never moves.
+            letter = <ScLetter> {}
             name = <ScCode> {}
-            note = <ScMuted> { draw_text: { text_style: { font_size: 8.5 } } }
+            // A FIXED box, because the two things that can go wrong here both
+            // did: let it grow (Fit) and a deep folder pushes the buttons off
+            // the panel; let it share (Fill) and the text wraps and the row
+            // climbs over the one above it. The whole path is still in the
+            // row's `path`, which is what the MCP read gives.
+            // `Fit`, so it never wraps -- this Makepad decides wrapping by
+            // the box and ignores `wrap:` on a label, and a wrapped folder
+            // grew the row and climbed over the one above it. What keeps it
+            // from pushing the buttons off the panel instead is that the
+            // model sends it already cut (`source_control::FOLDER_ROOM`).
+            note = <ScMuted> {
+                width: Fit, height: Fit,
+                draw_text: { text_style: { font_size: 8.0 } }
+            }
             spacer = <View> { width: Fill, height: 1.0 }
             discard = <ScDiscard> {}
             primary = <ScPrimary> {}
-            letter = <ScLetter> {}
         }
     }
 
@@ -202,7 +222,7 @@ live_design! {
         }
         commit_bar = <View> {
             width: Fill, height: Fit,
-            flow: Right, align: { y: 0.5 }, spacing: 8.0,
+            flow: Down, spacing: 5.0,
             padding: { left: 12.0, right: 12.0, bottom: 8.0 },
             commit = <Button> {
                 width: Fit, height: 24.0,
@@ -215,7 +235,10 @@ live_design! {
                     border_color_1: #de5a2b, border_color_2: #de5a2b
                 }
             }
-            why = <ScMuted> { width: Fill, draw_text: { text_style: { font_size: 8.5 } color: #8d8d90 } }
+            why = <ScMuted> {
+                width: Fill, height: Fit,
+                draw_text: { wrap: Word, text_style: { font_size: 8.5 } color: #8d8d90 }
+            }
         }
         // The question a Discard asks. It is a bar and not a dialog because
         // the answer belongs beside the list it is about -- and because this
