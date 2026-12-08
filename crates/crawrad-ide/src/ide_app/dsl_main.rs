@@ -150,7 +150,12 @@ pub CrawradMainUi = <Window> {
                                 scroll_bar: <CrawradScrollBar> { bar_size: 0.0 }
 
                                 // The TEMPLATE of a destination: see `rail.rs`.
-                                Destino = <CrawradRailButton> { text: "" }
+                                // A rail destination DRAWS its icon (#194):
+                                // button underneath, drawing over it.
+                                Destino = <CrawradDrawnOver> {
+                                    width: Fit, height: Fit,
+                                    button = <CrawradRailButton> { text: "" }
+                                }
                             }
 
                             // The gear DRAWS itself (#181): a button with the

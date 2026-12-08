@@ -307,7 +307,42 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// owns the picker. What is left is the click, the call and the status
 /// line, which is the shape the ratchet exists to force.
 /// Measured by the gate itself: it refused 34_370 and printed 34_400.
-/// Raised to 34_406 on 08/12/2026 (+6) by the browser Run showing its steps
+/// Raised to 34_405 on 08/12/2026 (+5) by the terminal panel RUNNING the
+/// command it is given (#168). What stood there appended
+/// `[Process completed with exit code 0]` and executed nothing: a person
+/// could type `cargo build`, read success, and believe it.
+///
+/// Five lines, because everything but the click went down: `run_once`, the
+/// per-shell flags and the transcript's shape all live in
+/// `crawrad-terminal`, where they are read in a test instead of on a
+/// screen. The shell reads the session's shell and folder, calls, and
+/// pastes what comes back.
+/// Measured by the gate itself on the merged tree: it refused 34_400 and
+/// printed 34_405.
+/// Raised to 34_549 on 08/12/2026 (+144) by the END of the icon migration
+/// (#194): the editor tab's X, the debugger's rows, the Inspector's four
+/// row icons, the rail's destinations and the dialogs' warnings all stopped
+/// writing a character of a font. **`Chrome::glyph` is deleted**, and with
+/// it the four tests that existed only to ask whether a code point was in
+/// `codicon.ttf`.
+///
+/// The savings were taken first, and they are real: `chrome_into` takes the
+/// brush as ONE value instead of two, `chrome_or_hide` is the five places
+/// that drew-or-hid, `chrome_on_button` is the path from an item to its
+/// drawing, and `CrawradDrawnOver` is the overlay every drawn button
+/// derives from. Without them this would have been past 200.
+///
+/// What is left is the overlay itself, and that shape is Makepad's, not a
+/// choice: a `Button` cannot hold a child and a texture binds only on a
+/// `View`.
+///
+/// **The font file is still in the repository**, and the reason is written
+/// in `test/ide_app/icon.rs`: the completion list's and the breadcrumb's
+/// marks live in `crawrad-insight` as code points of that font. They are
+/// the last thing that needs it.
+/// Measured by the gate itself on the merged tree: it refused 34_405 and
+/// printed 34_549.
+/// Raised to 34_555 on 08/12/2026 (+6) by the browser Run showing its steps
 /// (#159). The Run card knew only what cargo said, and a browser Run is
 /// four steps of which three are silent in cargo's voice: install the
 /// target, build, package the page, start the server. It showed
@@ -318,8 +353,10 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// window ADOPTS it. The decision of where a card from elsewhere goes moved
 /// down too (`BuildState::adopt`), which is what took the first draft from
 /// eleven lines to six.
+/// Measured by the gate itself on the merged tree: it refused 34_549 and
+/// printed 34_555.
 /// Measured by the gate itself: it refused 34_400 and printed 34_406.
-/// LOWERED to 34_376 on 08/12/2026 (-30) by every build installing the
+/// LOWERED to 34_525 on 08/12/2026 (-30) by every build installing the
 /// target it needs (#158), which is the rest of that issue after the
 /// browser Run.
 ///
@@ -334,8 +371,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// What it replaces: a cross build on a machine without the target died in
 /// `error[E0463]: can't find crate for 'std'`, a true sentence about
 /// nothing the person did.
-/// Measured by the gate itself: it refused 34_406 and printed 34_376.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_376;
+/// Measured by the gate itself on the merged tree: it refused 34_555 and
+/// printed 34_525.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_525;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

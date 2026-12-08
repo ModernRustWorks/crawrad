@@ -25,7 +25,7 @@
 use crawrad_actions::Panel;
 use crawrad_registry::Registry;
 
-use super::rail::{self, RAIL};
+use super::rail::RAIL;
 
 /// The Makepad shell — the whole file, as text.
 use super::casca::CASCA;
@@ -104,7 +104,11 @@ fn each_rail_panel_has_own_label_and_icon() {
         RAIL.len(),
         "two rail panels have the same label"
     );
-    let icones: std::collections::BTreeSet<&str> = RAIL.iter().map(|p| rail::glyph(*p)).collect();
+    // The ROLE, not the glyph it used to be written with (#194).
+    let icones: std::collections::BTreeSet<_> = RAIL
+        .iter()
+        .map(|p| crawrad_project::icons::rail_role(*p))
+        .collect();
     assert_eq!(
         icones.len(),
         RAIL.len(),
@@ -112,26 +116,12 @@ fn each_rail_panel_has_own_label_and_icon() {
          distinguishable at 24 px — and a rail with two identical drawings is a \
          rail that cannot be read."
     );
+    // Every rail panel HAS a role (#194): one without it draws nothing,
+    // and an empty button in the rail is a destination nobody can find.
     for p in RAIL {
-        let icone = rail::glyph(*p);
-        assert_eq!(
-            icone.chars().count(),
-            1,
-            "icon for `{}` has more than one character. The label of an \
-             icon button has ONE glyph: the icon font lacks space, and what \
-             is left is an empty box.",
-            p.label()
-        );
-        let cp = icone.chars().next().unwrap() as u32;
-        // The CODICONS range is MEASURED, not assumed: reading the `cmap` of
-        // `assets/fontes/codicon.ttf` gives 639 codepoints, the smallest `U+EA60` and the
-        // largest `U+ECE7`. The sibling test (`src/test/icones/test.rs`) reads the same
-        // table and checks glyph by glyph; here what is enforced is that nobody
-        // writes a codepoint from another family, which would render as tofu.
         assert!(
-            (0xea60..=0xece7).contains(&cp),
-            "icon for `{}` (U+{cp:04X}) is outside the Codicons range. Outside \
-             it, the text font draws the glyph — and what comes out is tofu.",
+            crawrad_project::icons::rail_role(*p).is_some(),
+            "the rail panel `{}` has no icon role, so its button comes out blank",
             p.label()
         );
     }
@@ -207,8 +197,10 @@ fn destination_list_is_not_hardcoded_in_dsl() {
         c.contains("rail_list=<PortalList>"),
         "the rail is no longer a code-fed list"
     );
+    // The destination is a button with its DRAWING over it (#194), so the
+    // template is the overlay and the button is inside it.
     assert!(
-        c.contains("Destino=<CrawradRailButton>"),
+        c.contains("Destino=<CrawradDrawnOver>") && c.contains("button=<CrawradRailButton>"),
         "rail button template disappeared from the DSL"
     );
     // And the DIMMED template did not return on its own: it only makes sense while
@@ -230,8 +222,11 @@ fn rail_is_drawn_and_listened() {
          would disappear from the screen and the IDE would have no gateway to palette, tree, and \
          properties"
     );
+    // The icon is DRAWN from the catalogue now (#194), and a panel with no
+    // role of its own hides the drawing instead of writing an empty string.
     assert!(
-        c.contains("item.set_text(cx,rail::glyph(painel))"),
+        c.contains("crawrad_project::icons::rail_role(painel)")
+            && c.contains("chrome_or_hide(cx,&face,role,&rail_brush)"),
         "panel icon stopped going to the button"
     );
     assert!(

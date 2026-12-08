@@ -105,8 +105,7 @@ impl IdeApp {
         cx: &mut Cx,
         item: &WidgetRef,
         row: &ViewRow,
-        strip: &Texture,
-        count_cells: f64,
+        brush: &(Texture, f64),
     ) {
         let chevron = |open: bool| match open {
             true => icon::Chrome::ChevronDown,
@@ -117,14 +116,8 @@ impl IdeApp {
             ViewRow::Header {
                 title, count, open, ..
             } => {
+                crate::ide_app::class_icon_strip::chrome_into(cx, &face, chevron(*open), brush);
                 face.set_visible(cx, true);
-                crate::ide_app::class_icon_strip::chrome_into(
-                    cx,
-                    &face,
-                    chevron(*open),
-                    strip,
-                    count_cells,
-                );
                 item.label(id!(face.title)).set_text(cx, title);
                 item.label(id!(face.count)).set_text(cx, &count.to_string());
             }
@@ -144,8 +137,7 @@ impl IdeApp {
                     cx,
                     &lixeira,
                     icon::Chrome::ClearChat,
-                    strip,
-                    count_cells,
+                    brush,
                 );
             }
             ViewRow::Item {
@@ -159,16 +151,12 @@ impl IdeApp {
                 let indent = 8.0 + 14.0 * *depth as f64;
                 item.view(id!(face))
                     .apply_over(cx, live! { padding: { left: (indent) } });
-                face.set_visible(cx, branch.is_some());
-                if let Some(aberto) = branch {
-                    crate::ide_app::class_icon_strip::chrome_into(
-                        cx,
-                        &face,
-                        chevron(*aberto),
-                        strip,
-                        count_cells,
-                    );
-                }
+                crate::ide_app::class_icon_strip::chrome_or_hide(
+                    cx,
+                    &face,
+                    branch.map(chevron),
+                    brush,
+                );
                 let (r, g, b) = kind_rgb(kind);
                 let a = if kind.is_empty() { 0.0 } else { 1.0 };
                 let color = vec4(r, g, b, a);

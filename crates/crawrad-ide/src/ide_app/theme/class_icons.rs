@@ -18,6 +18,12 @@ live_design! {
             // sibling, and nothing was telling it (#181, the owner's eye on
             // 07/12).
             instance disabled: 0.0
+            // **The editor tab's rule** (#194): while a file is unsaved the
+            // X gives its place to the orange dot, and comes back when the
+            // mouse arrives. Both default to 0, so every other icon is
+            // untouched: `mix(1.0, 0.0, 0.0)` is 1.0.
+            instance dirty: 0.0
+            instance hovered: 0.0
             uniform count: (CRAWRAD_ICONE_QUANTIDADE)
             uniform grade: (CRAWRAD_ICONE_GRADE)
             uniform color_off: (CRAWRAD_TEXTO_DESABILITADO)
@@ -36,7 +42,8 @@ live_design! {
                 let uv = vec2((self.kind + g.x / self.grade) / self.count, g.y / self.grade);
                 let a = sample2d(self.image, uv).x;
                 let c = mix(self.color, self.color_off, self.disabled);
-                return vec4(c.rgb * c.a * a, c.a * a);
+                let shown = a * mix(1.0, self.hovered, self.dirty);
+                return vec4(c.rgb * c.a * shown, c.a * shown);
             }
         }
     }

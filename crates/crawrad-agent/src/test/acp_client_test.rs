@@ -7,6 +7,25 @@ use std::time::Duration;
 use crate::client::{AcpClient, AcpStreamEvent};
 
 pub(crate) fn get_mock_acp_agent_binary() -> PathBuf {
+    // ONE build for the whole test process, and every test waits for it.
+    //
+    // What stood here asked whether the binary was OLDER than its source and
+    // rebuilt when it was. Two things made that lie. In CI the cache restores
+    // `target/` with the archive's timestamps while the checkout stamps the
+    // sources with NOW, so the mock looked stale on every warm run. And a
+    // rebuild REPLACES the file: cargo unlinks it before linking the new one,
+    // so a second test that had already read the path spawned into that gap
+    // and got `No such file or directory` -- which is how macOS failed while
+    // the same commit passed on Linux and Windows.
+    //
+    // Building unconditionally, once, removes both: no guess about freshness,
+    // and no window where the path exists for one thread and not the other.
+    // A build with nothing to do costs about a second.
+    static MOCK: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    MOCK.get_or_init(build_mock_acp_agent).clone()
+}
+
+fn build_mock_acp_agent() -> PathBuf {
     // The test runs from `<target>/debug/deps/<test>.exe`, and cargo puts the
     // binaries one level up, in `<target>/debug/`. Deriving the folder from the
     // test's own executable is what makes this work with any `CARGO_TARGET_DIR`
@@ -22,13 +41,6 @@ pub(crate) fn get_mock_acp_agent_binary() -> PathBuf {
     } else {
         "mock_acp_agent"
     });
-    // A binary OLDER than its source is a mock from before the last edit: it
-    // once kept speaking a dead dialect while twelve tests failed for nothing.
-    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bin/mock_acp_agent.rs");
-    let modified = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    if binary.exists() && modified(&binary) >= modified(&source) {
-        return binary;
-    }
 
     let status = std::process::Command::new("cargo")
         .args(["build", "-p", "crawrad-agent", "--bin", "mock_acp_agent"])

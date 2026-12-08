@@ -160,7 +160,7 @@ impl IdeApp {
             ),
         ] {
             let face = p_des.widget(caminho).view(id!(icone.glyph));
-            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush.0, brush.1);
+            crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush);
         }
     }
 

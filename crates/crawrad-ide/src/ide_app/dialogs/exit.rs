@@ -32,7 +32,7 @@ impl IdeApp {
             .map(|p| p.display().to_string())
             .unwrap_or_default();
         let dlg = self.ui.view(id!(quit_dialog.dlg));
-        dlg.label(id!(quit_icone)).set_text(cx, icon::AVISO);
+        self.write_chrome_icon(cx, id!(quit_dialog.dlg.quit_icone), icon::Chrome::Warning);
         dlg.label(id!(quit_pergunta)).set_text(cx, QUIT_PERGUNTA);
         dlg.label(id!(quit_arquivo)).set_text(cx, &arquivo);
         dlg.button(id!(quit_save)).set_text(cx, QUIT_SAVE);

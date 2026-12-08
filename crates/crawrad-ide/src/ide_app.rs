@@ -797,6 +797,13 @@ pub struct IdeApp {
     /// Integrated terminal state and sessions (Aefos Terminal).
     #[rust]
     terminal: TerminalModel,
+    /// Which editor tab's close button the pointer is over, and where each
+    /// one is: a drawing laid over a button cannot see that button's own
+    /// hover, and the tab's X needs it to give its place to the dot (#194).
+    #[rust]
+    tab_close_hover: Option<usize>,
+    #[rust]
+    tab_close_rects: Vec<(usize, Rect)>,
     /// Pending AI code diff reviews.
     #[rust]
     pub diff_reviews: AiDiffReviews,

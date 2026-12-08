@@ -450,6 +450,7 @@ fn the_report_survives_a_failure_that_never_says_the_word_error() {
     let out = Outcome {
         success: false,
         cancelled: false,
+        code: None,
         stdout: String::new(),
         stderr: "    Updating crates.io index\n\
                  warning: spurious network error\n\
@@ -470,6 +471,7 @@ fn the_report_takes_the_verdict_at_the_bottom_not_the_progress_at_the_top() {
     let out = Outcome {
         success: false,
         cancelled: false,
+        code: None,
         stdout: String::new(),
         stderr: "   Compiling meu_app v0.1.0\n    Finished in 3s\nlink failed\n".into(),
     };
@@ -482,6 +484,7 @@ fn the_report_prefers_the_line_cargo_itself_marked() {
     let out = Outcome {
         success: false,
         cancelled: false,
+        code: None,
         stdout: String::new(),
         stderr: "   Compiling meu_app\nerror: could not compile `meu_app`\nnote: see above\n"
             .into(),
@@ -500,6 +503,7 @@ fn the_report_falls_back_to_stdout_for_a_child_that_ignores_stderr() {
     let out = Outcome {
         success: false,
         cancelled: false,
+        code: None,
         stdout: "something went sideways\n".into(),
         stderr: "   \n\n".into(),
     };
@@ -512,6 +516,7 @@ fn only_a_silent_child_reports_nothing() {
     let silent = Outcome {
         success: false,
         cancelled: false,
+        code: None,
         stdout: "  \n".into(),
         stderr: String::new(),
     };
@@ -529,6 +534,7 @@ fn merged_puts_stderr_first_because_that_is_where_cargo_talks() {
     let out = Outcome {
         success: true,
         cancelled: false,
+        code: None,
         stdout: "OUT".into(),
         stderr: "ERR".into(),
     };
@@ -555,6 +561,7 @@ fn a_green_build_is_answered_with_a_launch() {
     let green = Outcome {
         success: true,
         cancelled: false,
+        code: None,
         stdout: String::new(),
         stderr: "    Finished `dev` profile in 3.10s\n".into(),
     };
@@ -576,6 +583,7 @@ fn a_red_build_reports_what_cargo_said_and_starts_nothing() {
     let red = Outcome {
         success: false,
         cancelled: false,
+        code: None,
         stdout: String::new(),
         stderr: "   Compiling meu_app v0.1.0\nerror: could not compile `meu_app`\n".into(),
     };
@@ -596,6 +604,7 @@ fn a_red_build_without_the_word_error_still_says_something() {
     let red = Outcome {
         success: false,
         cancelled: false,
+        code: None,
         stdout: String::new(),
         stderr: "failed to parse manifest at `Cargo.toml`\n".into(),
     };

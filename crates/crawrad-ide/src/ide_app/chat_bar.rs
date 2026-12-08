@@ -385,7 +385,7 @@ impl IdeApp {
         let face = card
             .widget(id!(queue_header.btn_queue_toggle))
             .view(id!(icone.glyph));
-        crate::ide_app::class_icon_strip::chrome_into(cx, &face, toggle_icon, &brush.0, brush.1);
+        crate::ide_app::class_icon_strip::chrome_into(cx, &face, toggle_icon, &brush);
 
         let items_view = card.view(id!(queue_items));
         items_view.set_visible(cx, !self.chat.queue_collapsed);
@@ -402,9 +402,7 @@ impl IdeApp {
                         (id!(btn_q_del), icon::Chrome::ClearChat),
                     ] {
                         let face = slot.widget(botao).view(id!(icone.glyph));
-                        crate::ide_app::class_icon_strip::chrome_into(
-                            cx, &face, papel, &brush.0, brush.1,
-                        );
+                        crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush);
                     }
                 } else {
                     slot.set_visible(cx, false);

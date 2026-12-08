@@ -379,7 +379,7 @@ live_design! {
             spacing: (CRAWRAD_ESPACO_XS),
             padding: { left: (CRAWRAD_ESPACO_M), right: (CRAWRAD_FOLGA_DA_BARRA), top: 2., bottom: 2. }
             // The ▸/▾ of a variable that opens; empty for the rest.
-            marca = <CrawradRowChevron> {}
+            marca = <CrawradDrawnRowChevron> {}
             nome = <CrawradMonoLabel> { width: Fit, flow: Right, margin: 0., text: "" }
             valor = <CrawradMonoLabelMuted> { width: Fill, flow: Right, margin: 0., text: "" }
         }
@@ -421,7 +421,7 @@ live_design! {
                 Section = <View> { width: Fill, height: Fit, margin: { top: 4., right: 12. }, show_bg: true, draw_bg: { color: (CRAWRAD_DIVISOR) }, padding: { left: 8., top: 3., bottom: 3. }, face = <View> { width: Fill, height: Fit, nome = <CrawradLabel> { draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO), text_style: <THEME_FONT_BOLD> { font_size: (CRAWRAD_FONTE_PEQUENO) } } } } } // a band per group title (owner, 30/09)
                 Note = <CrawradNoteRow> {}
                 Variable = <CrawradDebugRow> {}
-                Watch = <CrawradDebugRow> { face = { fechar = <CrawradIconButton> { width: 18., height: 18., padding: 0., text: "" } }, alvo = { margin: { right: 34. } } } // the ✕ stays out of the row's click
+                Watch = <CrawradDebugRow> { face = { fechar = <CrawradDrawnIconButton> { width: 18., height: 18. } }, alvo = { margin: { right: 34. } } } // the ✕ stays out of the row's click
                 Frame = <CrawradDebugRow> {}
                 FrameCurrent = <CrawradDebugRowCurrent> {}
                 FrameForeign = <CrawradDebugRow> { face = { nome = { draw_text: { color: (CRAWRAD_TEXTO_DESABILITADO) } } } } // not the project's code: dimmed
