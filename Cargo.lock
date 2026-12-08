@@ -1409,14 +1409,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "crawrad-vcs"
-version = "0.1.0"
-dependencies = [
- "crawrad-note",
- "crawrad-os",
-]
-
-[[package]]
 name = "crc"
 version = "3.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
