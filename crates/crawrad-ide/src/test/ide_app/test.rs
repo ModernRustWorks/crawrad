@@ -533,7 +533,7 @@ fn a_browser_run_draws_the_step_it_is_on() {
     LET_THE_WEB_INSTALL_FINISH.store(false, SeqCst);
     app.build.mode = BuildMode::Run;
     app.web_run.target.missing = |_| true;
-    app.web_run.target.install = |_| {
+    app.web_run.target.install = |_, _| {
         while !LET_THE_WEB_INSTALL_FINISH.load(SeqCst) {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }

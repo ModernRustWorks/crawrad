@@ -370,24 +370,25 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// Measured by the gate itself on the merged tree: it refused 34_568 and
 /// printed 34_574.
 ///
-/// Raised to 34_671 on 08/12/2026 (+97) by the Source Control panel (#153):
-/// the branch, the commit box and the three lists of changed files, docked
-/// like any other panel and with its own place on the rail.
+/// LOWERED to 34_544 on 08/12/2026 (-30) by every build installing the
+/// target it needs (#158), which is the rest of that issue after the
+/// browser Run.
 ///
-/// Ninety-seven lines for a whole panel, and none of them decide anything
-/// about git: which list a file is in, which button a row offers, whether
-/// Commit may be pressed and the sentence saying why not all arrive answered
-/// from `crawrad_host::source_control`, which talks to `crawrad-vcs`. What is
-/// here is the paint call, the gesture dispatch and the MCP read.
+/// It went DOWN while gaining a feature, and that is the whole point of the
+/// shape this ratchet exists to force. Three places in the window wrote the
+/// same eleven lines -- take the call, make the progress command, stream it,
+/// encode each line for the card, answer the task -- and they are one line
+/// each now (`crawrad_project::build_run::into_card`). The install of a
+/// missing target went into that one place, so a Build, a Check, a Run and
+/// the whole workspace all got it without a line here.
 ///
-/// It would have been 115. The geometry walk that answers *where was each row
-/// drawn* was written out in full in the Notes panel and again here, so it
-/// moved to `crawrad_runtime_makepad::segment_list::drawn_rects` -- outside
-/// the shell, where geometry belongs -- and took 18 lines with it.
+/// What it replaces: a cross build on a machine without the target died in
+/// `error[E0463]: can't find crate for 'std'`, a true sentence about
+/// nothing the person did.
 /// Measured by the gate itself on the merged tree: it refused 34_574 and
-/// printed 34_671.
+/// printed 34_544.
 ///
-/// Raised to 34_679 (+8) the same day by what LOOKING at the panel found.
+/// Raised to 34_649 (+8) the same day by what LOOKING at the panel found.
 /// It opened blank and sideways, and the DSL gate had passed: that gate
 /// proves a panel instantiates, which is not the same as a panel working,
 /// and nothing automatic can prove the second.
@@ -396,9 +397,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// body sat BESIDE the header instead of under it. And the panel painted at
 /// startup, when its tab does not exist yet, and never again -- it paints
 /// when it is SHOWN now.
-/// Measured by the gate itself on the merged tree: it refused 34_671 and
-/// printed 34_679.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_679;
+/// Measured by the gate itself on the merged tree: it refused 34_544 and
+/// printed 34_649.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_649;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
