@@ -1,0 +1,32 @@
+
+thread 'main' (19844) panicked at C:\work\demo\helper\src\lib.rs:3:5:
+index out of bounds: the len is 2 but the index is 2
+stack backtrace:
+   0: std::panicking::panic_handler
+             at /rustc/59807616e1fa2540724bfbac14d7976d7e4a3860/library\std\src\panicking.rs:689
+   1: core::panicking::panic_fmt
+             at /rustc/59807616e1fa2540724bfbac14d7976d7e4a3860/library\core\src\panicking.rs:80
+   2: core::panicking::panic_bounds_check
+             at /rustc/59807616e1fa2540724bfbac14d7976d7e4a3860/library\core\src\panicking.rs:271
+   3: panic_app::main
+   4: __ImageBase
+   5: __ImageBase
+   6: std::rt::lang_start_internal::closure$0
+             at /rustc/59807616e1fa2540724bfbac14d7976d7e4a3860/library\std\src\rt.rs:175
+   7: std::panicking::catch_unwind::do_call
+             at /rustc/59807616e1fa2540724bfbac14d7976d7e4a3860/library\std\src\panicking.rs:581
+   8: std::panicking::catch_unwind
+             at /rustc/59807616e1fa2540724bfbac14d7976d7e4a3860/library\std\src\panicking.rs:544
+   9: std::panic::catch_unwind
+             at /rustc/59807616e1fa2540724bfbac14d7976d7e4a3860/library\std\src\panic.rs:359
+  10: std::rt::lang_start_internal
+             at /rustc/59807616e1fa2540724bfbac14d7976d7e4a3860/library\std\src\rt.rs:171
+  11: main
+  12: invoke_main
+             at D:\a\_work\1\s\src\vctools\crt\vcstartup\src\startup\exe_common.inl:78
+  13: __scrt_common_main_seh
+             at D:\a\_work\1\s\src\vctools\crt\vcstartup\src\startup\exe_common.inl:288
+  14: BaseThreadInitThunk
+  15: RtlUserThreadStart
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+error: process didn't exit successfully: `target\release\panic-app.exe` (exit code: 101)

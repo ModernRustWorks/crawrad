@@ -797,6 +797,10 @@ pub struct IdeApp {
     /// Integrated terminal state and sessions (Aefos Terminal).
     #[rust]
     terminal: TerminalModel,
+    /// What the terminal's screen already shows, so a frame that changed
+    /// nothing asks for no redraw (#168).
+    #[rust]
+    terminal_shown: Option<String>,
     /// Which editor tab's close button the pointer is over, and where each
     /// one is: a drawing laid over a button cannot see that button's own
     /// hover, and the tab's X needs it to give its place to the dot (#194).
