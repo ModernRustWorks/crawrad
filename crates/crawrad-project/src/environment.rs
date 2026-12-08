@@ -439,10 +439,7 @@ fn check_web_target(probe: &dyn Probe) -> ToolState {
     let Some(out) = probe.output("rustup", &["target", "list", "--installed"]) else {
         return ToolState::Missing;
     };
-    if out
-        .lines()
-        .any(|l| l.split_whitespace().any(|w| w == "wasm32-unknown-unknown"))
-    {
+    if crate::rust_target::has(&out, "wasm32-unknown-unknown") {
         ToolState::Installed {
             version: String::new(),
         }

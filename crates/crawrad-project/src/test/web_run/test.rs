@@ -69,10 +69,18 @@ fn web_run_reports_a_failed_package_and_has_nothing_to_stop() {
         "crawrad-test-web-run-missing-{}",
         std::process::id()
     ));
+    // The target is NOT asked about on this machine: a unit test that
+    // downloads fifteen megabytes is a unit test that fails on an aeroplane.
+    run.target.missing = |_| false;
+    run.target.install = |_| panic!("nothing should be installed when nothing is missing");
     assert_eq!(run.start(&dir, "demo"), "building demo for the browser…");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     let answer = loop {
-        if let Some(answer) = run.pump() {
+        // Progress lines come through now, so the verdict is the one that
+        // ends the run, not simply the first thing said.
+        if let Some(answer) = run.pump()
+            && !answer.0.starts_with("building ")
+        {
             break answer;
         }
         assert!(
@@ -100,4 +108,117 @@ fn is_web_member_reads_the_member_manifest() {
     std::fs::write(&manifest, "[package]\nname = \"d\"\n").unwrap();
     assert!(!super::is_web_member(&dir));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Written by the stubs below, which are `fn` and so cannot capture.
+static INSTALLED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static LET_THE_INSTALL_FINISH: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[test]
+fn a_missing_browser_target_is_installed_by_the_run_click_and_said_out_loud() {
+    use std::sync::atomic::Ordering::SeqCst;
+
+    INSTALLED.store(0, SeqCst);
+    LET_THE_INSTALL_FINISH.store(false, SeqCst);
+    let mut run = WebRun::default();
+    run.target.missing = |triple| triple == "wasm32-unknown-unknown";
+    // Holds the task where a real rustup would be, downloading. Without this
+    // the stub returns in microseconds, every event lands in one `drain`, and
+    // the line the person reads is only ever overwritten -- which is a fact
+    // about the test, not about the product.
+    run.target.install = |_| {
+        INSTALLED.fetch_add(1, SeqCst);
+        while !LET_THE_INSTALL_FINISH.load(SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Ok(())
+    };
+    let dir = std::env::temp_dir().join(format!(
+        "crawrad-test-web-run-install-{}",
+        std::process::id()
+    ));
+    run.start(&dir, "demo");
+
+    // What the person reads while rustup works. Before #158 the status line
+    // said "building" for the whole download, and the build then failed with
+    // `error[E0463]: can't find crate for 'std'`.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    loop {
+        if let Some((line, _)) = run.pump() {
+            assert_eq!(line, "installing the wasm32-unknown-unknown target…");
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the install was never announced"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(
+        INSTALLED.load(SeqCst),
+        1,
+        "the target was not installed exactly once"
+    );
+
+    // And the run goes on by itself once the install is done.
+    LET_THE_INSTALL_FINISH.store(true, SeqCst);
+    let ended = loop {
+        if let Some((line, _)) = run.pump()
+            && (line.starts_with("web build failed: ") || line.starts_with("built — "))
+        {
+            break line;
+        }
+        assert!(std::time::Instant::now() < deadline, "the run never ended");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    assert!(ended.starts_with("web build failed: "), "{ended}");
+}
+
+#[test]
+fn an_install_that_fails_ends_the_run_with_rustups_own_words() {
+    let mut run = WebRun::default();
+    run.target.missing = |_| true;
+    run.target.install = |_| Err("rustup: could not download the target".to_string());
+    run.start(std::path::Path::new("."), "demo");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let answer = loop {
+        if let Some(answer) = run.pump()
+            && !answer.0.starts_with("installing ")
+        {
+            break answer;
+        }
+        assert!(std::time::Instant::now() < deadline, "the run never ended");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    // And it does NOT go on to build: a build without the target is the
+    // error this whole path exists to avoid.
+    assert_eq!(
+        answer.0,
+        "web build failed: rustup: could not download the target"
+    );
+}
+
+#[test]
+fn the_missing_target_is_explained_and_everything_else_is_the_compilers_own_words() {
+    let refusal = "error[E0463]: can't find crate for `std`\n  \
+         = help: consider downloading the target with `rustup target add wasm32-unknown-unknown`\n";
+    let said = super::explain_failure(refusal);
+    assert!(
+        said.starts_with("this machine has no wasm32-unknown-unknown target"),
+        "{said}"
+    );
+    assert!(
+        said.contains("rustup target add wasm32-unknown-unknown"),
+        "{said}"
+    );
+    // The compiler's own text is still there: whoever has to debug it keeps it.
+    assert!(said.contains("E0463"), "{said}");
+
+    let mine = "error[E0308]: mismatched types\n --> src/main.rs:4:20\n";
+    assert_eq!(
+        super::explain_failure(mine),
+        mine,
+        "a real error is not rephrased"
+    );
 }
