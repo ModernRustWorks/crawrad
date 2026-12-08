@@ -81,6 +81,11 @@ mod runtime_license_gate;
 #[cfg(test)]
 mod state_properties_checklist_gate;
 
+// The one required check on main must demand `success`, not list the states
+// that are wrong: `abandoned` was not on that list (08/12/2026).
+#[cfg(test)]
+mod required_check_gate;
+
 #[cfg(test)]
 mod tests;
 
