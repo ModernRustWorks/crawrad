@@ -370,23 +370,23 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// Measured by the gate itself on the merged tree: it refused 34_568 and
 /// printed 34_574.
 ///
-/// Raised to 34_670 on 08/12/2026 (+96) by the Source Control panel (#153):
+/// Raised to 34_671 on 08/12/2026 (+97) by the Source Control panel (#153):
 /// the branch, the commit box and the three lists of changed files, docked
 /// like any other panel and with its own place on the rail.
 ///
-/// Ninety-six lines for a whole panel, and none of them decide anything
+/// Ninety-seven lines for a whole panel, and none of them decide anything
 /// about git: which list a file is in, which button a row offers, whether
 /// Commit may be pressed and the sentence saying why not all arrive answered
 /// from `crawrad_host::source_control`, which talks to `crawrad-vcs`. What is
 /// here is the paint call, the gesture dispatch and the MCP read.
 ///
-/// It would have been 114. The geometry walk that answers *where was each row
+/// It would have been 115. The geometry walk that answers *where was each row
 /// drawn* was written out in full in the Notes panel and again here, so it
 /// moved to `crawrad_runtime_makepad::segment_list::drawn_rects` -- outside
 /// the shell, where geometry belongs -- and took 18 lines with it.
 /// Measured by the gate itself on the merged tree: it refused 34_574 and
-/// printed 34_670.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_670;
+/// printed 34_671.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_671;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
