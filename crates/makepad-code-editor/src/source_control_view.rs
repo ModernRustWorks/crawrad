@@ -188,9 +188,11 @@ live_design! {
         draw_bg: { color: #00000000 }
         padding: { left: 10.0, right: 10.0, top: 5.0, bottom: 5.0 },
         label = <ScText> { draw_text: { text_style: { font_size: 8.5 } } }
+        // No `visible` here: a Label has no such field in this Makepad -- the
+        // DSL gate says `no matching field: visible` -- which is why a row
+        // with no warning gets a height of zero instead.
         warning = <ScMuted> {
-            width: Fill, height: Fit,
-            visible: false,
+            width: Fill, height: 0.0,
             margin: { top: 2.0 },
             draw_text: { wrap: Word, text_style: { font_size: 8.0 } color: #e0a08a }
         }
@@ -531,7 +533,6 @@ impl SourceControlView {
             // line here, and four of them turned the menu into a column of
             // gaps. Measured on the running IDE.
             let note = row.label(id!(warning));
-            note.set_visible(cx, !warning.is_empty());
             note.set_text(cx, warning);
             match warning.is_empty() {
                 true => note.apply_over(cx, live! { height: 0.0, margin: 0.0 }),

@@ -883,6 +883,8 @@ fn a_name_costs_more_room_than_a_folder_character() {
     // counting both as one cut the Stage button in half on the longest row.
     assert!(folder_room("a.rs") > folder_room("a_much_longer_name.rs"));
     assert_eq!(folder_room(&"a".repeat(ROW_ROOM)), 0);
+}
+
 // ---------------------------------------------------------------------------
 // What the change bars measure against
 // ---------------------------------------------------------------------------
