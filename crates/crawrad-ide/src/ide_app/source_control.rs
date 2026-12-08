@@ -41,6 +41,10 @@ impl IdeApp {
             }
             SourceControlAction::Commit => self.source_control.commit().map(|said| {
                 self.status = Some(said);
+                // Every change bar measured against the commit before this
+                // one: they all have to be read from git again.
+                self.change_tracker = Default::default();
+                self.rebase_change_bars(cx);
             }),
             SourceControlAction::Fold(at) => {
                 self.source_control.fold_at(at);
@@ -71,6 +75,18 @@ impl IdeApp {
             self.status = Some(why);
         }
         self.paint_source_control(cx);
+    }
+
+    /// Reads the baseline of the file in front from git again, and redraws
+    /// its bars.
+    fn rebase_change_bars(&mut self, cx: &mut Cx) {
+        if let Some(file) = self.editavel.clone() {
+            self.change_tracker.forget(&file);
+            let base =
+                (self.source_control.baseline(&file)).unwrap_or_else(|| self.base_na_vista.clone());
+            self.change_tracker.remember(&file, &base);
+        }
+        self.refresh_change_bars(cx);
     }
 
     pub(super) fn source_control_json(&self, cx: &Cx) -> serde_json::Value {
