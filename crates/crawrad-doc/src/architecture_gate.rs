@@ -356,24 +356,38 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// Measured by the gate itself on the merged tree: it refused 34_549 and
 /// printed 34_568.
 ///
-/// Raised to 34_664 on 08/12/2026 (+96) by the Source Control panel (#153):
+/// Raised to 34_574 on 08/12/2026 (+6) by the browser Run showing its steps
+/// (#159). The Run card knew only what cargo said, and a browser Run is
+/// four steps of which three are silent in cargo's voice: install the
+/// target, build, package the page, start the server. It showed
+/// `Running demo...` for the whole trip.
+///
+/// Six lines, and five of them are the window drawing: the card is written
+/// by the task that does the work, in `crawrad_project::web_run`, and the
+/// window ADOPTS it. The decision of where a card from elsewhere goes moved
+/// down too (`BuildState::adopt`), which is what took the first draft from
+/// eleven lines to six.
+/// Measured by the gate itself on the merged tree: it refused 34_568 and
+/// printed 34_574.
+///
+/// Raised to 34_671 on 08/12/2026 (+97) by the Source Control panel (#153):
 /// the branch, the commit box and the three lists of changed files, docked
 /// like any other panel and with its own place on the rail.
 ///
-/// Ninety-six lines for a whole panel, and none of them decide anything
+/// Ninety-seven lines for a whole panel, and none of them decide anything
 /// about git: which list a file is in, which button a row offers, whether
 /// Commit may be pressed and the sentence saying why not all arrive answered
 /// from `crawrad_host::source_control`, which talks to `crawrad-vcs`. What is
 /// here is the paint call, the gesture dispatch and the MCP read.
 ///
-/// It would have been 114. The geometry walk that answers *where was each row
+/// It would have been 115. The geometry walk that answers *where was each row
 /// drawn* was written out in full in the Notes panel and again here, so it
 /// moved to `crawrad_runtime_makepad::segment_list::drawn_rects` -- outside
 /// the shell, where geometry belongs -- and took 18 lines with it.
-/// Measured by the gate itself on the merged tree: it refused 34_568 and
-/// printed 34_664.
+/// Measured by the gate itself on the merged tree: it refused 34_574 and
+/// printed 34_671.
 ///
-/// Raised to 34_686 on 08/12/2026 (+22) by the change bars measuring against
+/// Raised to 34_693 on 08/12/2026 (+22) by the change bars measuring against
 /// git (#153). The bar beside the line numbers used to mean *changed since
 /// this session first showed the file* -- it meant nothing the next morning,
 /// because the session started again with the change already on disk. It
@@ -390,9 +404,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// AGAIN after a commit: every bar was measured against the commit before
 /// that one, and leaving them would show work as uncommitted that is now in
 /// the history.
-/// Measured by the gate itself on the merged tree: it refused 34_664 and
-/// printed 34_686.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_686;
+/// Measured by the gate itself on the merged tree: it refused 34_671 and
+/// printed 34_693.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_693;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

@@ -12,6 +12,24 @@ use crawrad_note::note;
 /// The one target a browser build needs.
 const WEB_TARGET: &str = "wasm32-unknown-unknown";
 
+/// Something a browser Run just did, on its way to the page (#159).
+///
+/// Two kinds, because two voices: cargo's own lines, which the Run card
+/// already knows how to read, and the steps the IDE takes itself, which it
+/// had no way of hearing.
+#[note("web-run-step")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step<'a> {
+    Stage {
+        action: &'a str,
+        what: &'a str,
+    },
+    Cargo {
+        pipe: crawrad_os::process::Pipe,
+        line: &'a str,
+    },
+}
+
 /// `cargo metadata` of the workspace at `root` (`call` says whether with dependencies).
 fn metadata(call: crawrad_os::process::CargoCall) -> Result<crate::workspace::Metadata, String> {
     let out = crawrad_os::process::wait(&mut call.command())?;
@@ -106,13 +124,35 @@ pub fn explain_failure(report: &str) -> String {
 
 #[note("web-run-build-package")]
 pub fn build_package(root: &Path, package: &str) -> Result<PathBuf, String> {
+    build_package_watched(root, package, &mut |_| {})
+}
+
+/// The same, telling `watch` every step as it happens (#159).
+///
+/// A browser Run is four steps, and three of them are not cargo: the Run
+/// card could only ever say `Running demo…` because nothing here spoke
+/// while it worked.
+#[note("web-run-build-package-watched")]
+pub fn build_package_watched(
+    root: &Path,
+    package: &str,
+    watch: &mut dyn FnMut(Step<'_>),
+) -> Result<PathBuf, String> {
     // With dependencies: their `resources/` folders go into the page.
     let call = crawrad_os::process::CargoCall::new(["metadata", "--format-version", "1"], root);
     let metadata = metadata(call)?;
     let target_dir = &metadata.target_directory;
     let args = ["build", "--target", WEB_TARGET, "--release", "-p", package];
-    let outcome =
-        crawrad_os::process::wait(&mut crawrad_os::process::CargoCall::new(args, root).command())?;
+    watch(Step::Stage {
+        action: "Building",
+        what: &format!("{package} for the browser"),
+    });
+    let mut command = crawrad_os::process::CargoCall::new(args, root).progress_command();
+    let outcome = crawrad_os::process::stream(
+        &mut command,
+        |pipe, line| watch(Step::Cargo { pipe, line }),
+        || false,
+    )?;
     if !outcome.success {
         return Err(explain_failure(
             &outcome
@@ -121,6 +161,10 @@ pub fn build_package(root: &Path, package: &str) -> Result<PathBuf, String> {
         ));
     }
 
+    watch(Step::Stage {
+        action: "Packaging",
+        what: &format!("{package} as a page"),
+    });
     let package_dir = target_dir.join("crawrad-web").join(package);
     std::fs::create_dir_all(&package_dir).map_err(|e| format!("cannot create package dir: {e}"))?;
 
@@ -354,12 +398,45 @@ impl Default for TargetGate {
     }
 }
 
+/// The Run card of a browser Run, written by the task and read by the
+/// window (#159).
+///
+/// Shared and not sent through the task's progress channel because that
+/// channel carries one answer per frame: cargo writes its lines faster than
+/// the window draws, and a card fed from a channel that collapses would
+/// count the crates wrong. Here nothing is dropped, and the window reads
+/// whatever the truth is when it draws.
+type Card = std::sync::Arc<std::sync::Mutex<crate::build_progress::BuildProgress>>;
+
+/// Changes the card, through a panic in another thread if need be.
+///
+/// A poisoned lock means some other step panicked while holding it. The
+/// card is a progress report: losing the rest of it, and with it the
+/// person's only sight of what the Run is doing, is a worse answer than
+/// writing to a card whose last line may be odd.
+fn write_card(card: &Card, change: impl FnOnce(&mut crate::build_progress::BuildProgress)) {
+    change(&mut card.lock().unwrap_or_else(|e| e.into_inner()));
+    // The window draws when it is woken. Writing the card without waking it
+    // would leave the card right and the screen a minute behind -- the
+    // desktop build wakes once per cargo line through its reporter, and this
+    // is the same cost by the same measure.
+    crawrad_os::tasks::wake();
+}
+
+/// The card as it stands.
+fn read_card(card: &Card) -> crate::build_progress::BuildProgress {
+    card.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 #[note("web-run-webrun")]
 #[derive(Default)]
 pub struct WebRun {
     tasks: crawrad_os::tasks::TaskManager<Packaged>,
     server: Option<WebServer>,
     pub target: TargetGate,
+    card: Option<Card>,
+    /// When the Run was clicked, which is what the card's clock counts.
+    started: Option<std::time::Instant>,
 }
 
 impl WebRun {
@@ -367,21 +444,47 @@ impl WebRun {
     pub fn start(&mut self, root: &Path, package: &str) -> String {
         let (root, owned) = (root.to_path_buf(), package.to_string());
         let (missing, install) = (self.target.missing, self.target.install);
+        let card: Card = std::sync::Arc::new(std::sync::Mutex::new(
+            crate::build_progress::BuildProgress::new(
+                "Running",
+                package,
+                &format!("cargo build --target {WEB_TARGET} --release -p {package}"),
+            ),
+        ));
+        self.card = Some(std::sync::Arc::clone(&card));
+        self.started = Some(std::time::Instant::now());
         self.tasks.spawn("web-run", move |reporter| {
+            let say = |action: &str, what: &str| write_card(&card, |c| c.stage(action, what));
             // A browser build needs a target the machine may not have, and
             // being told to go and run rustup by hand is not an answer a RAD
             // IDE gives (#158). The Run click installs it.
             if missing(WEB_TARGET) {
+                say("Installing", &format!("the {WEB_TARGET} target"));
                 reporter.progress(format!("installing the {WEB_TARGET} target…"));
                 if let Err(why) = install(WEB_TARGET) {
+                    write_card(&card, |c| c.append_log_line(why.clone()));
                     reporter.done(Err(why));
                     return;
                 }
             }
             reporter.progress(format!("building {owned} for the browser…"));
-            reporter.done(build_package(&root, &owned).map(|dir| (dir, owned)));
+            let built = build_package_watched(&root, &owned, &mut |step| match step {
+                Step::Stage { action, what } => say(action, what),
+                Step::Cargo { pipe, line } => write_card(&card, |c| c.feed(pipe, line)),
+            });
+            if let Err(ref why) = built {
+                write_card(&card, |c| c.append_log_line(why.clone()));
+            }
+            reporter.done(built.map(|dir| (dir, owned)));
         });
         format!("building {package} for the browser…")
+    }
+
+    /// The Run card as it stands, for the window to draw.
+    #[note("web-run-webrun-card")]
+    pub fn card(&self) -> Option<crate::build_progress::BuildProgress> {
+        let card = self.card.as_ref()?;
+        Some(read_card(card))
     }
 
     #[note("web-run-webrun-pump")]
@@ -405,6 +508,7 @@ impl WebRun {
             answer = Some(match served {
                 Ok((server, package)) => {
                     let url = server.url();
+                    self.end_card(true, &format!("Serving at {url}"));
                     // Replacing the server stops the one a previous Run left up.
                     self.server = Some(server);
                     (
@@ -412,10 +516,35 @@ impl WebRun {
                         Some(url),
                     )
                 }
-                Err(e) => (format!("web build failed: {e}"), None),
+                Err(e) => {
+                    self.end_card(false, &e);
+                    (format!("web build failed: {e}"), None)
+                }
             });
         }
         answer
+    }
+
+    /// Closes the Run card: the last line, and whether it worked.
+    ///
+    /// The elapsed time is the Run's own, measured from the click, and not
+    /// the build's: the install and the packaging are part of what the
+    /// person waited for.
+    fn end_card(&mut self, success: bool, last: &str) {
+        let Some(card) = self.card.as_ref() else {
+            return;
+        };
+        let elapsed = self.started.map(|t| t.elapsed()).unwrap_or_default();
+        write_card(card, |c| {
+            c.append_log_line(last.to_string());
+            c.finish(crate::build_progress::Finish {
+                success,
+                cancelled: false,
+                errors: usize::from(!success),
+                warnings: 0,
+                elapsed,
+            });
+        });
     }
 
     #[note("web-run-webrun-serving")]
