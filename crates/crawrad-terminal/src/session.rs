@@ -20,12 +20,23 @@ impl ShellType {
         }
     }
 
+    /// **The program this shell actually is, on THIS machine.**
+    ///
+    /// The first version named only Windows binaries, so on Linux and
+    /// macOS the panel offered four shells and every one of them failed to
+    /// start -- caught by the CI of #168, which runs the terminal's gates
+    /// on all three platforms. `cmd` has no counterpart off Windows, and
+    /// the honest substitute is the system shell.
+    #[note("session-shelltype-executable")]
     pub fn executable(self) -> &'static str {
-        match self {
-            Self::Cmd => "cmd.exe",
-            Self::Pwsh => "powershell.exe",
-            Self::Wsl => "wsl.exe",
-            Self::GitBash => "bash.exe",
+        match (self, cfg!(windows)) {
+            (Self::Cmd, true) => "cmd.exe",
+            (Self::Cmd, false) => "sh",
+            (Self::Pwsh, true) => "powershell.exe",
+            (Self::Pwsh, false) => "pwsh",
+            (Self::Wsl, _) => "wsl.exe",
+            (Self::GitBash, true) => "bash.exe",
+            (Self::GitBash, false) => "bash",
         }
     }
 

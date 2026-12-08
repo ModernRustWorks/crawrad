@@ -9,6 +9,7 @@ authors.workspace = true
 
 [dependencies]
 crawrad-note = { workspace = true }
+crawrad-os = { workspace = true }
 
 [lints]
 workspace = true
