@@ -124,6 +124,25 @@ pub fn commit(root: &Path, message: &str) -> Result<String, String> {
     answer
 }
 
+/// **The file as the last commit has it**, for the editor's change bars.
+///
+/// `HEAD:<path>` and not `:<path>`: the index is what the next commit will
+/// carry, and a bar that disappeared the moment a change was staged would be
+/// saying "this is committed" about something that is not. The bar means
+/// *not in a commit yet*, and it stays until there is one.
+///
+/// The path is repository-relative with forward slashes, which is how git
+/// writes it and how `status` gives it back.
+///
+/// Nothing, rather than an error, when the file is untracked, when the
+/// repository has no commit yet, or when git could not be asked: all three
+/// mean the same thing to a change bar, which is *there is no baseline, use
+/// the one you had*.
+#[note("commands-committed")]
+pub fn committed(root: &Path, path: &str) -> Option<String> {
+    git_out(root, &["show", &format!("HEAD:{path}")]).ok()
+}
+
 /// The subject line of the last commit, for the panel to show.
 ///
 /// # Errors

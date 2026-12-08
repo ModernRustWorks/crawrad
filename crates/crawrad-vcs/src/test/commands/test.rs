@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{commit, discard, last_commit, remove_untracked, stage, unstage};
+use super::{commit, committed, discard, last_commit, remove_untracked, stage, unstage};
 use crate::status::{State, read};
 
 /// A repository of its own for each test, built with the person's git.
@@ -215,5 +215,59 @@ fn remove_untracked_leaves_a_tracked_file_alone() {
         std::fs::read_to_string(dir.join("kept.rs")).expect("still there"),
         "one\ntwo\n"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn committed_gives_the_file_as_the_last_commit_has_it() {
+    let dir = repo("committed");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+    write(&dir, "kept.rs", "one\ntwo\n");
+
+    let base = committed(&dir, "kept.rs").expect("the commit has it");
+
+    assert_eq!(base.replace("\r\n", "\n"), "one\n");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("kept.rs")).expect("on disk"),
+        "one\ntwo\n",
+        "it reads the commit, never the disk"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn committed_reads_the_commit_and_not_the_index() {
+    // A bar that vanished the moment a change was staged would be saying
+    // "this is committed" about something that is not.
+    let dir = repo("committed-index");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+    write(&dir, "kept.rs", "one\ntwo\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged again");
+
+    let base = committed(&dir, "kept.rs").expect("the commit still has it");
+
+    assert_eq!(base.replace("\r\n", "\n"), "one\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_untracked_file_and_a_repository_with_no_commit_have_no_baseline() {
+    let dir = repo("committed-none");
+    write(&dir, "fresh.rs", "new\n");
+
+    // No commit at all yet: `HEAD` resolves to nothing.
+    assert_eq!(committed(&dir, "fresh.rs"), None);
+
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+
+    // There is a commit now, but this file is not in it.
+    assert_eq!(committed(&dir, "fresh.rs"), None);
+    assert_eq!(committed(&dir, "never/heard/of.rs"), None);
     let _ = std::fs::remove_dir_all(&dir);
 }

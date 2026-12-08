@@ -497,6 +497,29 @@ impl SourceControl {
             .collect()
     }
 
+    /// **What the editor's change bars should measure against**: the file as
+    /// the last commit has it.
+    ///
+    /// Nothing when the file is outside this repository, when it has never
+    /// been committed, or when there is no repository at all -- and nothing
+    /// is the right answer for all three, because the bars then keep the
+    /// baseline they already had.
+    #[note("source-control-baseline")]
+    pub fn baseline(&self, file: &Path) -> Option<String> {
+        commands::committed(self.root.as_ref()?, &self.relative(file)?)
+    }
+
+    /// A path as git writes it: relative to the root, with forward slashes.
+    ///
+    /// The separator is not cosmetic -- `git show HEAD:src\a.rs` finds
+    /// nothing on Windows, and finding nothing is indistinguishable from a
+    /// file that was never committed.
+    #[note("source-control-relative")]
+    pub fn relative(&self, file: &Path) -> Option<String> {
+        let inside = file.strip_prefix(self.root.as_ref()?).ok()?;
+        Some(inside.to_string_lossy().replace('\\', "/"))
+    }
+
     /// The drawn line at that index.
     #[note("source-control-at")]
     pub fn at(&self, at: usize) -> Option<Line> {

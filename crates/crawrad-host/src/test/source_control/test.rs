@@ -805,3 +805,69 @@ fn answering_the_question_throws_the_change_away() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ---------------------------------------------------------------------------
+// What the change bars measure against
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_path_is_made_relative_the_way_git_writes_it() {
+    let panel = panel(vec![]);
+    let root = PathBuf::from("/repo");
+
+    assert_eq!(
+        panel.relative(&root.join("src").join("a.rs")).as_deref(),
+        Some("src/a.rs"),
+        "forward slashes, whatever this platform uses"
+    );
+    assert_eq!(
+        panel.relative(&PathBuf::from("/elsewhere/a.rs")),
+        None,
+        "a file outside the repository has no path git would know"
+    );
+    assert_eq!(SourceControl::default().relative(&root), None);
+}
+
+#[test]
+fn the_baseline_is_the_commit_and_not_the_disk_or_the_index() {
+    let root = a_repository("baseline");
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the first commit".to_string();
+    panel.commit().expect("committed");
+
+    std::fs::write(root.join("kept.rs"), "one\ntwo\n").expect("written");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged again");
+
+    let base = panel
+        .baseline(&root.join("kept.rs"))
+        .expect("the commit has it");
+    assert_eq!(base.replace("\r\n", "\n"), "one\n");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_file_with_no_commit_behind_it_has_no_baseline() {
+    let root = a_repository("baseline-none");
+    std::fs::write(root.join("fresh.rs"), "new\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+
+    assert_eq!(panel.baseline(&root.join("fresh.rs")), None);
+    assert_eq!(
+        SourceControl::default().baseline(&root.join("fresh.rs")),
+        None,
+        "no repository, no baseline"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
