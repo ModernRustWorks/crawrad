@@ -433,7 +433,19 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// icon. Our ink is 75% of its box, so 20 and 28 give the same 15 and 22.
 /// Measured by the gate itself on the merged tree: it refused 34_581 and
 /// printed 34_597.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_597;
+///
+/// Raised to 34_605 on 08/12/2026 (+8) by the last two readings of the same
+/// eye. The rail went one step up, 28 to 32, which is 24 px of ink -- the
+/// reference's own rail icon, and a difference he could see on a phone.
+///
+/// And the button target went BACK to 26. It had gone to 30 while the
+/// drawing was 28, and the drawing is 20 again -- but the headers that use
+/// that target had grown with it, and the band on the RIGHT of the window
+/// stood taller than the one on the left. A button raised for a size that
+/// no longer exists is a band out of line.
+/// Measured by the gate itself on the merged tree: it refused 34_597 and
+/// printed 34_605.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_605;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

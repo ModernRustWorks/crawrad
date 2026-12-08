@@ -85,7 +85,12 @@ live_design! {
 
     pub CRAWRAD_GOTEIRA = 18.0
     // Minimum width of an icon-only button.
-    pub CRAWRAD_ALVO_ICONE = 30.0
+    // Back to 26 on 08/12/2026. It went to 30 while the drawing was 28,
+    // and the drawing is 20 again -- but the headers that use this target
+    // grew with it, and the owner saw the band on the RIGHT of the window
+    // standing taller than the one on the left. A button raised for a size
+    // that no longer exists is a band out of line.
+    pub CRAWRAD_ALVO_ICONE = 26.0
     // Gap separating a button GROUP from its neighbor on the toolbar.
     pub CRAWRAD_GRUPO_BARRA = 7.0
     // Discrete corners. No pills.
@@ -185,7 +190,10 @@ live_design! {
     // to stand out, and it is 24 px in a 48 px bar there -- about 22 px of
     // ink, which 28 gives. One size for both was the mistake that bloated
     // the top of this IDE and still left the side flat.
-    pub CRAWRAD_ICONE_TRILHO = 28.0
+    // 32 on 08/12/2026, one step up from 28, at the owner's reading: a
+    // 32 box is 24 px of ink, which is exactly the reference's rail icon.
+    // 28 gave 21 and he could see the difference on a phone.
+    pub CRAWRAD_ICONE_TRILHO = 32.0
 
     // Number of icons in the strip, equal to ClassIcon::ALL.len() (a test checks it).
     // Rows override it with the strip's real count (native + third-party icons).
