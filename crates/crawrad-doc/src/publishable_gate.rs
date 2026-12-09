@@ -98,8 +98,8 @@ pub fn packages(root: &Path) -> BTreeMap<String, Package> {
                             t.get("workspace") == Some(&toml::Value::Boolean(true))
                         });
                     if is_path {
-                        let has_version =
-                            table.is_some_and(|t| t.contains_key("version")) || workspace_pins(root, dep);
+                        let has_version = table.is_some_and(|t| t.contains_key("version"))
+                            || workspace_pins(root, dep);
                         found.path_deps.push((dep.clone(), has_version));
                     }
                 }
