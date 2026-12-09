@@ -489,7 +489,19 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// to find out which one was open.
 /// Measured by the gate itself on the merged tree: it refused 34_721 and
 /// printed 34_733.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_733;
+///
+/// Raised to 34_769 on 09/12/2026 (+36) by the Commit button offering the
+/// ways the owner's reference shows: one button, a chevron beside it, and
+/// four rows -- Commit, Commit (Amend), Commit & Push, Commit & Sync.
+///
+/// Fourteen lines, and none of them decide anything: which rows there are,
+/// which can be pressed, what each warns and what each does all come from
+/// `crawrad_host::source_control::CommitWay`. The two that are not wired
+/// refuse out loud, naming the brick that will wire them, because a menu
+/// row that silently does nothing is worse than one that says why.
+/// Measured by the gate itself on the merged tree: it refused 34_733 and
+/// printed 34_769.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_769;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

@@ -397,7 +397,12 @@ impl IdeApp {
             }
             if let Some(ref arq) = self.editavel.clone() {
                 self.disk.shown(arq, self.base_na_vista.clone());
-                self.change_tracker.remember(arq, &self.base_na_vista);
+                // The bar means NOT IN A COMMIT YET, so the baseline is what
+                // git has -- the session's first disk read only when the file
+                // is outside a repository or was never committed (#153).
+                let base = (self.source_control.baseline(arq))
+                    .unwrap_or_else(|| self.base_na_vista.clone());
+                self.change_tracker.remember(arq, &base);
                 self.update_editor_breadcrumbs(cx, arq);
                 if !in_review {
                     self.lsp_notificar_abertura(arq, &texto);

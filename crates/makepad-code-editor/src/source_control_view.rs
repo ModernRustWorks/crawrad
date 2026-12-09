@@ -20,6 +20,9 @@ use makepad_widgets::*;
 /// gesture the model would refuse.
 pub type ScRowParts = (bool, String, String, String, bool, bool, bool, bool);
 
+/// One row of the commit menu: `(label, what it warns, enabled)`.
+pub type ScWayParts = (String, String, bool);
+
 /// The head: `(branch, tracking, why Commit is blocked, Commit enabled, the
 /// one sentence that replaces the list, the Discard question)`.
 ///
@@ -36,8 +39,13 @@ pub enum SourceControlAction {
     Refresh,
     /// The commit message changed.
     Message(String),
-    /// Commit what is staged.
+    /// Commit what is staged, the plain way.
     Commit,
+    /// Open or close the menu of ways to commit.
+    WaysMenu,
+    /// One of the ways in that menu was picked, by its index in
+    /// `crawrad_host::source_control::CommitWay::ALL`.
+    CommitWay(usize),
     /// A heading was clicked: fold it or open it.
     Fold(usize),
     /// A file row was clicked: open the file.
@@ -74,6 +82,15 @@ live_design! {
         // A 16 px pill takes 4, not 8: Makepad draws twice the border_radius.
         draw_bg: { border_radius: 4.0, color: #00000000 }
         mark = <ScCode> { draw_text: { text_style: { font_size: 8.5 } } text: "" }
+    }
+
+    // The count of a list, as a pill on its heading.
+    ScCount = <RoundedView> {
+        width: Fit, height: 15.0,
+        align: { x: 0.5, y: 0.5 },
+        padding: { left: 6.0, right: 6.0 },
+        draw_bg: { border_radius: 3.75, color: #3a3a3d }
+        many = <ScText> { draw_text: { text_style: { font_size: 8.0 } color: #d7d7da } text: "" }
     }
 
     ScChevron = <View> {
@@ -159,6 +176,28 @@ live_design! {
         }
     }
 
+    // One row of the commit menu: what it does, and under it the warning
+    // when it has one.
+    // A View and not a Button: a Button brings a height of its own, and four
+    // of them turned a four-line menu into a column of gaps.
+    ScWay = <View> {
+        width: Fill, height: Fit,
+        flow: Down,
+        cursor: Hand,
+        show_bg: true,
+        draw_bg: { color: #00000000 }
+        padding: { left: 10.0, right: 10.0, top: 5.0, bottom: 5.0 },
+        label = <ScText> { draw_text: { text_style: { font_size: 8.5 } } }
+        // No `visible` here: a Label has no such field in this Makepad -- the
+        // DSL gate says `no matching field: visible` -- which is why a row
+        // with no warning gets a height of zero instead.
+        warning = <ScMuted> {
+            width: Fill, height: 0.0,
+            margin: { top: 2.0 },
+            draw_text: { wrap: Word, text_style: { font_size: 8.0 } color: #e0a08a }
+        }
+    }
+
     ScRow = <View> {
         width: Fill, height: 22.0,
         flow: Overlay,
@@ -198,6 +237,7 @@ live_design! {
                 draw_text: { text_style: { font_size: 8.0 } }
             }
             spacer = <View> { width: Fill, height: 1.0 }
+            count = <ScCount> {}
             discard = <ScDiscard> {}
             primary = <ScPrimary> {}
         }
@@ -224,20 +264,61 @@ live_design! {
             width: Fill, height: Fit,
             flow: Down, spacing: 5.0,
             padding: { left: 12.0, right: 12.0, bottom: 8.0 },
-            commit = <Button> {
-                width: Fit, height: 24.0,
-                padding: { left: 12.0, right: 12.0 },
-                text: "Commit"
-                draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffffff }
-                draw_bg: {
-                    border_radius: 4.0, border_size: 1.0,
-                    color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
-                    border_color_1: #de5a2b, border_color_2: #de5a2b
+            // One button and a chevron beside it, the shape of the
+            // reference: the button does the plain thing, the chevron opens
+            // the ways of doing it.
+            commit_row = <View> {
+                width: Fill, height: Fit,
+                flow: Right, spacing: 1.0,
+                commit = <Button> {
+                    width: Fill, height: 26.0,
+                    padding: { left: 12.0, right: 12.0 },
+                    text: "Commit"
+                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffffff }
+                    draw_bg: {
+                        border_radius: 4.0, border_size: 1.0,
+                        color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
+                        border_color_1: #de5a2b, border_color_2: #de5a2b
+                    }
+                }
+                ways_open = <Button> {
+                    width: 24.0, height: 26.0, text: "", margin: 0.0, padding: 0.0
+                    draw_bg: {
+                        border_radius: 4.0, border_size: 1.0,
+                        color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
+                        border_color_1: #de5a2b, border_color_2: #de5a2b
+                        fn pixel(self) -> vec4 {
+                            let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                            sdf.box(
+                                1.0, 1.0,
+                                self.rect_size.x - 2.0, self.rect_size.y - 2.0,
+                                self.border_radius
+                            );
+                            sdf.fill(mix(self.color, self.color_hover, self.hover));
+                            let c = self.rect_size * 0.5;
+                            sdf.move_to(c.x - 3.5, c.y - 1.5);
+                            sdf.line_to(c.x, c.y + 2.0);
+                            sdf.line_to(c.x + 3.5, c.y - 1.5);
+                            sdf.stroke(#ffffff, 1.4);
+                            return sdf.result;
+                        }
+                    }
                 }
             }
             why = <ScMuted> {
                 width: Fill, height: Fit,
                 draw_text: { wrap: Word, text_style: { font_size: 8.5 } color: #8d8d90 }
+            }
+            // The menu of ways, under the button that opens it.
+            ways = <RoundedView> {
+                width: Fill, height: Fit,
+                flow: Down,
+                visible: false,
+                draw_bg: { border_radius: 4.0, border_size: 1.0, color: #26292b, border_color: #4d4f52 }
+                way_0 = <ScWay> {}
+                way_1 = <ScWay> {}
+                way_2 = <ScWay> {}
+                way_3 = <ScWay> {}
             }
         }
         // The question a Discard asks. It is a bar and not a dialog because
@@ -290,6 +371,14 @@ live_design! {
         }
     }
 }
+
+/// The four rows of the commit menu, in order.
+const WAYS: [LiveId; 4] = [
+    live_id!(way_0),
+    live_id!(way_1),
+    live_id!(way_2),
+    live_id!(way_3),
+];
 
 /// The badge of a letter: its ink and its background.
 ///
@@ -380,7 +469,17 @@ impl Widget for SourceControlView {
                     false => vec4(0.906, 0.906, 0.918, 1.0),
                 };
                 name.apply_over(cx, live! { draw_text: { color: (weight) } });
-                item.label(id!(face.note)).set_text(cx, note);
+                // The heading's count is in its pill, not beside its title.
+                item.label(id!(face.note))
+                    .set_text(cx, if *head { "" } else { note });
+                // A heading counts what is under it, in a pill on the right;
+                // a file shows git's letter on the left. Neither row shows
+                // both, so the two never fight for the same space.
+                let pill = item.view(id!(face.count));
+                pill.set_visible(cx, *head);
+                if *head {
+                    pill.label(id!(many)).set_text(cx, note);
+                }
                 let badge_view = item.view(id!(face.letter));
                 badge_view.set_visible(cx, !*head);
                 if !*head {
@@ -411,6 +510,38 @@ impl Widget for SourceControlView {
 
 impl SourceControlView {
     /// Paints the head and the lists.
+    /// Fills the menu of ways, and shows or hides it.
+    pub fn set_ways(&mut self, cx: &mut Cx, ways: &[ScWayParts], open: bool) {
+        self.view.view(id!(commit_bar.ways)).set_visible(cx, open);
+        for (i, slot) in WAYS.into_iter().enumerate() {
+            let row = self
+                .view
+                .view(&[live_id!(commit_bar), live_id!(ways), slot]);
+            let Some((label, warning, enabled)) = ways.get(i) else {
+                row.set_visible(cx, false);
+                continue;
+            };
+            row.set_visible(cx, open);
+            row.label(id!(label)).set_text(cx, label);
+            let ink = match enabled {
+                true => vec4(0.906, 0.906, 0.918, 1.0),
+                false => vec4(0.482, 0.482, 0.494, 1.0),
+            };
+            row.label(id!(label))
+                .apply_over(cx, live! { draw_text: { color: (ink) } });
+            // Height and not only `visible`: a hidden label still walked its
+            // line here, and four of them turned the menu into a column of
+            // gaps. Measured on the running IDE.
+            let note = row.label(id!(warning));
+            note.set_text(cx, warning);
+            match warning.is_empty() {
+                true => note.apply_over(cx, live! { height: 0.0, margin: 0.0 }),
+                false => note.apply_over(cx, live! { height: Fit, margin: { top: 2.0 } }),
+            }
+        }
+        self.redraw(cx);
+    }
+
     pub fn set_view(&mut self, cx: &mut Cx, head: ScHeadParts, rows: Vec<ScRowParts>) {
         let (branch, tracking, why, can_commit, empty, question) = head;
         self.view.label(id!(header.branch)).set_text(cx, &branch);
@@ -418,7 +549,7 @@ impl SourceControlView {
             .label(id!(header.tracking))
             .set_text(cx, &tracking);
         self.view.label(id!(commit_bar.why)).set_text(cx, &why);
-        let commit = self.view.button(id!(commit_bar.commit));
+        let commit = self.view.button(id!(commit_bar.commit_row.commit));
         commit.set_enabled(cx, can_commit);
         let shade = match can_commit {
             true => vec4(0.871, 0.353, 0.169, 1.0),
@@ -428,6 +559,16 @@ impl SourceControlView {
             cx,
             live! { draw_bg: { color: (shade), border_color_1: (shade), border_color_2: (shade) } },
         );
+        // The box says what the keystroke does and WHICH branch it will
+        // land on: a commit on the wrong branch is the mistake this sentence
+        // exists to prevent.
+        let on = match branch.starts_with('(') {
+            true => "Message".to_string(),
+            false => format!("Message (Ctrl+Enter to commit on \"{branch}\")"),
+        };
+        self.view
+            .text_input(id!(message))
+            .apply_over(cx, live! { empty_text: (on) });
         let bar = self.view.view(id!(question_bar));
         bar.set_visible(cx, !question.is_empty());
         bar.label(id!(question)).set_text(cx, &question);
@@ -457,8 +598,27 @@ impl SourceControlView {
         if self.view.button(id!(header.refresh)).clicked(actions) {
             return SourceControlAction::Refresh;
         }
-        if self.view.button(id!(commit_bar.commit)).clicked(actions) {
+        if self
+            .view
+            .button(id!(commit_bar.commit_row.commit))
+            .clicked(actions)
+        {
             return SourceControlAction::Commit;
+        }
+        if self
+            .view
+            .button(id!(commit_bar.commit_row.ways_open))
+            .clicked(actions)
+        {
+            return SourceControlAction::WaysMenu;
+        }
+        for (i, slot) in WAYS.into_iter().enumerate() {
+            let row = self
+                .view
+                .view(&[live_id!(commit_bar), live_id!(ways), slot]);
+            if row.finger_up(actions).is_some_and(|f| f.is_over) {
+                return SourceControlAction::CommitWay(i);
+            }
         }
         let yes = id!(question_bar.answers.discard_now);
         if self.view.button(yes).clicked(actions) {
@@ -470,6 +630,17 @@ impl SourceControlView {
             .clicked(actions)
         {
             return SourceControlAction::Keep;
+        }
+        // Both, and not only the one the reference uses: the box is a
+        // single line, so Enter alone is the obvious gesture here, and
+        // Ctrl+Enter is the one already in the person's fingers.
+        if self
+            .view
+            .text_input(id!(message))
+            .returned(actions)
+            .is_some()
+        {
+            return SourceControlAction::Commit;
         }
         if let Some(text) = self.view.text_input(id!(message)).changed(actions) {
             return SourceControlAction::Message(text);
@@ -545,6 +716,12 @@ impl SourceControlViewRef {
     pub fn set_view(&self, cx: &mut Cx, head: ScHeadParts, rows: Vec<ScRowParts>) {
         if let Some(mut inner) = self.borrow_mut() {
             inner.set_view(cx, head, rows);
+        }
+    }
+
+    pub fn set_ways(&self, cx: &mut Cx, ways: &[ScWayParts], open: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.set_ways(cx, ways, open);
         }
     }
 

@@ -124,6 +124,53 @@ pub fn commit(root: &Path, message: &str) -> Result<String, String> {
     answer
 }
 
+/// Replaces the last commit with one that also carries what is staged.
+///
+/// `--amend`, with the message the panel holds, through the same file as an
+/// ordinary commit. It REWRITES history: the last commit's hash changes, so
+/// a commit already pushed comes back as a conflict for whoever pulled it.
+/// The panel says so before it offers this.
+///
+/// # Errors
+///
+/// A phrase for the status bar, with git's own words in it. A repository
+/// with no commit yet has nothing to amend, and git says exactly that.
+#[note("commands-amend")]
+pub fn amend(root: &Path, message: &str) -> Result<String, String> {
+    if message.trim().is_empty() {
+        return Err("a commit needs a message".to_string());
+    }
+    let file = root.join(".git").join("CRAWRAD_COMMITMSG");
+    std::fs::write(&file, message)
+        .map_err(|e| format!("could not write the commit message: {e}"))?;
+    let path = file.display().to_string();
+    let answer = git_out(
+        root,
+        &["commit", "--amend", "--file", &path, "--cleanup=strip"],
+    );
+    let _ = std::fs::remove_file(&file);
+    answer
+}
+
+/// **The file as the last commit has it**, for the editor's change bars.
+///
+/// `HEAD:<path>` and not `:<path>`: the index is what the next commit will
+/// carry, and a bar that disappeared the moment a change was staged would be
+/// saying "this is committed" about something that is not. The bar means
+/// *not in a commit yet*, and it stays until there is one.
+///
+/// The path is repository-relative with forward slashes, which is how git
+/// writes it and how `status` gives it back.
+///
+/// Nothing, rather than an error, when the file is untracked, when the
+/// repository has no commit yet, or when git could not be asked: all three
+/// mean the same thing to a change bar, which is *there is no baseline, use
+/// the one you had*.
+#[note("commands-committed")]
+pub fn committed(root: &Path, path: &str) -> Option<String> {
+    git_out(root, &["show", &format!("HEAD:{path}")]).ok()
+}
+
 /// The subject line of the last commit, for the panel to show.
 ///
 /// # Errors
