@@ -267,9 +267,20 @@ live_design! {
     }
 
     // **The frame of every drawn button**: something underneath, the drawing
-    // centred over it (#194). Whoever derives it says what the button is.
+    // centred over it (#194). Whoever derives it says what the thing
+    // underneath is, by REPLACING the empty one below.
+    //
+    // Both layers are declared here, in painting order, and that is the
+    // whole point: an `Overlay` paints its children in the order they are
+    // DECLARED, and a field replaced by a derived shape keeps the place it
+    // was declared in. This frame used to declare the drawing alone, so
+    // every shape that added its button afterwards painted the button OVER
+    // its own icon -- the whole rail and the whole toolbar went blank that
+    // way, in plain sight, until the owner asked why the IDE had no icons.
+    // `test/ide_app/rail.rs` pins the order now.
     pub CrawradDrawnOver = <View> {
         flow: Overlay,
+        button = <View> {}
         icone = <CrawradIconFace> {}
     }
 
@@ -338,11 +349,21 @@ live_design! {
     }
 
     // A toolbar command with its name: the icon (own colour) is a label over the button.
+    // The room the caption leaves for the drawing beside it: where the icon
+    // starts, how wide it is, and a gap before the word.
+    //
+    // It was a plain 32, which is 9 + 16 + 7 -- a number that only worked
+    // while an icon was 16 wide. The drawing grew to 28 and the hammer
+    // landed on top of "Build". It is written as the sum now, so the next
+    // size change moves the word with it.
     pub CrawradCaptionButton = <View> {
         width: Fit, height: (CRAWRAD_ALVO_ICONE),
         flow: Overlay,
         button = <CrawradButton> {
-            padding: { left: 32., right: (CRAWRAD_ESPACO_M), top: 0., bottom: 0. }
+            padding: {
+                left: (9.0 + CRAWRAD_ICONE_GRADE + 7.0),
+                right: (CRAWRAD_ESPACO_M), top: 0., bottom: 0.
+            }
             text: ""
         }
         icon_slot = <View> {
@@ -650,9 +671,21 @@ live_design! {
         }
     }
 
+    // **48 and not 36 since 08/12/2026**, which is the reference's own bar.
+    // The owner put it beside the IDE three times: the rail there is wider
+    // AND its icons are absolutely bigger, not bigger in proportion. A
+    // drawing that fills the right fraction of too small a button is still
+    // too small.
+    // **44 inside a 48 column**, with 2 of air on each side.
+    //
+    // It was 48 WITH a margin of 2 beside it -- 52 in a 48 column -- so four
+    // pixels went off the right edge: a thin margin on the left, nothing on
+    // the right, and the owner photographed it twice. The button and its
+    // margins have to add up to the column, or the column clips what is
+    // past it and only the right-hand side pays.
     pub CrawradRailButton = <Button> {
-        width: 36.0, height: 36.0,
-        margin: { left: 6.0, right: 6.0, top: 3.0, bottom: 3.0 },
+        width: 44.0, height: 44.0,
+        margin: { left: 2.0, right: 2.0, top: 2.0, bottom: 2.0 },
         padding: 0.,
         align: { x: 0.5, y: 0.5 }
         draw_bg: {
@@ -664,10 +697,15 @@ live_design! {
 
             fn pixel(self) -> vec4 {
                 let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                let is_hover_down = max(self.hover, self.down);
+                // **The selected one keeps the frame the mouse draws.**
+                // The frame used to appear under the cursor and vanish on
+                // the click that selected it, so nothing on the rail said
+                // where you were: the owner had to open a panel to find
+                // out which one was open.
+                let lit = max(max(self.hover, self.down), self.active);
                 let r = (CRAWRAD_RAIO);
                 sdf.box(0.5, 0.5, self.rect_size.x - 1.0, self.rect_size.y - 1.0, r);
-                sdf.fill(mix(self.color, self.color_hover, is_hover_down));
+                sdf.fill(mix(self.color, self.color_hover, lit));
 
                 // Active tab indicator bar on the left (modern-editor style):
                 if self.active > 0.5 {

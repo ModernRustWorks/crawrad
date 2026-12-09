@@ -26,7 +26,10 @@ impl ClassIconStrip {
         dpi: f64,
         extra: Vec<(String, Vec<IconStep>)>,
     ) -> Texture {
-        let side = ((crawrad_ir::icon::GRID as f64) * dpi).round().max(1.0) as u32;
+        // CELL and not GRID: the grid is the space the drawings are
+        // authored in, this is how many pixels a cell is rasterised at. An
+        // icon drawn at 20 px out of a 16 px cell is a blurred icon.
+        let side = ((crawrad_ir::icon::CELL as f64) * dpi).round().max(1.0) as u32;
         if side != self.side || self.cells.extra() != extra.as_slice() || self.texture.is_none() {
             let (width, height, buf) = strip_pixels(side, &extra);
             let texture = Texture::new_with_format(

@@ -88,10 +88,10 @@ impl IdeApp {
             .iter()
             .zip(self.abas.files())
             .map(|(rotulo, arquivo)| {
-                let icone = crawrad_host::navigation::tab_icon(arquivo, &alheios, gerado);
+                let mark = crawrad_host::navigation::tab_icon(arquivo, &alheios, gerado);
                 let deleted = if !arquivo.exists() { "  deleted" } else { "" };
                 (
-                    format!("{icone}{}{deleted}", rotulo.one_line()),
+                    format!("{mark}{}{deleted}", rotulo.one_line()),
                     // Unsaved work shows where the X is, as a modern editor does.
                     self.host.buffer(arquivo).is_some(),
                 )
