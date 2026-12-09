@@ -257,5 +257,69 @@ fn every_dialog_has_a_distinct_root() {
         unique.len(),
         "two dialogs share a root: {roots:?}"
     );
-    assert_eq!(roots.len(), 26);
+    // Thirty since #198, which brought in the four the DSL had and the
+    // table did not: `platform`, `build_run`, `environment` and
+    // `acp_diagnostic`.
+    assert_eq!(roots.len(), 30);
+}
+
+/// **Every dialog the shell declares has a row in the table.**
+///
+/// The gate beside this one walks the TABLE and checks each entry against
+/// the DSL. A dialog that is in the DSL and missing from the table is never
+/// visited by it, so the drift is invisible: that is how `platform`,
+/// `build_run`, `environment` and `acp_diagnostic` stayed unreadable while
+/// the gate stayed green (#198). The platform picker is the one that hurt --
+/// it is the first thing a multi-platform project asks, and an agent
+/// driving the IDE walked into it blind.
+///
+/// This asks the other direction. A dialog may be left out only with its
+/// name written here and the reason beside it.
+#[test]
+fn every_dialog_in_the_dsl_has_a_row_in_the_table() {
+    let shell = concat!(env!("CARGO_MANIFEST_DIR"), "/../crawrad-ide/src/ide_app");
+    let main = std::fs::read_to_string(format!("{shell}/dsl_main.rs")).expect("dsl_main.rs");
+
+    // Named here, and not anywhere else, because the reason is the point.
+    let excused: &[(&str, &str)] = &[
+        (
+            "shrink_dialog",
+            "a veil and nothing else: it has no controls to press",
+        ),
+        (
+            "note_dialog",
+            "the Notes side panel's own editor, described by hand in `dialogs.rs`",
+        ),
+    ];
+
+    let described: Vec<&str> = crate::dialogs::all().iter().map(|d| d.root[0]).collect();
+    let mut missing = Vec::new();
+    for line in main.lines() {
+        let Some(at) = line.find("_dialog = <") else {
+            continue;
+        };
+        let name: String = line[..at + "_dialog".len()]
+            .chars()
+            .rev()
+            .take_while(|c| c.is_ascii_lowercase() || *c == '_' || c.is_ascii_digit())
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        if name.is_empty() || !line[at..].contains("Dialog>") {
+            continue;
+        }
+        if described.contains(&name.as_str()) || excused.iter().any(|(n, _)| *n == name) {
+            continue;
+        }
+        missing.push(name);
+    }
+    missing.sort();
+    missing.dedup();
+    assert!(
+        missing.is_empty(),
+        "the shell has dialogs the table cannot read, so `view.get_dialog` is \
+         blind to them and an agent cannot press a button in one: {missing:?}. \
+         Run `python tools/gen_dialog_table.py`, or excuse each with its reason."
+    );
 }

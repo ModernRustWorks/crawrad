@@ -1,5 +1,5 @@
 //! **Generated** by `tools/gen_dialog_table.py` from the shell's dialog DSL:
-//! what is inside each dialog `view.get_dialog` reads. Do not edit;
+//! what is inside each dialog `view.get_dialog` reads (#339). Do not edit;
 //! run the generator, then `cargo fmt`. `every_generated_dialog_matches_its_dsl`
 //! fails when
 //! this table and the DSL drift apart.
@@ -158,6 +158,21 @@ pub const ADDICON: DialogSpec = DialogSpec {
     ],
 };
 
+#[note("dialogs-table-platform")]
+pub const PLATFORM: DialogSpec = DialogSpec {
+    name: "platform",
+    root: ["platform_dialog", "dlg"],
+    controls: &[
+        one("platform_title", ControlKind::Label),
+        one("platform_question", ControlKind::Label),
+        one("platform_hint", ControlKind::Label),
+        one("platform_desktop", ControlKind::Button),
+        one("platform_web", ControlKind::Button),
+        one("platform_mobile", ControlKind::Button),
+        one("platform_cancel", ControlKind::Button),
+    ],
+};
+
 #[note("dialogs-table-quit")]
 pub const QUIT: DialogSpec = DialogSpec {
     name: "quit",
@@ -282,6 +297,13 @@ pub const MEMORY: DialogSpec = DialogSpec {
     ],
 };
 
+#[note("dialogs-table-environment")]
+pub const ENVIRONMENT: DialogSpec = DialogSpec {
+    name: "environment",
+    root: ["environment_dialog", "dlg"],
+    controls: &[one("view", ControlKind::Check)],
+};
+
 #[note("dialogs-table-mcp")]
 pub const MCP: DialogSpec = DialogSpec {
     name: "mcp",
@@ -291,6 +313,31 @@ pub const MCP: DialogSpec = DialogSpec {
         one("mcp_subtitle", ControlKind::Label),
         one("mcp_servers_info", ControlKind::Label),
         one("mcp_close", ControlKind::Button),
+    ],
+};
+
+#[note("dialogs-table-acp-diagnostic")]
+pub const ACP_DIAGNOSTIC: DialogSpec = DialogSpec {
+    name: "acp_diagnostic",
+    root: ["acp_diagnostic_dialog", "dlg"],
+    controls: &[
+        one("diag_title", ControlKind::Label),
+        one("diag_status", ControlKind::Label),
+        one("diag_check_0", ControlKind::Label),
+        one("diag_check_1", ControlKind::Label),
+        one("diag_check_2", ControlKind::Label),
+        one("diag_check_3", ControlKind::Label),
+        one("diag_config_path", ControlKind::Label),
+        one("diag_detected_agents", ControlKind::Label),
+        one("diag_act_0", ControlKind::Button),
+        one("diag_act_1", ControlKind::Button),
+        one("diag_act_2", ControlKind::Button),
+        one("diag_act_3", ControlKind::Button),
+        one("diag_act_4", ControlKind::Button),
+        one("diag_act_5", ControlKind::Button),
+        one("diag_act_6", ControlKind::Button),
+        one("diag_act_7", ControlKind::Button),
+        one("diag_close", ControlKind::Button),
     ],
 };
 
@@ -399,6 +446,20 @@ pub const NEW_COMPONENT: DialogSpec = DialogSpec {
     ],
 };
 
+#[note("dialogs-table-build-run")]
+pub const BUILD_RUN: DialogSpec = DialogSpec {
+    name: "build_run",
+    root: ["build_run_dialog", "dlg"],
+    controls: &[
+        one("run_title", ControlKind::Label),
+        one("run_action", ControlKind::Label),
+        one("run_counter", ControlKind::Label),
+        one("run_output", ControlKind::Label),
+        one("run_elapsed", ControlKind::Label),
+        one("run_cancel", ControlKind::Button),
+    ],
+};
+
 #[note("dialogs-table-permission")]
 pub const PERMISSION: DialogSpec = DialogSpec {
     name: "permission",
@@ -441,7 +502,7 @@ pub const TEMPLATES: DialogSpec = DialogSpec {
 };
 
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 23] = [
+pub const GENERATED: [DialogSpec; 27] = [
     ITEMS,
     LINES,
     RENAME,
@@ -450,6 +511,7 @@ pub const GENERATED: [DialogSpec; 23] = [
     STANDARD,
     IMAGELIST,
     ADDICON,
+    PLATFORM,
     QUIT,
     RECOVER,
     PROJECT_OPTIONS,
@@ -457,12 +519,15 @@ pub const GENERATED: [DialogSpec; 23] = [
     CREATING,
     ICONS,
     MEMORY,
+    ENVIRONMENT,
     MCP,
+    ACP_DIAGNOSTIC,
     NOTE,
     GOTO,
     QUICK_OPEN,
     INHERIT_FORM,
     NEW_COMPONENT,
+    BUILD_RUN,
     PERMISSION,
     TEMPLATES,
 ];

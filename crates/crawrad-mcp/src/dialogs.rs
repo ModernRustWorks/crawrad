@@ -112,7 +112,11 @@ pub fn modal_refusal(modal_open: bool, label: &str) -> Option<&'static str> {
 /// Environment, which have no description.
 pub fn veil_roots() -> impl Iterator<Item = &'static str> {
     let described = all().into_iter().map(|d| d.root[0]);
-    described.chain(["shrink_dialog", "environment_dialog"])
+    // `shrink_dialog` alone: it owns a veil and has no controls of its own,
+    // so nothing describes it. `environment_dialog` used to be here for the
+    // same reason and is now IN the table (#198), and naming it twice is
+    // what the duplicate check caught.
+    described.chain(["shrink_dialog"])
 }
 
 impl DialogSpec {
