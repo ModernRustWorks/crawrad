@@ -5,7 +5,6 @@ use makepad_widgets::Rect;
 use crate::MakepadCtl;
 use crate::canvas::{Brush, Content, ContentLine, lines_that_fit};
 use crate::components::bar::{Bars, bars_from_model, paint_inner_bars};
-use crate::components::comum::*;
 use crate::components::{ComponentDrawing, Scene, text_color};
 
 #[note("components-memo-classe")]
@@ -32,8 +31,15 @@ impl ComponentDrawing for Desenho {
         c.text.lines().map(|l| ContentLine::leaf(0, l)).collect()
     }
 
-    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
+    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
+        // The frame, and with it the floating label (#196). A Memo is a BOX
+        // of text and not a line, which is why it was left out of #184 and
+        // asked as a question instead. The owner answered it on 09/12/2026:
+        // every field of the palette behaves the same way, and the label
+        // stays OPTIONAL -- a Memo with no `TextLabel` draws exactly what it
+        // drew before, and an ordinary Label above the box goes on working
+        // for anyone who prefers one.
+        crate::components::edit::draw_field_frame(p, c, r, &c.text, scene, true);
         let linhas = self.lines(c);
         // The bar stays INSIDE the rectangle and **against the border**, like the
         // screenshot of `TListBox` in a classic RAD IDE sent by the owner — that is why it measures

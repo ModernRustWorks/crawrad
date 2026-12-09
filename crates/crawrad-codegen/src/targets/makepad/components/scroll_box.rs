@@ -220,15 +220,3 @@ fn medida_do_conteudo(doc: &Document, node: &Node, w: f32, h: f32) -> String {
         name = crate::identificador(node.name()).unwrap_or_default(),
     )
 }
-
-pub fn emitir_dsl(
-    reg: &crawrad_registry::Registry,
-    node: &Node,
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-) -> Result<String, crate::Erro> {
-    let dummy_doc = Document::new("Form", "Form");
-    emit_dsl(&dummy_doc, reg, node, x, y, w, h)
-}

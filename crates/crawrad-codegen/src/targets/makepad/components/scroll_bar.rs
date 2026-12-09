@@ -324,7 +324,3 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     }
     Ok(dsl)
 }
-
-pub fn emitir_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
-    emit_dsl(node, x, y, w, h)
-}
