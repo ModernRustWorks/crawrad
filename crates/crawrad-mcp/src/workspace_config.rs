@@ -30,8 +30,29 @@ pub fn is_inside_package(exe: &std::path::Path) -> bool {
     crawrad_os::is_inside_store_package(exe)
 }
 
+/// The instance whose name belongs in a project's `.mcp.json`.
+///
+/// Any other instance is somebody's second IDE or a test run, and a project
+/// file is not theirs to claim.
+#[note("workspace-config-default-instance")]
+pub const DEFAULT_INSTANCE: &str = "default";
+
 #[note("workspace-config-sync")]
 pub fn sync(workspace_root: &std::path::Path, instance_id: &str) {
+    // **Only the default instance writes here** (#220). The entry points a
+    // CLI at ONE running IDE, and the instance id belongs to the running
+    // program, not to the folder on disk -- so an IDE started as
+    // `CRAWRAD_INSTANCE=claude-dbg` used to rewrite the project's file to
+    // itself, and the person's own editor, talking to `default`, lost its
+    // MCP with `unavailable for instance '...'`. Measured on 09/12/2026, on
+    // this repository, and the client redacted the instance name, so there
+    // was nothing on screen to point at the cause.
+    //
+    // A second IDE is still reachable: that is what `CRAWRAD_INSTANCE` is
+    // for, on the bridge's side, where it costs nobody else anything.
+    if instance_id != DEFAULT_INSTANCE {
+        return;
+    }
     let bridge_cmd = match std::env::current_exe() {
         Ok(exe) => {
             let mut bridge = exe;
