@@ -250,7 +250,13 @@ live_design! {
         face = <View> {
             width: Fill, height: Fill,
             flow: Right, align: { y: 0.5 },
-            padding: { left: 12.0, right: 8.0 },
+            // The right edge stops BEFORE the scroll bar. A `PortalList`
+            // draws its bar OVER the rows, so a row that runs to the panel's
+            // edge puts its two buttons under the bar: they sit crooked, and
+            // the bar lands on top of them. The bar is 10 wide in this
+            // theme; 8 of breathing room beside it is the same gap every
+            // other row in the panel keeps.
+            padding: { left: 12.0, right: 18.0 },
             spacing: 6.0,
             // The folder is cut where its box ends instead of running past it
             // and taking the two buttons off the panel with it.
@@ -261,6 +267,11 @@ live_design! {
             // vanished, and a mark that is sometimes invisible is worse than
             // one in a place that never moves.
             letter = <ScLetter> {}
+            // `Fit`, like the folder beside it, and for the same reason:
+            // asked to Fill, this Makepad WRAPS the text instead of cutting
+            // it, and the second line climbed over the row above. What keeps
+            // the name from pushing the buttons off the panel is that the
+            // model sends it already cut (`source_control::NAME_ROOM`).
             name = <ScCode> {}
             // A FIXED box, because the two things that can go wrong here both
             // did: let it grow (Fit) and a deep folder pushes the buttons off
@@ -276,7 +287,6 @@ live_design! {
                 width: Fit, height: Fit,
                 draw_text: { text_style: { font_size: 8.0 } }
             }
-            spacer = <View> { width: Fill, height: 1.0 }
             count = <ScCount> {}
             discard = <ScDiscard> {}
             primary = <ScPrimary> {}

@@ -834,11 +834,22 @@ pub const BRANCH_ROWS: usize = 12;
 /// wrapped folder grows the row and climbs over the one above it. The row
 /// asks for `Fit`, so what does not fit must not be sent.
 ///
-/// The NAME is never cut: it is the thing the person is looking for. The
-/// folder gets what the name leaves, and nothing when the name leaves
-/// nothing -- a file with a very long name shows no folder rather than a
-/// row whose buttons have been pushed off the panel.
+/// The folder gets what the name leaves, and nothing when the name leaves
+/// nothing.
 pub const ROW_ROOM: usize = 36;
+
+/// How many characters of the NAME a row has room for.
+///
+/// The name used to be left whole -- "it is the thing the person is looking
+/// for" -- and that was wrong, measured on the running IDE on 09/12/2026
+/// with the note files of this very repository: a 48-character name ate the
+/// row, took the Discard and Stage buttons off the panel with it, and ran
+/// under the scroll bar. A name nobody can act on is worse than a name with
+/// its head cut off.
+///
+/// Measured against a 400-pixel panel, the name drawn in the code font at
+/// 9.0 beside the letter, the two buttons and the folder.
+pub const NAME_ROOM: usize = 28;
 
 /// What one character of the name costs in the folder's characters.
 ///
@@ -852,6 +863,24 @@ pub const NAME_WEIGHT: usize = 4;
 #[note("source-control-folder-room")]
 pub fn folder_room(name: &str) -> usize {
     ROW_ROOM.saturating_sub(name.chars().count() * NAME_WEIGHT / 3)
+}
+
+/// **The name as the row shows it**: the end of it, with the rest replaced.
+///
+/// The END, as for the folder, because that is the part that tells files
+/// apart -- two notes of one module share everything but their tail, and
+/// the extension is at the end too.
+///
+/// The whole name stays in `FileRow::path`, which is what the MCP read and
+/// every command use.
+#[note("source-control-short-name")]
+pub fn short_name(name: &str) -> String {
+    let count = name.chars().count();
+    if count <= NAME_ROOM {
+        return name.to_string();
+    }
+    let keep: String = name.chars().skip(count - NAME_ROOM + 1).collect();
+    format!("\u{2026}{keep}")
 }
 
 /// The folder as the row shows it: the end of it, with the rest replaced.
@@ -931,10 +960,14 @@ impl SourceControl {
                     ),
                     Line::File(row) => {
                         let staged = row.staged();
-                        let room = folder_room(&row.name);
+                        // The folder is measured against the name the row
+                        // will SHOW, not the one on disk: a cut name leaves
+                        // room the folder may have.
+                        let name = short_name(&row.name);
+                        let room = folder_room(&name);
                         (
                             false,
-                            row.name,
+                            name,
                             short_folder(&row.folder, room),
                             row.letter.to_string(),
                             false,

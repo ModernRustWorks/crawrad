@@ -91,7 +91,10 @@ impl IdeApp {
         }
 
         let mut fechar = None;
-        for p in Self::FECHAVEIS {
+        // Every panel, for the same reason the X is drawn for every panel:
+        // a panel that has no close button answers with an empty one, and
+        // an empty button is never clicked.
+        for p in Panel::ALL {
             if self
                 .dock()
                 .item(layout::tab_of(*p))

@@ -547,7 +547,25 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// before the setting is consulted: whoever turned desktop saving off must
 /// still get their repository back. The move itself is in `crawrad-project`.
 /// Measured by the gate itself: it refused 34_850 and printed 34_854.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_854;
+///
+/// LOWERED to 34_851 on 09/12/2026 (-3): the hand-kept list of which panels
+/// have a close button went away. It had gone stale -- Source Control was
+/// missing from it, so that panel's X was an empty square that also did
+/// nothing when pressed -- and the loops now walk every panel, because a
+/// panel without the button answers with an empty widget. Three lines
+/// fewer, and a whole class of defect with them.
+/// Measured by the gate itself: it refused 34_854 and printed 34_851.
+///
+/// Raised to 34_871 on 09/12/2026 (+20) by the footer's drawn icons getting
+/// a size of their own. They were drawn at the FONT's size, which made them
+/// specks beside the words -- the owner's eye, comparing our status bar with
+/// the reference's: "icons MUITO pequenos, e daí não representam nada
+/// visualmente". Measured on the running IDE: 10 px of mark against 9 px of
+/// text, where the reference runs about 1.35 to 1. The twenty lines are the
+/// new token and the paragraphs that say what was measured and why the
+/// number is not the font's.
+/// Measured by the gate itself: it refused 34_851 and printed 34_871.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_871;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

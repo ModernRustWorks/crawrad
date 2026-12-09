@@ -867,14 +867,34 @@ fn shortening_never_panics_on_a_tiny_room() {
 }
 
 #[test]
-fn a_very_long_name_leaves_no_folder_instead_of_pushing_the_buttons_off() {
-    let long = "a".repeat(ROW_ROOM);
+fn a_very_long_name_is_cut_instead_of_pushing_the_buttons_off() {
+    // The old rule here was that the name is never cut. Measured on the
+    // running IDE, a 48-character note file ate the row, took the Discard
+    // and Stage buttons off the panel and ran under the scroll bar: a name
+    // nobody can act on is worse than a name with its head cut off.
+    let long = format!("{}-tail.md", "a".repeat(ROW_ROOM));
     let path = format!("crates/crawrad-ide/src/{long}");
     let panel = panel(vec![change(&path, State::Unchanged, State::Modified)]);
 
     let (_, name, note, ..) = panel.view_rows()[1].clone();
-    assert_eq!(name, long, "the name is never cut");
-    assert_eq!(note, "", "and the folder gives way instead");
+    assert_eq!(name.chars().count(), NAME_ROOM, "it did not fit the row");
+    assert!(
+        name.ends_with("-tail.md"),
+        "it cut the end, which is what tells files apart: {name}"
+    );
+    assert_eq!(note, "", "and the folder gives way as well");
+}
+
+#[test]
+fn a_name_that_fits_is_left_whole() {
+    let panel = panel(vec![change(
+        "crates/crawrad-ide/src/main.rs",
+        State::Unchanged,
+        State::Modified,
+    )]);
+    let (_, name, note, ..) = panel.view_rows()[1].clone();
+    assert_eq!(name, "main.rs");
+    assert!(!note.is_empty(), "a short name leaves the folder its room");
 }
 
 #[test]
