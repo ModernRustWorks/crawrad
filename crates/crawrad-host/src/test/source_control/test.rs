@@ -951,6 +951,62 @@ fn a_file_with_no_commit_behind_it_has_no_baseline() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[test]
+fn the_committed_side_carries_the_text_and_the_date_of_that_commit() {
+    let root = a_repository("committed-side");
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the first commit".to_string();
+    panel.commit().expect("committed");
+    std::fs::write(root.join("kept.rs"), "one\ntwo\n").expect("written");
+
+    let (text, at) = panel
+        .committed_side(&root.join("kept.rs"))
+        .expect("there is a repository");
+
+    assert_eq!(
+        text.replace("\r\n", "\n"),
+        "one\n",
+        "the commit, not the disk"
+    );
+    let now = crate::history::now();
+    let at = at.expect("the commit has a date");
+    assert!(at <= now && now - at < 300, "dated {at} against now {now}");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_file_the_commit_does_not_have_opens_as_an_empty_side_not_as_nothing() {
+    // The one place this differs from `baseline`, and the reason it exists:
+    // every line of a new file is an added line, which IS a diff, while a
+    // change bar with no baseline has nothing to draw.
+    let root = a_repository("committed-side-new");
+    std::fs::write(root.join("fresh.rs"), "new\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+
+    assert_eq!(panel.baseline(&root.join("fresh.rs")), None);
+    assert_eq!(
+        panel.committed_side(&root.join("fresh.rs")),
+        Some((String::new(), None)),
+        "inside the repository, with nothing on the committed side"
+    );
+    // No repository at all is the one case with nothing to compare against.
+    assert_eq!(
+        SourceControl::default().committed_side(&root.join("fresh.rs")),
+        None,
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // ---------------------------------------------------------------------------
 // The ways of committing (the reference the owner gave, 08/12/2026)
 // ---------------------------------------------------------------------------

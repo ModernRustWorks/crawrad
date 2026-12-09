@@ -171,6 +171,30 @@ pub fn committed(root: &Path, path: &str) -> Option<String> {
     git_out(root, &["show", &format!("HEAD:{path}")]).ok()
 }
 
+/// **When the last commit that touched this file was made.**
+///
+/// The diff list names each side it can compare against, and names them by
+/// date: a side with no date, in a column of dates, reads as a defect rather
+/// than as "the commit". `%ct` is the commit time in Unix seconds -- the
+/// same clock the local copies are kept on -- so one formatter serves both
+/// and the two kinds of side sort together.
+///
+/// The `--` is not decoration: without it a path that is also a valid
+/// revision name (a file called `main`, say) makes git answer about the
+/// branch instead of about the file, and the date would be wrong without
+/// anything failing.
+///
+/// # Errors
+///
+/// Nothing to say, like `committed`: a file the commit does not have, a
+/// repository with no commit yet, and a git that could not be asked all
+/// mean the same thing here, which is *this side has no date*.
+#[note("commands-committed-at")]
+pub fn committed_at(root: &Path, path: &str) -> Option<u64> {
+    let said = git_out(root, &["log", "-1", "--format=%ct", "--", path]).ok()?;
+    said.trim().parse().ok()
+}
+
 /// **Sends the branch to its upstream.**
 ///
 /// # It must never wait for a password
