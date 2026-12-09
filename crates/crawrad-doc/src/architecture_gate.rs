@@ -600,7 +600,15 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `auto_reload.js` ships with Makepad, the served page carries it, and it
 /// long-polls a `/$watch` that `crawrad_project::web_run` answers.
 /// Measured by the gate itself: it refused 34_941 and printed 34_968.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_968;
+///
+/// And 34_980 the same day (+6) for the splash reporting the IDE's own
+/// opening, and then naming the long wait (#221). The three steps the bar
+/// showed take under 3 ms TOGETHER -- 2.0, 0.6 and 0.1 -- and it then sat
+/// on the last of them for most of a minute, waiting for the UI framework's
+/// own start, which reports nothing until the shaders begin. The owner
+/// killed the IDE over it, and so did I, three times.
+/// Measured by the gate itself after both.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_980;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

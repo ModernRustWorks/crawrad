@@ -54,20 +54,63 @@ impl ShaderCount {
 }
 
 #[note("phases")]
-pub const PHASES: [&str; 3] = [
+pub const PHASES: [&str; 6] = [
     "Starting the IDE",
+    "Reading the components",
+    "Preparing the palette",
+    // **The long one**, and it was the one with no name. Measured on
+    // 09/12/2026: the three steps above take under 3 ms TOGETHER -- 2.0 ms,
+    // 0.6 ms and 0.1 ms -- and the bar then sat on "Preparing the palette"
+    // for most of a minute, which is a step that had already finished. The
+    // time goes into the UI framework's own start: the whole shell's DSL is
+    // read and applied, the window is made, the fonts are loaded. None of
+    // that reports anything, so the only honest thing the bar can do is say
+    // what it is waiting for.
+    "Loading the interface",
     "Preparing graphics",
     "Showing the window",
 ];
 
+/// How far the IDE's own opening has got, before any graphics begin.
+///
+/// The splash used to report the SHADERS and nothing else, and the shaders
+/// only start once Makepad does. Before that the IDE reads its component
+/// catalogue and builds its palette, which on this machine was most of a
+/// minute with the bar frozen at zero -- and a progress bar that cannot move
+/// is worse than none: it states that something is being measured and then
+/// contradicts itself. The owner and I both read it as a hang and killed the
+/// process (#221).
+///
+/// An atomic and not a channel: the splash runs on its own thread and polls,
+/// so this is one number written by one thread and read by another, which is
+/// the smallest thing that can carry the fact.
+static OPENING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// **Says which opening step has begun**, by its index in [`PHASES`].
+#[note("opening-step")]
+pub fn opening_step(step: usize) {
+    OPENING.store(step, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// What the last [`opening_step`] said.
+#[note("opening")]
+pub fn opening() -> usize {
+    OPENING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The phase to show, which never goes backwards.
+///
+/// The opening steps lead, and the shaders take over the moment they
+/// exist: a count of zero means Makepad has not started compiling, not that
+/// there is nothing to do.
 #[note("phase")]
 pub fn phase(shaders: ShaderCount, before: usize) -> usize {
     let now = if shaders.total == 0 {
-        0
+        opening().min(PHASES.len() - 3)
     } else if shaders.done < shaders.total {
-        1
+        PHASES.len() - 2
     } else {
-        2
+        PHASES.len() - 1
     };
     now.max(before)
 }
