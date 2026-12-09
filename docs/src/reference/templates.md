@@ -85,7 +85,7 @@ my_app/
         └── main.rs
 ```
 
-## Multi-platform Application
+## Cross-platform App
 
 One project and one codebase that builds either as a desktop window or as WebAssembly in the browser. Run and Build ask which one, and remember the answer.
 
