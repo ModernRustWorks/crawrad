@@ -257,39 +257,61 @@ live_design! {
             // theme; 8 of breathing room beside it is the same gap every
             // other row in the panel keeps.
             padding: { left: 12.0, right: 18.0 },
-            spacing: 6.0,
-            // The folder is cut where its box ends instead of running past it
-            // and taking the two buttons off the panel with it.
-            clip_x: true,
-            chevron = <ScChevron> {}
-            // The letter sits on the LEFT, and it is not a matter of taste:
-            // on the right a deep folder pushed it off the row and it
-            // vanished, and a mark that is sometimes invisible is worse than
-            // one in a place that never moves.
-            letter = <ScLetter> {}
-            // `Fit`, like the folder beside it, and for the same reason:
-            // asked to Fill, this Makepad WRAPS the text instead of cutting
-            // it, and the second line climbed over the row above. What keeps
-            // the name from pushing the buttons off the panel is that the
-            // model sends it already cut (`source_control::NAME_ROOM`).
-            name = <ScCode> {}
-            // A FIXED box, because the two things that can go wrong here both
-            // did: let it grow (Fit) and a deep folder pushes the buttons off
-            // the panel; let it share (Fill) and the text wraps and the row
-            // climbs over the one above it. The whole path is still in the
-            // row's `path`, which is what the MCP read gives.
-            // `Fit`, so it never wraps -- this Makepad decides wrapping by
-            // the box and ignores `wrap:` on a label, and a wrapped folder
-            // grew the row and climbed over the one above it. What keeps it
-            // from pushing the buttons off the panel instead is that the
-            // model sends it already cut (`source_control::FOLDER_ROOM`).
-            note = <ScMuted> {
-                width: Fit, height: Fit,
-                draw_text: { text_style: { font_size: 8.0 } }
+            spacing: 0.0,
+            // **Two columns, and the right one is fixed.** The owner's rule,
+            // 09/12/2026: one column for the text, one for the marks, and
+            // the marks always in the same place.
+            //
+            // Before this the row was one line of boxes, so the buttons sat
+            // wherever the name and the folder happened to end: a different
+            // `x` on every row, and on a long one the `+` pushed past the
+            // edge and vanished. Budgets were tried first -- how many
+            // characters a name may take, how many the folder -- and a
+            // budget cannot hold a layout: it only decides how often it
+            // breaks.
+            //
+            // The text column takes what is left and CUTS what does not fit.
+            // The whole path is in the row's `path`, which is what the MCP
+            // read gives, and the panel widens when somebody wants more.
+            words = <View> {
+                width: Fill, height: Fill,
+                flow: Right, align: { y: 0.5 },
+                spacing: 6.0,
+                clip_x: true,
+                chevron = <ScChevron> {}
+                // The letter sits on the LEFT, and it is not a matter of
+                // taste: on the right a deep folder pushed it off the row
+                // and it vanished, and a mark that is sometimes invisible is
+                // worse than one in a place that never moves.
+                letter = <ScLetter> {}
+                // `Fit`, both of them: asked to Fill, this Makepad WRAPS the
+                // text instead of cutting it, and the second line climbs
+                // over the row above. Fit never wraps, and the column's
+                // `clip_x` is what cuts.
+                name = <ScCode> {}
+                note = <ScMuted> {
+                    width: Fit, height: Fit,
+                    draw_text: { text_style: { font_size: 8.0 } }
+                }
             }
-            count = <ScCount> {}
-            discard = <ScDiscard> {}
-            primary = <ScPrimary> {}
+            // The marks' own column, pushed right by the Fill beside it and
+            // exactly as wide as what it holds.
+            //
+            // `Fit` and not a number: a number has to be guessed for the
+            // widest case, and the guess was wrong on the first try -- a
+            // heading carries a COUNT beside the two buttons, so 74 fitted
+            // the file rows and cut the heading's `+` in half. With `Fit`
+            // the column asks for what it needs, the count grows leftwards,
+            // and the two buttons end at the same `x` on every row, which
+            // is the whole point.
+            marks = <View> {
+                width: Fit, height: Fill,
+                flow: Right, align: { x: 1.0, y: 0.5 },
+                spacing: 6.0,
+                count = <ScCount> {}
+                discard = <ScDiscard> {}
+                primary = <ScPrimary> {}
+            }
         }
     }
 
@@ -731,14 +753,14 @@ impl Widget for SourceControlView {
                     cx,
                     live! { draw_bg: { color: (bg) } face: { padding: { left: (indent) } } },
                 );
-                item.view(id!(face.chevron)).apply_over(
+                item.view(id!(face.words.chevron)).apply_over(
                     cx,
                     live! {
                         width: (if *head { 10.0 } else { 0.0 }),
                         draw_bg: { open: (if *folded { 0.0 } else { 1.0 }) }
                     },
                 );
-                let name = item.label(id!(face.name));
+                let name = item.label(id!(face.words.name));
                 name.set_text(cx, text);
                 let weight = match head {
                     true => vec4(0.596, 0.596, 0.608, 1.0),
@@ -746,17 +768,17 @@ impl Widget for SourceControlView {
                 };
                 name.apply_over(cx, live! { draw_text: { color: (weight) } });
                 // The heading's count is in its pill, not beside its title.
-                item.label(id!(face.note))
+                item.label(id!(face.words.note))
                     .set_text(cx, if *head { "" } else { note });
                 // A heading counts what is under it, in a pill on the right;
                 // a file shows git's letter on the left. Neither row shows
                 // both, so the two never fight for the same space.
-                let pill = item.view(id!(face.count));
+                let pill = item.view(id!(face.marks.count));
                 pill.set_visible(cx, *head);
                 if *head {
                     pill.label(id!(many)).set_text(cx, note);
                 }
-                let badge_view = item.view(id!(face.letter));
+                let badge_view = item.view(id!(face.words.letter));
                 badge_view.set_visible(cx, !*head);
                 if !*head {
                     let (ink, back) = badge(letter);
@@ -765,14 +787,15 @@ impl Widget for SourceControlView {
                     mark.set_text(cx, letter);
                     mark.apply_over(cx, live! { draw_text: { color: (ink) } });
                 }
-                item.button(id!(face.primary)).apply_over(
+                item.button(id!(face.marks.primary)).apply_over(
                     cx,
                     live! { draw_bg: { minus: (if *staged { 1.0 } else { 0.0 }) } },
                 );
                 // The model decides where a discard is offered at all: not on
                 // what is staged (unstage it first -- one click, and the
                 // reversible one) and not on a conflict (it is resolved).
-                item.button(id!(face.discard)).set_visible(cx, *discardable);
+                item.button(id!(face.marks.discard))
+                    .set_visible(cx, *discardable);
                 item.draw_all(cx, scope);
                 let r = item.area().rect(cx);
                 if r.size.x > 0.0 && r.size.y > 0.0 {
@@ -1052,10 +1075,10 @@ impl SourceControlView {
         for (i, item) in list.items_with_actions(actions) {
             // The two buttons are read BEFORE the row, because they sit on
             // top of it: a click on `+` is also a click on the row.
-            if item.button(id!(face.primary)).clicked(actions) {
+            if item.button(id!(face.marks.primary)).clicked(actions) {
                 return SourceControlAction::Primary(i);
             }
-            if item.button(id!(face.discard)).clicked(actions) {
+            if item.button(id!(face.marks.discard)).clicked(actions) {
                 return SourceControlAction::Discard(i);
             }
             if !item.button(id!(btn)).clicked(actions) {
