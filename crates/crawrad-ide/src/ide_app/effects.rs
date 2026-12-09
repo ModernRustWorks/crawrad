@@ -252,6 +252,7 @@ impl IdeApp {
             Some(crawrad_actions::FileEffect::CleanAll) => {
                 self.execute_build_all(cx, BuildMode::Clean)
             }
+            Some(crawrad_actions::FileEffect::PublishWeb) => self.publish_web(cx),
             None => {}
         }
         if let Some(comando) = efeito.layout {

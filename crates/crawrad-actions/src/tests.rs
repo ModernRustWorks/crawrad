@@ -1069,6 +1069,10 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     "view.ui_zoom_out",
     "view.ui_zoom_reset",
     "project.generate",
+    // PUBLISHING a web project speaks of the project, not the form: the
+    // page is what the build produced, and a browser project with no form
+    // open publishes exactly the same folder (#156).
+    "project.publish_web",
     "project.run",
     "project.run_language",
     "view.toggle_problems",

@@ -649,3 +649,39 @@ impl IdeApp {
         }
     }
 }
+
+impl IdeApp {
+    /// **Publishes the active web project as a plain folder** (#156).
+    ///
+    /// Into `<project>/publish`, which is a place the person keeps, and not
+    /// `target/`, which `cargo clean` empties. The page itself is the one
+    /// the dev server already serves -- `crawrad_project::web_run` builds
+    /// it, and this only says where it went.
+    #[note("ide-app-build-ideapp-publish-web")]
+    pub(super) fn publish_web(&mut self, cx: &mut Cx) {
+        let Some(raiz) = self.raiz() else {
+            self.status = Some("no Cargo project open — nothing to publish".into());
+            return;
+        };
+        let Some(membro) = self.active_member_folder() else {
+            self.status = Some("no project selected — nothing to publish".into());
+            return;
+        };
+        if !crawrad_project::web_run::is_web_member(&membro) {
+            self.status = Some(
+                "this project does not build for the browser — choose the Web platform first"
+                    .into(),
+            );
+            return;
+        }
+        let package = crawrad_project::generator::package_name_in(&membro);
+        let into = membro.join("publish");
+        self.status = Some(
+            match crawrad_project::web_run::publish(&raiz, &package, &into) {
+                Ok(folder) => format!("published — {}", folder.display()),
+                Err(why) => why,
+            },
+        );
+        self.sincronizar(cx);
+    }
+}

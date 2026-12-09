@@ -1180,6 +1180,11 @@ pub enum FileEffect {
     BuildAll,
     /// Clean all workspace members with `cargo clean` (exes and libraries).
     CleanAll,
+    /// Publish the active web project as a plain folder, for any static
+    /// host (#156). Nothing of ours runs in the middle: it is the page the
+    /// dev server already serves, copied out of `target/` to a folder the
+    /// person keeps.
+    PublishWeb,
 }
 
 #[note("componenteffect")]
@@ -3594,6 +3599,22 @@ fn base_catalogue() -> Vec<Action> {
         enabled: Need::Project.and(|c| c.project.is_workspace),
         execute: |_| Effect {
             file: Some(FileEffect::BuildAll),
+            ..Default::default()
+        },
+    });
+
+    v.push(Action {
+        id: "project.publish_web",
+        label: "Publish as a Static Folder",
+        hint: "Write the browser build into <project>/publish, ready for any static host",
+        group: "Project",
+        place: Place::TOP,
+        shortcut: None,
+        params: &[],
+        view: ViewAffinity::Any,
+        enabled: Need::Project.only(),
+        execute: |_| Effect {
+            file: Some(FileEffect::PublishWeb),
             ..Default::default()
         },
     });
