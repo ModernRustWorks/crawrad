@@ -147,6 +147,23 @@ live_design! {
     pub CRAWRAD_FONTE_ABA_FECHAR = 8.25
     pub CRAWRAD_FONTE_RODAPE_ICONE = 10.5
 
+    // **The box of a DRAWN icon on the footer bar.**
+    //
+    // Bigger than the font size beside it, and not the same number, which is
+    // what it used to be. A glyph of a font carries its own padding and
+    // fills most of its em; a drawing fills its box and is then centred in
+    // it, so at the font's size it comes out visibly smaller than the text
+    // it stands next to -- the owner's eye on 09/12/2026: "icons MUITO
+    // pequenos", on both ends of the bar. Measured against the 26-pixel
+    // bar, which this still clears with room above and below.
+    // Measured on the running IDE, not chosen: the drawings live in a
+    // 16-unit grid and are centred in their box, so the mark that reaches
+    // the screen is about two thirds of this number. At 15 it came out 10
+    // px beside 9 px of text -- the reference's status bar runs its icons
+    // at about 1.35x the height of its text, and that is the ratio this
+    // lands on. The bar is 26 px, so it still clears top and bottom.
+    pub CRAWRAD_RODAPE_ICONE_DESENHADO = 18.0
+
     pub CRAWRAD_FONTE_ICONE_LINHA = 12.0
 
     pub CRAWRAD_FONT_ICONS = {

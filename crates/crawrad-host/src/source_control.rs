@@ -215,6 +215,37 @@ impl CommitWay {
     }
 }
 
+/// What the panel can do with the remote.
+///
+/// Without a commit of its own: until now the only way out of the IDE was `Commit & Push`: a person with
+/// nothing to commit could not pull, which is the ordinary first act of a
+/// working day.
+#[note("source-control-shareway")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShareWay {
+    /// Bring the upstream in.
+    Pull,
+    /// Send this branch out, publishing it if the remote has never seen it.
+    Push,
+    /// Bring in, then send out.
+    Sync,
+}
+
+impl ShareWay {
+    /// Every way, in the order the menu lists them.
+    pub const ALL: [ShareWay; 3] = [ShareWay::Pull, ShareWay::Push, ShareWay::Sync];
+
+    /// What the menu row says, for a branch the remote already has.
+    #[note("source-control-shareway-label")]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Pull => "Pull",
+            Self::Push => "Push",
+            Self::Sync => "Sync",
+        }
+    }
+}
+
 /// The panel's whole state.
 #[note("source-control")]
 #[derive(Debug, Clone, Default)]
@@ -236,6 +267,8 @@ pub struct SourceControl {
     branches: Vec<String>,
     /// What the person typed as the name of a branch to start.
     pub new_branch: String,
+    /// Whether the menu of ways to reach the remote is open.
+    pub shares_open: bool,
 }
 
 impl SourceControl {
@@ -518,15 +551,16 @@ impl SourceControl {
     /// # Errors
     ///
     /// With the sentence from `blocked` when the commit is not allowed, with
-    /// a sentence naming the brick when the way is not wired yet, and with
-    /// git's own message when git refused.
+    /// a sentence saying so when the way is not wired yet, and with git's own
+    /// message when git refused.
     #[note("source-control-commit-by")]
     pub fn commit_by(&mut self, way: CommitWay) -> Result<String, String> {
         if !way.is_wired() {
-            return Err(format!(
-                "{} is not wired yet: pushing is the next brick of #153.",
-                way.label()
-            ));
+            // Unreachable while every way is wired, and it has to stay
+            // reachable-by-construction: the sentence names no brick,
+            // because the last one it named was finished and the sentence
+            // went on claiming otherwise.
+            return Err(format!("{} is not wired yet.", way.label()));
         }
         if let Some(why) = self.blocked_for(way) {
             return Err(why.say());
@@ -685,6 +719,98 @@ impl SourceControl {
             false => said,
         })
     }
+
+    /// **Opens the menu of ways to reach the remote.**
+    #[note("source-control-open-shares")]
+    pub fn open_shares(&mut self) {
+        self.shares_open = true;
+    }
+
+    /// Closes it.
+    #[note("source-control-close-shares")]
+    pub fn close_shares(&mut self) {
+        self.shares_open = false;
+    }
+
+    /// Why this way cannot run now, in a sentence, or nothing.
+    ///
+    /// A greyed row nobody can explain is a defect, so every refusal here
+    /// carries its own words -- the same rule the Commit button follows.
+    #[note("source-control-blocked-share")]
+    pub fn blocked_share(&self, way: ShareWay) -> Option<String> {
+        if self.root.is_none() {
+            return Some(Blocked::NoRepository.say());
+        }
+        if self.status.unborn {
+            return Some("Nothing is committed yet, so there is nothing to send.".to_string());
+        }
+        if self.status.branch.is_none() {
+            return Some("A detached head has no branch to send or to follow.".to_string());
+        }
+        // Pull and Sync both start by bringing the upstream in, and a branch
+        // the remote has never seen has no upstream to bring in from. Push
+        // is the way OUT of that state, so it is the one that stays live.
+        if self.status.upstream.is_none() && way != ShareWay::Push {
+            return Some("Not on the remote yet. Publish it first.".to_string());
+        }
+        None
+    }
+
+    /// The menu's rows, ready to paint.
+    ///
+    /// Each one is `(label, why it cannot run)`, the second empty when it can.
+    ///
+    /// Push reads **Publish Branch** while the remote has never seen this
+    /// branch, because that is what pressing it does: it sends the branch and
+    /// sets it to follow the remote copy. A row whose word does not match
+    /// what happens is how a person learns not to trust the panel.
+    #[note("source-control-view-shares")]
+    pub fn view_shares(&self) -> Vec<(String, String)> {
+        let fresh = self.status.upstream.is_none();
+        ShareWay::ALL
+            .iter()
+            .map(|&way| {
+                let label = match (way, fresh) {
+                    (ShareWay::Push, true) => "Publish Branch".to_string(),
+                    _ => way.label().to_string(),
+                };
+                (label, self.blocked_share(way).unwrap_or_default())
+            })
+            .collect()
+    }
+
+    /// **Runs the way the menu drew at that index.**
+    ///
+    /// # Errors
+    ///
+    /// With the row's own refusal when it is not allowed, and with git's
+    /// words when git refused.
+    #[note("source-control-share-at")]
+    pub fn share_at(&mut self, at: usize) -> Result<String, String> {
+        let Some(way) = ShareWay::ALL.get(at).copied() else {
+            return Ok(String::new());
+        };
+        if let Some(why) = self.blocked_share(way) {
+            return Err(why);
+        }
+        let root = self
+            .root
+            .clone()
+            .ok_or_else(|| Blocked::NoRepository.say())?;
+        let said = match way {
+            ShareWay::Pull => {
+                commands::pull(&root).map_err(|why| format!("the pull failed: {why}"))?;
+                "pulled".to_string()
+            }
+            ShareWay::Push => self
+                .send_out(&root)
+                .map_err(|why| format!("the push failed: {why}"))?,
+            ShareWay::Sync => self.share(&root, true)?,
+        };
+        self.close_shares();
+        self.refresh()?;
+        Ok(said)
+    }
 }
 
 /// How many branches the menu draws.
@@ -708,11 +834,22 @@ pub const BRANCH_ROWS: usize = 12;
 /// wrapped folder grows the row and climbs over the one above it. The row
 /// asks for `Fit`, so what does not fit must not be sent.
 ///
-/// The NAME is never cut: it is the thing the person is looking for. The
-/// folder gets what the name leaves, and nothing when the name leaves
-/// nothing -- a file with a very long name shows no folder rather than a
-/// row whose buttons have been pushed off the panel.
+/// The folder gets what the name leaves, and nothing when the name leaves
+/// nothing.
 pub const ROW_ROOM: usize = 36;
+
+/// How many characters of the NAME a row has room for.
+///
+/// The name used to be left whole -- "it is the thing the person is looking
+/// for" -- and that was wrong, measured on the running IDE on 09/12/2026
+/// with the note files of this very repository: a 48-character name ate the
+/// row, took the Discard and Stage buttons off the panel with it, and ran
+/// under the scroll bar. A name nobody can act on is worse than a name with
+/// its head cut off.
+///
+/// Measured against a 400-pixel panel, the name drawn in the code font at
+/// 9.0 beside the letter, the two buttons and the folder.
+pub const NAME_ROOM: usize = 28;
 
 /// What one character of the name costs in the folder's characters.
 ///
@@ -726,6 +863,24 @@ pub const NAME_WEIGHT: usize = 4;
 #[note("source-control-folder-room")]
 pub fn folder_room(name: &str) -> usize {
     ROW_ROOM.saturating_sub(name.chars().count() * NAME_WEIGHT / 3)
+}
+
+/// **The name as the row shows it**: the end of it, with the rest replaced.
+///
+/// The END, as for the folder, because that is the part that tells files
+/// apart -- two notes of one module share everything but their tail, and
+/// the extension is at the end too.
+///
+/// The whole name stays in `FileRow::path`, which is what the MCP read and
+/// every command use.
+#[note("source-control-short-name")]
+pub fn short_name(name: &str) -> String {
+    let count = name.chars().count();
+    if count <= NAME_ROOM {
+        return name.to_string();
+    }
+    let keep: String = name.chars().skip(count - NAME_ROOM + 1).collect();
+    format!("\u{2026}{keep}")
 }
 
 /// The folder as the row shows it: the end of it, with the rest replaced.
@@ -805,10 +960,14 @@ impl SourceControl {
                     ),
                     Line::File(row) => {
                         let staged = row.staged();
-                        let room = folder_room(&row.name);
+                        // The folder is measured against the name the row
+                        // will SHOW, not the one on disk: a cut name leaves
+                        // room the folder may have.
+                        let name = short_name(&row.name);
+                        let room = folder_room(&name);
                         (
                             false,
-                            row.name,
+                            name,
                             short_folder(&row.folder, room),
                             row.letter.to_string(),
                             false,
@@ -918,14 +1077,58 @@ impl SourceControl {
     /// commit is already made when this runs.
     #[note("source-control-share")]
     fn share(&self, root: &Path, bring_in_first: bool) -> Result<String, String> {
-        if bring_in_first {
+        // There is nothing to bring in from a branch the remote has never
+        // seen, and asking git for it only produces a refusal about missing
+        // tracking information. The commit is already made at this point:
+        // the sentence has to describe what happened, not what was asked.
+        let brought = bring_in_first && self.status.upstream.is_some();
+        if brought {
             commands::pull(root).map_err(|why| format!("the pull failed: {why}"))?;
         }
-        commands::push(root).map_err(|why| format!("the push failed: {why}"))?;
-        Ok(match bring_in_first {
-            true => "pulled and pushed".to_string(),
-            false => "pushed".to_string(),
+        let sent = self
+            .send_out(root)
+            .map_err(|why| format!("the push failed: {why}"))?;
+        Ok(match brought {
+            true => format!("pulled and {sent}"),
+            false => sent,
         })
+    }
+
+    /// **Sends the branch out, publishing it when it is new.**
+    ///
+    /// Publishing, that is, when the remote has never seen this branch.
+    ///
+    /// A branch started in the IDE has no upstream -- `git switch --create`
+    /// writes none -- and a plain `git push` on it fails with `fatal: The
+    /// current branch <name> has no upstream branch`, exit 128. Measured.
+    /// Without this, the panel could create a branch it could not publish,
+    /// and the way out was to go and type git in a terminal.
+    ///
+    /// # Errors
+    ///
+    /// git's own words when git refused. Our own sentence for the two cases
+    /// git cannot decide: no remote at all, and more than one remote, where
+    /// which one to publish to is the person's choice and not ours.
+    #[note("source-control-send-out")]
+    fn send_out(&self, root: &Path) -> Result<String, String> {
+        if self.status.upstream.is_some() {
+            commands::push(root)?;
+            return Ok("pushed".to_string());
+        }
+        let Some(branch) = self.status.branch.clone() else {
+            return Err("a detached head has no branch to publish".to_string());
+        };
+        match commands::remotes(root)?.as_slice() {
+            [] => Err("this repository has no remote to publish to".to_string()),
+            [only] => {
+                commands::publish(root, only, &branch)?;
+                Ok(format!("published {branch} to {only}"))
+            }
+            many => Err(format!(
+                "this repository has {} remotes, so git cannot guess which one to publish {branch} to",
+                many.len()
+            )),
+        }
     }
 
     /// The drawn line at that index.
@@ -1070,9 +1273,19 @@ pub fn row_of(change: &Change, group: Group) -> Option<FileRow> {
             change.worktree
         }
     };
-    let (folder, name) = match change.path.rsplit_once('/') {
+    // git reports a whole untracked FOLDER as ONE entry, with a trailing
+    // slash: `?? .crawrad/`. Splitting that on the last slash leaves the name
+    // empty and draws a row with nothing on it -- measured on the running IDE
+    // (09/12/2026). The folder IS the thing being reported, so it is the
+    // name, and the slash stays on it to say which of the two it is.
+    let whole = change.path.trim_end_matches('/');
+    let (folder, name) = match whole.rsplit_once('/') {
         Some((folder, name)) => (folder.to_string(), name.to_string()),
-        None => (String::new(), change.path.clone()),
+        None => (String::new(), whole.to_string()),
+    };
+    let name = match change.path.ends_with('/') {
+        true => format!("{name}/"),
+        false => name,
     };
     Some(FileRow {
         path: change.path.clone(),

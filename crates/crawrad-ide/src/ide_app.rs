@@ -978,6 +978,16 @@ pub struct IdeApp {
     /// the same line activates it instead of folding it again (owner, 13/11).
     #[rust]
     last_member_click: Option<(usize, std::time::Instant)>,
+    /// The panel the activity rail last put in front, or none.
+    ///
+    /// The rail used to toggle blind, and the question it asked -- is this
+    /// tab the selected one of SOME dock area -- is not the question a
+    /// person asks with the mouse. A panel left selected in an area nobody
+    /// is looking at counted as in front, so the first click hid something
+    /// invisible and the screen did not change. Measured on the running IDE
+    /// on 09/12/2026: it took two clicks.
+    #[rust]
+    rail_front: Option<Panel>,
     #[rust]
     explorer_rects: ExplorerRects,
     #[rust]

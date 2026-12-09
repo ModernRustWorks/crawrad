@@ -370,3 +370,37 @@ fn dock_fits_widest_catalog_label() {
         mais_largo.chars().count()
     );
 }
+
+/// The rail's click reaches the BUTTON inside a destination, not the item.
+///
+/// A destination is a drawing laid over a button (#194), because a Button
+/// cannot hold a child. Asking the list item to BE the button answered "not
+/// clicked" for every destination, and the whole rail stopped switching
+/// panels -- found with the mouse on 09/12/2026, not by any gate.
+///
+/// The handler is read as source because the thing that broke is the SHAPE
+/// the code asks for, and a shape has no value to assert at run time.
+#[test]
+fn the_rail_asks_the_button_inside_the_destination() {
+    let handler = include_str!("../../ide_app/actions/panels.rs");
+    assert!(
+        handler.contains("item.button(id!(button)).clicked(actions)"),
+        "the rail must click the button INSIDE the item"
+    );
+    assert!(
+        !handler.contains("item.as_button().clicked"),
+        "`as_button` on a destination is always empty: the item is a View"
+    );
+
+    // And the DSL must keep putting it there under that name.
+    let dsl = include_str!("../../ide_app/dsl_main.rs");
+    let destino = dsl
+        .split("Destino = <")
+        .nth(1)
+        .expect("the rail declares its destination template");
+    let destino: String = destino.chars().take(400).collect();
+    assert!(
+        destino.contains("button = <"),
+        "a destination must carry its button as `button`: {destino}"
+    );
+}

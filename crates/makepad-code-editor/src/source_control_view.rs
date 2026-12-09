@@ -26,6 +26,13 @@ pub type ScWayParts = (String, String, bool);
 /// One row of the branch menu: `(name, this is the one we are on)`.
 pub type ScBranchParts = (String, bool);
 
+/// One row of the remote menu: `(label, why it cannot run)`.
+///
+/// The second is empty when it can. A row that cannot run is still drawn,
+/// with its sentence under it: an item that disappears teaches the person
+/// that the panel is missing features.
+pub type ScShareParts = (String, String);
+
 /// The head: `(branch, tracking, why Commit is blocked, Commit enabled, the
 /// one sentence that replaces the list, the Discard question)`.
 ///
@@ -59,6 +66,11 @@ pub enum SourceControlAction {
     SwitchTo(usize),
     /// Start a branch with the name in the box, and move to it.
     StartBranch,
+    /// Open or close the menu of ways to reach the remote.
+    SharesMenu,
+    /// One of those ways was picked, by its index in
+    /// `crawrad_host::source_control::ShareWay::ALL`.
+    Share(usize),
     /// A heading was clicked: fold it or open it.
     Fold(usize),
     /// A file row was clicked: open the file.
@@ -238,7 +250,13 @@ live_design! {
         face = <View> {
             width: Fill, height: Fill,
             flow: Right, align: { y: 0.5 },
-            padding: { left: 12.0, right: 8.0 },
+            // The right edge stops BEFORE the scroll bar. A `PortalList`
+            // draws its bar OVER the rows, so a row that runs to the panel's
+            // edge puts its two buttons under the bar: they sit crooked, and
+            // the bar lands on top of them. The bar is 10 wide in this
+            // theme; 8 of breathing room beside it is the same gap every
+            // other row in the panel keeps.
+            padding: { left: 12.0, right: 18.0 },
             spacing: 6.0,
             // The folder is cut where its box ends instead of running past it
             // and taking the two buttons off the panel with it.
@@ -249,6 +267,11 @@ live_design! {
             // vanished, and a mark that is sometimes invisible is worse than
             // one in a place that never moves.
             letter = <ScLetter> {}
+            // `Fit`, like the folder beside it, and for the same reason:
+            // asked to Fill, this Makepad WRAPS the text instead of cutting
+            // it, and the second line climbed over the row above. What keeps
+            // the name from pushing the buttons off the panel is that the
+            // model sends it already cut (`source_control::NAME_ROOM`).
             name = <ScCode> {}
             // A FIXED box, because the two things that can go wrong here both
             // did: let it grow (Fit) and a deep folder pushes the buttons off
@@ -264,7 +287,6 @@ live_design! {
                 width: Fit, height: Fit,
                 draw_text: { text_style: { font_size: 8.0 } }
             }
-            spacer = <View> { width: Fill, height: 1.0 }
             count = <ScCount> {}
             discard = <ScDiscard> {}
             primary = <ScPrimary> {}
@@ -294,9 +316,41 @@ live_design! {
                     color: #00000000, color_hover: #262a31, color_down: #262a31
                 }
             }
-            tracking = <ScMuted> { draw_text: { text_style: { font_size: 8.5 } } }
+            // How far the branch is from its upstream IS the control that
+            // reaches the remote: it is the thing a person looks at to know
+            // whether they are behind, so it is where they reach to fix it.
+            // A Button and not a Label, and its text can be empty -- level
+            // with the upstream there is nothing to report, and the row
+            // keeps a word (`Remote`) so the way out never disappears.
+            shares_open = <Button> {
+                width: Fit, height: 20.0, margin: 0.0,
+                padding: { left: 6.0, right: 6.0 },
+                text: ""
+                draw_text: {
+                    text_style: <THEME_FONT_REGULAR> { font_size: 8.5 }
+                    color: #b7b7ba, color_hover: #ffffff, color_down: #ffffff
+                }
+                draw_bg: {
+                    border_radius: 3.0, border_size: 0.0,
+                    color: #00000000, color_hover: #262a31, color_down: #262a31
+                }
+            }
             spacer = <View> { width: Fill, height: 1.0 }
             refresh = <ScRefresh> {}
+        }
+        // The menu of ways to reach the remote, under the indicator that
+        // opens it. `ScWay` again, and not a template of its own: these rows
+        // are the same shape as the commit menu's -- a label, and the
+        // sentence that refuses it under the label.
+        shares = <RoundedView> {
+            width: Fill, height: Fit,
+            flow: Down,
+            visible: false,
+            margin: { left: 12.0, right: 12.0, bottom: 6.0 },
+            draw_bg: { border_radius: 4.0, border_size: 1.0, color: #26292b, border_color: #4d4f52 }
+            share_0 = <ScWay> {}
+            share_1 = <ScWay> {}
+            share_2 = <ScWay> {}
         }
         // The menu of branches, under the name that opens it. The box above
         // the rows does both jobs the reference gives it: it filters what is
@@ -308,23 +362,71 @@ live_design! {
             margin: { left: 12.0, right: 12.0, bottom: 6.0 },
             padding: { top: 4.0, bottom: 4.0 },
             draw_bg: { border_radius: 4.0, border_size: 1.0, color: #26292b, border_color: #4d4f52 }
+            // One control again, by the same rule and built the same way:
+            // one skin, and the field and the button sitting inside it. The
+            // button has a FIXED width because it paints itself, and a
+            // `fn pixel` of its own on a widget that is not fixed-width
+            // shrinks that widget's quad -- measured here twice.
             find_row = <View> {
                 width: Fill, height: Fit,
-                flow: Right, spacing: 4.0,
+                flow: Overlay,
                 margin: { left: 4.0, right: 4.0, bottom: 4.0 },
-                find = <TextInput> {
+                skin = <RoundedView> {
                     width: Fill, height: 24.0,
-                    empty_text: "Find a branch, or name a new one"
-                }
-                start = <Button> {
-                    width: Fit, height: 24.0, margin: 0.0,
-                    padding: { left: 10.0, right: 10.0 },
-                    text: "Create"
-                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffffff }
                     draw_bg: {
                         border_radius: 4.0, border_size: 1.0,
-                        color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
-                        border_color_1: #de5a2b, border_color_2: #de5a2b
+                        color: #1f2123, border_color: #3a3d40
+                    }
+                }
+                face = <View> {
+                    width: Fill, height: 24.0,
+                    flow: Right, spacing: 0.0,
+                    // Invisible: the shape under it is the skin's. Every
+                    // colour the box has, and its border, or one of its
+                    // states draws a second rounded box inside this one.
+                    find = <TextInput> {
+                        width: Fill, height: Fill,
+                        empty_text: "Find a branch, or name one"
+                        draw_bg: {
+                            border_size: 0.0,
+                            color: #00000000, color_hover: #00000000,
+                            color_focus: #00000000, color_down: #00000000,
+                            color_empty: #00000000, color_disabled: #00000000
+                        }
+                    }
+                    start = <View> {
+                        width: 58.0, height: Fill,
+                        align: { x: 0.5, y: 0.5 },
+                        cursor: Hand,
+                        show_bg: true,
+                        draw_bg: {
+                            fn pixel(self) -> vec4 {
+                                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                                // Rounded on all four corners, but drawn
+                                // starting OUTSIDE the quad on the left, so
+                                // the two left corners are clipped away and
+                                // that edge comes out straight against the
+                                // field. `box_all` cannot do this: with a
+                                // radius of zero its distance never goes
+                                // negative on that side, so that side does
+                                // not fill at all -- measured, twice, on the
+                                // running IDE.
+                                sdf.box(
+                                    -8.0, 1.0,
+                                    self.rect_size.x + 7.0, self.rect_size.y - 2.0,
+                                    3.0
+                                );
+                                sdf.fill(#de5a2b);
+                                return sdf.result;
+                            }
+                        }
+                        label = <ScText> {
+                            text: "Create"
+                            draw_text: {
+                                text_style: <THEME_FONT_REGULAR> { font_size: 8.5 }
+                                color: #ffffff
+                            }
+                        }
                     }
                 }
             }
@@ -360,40 +462,55 @@ live_design! {
             // One button and a chevron beside it, the shape of the
             // reference: the button does the plain thing, the chevron opens
             // the ways of doing it.
+            // ONE control, not two. A button with another glued in front
+            // of it is a single component: one shape, drawn once, with the
+            // halves living INSIDE it. Two pills side by side read as two
+            // separate things -- the owner's rule, 09/12/2026.
+            //
+            // The shape is the skin, and the halves are hit areas on top of
+            // it. The other way round -- two buttons, each rounding only its
+            // outer corners -- cannot be built here: a `fn pixel` of its own
+            // on a `width: Fill` Button shrinks that button's quad to a
+            // fraction of its walk, measured on the running IDE, so the left
+            // half stopped a third of the way across the row.
             commit_row = <View> {
                 width: Fill, height: Fit,
-                flow: Right, spacing: 1.0,
-                commit = <Button> {
+                flow: Overlay,
+                skin = <RoundedView> {
                     width: Fill, height: 26.0,
-                    padding: { left: 12.0, right: 12.0 },
-                    text: "Commit"
-                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffffff }
-                    draw_bg: {
-                        border_radius: 4.0, border_size: 1.0,
-                        color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
-                        border_color_1: #de5a2b, border_color_2: #de5a2b
-                    }
+                    draw_bg: { border_radius: 4.0, border_size: 0.0, color: #de5a2b }
                 }
-                ways_open = <Button> {
-                    width: 24.0, height: 26.0, text: "", margin: 0.0, padding: 0.0
-                    draw_bg: {
-                        border_radius: 4.0, border_size: 1.0,
-                        color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
-                        border_color_1: #de5a2b, border_color_2: #de5a2b
-                        fn pixel(self) -> vec4 {
-                            let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                            sdf.box(
-                                1.0, 1.0,
-                                self.rect_size.x - 2.0, self.rect_size.y - 2.0,
-                                self.border_radius
-                            );
-                            sdf.fill(mix(self.color, self.color_hover, self.hover));
-                            let c = self.rect_size * 0.5;
-                            sdf.move_to(c.x - 3.5, c.y - 1.5);
-                            sdf.line_to(c.x, c.y + 2.0);
-                            sdf.line_to(c.x + 3.5, c.y - 1.5);
-                            sdf.stroke(#ffffff, 1.4);
-                            return sdf.result;
+                halves = <View> {
+                    width: Fill, height: 26.0,
+                    flow: Right, spacing: 0.0,
+                    commit = <View> {
+                        width: Fill, height: Fill,
+                        align: { x: 0.5, y: 0.5 },
+                        cursor: Hand,
+                        label = <ScText> {
+                            text: "Commit"
+                            draw_text: {
+                                text_style: <THEME_FONT_REGULAR> { font_size: 8.5 }
+                                color: #ffffff
+                            }
+                        }
+                    }
+                    ways_open = <View> {
+                        width: 24.0, height: Fill,
+                        cursor: Hand,
+                        show_bg: true,
+                        // Only the chevron: the colour under it belongs to
+                        // the skin, so nothing here may paint a background.
+                        draw_bg: {
+                            fn pixel(self) -> vec4 {
+                                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                                let c = self.rect_size * 0.5;
+                                sdf.move_to(c.x - 3.5, c.y - 1.5);
+                                sdf.line_to(c.x, c.y + 2.0);
+                                sdf.line_to(c.x + 3.5, c.y - 1.5);
+                                sdf.stroke(#ffffff, 1.4);
+                                return sdf.result;
+                            }
                         }
                     }
                 }
@@ -465,6 +582,12 @@ live_design! {
     }
 }
 
+/// The rows of the remote menu, in order.
+///
+/// As many as `crawrad_host::source_control::ShareWay::ALL`, which is what
+/// decides how many the model sends.
+const SHARES: [LiveId; 3] = [live_id!(share_0), live_id!(share_1), live_id!(share_2)];
+
 /// The rows of the branch menu, in order.
 ///
 /// As many as `crawrad_host::source_control::BRANCH_ROWS`, which is what
@@ -529,6 +652,47 @@ pub struct SourceControlView {
     rows: Vec<ScRowParts>,
     #[rust]
     row_rects: Vec<(usize, Rect)>,
+    /// Whether the Commit half may be pressed at all.
+    ///
+    /// The halves are hit areas, not Buttons, so there is no `set_enabled`
+    /// to refuse the press for us.
+    #[rust]
+    can_commit: bool,
+    /// The branch's whole name, while the button may be showing less of it.
+    ///
+    /// The head cuts the name to keep the row's other two controls on the
+    /// panel; what an agent reads must still be the branch git is on.
+    #[rust]
+    branch: String,
+}
+
+/// How many characters of the branch name the head has room for.
+///
+/// Measured on the running IDE (09/12/2026) and not chosen. The head is one
+/// row: the name, the control that reaches the remote, and Refresh. The
+/// name asks for as much room as it wants, so a long one ate the row and
+/// **pushed Refresh off the panel** -- `feat/the-panel-publishes-a-branch`
+/// did exactly that, and a control that disappears when the name grows is
+/// worse than a cut name.
+///
+/// The widest the remote control gets is `12 ahead, 12 behind`, so the room
+/// left for the name is counted against that and not against `Remote`.
+const BRANCH_ROOM: usize = 22;
+
+/// The name, cut to what the head can show, with a mark where it was cut.
+///
+/// Characters and not bytes: a branch name may carry any of them, and
+/// cutting a name in the middle of one panics.
+fn branch_shown(name: &str) -> String {
+    let count = name.chars().count();
+    if count <= BRANCH_ROOM {
+        return name.to_string();
+    }
+    // The END is what tells two branches apart -- `feat/the-panel-switches`
+    // and `feat/the-panel-publishes` share everything else -- so the cut
+    // takes from the FRONT.
+    let keep: String = name.chars().skip(count - BRANCH_ROOM + 1).collect();
+    format!("…{keep}")
 }
 
 impl Widget for SourceControlView {
@@ -622,6 +786,37 @@ impl Widget for SourceControlView {
 
 impl SourceControlView {
     /// Paints the head and the lists.
+    /// Fills the menu of ways to reach the remote, and shows or hides it.
+    ///
+    /// The same shape as `set_ways`, down to the height trick: a hidden
+    /// label still walks its line in this Makepad, so a row with no sentence
+    /// gets a height of zero rather than `visible: false`.
+    pub fn set_shares(&mut self, cx: &mut Cx, shares: &[ScShareParts], open: bool) {
+        self.view.view(id!(shares)).set_visible(cx, open);
+        for (i, slot) in SHARES.into_iter().enumerate() {
+            let row = self.view.view(&[live_id!(shares), slot]);
+            let Some((label, why)) = shares.get(i) else {
+                row.set_visible(cx, false);
+                continue;
+            };
+            row.set_visible(cx, open);
+            row.label(id!(label)).set_text(cx, label);
+            let ink = match why.is_empty() {
+                true => vec4(0.906, 0.906, 0.918, 1.0),
+                false => vec4(0.482, 0.482, 0.494, 1.0),
+            };
+            row.label(id!(label))
+                .apply_over(cx, live! { draw_text: { color: (ink) } });
+            let note = row.label(id!(warning));
+            note.set_text(cx, why);
+            match why.is_empty() {
+                true => note.apply_over(cx, live! { height: 0.0, margin: 0.0 }),
+                false => note.apply_over(cx, live! { height: Fit, margin: { top: 2.0 } }),
+            }
+        }
+        self.redraw(cx);
+    }
+
     /// Fills the menu of branches, and shows or hides it.
     ///
     /// `left_over` is what the rows had no room for, already worded by the
@@ -693,29 +888,41 @@ impl SourceControlView {
 
     pub fn set_view(&mut self, cx: &mut Cx, head: ScHeadParts, rows: Vec<ScRowParts>) {
         let (branch, tracking, why, can_commit, empty, question) = head;
+        self.branch = branch.clone();
         self.view
             .button(id!(header.branch_open))
-            .set_text(cx, &branch);
+            .set_text(cx, &branch_shown(&branch));
+        // Level with the upstream there is nothing to report, and the model
+        // sends an empty string for it -- but the control that reaches the
+        // remote must not disappear when there is nothing to say, or Pull
+        // becomes unreachable exactly when it is the only thing left to do.
+        let remote = match tracking.is_empty() {
+            true => "Remote".to_string(),
+            false => tracking.clone(),
+        };
         self.view
-            .label(id!(header.tracking))
-            .set_text(cx, &tracking);
+            .button(id!(header.shares_open))
+            .set_text(cx, &remote);
         self.view.label(id!(commit_bar.why)).set_text(cx, &why);
-        let commit = self.view.button(id!(commit_bar.commit_row.commit));
-        commit.set_enabled(cx, can_commit);
+        // One control, one shade: the skin is the whole shape, so a greyed
+        // Commit can never be drawn half orange.
+        self.can_commit = can_commit;
         let shade = match can_commit {
             true => vec4(0.871, 0.353, 0.169, 1.0),
             false => vec4(0.208, 0.208, 0.216, 1.0),
         };
-        commit.apply_over(
-            cx,
-            live! { draw_bg: { color: (shade), border_color_1: (shade), border_color_2: (shade) } },
-        );
-        // The box says what the keystroke does and WHICH branch it will
-        // land on: a commit on the wrong branch is the mistake this sentence
-        // exists to prevent.
+        self.view
+            .view(id!(commit_bar.commit_row.skin))
+            .apply_over(cx, live! { draw_bg: { color: (shade) } });
+        // The box says what the keystroke does. It used to name the branch
+        // as well -- a commit on the wrong branch is a real mistake -- but
+        // the sentence did not fit the box: it was cut mid-name and left a
+        // second line holding the rest, which is how a panel looks broken.
+        // The branch is one row above, always drawn and no longer able to
+        // push anything off the head, so this says the keystroke alone.
         let on = match branch.starts_with('(') {
             true => "Message".to_string(),
-            false => format!("Message (Ctrl+Enter to commit on \"{branch}\")"),
+            false => "Message (Ctrl+Enter to commit)".to_string(),
         };
         self.view
             .text_input(id!(message))
@@ -752,16 +959,26 @@ impl SourceControlView {
         if self.view.button(id!(header.branch_open)).clicked(actions) {
             return SourceControlAction::BranchMenu;
         }
+        if self.view.button(id!(header.shares_open)).clicked(actions) {
+            return SourceControlAction::SharesMenu;
+        }
+        for (i, slot) in SHARES.into_iter().enumerate() {
+            let row = self.view.view(&[live_id!(shares), slot]);
+            if row.finger_up(actions).is_some_and(|f| f.is_over) {
+                return SourceControlAction::Share(i);
+            }
+        }
         if self
             .view
-            .button(id!(branches.find_row.start))
-            .clicked(actions)
+            .view(id!(branches.find_row.face.start))
+            .finger_up(actions)
+            .is_some_and(|f| f.is_over)
         {
             return SourceControlAction::StartBranch;
         }
         // Enter in the box starts the branch: the box is one line, and the
         // name has just been typed into it.
-        let find = self.view.text_input(id!(branches.find_row.find));
+        let find = self.view.text_input(id!(branches.find_row.face.find));
         if find.returned(actions).is_some() {
             return SourceControlAction::StartBranch;
         }
@@ -774,17 +991,27 @@ impl SourceControlView {
                 return SourceControlAction::SwitchTo(i);
             }
         }
+        // The halves of the Commit control are hit areas inside its skin,
+        // the same shape the menu rows have. A press on a Commit that is
+        // refused does nothing: the sentence saying why is already drawn
+        // under it, so there is nothing for the press to add.
+        let halves = id!(commit_bar.commit_row.halves);
         if self
             .view
-            .button(id!(commit_bar.commit_row.commit))
-            .clicked(actions)
+            .view(&[halves[0], halves[1], halves[2], live_id!(commit)])
+            .finger_up(actions)
+            .is_some_and(|f| f.is_over)
         {
-            return SourceControlAction::Commit;
+            if self.can_commit {
+                return SourceControlAction::Commit;
+            }
+            return SourceControlAction::None;
         }
         if self
             .view
-            .button(id!(commit_bar.commit_row.ways_open))
-            .clicked(actions)
+            .view(&[halves[0], halves[1], halves[2], live_id!(ways_open)])
+            .finger_up(actions)
+            .is_some_and(|f| f.is_over)
         {
             return SourceControlAction::WaysMenu;
         }
@@ -876,8 +1103,8 @@ impl SourceControlView {
             )
             .collect();
         serde_json::json!({
-            "branch": self.view.button(id!(header.branch_open)).text(),
-            "tracking": self.view.label(id!(header.tracking)).text(),
+            "branch": self.branch.clone(),
+            "tracking": self.view.button(id!(header.shares_open)).text(),
             "why": self.view.label(id!(commit_bar.why)).text(),
             "empty": self.view.label(id!(empty)).text(),
             "question": self.view.view(id!(question_bar)).label(id!(question)).text(),
@@ -901,6 +1128,12 @@ impl SourceControlViewRef {
         }
     }
 
+    pub fn set_shares(&self, cx: &mut Cx, shares: &[ScShareParts], open: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.set_shares(cx, shares, open);
+        }
+    }
+
     pub fn set_branches(
         &self,
         cx: &mut Cx,
@@ -917,7 +1150,7 @@ impl SourceControlViewRef {
     /// model after a switch clears it.
     pub fn set_find_branch(&self, cx: &mut Cx, text: &str) {
         if let Some(inner) = self.borrow() {
-            let find = inner.view.text_input(id!(branches.find_row.find));
+            let find = inner.view.text_input(id!(branches.find_row.face.find));
             if find.text() != text {
                 find.set_text(cx, text);
             }
@@ -961,3 +1194,7 @@ impl SourceControlViewRef {
             .unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+#[path = "test/source_control_view/test.rs"]
+mod tests;

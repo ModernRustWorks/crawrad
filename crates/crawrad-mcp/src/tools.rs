@@ -514,7 +514,7 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "view.get_source_control".to_string(),
-        description: "[Operation: Read] The Source Control panel as drawn (#153): the branch, how far it is from its upstream, the commit message, whether Commit can be pressed and the sentence saying why not, the question a Discard is waiting on, and each drawn line — a heading (`head: true`, with its count in `note`) or a file (name in `text`, its folders in `note`, git's letter in `letter`), with `staged`, `discardable`, `folded`, `selected` and its `rect` [x, y, w, h] in window pixels. Does not change the view".to_string(),
+        description: "[Operation: Read] The Source Control panel as drawn (#153): the branch, `tracking` (the word on the control that reaches the remote: how far the branch is from its upstream, or `Remote` when there is nothing to report), the commit message, whether Commit can be pressed and the sentence saying why not, the question a Discard is waiting on, and each drawn line — a heading (`head: true`, with its count in `note`) or a file (name in `text`, its folders in `note`, git's letter in `letter`), with `staged`, `discardable`, `folded`, `selected` and its `rect` [x, y, w, h] in window pixels. Does not change the view".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}

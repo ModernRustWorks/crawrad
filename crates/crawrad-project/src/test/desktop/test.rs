@@ -75,10 +75,13 @@ fn desktop_takes_the_tabs_of_the_project() {
     assert_eq!(outside.active, None);
 }
 
-/// Read from the project: a tab whose file is gone is dropped, and the
-/// front stays on its own tab.
+/// A tab whose file is gone is dropped, and the front stays on its own tab.
+///
+/// The configuration folder is its own: a test that writes a desktop must
+/// never leave one in the configuration of whoever is running the tests.
 #[test]
 fn desktop_read_drops_gone_files() {
+    let cfg = config_of("gone-files");
     let root = std::env::temp_dir().join(format!("crawrad-desktop-{}", std::process::id()));
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(root.join("src/my form.rs"), "").unwrap();
@@ -87,6 +90,8 @@ fn desktop_read_drops_gone_files() {
     assert_eq!(d.tabs.len(), 1);
     assert_eq!(d.active, Some(0));
     assert_eq!(d.dock, sample().dock);
+    set_config_folder_override(None);
+    let _ = std::fs::remove_dir_all(&cfg);
     std::fs::remove_dir_all(&root).unwrap();
 }
 
@@ -114,4 +119,144 @@ fn dock_layout_file_path_respects_thread_override() {
                 .join(DOCK_LAYOUT_FILE)
         )
     );
+}
+
+// ---------------------------------------------------------------------------
+// The desktop belongs to the machine, not to the project
+// ---------------------------------------------------------------------------
+
+/// A folder of its own for the IDE's configuration, so these tests never
+/// reach the real one.
+fn config_of(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("crawrad-cfg-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    set_config_folder_override(Some(dir.clone()));
+    dir
+}
+
+fn project_of(name: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("crawrad-proj-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    root
+}
+
+#[test]
+fn a_desktop_is_never_written_inside_the_project() {
+    let cfg = config_of("outside");
+    let root = project_of("outside");
+
+    sample().write(&root).unwrap();
+
+    // Nothing at all under the project: not the file, not the folder that
+    // used to hold it. An untracked change in somebody's repository is what
+    // this move exists to stop.
+    assert!(
+        !root.join(".crawrad").exists(),
+        "the IDE wrote into the project"
+    );
+    let kept = Desktop::file_for(&root).unwrap();
+    assert!(kept.starts_with(&cfg), "it went somewhere unexpected");
+    assert!(kept.is_file(), "the desktop was not kept anywhere");
+    assert_eq!(Desktop::read(&root).unwrap().dock, sample().dock);
+
+    set_config_folder_override(None);
+    let _ = std::fs::remove_dir_all(&cfg);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn two_projects_of_the_same_name_keep_two_desktops() {
+    let cfg = config_of("samename");
+    let one = project_of("samename-a").join("app");
+    let two = project_of("samename-b").join("app");
+    std::fs::create_dir_all(&one).unwrap();
+    std::fs::create_dir_all(&two).unwrap();
+
+    let (a, b) = (
+        Desktop::file_for(&one).unwrap(),
+        Desktop::file_for(&two).unwrap(),
+    );
+    assert_ne!(a, b, "two different projects shared one desktop");
+    // The project's own name is in there, for a person reading the folder.
+    let name = a.file_name().unwrap().to_string_lossy().to_string();
+    assert!(
+        name.starts_with("app-"),
+        "the file does not name it: {name}"
+    );
+
+    set_config_folder_override(None);
+    let _ = std::fs::remove_dir_all(&cfg);
+}
+
+#[test]
+fn an_old_desktop_inside_the_project_is_moved_out_and_removed() {
+    let cfg = config_of("move");
+    let root = project_of("move");
+    // How an older IDE left it.
+    std::fs::create_dir_all(root.join(".crawrad")).unwrap();
+    std::fs::write(Desktop::file_in(&root), sample().encode()).unwrap();
+
+    let read = Desktop::read(&root).expect("the old desktop is not lost");
+    assert_eq!(read.dock, sample().dock);
+    assert!(
+        !Desktop::file_in(&root).exists(),
+        "the old file was left in the repository"
+    );
+    assert!(
+        !root.join(".crawrad").exists(),
+        "the folder it was in was left behind"
+    );
+    assert!(Desktop::file_for(&root).unwrap().is_file());
+
+    set_config_folder_override(None);
+    let _ = std::fs::remove_dir_all(&cfg);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_sweep_keeps_the_projects_own_notes() {
+    let cfg = config_of("notes");
+    let root = project_of("notes");
+    std::fs::create_dir_all(root.join(".crawrad").join("notes")).unwrap();
+    std::fs::write(root.join(".crawrad/notes/a.md"), "a note of the project").unwrap();
+    std::fs::write(Desktop::file_in(&root), sample().encode()).unwrap();
+
+    Desktop::leave_project(&root);
+
+    assert!(!Desktop::file_in(&root).exists(), "the desktop stayed");
+    assert!(
+        root.join(".crawrad/notes/a.md").is_file(),
+        "the sweep took the project's own notes with it"
+    );
+
+    set_config_folder_override(None);
+    let _ = std::fs::remove_dir_all(&cfg);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_desktop_saved_since_the_move_wins_over_the_old_one() {
+    let cfg = config_of("newer");
+    let root = project_of("newer");
+    // What is kept now, and a stale one still sitting in the project.
+    let mut newer = sample();
+    newer.dock = "dock v1\nthe newer one".into();
+    newer.write(&root).unwrap();
+    std::fs::create_dir_all(root.join(".crawrad")).unwrap();
+    std::fs::write(Desktop::file_in(&root), sample().encode()).unwrap();
+
+    Desktop::leave_project(&root);
+
+    assert_eq!(
+        Desktop::read(&root).unwrap().dock,
+        "dock v1\nthe newer one",
+        "the stale copy overwrote the one in use"
+    );
+    assert!(!Desktop::file_in(&root).exists(), "the stale copy stayed");
+
+    set_config_folder_override(None);
+    let _ = std::fs::remove_dir_all(&cfg);
+    let _ = std::fs::remove_dir_all(&root);
 }

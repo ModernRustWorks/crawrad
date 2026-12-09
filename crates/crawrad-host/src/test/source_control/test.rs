@@ -867,14 +867,34 @@ fn shortening_never_panics_on_a_tiny_room() {
 }
 
 #[test]
-fn a_very_long_name_leaves_no_folder_instead_of_pushing_the_buttons_off() {
-    let long = "a".repeat(ROW_ROOM);
+fn a_very_long_name_is_cut_instead_of_pushing_the_buttons_off() {
+    // The old rule here was that the name is never cut. Measured on the
+    // running IDE, a 48-character note file ate the row, took the Discard
+    // and Stage buttons off the panel and ran under the scroll bar: a name
+    // nobody can act on is worse than a name with its head cut off.
+    let long = format!("{}-tail.md", "a".repeat(ROW_ROOM));
     let path = format!("crates/crawrad-ide/src/{long}");
     let panel = panel(vec![change(&path, State::Unchanged, State::Modified)]);
 
     let (_, name, note, ..) = panel.view_rows()[1].clone();
-    assert_eq!(name, long, "the name is never cut");
-    assert_eq!(note, "", "and the folder gives way instead");
+    assert_eq!(name.chars().count(), NAME_ROOM, "it did not fit the row");
+    assert!(
+        name.ends_with("-tail.md"),
+        "it cut the end, which is what tells files apart: {name}"
+    );
+    assert_eq!(note, "", "and the folder gives way as well");
+}
+
+#[test]
+fn a_name_that_fits_is_left_whole() {
+    let panel = panel(vec![change(
+        "crates/crawrad-ide/src/main.rs",
+        State::Unchanged,
+        State::Modified,
+    )]);
+    let (_, name, note, ..) = panel.view_rows()[1].clone();
+    assert_eq!(name, "main.rs");
+    assert!(!note.is_empty(), "a short name leaves the folder its room");
 }
 
 #[test]
@@ -1462,4 +1482,298 @@ fn the_box_filters_the_menu_and_says_how_many_it_could_not_show() {
     assert_eq!(panel.head(), "feat/brand-new");
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+// ---------------------------------------------------------------------------
+// Pull, Push and Sync on their own
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_remote_menu_draws_three_rows_and_every_refusal_has_a_sentence() {
+    // A panel pointed at nothing refuses all three, each with words.
+    let empty = SourceControl::default();
+    let rows = empty.view_shares();
+    assert_eq!(rows.len(), 3, "always three rows");
+    for (label, why) in &rows {
+        assert!(!why.is_empty(), "{label} was offered with no repository");
+    }
+
+    // A tracked branch with a commit offers all three, none refused.
+    let ready = panel(vec![change("a.rs", State::Added, State::Unchanged)]);
+    for (label, why) in ready.view_shares() {
+        assert!(why.is_empty(), "{label} was refused: {why}");
+    }
+    assert_eq!(
+        ready
+            .view_shares()
+            .iter()
+            .map(|(label, _)| label.clone())
+            .collect::<Vec<_>>(),
+        vec!["Pull", "Push", "Sync"]
+    );
+}
+
+#[test]
+fn a_branch_the_remote_has_never_seen_offers_only_publish() {
+    let mut fresh = SourceControl::default();
+    fresh.show(
+        PathBuf::from("/repo"),
+        Status {
+            branch: Some("feature".to_string()),
+            upstream: None,
+            ahead: 0,
+            behind: 0,
+            unborn: false,
+            changes: vec![],
+        },
+    );
+
+    let rows = fresh.view_shares();
+    // The word says what pressing it does: it sends the branch AND sets it
+    // to follow the copy it creates.
+    assert_eq!(rows[1].0, "Publish Branch");
+    assert!(rows[1].1.is_empty(), "the way out must stay live");
+    // Pull and Sync both start by bringing the upstream in, and there is no
+    // upstream to bring anything in from.
+    for row in [&rows[0], &rows[2]] {
+        assert!(
+            row.1.contains("Not on the remote yet"),
+            "{} was offered with nothing to pull from: {}",
+            row.0,
+            row.1
+        );
+    }
+}
+
+#[test]
+fn an_unborn_branch_and_a_detached_head_refuse_every_way_with_their_own_words() {
+    let mut unborn = SourceControl::default();
+    unborn.show(
+        PathBuf::from("/repo"),
+        Status {
+            branch: Some("main".to_string()),
+            upstream: None,
+            ahead: 0,
+            behind: 0,
+            unborn: true,
+            changes: vec![],
+        },
+    );
+    let why = unborn
+        .blocked_share(ShareWay::Push)
+        .expect("there is nothing to send");
+    assert!(why.contains("Nothing is committed"), "it said: {why}");
+
+    let mut detached = SourceControl::default();
+    detached.show(
+        PathBuf::from("/repo"),
+        Status {
+            branch: None,
+            upstream: None,
+            ahead: 0,
+            behind: 0,
+            unborn: false,
+            changes: vec![],
+        },
+    );
+    let why = detached
+        .blocked_share(ShareWay::Push)
+        .expect("a detached head is not a branch");
+    assert!(why.contains("detached head"), "it said: {why}");
+}
+
+#[test]
+fn a_row_the_menu_never_drew_is_not_an_error() {
+    let mut panel = SourceControl::default();
+    assert_eq!(panel.share_at(9), Ok(String::new()));
+}
+
+#[test]
+fn a_refused_row_runs_nothing_and_gives_back_its_own_sentence() {
+    let (root, bare) = with_remote("share-refused");
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    git(&root, &["switch", "-q", "--create", "feature"]);
+    panel.refresh().expect("the repository is read again");
+
+    // Pull on a branch the remote has never seen: the sentence comes from
+    // the panel, not from git, and nothing was run.
+    let why = panel
+        .share_at(0)
+        .expect_err("there is nothing to pull from");
+    assert!(why.contains("Not on the remote yet"), "it said: {why}");
+    assert_eq!(their_last(&bare), "the first commit");
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn the_menu_publishes_a_branch_the_panel_itself_started() {
+    // The defect this closes: the panel could start a branch and then had
+    // no way to send it. A repository made by CLONING proves nothing here,
+    // because the clone writes the tracking configuration itself.
+    let (root, bare) = with_remote("publish");
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel.new_branch = "feature".to_string();
+    panel.open_branches().expect("the menu reads git");
+    panel.start_branch().expect("the branch starts");
+
+    std::fs::write(root.join("kept.rs"), "one\ntwo\n").expect("written");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "a commit on the new branch".to_string();
+    panel.commit().expect("committed");
+
+    panel.open_shares();
+    let said = panel.share_at(1).expect("published");
+
+    assert!(
+        said.contains("published") && said.contains("feature"),
+        "it did not say what it did: {said}"
+    );
+    assert!(!panel.shares_open, "the menu stayed open");
+    // The branch is on the remote, and it is tracked from now on.
+    assert_eq!(
+        panel.status().upstream,
+        Some("origin/feature".to_string()),
+        "the branch was sent but left untracked"
+    );
+    let theirs = std::process::Command::new("git")
+        .args(["log", "-1", "--format=%s", "feature"])
+        .current_dir(&bare)
+        .output()
+        .expect("git runs");
+    assert_eq!(
+        String::from_utf8_lossy(&theirs.stdout).trim(),
+        "a commit on the new branch"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn commit_and_push_publishes_a_new_branch_instead_of_failing() {
+    // `Commit & Push` on a branch the panel started used to make the commit
+    // and then report `the push failed: fatal: The current branch feature
+    // has no upstream branch` -- work safe, person stuck.
+    let (root, bare) = with_remote("commit-publish");
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    git(&root, &["switch", "-q", "--create", "feature"]);
+    panel.refresh().expect("the repository is read again");
+
+    std::fs::write(root.join("kept.rs"), "one\ntwo\n").expect("written");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "a commit on the new branch".to_string();
+
+    let said = panel
+        .commit_by(CommitWay::AndPush)
+        .expect("committed and published");
+    assert!(said.contains("published"), "it said: {said}");
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn commit_and_sync_does_not_try_to_pull_a_branch_the_remote_has_never_seen() {
+    // Sync is pull then push. The pull cannot work here, and skipping it is
+    // what makes Sync usable on a branch that was just started.
+    let (root, bare) = with_remote("commit-sync-fresh");
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    git(&root, &["switch", "-q", "--create", "feature"]);
+    panel.refresh().expect("the repository is read again");
+
+    std::fs::write(root.join("kept.rs"), "one\ntwo\n").expect("written");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "a commit on the new branch".to_string();
+
+    let said = panel
+        .commit_by(CommitWay::AndSync)
+        .expect("committed and published");
+    assert!(
+        said.contains("published") && !said.contains("pulled"),
+        "it claimed to pull from nowhere: {said}"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn a_repository_with_no_remote_at_all_says_so_in_our_words() {
+    let root = a_repository("no-remote");
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the first commit".to_string();
+    panel.commit().expect("committed");
+
+    panel.open_shares();
+    let why = panel.share_at(1).expect_err("there is nowhere to send it");
+    // git's own sentence here is `No configured push destination`, which is
+    // true and teaches nothing inside an IDE.
+    assert!(why.contains("no remote to publish to"), "it said: {why}");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn two_remotes_are_not_guessed_between() {
+    let (root, bare) = with_remote("two-remotes");
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    git(&root, &["switch", "-q", "--create", "feature"]);
+    git(
+        &root,
+        &["remote", "add", "second", &bare.display().to_string()],
+    );
+    panel.refresh().expect("the repository is read again");
+
+    let why = panel
+        .share_at(1)
+        .expect_err("git cannot guess, and nor can we");
+    assert!(why.contains("2 remotes"), "it said: {why}");
+    assert!(why.contains("cannot guess"), "it said: {why}");
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn a_whole_untracked_folder_is_a_row_with_the_folder_s_name_on_it() {
+    // git reports an untracked FOLDER as one entry with a trailing slash.
+    // Splitting that on the last slash used to leave the name empty, and the
+    // panel drew a row with nothing on it -- seen on the running IDE.
+    let one = panel(vec![change(
+        ".crawrad/",
+        State::Untracked,
+        State::Untracked,
+    )]);
+    let rows = one.rows(Group::Unstaged);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, ".crawrad/", "the row had no name on it");
+    assert_eq!(rows[0].folder, "", "the folder IS the thing being reported");
+
+    // And one deeper down keeps the folders above it apart from its name.
+    let deep = panel(vec![change(
+        "crates/crawrad-ide/target/",
+        State::Untracked,
+        State::Untracked,
+    )]);
+    let rows = deep.rows(Group::Unstaged);
+    assert_eq!(rows[0].name, "target/");
+    assert_eq!(rows[0].folder, "crates/crawrad-ide");
 }

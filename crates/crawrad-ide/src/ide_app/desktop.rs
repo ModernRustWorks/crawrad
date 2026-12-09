@@ -109,6 +109,10 @@ impl IdeApp {
     #[note("ide-app-desktop-ideapp-restore-desktop")]
     pub(super) fn restore_desktop(&mut self, cx: &mut Cx, root: &std::path::Path, startup: bool) {
         self.desktop_root = Some(root.to_path_buf());
+        // Before anything is read, and whether or not desktops are being
+        // saved: an older IDE kept this inside the project, and the person
+        // gets their repository back either way.
+        Desktop::leave_project(root);
         self.read_project_sizes(root);
         let (kind, without_form) = self.project_kind_now();
         self.project_kind = kind.map(str::to_string);

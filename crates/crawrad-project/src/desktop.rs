@@ -27,6 +27,9 @@ pub fn set_config_folder_override(dir: Option<PathBuf>) {
 pub const HEADER: &str = "crawrad-desktop 1";
 
 pub const DOCK_LAYOUT_FILE: &str = "makepad-dock-layout.ron";
+/// The folder, under the IDE's own configuration, that holds one file
+/// per project's desktop.
+pub const DESKTOPS: &str = "desktops";
 pub const DISCARDED: &str =
     "the saved panel layout could not be read whole and was discarded — showing the default";
 pub const DOCK_WIDTH: f64 = 300.0;
@@ -98,9 +101,61 @@ impl Desktop {
         }
     }
 
+    /// Where a project's desktop used to be kept: inside the project.
+    ///
+    /// It is read once more so an existing one is not lost, and then
+    /// removed. Nothing is written here any more.
     #[note("desktop-desktop-file-in")]
     pub fn file_in(root: &Path) -> PathBuf {
         root.join(".crawrad").join("desktop.txt")
+    }
+
+    /// **Where a project's desktop is kept**, outside the project.
+    ///
+    /// Window place, open tabs and dock arrangement are state of this
+    /// machine and this person, not of the work. Written into the project
+    /// they turn up as an untracked change in everyone's Source Control
+    /// panel, travel into commits by accident, and are wiped by a
+    /// `git clean`. The dock layout was already kept here; this is the rest
+    /// of the same thing, in the same place.
+    ///
+    /// The name carries the project's own, for a person reading the folder,
+    /// and a hash of its path, because two projects may share a name. Two
+    /// spellings of one path therefore keep two desktops: the cost is a
+    /// forgotten layout, never a wrong one.
+    #[note("desktop-desktop-file-for")]
+    pub fn file_for(root: &Path) -> Option<PathBuf> {
+        Some(desktops_folder()?.join(format!("{}.txt", key_of(root))))
+    }
+
+    /// **Takes this project's desktop out of the project**, once.
+    ///
+    /// Called whenever a project opens, whether or not desktops are being
+    /// saved: a person who turns the setting off must still get their
+    /// repository back. Anything that fails is left alone -- this is
+    /// housekeeping, and it never stands between a person and their project.
+    #[note("desktop-desktop-leave-project")]
+    pub fn leave_project(root: &Path) {
+        let old = Self::file_in(root);
+        if !old.is_file() {
+            return;
+        }
+        // Only when there is nothing newer outside: a desktop saved since
+        // the move is the one that matters.
+        if let (Some(new), Ok(text)) = (Self::file_for(root), std::fs::read_to_string(&old))
+            && !new.is_file()
+            && let Some(dir) = new.parent()
+            && std::fs::create_dir_all(dir).is_ok()
+        {
+            let _ = std::fs::write(&new, text);
+        }
+        let _ = std::fs::remove_file(&old);
+        // And the folder that held it, if it held nothing else. A project
+        // may keep its own notes under `.crawrad`, and `remove_dir` refuses
+        // a folder that is not empty, which is exactly the answer wanted.
+        if let Some(dir) = old.parent() {
+            let _ = std::fs::remove_dir(dir);
+        }
     }
 
     #[note("desktop-desktop-with-tabs")]
@@ -170,20 +225,85 @@ impl Desktop {
 
     #[note("desktop-desktop-read")]
     pub fn read(root: &Path) -> Option<Self> {
-        let mut d = Self::decode(&std::fs::read_to_string(Self::file_in(root)).ok()?)?;
+        Self::leave_project(root);
+        let file = Self::file_for(root)?;
+        let mut d = Self::decode(&std::fs::read_to_string(file).ok()?)?;
         let active = d.active.map(|a| d.tabs[a].clone());
         d.tabs.retain(|t| root.join(&t.file).is_file());
         d.active = active.and_then(|t| d.tabs.iter().position(|x| *x == t));
         Some(d)
     }
 
+    /// Keeps this project's desktop, outside the project.
+    ///
+    /// # Errors
+    ///
+    /// When the folder cannot be made or the file cannot be written. A
+    /// machine with no configuration folder at all answers `NotFound`
+    /// rather than quietly writing into the project, which is the mistake
+    /// this move exists to undo.
     #[note("desktop-desktop-write")]
     pub fn write(&self, root: &Path) -> std::io::Result<()> {
-        let file = Self::file_in(root);
+        let file = Self::file_for(root).ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "there is no configuration folder to keep the desktop in",
+            )
+        })?;
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)?;
         }
         std::fs::write(file, self.encode())
+    }
+}
+
+/// The folder every project's desktop is kept in.
+fn desktops_folder() -> Option<PathBuf> {
+    if let Some(dir) = CONFIG_DIR_OVERRIDE.with(|cell| cell.borrow().clone()) {
+        return Some(dir.join(DESKTOPS));
+    }
+    if let Some(env_dir) = std::env::var_os("CRAWRAD_CONFIG_DIR").filter(|s| !s.is_empty()) {
+        return Some(PathBuf::from(env_dir).join(DESKTOPS));
+    }
+    Some(crate::workspace::config_folder()?.join(DESKTOPS))
+}
+
+/// The file name a project's desktop is kept under.
+///
+/// The project's own name first, so the folder can be read by a person, and
+/// then a hash of the path, because two projects may be called `app`.
+fn key_of(root: &Path) -> String {
+    let path = root.to_string_lossy().replace('\\', "/");
+    let path = path.trim_end_matches('/');
+    // Lowercased on Windows, where two spellings name one folder; left as
+    // it is elsewhere, where they do not.
+    let path = match cfg!(windows) {
+        true => path.to_lowercase(),
+        false => path.to_string(),
+    };
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in path.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let name: String = root
+        .file_name()
+        .map(|n| {
+            n.to_string_lossy()
+                .chars()
+                .map(
+                    |c| match c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                        true => c,
+                        false => '-',
+                    },
+                )
+                .take(40)
+                .collect()
+        })
+        .unwrap_or_default();
+    match name.is_empty() {
+        true => format!("{hash:016x}"),
+        false => format!("{name}-{hash:016x}"),
     }
 }
 

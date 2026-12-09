@@ -528,7 +528,58 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// git again -- the same thing a commit already does here.
 /// Measured by the gate itself on the merged tree: it refused 34_798 and
 /// printed 34_832.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_832;
+///
+/// Raised to 34_850 on 09/12/2026 (+18) by Pull, Push and Sync standing on
+/// their own: the indicator that says how far the branch is from its
+/// upstream is the button that opens them, and `push` publishes a branch the
+/// remote has never seen instead of being refused by git.
+///
+/// Eighteen lines, the smallest brick of the three, and glue like the
+/// others: which ways there are, why a way is refused, and where to publish
+/// to all come from `crawrad_host::source_control`. The shell's share is the
+/// change bars again -- a pull can move the commit the bars were measured
+/// against, so they are read from git afresh.
+/// Measured by the gate itself: it refused 34_832 and printed 34_850.
+///
+/// Raised to 34_854 on 09/12/2026 (+4) by the IDE sweeping its own desktop
+/// file out of the person's repository when a project opens. Four lines,
+/// and all of them a single call and the paragraph saying why it runs
+/// before the setting is consulted: whoever turned desktop saving off must
+/// still get their repository back. The move itself is in `crawrad-project`.
+/// Measured by the gate itself: it refused 34_850 and printed 34_854.
+///
+/// LOWERED to 34_851 on 09/12/2026 (-3): the hand-kept list of which panels
+/// have a close button went away. It had gone stale -- Source Control was
+/// missing from it, so that panel's X was an empty square that also did
+/// nothing when pressed -- and the loops now walk every panel, because a
+/// panel without the button answers with an empty widget. Three lines
+/// fewer, and a whole class of defect with them.
+/// Measured by the gate itself: it refused 34_854 and printed 34_851.
+///
+/// Raised to 34_871 on 09/12/2026 (+20) by the footer's drawn icons getting
+/// a size of their own. They were drawn at the FONT's size, which made them
+/// specks beside the words -- the owner's eye, comparing our status bar with
+/// the reference's: "icons MUITO pequenos, e daí não representam nada
+/// visualmente". Measured on the running IDE: 10 px of mark against 9 px of
+/// text, where the reference runs about 1.35 to 1. The twenty lines are the
+/// new token and the paragraphs that say what was measured and why the
+/// number is not the font's.
+/// Measured by the gate itself: it refused 34_851 and printed 34_871.
+///
+/// Raised to 34_900 on 09/12/2026 (+29) by the activity rail switching
+/// panels again. It had stopped: a destination became a drawing laid over a
+/// button (#194), because a Button cannot hold a child, and the handler went
+/// on asking the list item to BE the button -- which answers "not clicked"
+/// for ever. Nobody noticed, because `view.show_panel` reaches the same
+/// place by another road and that is the road the tests drive. The owner
+/// found it with the mouse.
+///
+/// The lines are the fix itself, the paragraph beside it, and the rail's
+/// memory of which panel it put in front -- so clicking the panel you are
+/// on closes it and clicking another goes to it, instead of toggling on a
+/// question the dock's bookkeeping answers wrongly.
+/// Measured by the gate itself: it refused 34_871 and printed 34_904.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_904;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

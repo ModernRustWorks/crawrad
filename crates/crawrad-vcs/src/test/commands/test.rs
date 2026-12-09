@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    branches, commit, committed, committed_at, discard, last_commit, pull, push, remove_untracked,
-    stage, switch_new, switch_to, unstage,
+    branches, commit, committed, committed_at, discard, last_commit, publish, pull, push, remotes,
+    remove_untracked, stage, switch_new, switch_to, unstage,
 };
 use crate::status::{State, read};
 
@@ -583,4 +583,75 @@ fn a_branch_that_cannot_be_made_says_git_own_words() {
     let why = switch_to(&dir, "never-heard-of").expect_err("no such branch");
     assert!(!why.is_empty(), "a sentence for the status bar");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_remotes_are_the_names_alone_and_none_is_not_a_failure() {
+    let dir = repo("remotes");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+
+    // A repository with no remote is a working repository, not an error: it
+    // is what `git init` leaves behind, and the panel has to be able to say
+    // so instead of handing over git's `No configured push destination`.
+    assert_eq!(remotes(&dir).expect("git answers"), Vec::<String>::new());
+
+    run(
+        &dir,
+        &["remote", "add", "origin", "https://a.invalid/x.git"],
+    );
+    run(
+        &dir,
+        &["remote", "add", "second", "https://b.invalid/y.git"],
+    );
+
+    // The names alone, in git's order, with no URL and no decoration: `-v`
+    // would give two lines per remote, which is a display to parse.
+    assert_eq!(
+        remotes(&dir).expect("git answers"),
+        vec!["origin".to_string(), "second".to_string()]
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_branch_started_here_has_no_upstream_and_a_plain_push_refuses() {
+    // The defect this measures: the IDE lets a person start a branch, and
+    // then could not publish it. A repository made by CLONING proves nothing
+    // here -- the clone writes the tracking configuration itself -- so the
+    // branch has to be born with `switch --create`, as the panel does it.
+    let (dir, bare) = with_remote("publish");
+    switch_new(&dir, "feature").expect("the branch starts");
+    write(&dir, "kept.rs", "one\ntwo\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "a commit on the new branch").expect("committed");
+
+    // git refuses, and its advice is to go and type git somewhere else.
+    let why = push(&dir).expect_err("a branch nobody has seen cannot be pushed");
+    assert!(
+        why.contains("no upstream branch"),
+        "git said something else: {why}"
+    );
+
+    // Publishing sends it AND leaves it following the remote copy.
+    let said = publish(&dir, "origin", "feature").expect("published");
+    assert!(said.contains("feature"), "git said: {said}");
+    assert_eq!(
+        read(&dir).expect("git reads the repository").upstream,
+        Some("origin/feature".to_string()),
+        "the branch was sent but left untracked"
+    );
+
+    // And from then on the plain push is the right command again.
+    write(&dir, "kept.rs", "one\ntwo\nthree\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "a second commit").expect("committed");
+    push(&dir).expect("the branch is tracked now");
+
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&bare);
 }

@@ -14,14 +14,32 @@ impl IdeApp {
             let mut escolhido = None;
             let visible_rail = rail::visible(!self.no_form_in_project());
             for (i, item) in trilho.items_with_actions(actions) {
-                if item.as_button().clicked(actions) {
+                // The button is INSIDE the item, not the item itself. A rail
+                // destination became a drawing laid over a button (#194) --
+                // a Button cannot hold a child -- and asking the item to BE
+                // the button has answered "not clicked" ever since: the
+                // whole rail stopped switching panels, and nobody noticed
+                // because `view.show_panel` reaches the same place by
+                // another road. The owner found it with the mouse,
+                // 09/12/2026.
+                if item.button(id!(button)).clicked(actions) {
                     escolhido = visible_rail.get(i).copied();
                 }
             }
             if let Some(painel) = escolhido {
+                // Clicking the panel you are ON closes it; clicking any
+                // other one goes to it. That is the gesture the reference
+                // has, and it asks a question the shell can answer for
+                // certain, instead of reading the dock's bookkeeping -- see
+                // `rail_front`.
+                let command = match self.rail_front == Some(painel) {
+                    true => "layout.hide_panel",
+                    false => "layout.show_panel",
+                };
+                self.rail_front = (self.rail_front != Some(painel)).then_some(painel);
                 self.execute_with(
                     cx,
-                    "layout.toggle_panel",
+                    command,
                     crawrad_actions::Args::text("panel", painel.id()),
                 );
                 self.sincronizar(cx);
@@ -91,7 +109,10 @@ impl IdeApp {
         }
 
         let mut fechar = None;
-        for p in Self::FECHAVEIS {
+        // Every panel, for the same reason the X is drawn for every panel:
+        // a panel that has no close button answers with an empty one, and
+        // an empty button is never clicked.
+        for p in Panel::ALL {
             if self
                 .dock()
                 .item(layout::tab_of(*p))
@@ -102,6 +123,11 @@ impl IdeApp {
             }
         }
         if let Some(p) = fechar {
+            // The X closed it, so the rail is no longer on it: without this
+            // the next click on its icon would try to close it again.
+            if self.rail_front == Some(p) {
+                self.rail_front = None;
+            }
             self.execute_with(
                 cx,
                 "layout.hide_panel",

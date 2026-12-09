@@ -385,24 +385,18 @@ impl IdeApp {
         ])
     }
 
-    #[note("ide-app-arrangement-ideapp-fechaveis")]
-    pub(super) const FECHAVEIS: &'static [Panel] = &[
-        Panel::Explorer,
-        Panel::Components,
-        Panel::Inspector,
-        Panel::Packages,
-        Panel::Chat,
-        Panel::Debug,
-        Panel::References,
-        Panel::Problems,
-        Panel::Extensions,
-        Panel::Notes,
-    ];
-
     #[note("ide-app-arrangement-ideapp-escrever-x-dos-paineis")]
     pub(super) fn escrever_x_dos_paineis(&mut self, cx: &mut Cx) {
         // The X of every closeable panel DRAWS itself (#181).
-        for p in Self::FECHAVEIS {
+        //
+        // Every panel, and not a list of the closeable ones kept by hand:
+        // that list was missing Source Control, so its X was an empty
+        // square that also did nothing when pressed. A panel with no such
+        // button answers with an empty widget, and painting an empty widget
+        // does nothing -- so the only way to get the X wrong now is to leave
+        // it out of the panel itself, where it would be visibly absent
+        // rather than visibly broken.
+        for p in Panel::ALL {
             let x = self
                 .dock()
                 .item(layout::tab_of(*p))
