@@ -17,8 +17,13 @@ Generates the host HTML page that bootstraps the Makepad WebAssembly app.
 ```rust
 use crawrad_project::web_run::index_html;
 
-let html = index_html("demo");
-assert!(html.contains("<title>demo</title>"));
+// The page the IDE serves watches for a new build.
+let served = index_html("demo", true);
+assert!(served.contains("<title>demo</title>"));
+assert!(served.contains("auto_reload.js"));
+
+// The page somebody publishes must not: a static host has no `/$watch`.
+assert!(!index_html("demo", false).contains("auto_reload.js"));
 ```
 
 `live` says which of the two pages this is (#155). The page the IDE SERVES

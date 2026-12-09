@@ -1528,12 +1528,20 @@ fn editor_edits_holds_and_saves() {
 
     // 4. `Ctrl+S` saves the file, and STOPS.
     let salvar = method_body("salvar");
+    // The BRANCH is what matters, not its punctuation: whatever else the
+    // editor path does -- today it also asks the browser page to reload
+    // (#155) -- it must RETURN before the form is saved.
+    let editor_branch = salvar
+        .split_once("ifself.save_editor_file(cx){")
+        .and_then(|(_, rest)| rest.split_once('}'))
+        .map(|(branch, _)| branch.to_string())
+        .unwrap_or_default();
     assert!(
-        salvar.contains("ifself.save_editor_file(cx){return;}"),
+        editor_branch.contains("return;"),
         "`Ctrl+S` on an edited file went back to saving the FORM. The \
          `return` is half the fix: without it `Generate` runs behind it, \
          rewrites `.designer.rs`, and prunes handlers (ADR 0025) because of a \
-         typed line"
+         typed line. The branch reads: `{editor_branch}`"
     );
     // 5. AND `Generate` SAVES FIRST — the pre-pass READS the unit from disk, and the
     // generator overwrites it. With a line typed and unsaved, the
