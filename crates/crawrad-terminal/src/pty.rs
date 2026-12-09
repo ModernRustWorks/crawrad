@@ -130,6 +130,22 @@ impl LiveTerminal {
         self.send(&format!("{command}\r"));
     }
 
+    /// **Stops what is running**, as Ctrl+C does at a terminal.
+    ///
+    /// One byte, `ETX`. It is not a message to the shell: the pty's own
+    /// line discipline reads it and signals the FOREGROUND process group,
+    /// which is why it reaches a `cargo run` the panel started and not just
+    /// the shell sitting behind it. On Windows the console host does the
+    /// same translation for its pseudo-console.
+    ///
+    /// This is the first thing #200 asks for, and the reason it is first is
+    /// written there: a panel that starts what it cannot stop is a defect,
+    /// not a missing feature.
+    #[note("pty-live-terminal-interrupt")]
+    pub fn interrupt(&self) {
+        self.send("\u{3}");
+    }
+
     /// **The visible grid, one string per line**, with the trailing blanks
     /// taken off -- a panel that draws 120 spaces per line draws nothing
     /// and scrolls forever.

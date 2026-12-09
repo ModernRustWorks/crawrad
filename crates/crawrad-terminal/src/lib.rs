@@ -86,6 +86,22 @@ impl TerminalModel {
         }
     }
 
+    /// **Stops what the active tab is running.**
+    ///
+    /// Answers whether there was a shell to tell. A panel that reports
+    /// "stopped" over a tab with no shell has lied to the person about the
+    /// one thing they pressed the key for.
+    #[note("terminalmodel-interrupt")]
+    pub fn interrupt(&self) -> bool {
+        match self.active_live() {
+            Some(live) => {
+                live.interrupt();
+                true
+            }
+            None => false,
+        }
+    }
+
     /// **What the active tab's screen shows right now.**
     ///
     /// `None` on a tab with no shell, so the panel can tell the difference
