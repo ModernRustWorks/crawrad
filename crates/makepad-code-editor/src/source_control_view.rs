@@ -835,12 +835,15 @@ impl SourceControlView {
             cx,
             live! { draw_bg: { color: (shade), border_color_1: (shade), border_color_2: (shade) } },
         );
-        // The box says what the keystroke does and WHICH branch it will
-        // land on: a commit on the wrong branch is the mistake this sentence
-        // exists to prevent.
+        // The box says what the keystroke does. It used to name the branch
+        // as well -- a commit on the wrong branch is a real mistake -- but
+        // the sentence did not fit the box: it was cut mid-name and left a
+        // second line holding the rest, which is how a panel looks broken.
+        // The branch is one row above, always drawn and no longer able to
+        // push anything off the head, so this says the keystroke alone.
         let on = match branch.starts_with('(') {
             true => "Message".to_string(),
-            false => format!("Message (Ctrl+Enter to commit on \"{branch}\")"),
+            false => "Message (Ctrl+Enter to commit)".to_string(),
         };
         self.view
             .text_input(id!(message))
