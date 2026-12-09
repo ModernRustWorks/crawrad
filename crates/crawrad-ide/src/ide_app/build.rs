@@ -114,6 +114,7 @@ impl IdeApp {
     #[note("ide-app-build-ideapp-salvar")]
     pub(super) fn salvar(&mut self, cx: &mut Cx) {
         if self.save_editor_file(cx) {
+            self.reload_the_page();
             return;
         }
         if self.has_any_pending_diff_review() {
@@ -121,6 +122,32 @@ impl IdeApp {
             return;
         }
         self.save_form(cx);
+        self.reload_the_page();
+    }
+
+    /// **A save, with a page already in the browser, builds again and
+    /// reloads it** (#155).
+    ///
+    /// Only while something is being served: with no page there is nothing
+    /// to reload, and a save on a desktop project must cost nothing. The
+    /// sentence is added to the one the save wrote, never instead of it --
+    /// the person asked to save, and that is the answer they are waiting
+    /// for.
+    #[note("ide-app-build-ideapp-reload-the-page")]
+    fn reload_the_page(&mut self) {
+        if !self.web_run.serving() {
+            return;
+        }
+        let (Some(root), Some(member)) = (self.raiz(), self.active_member_folder()) else {
+            return;
+        };
+        let package = crawrad_project::generator::package_name_in(&member);
+        if let Some(said) = self.web_run.rebuild(&root, &package) {
+            self.status = Some(match self.status.take() {
+                Some(saved) => format!("{saved} — {said}"),
+                None => said,
+            });
+        }
     }
 
     #[note("ide-app-build-ideapp-save-form")]

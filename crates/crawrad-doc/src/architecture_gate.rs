@@ -589,7 +589,18 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `cargo clean` empties. Everything else is `crawrad_project::web_run`,
 /// including the rule that decides whether a folder may be emptied at all.
 /// Measured by the gate itself: it refused 34_904 and printed 34_941.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_941;
+///
+/// Raised to 34_968 on 09/12/2026 (+27) by live reload for the browser
+/// (#155): a save with a page already up builds again and the page reloads
+/// itself, without the person stopping and starting the Run.
+///
+/// The shell's share is one call at each of the two save doors -- a form
+/// and a code file -- and the paragraph saying why the sentence is ADDED to
+/// the save's own rather than replacing it. The reload is not ours at all:
+/// `auto_reload.js` ships with Makepad, the served page carries it, and it
+/// long-polls a `/$watch` that `crawrad_project::web_run` answers.
+/// Measured by the gate itself: it refused 34_941 and printed 34_968.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_968;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

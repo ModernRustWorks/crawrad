@@ -4,8 +4,9 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::{JoinHandle, spawn};
+use std::time::Duration;
 
 use crawrad_note::note;
 
@@ -58,7 +59,16 @@ pub fn is_web_member(member: &Path) -> bool {
 }
 
 #[note("web-run-index-html")]
-pub fn index_html(wasm: &str) -> String {
+pub fn index_html(wasm: &str, live: bool) -> String {
+    // The page the IDE SERVES watches for a new build and reloads itself
+    // (#155). The page somebody PUBLISHES must not: there is no `/$watch`
+    // on a static host, the script reads the error as the server having gone
+    // away, and reloads every 500 ms for ever. One flag, because one of
+    // these two pages ends up on somebody else's site.
+    let watch = match live {
+        true => "<script type='module' src='./makepad_platform/auto_reload.js'></script>\n",
+        false => "",
+    };
     format!(
         "<!DOCTYPE html>\n\
 <html>\n\
@@ -78,6 +88,7 @@ this.webgl = new WasmWebGL(wasm, this, canvas);\n    \
 let app = new MyWasmApp(wasm);\n\
 </script>\n\
 <link rel='stylesheet' type='text/css' href='./makepad_platform/full_canvas.css'>\n\
+{watch}\
 </head>\n\
 <body>\n\
 <canvas class='full_canvas'></canvas>\n\
@@ -230,7 +241,7 @@ pub fn build_package_watched(
         }
     }
 
-    let html = index_html(package);
+    let html = index_html(package, true);
     std::fs::write(package_dir.join("index.html"), html)
         .map_err(|e| format!("cannot write index.html: {e}"))?;
 
@@ -327,6 +338,10 @@ pub fn publish_watched(
         what: &format!("{package} to {}", into.display()),
     });
     copy_dir_all(&built, into).map_err(|e| format!("cannot copy the page: {e}"))?;
+    // The served page watches for a new build; the published one must not,
+    // and this is the only place that knows which is which (#155).
+    std::fs::write(into.join("index.html"), index_html(package, false))
+        .map_err(|e| format!("cannot write index.html: {e}"))?;
     std::fs::write(
         into.join(PUBLISH_MARKER),
         "crawrad web publish
@@ -350,7 +365,56 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
-fn handle_connection(mut stream: TcpStream, dir: &Path) {
+/// How many builds this server has served, and whether one is running.
+///
+/// The page polls for a change, so the whole conversation is two numbers:
+/// a generation it compares with its own, and a flag that lets it say
+/// "Rebuilding…" in the tab's title while it waits.
+#[note("web-run-build-state")]
+#[derive(Debug, Default)]
+pub struct BuildState {
+    pub generation: AtomicUsize,
+    pub building: AtomicBool,
+}
+
+/// Answers `auto_reload.js`, holding the request while nothing has changed.
+///
+/// A long poll and not a socket: the script was written for a long poll,
+/// and a server that answered at once would turn its retry into a spin.
+/// Thirty seconds, under the script's own sixty, so the silence always ends
+/// on our side.
+///
+/// `201` is the script's keepalive -- it asks again. `200` with a
+/// `file_change` makes it reload, and with a `build_start` it writes
+/// "Rebuilding application..." in the tab's title and keeps waiting.
+fn answer_watch(stream: &mut TcpStream, build: &BuildState) {
+    let began = build.generation.load(Ordering::SeqCst);
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while std::time::Instant::now() < deadline {
+        if build.generation.load(Ordering::SeqCst) != began {
+            return say_json(stream, "{\"type\":\"file_change\"}");
+        }
+        // One answer per request. The script asks again straight away, and
+        // it is that next ask which will carry the reload.
+        if build.building.load(Ordering::SeqCst) {
+            return say_json(stream, "{\"type\":\"build_start\"}");
+        }
+        std::thread::sleep(Duration::from_millis(120));
+    }
+    let resp = "HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    let _ = stream.write_all(resp.as_bytes());
+}
+
+/// One JSON line, with the header the script needs to read it.
+fn say_json(stream: &mut TcpStream, body: &str) {
+    let resp = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(resp.as_bytes());
+}
+
+fn handle_connection(mut stream: TcpStream, dir: &Path, build: &BuildState) {
     let mut buf = [0u8; 4096];
     let Ok(n) = stream.read(&mut buf) else {
         return;
@@ -374,6 +438,14 @@ fn handle_connection(mut stream: TcpStream, dir: &Path) {
         .next()
         .unwrap_or("");
 
+    // The page's own long poll (#155). `auto_reload.js` asks here and waits:
+    // 200 with a `file_change` makes it reload, 201 means nothing yet and
+    // ask again. Answered BEFORE the path check, because `$watch` is not a
+    // file and never will be one.
+    if clean_path.trim_start_matches('/').starts_with("$watch") {
+        answer_watch(&mut stream, build);
+        return;
+    }
     let rel_path = clean_path.trim_start_matches('/');
     let rel_path = if rel_path.is_empty() {
         "index.html"
@@ -428,6 +500,8 @@ pub struct WebServer {
     port: u16,
     running: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+    /// Shared with every request thread, and with whoever rebuilds (#155).
+    build: Arc<BuildState>,
 }
 
 impl WebServer {
@@ -437,6 +511,8 @@ impl WebServer {
         let port = listener.local_addr()?.port();
         let running = Arc::new(AtomicBool::new(true));
         let running_clone = Arc::clone(&running);
+        let build = Arc::new(BuildState::default());
+        let build_clone = Arc::clone(&build);
 
         let thread = spawn(move || {
             while running_clone.load(Ordering::SeqCst) {
@@ -447,8 +523,9 @@ impl WebServer {
                     break;
                 }
                 let dir_clone = dir.clone();
+                let build_for_request = Arc::clone(&build_clone);
                 spawn(move || {
-                    handle_connection(stream, &dir_clone);
+                    handle_connection(stream, &dir_clone, &build_for_request);
                 });
             }
         });
@@ -457,7 +534,24 @@ impl WebServer {
             port,
             running,
             thread: Some(thread),
+            build,
         })
+    }
+
+    /// **Says a rebuild has begun**, so the page writes it in its title.
+    #[note("web-run-webserver-building")]
+    pub fn building(&self) {
+        self.build.building.store(true, Ordering::SeqCst);
+    }
+
+    /// **Says a new build is on disk**, which makes the page reload itself.
+    ///
+    /// The generation is what the page compares against: it does not matter
+    /// what the number is, only that it changed since the page asked.
+    #[note("web-run-webserver-rebuilt")]
+    pub fn rebuilt(&self) {
+        self.build.building.store(false, Ordering::SeqCst);
+        self.build.generation.fetch_add(1, Ordering::SeqCst);
     }
 
     #[note("web-run-webserver-url")]
@@ -518,9 +612,38 @@ pub struct WebRun {
     card: Option<Card>,
     /// When the Run was clicked, which is what the card's clock counts.
     started: Option<std::time::Instant>,
+    /// The rebuild in flight, when one is (#155).
+    ///
+    /// By id and not by kind: a finished task has already left the manager's
+    /// list by the time its event is drained, so the kind cannot be asked
+    /// for afterwards. The id is what survives.
+    rebuilding: Option<crawrad_os::tasks::TaskId>,
 }
 
 impl WebRun {
+    /// **Builds again into the folder already being served**, and tells the
+    /// page (#155).
+    ///
+    /// Not a new server: the page is at a port it was given, and replacing
+    /// the server would move the page out from under itself. The folder
+    /// stays, the bytes in it change, and the page is told to ask for them
+    /// again.
+    ///
+    /// `None` when nothing is being served, which is the honest answer to
+    /// "reload the page" when there is no page.
+    #[note("web-run-webrun-rebuild")]
+    pub fn rebuild(&mut self, root: &Path, package: &str) -> Option<String> {
+        let server = self.server.as_ref()?;
+        server.building();
+        let (root, owned) = (root.to_path_buf(), package.to_string());
+        let id = self.tasks.spawn("web-rebuild", move |reporter| {
+            let built = build_package(&root, &owned).map(|dir| (dir, owned.clone()));
+            reporter.done(built);
+        });
+        self.rebuilding = Some(id);
+        Some(format!("rebuilding {package} for the page"))
+    }
+
     #[note("web-run-webrun-start")]
     pub fn start(&mut self, root: &Path, package: &str) -> String {
         let (root, owned) = (root.to_path_buf(), package.to_string());
@@ -572,7 +695,30 @@ impl WebRun {
     #[note("web-run-webrun-pump")]
     pub fn pump(&mut self) -> Option<(String, Option<String>)> {
         let mut answer = None;
-        for (_, event) in self.tasks.drain() {
+        for (id, event) in self.tasks.drain() {
+            // A REBUILD lands in the folder that is already being served:
+            // the page is told, and the server stays where it is.
+            if self.rebuilding == Some(id) {
+                answer = Some(match event {
+                    crawrad_os::tasks::TaskEvent::Progress(text) => (text, None),
+                    crawrad_os::tasks::TaskEvent::Done(Ok((_, package))) => {
+                        self.rebuilding = None;
+                        if let Some(server) = self.server.as_ref() {
+                            server.rebuilt();
+                        }
+                        (format!("rebuilt — {package} reloaded in the browser"), None)
+                    }
+                    crawrad_os::tasks::TaskEvent::Done(Err(e))
+                    | crawrad_os::tasks::TaskEvent::Failed(e) => {
+                        self.rebuilding = None;
+                        // The page keeps the build it has. A page replaced by
+                        // an error message is a page the person cannot go
+                        // back to while they fix the error.
+                        (format!("rebuild failed: {e}"), None)
+                    }
+                });
+                continue;
+            }
             let served = match event {
                 crawrad_os::tasks::TaskEvent::Done(Ok((dir, package))) => WebServer::start(dir)
                     .map(|s| (s, package))
