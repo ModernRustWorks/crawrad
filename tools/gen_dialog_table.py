@@ -90,7 +90,12 @@ def main():
            'use crawrad_note::note;',
            '',
            'const fn one(name: &\'static str, kind: ControlKind) -> ControlSpec {',
-           '    ControlSpec { name, kind, count: 1, text_of: "" }',
+           '    ControlSpec {',
+           '        name,',
+           '        kind,',
+           '        count: 1,',
+           '        text_of: "",',
+           '    }',
            '}',
            '']
     names = []
@@ -106,16 +111,27 @@ def main():
         out.append(f'pub const {const}: DialogSpec = DialogSpec {{')
         out.append(f'    name: "{instance.replace("_dialog", "")}",')
         out.append(f'    root: ["{instance}", "dlg"],')
-        out.append('    controls: &[')
-        for name, k in controls:
-            out.append(f'        one("{name}", ControlKind::{k}),')
-        out.append('    ],')
+        # One control fits on the line; more than one goes one per line.
+        # rustfmt decides this, and a generated file that rustfmt would
+        # rewrite is a file whose check fails on a clean tree.
+        if len(controls) == 1:
+            name, k = controls[0]
+            out.append(f'    controls: &[one("{name}", ControlKind::{k})],')
+        else:
+            out.append('    controls: &[')
+            for name, k in controls:
+                out.append(f'        one("{name}", ControlKind::{k}),')
+            out.append('    ],')
         out.append('};')
         out.append('')
     out.append('#[note("dialogs-table-generated")]')
     sig = f'pub const GENERATED : [DialogSpec ; {len(names)}] = [' + ''.join(f'{n} , ' for n in names).rstrip(' ') + ']'
     note_of('dialogs-table-generated', 'GENERATED', sig, None)
-    out.append(f'pub const GENERATED: [DialogSpec; {len(names)}] = [{", ".join(names)}];')
+    # One name per line: the list is long past what rustfmt keeps on one.
+    out.append(f'pub const GENERATED: [DialogSpec; {len(names)}] = [')
+    for n in names:
+        out.append(f'    {n},')
+    out.append('];')
     path = os.path.join(ROOT, 'crates', 'crawrad-mcp', 'src', 'dialogs_table.rs')
     open(path, 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
     print(f'{len(names)} dialogs written to {path}')
