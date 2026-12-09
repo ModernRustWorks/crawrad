@@ -96,17 +96,23 @@ fn the_phase_follows_the_counter_and_never_goes_back() {
         total: 9,
         compiled: 9,
     };
+    // With no shaders yet, the OPENING steps lead -- and they are the ones
+    // the person watches for most of the wait (#221).
+    super::opening_step(0);
     assert_eq!(phase(none, 0), 0);
-    assert_eq!(phase(half, 0), 1);
-    assert_eq!(phase(all, 1), 2);
+    super::opening_step(2);
+    assert_eq!(phase(none, 0), 2, "the opening steps have to show");
+    // The shaders take over the moment they exist.
+    assert_eq!(phase(half, 0), 3);
+    assert_eq!(phase(all, 1), 4);
     let later_batch = ShaderCount {
         done: 9,
         total: 12,
         compiled: 9,
     };
     assert_eq!(
-        phase(later_batch, 2),
-        2,
+        phase(later_batch, 4),
+        4,
         "a later batch does not reopen the step"
     );
 }

@@ -93,8 +93,14 @@ fn main() {
         SPLASH_PRODUCT,
         makepad_widgets::makepad_platform::shader_progress::progress,
     );
-    // Preloads the component catalog and builtin registry at IDE startup to eliminate any latency
+    // Preloads the component catalog and builtin registry at IDE startup to
+    // eliminate any latency -- and SAYS SO while it does. These three are
+    // most of the wait on a cold start, and the splash used to report only
+    // the shaders, which begin after them: the bar sat at zero and the IDE
+    // read as hung (#221).
+    crawrad_splash::opening_step(1);
     let _ = crawrad_project::installed::ide_catalog();
+    crawrad_splash::opening_step(2);
     let reg = crawrad_registry::Registry::builtin();
     let _ = crate::ide_app::palette::rows(&reg, crawrad_runtime_makepad::ALVO, "", false);
     ide_app::app_main();
