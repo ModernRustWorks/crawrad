@@ -540,7 +540,14 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// change bars again -- a pull can move the commit the bars were measured
 /// against, so they are read from git afresh.
 /// Measured by the gate itself: it refused 34_832 and printed 34_850.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_850;
+///
+/// Raised to 34_854 on 09/12/2026 (+4) by the IDE sweeping its own desktop
+/// file out of the person's repository when a project opens. Four lines,
+/// and all of them a single call and the paragraph saying why it runs
+/// before the setting is consulted: whoever turned desktop saving off must
+/// still get their repository back. The move itself is in `crawrad-project`.
+/// Measured by the gate itself: it refused 34_850 and printed 34_854.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_854;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
