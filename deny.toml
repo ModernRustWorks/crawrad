@@ -107,6 +107,16 @@ wildcards = "deny"
 [advisories]
 version = 2
 yanked = "deny"
+# Explicit, because the DEFAULT is not the same on both sides and the two
+# sides then answer different questions about the same lock file. Measured
+# on 09/12/2026: `cargo deny check advisories` here (0.20.2) encounters the
+# three transitive `unmaintained` advisories the `ignore` list below exempts,
+# and the CI action does not -- it reports `advisory-not-detected` for all
+# three, which reads as a stale exemption and is not one. `all` is what this
+# project wants of the question: an unmaintained crate we pull in through
+# somebody else is still a crate we ship. Allowed: all, workspace,
+# transitive, none.
+unmaintained = "all"
 ignore = [
     { id = "RUSTSEC-2026-0543", reason = "2026-12-03: chrono (unmaintained) via i-slint-core (slint-interpreter dev-dep of crawrad-codegen); transitive with no safe upgrade until upstream slint migrates off chrono." },
     { id = "RUSTSEC-2025-0057", reason = "2026-12-03: fxhash (unmaintained) via makepad-draw (makepad-widgets); transitive with no safe upgrade until upstream makepad replaces fxhash." },

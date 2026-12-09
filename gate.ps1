@@ -1012,12 +1012,15 @@ Write-Host '    There was ONE manual run on Linux (WSLg, 07/09/2026): the window
 Write-Host '    GTK picker opens via portal — and on the Wayland path the IDE ABORTS (issue'
 Write-Host '    #39). That was a manual, unrepeatable action, not a gate step. macOS remains'
 Write-Host '    without proof of any kind.'
-Write-Host '  - `cargo deny check advisories` does not run here, and what checks it DOES NOT BLOCK:'
-Write-Host '    it is a dedicated CI step marked `continue-on-error`. Measured on 07/09/2026,'
-Write-Host '    with the three targets in `deny.toml`, it finds three transitive issues in the'
-Write-Host '    Linux/macOS graph that none of our changes fixes — and ignoring them is'
-Write-Host '    an owner decision, with date and rationale, that has not yet been taken. See'
-Write-Host '    `deny.toml` and `.github/workflows/ci.yml`.'
+Write-Host '  - `cargo deny check advisories` does not run here: it is a dedicated CI step'
+Write-Host '    marked `continue-on-error`, and it blocks nothing. What it finds, measured on'
+Write-Host '    09/12/2026: four transitive `unmaintained` advisories (chrono, fxhash,'
+Write-Host '    rustybuzz, ttf-parser) that come in through slint and makepad and that no'
+Write-Host '    change of ours fixes. They are EXEMPT in `deny.toml`, each with its date and'
+Write-Host '    its reason, and the exemption says what would retire it: the upstream moving'
+Write-Host '    off that crate. A yanked crate is NOT exempt and never will be -- that is the'
+Write-Host '    one thing this step catches that nothing else does. See `deny.toml` and'
+Write-Host '    `.github/workflows/ci.yml`.'
 if ($Fast) {
     Write-Host '  - And this was FAST mode: expensive steps did not run.' -ForegroundColor Yellow
 }
