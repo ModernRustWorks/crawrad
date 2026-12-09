@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-runtime-makepad"
+publish = false
 version = "0.1.0"
 description = "O runtime em Makepad: superfície e motor visual multi-plataforma para o CrawRAD"
 edition.workspace = true

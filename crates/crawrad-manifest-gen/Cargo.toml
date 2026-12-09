@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-manifest-gen"
+publish = false
 version = "0.1.0"
 description = "Le a struct Rust de um componente e escreve o manifesto dele"
 edition.workspace = true

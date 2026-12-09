@@ -12,6 +12,7 @@
 [package]
 edition = "2024"
 name = "makepad-code-editor"
+publish = false
 version = "1.0.0"
 authors = ["Makepad <info@makepad.nl>"]
 build = false

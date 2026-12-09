@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-runtime-mock"
+publish = false
 version = "0.1.0"
 description = "O backend-fantoche: prova contínua de que a fronteira de runtime não vazou, e a fatia vertical testável sem janela"
 edition.workspace = true

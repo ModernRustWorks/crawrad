@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-component-derive"
+publish = false
 version = "0.1.0"
 description = "The #[derive(Component)]: a component manifest is emitted from the struct, not written by hand"
 edition.workspace = true
