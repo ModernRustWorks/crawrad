@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    commit, committed, committed_at, discard, last_commit, pull, push, remove_untracked, stage,
-    unstage,
+    branches, commit, committed, committed_at, discard, last_commit, pull, push, remove_untracked,
+    stage, switch_new, switch_to, unstage,
 };
 use crate::status::{State, read};
 
@@ -490,5 +490,97 @@ fn a_push_that_would_need_a_password_fails_instead_of_waiting() {
     );
     assert!(!why.is_empty(), "it refused without saying anything");
 
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_branches_are_the_local_heads_by_name_with_no_display_in_them() {
+    let dir = repo("branches");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+
+    assert_eq!(branches(&dir), Ok(vec!["main".to_string()]));
+
+    switch_new(&dir, "feat/a-branch").expect("made and moved to");
+    let all = branches(&dir).expect("read");
+
+    // The names alone: no `*` beside the current one, no colour, no columns.
+    assert_eq!(all, vec!["feat/a-branch".to_string(), "main".to_string()]);
+    assert!(all.iter().all(|name| !name.contains('*')));
+    assert_eq!(
+        read(&dir).expect("status").branch.as_deref(),
+        Some("feat/a-branch")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_repository_before_its_first_commit_has_no_branch_to_list_and_that_is_not_an_error() {
+    let dir = repo("branches-unborn");
+    write(&dir, "fresh.rs", "new\n");
+
+    assert_eq!(branches(&dir), Ok(Vec::new()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_name_that_is_not_a_branch_is_refused_and_a_file_of_that_name_is_untouched() {
+    // Measured, and the whole reason this calls `switch`: `git checkout
+    // <name>` on a name that is NOT a branch reads it as a path, restores
+    // that file from the index -- throwing the person's work away -- and
+    // exits 0 saying `Updated 1 path from the index`. A panel cannot show
+    // that as the failure it is.
+    let dir = repo("switch-not-a-branch");
+    write(&dir, "notabranch", "committed\n");
+    stage(&dir, &["notabranch".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+    write(&dir, "notabranch", "my work\n");
+
+    let why = switch_to(&dir, "notabranch").expect_err("there is no such branch");
+
+    assert!(!why.is_empty(), "a sentence for the status bar: {why}");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("notabranch")).expect("on disk"),
+        "my work\n",
+        "the work is still there: nothing was restored over it"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn switching_to_a_real_branch_carries_the_work_over() {
+    let dir = repo("switch-real");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+    switch_new(&dir, "other").expect("made and moved to");
+    write(&dir, "kept.rs", "changed here\n");
+
+    switch_to(&dir, "main").expect("moved to the branch");
+
+    assert_eq!(read(&dir).expect("status").branch.as_deref(), Some("main"));
+    assert_eq!(
+        std::fs::read_to_string(dir.join("kept.rs")).expect("on disk"),
+        "changed here\n",
+        "the change is carried over, not thrown away"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_branch_that_cannot_be_made_says_git_own_words() {
+    let dir = repo("switch-refused");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+
+    let why = switch_new(&dir, "main").expect_err("the name is taken");
+    assert!(
+        why.to_lowercase().contains("main"),
+        "git's own words, naming it: {why}"
+    );
+    let why = switch_to(&dir, "never-heard-of").expect_err("no such branch");
+    assert!(!why.is_empty(), "a sentence for the status bar");
     let _ = std::fs::remove_dir_all(&dir);
 }

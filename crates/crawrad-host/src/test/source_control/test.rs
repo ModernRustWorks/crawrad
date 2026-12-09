@@ -1296,3 +1296,170 @@ fn commit_and_sync_brings_the_other_side_in_before_sending() {
     let _ = std::fs::remove_dir_all(&bare);
     let _ = std::fs::remove_dir_all(&other);
 }
+
+// ---------------------------------------------------------------------------
+// The branches
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_branch_menu_is_read_from_git_when_it_opens_and_marks_the_one_we_are_on() {
+    let root = a_repository("branches");
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the first commit".to_string();
+    panel.commit().expect("committed");
+
+    // Nothing to show before it is opened: the menu does not hold a list.
+    assert!(panel.view_branches().is_empty());
+
+    panel.open_branches().expect("git lists them");
+    assert!(panel.branches_open);
+    assert_eq!(panel.view_branches(), vec![("main".to_string(), true)]);
+
+    // A branch made BESIDE the IDE appears, because the list is read on
+    // opening rather than kept.
+    git(&root, &["branch", "feat/elsewhere"]);
+    panel.open_branches().expect("git lists them again");
+    assert_eq!(
+        panel.view_branches(),
+        vec![
+            ("feat/elsewhere".to_string(), false),
+            ("main".to_string(), true),
+        ]
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn starting_a_branch_moves_to_it_and_a_blank_name_is_refused_out_loud() {
+    let root = a_repository("branch-start");
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the first commit".to_string();
+    panel.commit().expect("committed");
+
+    panel.new_branch = "   ".to_string();
+    assert_eq!(
+        panel.start_branch(),
+        Err("a branch needs a name".to_string()),
+        "a button that does nothing because a box is empty teaches nothing"
+    );
+
+    panel.new_branch = "  feat/the-new-one  ".to_string();
+    panel.start_branch().expect("made and moved to");
+
+    assert_eq!(panel.head(), "feat/the-new-one", "the name is trimmed");
+    assert!(!panel.branches_open, "the menu closes behind the action");
+    assert!(panel.new_branch.is_empty());
+
+    // The same name again is git's refusal, in git's own words.
+    panel.new_branch = "feat/the-new-one".to_string();
+    let why = panel.start_branch().expect_err("the name is taken");
+    assert!(why.to_lowercase().contains("feat/the-new-one"), "{why}");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn switching_moves_the_panel_and_a_row_that_is_not_there_was_not_pressed() {
+    let root = a_repository("branch-switch");
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the first commit".to_string();
+    panel.commit().expect("committed");
+    panel.new_branch = "feat/other".to_string();
+    panel.start_branch().expect("made and moved to");
+
+    panel.open_branches().expect("git lists them");
+    let rows = panel.view_branches();
+    assert_eq!(rows[0], ("feat/other".to_string(), true));
+    assert_eq!(rows[1], ("main".to_string(), false));
+
+    // The one we are on runs no git and says so plainly.
+    assert_eq!(panel.switch_at(0), Ok("already on feat/other".to_string()));
+
+    panel.open_branches().expect("git lists them");
+    panel.switch_at(1).expect("moved");
+    assert_eq!(panel.head(), "main");
+    assert!(!panel.branches_open);
+
+    // Past the menu: nothing pressed, nothing done, nothing said.
+    assert_eq!(panel.switch_at(9), Ok(String::new()));
+    assert_eq!(panel.head(), "main");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn without_a_repository_the_branch_menu_refuses_and_stays_shut() {
+    let mut panel = SourceControl::default();
+
+    assert_eq!(
+        panel.open_branches(),
+        Err(Blocked::NoRepository.say()),
+        "an empty menu says nothing about why"
+    );
+    assert!(!panel.branches_open);
+}
+
+#[test]
+fn the_box_filters_the_menu_and_says_how_many_it_could_not_show() {
+    let root = a_repository("branches-many");
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the first commit".to_string();
+    panel.commit().expect("committed");
+    // Fifteen branches for twelve rows, named so a filter can tell them
+    // apart: a repository with more branches than the menu draws is the
+    // ordinary case, not the exotic one.
+    for i in 0..14 {
+        git(&root, &["branch", &format!("feat/number-{i:02}")]);
+    }
+    panel.open_branches().expect("git lists them");
+
+    assert_eq!(panel.view_branches().len(), BRANCH_ROWS);
+    assert_eq!(panel.branches_left_over(), "3 more - type to find them");
+
+    // Typing reaches the ones the rows could not show.
+    panel.new_branch = "number-13".to_string();
+    let shown = panel.view_branches();
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].0, "feat/number-13");
+    assert_eq!(panel.branches_left_over(), "", "nothing is hidden now");
+
+    // And the row the person pressed is the row they SAW: indexing the
+    // whole list instead of the filtered one would move somewhere else.
+    panel.switch_at(0).expect("moved");
+    assert_eq!(panel.head(), "feat/number-13");
+
+    // A name that matches nothing is a name that is free.
+    panel.open_branches().expect("git lists them");
+    panel.new_branch = "feat/brand-new".to_string();
+    assert!(panel.view_branches().is_empty());
+    assert_eq!(panel.branches_left_over(), "");
+    panel.start_branch().expect("made and moved to");
+    assert_eq!(panel.head(), "feat/brand-new");
+
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -23,6 +23,9 @@ pub type ScRowParts = (bool, String, String, String, bool, bool, bool, bool);
 /// One row of the commit menu: `(label, what it warns, enabled)`.
 pub type ScWayParts = (String, String, bool);
 
+/// One row of the branch menu: `(name, this is the one we are on)`.
+pub type ScBranchParts = (String, bool);
+
 /// The head: `(branch, tracking, why Commit is blocked, Commit enabled, the
 /// one sentence that replaces the list, the Discard question)`.
 ///
@@ -46,6 +49,16 @@ pub enum SourceControlAction {
     /// One of the ways in that menu was picked, by its index in
     /// `crawrad_host::source_control::CommitWay::ALL`.
     CommitWay(usize),
+    /// Open or close the menu of branches.
+    BranchMenu,
+    /// What the person typed in the branch box: it filters the menu, and it
+    /// is also the name a new branch would get.
+    FindBranch(String),
+    /// A branch in that menu was picked, by its index in the rows the menu
+    /// DREW -- which is the filtered list, not every branch.
+    SwitchTo(usize),
+    /// Start a branch with the name in the box, and move to it.
+    StartBranch,
     /// A heading was clicked: fold it or open it.
     Fold(usize),
     /// A file row was clicked: open the file.
@@ -198,6 +211,21 @@ live_design! {
         }
     }
 
+    // One row of the branch menu: the name, and a mark on the one we are on.
+    // A View and not a Button, for the reason `ScWay` is one.
+    ScBranch = <View> {
+        width: Fill, height: 22.0,
+        flow: Right, align: { y: 0.5 },
+        cursor: Hand,
+        show_bg: true,
+        draw_bg: { color: #00000000 }
+        padding: { left: 10.0, right: 10.0 },
+        spacing: 6.0,
+        label = <ScText> { draw_text: { text_style: { font_size: 8.5 } } }
+        spacer = <View> { width: Fill, height: 1.0 }
+        here = <ScMuted> { draw_text: { text_style: { font_size: 8.0 } color: #de5a2b } }
+    }
+
     ScRow = <View> {
         width: Fill, height: 22.0,
         flow: Overlay,
@@ -250,10 +278,75 @@ live_design! {
             width: Fill, height: Fit,
             flow: Right, align: { y: 0.5 }, spacing: 8.0,
             padding: { left: 12.0, right: 12.0, top: 10.0, bottom: 8.0 },
-            branch = <ScText> { draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 9.5 } } }
+            // The branch NAME is the button that opens the menu: it is what
+            // the person looks at to know where they are, so it is where
+            // they reach to go somewhere else.
+            branch_open = <Button> {
+                width: Fit, height: 22.0, margin: 0.0,
+                padding: { left: 6.0, right: 6.0 },
+                text: ""
+                draw_text: {
+                    text_style: <THEME_FONT_BOLD> { font_size: 9.5 }
+                    color: #e7e7ea, color_hover: #ffffff, color_down: #ffffff
+                }
+                draw_bg: {
+                    border_radius: 3.0, border_size: 0.0,
+                    color: #00000000, color_hover: #262a31, color_down: #262a31
+                }
+            }
             tracking = <ScMuted> { draw_text: { text_style: { font_size: 8.5 } } }
             spacer = <View> { width: Fill, height: 1.0 }
             refresh = <ScRefresh> {}
+        }
+        // The menu of branches, under the name that opens it. The box above
+        // the rows does both jobs the reference gives it: it filters what is
+        // there, and it names what is not there yet.
+        branches = <RoundedView> {
+            width: Fill, height: Fit,
+            flow: Down,
+            visible: false,
+            margin: { left: 12.0, right: 12.0, bottom: 6.0 },
+            padding: { top: 4.0, bottom: 4.0 },
+            draw_bg: { border_radius: 4.0, border_size: 1.0, color: #26292b, border_color: #4d4f52 }
+            find_row = <View> {
+                width: Fill, height: Fit,
+                flow: Right, spacing: 4.0,
+                margin: { left: 4.0, right: 4.0, bottom: 4.0 },
+                find = <TextInput> {
+                    width: Fill, height: 24.0,
+                    empty_text: "Find a branch, or name a new one"
+                }
+                start = <Button> {
+                    width: Fit, height: 24.0, margin: 0.0,
+                    padding: { left: 10.0, right: 10.0 },
+                    text: "Create"
+                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffffff }
+                    draw_bg: {
+                        border_radius: 4.0, border_size: 1.0,
+                        color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
+                        border_color_1: #de5a2b, border_color_2: #de5a2b
+                    }
+                }
+            }
+            branch_0 = <ScBranch> {}
+            branch_1 = <ScBranch> {}
+            branch_2 = <ScBranch> {}
+            branch_3 = <ScBranch> {}
+            branch_4 = <ScBranch> {}
+            branch_5 = <ScBranch> {}
+            branch_6 = <ScBranch> {}
+            branch_7 = <ScBranch> {}
+            branch_8 = <ScBranch> {}
+            branch_9 = <ScBranch> {}
+            branch_10 = <ScBranch> {}
+            branch_11 = <ScBranch> {}
+            // What the rows had no room for. A menu that stops without
+            // saying so looks like a repository with that many branches.
+            left_over = <ScMuted> {
+                width: Fill, height: 0.0,
+                margin: { left: 10.0 },
+                draw_text: { text_style: { font_size: 8.0 } }
+            }
         }
         message = <TextInput> {
             width: Fill, height: 26.0,
@@ -371,6 +464,25 @@ live_design! {
         }
     }
 }
+
+/// The rows of the branch menu, in order.
+///
+/// As many as `crawrad_host::source_control::BRANCH_ROWS`, which is what
+/// decides how many the model sends.
+const BRANCHES: [LiveId; 12] = [
+    live_id!(branch_0),
+    live_id!(branch_1),
+    live_id!(branch_2),
+    live_id!(branch_3),
+    live_id!(branch_4),
+    live_id!(branch_5),
+    live_id!(branch_6),
+    live_id!(branch_7),
+    live_id!(branch_8),
+    live_id!(branch_9),
+    live_id!(branch_10),
+    live_id!(branch_11),
+];
 
 /// The four rows of the commit menu, in order.
 const WAYS: [LiveId; 4] = [
@@ -510,6 +622,43 @@ impl Widget for SourceControlView {
 
 impl SourceControlView {
     /// Paints the head and the lists.
+    /// Fills the menu of branches, and shows or hides it.
+    ///
+    /// `left_over` is what the rows had no room for, already worded by the
+    /// model. It is given a height of zero rather than hidden, for the
+    /// reason the warnings in the commit menu are: a hidden label here still
+    /// walked its line and left a gap.
+    pub fn set_branches(
+        &mut self,
+        cx: &mut Cx,
+        branches: &[ScBranchParts],
+        left_over: &str,
+        open: bool,
+    ) {
+        self.view.view(id!(branches)).set_visible(cx, open);
+        for (i, slot) in BRANCHES.into_iter().enumerate() {
+            let row = self.view.view(&[live_id!(branches), slot]);
+            let Some((name, here)) = branches.get(i) else {
+                row.set_visible(cx, false);
+                continue;
+            };
+            row.set_visible(cx, open);
+            row.label(id!(label)).set_text(cx, name);
+            // The one we are on is MARKED, not moved: a menu that reorders
+            // itself as you switch makes the person hunt for the row they
+            // just used.
+            row.label(id!(here))
+                .set_text(cx, if *here { "current" } else { "" });
+        }
+        let note = self.view.label(id!(branches.left_over));
+        note.set_text(cx, left_over);
+        match left_over.is_empty() {
+            true => note.apply_over(cx, live! { height: 0.0, margin: 0.0 }),
+            false => note.apply_over(cx, live! { height: Fit, margin: { left: 10.0, top: 2.0 } }),
+        }
+        self.redraw(cx);
+    }
+
     /// Fills the menu of ways, and shows or hides it.
     pub fn set_ways(&mut self, cx: &mut Cx, ways: &[ScWayParts], open: bool) {
         self.view.view(id!(commit_bar.ways)).set_visible(cx, open);
@@ -544,7 +693,9 @@ impl SourceControlView {
 
     pub fn set_view(&mut self, cx: &mut Cx, head: ScHeadParts, rows: Vec<ScRowParts>) {
         let (branch, tracking, why, can_commit, empty, question) = head;
-        self.view.label(id!(header.branch)).set_text(cx, &branch);
+        self.view
+            .button(id!(header.branch_open))
+            .set_text(cx, &branch);
         self.view
             .label(id!(header.tracking))
             .set_text(cx, &tracking);
@@ -597,6 +748,31 @@ impl SourceControlView {
         }
         if self.view.button(id!(header.refresh)).clicked(actions) {
             return SourceControlAction::Refresh;
+        }
+        if self.view.button(id!(header.branch_open)).clicked(actions) {
+            return SourceControlAction::BranchMenu;
+        }
+        if self
+            .view
+            .button(id!(branches.find_row.start))
+            .clicked(actions)
+        {
+            return SourceControlAction::StartBranch;
+        }
+        // Enter in the box starts the branch: the box is one line, and the
+        // name has just been typed into it.
+        let find = self.view.text_input(id!(branches.find_row.find));
+        if find.returned(actions).is_some() {
+            return SourceControlAction::StartBranch;
+        }
+        if let Some(text) = find.changed(actions) {
+            return SourceControlAction::FindBranch(text);
+        }
+        for (i, slot) in BRANCHES.into_iter().enumerate() {
+            let row = self.view.view(&[live_id!(branches), slot]);
+            if row.finger_up(actions).is_some_and(|f| f.is_over) {
+                return SourceControlAction::SwitchTo(i);
+            }
         }
         if self
             .view
@@ -700,7 +876,7 @@ impl SourceControlView {
             )
             .collect();
         serde_json::json!({
-            "branch": self.view.label(id!(header.branch)).text(),
+            "branch": self.view.button(id!(header.branch_open)).text(),
             "tracking": self.view.label(id!(header.tracking)).text(),
             "why": self.view.label(id!(commit_bar.why)).text(),
             "empty": self.view.label(id!(empty)).text(),
@@ -722,6 +898,29 @@ impl SourceControlViewRef {
     pub fn set_ways(&self, cx: &mut Cx, ways: &[ScWayParts], open: bool) {
         if let Some(mut inner) = self.borrow_mut() {
             inner.set_ways(cx, ways, open);
+        }
+    }
+
+    pub fn set_branches(
+        &self,
+        cx: &mut Cx,
+        branches: &[ScBranchParts],
+        left_over: &str,
+        open: bool,
+    ) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.set_branches(cx, branches, left_over, open);
+        }
+    }
+
+    /// What the branch box holds, for the view to keep in step with the
+    /// model after a switch clears it.
+    pub fn set_find_branch(&self, cx: &mut Cx, text: &str) {
+        if let Some(inner) = self.borrow() {
+            let find = inner.view.text_input(id!(branches.find_row.find));
+            if find.text() != text {
+                find.set_text(cx, text);
+            }
         }
     }
 

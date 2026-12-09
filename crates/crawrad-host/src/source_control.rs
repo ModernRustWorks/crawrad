@@ -230,6 +230,12 @@ pub struct SourceControl {
     pending: Option<Vec<String>>,
     /// Whether the menu of ways to commit is open.
     pub ways_open: bool,
+    /// Whether the menu of branches is open.
+    pub branches_open: bool,
+    /// The branches as git last gave them, read when the menu opens.
+    branches: Vec<String>,
+    /// What the person typed as the name of a branch to start.
+    pub new_branch: String,
 }
 
 impl SourceControl {
@@ -549,7 +555,146 @@ impl SourceControl {
             Err(why) => Err(format!("committed, and then {why}")),
         }
     }
+
+    /// **Opens the menu of branches**, reading them from git first.
+    ///
+    /// Read on opening and not kept: a branch made or deleted in a terminal
+    /// beside the IDE is the ordinary case, and a menu answering from a list
+    /// it read minutes ago offers a branch that is gone.
+    ///
+    /// # Errors
+    ///
+    /// Without a repository, and with git's own words when it could not be
+    /// asked. The menu then stays shut, because an empty menu says nothing
+    /// about why.
+    #[note("source-control-open-branches")]
+    pub fn open_branches(&mut self) -> Result<(), String> {
+        let root = self
+            .root
+            .clone()
+            .ok_or_else(|| Blocked::NoRepository.say())?;
+        self.branches = commands::branches(&root)?;
+        self.branches_open = true;
+        Ok(())
+    }
+
+    /// Shuts the menu of branches, and forgets what the person was typing.
+    #[note("source-control-close-branches")]
+    pub fn close_branches(&mut self) {
+        self.branches_open = false;
+        self.new_branch.clear();
+    }
+
+    /// The branches the menu shows, ready to paint: `(name, this is the one
+    /// we are on)`.
+    ///
+    /// What the person typed in the box filters them, because the menu draws
+    /// a fixed number of rows and a repository with forty branches must
+    /// still be able to reach the fortieth. The same box names a branch to
+    /// start, which is the box the reference puts there too: a name that
+    /// matches nothing is a name that is free.
+    #[note("source-control-view-branches")]
+    pub fn view_branches(&self) -> Vec<(String, bool)> {
+        let here = self.status.branch.clone().unwrap_or_default();
+        self.matching_branches()
+            .into_iter()
+            .take(BRANCH_ROWS)
+            .map(|name| (name.clone(), *name == here))
+            .collect()
+    }
+
+    /// The branches the filter keeps, in git's order.
+    fn matching_branches(&self) -> Vec<&String> {
+        let typed = self.new_branch.trim().to_lowercase();
+        self.branches
+            .iter()
+            .filter(|name| typed.is_empty() || name.to_lowercase().contains(&typed))
+            .collect()
+    }
+
+    /// What the menu says about the branches it had no room for.
+    ///
+    /// Empty when there are none. It exists because a menu that silently
+    /// stops at its last row looks like a repository with that many
+    /// branches, and the person stops looking for the one that is missing.
+    #[note("source-control-branches-left-over")]
+    pub fn branches_left_over(&self) -> String {
+        let hidden = self.matching_branches().len().saturating_sub(BRANCH_ROWS);
+        match hidden {
+            0 => String::new(),
+            1 => "1 more - type to find it".to_string(),
+            many => format!("{many} more - type to find them"),
+        }
+    }
+
+    /// **Moves to the branch the menu row at that index names.**
+    ///
+    /// # Errors
+    ///
+    /// With git's own words -- above all the refusal about work that would
+    /// be lost, which only the person can resolve -- and with nothing to say
+    /// when the index is past the menu: a row that is not there was not
+    /// pressed.
+    #[note("source-control-switch-at")]
+    pub fn switch_at(&mut self, at: usize) -> Result<String, String> {
+        // Into the rows the menu DREW, which is the filtered list: indexing
+        // the whole list would move to a branch the person cannot see.
+        let Some((name, _)) = self.view_branches().get(at).cloned() else {
+            return Ok(String::new());
+        };
+        if Some(&name) == self.status.branch.as_ref() {
+            // Already here. git would say so too, and more obscurely.
+            self.close_branches();
+            return Ok(format!("already on {name}"));
+        }
+        let root = self
+            .root
+            .clone()
+            .ok_or_else(|| Blocked::NoRepository.say())?;
+        let said = commands::switch_to(&root, &name)?;
+        self.close_branches();
+        self.refresh()?;
+        Ok(match said.is_empty() {
+            true => format!("on {name}"),
+            false => said,
+        })
+    }
+
+    /// **Starts the branch the person named, and moves to it.**
+    ///
+    /// # Errors
+    ///
+    /// Said out loud when the name is blank -- a button that does nothing
+    /// because a box is empty teaches nothing -- and with git's own words
+    /// when git refused the name.
+    #[note("source-control-start-branch")]
+    pub fn start_branch(&mut self) -> Result<String, String> {
+        let name = self.new_branch.trim().to_string();
+        if name.is_empty() {
+            return Err("a branch needs a name".to_string());
+        }
+        let root = self
+            .root
+            .clone()
+            .ok_or_else(|| Blocked::NoRepository.say())?;
+        let said = commands::switch_new(&root, &name)?;
+        self.close_branches();
+        self.refresh()?;
+        Ok(match said.is_empty() {
+            true => format!("on {name}"),
+            false => said,
+        })
+    }
 }
+
+/// How many branches the menu draws.
+///
+/// The menu has a fixed set of rows, like the menu of commit ways: a list
+/// that grows without bound inside a drop-down either runs off the panel or
+/// needs a scroller of its own, and neither is what a person reaching for a
+/// branch wants. The box above the rows filters, so the rows it cannot show
+/// are still reachable -- by typing, which is how the reference does it too.
+pub const BRANCH_ROWS: usize = 12;
 
 /// How many characters of a folder the panel's row has room for.
 ///
