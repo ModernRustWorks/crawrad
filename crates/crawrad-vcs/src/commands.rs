@@ -268,6 +268,70 @@ pub fn last_commit(root: &Path) -> Result<String, String> {
     git_out(root, &["log", "-1", "--format=%s"]).map(|s| s.trim().to_string())
 }
 
+/// **The branches of this repository**, as git orders them.
+///
+/// `for-each-ref` and not `branch`: `git branch` writes for a person -- a
+/// `*` beside the current one, columns, and colour when it thinks it is
+/// talking to a terminal -- and a parser of that is a parser of a display.
+/// This asks for the names alone, which is what a menu needs.
+///
+/// Local heads only. A remote-tracking branch is not something to check out
+/// by name; what to do with one is a brick of its own.
+///
+/// # Errors
+///
+/// A phrase for the status bar. A repository before its first commit has no
+/// head at all, and the answer there is an EMPTY list rather than an error:
+/// the branch exists, it is just unborn, and the panel already says so.
+#[note("commands-branches")]
+pub fn branches(root: &Path) -> Result<Vec<String>, String> {
+    let said = git_out(
+        root,
+        &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+    )?;
+    Ok(said
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
+/// **Moves to another branch.**
+///
+/// `switch` and not `checkout`, and the reason is measured. When the name is
+/// a real branch the two agree -- git prefers the ref, even with a file of
+/// that same name beside it. They part company when the name is NOT a
+/// branch: `git checkout <name>` then reads it as a path and restores that
+/// file from the index, throwing the person's changes to it away and
+/// exiting 0 -- `Updated 1 path from the index`, which no panel would show
+/// as a failure. `git switch <name>` answers `fatal: invalid reference` and
+/// touches nothing.
+///
+/// A branch name that is not there is the ordinary case, not the exotic one:
+/// a typo, or a name the panel read before someone else deleted the branch.
+///
+/// # Errors
+///
+/// git's own words. The refusal that matters is the one about work that
+/// would be lost, and it has to reach the person unedited: only they can
+/// decide what to do with their changes.
+#[note("commands-switch-to")]
+pub fn switch_to(root: &Path, branch: &str) -> Result<String, String> {
+    git_quiet(root, &["switch", branch])
+}
+
+/// **Starts a branch here, and moves to it.**
+///
+/// # Errors
+///
+/// git's own words: a name already taken, a name git will not accept, or a
+/// repository with no commit to branch from.
+#[note("commands-switch-new")]
+pub fn switch_new(root: &Path, branch: &str) -> Result<String, String> {
+    git_quiet(root, &["switch", "--create", branch])
+}
+
 /// Runs git with `args`, then `paths`, and keeps only the verdict.
 fn git(root: &Path, args: &[&str], paths: &[String]) -> Result<(), String> {
     if paths.is_empty() {

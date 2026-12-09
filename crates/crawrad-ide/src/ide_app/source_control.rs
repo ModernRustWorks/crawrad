@@ -29,9 +29,13 @@ impl IdeApp {
             self.source_control.view_rows(),
         );
         let ways = self.source_control.view_ways();
+        let branches = self.source_control.view_branches();
+        let left_over = self.source_control.branches_left_over();
         let view = self.sc_view();
         view.set_view(cx, head, rows);
         view.set_ways(cx, &ways, self.source_control.ways_open);
+        view.set_branches(cx, &branches, &left_over, self.source_control.branches_open);
+        view.set_find_branch(cx, &self.source_control.new_branch);
     }
 
     pub(super) fn source_control_actions(&mut self, cx: &mut Cx, actions: &Actions) {
@@ -58,6 +62,36 @@ impl IdeApp {
                 self.status = Some(said);
                 // Every change bar measured against the commit before this
                 // one: they all have to be read from git again.
+                self.change_tracker = Default::default();
+                self.rebase_change_bars(cx);
+            }),
+            // The branch menu reads git when it opens, so a branch made in a
+            // terminal beside the IDE is there.
+            SourceControlAction::BranchMenu => match self.source_control.branches_open {
+                true => {
+                    self.source_control.close_branches();
+                    Ok(())
+                }
+                false => self.source_control.open_branches(),
+            },
+            SourceControlAction::FindBranch(text) => {
+                self.source_control.new_branch = text;
+                Ok(())
+            }
+            SourceControlAction::SwitchTo(at) => {
+                self.source_control.switch_at(at).map(|said| {
+                    if !said.is_empty() {
+                        self.status = Some(said);
+                    }
+                    // Every change bar was measured against the commit of
+                    // the branch we were on: on another branch they all
+                    // have to be read from git again.
+                    self.change_tracker = Default::default();
+                    self.rebase_change_bars(cx);
+                })
+            }
+            SourceControlAction::StartBranch => self.source_control.start_branch().map(|said| {
+                self.status = Some(said);
                 self.change_tracker = Default::default();
                 self.rebase_change_bars(cx);
             }),

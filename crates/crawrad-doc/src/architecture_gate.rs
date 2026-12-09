@@ -514,7 +514,21 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// the alternative, and it would have drifted from this one.
 /// Measured by the gate itself on the merged tree: it refused 34_769 and
 /// printed 34_798.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_798;
+///
+/// Raised to 34_832 on 09/12/2026 (+34) by the branch menu: the branch name
+/// in the panel's head is the button that opens it, the box above the rows
+/// both filters what is there and names what is not, and a row moves to its
+/// branch.
+///
+/// Thirty-four lines, and all of them glue again: which branches there are,
+/// which row is the one we are on, what the rows had no room for, and what
+/// every gesture does come from `crawrad_host::source_control`. The reason
+/// the IDE's share is this big at all is the change bars: on another branch
+/// every bar was measured against another commit, so they are all read from
+/// git again -- the same thing a commit already does here.
+/// Measured by the gate itself on the merged tree: it refused 34_798 and
+/// printed 34_832.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_832;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
