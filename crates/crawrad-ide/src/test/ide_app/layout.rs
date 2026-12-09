@@ -514,11 +514,25 @@ fn o_clique_esquerdo_no_trilho_troca_de_painel() {
     );
     assert!(
         c.contains(
-            "self.execute_with(cx,\"layout.toggle_panel\",crawrad_actions::Args::text(\"panel\",painel.id()),);"
-        ),
+            // Two pieces and not one long line: the formatter moves the
+            // trailing comma about as the line grows, and a gate that breaks
+            // on formatting is a gate people learn to edit rather than read.
+            "self.execute_with(cx,command,"
+        ) && c.contains("crawrad_actions::Args::text(\"panel\",painel.id())"),
         "rail clicks stopped going through the catalog. Without that, \
          navigation becomes mouse-only: an agent cannot switch panels, and \
          with the zero-height tab bar this is the ONLY remaining path."
+    );
+    // The command is decided when the click arrives -- go to that panel, or
+    // close the one you are already on -- so what is pinned above is the
+    // ROAD, not the word. It used to toggle, and toggling asked the dock
+    // whether the panel was in front; the dock counts a panel selected in an
+    // area nobody can see, so the first click hid something invisible and
+    // the screen did not change.
+    assert!(
+        c.contains("\"layout.hide_panel\"") && c.contains("\"layout.show_panel\""),
+        "both commands have to be named here: the rail decides which one the \
+         click means."
     );
 }
 

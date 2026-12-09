@@ -565,7 +565,21 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// new token and the paragraphs that say what was measured and why the
 /// number is not the font's.
 /// Measured by the gate itself: it refused 34_851 and printed 34_871.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_871;
+///
+/// Raised to 34_900 on 09/12/2026 (+29) by the activity rail switching
+/// panels again. It had stopped: a destination became a drawing laid over a
+/// button (#194), because a Button cannot hold a child, and the handler went
+/// on asking the list item to BE the button -- which answers "not clicked"
+/// for ever. Nobody noticed, because `view.show_panel` reaches the same
+/// place by another road and that is the road the tests drive. The owner
+/// found it with the mouse.
+///
+/// The lines are the fix itself, the paragraph beside it, and the rail's
+/// memory of which panel it put in front -- so clicking the panel you are
+/// on closes it and clicking another goes to it, instead of toggling on a
+/// question the dock's bookkeeping answers wrongly.
+/// Measured by the gate itself: it refused 34_871 and printed 34_904.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_904;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
