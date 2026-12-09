@@ -57,7 +57,7 @@ impl MakepadComponentCodegen for MemoCodegen {
         w: f32,
         h: f32,
     ) -> Result<String, crate::Erro> {
-        emit_dsl(node, x, y, w, h)
+        emit_dsl(_doc, node, x, y, w, h)
     }
 }
 
@@ -214,7 +214,14 @@ pub fn text_input_path(node: &Node) -> String {
     }
 }
 
-pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
+pub fn emit_dsl(
+    doc: &Document,
+    node: &Node,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+) -> Result<String, crate::Erro> {
     let pos = layout::posicao(x, y);
     let name = identificador(node.name())?;
     let lines = match node.props.get("lines") {
@@ -231,6 +238,17 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
         .replace('\n', "\\n");
     let flags = util::text_input_flags(node);
     let word_wrap = !matches!(node.props.get("word_wrap"), Some(Value::Bool(false)));
+    // The floating label (#196). A Memo is a BOX of text and not a line,
+    // and that is why it was asked as a question instead of being done
+    // with the other boxed fields in #184. The owner answered it on
+    // 09/12/2026: it carries one, like every other field of the palette.
+    //
+    // The label hangs on the field's FRAME, so it is emitted by the one
+    // function every boxed field uses. What is decided here is the single
+    // thing this class knows: whether it floats before anybody touches the
+    // form -- Flutter's `auto`, settled for a form at rest. A Memo with no
+    // `TextLabel` emits byte for byte what it emitted before.
+    let label_dsl = super::field_label::label_for(doc, node, &name, x, y, lines.is_empty());
 
     if !has_scroll_bars(node) {
         // `WordWrap` off — the line runs on instead of breaking at the edge
@@ -254,7 +272,8 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
              {flags}\
              {wrap}\
              \x20               }}\n\
-             \x20           }}\n"
+             \x20           }}\n\
+             {label_dsl}"
         ));
         return Ok(dsl);
     }
@@ -297,11 +316,8 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
          {wrap_inner}\
          \x20               }}\n\
          \x20               }}\n\
-         \x20           }}\n"
+         \x20           }}\n\
+         {label_dsl}"
     ));
     Ok(dsl)
-}
-
-pub fn emitir_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
-    emit_dsl(node, x, y, w, h)
 }

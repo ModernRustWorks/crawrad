@@ -51,7 +51,17 @@ pub const MIN_COPIES: usize = 3;
 /// `chrome_into` taking the brush as ONE value instead of two -- plus
 /// `CrawradDrawnOver`, the overlay every drawn button derives from.
 /// Measured by the gate itself after each one: 321, then 320, then 319.
-pub const MAX_DUPLICATED_WINDOWS: usize = 319;
+///
+/// Lowered to 317 on 09/12/2026, while the Memo was given its floating
+/// label (#196). The label's three questions -- what it says, whether it
+/// floats for a form at rest, at what size -- were written out at every
+/// boxed field's call site, and the Memo would have been the fifth copy;
+/// they live in `field_label::label_for` now. The same change found
+/// **sixteen dead `emitir_dsl` aliases**, one per component emitter, with no
+/// caller anywhere in the workspace: each was a duplicated signature block
+/// standing for nothing, and they are gone.
+/// Measured by the gate itself: it refused 319 and printed 317.
+pub const MAX_DUPLICATED_WINDOWS: usize = 317;
 
 /// A code window duplicated at multiple locations within a crate.
 #[derive(Debug, PartialEq, Eq, Clone)]

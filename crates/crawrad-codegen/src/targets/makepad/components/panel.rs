@@ -156,15 +156,3 @@ pub fn emit_dsl(
     dsl.push_str("            }\n");
     Ok(dsl)
 }
-
-pub fn emitir_dsl(
-    doc: &Document,
-    reg: &crawrad_registry::Registry,
-    node: &Node,
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-) -> Result<String, crate::Erro> {
-    emit_dsl(doc, reg, node, x, y, w, h)
-}

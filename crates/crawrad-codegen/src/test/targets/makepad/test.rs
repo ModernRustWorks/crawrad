@@ -4021,3 +4021,58 @@ fn every_boxed_field_emits_its_floating_label() {
         );
     }
 }
+
+/// Builds one `Memo` with the given label and text, and returns everything
+/// the Makepad target emitted for it.
+fn memo_with_label(label: &str, text: &str) -> String {
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+    let mut n = reg
+        .instantiate("Memo", "mmo", Rect::new(8.0, 8.0, 240.0, 90.0))
+        .unwrap();
+    if !label.is_empty() {
+        n.props.insert(
+            "makepad.TextLabel".to_string(),
+            crawrad_ir::Value::Str(label.to_string()),
+        );
+    }
+    // `text` is what the registry declares for a Memo; the generator reads
+    // `lines` first and falls back to it.
+    n.props
+        .insert("text".to_string(), crawrad_ir::Value::Str(text.to_string()));
+    let _ = doc.add_child("Form1", n);
+    let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+    files.iter().map(|f| f.conteudo.as_str()).collect()
+}
+
+/// **The Memo carries the floating label too** (#196).
+///
+/// It was left out of #184 because a Memo is a BOX of text and not a line,
+/// and that is a question rather than an omission. The owner answered it on
+/// 09/12/2026: every field of the palette behaves the same way.
+///
+/// The label stays OPTIONAL. A Memo without one must emit what it emitted
+/// before, byte for byte -- that is what keeps the answer from costing
+/// anything to the person who wants an ordinary Label above the box.
+#[test]
+fn the_memo_carries_its_floating_label() {
+    let with = memo_with_label("Observações", "uma linha\noutra linha");
+    assert!(
+        with.contains("Observações"),
+        "the Memo did not emit its label:\n{with}"
+    );
+    // The label is a SIBLING of the field's wrapper, laid over the form, and
+    // it is the same emitter every boxed field uses -- so the patch that
+    // cuts the border comes with it.
+    assert!(
+        with.contains("mmo_label"),
+        "the label did not come from the shared emitter:\n{with}"
+    );
+
+    // And a Memo with no label is untouched.
+    let without = memo_with_label("", "uma linha\noutra linha");
+    assert!(
+        !without.contains("mmo_label"),
+        "a Memo with no label emitted one anyway:\n{without}"
+    );
+}

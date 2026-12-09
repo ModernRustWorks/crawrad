@@ -122,7 +122,3 @@ pub fn emit_actions(
 pub fn emit_dsl(_node: &Node, _x: f32, _y: f32, _w: f32, _h: f32) -> Result<String, crate::Erro> {
     Ok(String::new())
 }
-
-pub fn emitir_dsl(_node: &Node, _x: f32, _y: f32, _w: f32, _h: f32) -> Result<String, crate::Erro> {
-    Ok(String::new())
-}

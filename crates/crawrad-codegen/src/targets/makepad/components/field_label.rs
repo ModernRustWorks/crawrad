@@ -26,6 +26,32 @@ use super::super::layout;
 /// Returns an empty string when the field carries no label, and that is the
 /// contract of the blank default: a field without one emits byte for byte
 /// what it emitted before this existed.
+/// **The field's floating label, decided and emitted in one call.**
+///
+/// Every boxed field asks the same three questions before emitting: what the
+/// label says, whether it floats for a form at rest, and at what size. They
+/// were written out at each call site, and the fifth copy -- the Memo's
+/// (#196) -- is what pushed the duplication gate over its line. One place
+/// now, which is also where the rule belongs.
+///
+/// `content_is_empty` is the field's own text: the label floats OVER content
+/// and sits inside the box while there is none, which is the half of
+/// Flutter's `auto` a form at rest can answer.
+#[crawrad_note::note("field-label-label-for")]
+pub(crate) fn label_for(
+    doc: &Document,
+    node: &Node,
+    name: &str,
+    x: f32,
+    y: f32,
+    content_is_empty: bool,
+) -> String {
+    let text_label = layout::str_val(node, "makepad.TextLabel").unwrap_or("");
+    let floats = !text_label.is_empty() && !content_is_empty;
+    let points = super::edit::font_points(node);
+    floating_label_dsl(doc, node, name, x, y, points, floats)
+}
+
 #[crawrad_note::note("field-label-floating-label-dsl")]
 pub(crate) fn floating_label_dsl(
     doc: &Document,

@@ -517,18 +517,6 @@ pub fn emit_tabsheet_dsl(
     Ok(String::new())
 }
 
-pub fn emitir_dsl(
-    doc: &Document,
-    reg: &crawrad_registry::Registry,
-    node: &Node,
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-) -> Result<String, crate::Erro> {
-    emit_dsl(doc, reg, node, x, y, w, h)
-}
-
 pub fn emitir_tabsheet_dsl(
     node: &Node,
     x: f32,

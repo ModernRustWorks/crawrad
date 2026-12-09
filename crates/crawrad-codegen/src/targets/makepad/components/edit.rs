@@ -307,14 +307,3 @@ pub(crate) fn font_points(node: &Node) -> f32 {
         _ => 10.0,
     }
 }
-
-pub fn emitir_dsl(
-    doc: &Document,
-    node: &Node,
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
-) -> Result<String, crate::Erro> {
-    emit_dsl(doc, node, x, y, w, h)
-}
