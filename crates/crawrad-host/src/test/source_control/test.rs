@@ -1777,3 +1777,132 @@ fn a_whole_untracked_folder_is_a_row_with_the_folder_s_name_on_it() {
     assert_eq!(rows[0].name, "target/");
     assert_eq!(rows[0].folder, "crates/crawrad-ide");
 }
+
+/// Commits with git itself, at a date of our choosing, so the phrase the
+/// panel writes about a commit's age can be asserted at all.
+fn commit_at(root: &std::path::Path, message: &str, when: u64) {
+    let date = format!("@{when} +0000");
+    let done = Command::new("git")
+        .args(["commit", "-q", "-m", message])
+        .env("GIT_AUTHOR_DATE", &date)
+        .env("GIT_COMMITTER_DATE", &date)
+        .current_dir(root)
+        .output()
+        .expect("git runs");
+    assert!(done.status.success(), "git commit: {done:?}");
+}
+
+#[test]
+fn the_history_opens_with_the_hash_the_subject_and_who_wrote_it_when() {
+    let root = a_repository("history");
+    std::fs::write(root.join("a.rs"), "one\n").expect("written");
+    git(&root, &["add", "a.rs"]);
+    // Two days before the test runs, so the phrase is the same whenever the
+    // suite runs -- a fixed timestamp would read as "3 years ago" next year.
+    let two_days_ago = crawrad_vcs::log::now() - 2 * 24 * 60 * 60;
+    commit_at(&root, "the only commit", two_days_ago);
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    assert!(!panel.history_open, "it starts closed");
+
+    panel.open_history().expect("the history is read");
+    assert!(panel.history_open);
+    let rows = panel.view_history();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].0.len(), 7, "the short hash: {rows:?}");
+    assert_eq!(rows[0].1, "the only commit");
+    assert_eq!(rows[0].2, "Test - 2 days ago");
+    assert!(panel.history_left_over().is_empty());
+    assert!(panel.nothing_in_history().is_empty());
+
+    panel.close_history();
+    assert!(!panel.history_open, "closing closes it");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_history_draws_twelve_rows_and_says_that_the_older_ones_are_not_shown() {
+    // A list that stops at twelve without saying so looks like a repository
+    // with twelve commits in it.
+    let root = a_repository("history-many");
+    let base = crawrad_vcs::log::now() - 60 * 60;
+    for i in 0..HISTORY_ROWS + 3 {
+        std::fs::write(root.join("a.rs"), format!("{i}\n")).expect("written");
+        git(&root, &["add", "a.rs"]);
+        commit_at(&root, &format!("commit {i}"), base + i as u64);
+    }
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel.open_history().expect("the history is read");
+
+    let rows = panel.view_history();
+    assert_eq!(rows.len(), HISTORY_ROWS, "the rows it can draw");
+    // Newest first, so the row at the top is the last commit made.
+    assert_eq!(rows[0].1, format!("commit {}", HISTORY_ROWS + 2));
+    assert_eq!(panel.history_left_over(), "older commits are not shown yet");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn exactly_twelve_commits_leave_nothing_over_to_say() {
+    // One more than the list can draw is what is ASKED for, so the sentence
+    // has to be decided by the thirteenth and not by the twelfth.
+    let root = a_repository("history-twelve");
+    let base = crawrad_vcs::log::now() - 60 * 60;
+    for i in 0..HISTORY_ROWS {
+        std::fs::write(root.join("a.rs"), format!("{i}\n")).expect("written");
+        git(&root, &["add", "a.rs"]);
+        commit_at(&root, &format!("commit {i}"), base + i as u64);
+    }
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel.open_history().expect("the history is read");
+
+    assert_eq!(panel.view_history().len(), HISTORY_ROWS);
+    assert!(
+        panel.history_left_over().is_empty(),
+        "there is nothing past the twelfth: {}",
+        panel.history_left_over()
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_repository_before_its_first_commit_opens_an_empty_history_that_says_so() {
+    let root = a_repository("history-unborn");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .open_history()
+        .expect("an unborn branch is not an error");
+
+    assert!(panel.history_open, "it opens");
+    assert!(panel.view_history().is_empty());
+    assert_eq!(panel.nothing_in_history(), "nothing has been committed yet");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_history_of_a_folder_outside_a_repository_refuses_in_our_words() {
+    let folder = std::env::temp_dir().join(format!("crawrad-panel-nohist-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("the folder is made");
+
+    let mut panel = SourceControl::default();
+    panel
+        .open(&folder)
+        .expect("a folder outside a repository is read");
+    let why = panel.open_history().expect_err("there is no repository");
+    assert_eq!(why, Blocked::NoRepository.say());
+    assert!(!panel.history_open, "a refusal does not open it");
+
+    let _ = std::fs::remove_dir_all(&folder);
+}

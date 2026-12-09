@@ -15,6 +15,16 @@
 
 pub use makepad_widgets;
 
+/// **A colour as four floats, as the Makepad shader wants it.**
+///
+/// It lives here and not in the shell because `Vec4` is this crate's type:
+/// turning a project's `[f32; 4]` into one is the runtime's conversion, and
+/// the IDE that asked for it is only one of its callers.
+#[inline]
+pub fn rgba_to_vec4(c: [f32; 4]) -> makepad_widgets::Vec4 {
+    makepad_widgets::vec4(c[0], c[1], c[2], c[3])
+}
+
 pub mod breadcrumb;
 pub mod canvas;
 pub mod chips;

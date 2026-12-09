@@ -26,6 +26,13 @@ pub type ScWayParts = (String, String, bool);
 /// One row of the branch menu: `(name, this is the one we are on)`.
 pub type ScBranchParts = (String, bool);
 
+/// One row of the history: `(short hash, subject, who wrote it and when)`.
+///
+/// The hash is drawn in the code font and the rest in the panel's: a hash is
+/// a token to be copied character by character, and a proportional font makes
+/// `1`, `l` and `I` the same shape.
+pub type ScHistoryParts = (String, String, String);
+
 /// One row of the remote menu: `(label, why it cannot run)`.
 ///
 /// The second is empty when it can. A row that cannot run is still drawn,
@@ -68,6 +75,8 @@ pub enum SourceControlAction {
     StartBranch,
     /// Open or close the menu of ways to reach the remote.
     SharesMenu,
+    /// Open or close the branch's history.
+    HistoryMenu,
     /// One of those ways was picked, by its index in
     /// `crawrad_host::source_control::ShareWay::ALL`.
     Share(usize),
@@ -238,6 +247,62 @@ live_design! {
         here = <ScMuted> { draw_text: { text_style: { font_size: 8.0 } color: #de5a2b } }
     }
 
+    // A CLOCK, drawn. The icon is ink in a shader and not a glyph from a
+    // font, for the reason the whole chrome is: a font is a licence and a
+    // dependency, and a character picked out of one is not a set.
+    ScHistory = <Button> {
+        width: 22.0, height: 22.0, text: ""
+        draw_bg: {
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let c = self.rect_size * 0.5;
+                let ink = mix(#b7b7ba, #ffffff, self.hover);
+                // The face: a ring, so the hands are read against the panel
+                // and not against a filled disc.
+                sdf.circle(c.x, c.y, 6.5);
+                sdf.stroke(ink, 1.4);
+                // Ten past ten, which is where a clock in an icon always
+                // points: the two hands are furthest apart there, so neither
+                // disappears into the other at this size.
+                sdf.move_to(c.x, c.y);
+                sdf.line_to(c.x, c.y - 3.6);
+                sdf.stroke(ink, 1.4);
+                sdf.move_to(c.x, c.y);
+                sdf.line_to(c.x + 2.8, c.y + 1.2);
+                sdf.stroke(ink, 1.4);
+                return sdf.result;
+            }
+        }
+    }
+
+    // One commit of the history. A View and not a Button, for the reason
+    // `ScWay` is one: a Button brings a height of its own, and twelve of
+    // them turn a list into a column of gaps.
+    ScCommit = <View> {
+        width: Fill, height: Fit,
+        flow: Down,
+        show_bg: true,
+        draw_bg: { color: #00000000 }
+        padding: { left: 10.0, right: 10.0, top: 4.0, bottom: 4.0 },
+        top = <View> {
+            width: Fill, height: Fit,
+            flow: Right, align: { y: 0.5 },
+            spacing: 6.0,
+            // The hash in the CODE font, where `1`, `l` and `I` are three
+            // shapes: it is a token a person copies character by character.
+            hash = <ScCode> {
+                draw_text: { text_style: { font_size: 8.5 } color: #de5a2b }
+            }
+            // `Fit` and `clip_x` above it: asked to Fill, this Makepad WRAPS
+            // the text, and a subject of two lines climbs over the row above.
+            subject = <ScText> { draw_text: { text_style: { font_size: 8.5 } } }
+        }
+        who = <ScMuted> {
+            width: Fill, height: Fit,
+            draw_text: { text_style: { font_size: 8.0 } }
+        }
+    }
+
     ScRow = <View> {
         width: Fill, height: 22.0,
         flow: Overlay,
@@ -358,6 +423,7 @@ live_design! {
                 }
             }
             spacer = <View> { width: Fill, height: 1.0 }
+            history_open = <ScHistory> {}
             refresh = <ScRefresh> {}
         }
         // The menu of ways to reach the remote, under the indicator that
@@ -466,6 +532,38 @@ live_design! {
             branch_11 = <ScBranch> {}
             // What the rows had no room for. A menu that stops without
             // saying so looks like a repository with that many branches.
+            left_over = <ScMuted> {
+                width: Fill, height: 0.0,
+                margin: { left: 10.0 },
+                draw_text: { text_style: { font_size: 8.0 } }
+            }
+        }
+        // The branch's history, under the header that opens it. The same box
+        // the other three menus are, because it is the same thing: a list
+        // that appears over the panel and goes away again.
+        history = <RoundedView> {
+            width: Fill, height: Fit,
+            flow: Down,
+            visible: false,
+            clip_x: true,
+            margin: { left: 12.0, right: 12.0, bottom: 6.0 },
+            padding: { top: 4.0, bottom: 4.0 },
+            draw_bg: { border_radius: 4.0, border_size: 1.0, color: #26292b, border_color: #4d4f52 }
+            commit_0 = <ScCommit> {}
+            commit_1 = <ScCommit> {}
+            commit_2 = <ScCommit> {}
+            commit_3 = <ScCommit> {}
+            commit_4 = <ScCommit> {}
+            commit_5 = <ScCommit> {}
+            commit_6 = <ScCommit> {}
+            commit_7 = <ScCommit> {}
+            commit_8 = <ScCommit> {}
+            commit_9 = <ScCommit> {}
+            commit_10 = <ScCommit> {}
+            commit_11 = <ScCommit> {}
+            // What the rows had no room for, or the one sentence that
+            // replaces them: a repository before its first commit is not an
+            // empty box, it is something true to say.
             left_over = <ScMuted> {
                 width: Fill, height: 0.0,
                 margin: { left: 10.0 },
@@ -627,6 +725,25 @@ const BRANCHES: [LiveId; 12] = [
     live_id!(branch_9),
     live_id!(branch_10),
     live_id!(branch_11),
+];
+
+/// The rows of the history, in order.
+///
+/// As many as `crawrad_host::source_control::HISTORY_ROWS`, which is what
+/// decides how many the model sends.
+const COMMITS: [LiveId; 12] = [
+    live_id!(commit_0),
+    live_id!(commit_1),
+    live_id!(commit_2),
+    live_id!(commit_3),
+    live_id!(commit_4),
+    live_id!(commit_5),
+    live_id!(commit_6),
+    live_id!(commit_7),
+    live_id!(commit_8),
+    live_id!(commit_9),
+    live_id!(commit_10),
+    live_id!(commit_11),
 ];
 
 /// The four rows of the commit menu, in order.
@@ -877,6 +994,41 @@ impl SourceControlView {
         self.redraw(cx);
     }
 
+    /// Fills the history, and shows or hides it.
+    ///
+    /// `left_over` is the sentence under the rows, already worded by the
+    /// model: what the twelve rows had no room for, or -- in a repository
+    /// before its first commit -- that there is nothing to show. A zero
+    /// height rather than hidden, for the reason the branch menu's is: a
+    /// hidden label here still walked its line and left a gap.
+    pub fn set_history(
+        &mut self,
+        cx: &mut Cx,
+        commits: &[ScHistoryParts],
+        left_over: &str,
+        open: bool,
+    ) {
+        self.view.view(id!(history)).set_visible(cx, open);
+        for (i, slot) in COMMITS.into_iter().enumerate() {
+            let row = self.view.view(&[live_id!(history), slot]);
+            let Some((hash, subject, who)) = commits.get(i) else {
+                row.set_visible(cx, false);
+                continue;
+            };
+            row.set_visible(cx, open);
+            row.label(id!(top.hash)).set_text(cx, hash);
+            row.label(id!(top.subject)).set_text(cx, subject);
+            row.label(id!(who)).set_text(cx, who);
+        }
+        let note = self.view.label(id!(history.left_over));
+        note.set_text(cx, left_over);
+        match left_over.is_empty() {
+            true => note.apply_over(cx, live! { height: 0.0, margin: 0.0 }),
+            false => note.apply_over(cx, live! { height: Fit, margin: { left: 10.0, top: 2.0 } }),
+        }
+        self.redraw(cx);
+    }
+
     /// Fills the menu of ways, and shows or hides it.
     pub fn set_ways(&mut self, cx: &mut Cx, ways: &[ScWayParts], open: bool) {
         self.view.view(id!(commit_bar.ways)).set_visible(cx, open);
@@ -984,6 +1136,9 @@ impl SourceControlView {
         }
         if self.view.button(id!(header.shares_open)).clicked(actions) {
             return SourceControlAction::SharesMenu;
+        }
+        if self.view.button(id!(header.history_open)).clicked(actions) {
+            return SourceControlAction::HistoryMenu;
         }
         for (i, slot) in SHARES.into_iter().enumerate() {
             let row = self.view.view(&[live_id!(shares), slot]);
@@ -1166,6 +1321,18 @@ impl SourceControlViewRef {
     ) {
         if let Some(mut inner) = self.borrow_mut() {
             inner.set_branches(cx, branches, left_over, open);
+        }
+    }
+
+    pub fn set_history(
+        &self,
+        cx: &mut Cx,
+        commits: &[ScHistoryParts],
+        left_over: &str,
+        open: bool,
+    ) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.set_history(cx, commits, left_over, open);
         }
     }
 

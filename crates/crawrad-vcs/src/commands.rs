@@ -235,6 +235,49 @@ pub fn pull(root: &Path) -> Result<String, String> {
     git_quiet(root, &["pull", "--rebase"])
 }
 
+/// **The commits behind the checked-out branch**, newest first.
+///
+/// `limit` is what the panel can draw. There is no way to ask git for "all
+/// of it" here and a reason: a repository with a hundred thousand commits
+/// would have every one of them read, parsed and allocated so a list of
+/// twelve rows could throw the rest away.
+///
+/// The shape of the answer is [`crate::log::FORMAT`], read by
+/// [`crate::log::parse`]. `-z` ends each record with a NUL so that a subject
+/// with a newline in it -- which `%s` cannot produce, but a future `%B`
+/// could -- still ends where git says it ends.
+///
+/// **An unborn repository answers an EMPTY LIST, not an error.** `git log`
+/// there fails with *your current branch 'main' does not have any commits
+/// yet*, and that is not a failure the panel should put in the status bar:
+/// the branch exists, nothing has been committed to it, and an empty history
+/// is the honest picture. The same decision as [`branches`].
+///
+/// # Errors
+///
+/// A phrase for the status bar, when git could not be run or refused for
+/// any other reason -- a broken repository, or a `root` that is not one.
+#[note("commands-history")]
+pub fn history(root: &Path, limit: usize) -> Result<Vec<crate::log::Commit>, String> {
+    let count = format!("-{limit}");
+    let format = format!("--format={}", crate::log::FORMAT);
+    match git_out(root, &["log", "-z", &count, &format]) {
+        Ok(said) => Ok(crate::log::parse(&said)),
+        Err(why) if unborn(&why) => Ok(Vec::new()),
+        Err(why) => Err(why),
+    }
+}
+
+/// Whether git's refusal is the one that means "nothing committed yet".
+///
+/// Read from the sentence and not from an exit code, because git exits 128
+/// for this and for a dozen real failures. The two phrases are git's own,
+/// across the versions this has been measured on.
+#[note("commands-unborn")]
+fn unborn(why: &str) -> bool {
+    why.contains("does not have any commits yet") || why.contains("bad default revision")
+}
+
 /// Runs git with no way to ask a human anything.
 ///
 /// Every command here runs on a thread of the IDE. One that waits for an
