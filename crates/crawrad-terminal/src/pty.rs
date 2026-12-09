@@ -139,8 +139,14 @@ impl LiveTerminal {
     /// One byte, `ETX`. It is not a message to the shell: the pty's own
     /// line discipline reads it and signals the FOREGROUND process group,
     /// which is why it reaches a `cargo run` the panel started and not just
-    /// the shell sitting behind it. On Windows the console host does the
-    /// same translation for its pseudo-console.
+    /// the shell sitting behind it.
+    ///
+    /// **On Windows the byte alone is not enough**, and that was measured:
+    /// the pseudo-console does raise the event, but a process can have
+    /// Ctrl+C ignored and the flag is INHERITED by every child it creates,
+    /// so everything in the pty ignored it. `start` clears the flag before
+    /// the shell exists, through
+    /// `crawrad_os::console::let_ctrl_c_reach_children`.
     ///
     /// This is the first thing #200 asks for, and the reason it is first is
     /// written there: a panel that starts what it cannot stop is a defect,
