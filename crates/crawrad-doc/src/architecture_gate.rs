@@ -579,7 +579,17 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// on closes it and clicking another goes to it, instead of toggling on a
 /// question the dock's bookkeeping answers wrongly.
 /// Measured by the gate itself: it refused 34_871 and printed 34_904.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_904;
+///
+/// Raised to 34_941 on 09/12/2026 (+37) by Publish as a Static Folder
+/// (#156): a web project writes its page into `<project>/publish`, ready
+/// for any static host, with nothing of ours running in the middle.
+///
+/// The shell's share is the three refusals and WHERE the folder goes --
+/// `publish` beside the project's source, and not `target/`, which
+/// `cargo clean` empties. Everything else is `crawrad_project::web_run`,
+/// including the rule that decides whether a folder may be emptied at all.
+/// Measured by the gate itself: it refused 34_904 and printed 34_941.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_941;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

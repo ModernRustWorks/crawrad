@@ -177,6 +177,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Generate | — | `Ctrl+F9` | Generate the Cargo project — with the PROJECT's generator, not the surface selector | `project.generate` |
 | Build... | `Ctrl+Shift+B` | `Shift+F9` | Configure targets, profiles and build project | `project.build_manager` |
 | Build All | — | — | Build all workspace members with cargo build --workspace | `project.build_all` |
+| Publish as a Static Folder | — | — | Write the browser build into <project>/publish, ready for any static host | `project.publish_web` |
 | Clean All | — | — | Remove what every workspace member built, with cargo clean | `project.clean_all` |
 | Options... | — | — | Configure project title and icon | `project.options` |
 | Run Language | — | — | Select language for project execution (empty for system language) | `project.run_language` |

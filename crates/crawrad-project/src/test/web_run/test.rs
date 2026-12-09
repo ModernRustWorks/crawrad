@@ -304,3 +304,87 @@ fn the_card_names_every_step_the_person_waited_for() {
         "{log}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Publishing as a plain folder (#156)
+// ---------------------------------------------------------------------------
+
+fn publish_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("crawrad-publish-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+/// **A folder that is not ours is refused, and nothing in it is touched.**
+///
+/// This is the whole reason the marker exists. A publisher that clears
+/// whatever folder it is pointed at is one typo away from taking somebody's
+/// work.
+#[test]
+fn a_folder_that_is_not_ours_is_refused_with_everything_still_in_it() {
+    let dir = publish_dir("not-ours");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a-year-of-work.txt"), "mine").unwrap();
+
+    let why = super::clear_destination(&dir).expect_err("somebody else's folder");
+    assert!(
+        why.contains("not a published page"),
+        "it said something else: {why}"
+    );
+    assert!(
+        dir.join("a-year-of-work.txt").is_file(),
+        "it deleted a file it had refused to take"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **A folder we published before is emptied**, so the second build does not
+/// land on top of the first.
+#[test]
+fn a_folder_we_published_before_is_emptied() {
+    let dir = publish_dir("ours");
+    std::fs::create_dir_all(dir.join("old_pkg")).unwrap();
+    std::fs::write(dir.join(super::PUBLISH_MARKER), "crawrad web publish\n").unwrap();
+    std::fs::write(dir.join("stale.wasm"), "old bytes").unwrap();
+
+    super::clear_destination(&dir).expect("ours to empty");
+
+    assert!(
+        !dir.join("stale.wasm").exists(),
+        "a stale artifact survived into the new page"
+    );
+    assert!(!dir.join("old_pkg").exists(), "an old folder survived");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An empty folder, and one that was never there, are both ready as they are.
+#[test]
+fn an_empty_folder_and_a_missing_one_are_both_ready() {
+    let missing = publish_dir("missing");
+    super::clear_destination(&missing).expect("a folder nobody made yet");
+    assert!(!missing.exists(), "it created the folder too early");
+
+    let empty = publish_dir("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    super::clear_destination(&empty).expect("an empty folder has nothing to lose");
+    assert!(empty.is_dir(), "it removed an empty folder it was given");
+
+    let _ = std::fs::remove_dir_all(&empty);
+}
+
+/// A path that is a FILE is refused in words, not with a copy over it.
+#[test]
+fn a_file_is_not_a_folder_to_publish_into() {
+    let dir = publish_dir("file");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("page.html");
+    std::fs::write(&file, "<html></html>").unwrap();
+
+    let why = super::clear_destination(&file).expect_err("a file is not a folder");
+    assert!(why.contains("is a file"), "it said something else: {why}");
+    assert!(file.is_file(), "it took the file anyway");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -237,6 +237,105 @@ pub fn build_package_watched(
     Ok(package_dir)
 }
 
+/// The file that says a folder is ours to replace.
+///
+/// Publishing twice has to leave the SECOND build behind, not the two
+/// mixed: a stale `.wasm` beside a fresh `index.html` is a page that half
+/// works, and the person has no way to see it. So a publish empties its
+/// folder first -- and a program that empties folders needs to be very sure
+/// whose folder it is. This marker is that certainty: no marker, no
+/// deleting, and a sentence instead.
+#[note("web-run-publish-marker")]
+pub const PUBLISH_MARKER: &str = ".crawrad-web-publish";
+
+/// **Makes the folder ready to receive a page**, or refuses to touch it.
+///
+/// Three answers, and the third is the one that matters: a folder of ours
+/// is emptied, an empty folder is left alone, and **anything else is
+/// refused** -- with a sentence, having deleted nothing. A publisher that
+/// clears whatever folder it is pointed at is one typo away from taking
+/// somebody's work, and the typo is theirs to survive, not to regret.
+///
+/// Emptying at all is not tidiness: publishing twice has to leave the
+/// SECOND build behind and not the two mixed, because a stale `.wasm`
+/// beside a fresh `index.html` is a page that half works and says nothing.
+///
+/// # Errors
+///
+/// When the path is a file, and when the folder holds something that no
+/// publish of ours wrote.
+#[note("web-run-clear-destination")]
+pub fn clear_destination(into: &Path) -> Result<(), String> {
+    if !into.exists() {
+        return Ok(());
+    }
+    if !into.is_dir() {
+        return Err(format!("{} is a file, not a folder", into.display()));
+    }
+    let ours = into.join(PUBLISH_MARKER).is_file();
+    let empty = std::fs::read_dir(into)
+        .map(|mut d| d.next().is_none())
+        .unwrap_or(false);
+    if ours {
+        return std::fs::remove_dir_all(into)
+            .map_err(|e| format!("cannot clear {}: {e}", into.display()));
+    }
+    if empty {
+        return Ok(());
+    }
+    Err(format!(
+        "{} already holds something that is not a published page. Choose an          empty folder, or one published before.",
+        into.display()
+    ))
+}
+
+/// **Publishes a web project as a plain folder**, ready for any static host.
+///
+/// It is the page the dev server already serves, copied out of
+/// `target/` to somewhere the person keeps: `index.html`, the `.wasm`, the
+/// JavaScript that loads it, and every `resources/` folder the build
+/// gathered. Nothing of ours runs in the middle -- that is the whole point
+/// of the issue (#156).
+///
+/// # Errors
+///
+/// With the build's own words when the build failed, and with a sentence of
+/// ours when the folder is somebody else's: an existing folder is emptied
+/// ONLY when it carries [`PUBLISH_MARKER`], which no folder has unless a
+/// publish of ours wrote it.
+#[note("web-run-publish")]
+pub fn publish(root: &Path, package: &str, into: &Path) -> Result<PathBuf, String> {
+    publish_watched(root, package, into, &mut |_| {})
+}
+
+/// The same, telling `watch` every step as it happens.
+///
+/// # Errors
+///
+/// As [`publish`].
+#[note("web-run-publish-watched")]
+pub fn publish_watched(
+    root: &Path,
+    package: &str,
+    into: &Path,
+    watch: &mut dyn FnMut(Step<'_>),
+) -> Result<PathBuf, String> {
+    clear_destination(into)?;
+    let built = build_package_watched(root, package, watch)?;
+    watch(Step::Stage {
+        action: "Publishing",
+        what: &format!("{package} to {}", into.display()),
+    });
+    copy_dir_all(&built, into).map_err(|e| format!("cannot copy the page: {e}"))?;
+    std::fs::write(
+        into.join(PUBLISH_MARKER),
+        "crawrad web publish
+",
+    )
+    .map_err(|e| format!("cannot mark the folder: {e}"))?;
+    Ok(into.to_path_buf())
+}
+
 fn content_type(path: &Path) -> &'static str {
     match path.extension().and_then(|s| s.to_str()).unwrap_or("") {
         "html" | "htm" => "text/html",

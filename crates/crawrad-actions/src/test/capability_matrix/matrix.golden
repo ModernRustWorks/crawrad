@@ -82,6 +82,7 @@ editor.open                              x    x       x       x    x        x
 project.generate                         .    .       .       x    x        .    
 project.build_manager                    .    x       x       x    x        x    
 project.build_all                        .    .       .       .    .        .    
+project.publish_web                      .    x       x       x    x        x    
 project.clean_all                        .    .       .       .    .        .    
 project.options                          .    x       x       x    x        x    
 project.run_language                     .    x       .       x    x        x    
