@@ -14,7 +14,7 @@ fn send_request(url: &str, path: &str) -> String {
 
 #[test]
 fn index_html_names_wasm_target() {
-    let html = index_html("my_app");
+    let html = index_html("my_app", true);
     assert!(html.contains("<title>my_app</title>"));
     assert!(html.contains("fetch_and_instantiate_wasm('./my_app.wasm')"));
 }
@@ -385,6 +385,72 @@ fn a_file_is_not_a_folder_to_publish_into() {
     let why = super::clear_destination(&file).expect_err("a file is not a folder");
     assert!(why.contains("is a file"), "it said something else: {why}");
     assert!(file.is_file(), "it took the file anyway");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **The served page watches; the published page must not** (#155).
+///
+/// `auto_reload.js` long-polls `/$watch`, and treats an error as the server
+/// having gone away: it reloads the page 500 ms later, and then again, for
+/// ever. On a static host there is no `/$watch` and never will be, so a
+/// published page carrying that script is a page that flickers on somebody
+/// else's site until they close the tab.
+#[test]
+fn only_the_served_page_watches_for_a_new_build() {
+    let served = index_html("my_app", true);
+    assert!(
+        served.contains("auto_reload.js"),
+        "the served page does not watch, so a rebuild would not reach it"
+    );
+
+    let published = index_html("my_app", false);
+    assert!(
+        !published.contains("auto_reload.js"),
+        "a published page would reload itself for ever on a static host"
+    );
+    // And it is the same page otherwise: one line apart, not two documents.
+    assert!(published.contains("my_app.wasm") && published.contains("full_canvas"));
+}
+
+/// **The page's long poll is answered when a new build lands** (#155).
+///
+/// `auto_reload.js` holds a request open and reloads on `file_change`. The
+/// contract is the script's, not ours — it ships with Makepad and we copy
+/// it into the page — so this drives it exactly as the browser would.
+#[test]
+fn the_watch_request_waits_and_then_says_the_page_may_reload() {
+    let dir = std::env::temp_dir().join(format!("crawrad-watch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("index.html"), "<h1>page</h1>").unwrap();
+
+    let server = WebServer::start(dir.clone()).expect("a server on a free port");
+    let url = server.url();
+
+    // The page asks and waits; the IDE finishes a build meanwhile.
+    let asking = std::thread::spawn({
+        let url = url.clone();
+        move || send_request(&url, "/$watch?12345")
+    });
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    server.rebuilt();
+    let answer = asking.join().expect("the watch request came back");
+
+    assert!(answer.starts_with("HTTP/1.1 200"), "it said: {answer}");
+    assert!(
+        answer.contains("\"type\":\"file_change\""),
+        "the page was not told to reload: {answer}"
+    );
+
+    // And while a build is RUNNING, the page is told so instead, which is
+    // what puts "Rebuilding application..." in the tab.
+    server.building();
+    let said = send_request(&url, "/$watch?999");
+    assert!(
+        said.contains("\"type\":\"build_start\""),
+        "the page was not told a build had begun: {said}"
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }
