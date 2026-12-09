@@ -31,9 +31,11 @@ impl IdeApp {
         let ways = self.source_control.view_ways();
         let branches = self.source_control.view_branches();
         let left_over = self.source_control.branches_left_over();
+        let shares = self.source_control.view_shares();
         let view = self.sc_view();
         view.set_view(cx, head, rows);
         view.set_ways(cx, &ways, self.source_control.ways_open);
+        view.set_shares(cx, &shares, self.source_control.shares_open);
         view.set_branches(cx, &branches, &left_over, self.source_control.branches_open);
         view.set_find_branch(cx, &self.source_control.new_branch);
     }
@@ -92,6 +94,22 @@ impl IdeApp {
             }
             SourceControlAction::StartBranch => self.source_control.start_branch().map(|said| {
                 self.status = Some(said);
+                self.change_tracker = Default::default();
+                self.rebase_change_bars(cx);
+            }),
+            SourceControlAction::SharesMenu => {
+                match self.source_control.shares_open {
+                    true => self.source_control.close_shares(),
+                    false => self.source_control.open_shares(),
+                }
+                Ok(())
+            }
+            // Pull, Push and Sync reach the remote, so the bars are measured
+            // against a commit that may have moved under them.
+            SourceControlAction::Share(at) => self.source_control.share_at(at).map(|said| {
+                if !said.is_empty() {
+                    self.status = Some(said);
+                }
                 self.change_tracker = Default::default();
                 self.rebase_change_bars(cx);
             }),

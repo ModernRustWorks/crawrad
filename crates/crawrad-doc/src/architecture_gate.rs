@@ -528,7 +528,19 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// git again -- the same thing a commit already does here.
 /// Measured by the gate itself on the merged tree: it refused 34_798 and
 /// printed 34_832.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_832;
+///
+/// Raised to 34_850 on 09/12/2026 (+18) by Pull, Push and Sync standing on
+/// their own: the indicator that says how far the branch is from its
+/// upstream is the button that opens them, and `push` publishes a branch the
+/// remote has never seen instead of being refused by git.
+///
+/// Eighteen lines, the smallest brick of the three, and glue like the
+/// others: which ways there are, why a way is refused, and where to publish
+/// to all come from `crawrad_host::source_control`. The shell's share is the
+/// change bars again -- a pull can move the commit the bars were measured
+/// against, so they are read from git afresh.
+/// Measured by the gate itself: it refused 34_832 and printed 34_850.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_850;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

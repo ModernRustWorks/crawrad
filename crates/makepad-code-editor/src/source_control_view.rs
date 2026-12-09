@@ -26,6 +26,13 @@ pub type ScWayParts = (String, String, bool);
 /// One row of the branch menu: `(name, this is the one we are on)`.
 pub type ScBranchParts = (String, bool);
 
+/// One row of the remote menu: `(label, why it cannot run)`.
+///
+/// The second is empty when it can. A row that cannot run is still drawn,
+/// with its sentence under it: an item that disappears teaches the person
+/// that the panel is missing features.
+pub type ScShareParts = (String, String);
+
 /// The head: `(branch, tracking, why Commit is blocked, Commit enabled, the
 /// one sentence that replaces the list, the Discard question)`.
 ///
@@ -59,6 +66,11 @@ pub enum SourceControlAction {
     SwitchTo(usize),
     /// Start a branch with the name in the box, and move to it.
     StartBranch,
+    /// Open or close the menu of ways to reach the remote.
+    SharesMenu,
+    /// One of those ways was picked, by its index in
+    /// `crawrad_host::source_control::ShareWay::ALL`.
+    Share(usize),
     /// A heading was clicked: fold it or open it.
     Fold(usize),
     /// A file row was clicked: open the file.
@@ -294,9 +306,41 @@ live_design! {
                     color: #00000000, color_hover: #262a31, color_down: #262a31
                 }
             }
-            tracking = <ScMuted> { draw_text: { text_style: { font_size: 8.5 } } }
+            // How far the branch is from its upstream IS the control that
+            // reaches the remote: it is the thing a person looks at to know
+            // whether they are behind, so it is where they reach to fix it.
+            // A Button and not a Label, and its text can be empty -- level
+            // with the upstream there is nothing to report, and the row
+            // keeps a word (`Remote`) so the way out never disappears.
+            shares_open = <Button> {
+                width: Fit, height: 20.0, margin: 0.0,
+                padding: { left: 6.0, right: 6.0 },
+                text: ""
+                draw_text: {
+                    text_style: <THEME_FONT_REGULAR> { font_size: 8.5 }
+                    color: #b7b7ba, color_hover: #ffffff, color_down: #ffffff
+                }
+                draw_bg: {
+                    border_radius: 3.0, border_size: 0.0,
+                    color: #00000000, color_hover: #262a31, color_down: #262a31
+                }
+            }
             spacer = <View> { width: Fill, height: 1.0 }
             refresh = <ScRefresh> {}
+        }
+        // The menu of ways to reach the remote, under the indicator that
+        // opens it. `ScWay` again, and not a template of its own: these rows
+        // are the same shape as the commit menu's -- a label, and the
+        // sentence that refuses it under the label.
+        shares = <RoundedView> {
+            width: Fill, height: Fit,
+            flow: Down,
+            visible: false,
+            margin: { left: 12.0, right: 12.0, bottom: 6.0 },
+            draw_bg: { border_radius: 4.0, border_size: 1.0, color: #26292b, border_color: #4d4f52 }
+            share_0 = <ScWay> {}
+            share_1 = <ScWay> {}
+            share_2 = <ScWay> {}
         }
         // The menu of branches, under the name that opens it. The box above
         // the rows does both jobs the reference gives it: it filters what is
@@ -465,6 +509,12 @@ live_design! {
     }
 }
 
+/// The rows of the remote menu, in order.
+///
+/// As many as `crawrad_host::source_control::ShareWay::ALL`, which is what
+/// decides how many the model sends.
+const SHARES: [LiveId; 3] = [live_id!(share_0), live_id!(share_1), live_id!(share_2)];
+
 /// The rows of the branch menu, in order.
 ///
 /// As many as `crawrad_host::source_control::BRANCH_ROWS`, which is what
@@ -622,6 +672,37 @@ impl Widget for SourceControlView {
 
 impl SourceControlView {
     /// Paints the head and the lists.
+    /// Fills the menu of ways to reach the remote, and shows or hides it.
+    ///
+    /// The same shape as `set_ways`, down to the height trick: a hidden
+    /// label still walks its line in this Makepad, so a row with no sentence
+    /// gets a height of zero rather than `visible: false`.
+    pub fn set_shares(&mut self, cx: &mut Cx, shares: &[ScShareParts], open: bool) {
+        self.view.view(id!(shares)).set_visible(cx, open);
+        for (i, slot) in SHARES.into_iter().enumerate() {
+            let row = self.view.view(&[live_id!(shares), slot]);
+            let Some((label, why)) = shares.get(i) else {
+                row.set_visible(cx, false);
+                continue;
+            };
+            row.set_visible(cx, open);
+            row.label(id!(label)).set_text(cx, label);
+            let ink = match why.is_empty() {
+                true => vec4(0.906, 0.906, 0.918, 1.0),
+                false => vec4(0.482, 0.482, 0.494, 1.0),
+            };
+            row.label(id!(label))
+                .apply_over(cx, live! { draw_text: { color: (ink) } });
+            let note = row.label(id!(warning));
+            note.set_text(cx, why);
+            match why.is_empty() {
+                true => note.apply_over(cx, live! { height: 0.0, margin: 0.0 }),
+                false => note.apply_over(cx, live! { height: Fit, margin: { top: 2.0 } }),
+            }
+        }
+        self.redraw(cx);
+    }
+
     /// Fills the menu of branches, and shows or hides it.
     ///
     /// `left_over` is what the rows had no room for, already worded by the
@@ -696,9 +777,17 @@ impl SourceControlView {
         self.view
             .button(id!(header.branch_open))
             .set_text(cx, &branch);
+        // Level with the upstream there is nothing to report, and the model
+        // sends an empty string for it -- but the control that reaches the
+        // remote must not disappear when there is nothing to say, or Pull
+        // becomes unreachable exactly when it is the only thing left to do.
+        let remote = match tracking.is_empty() {
+            true => "Remote".to_string(),
+            false => tracking.clone(),
+        };
         self.view
-            .label(id!(header.tracking))
-            .set_text(cx, &tracking);
+            .button(id!(header.shares_open))
+            .set_text(cx, &remote);
         self.view.label(id!(commit_bar.why)).set_text(cx, &why);
         let commit = self.view.button(id!(commit_bar.commit_row.commit));
         commit.set_enabled(cx, can_commit);
@@ -751,6 +840,15 @@ impl SourceControlView {
         }
         if self.view.button(id!(header.branch_open)).clicked(actions) {
             return SourceControlAction::BranchMenu;
+        }
+        if self.view.button(id!(header.shares_open)).clicked(actions) {
+            return SourceControlAction::SharesMenu;
+        }
+        for (i, slot) in SHARES.into_iter().enumerate() {
+            let row = self.view.view(&[live_id!(shares), slot]);
+            if row.finger_up(actions).is_some_and(|f| f.is_over) {
+                return SourceControlAction::Share(i);
+            }
         }
         if self
             .view
@@ -877,7 +975,7 @@ impl SourceControlView {
             .collect();
         serde_json::json!({
             "branch": self.view.button(id!(header.branch_open)).text(),
-            "tracking": self.view.label(id!(header.tracking)).text(),
+            "tracking": self.view.button(id!(header.shares_open)).text(),
             "why": self.view.label(id!(commit_bar.why)).text(),
             "empty": self.view.label(id!(empty)).text(),
             "question": self.view.view(id!(question_bar)).label(id!(question)).text(),
@@ -898,6 +996,12 @@ impl SourceControlViewRef {
     pub fn set_ways(&self, cx: &mut Cx, ways: &[ScWayParts], open: bool) {
         if let Some(mut inner) = self.borrow_mut() {
             inner.set_ways(cx, ways, open);
+        }
+    }
+
+    pub fn set_shares(&self, cx: &mut Cx, shares: &[ScShareParts], open: bool) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.set_shares(cx, shares, open);
         }
     }
 

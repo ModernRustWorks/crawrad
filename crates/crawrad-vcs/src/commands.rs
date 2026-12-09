@@ -321,6 +321,46 @@ pub fn switch_to(root: &Path, branch: &str) -> Result<String, String> {
     git_quiet(root, &["switch", branch])
 }
 
+/// **The remotes this repository knows**, in git's order.
+///
+/// # Errors
+///
+/// A phrase for the status bar. An empty list is not an error: a repository
+/// with no remote is a working repository, and the answer the panel needs.
+#[note("commands-remotes")]
+pub fn remotes(root: &Path) -> Result<Vec<String>, String> {
+    let said = git_out(root, &["remote"])?;
+    Ok(said
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
+/// **Publishes a branch the remote has never seen.**
+///
+/// And sets it to follow the copy it creates there.
+///
+/// `--set-upstream`, which is what makes this different from [`push`]. A
+/// branch started here has no upstream, and a plain `git push` then fails
+/// with `fatal: The current branch <name> has no upstream branch` and exits
+/// **128** -- telling the person to go and type git somewhere else, which is
+/// the one thing an IDE exists to spare them. Measured, in a real
+/// repository, in `src/test/commands/test.rs`.
+///
+/// # Errors
+///
+/// git's own words: the remote refused, the credential was missing, or a
+/// branch of that name is already there with other commits on it.
+#[note("commands-publish")]
+pub fn publish(root: &Path, remote: &str, branch: &str) -> Result<String, String> {
+    git_quiet(
+        root,
+        &["push", "--porcelain", "--set-upstream", remote, branch],
+    )
+}
+
 /// **Starts a branch here, and moves to it.**
 ///
 /// # Errors
