@@ -358,7 +358,7 @@ live_design! {
                 margin: { left: 4.0, right: 4.0, bottom: 4.0 },
                 find = <TextInput> {
                     width: Fill, height: 24.0,
-                    empty_text: "Find a branch, or name a new one"
+                    empty_text: "Find a branch, or name one"
                 }
                 start = <Button> {
                     width: Fit, height: 24.0, margin: 0.0,
@@ -579,6 +579,41 @@ pub struct SourceControlView {
     rows: Vec<ScRowParts>,
     #[rust]
     row_rects: Vec<(usize, Rect)>,
+    /// The branch's whole name, while the button may be showing less of it.
+    ///
+    /// The head cuts the name to keep the row's other two controls on the
+    /// panel; what an agent reads must still be the branch git is on.
+    #[rust]
+    branch: String,
+}
+
+/// How many characters of the branch name the head has room for.
+///
+/// Measured on the running IDE (09/12/2026) and not chosen. The head is one
+/// row: the name, the control that reaches the remote, and Refresh. The
+/// name asks for as much room as it wants, so a long one ate the row and
+/// **pushed Refresh off the panel** -- `feat/the-panel-publishes-a-branch`
+/// did exactly that, and a control that disappears when the name grows is
+/// worse than a cut name.
+///
+/// The widest the remote control gets is `12 ahead, 12 behind`, so the room
+/// left for the name is counted against that and not against `Remote`.
+const BRANCH_ROOM: usize = 22;
+
+/// The name, cut to what the head can show, with a mark where it was cut.
+///
+/// Characters and not bytes: a branch name may carry any of them, and
+/// cutting a name in the middle of one panics.
+fn branch_shown(name: &str) -> String {
+    let count = name.chars().count();
+    if count <= BRANCH_ROOM {
+        return name.to_string();
+    }
+    // The END is what tells two branches apart -- `feat/the-panel-switches`
+    // and `feat/the-panel-publishes` share everything else -- so the cut
+    // takes from the FRONT.
+    let keep: String = name.chars().skip(count - BRANCH_ROOM + 1).collect();
+    format!("…{keep}")
 }
 
 impl Widget for SourceControlView {
@@ -774,9 +809,10 @@ impl SourceControlView {
 
     pub fn set_view(&mut self, cx: &mut Cx, head: ScHeadParts, rows: Vec<ScRowParts>) {
         let (branch, tracking, why, can_commit, empty, question) = head;
+        self.branch = branch.clone();
         self.view
             .button(id!(header.branch_open))
-            .set_text(cx, &branch);
+            .set_text(cx, &branch_shown(&branch));
         // Level with the upstream there is nothing to report, and the model
         // sends an empty string for it -- but the control that reaches the
         // remote must not disappear when there is nothing to say, or Pull
@@ -974,7 +1010,7 @@ impl SourceControlView {
             )
             .collect();
         serde_json::json!({
-            "branch": self.view.button(id!(header.branch_open)).text(),
+            "branch": self.branch.clone(),
             "tracking": self.view.button(id!(header.shares_open)).text(),
             "why": self.view.label(id!(commit_bar.why)).text(),
             "empty": self.view.label(id!(empty)).text(),
@@ -1065,3 +1101,7 @@ impl SourceControlViewRef {
             .unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+#[path = "test/source_control_view/test.rs"]
+mod tests;

@@ -751,7 +751,7 @@ impl SourceControl {
         // the remote has never seen has no upstream to bring in from. Push
         // is the way OUT of that state, so it is the one that stays live.
         if self.status.upstream.is_none() && way != ShareWay::Push {
-            return Some("This branch is not on the remote yet. Publish it first.".to_string());
+            return Some("Not on the remote yet. Publish it first.".to_string());
         }
         None
     }
@@ -1240,9 +1240,19 @@ pub fn row_of(change: &Change, group: Group) -> Option<FileRow> {
             change.worktree
         }
     };
-    let (folder, name) = match change.path.rsplit_once('/') {
+    // git reports a whole untracked FOLDER as ONE entry, with a trailing
+    // slash: `?? .crawrad/`. Splitting that on the last slash leaves the name
+    // empty and draws a row with nothing on it -- measured on the running IDE
+    // (09/12/2026). The folder IS the thing being reported, so it is the
+    // name, and the slash stays on it to say which of the two it is.
+    let whole = change.path.trim_end_matches('/');
+    let (folder, name) = match whole.rsplit_once('/') {
         Some((folder, name)) => (folder.to_string(), name.to_string()),
-        None => (String::new(), change.path.clone()),
+        None => (String::new(), whole.to_string()),
+    };
+    let name = match change.path.ends_with('/') {
+        true => format!("{name}/"),
+        false => name,
     };
     Some(FileRow {
         path: change.path.clone(),

@@ -1517,7 +1517,7 @@ fn a_branch_the_remote_has_never_seen_offers_only_publish() {
     // upstream to bring anything in from.
     for row in [&rows[0], &rows[2]] {
         assert!(
-            row.1.contains("not on the remote yet"),
+            row.1.contains("Not on the remote yet"),
             "{} was offered with nothing to pull from: {}",
             row.0,
             row.1
@@ -1581,7 +1581,7 @@ fn a_refused_row_runs_nothing_and_gives_back_its_own_sentence() {
     let why = panel
         .share_at(0)
         .expect_err("there is nothing to pull from");
-    assert!(why.contains("not on the remote yet"), "it said: {why}");
+    assert!(why.contains("Not on the remote yet"), "it said: {why}");
     assert_eq!(their_last(&bare), "the first commit");
 
     let _ = std::fs::remove_dir_all(&root);
@@ -1730,4 +1730,30 @@ fn two_remotes_are_not_guessed_between() {
 
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn a_whole_untracked_folder_is_a_row_with_the_folder_s_name_on_it() {
+    // git reports an untracked FOLDER as one entry with a trailing slash.
+    // Splitting that on the last slash used to leave the name empty, and the
+    // panel drew a row with nothing on it -- seen on the running IDE.
+    let one = panel(vec![change(
+        ".crawrad/",
+        State::Untracked,
+        State::Untracked,
+    )]);
+    let rows = one.rows(Group::Unstaged);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, ".crawrad/", "the row had no name on it");
+    assert_eq!(rows[0].folder, "", "the folder IS the thing being reported");
+
+    // And one deeper down keeps the folders above it apart from its name.
+    let deep = panel(vec![change(
+        "crates/crawrad-ide/target/",
+        State::Untracked,
+        State::Untracked,
+    )]);
+    let rows = deep.rows(Group::Unstaged);
+    assert_eq!(rows[0].name, "target/");
+    assert_eq!(rows[0].folder, "crates/crawrad-ide");
 }
