@@ -966,14 +966,12 @@ fn the_menu_lists_four_ways_in_the_order_of_the_reference() {
 }
 
 #[test]
-fn the_two_that_are_not_wired_say_so_instead_of_doing_nothing() {
-    let mut panel = panel(vec![change("a.rs", State::Modified, State::Unchanged)]);
-    panel.message = "a real message".to_string();
-
-    for way in [CommitWay::AndPush, CommitWay::AndSync] {
-        assert!(!way.is_wired());
-        let why = panel.commit_by(way).expect_err("it must refuse out loud");
-        assert!(why.contains("#153"), "{way:?} said: {why}");
+fn every_way_of_committing_does_something_now() {
+    // This test used to prove the opposite: that Push and Sync refused out
+    // loud, naming the brick that would wire them. The brick landed, so the
+    // test says what is true now.
+    for way in CommitWay::ALL {
+        assert!(way.is_wired(), "{way:?} went quiet again");
     }
 }
 
@@ -1027,8 +1025,12 @@ fn the_menu_rows_carry_their_warning_and_whether_they_can_be_pressed() {
     assert_eq!(ways[0], ("Commit".to_string(), String::new(), true));
     assert!(ways[1].2, "amend can be pressed");
     assert!(!ways[1].1.is_empty(), "and it warns first");
-    assert!(!ways[2].2, "push is not wired");
-    assert!(!ways[3].2, "nor is sync");
+    assert!(ways[2].2, "push is wired now");
+    assert!(ways[3].2, "and so is sync");
+    assert!(
+        ways[2].1.is_empty() && ways[3].1.is_empty(),
+        "only amending rewrites history, so only amending warns"
+    );
 }
 
 #[test]
@@ -1100,4 +1102,141 @@ fn a_file_is_found_when_the_folder_has_two_spellings() {
     );
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+// ---------------------------------------------------------------------------
+// Commit & Push, against a REAL remote
+// ---------------------------------------------------------------------------
+
+/// A repository whose branch tracks a bare one beside it.
+fn with_remote(name: &str) -> (PathBuf, PathBuf) {
+    let root = a_repository(name);
+    let bare =
+        std::env::temp_dir().join(format!("crawrad-panel-{name}-bare-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&bare);
+    std::fs::create_dir_all(&bare).expect("the bare folder");
+    git(&bare, &["init", "-q", "--bare", "--initial-branch", "main"]);
+
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+    git(&root, &["add", "--all", "--"]);
+    git(&root, &["commit", "-q", "-m", "the first commit"]);
+    git(
+        &root,
+        &["remote", "add", "origin", &bare.display().to_string()],
+    );
+    git(&root, &["push", "-q", "-u", "origin", "main"]);
+    (root, bare)
+}
+
+/// The subject of the bare repository's last commit.
+fn their_last(bare: &std::path::Path) -> String {
+    let out = std::process::Command::new("git")
+        .args(["log", "-1", "--format=%s"])
+        .current_dir(bare)
+        .output()
+        .expect("git runs");
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+#[test]
+fn commit_and_push_moves_the_remote_and_says_both() {
+    let (root, bare) = with_remote("push");
+    std::fs::write(root.join("kept.rs"), "one\ntwo\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the second commit".to_string();
+
+    let said = panel
+        .commit_by(CommitWay::AndPush)
+        .expect("committed and pushed");
+
+    assert!(said.contains("pushed"), "it did not say it pushed: {said}");
+    assert_eq!(their_last(&bare), "the second commit");
+    assert!(panel.lines().is_empty(), "nothing is left to show");
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn a_push_that_fails_still_says_the_commit_was_made() {
+    // The commit is made before the remote is touched. A bare "failed"
+    // would read as "you lost your work".
+    let root = a_repository("push-fails");
+    std::fs::write(root.join("kept.rs"), "one\n").expect("written");
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["kept.rs".to_string()])
+        .expect("staged");
+    panel.message = "the first commit".to_string();
+
+    let why = panel
+        .commit_by(CommitWay::AndPush)
+        .expect_err("there is nowhere to push to");
+
+    assert!(
+        why.starts_with("committed, and then"),
+        "it did not say the commit was made: {why}"
+    );
+    assert!(why.contains("push"), "it did not name the step: {why}");
+    assert_eq!(
+        crawrad_vcs::commands::last_commit(&root).expect("there is a commit"),
+        "the first commit",
+        "the commit really is there"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn commit_and_sync_brings_the_other_side_in_before_sending() {
+    let (root, bare) = with_remote("sync");
+
+    // Somebody else pushes while we were working.
+    let other = std::env::temp_dir().join(format!("crawrad-panel-other-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&other);
+    git(
+        &std::env::temp_dir(),
+        &[
+            "clone",
+            "-q",
+            &bare.display().to_string(),
+            &other.display().to_string(),
+        ],
+    );
+    git(&other, &["config", "user.email", "test@example.invalid"]);
+    git(&other, &["config", "user.name", "Test"]);
+    std::fs::write(other.join("theirs.rs"), "from elsewhere\n").expect("written");
+    git(&other, &["add", "--all", "--"]);
+    git(&other, &["commit", "-q", "-m", "a commit from elsewhere"]);
+    git(&other, &["push", "-q"]);
+
+    std::fs::write(root.join("mine.rs"), "mine\n").expect("written");
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel
+        .act(Action::Stage, &["mine.rs".to_string()])
+        .expect("staged");
+    panel.message = "mine".to_string();
+
+    let said = panel
+        .commit_by(CommitWay::AndSync)
+        .expect("pulled and pushed");
+
+    assert!(said.contains("pulled and pushed"), "it said: {said}");
+    assert!(
+        root.join("theirs.rs").exists(),
+        "the other side's file did not arrive"
+    );
+    assert_eq!(their_last(&bare), "mine", "ours did not go out");
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&bare);
+    let _ = std::fs::remove_dir_all(&other);
 }

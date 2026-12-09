@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use super::{commit, committed, discard, last_commit, remove_untracked, stage, unstage};
+use super::{
+    commit, committed, discard, last_commit, pull, push, remove_untracked, stage, unstage,
+};
 use crate::status::{State, read};
 
 /// A repository of its own for each test, built with the person's git.
@@ -269,5 +271,163 @@ fn an_untracked_file_and_a_repository_with_no_commit_have_no_baseline() {
     // There is a commit now, but this file is not in it.
     assert_eq!(committed(&dir, "fresh.rs"), None);
     assert_eq!(committed(&dir, "never/heard/of.rs"), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---------------------------------------------------------------------------
+// Push and pull, against a REAL remote
+// ---------------------------------------------------------------------------
+
+/// A bare repository beside the working one, and a branch that tracks it.
+///
+/// A real remote, on this disk: no network, no credentials, and still the
+/// same `git push` the person would type.
+fn with_remote(name: &str) -> (PathBuf, PathBuf) {
+    let dir = repo(name);
+    let bare = std::env::temp_dir().join(format!("crawrad-vcs-{name}-bare-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&bare);
+    std::fs::create_dir_all(&bare).expect("the bare folder");
+    run(
+        &bare,
+        &["init", "-q", "--bare", "--initial-branch=main", "."],
+    );
+
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+    run(
+        &dir,
+        &["remote", "add", "origin", &bare.display().to_string()],
+    );
+    run(&dir, &["push", "-u", "origin", "main"]);
+    (dir, bare)
+}
+
+#[test]
+fn push_sends_what_the_branch_has_and_says_so() {
+    let (dir, bare) = with_remote("push");
+    write(&dir, "kept.rs", "one\ntwo\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the second commit").expect("committed");
+
+    let said = push(&dir).expect("pushed");
+    assert!(said.contains("main"), "git said: {said}");
+
+    // The remote really moved: its HEAD is the commit we just made.
+    let theirs = crawrad_os::process::no_console("git")
+        .args(["log", "-1", "--format=%s"])
+        .current_dir(&bare)
+        .output()
+        .expect("git runs");
+    assert_eq!(
+        String::from_utf8_lossy(&theirs.stdout).trim(),
+        "the second commit"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn push_with_nothing_to_send_is_not_a_failure() {
+    let (dir, bare) = with_remote("push-nothing");
+
+    push(&dir).expect("everything is already there");
+
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn pull_brings_the_other_side_in() {
+    let (dir, bare) = with_remote("pull");
+    // Somebody else pushes: a second clone is the only honest way to make
+    // a commit arrive from outside.
+    let other = std::env::temp_dir().join(format!("crawrad-vcs-pull-other-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&other);
+    run(
+        &std::env::temp_dir(),
+        &[
+            "clone",
+            "-q",
+            &bare.display().to_string(),
+            &other.display().to_string(),
+        ],
+    );
+    run(&other, &["config", "user.email", "nobody@example.invalid"]);
+    run(&other, &["config", "user.name", "Nobody"]);
+    write(&other, "theirs.rs", "from the other side\n");
+    run(&other, &["add", "--all", "--"]);
+    run(&other, &["commit", "-q", "-m", "a commit from elsewhere"]);
+    run(&other, &["push", "-q"]);
+
+    pull(&dir).expect("pulled");
+
+    assert!(
+        dir.join("theirs.rs").exists(),
+        "the other side's file did not arrive"
+    );
+    assert_eq!(
+        last_commit(&dir).expect("there is a commit"),
+        "a commit from elsewhere"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&bare);
+    let _ = std::fs::remove_dir_all(&other);
+}
+
+#[test]
+fn a_push_with_no_upstream_refuses_with_gits_own_words() {
+    let dir = repo("push-no-upstream");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+
+    let why = push(&dir).expect_err("there is nowhere to push to");
+    // git's own sentence, measured and not guessed: it says `No configured
+    // push destination.`, not a word about upstreams.
+    assert!(
+        why.contains("push destination"),
+        "git said something else: {why}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_push_that_would_need_a_password_fails_instead_of_waiting() {
+    // The whole reason `GIT_TERMINAL_PROMPT=0` is set: this runs on a thread
+    // of the IDE, and a command that waits for an answer waits for ever.
+    // The remote here needs a credential and there is no terminal to ask on.
+    let dir = repo("push-no-prompt");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+    run(
+        &dir,
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://example.invalid/nobody/nothing.git",
+        ],
+    );
+    run(&dir, &["config", "credential.helper", ""]);
+    // No `--set-upstream-to`: there is no `origin/main` to point at until
+    // something has been fetched, and git refuses to invent one. Pushing
+    // the branch by name reaches the remote just the same, which is all
+    // this test needs it to do.
+
+    let started = std::time::Instant::now();
+    let why = super::git_quiet(&dir, &["push", "--porcelain", "origin", "main"])
+        .expect_err("there is no credential and no terminal");
+
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(60),
+        "the push hung instead of refusing: {why}"
+    );
+    assert!(!why.is_empty(), "it refused without saying anything");
+
     let _ = std::fs::remove_dir_all(&dir);
 }
