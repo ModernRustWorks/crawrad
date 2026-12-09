@@ -9,10 +9,18 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Only the latest commit of a ref matters: an older run of the same ref is cancelled.
+# On a branch, only the latest commit matters: an older run of the same ref
+# is cancelled.
+#
+# **On `main` it is never cancelled**, and that is not symmetry for its own
+# sake. Two merges close together used to cancel the first one's run, and a
+# cancelled run is a FAILED required check -- so `main` carried red that was
+# never a broken build, and the commit in the middle was never verified at
+# all. Measured on 08/12/2026: runs 48148047761 and 48162857526, both
+# cancelled by the merge that came after them.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read

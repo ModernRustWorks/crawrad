@@ -1,4 +1,4 @@
-use super::{BLAMING_SHAPES, ci_workflow, required_check_block};
+use super::{BLAMING_SHAPES, ci_workflow, main_can_be_superseded, required_check_block};
 
 #[test]
 fn the_required_check_demands_success_and_blames_nothing() {
@@ -56,4 +56,76 @@ fn a_workflow_whose_required_check_blames_states_is_refused() {
     );
     assert!(!block.contains("\"success\""));
     assert!(!block.contains("something else"), "{block}");
+}
+
+// ---------------------------------------------------------------------------
+// Every commit that reaches `main` is answered for
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_run_on_main_is_never_superseded() {
+    // Two merges close together used to cancel the first one's run, and a
+    // cancelled run is a FAILED required check: `main` carried red that was
+    // never a broken build, and the commit in the middle was never verified
+    // at all. Measured on 08/12/2026 -- runs 48148047761 and 48162857526.
+    let workflow = std::fs::read_to_string(ci_workflow()).expect("the CI workflow");
+
+    assert!(
+        !main_can_be_superseded(&workflow),
+        "a run on `main` can be cancelled by the next one"
+    );
+}
+
+#[test]
+fn the_gate_refuses_a_workflow_that_cancels_everything() {
+    // Mutation, in text: the shape that was really there until today, and
+    // the two ways of writing it that look safe and are not.
+    for bad in [
+        "name: CI
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+",
+        "name: CI
+concurrency:
+  group: ci
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || true }}
+
+jobs:
+",
+    ] {
+        assert!(
+            main_can_be_superseded(bad),
+            "the gate would have let this through:
+{bad}"
+        );
+    }
+
+    for good in [
+        "name: CI
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+",
+        "name: CI
+concurrency:
+  group: ci
+  cancel-in-progress: false
+
+jobs:
+",
+        "name: CI
+jobs:
+",
+    ] {
+        assert!(
+            !main_can_be_superseded(good),
+            "the gate refused a workflow that spares main:
+{good}"
+        );
+    }
 }
