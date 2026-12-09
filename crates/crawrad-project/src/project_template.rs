@@ -96,7 +96,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
     },
     TemplateDef {
         id: "multi_platform_app",
-        name: "Multi-platform Application",
+        name: "Cross-platform App",
         subtitle: "One codebase; desktop or WebAssembly, chosen when you build.",
         icon: "🧩",
         category_idx: 0, // Desktop
