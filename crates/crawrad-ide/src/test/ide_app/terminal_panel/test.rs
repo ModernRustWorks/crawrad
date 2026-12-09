@@ -70,3 +70,34 @@ fn terminal_model_supports_multiple_shells_and_splits() {
     assert_eq!(layout.mode, SplitMode::Grid);
     assert_eq!(layout.panes.len(), 3);
 }
+
+/// **The Stop is in the header, it is drawn, and it is wired** (#200).
+///
+/// Three assertions and not one, because each failure is a different bug and
+/// two of them are invisible: a button nobody paints is an empty square, and
+/// a button nobody reads is a square that does nothing when pressed. Source
+/// Control shipped with exactly that for a while.
+#[test]
+fn the_terminal_header_has_a_stop_that_is_drawn_and_read() {
+    let panels = include_str!("../../../ide_app/panels/terminal.rs");
+    assert!(
+        panels.contains("btn_term_stop = <CrawradDrawnIconButton>"),
+        "the Stop is not declared in the terminal header, or it is not a DRAWN \
+         icon -- the owner's rule is ink, not a character from a font"
+    );
+    let arrangement = include_str!("../../../ide_app/arrangement.rs");
+    assert!(
+        arrangement.contains("btn_term_stop.icone.glyph"),
+        "nothing paints the Stop's icon, so the header would show an empty square"
+    );
+    assert!(
+        arrangement.contains("icon::Chrome::DebugStop"),
+        "the Stop is painted with some other role than DebugStop"
+    );
+    let handler = include_str!("../../../ide_app/actions/terminal.rs");
+    assert!(
+        handler.contains("btn_term_stop.button") && handler.contains("self.terminal.interrupt()"),
+        "the Stop is not read, or it is read and does not interrupt -- a button \
+         that does nothing when pressed is worse than no button"
+    );
+}

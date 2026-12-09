@@ -84,6 +84,17 @@ impl IdeApp {
             term_panel.view(id!(term_search_bar)).set_visible(cx, !vis);
         } else if clicked(id!(term_search_bar.btn_search_close)) {
             term_panel.view(id!(term_search_bar)).set_visible(cx, false);
+        } else if term_panel
+            .button(id!(term_header.btn_term_stop.button))
+            .clicked(actions)
+        {
+            // **Stops what the panel started** (#200). The model answers
+            // whether there was a shell to tell, and the panel says so
+            // rather than drawing "stopped" over a tab that runs nothing.
+            self.status = match self.terminal.interrupt() {
+                true => None,
+                false => Some("this tab is not running anything to stop".to_string()),
+            };
         } else if clicked(id!(term_header.btn_term_trash)) {
             self.terminal.sessions.clear();
             self.terminal

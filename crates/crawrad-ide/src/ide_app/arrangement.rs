@@ -403,6 +403,11 @@ impl IdeApp {
                 .view(id!(btn_panel_close.icone.glyph));
             self.paint_chrome_icon(cx, &x, icon::Chrome::Close);
         }
+        // The terminal's Stop, drawn (#200).
+        let stop = self
+            .painel(Panel::Terminal)
+            .view(id!(term_header.btn_term_stop.icone.glyph));
+        self.paint_chrome_icon(cx, &stop, icon::Chrome::DebugStop);
         let plus = self
             .dock()
             .item(layout::tab_of(Panel::Components))

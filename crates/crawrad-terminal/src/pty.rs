@@ -86,6 +86,10 @@ impl LiveTerminal {
     /// A phrase for the panel: the shell could not be started.
     #[note("pty-live-terminal-start")]
     pub fn start(shell: ShellType, cwd: &str, size: GridSize) -> Result<Self, String> {
+        // **Before the shell exists**, because the flag is inherited at
+        // creation: a child that starts with Ctrl+C ignored ignores the
+        // panel's interrupt for the rest of its life.
+        crawrad_os::console::let_ctrl_c_reach_children();
         let options = tty::Options {
             shell: Some(tty::Shell::new(shell.executable().to_string(), Vec::new())),
             working_directory: match cwd.trim().is_empty() {
@@ -128,6 +132,22 @@ impl LiveTerminal {
     #[note("pty-live-terminal-send-line")]
     pub fn send_line(&self, command: &str) {
         self.send(&format!("{command}\r"));
+    }
+
+    /// **Stops what is running**, as Ctrl+C does at a terminal.
+    ///
+    /// One byte, `ETX`. It is not a message to the shell: the pty's own
+    /// line discipline reads it and signals the FOREGROUND process group,
+    /// which is why it reaches a `cargo run` the panel started and not just
+    /// the shell sitting behind it. On Windows the console host does the
+    /// same translation for its pseudo-console.
+    ///
+    /// This is the first thing #200 asks for, and the reason it is first is
+    /// written there: a panel that starts what it cannot stop is a defect,
+    /// not a missing feature.
+    #[note("pty-live-terminal-interrupt")]
+    pub fn interrupt(&self) {
+        self.send("\u{3}");
     }
 
     /// **The visible grid, one string per line**, with the trailing blanks
