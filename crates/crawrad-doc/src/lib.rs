@@ -86,6 +86,11 @@ mod state_properties_checklist_gate;
 #[cfg(test)]
 mod required_check_gate;
 
+// Two crates go to crates.io and thirty-eight do not; the decision is in every
+// manifest, not in a sentence on an issue (#169).
+#[cfg(test)]
+mod publishable_gate;
+
 #[cfg(test)]
 mod tests;
 

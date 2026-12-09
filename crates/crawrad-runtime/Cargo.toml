@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-runtime"
+publish = false
 version = "0.1.0"
 description = "The boundary between the document and what renders it: the trait honoured by RXP and the mock backend"
 edition.workspace = true

@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-runtime-egui"
+publish = false
 version = "0.1.0"
 description = "RXP — o runtime em egui: superfície de design fora do Windows (ADR 0007) e alvo de geração (ADR 0004)"
 edition.workspace = true

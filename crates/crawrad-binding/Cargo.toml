@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-binding"
+publish = false
 version = "0.1.0"
 description = "O nucleo unificado de vinculacao de dados do CrawRAD (ADR 0041)"
 edition.workspace = true

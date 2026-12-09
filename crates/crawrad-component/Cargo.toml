@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-component"
+publish = false
 version = "0.1.0"
 description = "A CAIXA: as pecas com que se escreve um componente do CrawRAD"
 edition.workspace = true

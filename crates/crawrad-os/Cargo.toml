@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-os"
+publish = false
 version = "0.1.0"
 description = "The FFI adapter: the one crate allowed to call the operating system"
 edition.workspace = true

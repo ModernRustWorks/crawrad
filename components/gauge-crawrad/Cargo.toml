@@ -1,5 +1,6 @@
 [package]
 name = "gauge-crawrad"
+publish = false
 version = "0.1.0"
 edition = "2024"
 description = "A gauge that draws itself from the manifest, with no Rust"

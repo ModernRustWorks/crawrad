@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-ir"
+publish = false
 version = "0.1.0"
 description = "CrawRAD document model: component tree, typed values, and the property contract across runtimes"
 edition.workspace = true

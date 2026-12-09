@@ -1,5 +1,6 @@
 [package]
 name = "crawrad-runtime-slint"
+publish = false
 version = "0.1.0"
 description = "CrawRAD runtime for the Slint target"
 edition.workspace = true

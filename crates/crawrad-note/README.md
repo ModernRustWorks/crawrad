@@ -49,4 +49,4 @@ cargo doc --open
   `include = ["src/**", ".crawrad/notes/*.md", "Cargo.toml"]`.
 - **Packaging and docs.rs**: `cargo package` ships `.crawrad/notes/*.md` under the same rule (in git, or in `include`), so docs.rs renders the notes too. Check with `cargo package --list`.
 - **Signature staleness**: When a note's front matter records a `signature`, the build warns if the item's signature in source code changes without updating the note.
-- **CI validation**: Run `crawrad note --check` (the `crawrad` binary of the `crawrad-cli` crate) in CI to detect orphan notes, dangling anchors, kind mismatches, or stale signatures without compiling anything.
+- **CI validation**: `crawrad note --check` finds orphan notes, dangling anchors, kind mismatches and stale signatures without compiling anything. The command ships with the CrawRAD IDE and is **not** on crates.io, so outside that repository it is built from the source there (<https://github.com/ModernRustWorks/crawrad>). The macro needs none of it — a note that is wrong fails the build on its own.

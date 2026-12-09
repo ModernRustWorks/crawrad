@@ -1,5 +1,6 @@
 [package]
 name = "portadb-crawrad"
+publish = false
 version = "0.1.0"
 edition = "2024"
 description = "The connection components for CrawRAD — the native providers and the abstraction over them"
