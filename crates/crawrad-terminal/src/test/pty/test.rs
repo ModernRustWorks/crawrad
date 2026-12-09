@@ -160,3 +160,69 @@ fn closing_a_tab_takes_its_shell_with_it() {
         "the shell outlived the tab that owned it"
     );
 }
+
+/// Waits for the screen to contain `needle`, and answers whether it ever did
+/// -- for the case where NOT appearing is the thing being measured.
+fn appears_within(term: &LiveTerminal, needle: &str, secs: u64) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(secs);
+    loop {
+        if term.text().contains(needle) {
+            return true;
+        }
+        if Instant::now() > deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// **The panel stops what it started**, which is the first thing #200 asks
+/// for: a panel that starts what it cannot stop is a defect.
+///
+/// Measured the only way that proves it: give the shell a command that
+/// takes half a minute, interrupt it, and ask the shell to answer. A shell
+/// still chewing the long command cannot answer, so the marker coming back
+/// IS the interrupt. Without the interrupt the same test waits out the full
+/// command -- which is why the second half of the test exists.
+#[test]
+fn an_interrupt_frees_the_shell_for_the_next_command() {
+    let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    let long = match host_shell() {
+        ShellType::Cmd => "ping -n 40 127.0.0.1",
+        _ => "sleep 40",
+    };
+    term.send_line(long);
+    // The shell has to be BUSY before the interrupt means anything.
+    assert!(
+        !appears_within(&term, "crawrad-after-interrupt", 2),
+        "the long command did not even start"
+    );
+
+    term.interrupt();
+    term.send_line("echo crawrad-after-interrupt");
+    assert!(
+        appears_within(&term, "crawrad-after-interrupt", 15),
+        "the shell never came back after the interrupt. What it shows:\n{}",
+        term.text()
+    );
+}
+
+/// **The same shell, NOT interrupted, stays busy** -- so the test above is
+/// measuring the interrupt and not the shell's patience.
+#[test]
+fn without_the_interrupt_the_shell_stays_busy() {
+    let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    let long = match host_shell() {
+        ShellType::Cmd => "ping -n 40 127.0.0.1",
+        _ => "sleep 40",
+    };
+    term.send_line(long);
+    term.send_line("echo crawrad-no-interrupt");
+    assert!(
+        !appears_within(&term, "crawrad-no-interrupt", 10),
+        "the long command was not long enough to measure anything. What it shows:\n{}",
+        term.text()
+    );
+}

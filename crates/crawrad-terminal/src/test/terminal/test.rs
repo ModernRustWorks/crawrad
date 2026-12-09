@@ -97,3 +97,36 @@ fn terminal_session_append_output() {
     session.append_output("line 1\nline 2");
     assert_eq!(session.buffer.len(), initial_len + 2);
 }
+
+/// **The welcome tab has nothing to interrupt, and the panel says so.**
+///
+/// The answer is what keeps the panel honest: a tab that is not a live shell
+/// must not let the panel draw "stopped" over it.
+#[test]
+fn an_interrupt_over_a_tab_with_no_shell_answers_false() {
+    let term = TerminalModel::new();
+    assert!(
+        term.active_session().unwrap().is_welcome,
+        "a new panel opens on the welcome tab"
+    );
+    assert!(
+        !term.interrupt(),
+        "there is no shell on the welcome tab, so there was nothing to tell"
+    );
+}
+
+/// **A live shell answers true**, which is the other half of the same rule.
+#[test]
+fn an_interrupt_over_a_live_shell_answers_true() {
+    let mut term = TerminalModel::new();
+    let shell = match cfg!(windows) {
+        true => ShellType::Cmd,
+        false => ShellType::GitBash,
+    };
+    term.open_live_shell(shell, ".");
+    assert!(
+        term.active_live().is_some(),
+        "the host's own shell has to start"
+    );
+    assert!(term.interrupt(), "a live shell is something to tell");
+}

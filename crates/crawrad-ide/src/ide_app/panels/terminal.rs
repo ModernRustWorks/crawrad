@@ -23,6 +23,10 @@ live_design! {
             btn_term_split_h = <CrawradIconButton> { text: "⊟" }
             btn_term_split_v = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "⊞" }
             btn_term_search = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "🔍" }
+            // **Stops what the panel started** (#200). Drawn, not a glyph:
+            // the header's older icons are text and the owner's rule is that
+            // an icon is drawn ink, not a character borrowed from a font.
+            btn_term_stop = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
             btn_term_trash = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "🗑" }
             btn_panel_close = <CrawradDrawnPanelClose> {}
         }

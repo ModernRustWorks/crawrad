@@ -86,6 +86,10 @@ impl LiveTerminal {
     /// A phrase for the panel: the shell could not be started.
     #[note("pty-live-terminal-start")]
     pub fn start(shell: ShellType, cwd: &str, size: GridSize) -> Result<Self, String> {
+        // **Before the shell exists**, because the flag is inherited at
+        // creation: a child that starts with Ctrl+C ignored ignores the
+        // panel's interrupt for the rest of its life.
+        crawrad_os::console::let_ctrl_c_reach_children();
         let options = tty::Options {
             shell: Some(tty::Shell::new(shell.executable().to_string(), Vec::new())),
             working_directory: match cwd.trim().is_empty() {

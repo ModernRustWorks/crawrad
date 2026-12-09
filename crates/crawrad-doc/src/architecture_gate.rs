@@ -608,7 +608,15 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// own start, which reports nothing until the shaders begin. The owner
 /// killed the IDE over it, and so did I, three times.
 /// Measured by the gate itself after both.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_980;
+/// And 35_000 on 09/12/2026 (+20) by the terminal's Stop (#200): the panel
+/// could start a `cargo run` and had no way to stop it, which the issue calls
+/// a defect rather than a missing feature. The shell's share is the drawn
+/// button in the header, the line that paints its icon, and the handler that
+/// reads it and says so when the tab runs nothing. The interrupt itself is
+/// not here -- it is in `crawrad-terminal`, and the Windows half of it in
+/// `crawrad-os`, where every `unsafe` of this workspace lives.
+/// Measured by the gate itself: it refused 34_980 and printed 35_000.
+pub const MAX_SHELL_SOURCE_LINES: usize = 35_000;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

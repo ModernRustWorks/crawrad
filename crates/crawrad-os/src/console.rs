@@ -35,6 +35,31 @@ pub fn attach_to_parent() {
 #[cfg(not(target_os = "windows"))]
 pub const fn attach_to_parent() {}
 
+/// **Lets a Ctrl+C reach the children this process starts.**
+///
+/// A Windows process can have Ctrl+C ignored, and **the flag is inherited by
+/// every child it creates**. When the terminal panel's shell inherits it,
+/// writing the `ETX` byte into the pseudo-console still raises the event --
+/// and every process in the pty ignores it. Measured here on 09/12/2026: a
+/// `ping -n 30` kept printing for the full thirty seconds, and the command
+/// typed after the interrupt only ran when the ping ended of its own accord.
+///
+/// Clearing the flag before the shell is started is what makes the panel's
+/// Ctrl+C reach a `cargo run` it launched.
+///
+/// It costs this process nothing it wants: the IDE is a `windows` subsystem
+/// binary with no console of its own, so default Ctrl+C handling has nothing
+/// to act on here.
+#[cfg(target_os = "windows")]
+pub fn let_ctrl_c_reach_children() {
+    windows_impl::let_ctrl_c_reach_children();
+}
+
+/// No-op: on Unix the signal goes to the foreground process group and no
+/// flag is inherited.
+#[cfg(not(target_os = "windows"))]
+pub const fn let_ctrl_c_reach_children() {}
+
 #[cfg(target_os = "windows")]
 mod windows_impl {
     use std::ptr::null_mut;
@@ -91,4 +116,18 @@ mod windows_impl {
         // SAFETY: `handle` is a valid console handle this process owns.
         unsafe { SetStdHandle(which, handle) };
     }
+
+    /// Clears an inherited "Ctrl+C is ignored" flag, so a child does not
+    /// inherit it in turn.
+    pub(super) fn let_ctrl_c_reach_children() {
+        // SAFETY: `SetConsoleCtrlHandler(None, 0)` removes the "ignore"
+        // setting and restores default handling. Passing a null handler with
+        // `add = 0` is the documented way to do it, takes no pointer of ours,
+        // and cannot fail in a way that matters: a process with no console
+        // has nothing to restore.
+        unsafe {
+            windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0);
+        }
+    }
+
 }
