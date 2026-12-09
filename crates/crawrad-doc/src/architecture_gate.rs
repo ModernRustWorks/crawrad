@@ -400,27 +400,97 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// Measured by the gate itself on the merged tree: it refused 34_544 and
 /// printed 34_649.
 ///
-/// Raised to 34_671 on 08/12/2026 (+22) by the change bars measuring against
-/// git (#153). The bar beside the line numbers used to mean *changed since
-/// this session first showed the file* -- it meant nothing the next morning,
-/// because the session started again with the change already on disk. It
-/// means *not in a commit yet* now, and it keeps that meaning across runs.
+/// Raised to 34_559 on 08/12/2026 (+15) by the IDE drawing its icons again.
 ///
-/// Twenty-two lines, and the decision is not among them: `git show HEAD:path`
-/// is `crawrad_vcs::commands::committed`, and turning the editor's absolute
-/// path into the one git would know is `source_control::relative` -- where
-/// the backslash becomes a slash, because `git show HEAD:src\a.rs` finds
-/// nothing on Windows and finding nothing is indistinguishable from a file
-/// that was never committed.
+/// Every drawn icon in the chrome was INVISIBLE -- the whole activity rail
+/// and the whole toolbar -- from the day #194 landed until the owner asked
+/// why the IDE had no icons. An `Overlay` paints its children in the order
+/// they are declared, and `CrawradDrawnOver` declared the drawing itself:
+/// every shape derived from it added its button afterwards and so painted
+/// the button OVER its own icon.
 ///
-/// What is here is reading the baseline when a file is shown, and reading it
-/// AGAIN after a commit: every bar was measured against the commit before
-/// that one, and leaving them would show work as uncommitted that is now in
-/// the history.
+/// Fifteen lines: the frame declares BOTH layers in painting order -- the
+/// empty one underneath first -- so a derived shape replaces the one
+/// underneath and keeps the order, and the reason is written where the next
+/// person will put a button in the wrong place.
+/// Measured by the gate itself on the merged tree: it refused 34_544 and
+/// printed 34_559.
+///
+/// Raised to 34_581 on 08/12/2026 (+22) by the icons being the SIZE of
+/// icons. Once they were visible again the owner said, three times and
+/// with his reference beside them, that they were far too small -- and they
+/// were: 12 px of ink inside a 36 px rail button, a third of it, where the
+/// reference fills about half of a wider rail.
+///
+/// The rail button went to 44 and the drawing to 28, because the right
+/// ratio at the wrong size is still the wrong size, and the strip's cell
+/// grew with it (`crawrad_ir::icon::CELL`), which is what keeps a 28 px
+/// icon sharp: the grid the drawings are AUTHORED on is still 16, and the
+/// two numbers are apart now.
+///
+/// The captioned buttons had a magic 32 for the room beside the word --
+/// 9 + 16 + 7, true only while an icon was 16 wide -- and the hammer landed
+/// on top of "Build". It is written as that sum now, so the next size
+/// change moves the word with it.
+/// Measured by the gate itself on the merged tree: it refused 34_559 and
+/// printed 34_581.
+///
+/// Raised to 34_597 on 08/12/2026 (+16) by the rail having a size of its
+/// OWN. One size for every drawn icon was the mistake behind the round
+/// before this one: it bloated the top of the IDE and still left the side
+/// flat, which is exactly what the owner said when he saw it.
+///
+/// The numbers are the reference's, measured and not chosen: a title-bar
+/// action there is 16 px, and the activity bar is 48 px wide with a 24 px
+/// icon. Our ink is 75% of its box, so 20 and 28 give the same 15 and 22.
+/// Measured by the gate itself on the merged tree: it refused 34_581 and
+/// printed 34_597.
+///
+/// Raised to 34_605 on 08/12/2026 (+8) by the last two readings of the same
+/// eye. The rail went one step up, 28 to 32, which is 24 px of ink -- the
+/// reference's own rail icon, and a difference he could see on a phone.
+///
+/// And the button target went BACK to 26. It had gone to 30 while the
+/// drawing was 28, and the drawing is 20 again -- but the headers that use
+/// that target had grown with it, and the band on the RIGHT of the window
+/// stood taller than the one on the left. A button raised for a size that
+/// no longer exists is a band out of line.
 /// Measured by the gate itself on the merged tree: it refused 34_649 and
-/// printed 34_671.
+/// printed 34_710.
 ///
-/// Raised to 34_685 on 08/12/2026 (+14) by the Commit button offering the
+/// Raised to 34_721 on 08/12/2026 (+11) by the rail being centred and the
+/// gear belonging to it.
+///
+/// The column is 48 and the button was 52 -- 48 plus a margin on each side
+/// -- so four pixels went off the right edge: the icons looked glued to the
+/// right with a gap on the left, and the owner photographed exactly that.
+/// The button IS the column now, with the drawing centred in it.
+///
+/// The gear at the foot had a margin of its own and the ORDINARY icon size,
+/// so it sat smaller than everything above it and clipped. It is the rail's
+/// size now, with the rail's margins.
+/// Measured by the gate itself on the merged tree: it refused 34_710 and
+/// printed 34_721.
+///
+/// Raised to 34_733 on 08/12/2026 (+12), and the first of these lines is a
+/// correction: the commit before this one SAID the rail button was the
+/// column and the file never carried it -- the change was lost in a branch
+/// shuffle and the message went out anyway. The owner saw the same defect
+/// in the same place and said so again, which is the only reason it did not
+/// ship.
+///
+/// The button is 44 inside a 48 column with 2 of air on each side. It was
+/// 48 WITH a margin of 2 beside it, 52 in a column of 48, so four pixels
+/// went off the right edge and only the right-hand side paid.
+///
+/// **And the selected destination keeps the frame the mouse draws.** It
+/// appeared under the cursor and vanished on the click that selected it, so
+/// nothing on the rail said where you were -- the owner had to open a panel
+/// to find out which one was open.
+/// Measured by the gate itself on the merged tree: it refused 34_721 and
+/// printed 34_733.
+///
+/// Raised to 34_769 on 09/12/2026 (+36) by the Commit button offering the
 /// ways the owner's reference shows: one button, a chevron beside it, and
 /// four rows -- Commit, Commit (Amend), Commit & Push, Commit & Sync.
 ///
@@ -429,9 +499,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `crawrad_host::source_control::CommitWay`. The two that are not wired
 /// refuse out loud, naming the brick that will wire them, because a menu
 /// row that silently does nothing is worse than one that says why.
-/// Measured by the gate itself on the merged tree: it refused 34_671 and
-/// printed 34_685.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_685;
+/// Measured by the gate itself on the merged tree: it refused 34_733 and
+/// printed 34_769.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_769;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

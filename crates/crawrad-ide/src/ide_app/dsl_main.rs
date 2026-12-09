@@ -87,7 +87,12 @@ pub CrawradMainUi = <Window> {
                     btn_build = <CrawradCaptionButton> { margin: { left: (CRAWRAD_GRUPO_BARRA) } }
                     btn_play = <CrawradCaptionButton> {
                         margin: { left: (CRAWRAD_ESPACO_S) }
-                        button = <CrawradSplitButton> { padding: { left: 31., right: 12., top: 0., bottom: 0. } }
+                        button = <CrawradSplitButton> {
+                            padding: {
+                                left: (9.0 + CRAWRAD_ICONE_GRADE + 6.0),
+                                right: 12., top: 0., bottom: 0.
+                            }
+                        }
                         icon_slot = { glyph = { draw_bg: { color: (CRAWRAD_GROUND) } } }
                     }
                     btn_play_menu = <View> {
@@ -153,9 +158,20 @@ pub CrawradMainUi = <Window> {
                                 // The TEMPLATE of a destination: see `rail.rs`.
                                 // A rail destination DRAWS its icon (#194):
                                 // button underneath, drawing over it.
+                                // The layer underneath, and the one size in
+                                // the IDE that is meant to stand out. The
+                                // drawing itself is the frame's, declared
+                                // after the button: replacing a field keeps
+                                // its place in the painting order.
                                 Destino = <CrawradDrawnOver> {
                                     width: Fit, height: Fit,
                                     button = <CrawradRailButton> { text: "" }
+                                    icone = {
+                                        glyph = {
+                                            width: (CRAWRAD_ICONE_TRILHO),
+                                            height: (CRAWRAD_ICONE_TRILHO)
+                                        }
+                                    }
                                 }
                             }
 
@@ -168,12 +184,23 @@ pub CrawradMainUi = <Window> {
                             rail_settings = <View> {
                                 width: Fit, height: Fit,
                                 flow: Overlay,
-                                margin: { left: 6.0, right: 6.0, top: 4.0, bottom: 6.0 },
+                                // No margin beside it, or the gear sits
+                                // off-centre and clipped while every icon
+                                // above it is centred in the column.
+                                margin: { left: 0.0, right: 0.0, top: 4.0, bottom: 6.0 },
                                 button = <CrawradRailButtonMuted> {
                                     margin: 0.0,
                                     text: ""
                                 }
-                                icone = <CrawradIconFace> {}
+                                // The gear lives IN the rail, so it is the
+                                // rail's size: at the ordinary one it sat
+                                // smaller than every icon above it.
+                                icone = <CrawradIconFace> {
+                                    glyph = {
+                                        width: (CRAWRAD_ICONE_TRILHO),
+                                        height: (CRAWRAD_ICONE_TRILHO)
+                                    }
+                                }
                             }
                         }
 
