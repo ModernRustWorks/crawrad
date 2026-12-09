@@ -352,23 +352,71 @@ live_design! {
             margin: { left: 12.0, right: 12.0, bottom: 6.0 },
             padding: { top: 4.0, bottom: 4.0 },
             draw_bg: { border_radius: 4.0, border_size: 1.0, color: #26292b, border_color: #4d4f52 }
+            // One control again, by the same rule and built the same way:
+            // one skin, and the field and the button sitting inside it. The
+            // button has a FIXED width because it paints itself, and a
+            // `fn pixel` of its own on a widget that is not fixed-width
+            // shrinks that widget's quad -- measured here twice.
             find_row = <View> {
                 width: Fill, height: Fit,
-                flow: Right, spacing: 4.0,
+                flow: Overlay,
                 margin: { left: 4.0, right: 4.0, bottom: 4.0 },
-                find = <TextInput> {
+                skin = <RoundedView> {
                     width: Fill, height: 24.0,
-                    empty_text: "Find a branch, or name one"
-                }
-                start = <Button> {
-                    width: Fit, height: 24.0, margin: 0.0,
-                    padding: { left: 10.0, right: 10.0 },
-                    text: "Create"
-                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffffff }
                     draw_bg: {
                         border_radius: 4.0, border_size: 1.0,
-                        color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
-                        border_color_1: #de5a2b, border_color_2: #de5a2b
+                        color: #1f2123, border_color: #3a3d40
+                    }
+                }
+                face = <View> {
+                    width: Fill, height: 24.0,
+                    flow: Right, spacing: 0.0,
+                    // Invisible: the shape under it is the skin's. Every
+                    // colour the box has, and its border, or one of its
+                    // states draws a second rounded box inside this one.
+                    find = <TextInput> {
+                        width: Fill, height: Fill,
+                        empty_text: "Find a branch, or name one"
+                        draw_bg: {
+                            border_size: 0.0,
+                            color: #00000000, color_hover: #00000000,
+                            color_focus: #00000000, color_down: #00000000,
+                            color_empty: #00000000, color_disabled: #00000000
+                        }
+                    }
+                    start = <View> {
+                        width: 58.0, height: Fill,
+                        align: { x: 0.5, y: 0.5 },
+                        cursor: Hand,
+                        show_bg: true,
+                        draw_bg: {
+                            fn pixel(self) -> vec4 {
+                                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                                // Rounded on all four corners, but drawn
+                                // starting OUTSIDE the quad on the left, so
+                                // the two left corners are clipped away and
+                                // that edge comes out straight against the
+                                // field. `box_all` cannot do this: with a
+                                // radius of zero its distance never goes
+                                // negative on that side, so that side does
+                                // not fill at all -- measured, twice, on the
+                                // running IDE.
+                                sdf.box(
+                                    -8.0, 1.0,
+                                    self.rect_size.x + 7.0, self.rect_size.y - 2.0,
+                                    3.0
+                                );
+                                sdf.fill(#de5a2b);
+                                return sdf.result;
+                            }
+                        }
+                        label = <ScText> {
+                            text: "Create"
+                            draw_text: {
+                                text_style: <THEME_FONT_REGULAR> { font_size: 8.5 }
+                                color: #ffffff
+                            }
+                        }
                     }
                 }
             }
@@ -404,40 +452,55 @@ live_design! {
             // One button and a chevron beside it, the shape of the
             // reference: the button does the plain thing, the chevron opens
             // the ways of doing it.
+            // ONE control, not two. A button with another glued in front
+            // of it is a single component: one shape, drawn once, with the
+            // halves living INSIDE it. Two pills side by side read as two
+            // separate things -- the owner's rule, 09/12/2026.
+            //
+            // The shape is the skin, and the halves are hit areas on top of
+            // it. The other way round -- two buttons, each rounding only its
+            // outer corners -- cannot be built here: a `fn pixel` of its own
+            // on a `width: Fill` Button shrinks that button's quad to a
+            // fraction of its walk, measured on the running IDE, so the left
+            // half stopped a third of the way across the row.
             commit_row = <View> {
                 width: Fill, height: Fit,
-                flow: Right, spacing: 1.0,
-                commit = <Button> {
+                flow: Overlay,
+                skin = <RoundedView> {
                     width: Fill, height: 26.0,
-                    padding: { left: 12.0, right: 12.0 },
-                    text: "Commit"
-                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffffff }
-                    draw_bg: {
-                        border_radius: 4.0, border_size: 1.0,
-                        color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
-                        border_color_1: #de5a2b, border_color_2: #de5a2b
-                    }
+                    draw_bg: { border_radius: 4.0, border_size: 0.0, color: #de5a2b }
                 }
-                ways_open = <Button> {
-                    width: 24.0, height: 26.0, text: "", margin: 0.0, padding: 0.0
-                    draw_bg: {
-                        border_radius: 4.0, border_size: 1.0,
-                        color: #de5a2b, color_hover: #e86d40, color_down: #c94e22,
-                        border_color_1: #de5a2b, border_color_2: #de5a2b
-                        fn pixel(self) -> vec4 {
-                            let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                            sdf.box(
-                                1.0, 1.0,
-                                self.rect_size.x - 2.0, self.rect_size.y - 2.0,
-                                self.border_radius
-                            );
-                            sdf.fill(mix(self.color, self.color_hover, self.hover));
-                            let c = self.rect_size * 0.5;
-                            sdf.move_to(c.x - 3.5, c.y - 1.5);
-                            sdf.line_to(c.x, c.y + 2.0);
-                            sdf.line_to(c.x + 3.5, c.y - 1.5);
-                            sdf.stroke(#ffffff, 1.4);
-                            return sdf.result;
+                halves = <View> {
+                    width: Fill, height: 26.0,
+                    flow: Right, spacing: 0.0,
+                    commit = <View> {
+                        width: Fill, height: Fill,
+                        align: { x: 0.5, y: 0.5 },
+                        cursor: Hand,
+                        label = <ScText> {
+                            text: "Commit"
+                            draw_text: {
+                                text_style: <THEME_FONT_REGULAR> { font_size: 8.5 }
+                                color: #ffffff
+                            }
+                        }
+                    }
+                    ways_open = <View> {
+                        width: 24.0, height: Fill,
+                        cursor: Hand,
+                        show_bg: true,
+                        // Only the chevron: the colour under it belongs to
+                        // the skin, so nothing here may paint a background.
+                        draw_bg: {
+                            fn pixel(self) -> vec4 {
+                                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                                let c = self.rect_size * 0.5;
+                                sdf.move_to(c.x - 3.5, c.y - 1.5);
+                                sdf.line_to(c.x, c.y + 2.0);
+                                sdf.line_to(c.x + 3.5, c.y - 1.5);
+                                sdf.stroke(#ffffff, 1.4);
+                                return sdf.result;
+                            }
                         }
                     }
                 }
@@ -579,6 +642,12 @@ pub struct SourceControlView {
     rows: Vec<ScRowParts>,
     #[rust]
     row_rects: Vec<(usize, Rect)>,
+    /// Whether the Commit half may be pressed at all.
+    ///
+    /// The halves are hit areas, not Buttons, so there is no `set_enabled`
+    /// to refuse the press for us.
+    #[rust]
+    can_commit: bool,
     /// The branch's whole name, while the button may be showing less of it.
     ///
     /// The head cuts the name to keep the row's other two controls on the
@@ -825,16 +894,16 @@ impl SourceControlView {
             .button(id!(header.shares_open))
             .set_text(cx, &remote);
         self.view.label(id!(commit_bar.why)).set_text(cx, &why);
-        let commit = self.view.button(id!(commit_bar.commit_row.commit));
-        commit.set_enabled(cx, can_commit);
+        // One control, one shade: the skin is the whole shape, so a greyed
+        // Commit can never be drawn half orange.
+        self.can_commit = can_commit;
         let shade = match can_commit {
             true => vec4(0.871, 0.353, 0.169, 1.0),
             false => vec4(0.208, 0.208, 0.216, 1.0),
         };
-        commit.apply_over(
-            cx,
-            live! { draw_bg: { color: (shade), border_color_1: (shade), border_color_2: (shade) } },
-        );
+        self.view
+            .view(id!(commit_bar.commit_row.skin))
+            .apply_over(cx, live! { draw_bg: { color: (shade) } });
         // The box says what the keystroke does. It used to name the branch
         // as well -- a commit on the wrong branch is a real mistake -- but
         // the sentence did not fit the box: it was cut mid-name and left a
@@ -891,14 +960,15 @@ impl SourceControlView {
         }
         if self
             .view
-            .button(id!(branches.find_row.start))
-            .clicked(actions)
+            .view(id!(branches.find_row.face.start))
+            .finger_up(actions)
+            .is_some_and(|f| f.is_over)
         {
             return SourceControlAction::StartBranch;
         }
         // Enter in the box starts the branch: the box is one line, and the
         // name has just been typed into it.
-        let find = self.view.text_input(id!(branches.find_row.find));
+        let find = self.view.text_input(id!(branches.find_row.face.find));
         if find.returned(actions).is_some() {
             return SourceControlAction::StartBranch;
         }
@@ -911,17 +981,27 @@ impl SourceControlView {
                 return SourceControlAction::SwitchTo(i);
             }
         }
+        // The halves of the Commit control are hit areas inside its skin,
+        // the same shape the menu rows have. A press on a Commit that is
+        // refused does nothing: the sentence saying why is already drawn
+        // under it, so there is nothing for the press to add.
+        let halves = id!(commit_bar.commit_row.halves);
         if self
             .view
-            .button(id!(commit_bar.commit_row.commit))
-            .clicked(actions)
+            .view(&[halves[0], halves[1], halves[2], live_id!(commit)])
+            .finger_up(actions)
+            .is_some_and(|f| f.is_over)
         {
-            return SourceControlAction::Commit;
+            if self.can_commit {
+                return SourceControlAction::Commit;
+            }
+            return SourceControlAction::None;
         }
         if self
             .view
-            .button(id!(commit_bar.commit_row.ways_open))
-            .clicked(actions)
+            .view(&[halves[0], halves[1], halves[2], live_id!(ways_open)])
+            .finger_up(actions)
+            .is_some_and(|f| f.is_over)
         {
             return SourceControlAction::WaysMenu;
         }
@@ -1060,7 +1140,7 @@ impl SourceControlViewRef {
     /// model after a switch clears it.
     pub fn set_find_branch(&self, cx: &mut Cx, text: &str) {
         if let Some(inner) = self.borrow() {
-            let find = inner.view.text_input(id!(branches.find_row.find));
+            let find = inner.view.text_input(id!(branches.find_row.face.find));
             if find.text() != text {
                 find.set_text(cx, text);
             }
