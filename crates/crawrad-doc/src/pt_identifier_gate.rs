@@ -32,7 +32,12 @@ use std::path::Path;
 /// LOWERED on 08/12/2026 from 2,056 to 2,054 by the icon migration (#194):
 /// the names it touched were written in English, and `marca`, `desenho` and
 /// `pontos` left on the way past.
-pub const MAX_PT_IDENTIFIERS: usize = 2_054;
+/// LOWERED on 08/12/2026 from 2,054 to 2,053 by giving the activity rail a
+/// size of its own. That took one name -- the rail's drawing has to say
+/// which size it wants -- and the tab strip's `icone`, in the loop that had
+/// to be touched anyway, became `mark` to pay for it. The gate demands
+/// equality, so what the day owes is written here rather than carried.
+pub const MAX_PT_IDENTIFIERS: usize = 2_053;
 
 /// Maximum allowed Portuguese directory and file paths across `crates/` and `components/`.
 pub const MAX_PT_PATHS: usize = 10;

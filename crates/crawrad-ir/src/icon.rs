@@ -8,6 +8,18 @@ use crawrad_note::note;
 #[note("icon-grid")]
 pub const GRID: f32 = 16.0;
 
+/// **How many pixels a cell of the strip is rasterised at**, apart from the
+/// grid the drawings are authored on.
+///
+/// The two were one number and that tied the size an icon is DRAWN at to
+/// the space its coordinates live in: growing the icon meant rescaling
+/// every drawing. They are apart now -- `GRID` is the coordinate space,
+/// this is the resolution -- so an icon drawn at 20 px comes out of a cell
+/// rasterised for 24 and stays sharp. Bigger than the largest drawn size,
+/// never smaller: a cell asked to stretch is a blurred icon.
+#[note("icon-cell")]
+pub const CELL: f32 = 32.0;
+
 #[note("icon-stroke")]
 pub const STROKE: f32 = 1.25;
 
