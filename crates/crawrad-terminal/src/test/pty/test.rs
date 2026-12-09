@@ -176,53 +176,84 @@ fn appears_within(term: &LiveTerminal, needle: &str, secs: u64) -> bool {
     }
 }
 
+/// **A marker the shell has to COMPUTE**, and the reason it is not a plain
+/// word.
+///
+/// A Unix pty echoes the typed line back to the screen the moment it is
+/// typed, even while a command is running. So a test that types
+/// `echo crawrad-ok` and then looks for `crawrad-ok` finds it either way:
+/// the echo of the INPUT, not the output of the command. Measured on
+/// 09/12/2026, when macOS failed the control test and Windows had passed
+/// the real one for the wrong reason -- `cmd` happens not to echo while a
+/// child runs.
+///
+/// The way out is a marker that cannot appear in the typed text: the shell
+/// is given a sum, and only its ANSWER is searched for.
+fn computed_marker() -> (String, String, &'static str) {
+    match host_shell() {
+        ShellType::Cmd => (
+            "set /a m=20+3".to_string(),
+            "echo craw%m%rad".to_string(),
+            "craw23rad",
+        ),
+        _ => (
+            "m=$((20+3))".to_string(),
+            "echo \"craw${m}rad\"".to_string(),
+            "craw23rad",
+        ),
+    }
+}
+
+/// A command that keeps the shell busy for longer than any wait here.
+fn a_long_command() -> &'static str {
+    match host_shell() {
+        ShellType::Cmd => "ping -n 40 127.0.0.1",
+        _ => "sleep 40",
+    }
+}
+
 /// **The panel stops what it started**, which is the first thing #200 asks
 /// for: a panel that starts what it cannot stop is a defect.
 ///
-/// Measured the only way that proves it: give the shell a command that
-/// takes half a minute, interrupt it, and ask the shell to answer. A shell
-/// still chewing the long command cannot answer, so the marker coming back
-/// IS the interrupt. Without the interrupt the same test waits out the full
-/// command -- which is why the second half of the test exists.
+/// Measured the only way that proves it: give the shell a command that takes
+/// forty seconds, interrupt it, and ask the shell for a sum. A shell still
+/// chewing the long command cannot answer, so the ANSWER coming back IS the
+/// interrupt. Without the interrupt the same test waits the command out --
+/// which is why the second half of this pair exists.
 #[test]
 fn an_interrupt_frees_the_shell_for_the_next_command() {
     let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
-    let long = match host_shell() {
-        ShellType::Cmd => "ping -n 40 127.0.0.1",
-        _ => "sleep 40",
-    };
-    term.send_line(long);
-    // The shell has to be BUSY before the interrupt means anything.
+    let (setup, ask, answer) = computed_marker();
+    term.send_line(a_long_command());
     assert!(
-        !appears_within(&term, "crawrad-after-interrupt", 2),
+        !appears_within(&term, answer, 2),
         "the long command did not even start"
     );
 
     term.interrupt();
-    term.send_line("echo crawrad-after-interrupt");
+    term.send_line(&setup);
+    term.send_line(&ask);
     assert!(
-        appears_within(&term, "crawrad-after-interrupt", 15),
+        appears_within(&term, answer, 15),
         "the shell never came back after the interrupt. What it shows:\n{}",
         term.text()
     );
 }
 
-/// **The same shell, NOT interrupted, stays busy** -- so the test above is
-/// measuring the interrupt and not the shell's patience.
+/// **The same shell, NOT interrupted, never answers** -- so the test above
+/// is measuring the interrupt and not the shell's patience.
 #[test]
 fn without_the_interrupt_the_shell_stays_busy() {
     let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
-    let long = match host_shell() {
-        ShellType::Cmd => "ping -n 40 127.0.0.1",
-        _ => "sleep 40",
-    };
-    term.send_line(long);
-    term.send_line("echo crawrad-no-interrupt");
+    let (setup, ask, answer) = computed_marker();
+    term.send_line(a_long_command());
+    term.send_line(&setup);
+    term.send_line(&ask);
     assert!(
-        !appears_within(&term, "crawrad-no-interrupt", 10),
-        "the long command was not long enough to measure anything. What it shows:\n{}",
+        !appears_within(&term, answer, 10),
+        "the busy shell answered a sum it could not have run. What it shows:\n{}",
         term.text()
     );
 }

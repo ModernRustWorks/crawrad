@@ -129,5 +129,4 @@ mod windows_impl {
             windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0);
         }
     }
-
 }
