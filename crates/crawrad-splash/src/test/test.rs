@@ -102,17 +102,22 @@ fn the_phase_follows_the_counter_and_never_goes_back() {
     assert_eq!(phase(none, 0), 0);
     super::opening_step(2);
     assert_eq!(phase(none, 0), 2, "the opening steps have to show");
+    // The long one: the UI framework's own start, which reports nothing
+    // until the shaders begin. The bar used to sit on the step BEFORE it,
+    // which had already finished in a tenth of a millisecond.
+    super::opening_step(3);
+    assert_eq!(phase(none, 0), 3, "the long wait has to be named");
     // The shaders take over the moment they exist.
-    assert_eq!(phase(half, 0), 3);
-    assert_eq!(phase(all, 1), 4);
+    assert_eq!(phase(half, 0), 4);
+    assert_eq!(phase(all, 1), 5);
     let later_batch = ShaderCount {
         done: 9,
         total: 12,
         compiled: 9,
     };
     assert_eq!(
-        phase(later_batch, 4),
-        4,
+        phase(later_batch, 5),
+        5,
         "a later batch does not reopen the step"
     );
 }

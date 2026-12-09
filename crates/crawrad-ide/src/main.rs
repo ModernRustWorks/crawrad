@@ -103,5 +103,11 @@ fn main() {
     crawrad_splash::opening_step(2);
     let reg = crawrad_registry::Registry::builtin();
     let _ = crate::ide_app::palette::rows(&reg, crawrad_runtime_makepad::ALVO, "", false);
+    // The long one. Everything above takes under 3 ms together, measured;
+    // what follows is the UI framework reading and applying the whole
+    // shell's DSL, making the window and loading the fonts, and it reports
+    // nothing until the shaders begin. Naming it is the only honest thing
+    // the bar can do while it waits (#221).
+    crawrad_splash::opening_step(3);
     ide_app::app_main();
 }

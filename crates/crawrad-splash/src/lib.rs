@@ -54,10 +54,19 @@ impl ShaderCount {
 }
 
 #[note("phases")]
-pub const PHASES: [&str; 5] = [
+pub const PHASES: [&str; 6] = [
     "Starting the IDE",
     "Reading the components",
     "Preparing the palette",
+    // **The long one**, and it was the one with no name. Measured on
+    // 09/12/2026: the three steps above take under 3 ms TOGETHER -- 2.0 ms,
+    // 0.6 ms and 0.1 ms -- and the bar then sat on "Preparing the palette"
+    // for most of a minute, which is a step that had already finished. The
+    // time goes into the UI framework's own start: the whole shell's DSL is
+    // read and applied, the window is made, the fonts are loaded. None of
+    // that reports anything, so the only honest thing the bar can do is say
+    // what it is waiting for.
+    "Loading the interface",
     "Preparing graphics",
     "Showing the window",
 ];
