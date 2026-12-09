@@ -399,3 +399,99 @@ fn session_selects_the_newest_steps_through_blocks_and_restores() {
     assert_eq!(session.selected, Some(1));
     std::fs::remove_dir_all(&root).ok();
 }
+
+#[test]
+fn the_commit_sits_in_front_of_the_local_copies_and_every_row_stays_reachable() {
+    // The seam: one session, two kinds of side. The commit is row 0, the
+    // local copies follow, and selecting any of them answers with ITS text.
+    let root = std::env::temp_dir().join(format!("crawrad_history_commit_{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let file = root.join("main.rs");
+    let store = crate::history::LocalHistory::new(
+        root.clone(),
+        crate::history::HistorySettings {
+            merge_seconds: 0,
+            ..Default::default()
+        },
+    );
+    store
+        .record(&file, "a\nb\nc\n", crate::history::Origin::Save, 100)
+        .unwrap();
+    store
+        .record(&file, "a\nB\nc\n", crate::history::Origin::Save, 200)
+        .unwrap();
+
+    let mut session = super::HistorySession::open(Some(&store), file.clone(), 300, 0).with_commit(
+        "committed\n".to_string(),
+        Some(250),
+        300,
+        0,
+    );
+
+    // Three rows for two copies, the commit in front and named as one.
+    assert_eq!(session.rows.len(), 3);
+    assert_eq!(session.rows[0].origin, super::COMMIT_ORIGIN);
+    assert_eq!(session.rows[1].origin, "Save");
+    assert_eq!(session.selected, Some(0));
+    assert_eq!(session.copy(), "committed\n");
+    assert!(session.against_commit());
+    assert_eq!(session.json("x\n")["against_commit"], true);
+
+    // The local copies are still newest first, each one row further down.
+    session.select(1);
+    assert_eq!(session.copy(), "a\nB\nc\n");
+    session.select(2);
+    assert_eq!(session.copy(), "a\nb\nc\n");
+
+    // The LAST row is selectable: a guard counting copies instead of rows
+    // would refuse exactly the oldest copy, which is the one row the
+    // commit pushed past the end of the old count.
+    session.select(0);
+    assert_eq!(session.selected, Some(0));
+    session.select(3);
+    assert_eq!(session.selected, Some(0), "a row that is not there");
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn a_file_the_commit_does_not_have_is_an_empty_side_and_every_line_is_added() {
+    let session = super::HistorySession::default().with_commit(String::new(), None, 0, 0);
+
+    assert_eq!(session.copy(), "");
+    assert_eq!(session.rows.len(), 1);
+    // No date to show, and the row still says what it is.
+    assert_eq!(session.rows[0].when, "HEAD");
+    assert_eq!(session.rows[0].origin, super::COMMIT_ORIGIN);
+
+    let view = session.diff("one\ntwo\n");
+    assert_eq!(view.rows.len(), 2);
+    assert!(view.rows.iter().all(|r| r.kind == RowKind::Added));
+    assert_eq!(view.blocks.len(), 1);
+}
+
+#[test]
+fn the_title_says_which_comparison_is_open() {
+    let name = std::path::Path::new("src/a.rs");
+    let session = super::HistorySession::default();
+
+    assert_eq!(session.title(name), "History · src/a.rs");
+    assert_eq!(
+        session.with_commit(String::new(), None, 0, 0).title(name),
+        "src/a.rs (Working Tree)"
+    );
+}
+
+#[test]
+fn the_commit_row_is_dated_by_the_same_clock_as_the_copies() {
+    // One formatter for both kinds of side: a commit made at that second
+    // reads exactly as a local copy made at that second would.
+    let at = (days_from_civil(2026, 12, 9) as u64) * 86_400 + 13 * 3600 + 45 * 60 + 2;
+    let now = at + 60;
+    let session = super::HistorySession::default().with_commit("one\n".into(), Some(at), now, 0);
+
+    let (time, when) = super::when_and_time(at, now, 0);
+    assert_eq!(session.rows[0].time, time);
+    assert_eq!(session.rows[0].when, when);
+    assert_eq!(session.rows[0].when, "today");
+    assert_eq!(session.rows[0].lines, 1);
+}

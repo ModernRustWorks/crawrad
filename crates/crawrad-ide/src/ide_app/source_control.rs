@@ -65,9 +65,13 @@ impl IdeApp {
                 self.source_control.fold_at(at);
                 Ok(())
             }
+            // A row is a CHANGE, so what it opens is the change: the commit
+            // on the left, the working file on the right. Opening the plain
+            // file was the one thing in the owner's reference the panel did
+            // not do (#153, 08/12/2026).
             SourceControlAction::Open(at) => {
                 if let Some(file) = self.source_control.file_at(at) {
-                    self.abrir_no_editor(cx, file);
+                    self.open_against_commit(cx, file);
                 }
                 Ok(())
             }

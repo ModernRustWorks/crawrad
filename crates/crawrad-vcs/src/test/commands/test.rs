@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    commit, committed, discard, last_commit, pull, push, remove_untracked, stage, unstage,
+    commit, committed, committed_at, discard, last_commit, pull, push, remove_untracked, stage,
+    unstage,
 };
 use crate::status::{State, read};
 
@@ -27,6 +28,19 @@ fn run(dir: &Path, args: &[&str]) {
 
 fn write(dir: &Path, name: &str, text: &str) {
     std::fs::write(dir.join(name), text).expect("the file");
+}
+
+/// Commits with git itself, at a date of our choosing.
+fn commit_at(dir: &Path, message: &str, when: u64) {
+    let date = format!("@{when} +0000");
+    let mut command = crawrad_os::process::no_console("git");
+    command
+        .args(["commit", "-q", "-m", message])
+        .env("GIT_AUTHOR_DATE", &date)
+        .env("GIT_COMMITTER_DATE", &date)
+        .current_dir(dir);
+    let out = crawrad_os::process::wait(&mut command).expect("git runs");
+    assert!(out.success, "git commit: {}", out.merged());
 }
 
 fn state_of(dir: &Path, name: &str) -> (State, State) {
@@ -253,6 +267,53 @@ fn committed_reads_the_commit_and_not_the_index() {
     let base = committed(&dir, "kept.rs").expect("the commit still has it");
 
     assert_eq!(base.replace("\r\n", "\n"), "one\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn committed_at_gives_the_time_of_the_commit_that_touched_the_file() {
+    let dir = repo("committed-at");
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit(&dir, "the first commit").expect("committed");
+
+    let at = committed_at(&dir, "kept.rs").expect("the commit has a date");
+
+    // The clock, not a parse of some other field: the commit was just made,
+    // so its time is within a minute of now, and it is in SECONDS -- a
+    // milliseconds answer would be a thousand times too big and would show
+    // as a date in the year 56000.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("after the epoch")
+        .as_secs();
+    assert!(
+        at <= now && now - at < 60,
+        "committed_at {at} against now {now}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn committed_at_answers_about_the_file_and_not_about_a_branch_of_the_same_name() {
+    // Without the `--`, git reads `main` as the branch and dates the TIP of
+    // it -- an answer that is wrong without anything having failed. The two
+    // commits are given dates of our own, because two commits made in the
+    // same second cannot tell the two answers apart.
+    const OLD: u64 = 1_000_000_000;
+    const NEW: u64 = 1_700_000_000;
+    let dir = repo("committed-at-ambiguous");
+    // A file named exactly like the branch, in the OLDER commit.
+    write(&dir, "main", "a file called main\n");
+    stage(&dir, &["main".to_string()]).expect("staged");
+    commit_at(&dir, "the file called main", OLD);
+    write(&dir, "kept.rs", "one\n");
+    stage(&dir, &["kept.rs".to_string()]).expect("staged");
+    commit_at(&dir, "the later commit", NEW);
+
+    // The file's own commit, which is not the tip the branch name points at.
+    assert_eq!(committed_at(&dir, "main"), Some(OLD));
+    assert_eq!(committed_at(&dir, "kept.rs"), Some(NEW));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

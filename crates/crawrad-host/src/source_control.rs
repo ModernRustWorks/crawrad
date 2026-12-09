@@ -689,6 +689,26 @@ impl SourceControl {
         commands::committed(self.root.as_ref()?, &self.relative(file)?)
     }
 
+    /// **The committed side of a file, ready to be compared**: its text, and
+    /// when that commit was made.
+    ///
+    /// This is what a click on a row in the panel opens against the working
+    /// file. It differs from `baseline` on purpose in the one case that
+    /// matters here: a file the commit does not have comes back as an EMPTY
+    /// side rather than as nothing, because every line of a new file is an
+    /// added line, and that is a diff -- while a change bar with no baseline
+    /// has nothing to draw and must keep the one it had.
+    ///
+    /// Nothing only when there is no repository, or when the file is outside
+    /// it: there is then no commit to compare against at all.
+    #[note("source-control-committed-side")]
+    pub fn committed_side(&self, file: &Path) -> Option<(String, Option<u64>)> {
+        let root = self.root.as_deref()?;
+        let path = self.relative(file)?;
+        let text = commands::committed(root, &path).unwrap_or_default();
+        Some((text, commands::committed_at(root, &path)))
+    }
+
     /// A path as git writes it: relative to the root, with forward slashes.
     ///
     /// The separator is not cosmetic -- `git show HEAD:src\a.rs` finds

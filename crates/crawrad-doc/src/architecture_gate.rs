@@ -501,7 +501,20 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// row that silently does nothing is worse than one that says why.
 /// Measured by the gate itself on the merged tree: it refused 34_733 and
 /// printed 34_769.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_769;
+///
+/// Raised to 34_798 on 09/12/2026 (+29) by a click on a Source Control row
+/// opening the CHANGE instead of the plain file: the commit on the left,
+/// the working file on the right.
+///
+/// Twenty-nine lines, and all of them are glue. The diff, the block
+/// navigation, the restore and the drawn rows are the ones the local History
+/// already proved; the seam is `HistorySession::with_commit`, in
+/// `crawrad-host`, which puts the committed text in front of the local
+/// copies as one more side. A second diff screen for git would have been
+/// the alternative, and it would have drifted from this one.
+/// Measured by the gate itself on the merged tree: it refused 34_769 and
+/// printed 34_798.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_798;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

@@ -239,6 +239,14 @@ pub fn when_and_time(time: u64, now: u64, offset: i64) -> (String, String) {
     (time_str, when)
 }
 
+/// What the row of an injected side calls itself in the Origin column.
+///
+/// `Save` and `External` are the local store's two origins; a side that came
+/// from git is neither, and saying so is how the list stays honest about
+/// which of its rows is the commit.
+#[note("history-view-commit-origin")]
+pub const COMMIT_ORIGIN: &str = "Commit";
+
 #[note("history-view-entry-rows")]
 pub fn entry_rows(entries: &[(Entry, String)], now: u64, offset: i64) -> Vec<EntryRow> {
     let mut indexed: Vec<(usize, &(Entry, String))> = entries.iter().enumerate().collect();
@@ -302,6 +310,9 @@ pub struct HistorySession {
     pub file: std::path::PathBuf,
     /// Oldest first, as the engine keeps them.
     copies: Vec<(Entry, String)>,
+    /// A side that does not come from the local store -- the commit -- which
+    /// is then the FIRST row, before every local copy.
+    injected: Option<String>,
     /// The copies as the list shows them, newest first.
     pub rows: Vec<EntryRow>,
     /// The row compared with the buffer.
@@ -329,18 +340,84 @@ impl HistorySession {
             file,
             selected: (!copies.is_empty()).then_some(0),
             copies,
+            injected: None,
             rows,
             block: None,
         }
     }
 
+    /// **Puts the commit in front of the local copies**, and selects it.
+    ///
+    /// It becomes one more side to compare the working buffer against.
+    ///
+    /// This is the whole seam between git and the centre view. The diff, the
+    /// block navigation, the restore and the drawn rows are the ones the
+    /// local History already proved; what changes is where ONE side's text
+    /// came from. A second diff screen for git would drift from this one,
+    /// and the drift would show up as two answers about the same file.
+    ///
+    /// `text` empty is not a missing side: a file the commit does not have
+    /// is a file whose every line is new, which is exactly an empty left
+    /// side. `at` is when that commit was made; without one the row still
+    /// names itself, because a side that cannot be dated is still a side.
+    #[note("history-view-historysession-with-commit")]
+    pub fn with_commit(mut self, text: String, at: Option<u64>, now: u64, offset: i64) -> Self {
+        let (time, when) = match at {
+            Some(at) => when_and_time(at, now, offset),
+            None => ("--:--:--".to_string(), "HEAD".to_string()),
+        };
+        self.rows.insert(
+            0,
+            EntryRow {
+                time,
+                when,
+                origin: COMMIT_ORIGIN,
+                size: format_size(text.len()),
+                lines: text.lines().count(),
+            },
+        );
+        self.injected = Some(text);
+        self.selected = Some(0);
+        self.block = None;
+        self
+    }
+
+    /// Whether the commit is one of the sides on offer.
+    #[note("history-view-historysession-against-commit")]
+    pub fn against_commit(&self) -> bool {
+        self.injected.is_some()
+    }
+
+    /// What the centre view is called while this session is open.
+    ///
+    /// `<file> (Working Tree)` for the commit, which is the phrase the
+    /// reference uses for exactly this comparison, and the local history
+    /// keeps its own.
+    #[note("history-view-historysession-title")]
+    pub fn title(&self, shown: &std::path::Path) -> String {
+        match self.against_commit() {
+            true => format!("{} (Working Tree)", shown.display()),
+            false => format!("History · {}", shown.display()),
+        }
+    }
+
     #[note("history-view-historysession-copy")]
     pub fn copy(&self) -> &str {
-        let index = |row: usize| self.copies.len().checked_sub(row + 1);
-        self.selected
-            .and_then(index)
-            .and_then(|i| self.copies.get(i))
-            .map_or("", |(_, text)| text)
+        let Some(row) = self.selected else {
+            return "";
+        };
+        // Row 0 is the injected side when there is one, and every local copy
+        // then sits one row further down.
+        match (&self.injected, row) {
+            (Some(text), 0) => text,
+            (injected, row) => {
+                let row = row - usize::from(injected.is_some());
+                let index = self.copies.len().checked_sub(row + 1);
+                index
+                    .and_then(|i| self.copies.get(i))
+                    .map_or("", |(_, text)| text)
+            }
+        }
     }
 
     #[note("history-view-historysession-diff")]
@@ -350,7 +427,10 @@ impl HistorySession {
 
     #[note("history-view-historysession-select")]
     pub fn select(&mut self, row: usize) {
-        if row < self.copies.len() {
+        // The rows, not the copies: with the commit in front there is one
+        // more row than there are copies, and the row the person pressed
+        // would be the one row that could not be selected.
+        if row < self.rows.len() {
             self.selected = Some(row);
             self.block = None;
         }
@@ -388,6 +468,7 @@ impl HistorySession {
             "selected": self.selected,
             "blocks": self.diff(buffer).blocks.len(),
             "block": self.block,
+            "against_commit": self.against_commit(),
         })
     }
 }

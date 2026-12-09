@@ -65,6 +65,31 @@ impl IdeApp {
         self.sync_history(cx);
     }
 
+    /// Opens the file against the commit: the committed side on the left,
+    /// the working side on the right, in the SAME centre view the local
+    /// history uses.
+    ///
+    /// Without a repository there is nothing to compare against, and the
+    /// plain file is still the honest answer -- which is what the panel did
+    /// before this existed.
+    #[note("ide-app-history-ideapp-open-against-commit")]
+    pub(super) fn open_against_commit(&mut self, cx: &mut Cx, file: PathBuf) {
+        let Some((text, at)) = self.source_control.committed_side(&file) else {
+            return self.abrir_no_editor(cx, file);
+        };
+        let (now, offset) = (
+            crawrad_host::history::now(),
+            crawrad_os::clock::local_offset_seconds(),
+        );
+        let history = self.disk.history();
+        self.history =
+            crawrad_host::history_view::HistorySession::open(history.as_ref(), file, now, offset)
+                .with_commit(text, at, now, offset);
+        self.show_center(cx, Center::History);
+        self.history_panel().set_mode(cx, HistoryMode::Differences);
+        self.sync_history(cx);
+    }
+
     pub(super) fn sync_history(&mut self, cx: &mut Cx) {
         let (panel, buffer) = (self.history_panel(), self.history_buffer());
         let root = self.host.workspace_root().unwrap_or_default();
@@ -73,7 +98,7 @@ impl IdeApp {
             .file
             .strip_prefix(&root)
             .unwrap_or(&self.history.file);
-        panel.set_title(cx, &format!("History · {}", name.display()));
+        panel.set_title(cx, &self.history.title(name));
         let entry = |r: &crawrad_host::history_view::EntryRow| HistoryEntryView {
             time: r.time.clone(),
             when: r.when.clone(),
