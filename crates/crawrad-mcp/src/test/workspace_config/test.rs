@@ -7,7 +7,7 @@ fn test_sync_workspace_mcp_config_creates_valid_mcp_json() {
     let temp_dir = std::env::temp_dir().join(format!("crawrad_mcp_test_{}", std::process::id()));
     let _ = std::fs::create_dir_all(&temp_dir);
 
-    super::sync(&temp_dir, "test-instance-123");
+    super::sync(&temp_dir, super::DEFAULT_INSTANCE);
 
     let mcp_file = temp_dir.join(".mcp.json");
     assert!(
@@ -28,7 +28,7 @@ fn test_sync_workspace_mcp_config_creates_valid_mcp_json() {
     );
     assert_eq!(
         server_entry["args"],
-        json!(["--instance", "test-instance-123"])
+        json!(["--instance", super::DEFAULT_INSTANCE])
     );
 
     let _ = std::fs::remove_dir_all(&temp_dir);
@@ -151,4 +151,37 @@ fn the_bare_name_matches_the_alias_the_manifest_declares() {
         py.contains("\"crawrad-mcp-bridge\""),
         "the bundler no longer ships crawrad-mcp-bridge, so the manifest's          execution alias points at a binary that is not in the package"
     );
+}
+
+/// **An instance that is not the default leaves the project alone** (#220).
+///
+/// The entry points a CLI at ONE running IDE, and the instance id belongs to
+/// the running program, not to the folder on disk. An IDE started as
+/// `CRAWRAD_INSTANCE=claude-dbg` used to rewrite the project's file to
+/// itself, and the owner's own editor -- which talks to `default` -- lost
+/// its MCP, with the instance name redacted in the client's message and the
+/// file gitignored, so nothing on screen or in `git status` pointed at it.
+#[test]
+fn a_second_instance_does_not_claim_the_project_file() {
+    let root = std::env::temp_dir().join(format!("crawrad_mcp_other_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("the folder");
+
+    super::sync(&root, "claude-dbg");
+    assert!(
+        !root.join(".mcp.json").exists(),
+        "a test instance wrote into somebody's project"
+    );
+
+    // And it does not touch one that is already there, either.
+    let kept = r#"{"mcpServers":{"crawrad":{"command":"x","args":["--instance","default"]}}}"#;
+    std::fs::write(root.join(".mcp.json"), kept).expect("written");
+    super::sync(&root, "claude-dbg");
+    let after = std::fs::read_to_string(root.join(".mcp.json")).expect("read");
+    assert_eq!(
+        after, kept,
+        "a test instance rewrote the person's own entry"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
 }
