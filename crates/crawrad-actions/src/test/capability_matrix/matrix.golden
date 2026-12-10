@@ -93,6 +93,7 @@ component.install                        x    x       x       x    x        x
 component.installed                      x    x       x       x    x        x    
 tools.options                            x    x       x       x    x        x    
 tools.mcp                                x    x       x       x    x        x    
+chat.manage_acp                          x    x       x       x    x        x    
 tools.ai_memory                          x    x       x       x    x        x    
 tools.sidecar_note                       x    x       x       x    x        x    
 editor.add_documentation                 .    x       x       .    .        x    

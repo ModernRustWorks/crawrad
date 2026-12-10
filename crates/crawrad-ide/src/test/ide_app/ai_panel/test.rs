@@ -289,10 +289,16 @@ fn o_popup_de_slash_commands_e_o_thinking_estao_na_dsl() {
 #[test]
 fn model_selector_is_in_dsl_and_shell() {
     let code = sem_comentario();
+    // The body is a widget of its own now, so the shell names it and the
+    // widget crate names the three combos inside it.
     assert!(
-        code.contains("me_model = <CrawradOptionDrop>")
-            && code.contains("me_effort = <CrawradOptionDrop>"),
-        "the model and the effort are house drop-downs in the dialog"
+        code.contains("me_body = <ModelEffortView>"),
+        "the model and the effort are house COMBOS: a field and a list of \
+         parts that answer a click. Makepad's drop-down hands its menu to a \
+         global map and draws it in an overlay, and that menu never came up \
+         in this IDE -- not in a dialog, not in the Inspector, not for the \
+         owner's mouse. Every combo in the product was a label you could \
+         read and not change: \"cadê os combos? Tudo fixo está\""
     );
     assert!(
         code.contains("btn_ai_model") && code.contains("btn_ai_effort"),

@@ -196,17 +196,41 @@ fn answer_without_the_ide(
             toolset.filter_list_response(&mut resp);
             resp
         }
-        _ => serde_json::json!({
-            "jsonrpc": "2.0", "id": id_val,
-            "error": {
-                "code": -32000,
-                "message": format!(
-                    "CrawRAD is not open on instance '{instance_id}', so there is \
-                     nothing to drive. Open the IDE and send this again -- the \
-                     connection stays, and the next call goes through."
-                )
-            }
-        }),
+        _ => {
+            // Name the instances that ARE listening. "Not open on
+            // 'default'" is true and useless with an IDE on the screen
+            // under another name, which is exactly what happened to the
+            // owner: "a ide está aberta e foi você quem abriu".
+            let others: Vec<String> = crawrad_os::ipc::instances_listening()
+                .into_iter()
+                .filter(|name| name != instance_id)
+                .collect();
+            let elsewhere = match others.as_slice() {
+                [] => String::new(),
+                names => format!(
+                    " CrawRAD IS running on {}: point this server at it with \
+                     `--instance {}`, or start the IDE on '{instance_id}'.",
+                    names
+                        .iter()
+                        .map(|n| format!("'{n}'"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    names[0]
+                ),
+            };
+            serde_json::json!({
+                "jsonrpc": "2.0", "id": id_val,
+                "error": {
+                    "code": -32000,
+                    "message": format!(
+                        "CrawRAD is not open on instance '{instance_id}', so there \
+                         is nothing to drive. Open the IDE and send this again -- \
+                         the connection stays, and the next call goes \
+                         through.{elsewhere}"
+                    )
+                }
+            })
+        }
     };
 
     if let Ok(msg) = serde_json::to_string(&answer) {

@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod acp;
+pub mod acp_choices;
 pub mod acp_diagnostic;
 pub mod acp_live;
 pub mod acp_registry;

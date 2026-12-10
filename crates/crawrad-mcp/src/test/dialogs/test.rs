@@ -159,11 +159,17 @@ fn kind_of(ty: &str) -> Option<ControlKind> {
     match ty {
         // A widget that IS a dialog's body is not a control in it:
         // `EnvironmentCheckView` is not a check box named `view`.
+        // ...except the combo, which IS a control: a field and a list,
+        // because Makepad's drop-down never opens its menu here.
+        "ComboView" => Some(ControlKind::Drop),
         t if t.ends_with("View") => None,
         "CrawradItemsRow" => Some(ControlKind::Row),
         t if t.contains("Button") || t.contains("Radio") => Some(ControlKind::Button),
         t if t.contains("Check") => Some(ControlKind::Check),
-        t if t.contains("Drop") => Some(ControlKind::Drop),
+        // The house combo IS a drop-down to whoever drives it: Makepad's
+        // never opens its menu here, so the control is a button and a
+        // list, and `dialog.set_field` names an item exactly the same.
+        t if t.contains("Drop") || t == "ComboView" => Some(ControlKind::Drop),
         t if text.contains(&t) || t.contains("Input") => Some(ControlKind::Text),
         t if label.contains(&t) => Some(ControlKind::Label),
         _ => None,

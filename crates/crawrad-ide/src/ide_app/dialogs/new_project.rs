@@ -9,6 +9,7 @@ use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
 use crawrad_runtime_makepad::chips::CrawradChipsWidgetRefExt;
 use crawrad_runtime_makepad::drive;
 use crawrad_runtime_makepad::list::CrawradListBoxWidgetRefExt;
+use makepad_code_editor::combo_view::ComboViewWidgetRefExt;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -138,7 +139,27 @@ impl IdeApp {
             DialogOp::SetText { value, .. } => drive::type_text(cx, &root, &path, value),
             DialogOp::SetChecked { value, .. } => drive::set_checked(cx, &root, &path, *value),
             DialogOp::Click { .. } => drive::click_card(cx, &root, &path),
-            DialogOp::Pick { label, .. } => drive::pick(cx, &root, &path, label),
+            // A house combo finds the item in itself; `drive` picks in
+            // Makepad's. Taking it in the control is not enough: a
+            // reader's click reaches what it changes through the body's
+            // action, and an agent's call does not.
+            DialogOp::Pick { label, .. } => {
+                let combo = root.combo_view(&path);
+                let list = makepad_code_editor::model_effort_view::place_of_combo(path[0]);
+                match (combo.place_of(label), list) {
+                    (Some(at), Some(list)) => {
+                        combo.take(cx, at);
+                        self.apply_combo_choice(cx, list, at);
+                        Ok(())
+                    }
+                    (Some(at), None) => {
+                        combo.take(cx, at);
+                        Ok(())
+                    }
+                    (None, _) if !combo.items().is_empty() => Err("unknown-item".into()),
+                    (None, _) => drive::pick(cx, &root, &path, label),
+                }
+            }
         };
         self.sincronizar(cx);
         crawrad_mcp::dialog_tool::done(op, spec.name, driven)
@@ -205,11 +226,21 @@ impl IdeApp {
                 .as_ref()
                 .map(|l| root.label(&[LiveId::from_str(l)]).text());
             let checked = (c.kind == ControlKind::Check).then(|| root.check_box(&id).active(cx));
+            // A house combo keeps what it offers in itself, and an agent
+            // reads it exactly as it read the drop-down it replaced.
+            let own = root.combo_view(&id);
+            let mine = own.items();
             let text = label
+                .filter(|_| mine.is_empty())
+                .or_else(|| (!mine.is_empty()).then(|| own.shown()))
                 .or_else(|| drive::drop_text(&w))
                 .unwrap_or_else(|| w.text());
             ControlState {
-                items: drive::drop_items(&w),
+                items: if mine.is_empty() {
+                    drive::drop_items(&w)
+                } else {
+                    mine
+                },
                 text,
                 rect: xywh(r),
                 visible: w.visible(),

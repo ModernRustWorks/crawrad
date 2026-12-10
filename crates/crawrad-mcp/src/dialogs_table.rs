@@ -327,11 +327,13 @@ pub const MODEL_EFFORT: DialogSpec = DialogSpec {
     root: ["model_effort_dialog", "dlg"],
     controls: &[
         one("me_title", ControlKind::Label),
+        one("btn_me_ok", ControlKind::Button),
         one("me_agent", ControlKind::Drop),
         one("me_model_label", ControlKind::Label),
         one("me_model", ControlKind::Drop),
         one("me_effort", ControlKind::Drop),
-        one("btn_me_ok", ControlKind::Button),
+        one("cb_field", ControlKind::Button),
+        one("cb_item", ControlKind::Button),
     ],
 };
 

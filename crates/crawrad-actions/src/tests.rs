@@ -1057,6 +1057,9 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     "help.environment",
     // About speaks of the IDE itself, never of the open form.
     "help.about",
+    // WHICH AGENT the chat talks to, with which model, is about the chat
+    // and the machine -- a project without a single form still has one.
+    "chat.manage_acp",
     // OPENING A FILE IN A TAB also does not speak of the form: the Explorer
     // lists the MEMBER files, and a console project created by
     // `New Project…` has no form and has `src/main.rs` to open.

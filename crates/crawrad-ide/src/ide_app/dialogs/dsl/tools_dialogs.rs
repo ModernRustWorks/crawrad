@@ -11,6 +11,7 @@ live_design! {
     use makepad_code_editor::release_size_view::*;
     use makepad_code_editor::environment_view::*;
     use makepad_code_editor::about_view::*;
+    use makepad_code_editor::model_effort_view::*;
             pub CrawradIconsDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> {
                     width: (CRAWRAD_ICONES_DLG_L), height: Fit,
@@ -78,18 +79,7 @@ live_design! {
                     }
                     <CrawradDialogBody> {
                         height: Fit,
-                        flow: Down,
-                        spacing: (CRAWRAD_ESPACO_M),
-                        <CrawradLabelMuted> { width: Fill, height: Fit, text: "ACP agent" }
-                        me_agent = <CrawradOptionDrop> { width: Fill }
-                        me_model_label = <CrawradLabelMuted> { width: Fill, height: Fit, text: "Model" }
-                        me_model = <CrawradOptionDrop> { width: Fill }
-                        me_effort_box = <View> {
-                            width: Fill, height: Fit, flow: Down,
-                            spacing: (CRAWRAD_ESPACO_S),
-                            <CrawradLabelMuted> { width: Fill, height: Fit, text: "Effort" }
-                            me_effort = <CrawradOptionDrop> { width: Fill }
-                        }
+                        me_body = <ModelEffortView> {}
                     }
                     <CrawradDialogFooter> {
                         <CrawradFiller> {}

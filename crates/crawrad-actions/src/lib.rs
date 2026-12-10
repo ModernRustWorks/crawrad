@@ -1038,6 +1038,15 @@ pub enum ViewEffect {
     AiMemory,
     /// Environment check and toolchain installation dialog — `Help ▸ Check Environment...`.
     EnvironmentCheck,
+    /// Pick the ACP agent, the model and the level of effort --
+    /// `+ ▸ Manage ACP Agents…` in the chat.
+    ///
+    /// A door, because there was none: the dialog hangs off a button in a
+    /// floating menu, which an agent cannot press from outside. It could
+    /// READ the dialog and press OK in it, and never open it. The owner
+    /// put it plainly: "o diálogo está aberto, você não vai conseguir
+    /// fechar, porque você está sem acesso a ela."
+    ModelEffort,
     /// Show what the IDE is: version, licence, home, and what it runs on.
     About,
     /// Quick file opening dialog in project — `File ▸ Quick Open...`.
@@ -3823,6 +3832,22 @@ fn base_catalogue() -> Vec<Action> {
         enabled: Need::Nothing.only(),
         execute: |_| Effect {
             view: Some(ViewEffect::Mcp),
+            ..Effect::none()
+        },
+    });
+
+    v.push(Action {
+        id: "chat.manage_acp",
+        label: "Manage ACP Agents...",
+        hint: "Pick the ACP agent, the model and the level of effort",
+        group: "Tools",
+        place: Place::TOP,
+        shortcut: None,
+        params: &[],
+        view: ViewAffinity::Any,
+        enabled: Need::Nothing.only(),
+        execute: |_| Effect {
+            view: Some(ViewEffect::ModelEffort),
             ..Effect::none()
         },
     });

@@ -1,12 +1,11 @@
-//! The Model and Effort dialog. Both lists come from the agent in use.
+//! The Model and Effort dialog. The three lists come from the agent in use.
 use super::super::*;
-use crawrad_agent::chat_config as menus;
+use crawrad_agent::acp_choices as choices;
 use crawrad_note::note;
-use crawrad_runtime_makepad::drive;
+use makepad_code_editor::model_effort_view::{ModelEffortAction, ModelEffortViewWidgetRefExt};
 
-/// The two menus this dialog shows, in the order it shows them, each with the
-/// drop-down that carries it.
-const MENUS: [(&str, &[LiveId]); 2] = [("model", id!(me_model)), ("thought_level", id!(me_effort))];
+/// The agent's own menus, in the order the body shows them, after the shelf.
+const MENUS: [&str; 2] = ["model", "thought_level"];
 
 impl IdeApp {
     #[note("ide-app-dialogs-model-effort-ideapp-open-model-effort")]
@@ -22,44 +21,34 @@ impl IdeApp {
         if !self.model_effort_open {
             return;
         }
-        let dlg = self.ui.widget(id!(model_effort_dialog.dlg));
         let agents = self.agents_on_shelf();
-        let shelf = crawrad_agent::acp_shelf::offered(&agents, &self.acp_config);
-        let at = shelf.iter().position(|(_, chosen)| *chosen);
-        let names: Vec<String> = shelf.iter().map(|(n, _)| n.clone()).collect();
-        drive::fill_drop(cx, &dlg, id!(me_agent), names, at);
         let who = crawrad_agent::acp_shelf::chosen_name(&agents, &self.acp_config);
-        dlg.label(id!(me_model_label))
-            .set_text(cx, &format!("Model ({who})"));
-        for (category, drop) in MENUS {
-            let (labels, at) = self.menu_choice(category);
-            // Through `drive`, so an agent reading the dialog sees the item
-            // text and not an empty string beside a combo that plainly
-            // reads "Auto" on screen (measured live, 10/12/2026).
-            drive::fill_drop(cx, &dlg, drop, labels.clone(), at);
-            if category == "thought_level" {
-                dlg.view(id!(me_effort_box))
-                    .set_visible(cx, !labels.is_empty());
-            }
-        }
+        let offers = [
+            choices::agents_offered(&agents, &self.acp_config),
+            choices::menu_offered(&self.chat.live, &self.acp_config, MENUS[0]),
+            choices::menu_offered(&self.chat.live, &self.acp_config, MENUS[1]),
+        ];
+        self.ui
+            .model_effort_view(id!(model_effort_dialog.dlg.me_body))
+            .set_offers(cx, &who, offers.map(|o| (o.labels, o.at)));
     }
 
-    /// **Points the chat at another agent**, warming it so the new one
-    /// gets the MCP servers; the rule lives in `point_chat_at_agent`.
-    fn choose_agent_here(&mut self, cx: &mut Cx, nth: usize) {
-        self.point_chat_at_agent(cx, nth);
+    /// **Carries a choice into what it changes**, whoever made it: a
+    /// reader through the body's action, an agent through `set_field`.
+    #[note("ide-app-dialogs-model-effort-ideapp-apply-combo-choice")]
+    pub(in super::super) fn apply_combo_choice(&mut self, cx: &mut Cx, list: usize, at: usize) {
+        if list == 0 {
+            self.point_chat_at_agent(cx, at);
+        } else {
+            let menu = MENUS[list - 1];
+            let took = choices::take_in_menu(&mut self.chat.live, &mut self.acp_config, menu, at);
+            if let Err(e) = took {
+                self.status = Some(e);
+            }
+            self.sync_model_button(cx);
+        }
         self.draw_model_effort(cx);
         self.refresh(cx);
-    }
-
-    /// One menu as the dialog needs it: the labels, and which one holds.
-    fn menu_choice(&self, category: &str) -> (Vec<String>, Option<usize>) {
-        let Some(menu) = menus::menu_or_catalogue(&self.chat.live, &self.acp_config, category)
-        else {
-            return (Vec::new(), None);
-        };
-        let at = menu.items.iter().position(|it| it.selected);
-        (menu.items.iter().map(|it| it.label.clone()).collect(), at)
     }
 
     #[note("ide-app-dialogs-model-effort-ideapp-atender-model-effort")]
@@ -67,31 +56,22 @@ impl IdeApp {
         if !self.model_effort_open {
             return;
         }
-        let dlg = self.ui.widget(id!(model_effort_dialog.dlg));
-        if let Some(nth) = dlg.drop_down(id!(me_agent)).selected(actions) {
-            self.choose_agent_here(cx, nth);
-            return;
-        }
-        if dlg.button(id!(btn_me_ok)).clicked(actions) {
+        if self
+            .ui
+            .widget(id!(model_effort_dialog.dlg))
+            .button(id!(btn_me_ok))
+            .clicked(actions)
+        {
             self.model_effort_open = false;
             self.draw_model_effort(cx);
             self.refresh(cx);
             return;
         }
-        for (category, drop) in MENUS {
-            let Some(i) = dlg.drop_down(drop).selected(actions) else {
-                continue;
-            };
-            if let Some(menu) =
-                menus::menu_or_catalogue(&self.chat.live, &self.acp_config, category)
-                && let Err(e) = menus::pick(&mut self.chat.live, &mut self.acp_config, &menu, i)
-            {
-                self.status = Some(format!("Could not change {}: {e}", menu.title));
-            }
-            self.sync_model_button(cx);
-            self.draw_model_effort(cx);
-            self.refresh(cx);
-            return;
+        let body = self
+            .ui
+            .model_effort_view(id!(model_effort_dialog.dlg.me_body));
+        if let ModelEffortAction::Took { list, at } = body.action(cx, actions) {
+            self.apply_combo_choice(cx, list, at);
         }
     }
 }

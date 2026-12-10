@@ -8,6 +8,7 @@ pub mod action_bulb_view;
 pub mod char;
 pub mod code_editor;
 pub mod code_view;
+pub mod combo_view;
 pub mod current_line;
 pub mod decoration;
 pub mod document;
@@ -24,6 +25,7 @@ pub mod line_mark;
 pub mod minimap;
 pub mod minimap_model;
 pub mod modal_veil;
+pub mod model_effort_view;
 pub mod note_anchor;
 pub mod note_icon;
 pub mod note_popup;
@@ -78,6 +80,8 @@ pub use self::{
 
 pub fn live_design(cx: &mut Cx) {
     crate::action_bulb_view::live_design(cx);
+    crate::combo_view::live_design(cx);
+    crate::model_effort_view::live_design(cx);
     crate::note_icon::live_design(cx);
     crate::notes_panel_view::live_design(cx);
     crate::source_control_view::live_design(cx);

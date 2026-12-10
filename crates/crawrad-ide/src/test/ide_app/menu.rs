@@ -103,6 +103,9 @@ fn o_menu_tools_tem_a_acao_options() {
             "editor.manage_templates",
             "tools.options",
             "tools.mcp",
+            // The chat's agent, model and level: a door for an agent, and
+            // a row for whoever prefers the menu to the "+".
+            "chat.manage_acp",
             "tools.ai_memory",
             "tools.sidecar_note"
         ]

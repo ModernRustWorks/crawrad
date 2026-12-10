@@ -22,6 +22,8 @@ def kind_of(ty):
     # A widget that IS a dialog's body is not a control in it. Without this
     # `view = <EnvironmentCheckView>` was read as a check box named `view`,
     # because the type's name happens to contain "Check".
+    if ty == 'ComboView':
+        return 'Drop'
     if ty.endswith('View'):
         return None
     if ty == 'CrawradItemsRow':
@@ -30,7 +32,7 @@ def kind_of(ty):
         return 'Button'
     if 'Check' in ty:
         return 'Check'
-    if 'Drop' in ty:
+    if 'Drop' in ty or ty == 'ComboView':
         return 'Drop'
     if ty in ('CrawradCampoDenso', 'CrawradPropInput', 'CrawradTextInput', 'CrawradLinesText', 'TextInput') or 'Input' in ty:
         return 'Text'

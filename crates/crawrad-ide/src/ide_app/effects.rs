@@ -320,6 +320,7 @@ impl IdeApp {
             Some(crawrad_actions::ViewEffect::ProjectOptions) => self.open_project_options(cx),
             Some(crawrad_actions::ViewEffect::Note(kind)) => self.open_note_cursor(cx, kind),
             Some(crawrad_actions::ViewEffect::Mcp) => self.open_mcp(cx),
+            Some(crawrad_actions::ViewEffect::ModelEffort) => self.open_model_effort(cx),
             Some(crawrad_actions::ViewEffect::AiMemory) => self.open_memory(cx),
             Some(crawrad_actions::ViewEffect::EnvironmentCheck) => self.open_environment(cx),
             Some(crawrad_actions::ViewEffect::About) => self.open_about(cx),
