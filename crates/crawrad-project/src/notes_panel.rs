@@ -574,7 +574,11 @@ pub fn index_project_live(root: &Path, live: impl Fn(&Path) -> Option<String>) -
         for (line, id) in anchors {
             // A note already placed keeps its first anchor.
             if let Some(note) = notes.remove(&id) {
-                indexed.push(indexed_note(note, Some((&rel, &source, line)), Some(&scanned)));
+                indexed.push(indexed_note(
+                    note,
+                    Some((&rel, &source, line)),
+                    Some(&scanned),
+                ));
             }
         }
     }
