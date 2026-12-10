@@ -38,6 +38,8 @@ impl IdeApp {
         view.set_shares(cx, &shares, self.source_control.shares_open);
         view.set_branches(cx, &branches, &left_over, self.source_control.branches_open);
         view.set_find_branch(cx, &self.source_control.new_branch);
+        let (commits, note, open) = self.source_control.history_view();
+        view.set_history(cx, &commits, &note, open);
     }
 
     pub(super) fn source_control_actions(&mut self, cx: &mut Cx, actions: &Actions) {
@@ -97,6 +99,7 @@ impl IdeApp {
                 self.change_tracker = Default::default();
                 self.rebase_change_bars(cx);
             }),
+            SourceControlAction::HistoryMenu => self.source_control.toggle_history(),
             SourceControlAction::SharesMenu => {
                 match self.source_control.shares_open {
                     true => self.source_control.close_shares(),

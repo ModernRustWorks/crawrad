@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    branches, commit, committed, committed_at, discard, last_commit, publish, pull, push, remotes,
-    remove_untracked, stage, switch_new, switch_to, unstage,
+    branches, commit, committed, committed_at, discard, history, last_commit, publish, pull, push,
+    remotes, remove_untracked, stage, switch_new, switch_to, unstage,
 };
 use crate::status::{State, read};
 
@@ -654,4 +654,104 @@ fn a_branch_started_here_has_no_upstream_and_a_plain_push_refuses() {
 
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn the_history_is_newest_first_with_the_author_and_the_time_git_recorded() {
+    let dir = repo("history");
+    write(&dir, "a.rs", "fn a() {}\n");
+    stage(&dir, &["a.rs".to_string()]).expect("staged");
+    commit_at(&dir, "the first thing", 1_700_000_000);
+    write(&dir, "b.rs", "fn b() {}\n");
+    stage(&dir, &["b.rs".to_string()]).expect("staged");
+    commit_at(&dir, "the second thing", 1_700_086_400);
+
+    let read = history(&dir, 12).expect("git reads the history");
+    assert_eq!(read.len(), 2);
+    // Newest first, which is `git log`'s own order and the order a person
+    // reads a history in.
+    assert_eq!(read[0].subject, "the second thing");
+    assert_eq!(read[1].subject, "the first thing");
+    assert_eq!(read[0].when, 1_700_086_400);
+    assert_eq!(read[1].when, 1_700_000_000);
+    assert_eq!(read[0].author, "Nobody");
+    // The short hash is a prefix of the full one git gave, and the full one
+    // is what another command would be handed.
+    assert!(read[0].hash.starts_with(read[0].short()));
+    assert_eq!(read[0].short().len(), 7);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_history_stops_at_the_limit_it_was_given() {
+    let dir = repo("history-limit");
+    for i in 0..5 {
+        write(&dir, "a.rs", &format!("fn a{i}() {{}}\n"));
+        stage(&dir, &["a.rs".to_string()]).expect("staged");
+        commit_at(&dir, &format!("commit {i}"), 1_700_000_000 + i * 60);
+    }
+    assert_eq!(history(&dir, 2).expect("read").len(), 2);
+    assert_eq!(history(&dir, 2).expect("read")[0].subject, "commit 4");
+    assert_eq!(history(&dir, 99).expect("read").len(), 5);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_repository_before_its_first_commit_has_an_empty_history_and_not_an_error() {
+    // git exits 128 here with "does not have any commits yet". That is not
+    // something to put in the status bar: the branch exists, nothing is on
+    // it, and an empty list is the honest picture. Same decision as
+    // `branches`.
+    let dir = repo("history-unborn");
+    assert_eq!(history(&dir, 12), Ok(Vec::new()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_folder_that_is_not_a_repository_is_an_error_and_says_so() {
+    let dir = std::env::temp_dir().join(format!("crawrad-vcs-no-repo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the test folder");
+    let why = history(&dir, 12).expect_err("not a repository");
+    assert!(
+        why.contains("not a git repository") || why.contains("fatal"),
+        "git's own words, and they were: {why}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_subject_and_an_author_full_of_separators_survive_a_real_git() {
+    // The fixtures in `src/test/log/` are the shape I believe git writes.
+    // This is the same claim asked of the person's own git: a name and a
+    // message carrying every printable separator anyone would have reached
+    // for come back whole.
+    let dir = repo("history-separators");
+    run(&dir, &["config", "user.name", "Pinheiro, Isaque | Tecsis"]);
+    write(&dir, "a.rs", "fn a() {}\n");
+    stage(&dir, &["a.rs".to_string()]).expect("staged");
+    commit_at(&dir, "fix(x): a | b, c -- and \"d\"", 1_700_000_000);
+
+    let read = history(&dir, 12).expect("read");
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].author, "Pinheiro, Isaque | Tecsis");
+    assert_eq!(read[0].subject, "fix(x): a | b, c -- and \"d\"");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_message_of_several_lines_gives_its_first_line_as_the_subject() {
+    // `%s` is the subject, so the body never reaches the row. A row that
+    // carried the body would be as tall as the commit message.
+    let dir = repo("history-body");
+    write(&dir, "a.rs", "fn a() {}\n");
+    stage(&dir, &["a.rs".to_string()]).expect("staged");
+    commit_at(
+        &dir,
+        "feat(x): the headline\n\nThe body, which has\nseveral lines of its own.\n",
+        1_700_000_000,
+    );
+    let read = history(&dir, 12).expect("read");
+    assert_eq!(read[0].subject, "feat(x): the headline");
+    let _ = std::fs::remove_dir_all(&dir);
 }

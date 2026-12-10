@@ -1708,3 +1708,53 @@ fn completion_ask_path_arms_wake_up_timer() {
         "ask_completion must arm a wake-up timer via cx.start_timeout when completion is dispatched"
     );
 }
+
+#[test]
+fn the_source_control_header_has_a_history_that_is_drawn_read_and_painted() {
+    // The brick this gate holds down (#153): the panel could say what
+    // changed since the last commit and nothing about the commits
+    // themselves. Three things have to be true together, and a model with
+    // a perfect `view_history` reached by nobody passes every test it has.
+    let widget = include_str!("../../../../makepad-code-editor/src/source_control_view.rs");
+    let ide = include_str!("../../ide_app/source_control.rs");
+
+    // 1. DECLARED, and the icon is drawn ink rather than a character picked
+    //    out of a font.
+    assert!(
+        widget.contains("history_open = <ScHistory> {}"),
+        "the history button is not in the panel's header"
+    );
+    assert!(
+        widget.contains("ScHistory = <Button> {") && widget.contains("sdf.circle("),
+        "the clock must be drawn in a shader, not set as a glyph"
+    );
+    assert!(
+        widget.contains("commit_0 = <ScCommit> {}") && widget.contains("commit_11 = <ScCommit> {}"),
+        "the history's twelve rows are not declared"
+    );
+
+    // 2. READ: the press reaches the model, both ways.
+    assert!(
+        widget.contains("id!(header.history_open)")
+            && widget.contains("SourceControlAction::HistoryMenu"),
+        "the header button is declared but nothing reads it"
+    );
+    assert!(
+        ide.contains("self.source_control.toggle_history()"),
+        "the action is read but it neither opens nor closes the history"
+    );
+
+    // 3. PAINTED from the model, and not from a string in the shell: a
+    //    hardcoded row list is exactly the fiction this file exists for.
+    //    The rows, the sentence under them and whether the box is open come
+    //    from ONE call, because which of the two sentences is true is a fact
+    //    about the model and never a choice for the shell.
+    assert!(
+        ide.contains("let (commits, note, open) = self.source_control.history_view();"),
+        "the rows and the sentence must come from the model"
+    );
+    assert!(
+        ide.contains("view.set_history(cx, &commits, &note, open);"),
+        "what the model answered must reach the view"
+    );
+}

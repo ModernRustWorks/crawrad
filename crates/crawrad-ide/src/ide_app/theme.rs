@@ -43,12 +43,9 @@ pub fn live_design(cx: &mut Cx) {
 
 use crawrad_note::note;
 use crawrad_project::workspace::EditorTokenColors;
-use makepad_widgets::{Vec4, vec4};
+use makepad_widgets::Vec4;
 
-#[inline]
-pub fn rgba_to_vec4(c: [f32; 4]) -> Vec4 {
-    vec4(c[0], c[1], c[2], c[3])
-}
+pub use crawrad_runtime_makepad::rgba_to_vec4;
 
 #[note("ide-app-theme-editortokencolorsvec")]
 #[derive(Debug, Clone, Copy, PartialEq)]

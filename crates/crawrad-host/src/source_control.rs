@@ -269,6 +269,10 @@ pub struct SourceControl {
     pub new_branch: String,
     /// Whether the menu of ways to reach the remote is open.
     pub shares_open: bool,
+    /// Whether the branch's history is open.
+    pub history_open: bool,
+    /// The commits as git last gave them, read when the history opens.
+    history: Vec<crawrad_vcs::log::Commit>,
 }
 
 impl SourceControl {
@@ -732,6 +736,75 @@ impl SourceControl {
         self.shares_open = false;
     }
 
+    #[note("source-control-open-history")]
+    pub fn open_history(&mut self) -> Result<(), String> {
+        let root = self
+            .root
+            .clone()
+            .ok_or_else(|| Blocked::NoRepository.say())?;
+        self.history = commands::history(&root, HISTORY_ROWS + 1)?;
+        self.history_open = true;
+        Ok(())
+    }
+
+    #[note("source-control-close-history")]
+    pub fn close_history(&mut self) {
+        self.history_open = false;
+    }
+
+    #[note("source-control-toggle-history")]
+    pub fn toggle_history(&mut self) -> Result<(), String> {
+        match self.history_open {
+            true => {
+                self.close_history();
+                Ok(())
+            }
+            false => self.open_history(),
+        }
+    }
+
+    #[note("source-control-history-view")]
+    pub fn history_view(&self) -> (Vec<HistoryParts>, String, bool) {
+        let note = match self.nothing_in_history() {
+            empty if empty.is_empty() => self.history_left_over(),
+            nothing => nothing,
+        };
+        (self.view_history(), note, self.history_open)
+    }
+
+    #[note("source-control-view-history")]
+    pub fn view_history(&self) -> Vec<HistoryParts> {
+        let now = crawrad_vcs::log::now();
+        self.history
+            .iter()
+            .take(HISTORY_ROWS)
+            .map(|commit| {
+                let ago = crawrad_vcs::log::ago(crawrad_vcs::log::elapsed_since(commit.when, now));
+                (
+                    commit.short().to_string(),
+                    commit.subject.clone(),
+                    format!("{} - {ago}", commit.author),
+                )
+            })
+            .collect()
+    }
+
+    #[note("source-control-history-left-over")]
+    pub fn history_left_over(&self) -> String {
+        match self.history.len() > HISTORY_ROWS {
+            true => "older commits are not shown yet".to_string(),
+            false => String::new(),
+        }
+    }
+
+    #[note("source-control-nothing-in-history")]
+    pub fn nothing_in_history(&self) -> String {
+        match self.history.is_empty() {
+            true => "nothing has been committed yet".to_string(),
+            false => String::new(),
+        }
+    }
+
     /// Why this way cannot run now, in a sentence, or nothing.
     ///
     /// A greyed row nobody can explain is a defect, so every refusal here
@@ -821,6 +894,15 @@ impl SourceControl {
 /// branch wants. The box above the rows filters, so the rows it cannot show
 /// are still reachable -- by typing, which is how the reference does it too.
 pub const BRANCH_ROWS: usize = 12;
+
+/// How many commits the history draws.
+///
+/// The same count as the branch menu and for the same reason: a list that
+/// grows without bound inside a drop-down runs off the panel. Unlike the
+/// branches there is no box to filter by yet, so what is past the twelfth is
+/// named by `history_left_over` instead of being reachable -- which is the
+/// honest state of this brick.
+pub const HISTORY_ROWS: usize = 12;
 
 /// How many characters of a folder the panel's row has room for.
 ///
@@ -919,6 +1001,9 @@ pub type HeadParts = (String, String, String, bool, String, String);
 /// One drawn line, as the view paints it: `(heading, text, note, letter,
 /// folded, selected, staged, a Discard is offered)`.
 pub type RowParts = (bool, String, String, String, bool, bool, bool, bool);
+
+/// One row of the history: `(short hash, subject, who and how long ago)`.
+pub type HistoryParts = (String, String, String);
 
 impl SourceControl {
     /// The head, ready to paint.

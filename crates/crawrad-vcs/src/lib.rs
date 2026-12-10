@@ -19,4 +19,5 @@
 #![forbid(unsafe_code)]
 
 pub mod commands;
+pub mod log;
 pub mod status;
