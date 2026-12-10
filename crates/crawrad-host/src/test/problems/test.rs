@@ -30,6 +30,7 @@ fn diagnostic(severity: Severity, message: &str, line: usize, rendered: &str) ->
             column: if line == 8 { 20 } else { 9 },
         }),
         rendered: rendered.into(),
+        lint: None,
     }
 }
 

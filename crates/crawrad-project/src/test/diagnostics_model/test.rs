@@ -330,6 +330,7 @@ fn the_build_marks_only_the_named_file() {
             column,
         }),
         rendered: String::new(),
+        lint: None,
     };
     let diags = [
         d("src/a.rs", 3, 5, Severity::Error),
@@ -389,4 +390,211 @@ fn plain_cargo_error_with_caused_by_yields_error_diagnostic() {
     assert!(diags[0].message.contains("Access is denied. (os error 5)"));
     assert_eq!(diags[0].location, None);
     assert!(diags[0].rendered.contains("Access is denied. (os error 5)"));
+}
+
+// --- which lint a finding came from (#167) --------------------------------
+
+/// Cargo's own shape, one JSON object per line.
+fn warning_line(code: &str, message: &str) -> String {
+    format!(
+        r#"{{"reason":"compiler-message","message":{{"level":"warning","message":"{message}","code":{{"code":"{code}"}},"spans":[]}}}}"#
+    )
+}
+
+#[test]
+fn a_finding_carries_the_lint_cargo_named() {
+    let found = parse_diagnostics(&warning_line("clippy::needless_borrow", "this is a borrow"));
+
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].lint.as_deref(), Some("clippy::needless_borrow"));
+}
+
+#[test]
+fn an_error_code_is_not_a_lint_and_is_not_offered_as_one() {
+    // `E0308` has no level to set. Offering one would write a manifest cargo
+    // refuses to parse, which breaks every other command in the IDE.
+    let line = r#"{"reason":"compiler-message","message":{"level":"error","message":"mismatched types","code":{"code":"E0308"},"spans":[]}}"#;
+
+    let found = parse_diagnostics(line);
+
+    assert_eq!(found.len(), 1, "the error itself is still reported");
+    assert_eq!(found[0].lint, None, "it was offered as a lint");
+}
+
+#[test]
+fn a_message_with_no_code_at_all_has_no_lint() {
+    let line = r#"{"reason":"compiler-message","message":{"level":"warning","message":"unused manifest key","spans":[]}}"#;
+
+    let found = parse_diagnostics(line);
+
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].lint, None);
+}
+
+#[test]
+fn the_tool_is_split_out_of_the_code_the_way_the_lints_table_is_keyed() {
+    // A bare name is rustc's, and the table calls that `rust`. The word
+    // `rustc` is NOT a tool name the manifest takes.
+    assert_eq!(
+        crate::diagnostics_model::lint_of("clippy::enum_glob_use"),
+        Some(("clippy", "enum_glob_use"))
+    );
+    assert_eq!(
+        crate::diagnostics_model::lint_of("unused_imports"),
+        Some(("rust", "unused_imports"))
+    );
+    assert_eq!(
+        crate::diagnostics_model::lint_of("rustdoc::broken_intra_doc_links"),
+        Some(("rustdoc", "broken_intra_doc_links"))
+    );
+    assert_eq!(crate::diagnostics_model::lint_of("E0308"), None);
+    assert_eq!(crate::diagnostics_model::lint_of("E0600"), None);
+    assert_eq!(crate::diagnostics_model::lint_of(""), None);
+    assert_eq!(
+        crate::diagnostics_model::lint_of("Easy"),
+        Some(("rust", "Easy")),
+        "a letter E and then letters is not an error code"
+    );
+}
+
+#[test]
+fn the_page_counts_places_per_lint_with_the_busiest_first() {
+    // One row per lint, not one per place. A thousand findings of one lint is
+    // ONE decision, and a list of a thousand rows hides it.
+    let output = [
+        warning_line("unused_imports", "a"),
+        warning_line("clippy::needless_borrow", "b"),
+        warning_line("clippy::needless_borrow", "c"),
+        warning_line("clippy::needless_borrow", "d"),
+        warning_line("unused_imports", "e"),
+    ]
+    .join("\n");
+
+    let counted = crate::diagnostics_model::by_lint(&parse_diagnostics(&output));
+
+    assert_eq!(
+        counted,
+        vec![
+            ("clippy".to_string(), "needless_borrow".to_string(), 3),
+            ("rust".to_string(), "unused_imports".to_string(), 2),
+        ]
+    );
+}
+
+#[test]
+fn a_tie_keeps_the_order_the_findings_came_in() {
+    // Five, all tied. The obvious implementation of a count is a hash map,
+    // and a hash map hands them back in an order that is nobody's -- the
+    // page would reshuffle between two runs over the same findings. Five
+    // names make that failure near-certain rather than a coin toss.
+    //
+    // It does NOT prove the sort is the stable one: an unstable sort keeps
+    // the order of a slice this small anyway. That guarantee comes from
+    // `sort_by_key`'s own contract, not from this test.
+    let output = ["epsilon", "delta", "gamma", "beta", "alpha"]
+        .map(|name| warning_line(&format!("clippy::{name}"), "x"))
+        .join("\n");
+    let diags = parse_diagnostics(&output);
+
+    let counted = crate::diagnostics_model::by_lint(&diags);
+
+    let order: Vec<&str> = counted.iter().map(|(_, name, _)| name.as_str()).collect();
+    assert_eq!(
+        order,
+        vec!["epsilon", "delta", "gamma", "beta", "alpha"],
+        "the order is not the one the findings came in"
+    );
+    assert_eq!(counted, crate::diagnostics_model::by_lint(&diags));
+}
+
+/// A scratch crate with one unused import, outside the repository.
+///
+/// `[workspace]` of its own, so this workspace does not adopt it.
+fn crate_with_an_unused_import(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("crawrad-finding-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).expect("the scratch folder");
+    std::fs::write(
+        dir.join("src/lib.rs"),
+        "use std::collections::HashMap;\n\npub fn two() -> i32 {\n    2\n}\n",
+    )
+    .expect("the source");
+    std::fs::write(
+        dir.join("Cargo.toml"),
+        "[workspace]\n\n[package]\nname = \"scratch\"\nversion = \"0.0.0\"\nedition = \"2024\"\n",
+    )
+    .expect("the manifest");
+    dir
+}
+
+/// Runs `cargo check` over the crate and gives (built, stdout, everything).
+fn cargo_checks(dir: &std::path::Path) -> (bool, String, String) {
+    let said = std::process::Command::new("cargo")
+        .args(["check", "--message-format=json", "--offline"])
+        .current_dir(dir)
+        .env("CARGO_TARGET_DIR", dir.join("target"))
+        .output()
+        .expect("cargo runs");
+    (
+        said.status.success(),
+        String::from_utf8_lossy(&said.stdout).to_string(),
+        String::from_utf8_lossy(&said.stderr).to_string(),
+    )
+}
+
+#[test]
+fn a_finding_becomes_a_setting_that_cargo_then_obeys() {
+    // The whole point of #167's first two bullets, end to end. Each half
+    // passes its own tests in isolation and the loop is what the person
+    // actually does: see a warning, decide it is an error, and have the
+    // build agree from then on -- in CI too, because it is in the manifest.
+    let dir = crate_with_an_unused_import("loop");
+    let manifest = dir.join("Cargo.toml");
+
+    let (built, out, err) = cargo_checks(&dir);
+    assert!(
+        built,
+        "the scratch crate has to build to begin with:\n{err}"
+    );
+
+    // 1. The finding says which lint it is.
+    let found = parse_diagnostics(&out);
+    let counted = crate::diagnostics_model::by_lint(&found);
+    assert!(
+        counted
+            .iter()
+            .any(|(tool, name, _)| tool == "rust" && name == "unused_imports"),
+        "cargo did not report the unused import as a lint. Counted {counted:?}"
+    );
+
+    // 2. That name goes straight into the table.
+    let text = std::fs::read_to_string(&manifest).expect("read");
+    let mut lints = crate::lints::Lints::of_manifest(&text).expect("the manifest parses");
+    lints
+        .set("rust", "unused_imports", crate::lints::Level::Deny, None)
+        .expect("set");
+    std::fs::write(&manifest, lints.written()).expect("write");
+
+    // 3. And cargo obeys it, with nothing else told to.
+    let (still_built, out, err) = cargo_checks(&dir);
+    assert!(
+        !still_built,
+        "cargo built a crate whose manifest denies the lint it had just reported:\n{err}"
+    );
+    // The same finding, now an ERROR. Stronger than reading the summary:
+    // the loop changed what cargo says about that one lint, and the stderr
+    // summary would be the same whatever had failed.
+    let now = parse_diagnostics(&out);
+    let same = now
+        .iter()
+        .find(|diag| diag.lint.as_deref() == Some("unused_imports"))
+        .expect("the same lint, in the same place");
+    assert_eq!(
+        same.severity,
+        Severity::Error,
+        "it still comes back as a warning:\n{}",
+        same.rendered
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

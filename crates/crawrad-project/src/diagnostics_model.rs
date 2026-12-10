@@ -21,6 +21,13 @@ struct CargoMessage {
     rendered: Option<String>,
     #[serde(default)]
     spans: Vec<CargoSpan>,
+    code: Option<CargoCode>,
+}
+
+/// The lint or error code cargo puts on a message, when it has one.
+#[derive(Deserialize)]
+struct CargoCode {
+    code: String,
 }
 
 #[derive(Deserialize)]
@@ -76,6 +83,10 @@ pub struct Diagnostic {
     pub message: String,
     pub location: Option<DiagnosticLocation>,
     pub rendered: String,
+    /// The lint this came from, as cargo names it: `clippy::enum_glob_use`,
+    /// `unused_imports`. `None` for anything that is not a lint -- a type
+    /// error has a code like `E0308` and no level to set.
+    pub lint: Option<String>,
 }
 
 #[note("diagnostics-model-marks-in")]
@@ -161,6 +172,9 @@ pub fn parse_diagnostics(output: &str) -> Vec<Diagnostic> {
                 message,
                 location: None,
                 rendered,
+                // Read off rendered text, which does not carry the code.
+                // Cargo's JSON does, and that is the path the panel uses.
+                lint: None,
             });
             continue;
         }
@@ -189,6 +203,10 @@ fn line_diagnostic(line: &str) -> Option<Diagnostic> {
         message: plain_note_warning(m.message),
         location: location_from_span(&m.spans),
         rendered: m.rendered.unwrap_or_default(),
+        lint: m
+            .code
+            .map(|code| code.code)
+            .filter(|code| lint_of(code).is_some()),
     })
 }
 
@@ -407,3 +425,40 @@ pub fn count_problems_or_diagnostics(
 #[cfg(test)]
 #[path = "test/diagnostics_model/test.rs"]
 mod tests;
+
+// ------------------------------------------------------- findings by lint
+
+#[note("diagnostics-model-lint-of")]
+pub fn lint_of(code: &str) -> Option<(&str, &str)> {
+    match code.split_once("::") {
+        Some((tool, name)) => (!tool.is_empty() && !name.is_empty()).then_some((tool, name)),
+        // `E0308`, `E0600`: a letter and digits, never a lint.
+        None => {
+            let error_code = code.starts_with('E')
+                && code.len() > 1
+                && code[1..].bytes().all(|byte| byte.is_ascii_digit());
+            (!code.is_empty() && !error_code).then_some(("rust", code))
+        }
+    }
+}
+
+#[note("diagnostics-model-by-lint")]
+pub fn by_lint(diags: &[Diagnostic]) -> Vec<(String, String, usize)> {
+    let mut counted: Vec<(String, String, usize)> = Vec::new();
+    for code in diags.iter().filter_map(|diag| diag.lint.as_deref()) {
+        let Some((tool, name)) = lint_of(code) else {
+            continue;
+        };
+        match counted
+            .iter_mut()
+            .find(|(had_tool, had_name, _)| had_tool == tool && had_name == name)
+        {
+            Some((_, _, how_many)) => *how_many += 1,
+            None => counted.push((tool.to_string(), name.to_string(), 1)),
+        }
+    }
+    // Stable, so a tie does not reshuffle the page between two runs over the
+    // same findings.
+    counted.sort_by_key(|(_, _, how_many)| std::cmp::Reverse(*how_many));
+    counted
+}
