@@ -1936,3 +1936,101 @@ fn a_source_folder_merely_called_target_is_still_read() {
 
     scan_notes(&tc.0).expect_err("a source folder named target is not build output");
 }
+
+/// A crate whose `lib.rs` already imports the macro, with one `///` item left
+/// for `extract` to take. This is the shape every crate that has notes is in.
+fn crate_that_already_imports_the_macro(name: &str, import: &str) -> TempCrate {
+    let tc = create_temp_crate(name);
+    std::fs::write(
+        tc.0.join(".crawrad/notes/already.md"),
+        "---\nid: already\nkind: doc\ntarget_file: src/lib.rs\nline_hint: 3\n\
+         author: \ncreated: \ntitle: \"already\"\ntags: []\n\
+         signature: \"pub fn already ()\"\n---\n\nAn item documented as a note already.\n",
+    )
+    .expect("write the note");
+    std::fs::write(
+        tc.0.join("src/lib.rs"),
+        format!(
+            "{import}\n\n#[note(\"already\")]\npub fn already() {{}}\n\n\
+             /// An item still carrying its doc comment.\n///\n/// # Examples\n///\n\
+             /// ```rust\n/// fresh();\n/// ```\npub fn fresh() {{}}\n"
+        ),
+    )
+    .expect("write lib.rs");
+    tc
+}
+
+#[test]
+fn extract_does_not_add_a_second_note_import_to_a_file_that_has_one() {
+    // The import is `use crawrad_note::note;`. A second one is
+    // `error[E0252]: the name `note` is defined multiple times`, and the
+    // crate stops compiling — which is what happened to `crawrad-vcs` (#240).
+    let tc = crate_that_already_imports_the_macro("import-once", "use crawrad_note::note;");
+
+    let report = extract_notes(&tc.0, true, false).expect("extract succeeds");
+    assert_eq!(report.extracted.len(), 1, "{report:?}");
+
+    let content = std::fs::read_to_string(tc.0.join("src/lib.rs")).expect("read lib.rs");
+    assert_eq!(
+        content.matches("use crawrad_note::note;").count(),
+        1,
+        "the import was added again:\n{content}"
+    );
+}
+
+#[test]
+fn the_absolute_form_of_the_import_is_recognised_as_the_same_import() {
+    let tc = crate_that_already_imports_the_macro("import-absolute", "use ::crawrad_note::note;");
+
+    extract_notes(&tc.0, true, false).expect("extract succeeds");
+
+    let content = std::fs::read_to_string(tc.0.join("src/lib.rs")).expect("read lib.rs");
+    assert_eq!(
+        content.matches("crawrad_note::note;").count(),
+        1,
+        "the absolute import was not recognised:\n{content}"
+    );
+}
+
+#[test]
+fn a_file_without_the_import_gets_exactly_one() {
+    // The other half of the same decision: the guard must not be so eager
+    // that the file it writes an anchor into cannot see the macro.
+    let tc = create_temp_crate("import-added");
+    std::fs::write(
+        tc.0.join("src/lib.rs"),
+        "/// An item still carrying its doc comment.\n///\n/// # Examples\n///\n\
+         /// ```rust\n/// fresh();\n/// ```\npub fn fresh() {}\n",
+    )
+    .expect("write lib.rs");
+
+    extract_notes(&tc.0, true, false).expect("extract succeeds");
+
+    let content = std::fs::read_to_string(tc.0.join("src/lib.rs")).expect("read lib.rs");
+    assert_eq!(
+        content.matches("use crawrad_note::note;").count(),
+        1,
+        "{content}"
+    );
+    assert!(content.contains("#[note("), "{content}");
+}
+
+#[test]
+fn extracting_twice_leaves_one_import_and_changes_nothing_the_second_time() {
+    let tc = create_temp_crate("import-idempotent");
+    std::fs::write(
+        tc.0.join("src/lib.rs"),
+        "/// An item still carrying its doc comment.\n///\n/// # Examples\n///\n\
+         /// ```rust\n/// fresh();\n/// ```\npub fn fresh() {}\n",
+    )
+    .expect("write lib.rs");
+
+    extract_notes(&tc.0, true, false).expect("first extract succeeds");
+    let after_first = std::fs::read_to_string(tc.0.join("src/lib.rs")).expect("read once");
+
+    extract_notes(&tc.0, true, false).expect("second extract succeeds");
+    let after_second = std::fs::read_to_string(tc.0.join("src/lib.rs")).expect("read twice");
+
+    assert_eq!(after_first, after_second, "the second run rewrote the file");
+    assert_eq!(after_second.matches("use crawrad_note::note;").count(), 1);
+}
