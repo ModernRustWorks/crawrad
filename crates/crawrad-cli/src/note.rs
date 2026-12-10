@@ -5,6 +5,7 @@
 
 use crawrad_note::note;
 use crawrad_note_format::{NoteFile, NoteKind};
+
 use quote::ToTokens;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -12,6 +13,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use syn::parse::Parser;
 use syn::visit::Visit;
+
+/// The import `extract` writes and `inline` takes away, in ONE place.
+///
+/// It was in four, and the check that looked for it held a fifth copy with
+/// the crate name glued to the word `use` — `"userrad_note::note;"`. The
+/// crate was renamed from `rrad_note` to `crawrad_note` and the rename could
+/// not see a name with no boundary in front of it, so the check stopped
+/// recognising the import the tool itself writes and `extract` added a second
+/// one to every file that already had it (#240). Four copies of one decision
+/// is what let them drift; this is one.
+const USE_NOTE: &str = "use crawrad_note::note;";
 
 #[note("note-missingdoc")]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -405,7 +417,7 @@ pub fn inline_notes(root: &Path, write: bool) -> Result<InlineReport, String> {
             }
 
             if !has_any_note_attr(&lines) {
-                lines.retain(|l| l.trim() != "use crawrad_note::note;");
+                lines.retain(|l| l.trim() != USE_NOTE);
             }
 
             let mut new_content = lines.join(newline);
@@ -598,11 +610,11 @@ pub fn extract_notes(root: &Path, write: bool, all: bool) -> Result<ExtractRepor
 
             if let Some(u) = last_use {
                 let insert_line = u.semi_token.span.end().line;
-                use_insertions.push((insert_line, "use crawrad_note::note;".to_string()));
+                use_insertions.push((insert_line, USE_NOTE.to_string()));
             } else if let Some(first_item) = parsed_rewritten.items.first() {
                 let first_l = item_line(item_attrs(first_item).unwrap_or(&[]), first_item);
                 let insert_line = first_l.saturating_sub(1);
-                use_insertions.push((insert_line, "use crawrad_note::note;".to_string()));
+                use_insertions.push((insert_line, USE_NOTE.to_string()));
             }
         }
 
@@ -641,10 +653,7 @@ pub fn extract_notes(root: &Path, write: bool, all: bool) -> Result<ExtractRepor
                         let parent_indent = &s[..s.len() - s.trim_start().len()];
                         format!("{parent_indent}    ")
                     };
-                    use_insertions.push((
-                        brace_line_0based,
-                        format!("{indent}use crawrad_note::note;"),
-                    ));
+                    use_insertions.push((brace_line_0based, format!("{indent}{USE_NOTE}")));
                 }
             }
         }
@@ -1267,9 +1276,16 @@ fn has_use_note_at_items(items: &[syn::Item]) -> bool {
 }
 
 fn is_use_crawrad_note(u: &syn::ItemUse) -> bool {
-    let s = quote::quote!(#u).to_string();
-    let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
-    compact == "userrad_note::note;" || compact == "use::crawrad_note::note;"
+    let written = compact(&quote::quote!(#u).to_string());
+    let wanted = compact(USE_NOTE);
+    // `use ::crawrad_note::note;` is the same import, written absolutely.
+    let absolute = wanted.replacen("use", "use::", 1);
+    written == wanted || written == absolute
+}
+
+/// The text with every space taken out, so `quote!`'s spacing cannot matter.
+fn compact(text: &str) -> String {
+    text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
 /// Every inline module at `path`: cfg twins share one.
