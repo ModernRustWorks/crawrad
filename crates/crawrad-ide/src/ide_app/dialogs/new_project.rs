@@ -2,6 +2,7 @@
 //! draw/handle pair of each dialog lives together (who changes one changes both).
 
 use super::super::*;
+use crawrad_project::workspace::{folder_refusal, install_folder, location_phrase};
 use crawrad_project::workspace_edit::WorkspaceStep as Step;
 use crawrad_runtime_makepad::card::CrawradFormCardWidgetRefExt;
 use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
@@ -85,7 +86,7 @@ impl IdeApp {
                 .map(PathBuf::from)
                 .as_deref(),
             std::env::current_dir().ok().as_deref(),
-            crawrad_project::workspace::install_folder().as_deref(),
+            install_folder().as_deref(),
         );
         let mut favs = HashSet::new();
         favs.insert(0); // GUI Application favorited
@@ -426,7 +427,7 @@ impl IdeApp {
 
         // Validation and refusal
         let recusa = crawrad_project::workspace::refusal_typed_name(&nome_exibicao);
-        let frase = crawrad_project::workspace::location_phrase(
+        let frase = location_phrase(
             recusa.as_deref(),
             self.np_recusa.as_deref(),
             dados.folder_refusal.as_deref(),
@@ -540,7 +541,7 @@ impl IdeApp {
             // right up to the moment it could not. Asked here and not in the
             // draw, because `changed` fires once per edit and the answer costs
             // one directory created and removed.
-            dados.folder_refusal = crawrad_project::workspace::folder_refusal(path.as_deref());
+            dados.folder_refusal = folder_refusal(path.as_deref());
             dados.pasta = path;
             mudou = true;
         }
@@ -551,7 +552,7 @@ impl IdeApp {
                 .set_title("Select Project Location")
                 .pick_folder()
         {
-            dados.folder_refusal = crawrad_project::workspace::folder_refusal(Some(pasta.as_path()));
+            dados.folder_refusal = folder_refusal(Some(pasta.as_path()));
             dados.pasta = Some(pasta);
             mudou = true;
         }
@@ -618,7 +619,7 @@ impl IdeApp {
             return;
         };
         if let Err(refusal) =
-            crawrad_project::workspace::make_project_parent(&pasta, crawrad_project::workspace::install_folder().as_deref())
+            crawrad_project::workspace::make_project_parent(&pasta, install_folder().as_deref())
         {
             self.np_recusa = Some(refusal.phrase);
             self.refresh(cx);

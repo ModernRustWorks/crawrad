@@ -89,11 +89,9 @@ impl ViewCenter {
         use crawrad_project::source::CenterView;
         match self {
             Self::Code | Self::History => CenterView::Code,
-            Self::FormSource
-            | Self::Design
-            | Self::Sizes
-            | Self::Translations
-            | Self::Welcome => CenterView::FormSource,
+            Self::FormSource | Self::Design | Self::Sizes | Self::Translations | Self::Welcome => {
+                CenterView::FormSource
+            }
         }
     }
 

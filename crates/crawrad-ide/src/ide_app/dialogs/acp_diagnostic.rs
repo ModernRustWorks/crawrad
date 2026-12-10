@@ -4,7 +4,6 @@
 //! (binary path, network reachability, process execution, ACP handshake)
 //! and actionable steps to recover when the agent is unavailable.
 
-
 use super::super::*;
 use crawrad_agent::{DiagnosticAction, DiagnosticStep};
 

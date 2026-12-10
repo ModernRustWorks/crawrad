@@ -2347,8 +2347,7 @@ pub fn location_phrase(
 /// never in the draw: the answer costs one directory created and removed.
 pub fn folder_refusal(folder: Option<&Path>) -> Option<String> {
     let folder = folder?;
-    refusal_unwritable_folder(folder, install_folder().as_deref())
-        .map(|r| r.phrase)
+    refusal_unwritable_folder(folder, install_folder().as_deref()).map(|r| r.phrase)
 }
 
 /// CrawRAD's own installation folder, when it can be known.

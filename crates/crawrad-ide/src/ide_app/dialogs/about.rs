@@ -17,9 +17,9 @@ impl IdeApp {
             .widget(id!(about_dialog))
             .set_visible(cx, self.about_open);
         if self.about_open {
-            self.ui
-                .about_view(id!(about_dialog.view))
-                .set_view(cx, &crate::ABOUT.heading(), &crate::ABOUT.rows());
+            let about = crate::ABOUT;
+            let view = self.ui.about_view(id!(about_dialog.view));
+            view.set_view(cx, &about.heading(), &about.rows());
         }
     }
 

@@ -37,7 +37,11 @@ fn every_fact_is_named_and_said_in_the_order_it_is_read() {
     assert_eq!(facts[0].said, "© Isaque Pinheiro");
     assert_eq!(facts[2].said, "https://www.isaquepinheiro.com.br/crawrad");
     // The platform is the machine this runs on, not a string written here.
-    assert!(facts[4].said.contains(std::env::consts::ARCH), "{:?}", facts[4]);
+    assert!(
+        facts[4].said.contains(std::env::consts::ARCH),
+        "{:?}",
+        facts[4]
+    );
 }
 
 #[test]

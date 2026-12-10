@@ -3,6 +3,7 @@
 pub use makepad_widgets;
 use makepad_widgets::*;
 
+pub mod about_view;
 pub mod action_bulb_view;
 pub mod char;
 pub mod code_editor;
@@ -10,7 +11,6 @@ pub mod code_view;
 pub mod current_line;
 pub mod decoration;
 pub mod document;
-pub mod about_view;
 pub mod environment_view;
 pub mod form_check_view;
 pub mod gutter;

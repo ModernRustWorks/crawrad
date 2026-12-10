@@ -404,7 +404,13 @@ fn the_shipped_footer_is_not_shrunk_to_fit() {
             drawn.size
         );
         // Left of the mascot, which fills the bottom right of the picture.
-        assert!(drawn.area[2] <= super::COLUMN, "'{line}' runs into the mascot");
+        assert!(
+            drawn.area[2] <= super::COLUMN,
+            "'{line}' runs into the mascot"
+        );
     }
-    assert_eq!(shipped.home_line(), "https://www.isaquepinheiro.com.br/crawrad");
+    assert_eq!(
+        shipped.home_line(),
+        "https://www.isaquepinheiro.com.br/crawrad"
+    );
 }
