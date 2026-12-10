@@ -318,9 +318,8 @@ live_design! {
                                     <CrawradGroupBoxTitle> { text: "ACP agents" }
 
                                     <View> {
-                                        width: Fill, height: 30.0,
+                                        width: Fill, height: 30.0, spacing: 6.0,
                                         flow: Right, align: { y: 0.5 },
-                                        spacing: 6.0,
                                         opt_reg_search = <CrawradPropInput> { width: Fill, height: 28.0, empty_text: "Search agents" }
                                         opt_reg_clear = <CrawradButton> { width: 60.0, height: 28.0, text: "Clear" }
                                     }
@@ -335,7 +334,8 @@ live_design! {
                                             RegRow = <View> {
                                                 width: Fill, height: 114.0,
                                                 flow: Down,
-                                                padding: { left: 2.0, right: 6.0, top: 4.0, bottom: 4.0 },
+                                                // Right clears the scroll bar; at 6 the card touched it.
+                                                padding: { left: 4.0, right: 16.0, top: 4.0, bottom: 4.0 },
                                                 reg_card = <View> {
                                                     width: Fill, height: Fill,
                                                     flow: Down,

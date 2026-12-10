@@ -50,7 +50,6 @@ pub enum Category {
     EditorColorScheme,
     Keyboard,
     AiAcp,
-    AiRegistry,
 }
 
 #[note("options-page-of-menu-row")]
@@ -92,7 +91,7 @@ impl Category {
             Self::Editor => at(6),
             Self::EditorColorScheme => at(7),
             Self::Keyboard => at(8),
-            Self::AiAcp | Self::AiRegistry => at(9),
+            Self::AiAcp => at(9),
         }
     }
 
@@ -111,8 +110,7 @@ impl Category {
             | Self::Keyboard
             | Self::UiFormDesigner
             | Self::UiAppearance
-            | Self::AiAcp
-            | Self::AiRegistry => None,
+            | Self::AiAcp => None,
         }
     }
 
@@ -129,8 +127,7 @@ impl Category {
             Self::Editor => "General",
             Self::EditorColorScheme => "Color Scheme",
             Self::Keyboard => "Key Mappings",
-            Self::AiAcp => "Agent Client Protocol (ACP)",
-            Self::AiRegistry => "ACP Registry (Portal)",
+            Self::AiAcp => "ACP Registry",
         }
     }
 
@@ -147,8 +144,7 @@ impl Category {
             Self::Editor => "Editor",
             Self::EditorColorScheme => "Editor / Color Scheme",
             Self::Keyboard => "Keyboard",
-            Self::AiAcp => "AI Assistant / Agent Client Protocol (ACP)",
-            Self::AiRegistry => "ACP Registry / Portal (agentclientprotocol.com)",
+            Self::AiAcp => "AI Assistant / ACP Registry",
         }
     }
 }
@@ -562,7 +558,6 @@ mod tests {
             assert!(shown.iter().any(|(_, p)| *p == page), "{page} is nobody's");
         }
         assert_eq!(Category::IdeEnvironmentVariables.page(), None);
-        assert_eq!(Category::AiRegistry.page(), Category::AiAcp.page());
     }
 
     #[test]
@@ -617,13 +612,26 @@ mod tests {
         assert!(ai_group.items.contains(&Category::AiAcp));
     }
 
+    /// **The ACP page is named for what it holds.**
+    ///
+    /// It was "Agent Client Protocol (ACP)", with a second category beside
+    /// it called "ACP Registry (Portal)" that was in no tree, opened the
+    /// same page, and named a web portal the page no longer links to --
+    /// the Options SEARCH still offered it. One name, for one page.
     #[test]
     fn ai_registry_labels_and_titles_are_present() {
-        assert_eq!(Category::AiRegistry.label(), "ACP Registry (Portal)");
+        assert_eq!(Category::AiAcp.label(), "ACP Registry");
+        assert!(Category::AiAcp.title().contains("ACP Registry"));
+        let searchable: Vec<&str> = TREE
+            .iter()
+            .flat_map(|g| g.items.iter())
+            .map(|c| c.title())
+            .collect();
         assert!(
-            Category::AiRegistry
-                .title()
-                .contains("agentclientprotocol.com")
+            !searchable
+                .iter()
+                .any(|t| t.contains("agentclientprotocol.com")),
+            "nothing offers the portal any more: {searchable:?}"
         );
     }
 
