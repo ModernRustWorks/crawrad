@@ -302,7 +302,7 @@ fn test_e2e_mcp_project_lifecycle() {
 /// function now, and this is the test that holds it.
 #[test]
 fn the_location_line_says_a_protected_folder_before_it_promises_anything() {
-    use crate::ide_app::dialogs::new_project::location_phrase;
+    use crawrad_project::workspace::location_phrase;
     let folder = Path::new("C:/WindowsApps/CrawRAD");
     let protected = "`C:/WindowsApps/CrawRAD` is inside CrawRAD's own installation folder";
 

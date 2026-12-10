@@ -88,6 +88,7 @@ project.options                          .    x       x       x    x        x
 project.run_language                     .    x       .       x    x        x    
 help.welcome                             x    x       x       x    x        x    
 help.environment                         x    x       x       x    x        x    
+help.about                               x    x       x       x    x        x    
 component.install                        x    x       x       x    x        x    
 component.installed                      x    x       x       x    x        x    
 tools.options                            x    x       x       x    x        x    

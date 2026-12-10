@@ -37,6 +37,7 @@ impl IdeApp {
                 || self.novo_projeto.is_some()
                 || self.memoria_aberta
                 || self.environment_open
+                || self.about_open
                 || self.mcp_aberto
                 || self.nota_dialog_aberta
                 || self.shrink_dialog.is_some()
@@ -88,6 +89,11 @@ impl IdeApp {
             }
             if self.environment_open {
                 self.close_environment(cx);
+                return;
+            }
+            if self.about_open {
+                self.about_open = false;
+                self.draw_about(cx);
                 return;
             }
             let chat_drop = self.painel(Panel::Chat).view(id!(ai_model_dropdown));

@@ -10,6 +10,7 @@ live_design! {
     use makepad_code_editor::note_icon::NoteKindIcon;
     use makepad_code_editor::release_size_view::*;
     use makepad_code_editor::environment_view::*;
+    use makepad_code_editor::about_view::*;
             pub CrawradIconsDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> {
                     width: (CRAWRAD_ICONES_DLG_L), height: Fit,
@@ -60,6 +61,10 @@ live_design! {
             // Why: Environment check dialog (approved mockup, 820 px wide)
             pub CrawradEnvironmentDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> { view = <EnvironmentCheckView> {} }
+            }
+            // Why: About box — what the IDE is, and what it runs on.
+            pub CrawradAboutDialog = <CrawradDialogVeil> {
+                dlg = <CrawradDialog> { view = <AboutView> {} }
             }
             pub CrawradMcpDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> {

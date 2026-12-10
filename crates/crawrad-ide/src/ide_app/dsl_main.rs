@@ -415,6 +415,7 @@ pub CrawradMainUi = <Window> {
             icons_dialog = <CrawradIconsDialog> {}
             memory_dialog = <CrawradMemoryDialog> {}
             environment_dialog = <CrawradEnvironmentDialog> {}
+            about_dialog = <CrawradAboutDialog> {}
             mcp_dialog = <CrawradMcpDialog> {}
             acp_diagnostic_dialog = <CrawradAcpDiagnosticDialog> {}
             note_dialog = <CrawradNoteDialog> {}

@@ -188,6 +188,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 |---|---|---|---|---|
 | Welcome Page | — | — | Show the welcome page — templates and recent folders | `help.welcome` |
 | Check Environment... | — | — | Check the Rust toolchain and build tools this IDE needs | `help.environment` |
+| About CrawRAD... | — | — | What this IDE is: version, licence, home page, and the machine | `help.about` |
 
 ## Component
 

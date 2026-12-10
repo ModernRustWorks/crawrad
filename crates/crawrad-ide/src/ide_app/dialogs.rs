@@ -17,6 +17,8 @@ mod exit;
 #[path = "dialogs/platform.rs"]
 pub(crate) mod platform;
 pub(crate) use exit::AfterSaving;
+#[path = "dialogs/about.rs"]
+pub mod about;
 #[path = "dialogs/environment.rs"]
 pub mod environment;
 #[path = "dialogs/fields.rs"]

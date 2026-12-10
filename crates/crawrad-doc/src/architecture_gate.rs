@@ -633,7 +633,20 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// two types that are BOTH outside the shell, now on `crawrad_host::ViewCenter`,
 /// beside the type it maps from. Measured by the gate itself: it refused 34_959
 /// and printed 34_953.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_953;
+/// Tightened to 34_951 on 10/12/2026 (-2): the About box arrived -- the dialog
+/// wiring, its state, its key, its DSL and `ABOUT` -- and cost the shell 74
+/// lines. Paid, and then some: `open_file_in_system` went to
+/// `crawrad_os::process::open_in_system` (it is the crate that knows how to
+/// start a program on each system), and `location_phrase`, `folder_refusal`
+/// and `install_folder` went to `crawrad_project::workspace` (they decide
+/// about a PROJECT, not about a window). The box's own facts never entered
+/// the shell at all: `crawrad_project::about` works them out and
+/// `makepad_code_editor::about_view` paints them. Measured by the gate
+/// itself: it refused 34_953 and printed 34_947. The DSL needs its own
+/// `use makepad_code_editor::about_view::*;` -- Makepad fails to find a widget
+/// SILENTLY, and only the shell's DSL probe says so -- and the shell does not
+/// reshape the facts either: `About::rows` gives the pairs a view takes.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_947;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

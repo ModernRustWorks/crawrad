@@ -10,6 +10,7 @@ pub mod code_view;
 pub mod current_line;
 pub mod decoration;
 pub mod document;
+pub mod about_view;
 pub mod environment_view;
 pub mod form_check_view;
 pub mod gutter;
@@ -82,6 +83,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::source_control_view::live_design(cx);
     crate::tests_panel_view::live_design(cx);
     crate::environment_view::live_design(cx);
+    crate::about_view::live_design(cx);
     crate::form_check_view::live_design(cx);
     crate::release_size_view::live_design(cx);
     crate::code_editor::live_design(cx);

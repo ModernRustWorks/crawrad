@@ -9,7 +9,7 @@ use crawrad_runtime_makepad::chips::CrawradChipsWidgetRefExt;
 use crawrad_runtime_makepad::drive;
 use crawrad_runtime_makepad::list::CrawradListBoxWidgetRefExt;
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub const NP_TITULO: &str = "New Project";
 pub const NP_ESCOLHER: &str = "Create Project";
@@ -61,61 +61,6 @@ fn np_id(name: String) -> [LiveId; 1] {
     [LiveId::from_str(&name)]
 }
 
-/// The one line under the Location field: a refusal, or what will happen.
-///
-/// A decision, not drawing, so it is a function and has its own test. It used to
-/// be a `match` inside the draw, which is why the folder warning could be
-/// dropped from it with the whole suite still green (found by mutation on
-/// 28/11/2026).
-///
-/// Order matters: a bad NAME outranks everything, then the last refusal an
-/// action produced, then a folder that cannot take a project -- that one before
-/// the cheerful promise, so the label never promises what `Create` will refuse.
-pub(crate) fn location_phrase(
-    name_refusal: Option<&str>,
-    last_refusal: Option<&str>,
-    folder_refusal: Option<&str>,
-    folder: Option<&Path>,
-    shown_name: &str,
-) -> String {
-    if let Some(bad_name) = name_refusal {
-        return bad_name.to_string();
-    }
-    if let Some(last) = last_refusal {
-        return last.to_string();
-    }
-    if let Some(unwritable) = folder_refusal {
-        return unwritable.to_string();
-    }
-    match folder {
-        Some(p) => format!(
-            "Will create project `{shown_name}` inside `{}`",
-            p.display()
-        ),
-        None => format!("Will create project `{shown_name}` (Select destination folder)"),
-    }
-}
-
-/// Why this folder cannot take a project, as one sentence, or `None`.
-///
-/// Asked only where the folder CHANGES -- the field's `changed`, the picker --
-/// never in the draw: the answer costs one directory created and removed.
-fn folder_refusal(folder: Option<&Path>) -> Option<String> {
-    let folder = folder?;
-    crawrad_project::workspace::refusal_unwritable_folder(folder, install_folder().as_deref())
-        .map(|r| r.phrase)
-}
-
-/// CrawRAD's own installation folder, when it can be known.
-///
-/// `None` is the honest answer when the executable's path cannot be read: an
-/// unknown install folder must not make every path look unwritable.
-fn install_folder() -> Option<PathBuf> {
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-}
-
 impl IdeApp {
     #[note("ide-app-dialogs-new-project-ideapp-open-new-project")]
     pub(in super::super) fn open_new_project(&mut self, cx: &mut Cx, add_to: Option<PathBuf>) {
@@ -140,7 +85,7 @@ impl IdeApp {
                 .map(PathBuf::from)
                 .as_deref(),
             std::env::current_dir().ok().as_deref(),
-            install_folder().as_deref(),
+            crawrad_project::workspace::install_folder().as_deref(),
         );
         let mut favs = HashSet::new();
         favs.insert(0); // GUI Application favorited
@@ -481,7 +426,7 @@ impl IdeApp {
 
         // Validation and refusal
         let recusa = crawrad_project::workspace::refusal_typed_name(&nome_exibicao);
-        let frase = location_phrase(
+        let frase = crawrad_project::workspace::location_phrase(
             recusa.as_deref(),
             self.np_recusa.as_deref(),
             dados.folder_refusal.as_deref(),
@@ -595,7 +540,7 @@ impl IdeApp {
             // right up to the moment it could not. Asked here and not in the
             // draw, because `changed` fires once per edit and the answer costs
             // one directory created and removed.
-            dados.folder_refusal = folder_refusal(path.as_deref());
+            dados.folder_refusal = crawrad_project::workspace::folder_refusal(path.as_deref());
             dados.pasta = path;
             mudou = true;
         }
@@ -606,7 +551,7 @@ impl IdeApp {
                 .set_title("Select Project Location")
                 .pick_folder()
         {
-            dados.folder_refusal = folder_refusal(Some(pasta.as_path()));
+            dados.folder_refusal = crawrad_project::workspace::folder_refusal(Some(pasta.as_path()));
             dados.pasta = Some(pasta);
             mudou = true;
         }
@@ -673,7 +618,7 @@ impl IdeApp {
             return;
         };
         if let Err(refusal) =
-            crawrad_project::workspace::make_project_parent(&pasta, install_folder().as_deref())
+            crawrad_project::workspace::make_project_parent(&pasta, crawrad_project::workspace::install_folder().as_deref())
         {
             self.np_recusa = Some(refusal.phrase);
             self.refresh(cx);

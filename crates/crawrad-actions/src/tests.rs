@@ -1055,6 +1055,8 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     "help.welcome",
     // Checking the machine for Rust and its build tools speaks of the machine, not the form.
     "help.environment",
+    // About speaks of the IDE itself, never of the open form.
+    "help.about",
     // OPENING A FILE IN A TAB also does not speak of the form: the Explorer
     // lists the MEMBER files, and a console project created by
     // `New Project…` has no form and has `src/main.rs` to open.

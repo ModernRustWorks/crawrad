@@ -420,6 +420,33 @@ pub fn detach(cmd: &mut Command) -> Result<(), String> {
 // *inside* it. With `#[path]` on top it sees a bare `mod tests;`, goes looking
 // for `launcher/tests.rs`, does not find it, and accuses the whole test file of
 // being production code. Measured on this very round, the other way round.
+/// **Opens a file in whatever program the system gives it**, without a
+/// console window. Fire and forget: nothing here can report a failure the
+/// caller could act on, and the program that opens is the user's choice.
+///
+/// The sibling of `crawrad_runtime::shell::open_url`, and here rather than
+/// beside it because it needs [`no_console`]: this is the crate that knows
+/// how to start a program on each system, which is the whole question.
+#[note("process-open-in-system")]
+pub fn open_in_system(target: &std::path::Path) {
+    #[cfg(windows)]
+    {
+        // `start` is a shell builtin, so it needs `cmd`; the empty string is
+        // the window title `start` would otherwise take the path for.
+        let mut cmd = no_console("cmd");
+        cmd.args(["/c", "start", ""]).arg(target);
+        let _ = cmd.spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = no_console("open").arg(target).spawn();
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    {
+        let _ = no_console("xdg-open").arg(target).spawn();
+    }
+}
+
 #[cfg(test)]
 #[path = "test/process/test.rs"]
 mod tests;

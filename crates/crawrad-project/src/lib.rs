@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod about;
 pub mod active_project;
 pub mod app_run;
 pub mod build_busy;

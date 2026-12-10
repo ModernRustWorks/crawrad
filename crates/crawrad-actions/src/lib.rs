@@ -1038,6 +1038,8 @@ pub enum ViewEffect {
     AiMemory,
     /// Environment check and toolchain installation dialog — `Help ▸ Check Environment...`.
     EnvironmentCheck,
+    /// Show what the IDE is: version, licence, home, and what it runs on.
+    About,
     /// Quick file opening dialog in project — `File ▸ Quick Open...`.
     QuickOpen,
     /// Unified Command Palette dialog — `Ctrl+Shift+P` / `View ▸ Command Palette...`.
@@ -3716,6 +3718,28 @@ fn base_catalogue() -> Vec<Action> {
         enabled: Need::Nothing.only(),
         execute: |_| Effect {
             view: Some(ViewEffect::EnvironmentCheck),
+            ..Effect::none()
+        },
+    });
+
+    v.push(Action {
+        id: "help.about",
+        label: "About CrawRAD...",
+        hint: "What this IDE is: version, licence, home page, and the machine",
+        group: "Help",
+        // LAST in Help, which is where every IDE puts it and therefore where
+        // a hand goes without reading. The three dots say a box opens.
+        place: Place::TOP,
+        // No chord: ADR 0011 says a key is BORROWED, and nothing binds one
+        // to About. A chord invented here would be the only one in the IDE
+        // without a trained finger behind it.
+        shortcut: None,
+        params: &[],
+        // It speaks of the IDE and not of the document, so it is never dead.
+        view: ViewAffinity::Any,
+        enabled: Need::Nothing.only(),
+        execute: |_| Effect {
+            view: Some(ViewEffect::About),
             ..Effect::none()
         },
     });

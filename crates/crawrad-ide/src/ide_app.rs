@@ -779,6 +779,9 @@ pub struct IdeApp {
     environment: EnvironmentSessionCell,
     #[rust]
     environment_open: bool,
+    /// Is the **About** box on screen?
+    #[rust]
+    about_open: bool,
     /// Is the **MCP Servers** dialog on screen?
     #[rust]
     mcp_aberto: bool,
