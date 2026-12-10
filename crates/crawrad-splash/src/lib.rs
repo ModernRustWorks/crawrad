@@ -148,11 +148,24 @@ impl Steps {
 
     #[note("steps-current-line")]
     pub fn current_line(&self, shaders: ShaderCount) -> String {
+        self.running_line(shaders, None)
+    }
+
+    /// **The running step's line**, with what it is working on when it says.
+    ///
+    /// A step that reports nothing shows its plain label, as before. One that
+    /// does shows the THING -- the file being read -- because a bar that
+    /// cannot move reads as a hang, and a name reads as work (#228).
+    #[note("steps-running-line")]
+    pub fn running_line(&self, shaders: ShaderCount, doing: Option<&str>) -> String {
         let Some(step) = self.list.last() else {
             return String::new();
         };
         if shaders.total == 0 || shaders.done >= shaders.total {
-            return step.label.clone();
+            return match doing.map(str::trim).filter(|d| !d.is_empty()) {
+                Some(what) => format!("{}  {what}", step.label),
+                None => step.label.clone(),
+            };
         }
         let source = if shaders.compiled == 0 {
             " (cached)"
@@ -167,13 +180,28 @@ impl Steps {
 
     #[note("steps-fraction")]
     pub fn fraction(&self, expected: usize, shaders: ShaderCount) -> f32 {
+        self.filled(expected, shaders, None)
+    }
+
+    /// **How full the bar is**, counting the running step's own progress.
+    ///
+    /// The shaders were the only thing that could move it, and they begin
+    /// AFTER the longest step: the bar stood still through the whole wait and
+    /// then jumped. Any step that reports `done` out of `total` moves it now.
+    #[note("steps-filled")]
+    pub fn filled(
+        &self,
+        expected: usize,
+        shaders: ShaderCount,
+        within: Option<(usize, usize)>,
+    ) -> f32 {
         let done = self.list.len().saturating_sub(1) as f32;
-        let running = if shaders.total > 0 {
-            shaders.done as f32 / shaders.total as f32
-        } else {
-            0.0
+        let running = match (shaders.total, within) {
+            (0, Some((at, of))) if of > 0 => at as f32 / of as f32,
+            (0, _) => 0.0,
+            (total, _) => shaders.done as f32 / total as f32,
         };
-        ((done + running) / expected.max(1) as f32).clamp(0.0, 1.0)
+        ((done + running.clamp(0.0, 1.0)) / expected.max(1) as f32).clamp(0.0, 1.0)
     }
 }
 
@@ -322,8 +350,12 @@ pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
             area: [LEFT, top + 7.0, LEFT + 7.0, top + 14.0],
             color: if running { art::EMBER } else { art::OK },
         });
+        let said = running.then(crawrad_os::progress::said).flatten();
         let (label, color) = if running {
-            (steps.current_line(shaders), art::INK)
+            (
+                steps.running_line(shaders, said.as_ref().map(|(w, _, _)| w.as_str())),
+                art::INK,
+            )
         } else {
             (step.label.clone(), art::MUTED)
         };
@@ -334,6 +366,19 @@ pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
             13.5,
             400,
         ));
+        // The running step shows how far it is where a finished one shows how
+        // long it took: one column, never two numbers at once.
+        if let Some((_, at, of)) = said.filter(|(_, _, of)| *of > 0) {
+            let mut count = text(
+                &format!("{at} / {of}"),
+                [COLUMN - 80.0, top, COLUMN, top + ROW],
+                art::MUTED,
+                13.5,
+                400,
+            );
+            count.align_right = true;
+            frame.texts.push(count);
+        }
         if let Some(took) = step.took {
             let mut secs = text(
                 &format!("{:.1} s", took.as_secs_f32()),
@@ -346,7 +391,8 @@ pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
             frame.texts.push(secs);
         }
     }
-    let fraction = steps.fraction(PHASES.len(), shaders);
+    let within = crawrad_os::progress::said().map(|(_, at, of)| (at, of));
+    let fraction = steps.filled(PHASES.len(), shaders, within);
     frame.fills.push(Fill {
         area: [LEFT, 360.0, COLUMN, 363.0],
         color: art::mix(art::NIGHT, art::INK, 0.18),

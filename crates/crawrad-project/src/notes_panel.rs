@@ -553,7 +553,15 @@ pub fn index_project_live(root: &Path, live: impl Fn(&Path) -> Option<String>) -
     collect_rs_files(root, &mut files);
     files.sort();
     let mut indexed = Vec::new();
-    for path in files {
+    // It SAYS what it is reading, file by file. This walk is most of the wait
+    // before the IDE's window appears, and a bar that cannot move reads as a
+    // hang: the owner watched it sit on one line and called the IDE unusable
+    // (#228). The NAME is the point -- a count alone could be a spinner, a
+    // file name is work being done.
+    let total = files.len();
+    for (nth, path) in files.into_iter().enumerate() {
+        let shown = path.file_name().unwrap_or(path.as_os_str());
+        crawrad_os::progress::say(&shown.to_string_lossy(), nth + 1, total);
         let Some(source) = live(&path).or_else(|| std::fs::read_to_string(&path).ok()) else {
             continue;
         };
@@ -582,6 +590,7 @@ pub fn index_project_live(root: &Path, live: impl Fn(&Path) -> Option<String>) -
             }
         }
     }
+    crawrad_os::progress::done();
     indexed.extend(notes.into_values().map(|n| indexed_note(n, None, None)));
     indexed
 }

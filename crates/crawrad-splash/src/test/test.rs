@@ -414,3 +414,53 @@ fn the_shipped_footer_is_not_shrunk_to_fit() {
         "https://www.isaquepinheiro.com.br/crawrad"
     );
 }
+
+/// **The bar moves through the long step, and the line says what it is on.**
+///
+/// This is the defect the owner saw: the first three steps flashed past, the
+/// fourth sat frozen for most of a minute with the bar at zero, and then the
+/// IDE appeared without the bar ever filling. The shaders were the only
+/// thing that could move it, and they begin AFTER that step (#228).
+#[test]
+fn a_step_that_says_what_it_is_doing_moves_the_bar_and_names_the_work() {
+    let t0 = Instant::now();
+    let mut steps = Steps::default();
+    for (i, phase) in super::PHASES.iter().take(4).enumerate() {
+        steps.begin(phase, t0 + Duration::from_millis(i as u64 * 10));
+    }
+    let quiet = ShaderCount::default();
+
+    // Before: three finished of six, and nothing else could move it.
+    assert_eq!(steps.filled(super::PHASES.len(), quiet, None), 0.5);
+    assert_eq!(steps.running_line(quiet, None), "Loading the interface");
+
+    // Saying how far moves it WITHIN the step, and the name is on the line.
+    let half = steps.filled(super::PHASES.len(), quiet, Some((975, 1950)));
+    assert!(
+        half > 0.5 && half < 0.67,
+        "the bar must advance inside the step, got {half}"
+    );
+    assert!(
+        steps.filled(super::PHASES.len(), quiet, Some((1950, 1950))) > half,
+        "further along must be further along"
+    );
+    assert_eq!(
+        steps.running_line(quiet, Some("notes_panel.rs")),
+        "Loading the interface  notes_panel.rs"
+    );
+
+    // A step that reports a total of zero is not a division by zero, and
+    // must not pretend to be anywhere: it reads as the old behaviour.
+    assert_eq!(steps.filled(super::PHASES.len(), quiet, Some((0, 0))), 0.5);
+    // And the shaders still win once they start, which is what used to be
+    // the only source of movement.
+    let compiling = ShaderCount {
+        done: 50,
+        total: 100,
+        compiled: 50,
+    };
+    assert_eq!(
+        steps.filled(super::PHASES.len(), compiling, Some((0, 1950))),
+        0.5833333
+    );
+}
