@@ -399,3 +399,29 @@ fn asking_for_no_scroll_is_exactly_the_visible_screen() {
     wait_for(&term, "crawrad-same");
     assert_eq!(term.lines_from(0), term.lines());
 }
+
+/// **Reading the grid in colour does not change what it says** (#200).
+///
+/// `painted_lines` and `lines` read the same cells; one keeps the colour and
+/// the other does not. A reader that dropped a character, doubled one, or
+/// trimmed a different amount would be showing the person a different build
+/// from the one that ran.
+#[test]
+fn the_coloured_reading_of_the_screen_says_exactly_what_the_plain_one_says() {
+    let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo painted-and-plain");
+    wait_for(&term, "painted-and-plain");
+
+    let plain = term.lines();
+    let painted: Vec<String> = term
+        .painted_lines()
+        .iter()
+        .map(|runs| runs.iter().map(|run| run.text.as_str()).collect())
+        .collect();
+
+    assert_eq!(
+        painted, plain,
+        "the coloured reading and the plain one disagree about the screen"
+    );
+}

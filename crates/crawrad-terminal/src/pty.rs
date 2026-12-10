@@ -232,6 +232,17 @@ impl LiveTerminal {
         grid.history_size()
     }
 
+    #[note("pty-liveterminal-painted-lines")]
+    pub fn painted_lines(&self) -> Vec<Vec<crate::paint::Run>> {
+        let term = self.term.lock();
+        let grid = term.grid();
+        (0..grid.screen_lines())
+            .map(|line| {
+                crate::paint::runs_of_row(&grid[alacritty_terminal::index::Line(line as i32)])
+            })
+            .collect()
+    }
+
     /// Everything on the screen, as one block of text.
     #[note("pty-live-terminal-text")]
     pub fn text(&self) -> String {
