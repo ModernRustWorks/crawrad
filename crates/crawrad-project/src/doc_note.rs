@@ -46,34 +46,60 @@ pub use crawrad_note_format::rustdoc::{
     first_panic_construct, insert_section, missing_sections, suggestions_for, summary_warning,
 };
 
+/// **One source scanned once**, to be asked about many lines.
+///
+/// [`doc_target_at`] reads the whole file and finds every item in it, to
+/// answer about ONE line. A file with sixty notes in it was therefore read
+/// sixty times over, and the Notes panel indexes the whole project at every
+/// start: 6122 notes over 1949 files was 7.4 s of the 8.7 s before the IDE's
+/// window appeared, and it grew with every note written (#228).
+///
+/// The scan is the same one, kept. What changes is who pays for it: the
+/// caller that asks about many lines of the same file pays once.
+#[note("doc-note-doctargets")]
+pub struct DocTargets<'a> {
+    lines: Vec<&'a str>,
+    /// Each item with the line span a cursor may sit in to document it.
+    spans: Vec<(usize, usize, DocTarget)>,
+}
+
+impl<'a> DocTargets<'a> {
+    /// **Scans `source` once**, for [`DocTargets::at`] to be asked many times.
+    #[note("doc-note-doctargets-of")]
+    pub fn of(source: &'a str) -> Self {
+        let lines: Vec<&str> = source.lines().collect();
+        let spans = scan_items(&lines)
+            .into_iter()
+            .map(|target| {
+                let (insert_line, sig_end) = item_documentable_lines(&lines, &target);
+                (insert_line, sig_end, target)
+            })
+            .collect();
+        Self { lines, spans }
+    }
+
+    /// **The item a note on `cursor_line` documents**, or `None`.
+    #[note("doc-note-doctargets-at")]
+    pub fn at(&self, cursor_line: usize) -> Option<DocTarget> {
+        let line = *self.lines.get(cursor_line)?;
+        if line.trim().is_empty() {
+            return None;
+        }
+        // A line that is a plain // comment (not /// doc comment) documents nothing.
+        let started = line.trim_start();
+        if started.starts_with("//") && !started.starts_with("///") {
+            return None;
+        }
+        self.spans
+            .iter()
+            .find(|(insert, sig_end, _)| cursor_line >= *insert && cursor_line <= *sig_end)
+            .map(|(_, _, target)| target.clone())
+    }
+}
+
 #[note("doc-note-doc-target-at")]
 pub fn doc_target_at(source: &str, cursor_line: usize) -> Option<DocTarget> {
-    let lines: Vec<&str> = source.lines().collect();
-    if cursor_line >= lines.len() {
-        return None;
-    }
-
-    let cursor_text = lines[cursor_line].trim();
-    if cursor_text.is_empty() {
-        return None;
-    }
-
-    // A line that is a plain // comment (not /// doc comment) documents nothing.
-    let cursor_trimmed_start = lines[cursor_line].trim_start();
-    if cursor_trimmed_start.starts_with("//") && !cursor_trimmed_start.starts_with("///") {
-        return None;
-    }
-
-    let items = scan_items(&lines);
-
-    for target in items {
-        let (insert_line, effective_sig_end) = item_documentable_lines(&lines, &target);
-        if cursor_line >= insert_line && cursor_line <= effective_sig_end {
-            return Some(target);
-        }
-    }
-
-    None
+    DocTargets::of(source).at(cursor_line)
 }
 
 #[note("doc-note-item-documentable-lines")]
