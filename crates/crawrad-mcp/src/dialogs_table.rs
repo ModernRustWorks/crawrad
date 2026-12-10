@@ -308,8 +308,7 @@ pub const ENVIRONMENT: DialogSpec = DialogSpec {
 pub const ABOUT: DialogSpec = DialogSpec {
     name: "about",
     root: ["about_dialog", "dlg"],
-    controls: &[
-    ],
+    controls: &[],
 };
 
 #[note("dialogs-table-mcp")]
