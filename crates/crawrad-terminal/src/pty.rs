@@ -72,6 +72,33 @@ impl EventListener for Deaf {
     fn send_event(&self, _event: Event) {}
 }
 
+#[note("pty-grab")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Grab {
+    /// Exactly the cells dragged over: the plain drag.
+    #[default]
+    Cells,
+    /// A rectangle, which is how a column of numbers is taken out of a table.
+    Block,
+    /// Out to the ends of the word: the double click.
+    Word,
+    /// Whole lines, however they wrapped: the triple click.
+    Lines,
+}
+
+impl Grab {
+    #[note("pty-grab-kind")]
+    fn kind(self) -> alacritty_terminal::selection::SelectionType {
+        use alacritty_terminal::selection::SelectionType;
+        match self {
+            Grab::Cells => SelectionType::Simple,
+            Grab::Block => SelectionType::Block,
+            Grab::Word => SelectionType::Semantic,
+            Grab::Lines => SelectionType::Lines,
+        }
+    }
+}
+
 /// **A shell living in a pseudo-terminal.**
 ///
 /// Dropping it closes the pty, which ends the shell: a panel that forgets
@@ -243,6 +270,40 @@ impl LiveTerminal {
             .collect()
     }
 
+    #[note("pty-liveterminal-start-select")]
+    pub fn start_select(&mut self, line: i32, column: usize, grab: Grab) {
+        let at = point(line, column);
+        self.term.lock().selection = Some(alacritty_terminal::selection::Selection::new(
+            grab.kind(),
+            at,
+            alacritty_terminal::index::Side::Left,
+        ));
+    }
+
+    #[note("pty-liveterminal-extend-select")]
+    pub fn extend_select(&mut self, line: i32, column: usize) {
+        let at = point(line, column);
+        if let Some(selection) = self.term.lock().selection.as_mut() {
+            selection.update(at, alacritty_terminal::index::Side::Right);
+        }
+    }
+
+    #[note("pty-liveterminal-clear-select")]
+    pub fn clear_select(&mut self) {
+        self.term.lock().selection = None;
+    }
+
+    #[note("pty-liveterminal-selected")]
+    pub fn selected(&self) -> Option<String> {
+        self.term.lock().selection_to_string()
+    }
+
+    #[note("pty-liveterminal-selected-cells")]
+    pub fn selected_cells(&self) -> Option<alacritty_terminal::selection::SelectionRange> {
+        let term = self.term.lock();
+        term.selection.as_ref()?.to_range(&term)
+    }
+
     /// Everything on the screen, as one block of text.
     #[note("pty-live-terminal-text")]
     pub fn text(&self) -> String {
@@ -288,6 +349,14 @@ impl LiveTerminal {
     pub fn size(&self) -> GridSize {
         self.size
     }
+}
+
+#[note("pty-point")]
+fn point(line: i32, column: usize) -> alacritty_terminal::index::Point {
+    alacritty_terminal::index::Point::new(
+        alacritty_terminal::index::Line(line),
+        alacritty_terminal::index::Column(column),
+    )
 }
 
 impl std::fmt::Debug for LiveTerminal {
