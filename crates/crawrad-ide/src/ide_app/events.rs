@@ -194,20 +194,6 @@ impl AppMain for IdeApp {
                     }
                 }
             }
-            let chat_drop = self.painel(Panel::Chat).view(id!(ai_model_dropdown));
-            if chat_drop.visible() {
-                let drop_rect = chat_drop.area().rect(cx);
-                let btn_m = self.chat_tool("btn_ai_model").area().rect(cx);
-                let btn_e = self.chat_tool("btn_ai_effort").area().rect(cx);
-                let outside_drop = drop_rect.size.x <= 10.0 || !drop_rect.contains(md.abs);
-                let outside_m = btn_m.size.x <= 0.0 || !btn_m.contains(md.abs);
-                let outside_e = btn_e.size.x <= 0.0 || !btn_e.contains(md.abs);
-                if outside_drop && outside_m && outside_e {
-                    chat_drop.set_visible(cx, false);
-                    self.chat.open_menu = None;
-                    self.painel(Panel::Chat).redraw(cx);
-                }
-            }
             // the history list closes on a click outside it and its clock button
             let (chat, at) = (self.painel(Panel::Chat), md.abs);
             let (popup, clock) = (

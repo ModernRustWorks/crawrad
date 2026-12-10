@@ -782,6 +782,9 @@ pub struct IdeApp {
     /// Is the **About** box on screen?
     #[rust]
     about_open: bool,
+    /// Is the **Model and Effort** dialog on screen?
+    #[rust]
+    model_effort_open: bool,
     /// Is the **MCP Servers** dialog on screen?
     #[rust]
     mcp_aberto: bool,

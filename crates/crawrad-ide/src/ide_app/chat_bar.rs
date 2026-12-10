@@ -13,9 +13,6 @@ fn queue_slot(i: usize) -> LiveId {
     LiveId::from_str(&format!("q_item_{i}"))
 }
 
-#[note("ide-app-chat-bar-menu-slots")]
-pub(super) const MENU_SLOTS: usize = 16;
-
 #[note("ide-app-chat-bar-chat-cards")]
 pub(super) const CHAT_CARDS: usize = 16;
 
@@ -26,11 +23,6 @@ pub(super) fn chat_card(kind: &str, i: usize) -> [LiveId; 2] {
         live_id!(ai_messages_view),
         LiveId::from_str(name.strip_suffix("_0").unwrap_or(&name)),
     ]
-}
-
-#[note("ide-app-chat-bar-menu-slot")]
-pub(super) fn menu_slot(i: usize) -> [LiveId; 1] {
-    [LiveId::from_str(&format!("opt_{i}"))]
 }
 
 #[note("ide-app-chat-bar-history-slots")]
@@ -55,7 +47,7 @@ impl IdeApp {
             btn.pos.y + btn.size.y + 4.0 - panel.pos.y,
         );
         popup.apply_over(cx, live! { margin: { left: (left.max(0.0)), top: (top) } });
-        for other in ["ai_context_popup", "ai_model_dropdown", "ai_slash_popup"] {
+        for other in ["ai_context_popup", "ai_slash_popup"] {
             chat.view(&[LiveId::from_str(other)]).set_visible(cx, false);
         }
         popup.set_visible(cx, true);
@@ -250,50 +242,6 @@ impl IdeApp {
         self.execute_prompt_with(cx, &item.text, item.attachments);
         self.chat.images = draft;
         self.render_attachment_chips(cx);
-    }
-
-    #[note("ide-app-chat-bar-ideapp-position-config-menu")]
-    pub fn position_config_menu(&mut self, cx: &mut Cx, category: &str) {
-        let chat = self.painel(Panel::Chat);
-        let btn = if category == "thought_level" {
-            self.chat_tool("btn_ai_effort")
-        } else {
-            self.chat_tool("btn_ai_model")
-        };
-        let btn_rect = btn.area().rect(cx);
-        let panel_rect = chat.area().rect(cx);
-        let bar_rect = self.get_chat_input_bar().area().rect(cx);
-
-        let menu = crawrad_agent::chat_config::menu_or_catalogue(
-            &self.chat.live,
-            &self.acp_config,
-            category,
-        );
-        let (title, items) = menu.map(|m| (m.title, m.items)).unwrap_or_default();
-        let visible_count = items.len().clamp(1, MENU_SLOTS);
-        let drop_h = (visible_count as f64 * 26.0 + 34.0).max(40.0);
-        let (bx, panel, bar_y) = (btn_rect.pos.x, panel_rect, bar_rect.pos.y);
-        let (rel_x, rel_y) =
-            crawrad_agent::chat_config::menu_origin(bx, xywh(panel), bar_y, drop_h);
-
-        let drop = chat.view(id!(ai_model_dropdown));
-        drop.apply_over(cx, live! { margin: { left: (rel_x), top: (rel_y) } });
-        drop.label(id!(menu_title)).set_text(cx, &title);
-
-        for i in 0..MENU_SLOTS {
-            let slot = drop.button(&menu_slot(i));
-            if let Some(it) = items.get(i) {
-                let check = if it.selected { "✓ " } else { "   " };
-                slot.set_text(cx, &format!("{check}{}", it.label));
-                slot.set_visible(cx, true);
-            } else {
-                slot.set_visible(cx, false);
-            }
-        }
-
-        self.chat.open_menu = Some(category.to_string());
-        drop.set_visible(cx, true);
-        self.painel(Panel::Chat).redraw(cx);
     }
 
     /// **Shows who the chat can be pointed at**, with the one mark.

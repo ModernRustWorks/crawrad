@@ -66,6 +66,35 @@ live_design! {
             pub CrawradAboutDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> { view = <AboutView> {} }
             }
+            // Which model, and how hard it thinks. Both lists are the house
+            // drop-down: a raw <DropDown> inherits a popup from the stock
+            // theme that this one replaces, and its menu never came up.
+            // The owner found that with his own mouse on 10/12/2026.
+            pub CrawradModelEffortDialog = <CrawradDialogVeil> {
+                dlg = <CrawradDialog> {
+                    width: 420.0, height: Fit,
+                    <CrawradDialogTitleBar> {
+                        me_title = <CrawradDialogTitle> { text: "Model and Effort" }
+                    }
+                    <CrawradDialogBody> {
+                        height: Fit,
+                        flow: Down,
+                        spacing: (CRAWRAD_ESPACO_M),
+                        me_model_label = <CrawradLabelMuted> { width: Fill, height: Fit, text: "Model" }
+                        me_model = <CrawradOptionDrop> { width: Fill }
+                        me_effort_box = <View> {
+                            width: Fill, height: Fit, flow: Down,
+                            spacing: (CRAWRAD_ESPACO_S),
+                            <CrawradLabelMuted> { width: Fill, height: Fit, text: "Effort" }
+                            me_effort = <CrawradOptionDrop> { width: Fill }
+                        }
+                    }
+                    <CrawradDialogFooter> {
+                        <CrawradFiller> {}
+                        btn_me_ok = <CrawradDialogPrimaryButton> { text: "OK" }
+                    }
+                }
+            }
             pub CrawradMcpDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> {
                     width: (CRAWRAD_OPTIONS_DLG_L), height: Fit,

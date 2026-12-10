@@ -37,6 +37,8 @@ mod lines;
 mod mcp;
 #[path = "dialogs/memory.rs"]
 mod memory;
+#[path = "dialogs/model_effort.rs"]
+pub mod model_effort;
 #[path = "dialogs/new_component.rs"]
 mod new_component;
 #[path = "dialogs/new_project.rs"]

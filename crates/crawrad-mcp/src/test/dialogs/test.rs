@@ -157,6 +157,9 @@ fn kind_of(ty: &str) -> Option<ControlKind> {
         "Label",
     ];
     match ty {
+        // A widget that IS a dialog's body is not a control in it:
+        // `EnvironmentCheckView` is not a check box named `view`.
+        t if t.ends_with("View") => None,
         "CrawradItemsRow" => Some(ControlKind::Row),
         t if t.contains("Button") || t.contains("Radio") => Some(ControlKind::Button),
         t if t.contains("Check") => Some(ControlKind::Check),
@@ -195,6 +198,102 @@ fn declared(block: &str) -> Vec<(String, String)> {
     out
 }
 
+/// **Every `pub Name = ... { ... }` in the widget crate**, by name.
+///
+/// A dialog whose body is a widget from another crate names it and stops:
+/// the shell's DSL says `view = <ModelEffortView> {}` and nothing more. Read
+/// that way, `about` and `model_effort` had NO controls, so an agent saw the
+/// dialog open and could not press OK in it. Measured on 10/12/2026 by
+/// opening the dialog in a live IDE and asking `view.get_dialog`.
+fn widget_blocks() -> std::collections::BTreeMap<String, String> {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../makepad-code-editor/src");
+    let mut out = std::collections::BTreeMap::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return out;
+    };
+    for entry in entries.flatten() {
+        let Ok(text) = std::fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        let mut from = 0;
+        while let Some(at) = text[from..].find("\n    pub ") {
+            let head = from + at + "\n    pub ".len();
+            let name: String = text[head..]
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric())
+                .collect();
+            from = head + name.len().max(1);
+            if name.is_empty() || !name.starts_with(|c: char| c.is_ascii_uppercase()) {
+                continue;
+            }
+            if !text[head + name.len()..].starts_with(" = ") {
+                continue;
+            }
+            let Some(body) = body_after(&text, head + name.len()) else {
+                continue;
+            };
+            out.insert(name, body);
+        }
+    }
+    out
+}
+
+/// The brace-matched body that follows, skipping Makepad's `{{Type}}` marker.
+fn body_after(text: &str, from: usize) -> Option<String> {
+    let mut at = from + text[from..].find('{')?;
+    if text[at..].starts_with("{{") {
+        let close = at + text[at..].find("}}")? + 2;
+        at = close + text[close..].find('{')?;
+    }
+    let mut depth = 0usize;
+    for (i, c) in text[at..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(text[at..at + i + 1].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Follows every `<SomeWidget>` in `block` into the crate that defines it.
+fn reach_into_widgets(
+    block: &str,
+    blocks: &std::collections::BTreeMap<String, String>,
+    seen: &mut Vec<String>,
+    want: &mut Vec<(String, ControlKind)>,
+) {
+    let mut rest = block;
+    while let Some(at) = rest.find('<') {
+        let after = &rest[at + 1..];
+        let ty: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric())
+            .collect();
+        rest = after;
+        if ty.is_empty() || seen.contains(&ty) {
+            continue;
+        }
+        let Some(inner) = blocks.get(&ty) else {
+            continue;
+        };
+        seen.push(ty);
+        for (name, inner_ty) in declared(inner) {
+            if let Some(k) = kind_of(&inner_ty).filter(|_| name != "dlg")
+                && !want.iter().any(|(n, _)| *n == name)
+            {
+                want.push((name, k));
+            }
+        }
+        reach_into_widgets(&inner.clone(), blocks, seen, want);
+    }
+}
+
 /// The generated table and the DSL agree in BOTH directions: every control the
 /// table names is in its dialog, and every control the dialog declares is in the
 /// table. A drift means `python tools/gen_dialog_table.py` was not run.
@@ -207,6 +306,7 @@ fn every_generated_dialog_matches_its_dsl() {
         .expect("the dialogs' DSL")
         .filter_map(|e| std::fs::read_to_string(e.ok()?.path()).ok())
         .collect();
+    let blocks = widget_blocks();
     for spec in crate::dialogs_table::GENERATED {
         let instance = format!("{} = <", spec.root[0]);
         let at = main
@@ -233,6 +333,7 @@ fn every_generated_dialog_matches_its_dsl() {
                 want.push((name, k));
             }
         }
+        reach_into_widgets(&text[start..end], &blocks, &mut Vec::new(), &mut want);
         let have: Vec<(String, ControlKind)> = spec
             .expanded()
             .into_iter()
@@ -259,10 +360,11 @@ fn every_dialog_has_a_distinct_root() {
     );
     // Thirty since #198, which brought in the four the DSL had and the
     // table did not: `platform`, `build_run`, `environment` and
-    // `acp_diagnostic`. Thirty-one since #251 added `about`: a dialog an
-    // agent cannot read is a dialog it cannot press a button in, which is
-    // why this number is written down rather than counted.
-    assert_eq!(roots.len(), 31);
+    // `acp_diagnostic`. Thirty-one since #251 added `about`, thirty-two
+    // since #252 added `model_effort`: a dialog an agent cannot read is a
+    // dialog it cannot press a button in, which is why this number is
+    // written down rather than counted.
+    assert_eq!(roots.len(), 32);
 }
 
 /// **Every dialog the shell declares has a row in the table.**

@@ -96,11 +96,10 @@ impl IdeApp {
                 self.draw_about(cx);
                 return;
             }
-            let chat_drop = self.painel(Panel::Chat).view(id!(ai_model_dropdown));
-            if chat_drop.visible() {
-                chat_drop.set_visible(cx, false);
-                self.chat.open_menu = None;
-                self.painel(Panel::Chat).redraw(cx);
+            if self.model_effort_open {
+                self.model_effort_open = false;
+                self.draw_model_effort(cx);
+                self.refresh(cx);
                 return;
             }
         }

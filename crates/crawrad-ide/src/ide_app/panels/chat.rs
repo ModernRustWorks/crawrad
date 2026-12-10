@@ -221,7 +221,6 @@ live_design! {
     }
 
     // The agent chip's dot; its colour says how the last answer came.
-    pub CrawradMenuSlot = <CrawradButton> { align: { x: 0.0, y: 0.5 }, width: Fill, height: 24.0, visible: false }
 
     pub CrawradChipDot = <View> {
         visible: false, width: 7.0, height: 7.0, show_bg: true,
@@ -847,24 +846,6 @@ live_design! {
         }
     }
 
-    pub CrawradAiModelDropdown = <CrawradOutlined> {
-        visible: false,
-        width: 180.0, height: Fit,
-        flow: Down,
-        spacing: 2.0,
-        margin: { left: 44.0, top: 400.0 },
-        padding: 6.0,
-        draw_bg: {
-            uniform border_color: (CRAWRAD_SELECAO_FORTE)
-            color: (CRAWRAD_FLUTUANTE)
-        }
-        menu_title = <CrawradLabelMuted> { margin: { left: 4.0, bottom: 4.0, top: 2.0 }, text: "", draw_text: { text_style: <THEME_FONT_BOLD> { font_size: (CRAWRAD_FONTE_PEQUENO) } } }
-        opt_0 = <CrawradMenuSlot> {} opt_1 = <CrawradMenuSlot> {} opt_2 = <CrawradMenuSlot> {} opt_3 = <CrawradMenuSlot> {}
-        opt_4 = <CrawradMenuSlot> {} opt_5 = <CrawradMenuSlot> {} opt_6 = <CrawradMenuSlot> {} opt_7 = <CrawradMenuSlot> {}
-        opt_8 = <CrawradMenuSlot> {} opt_9 = <CrawradMenuSlot> {} opt_10 = <CrawradMenuSlot> {} opt_11 = <CrawradMenuSlot> {}
-        opt_12 = <CrawradMenuSlot> {} opt_13 = <CrawradMenuSlot> {} opt_14 = <CrawradMenuSlot> {} opt_15 = <CrawradMenuSlot> {}
-    }
-
     // One past conversation in the history list (board 4 of the approved mockup)
     pub CrawradHistoryRow = <View> {
         visible: false, width: Fill, height: Fit, flow: Down,
@@ -1075,7 +1056,6 @@ live_design! {
         ai_slash_popup = <CrawradAiSlashPopup> {}
 
         // Model Selector Dropdown (Ref 09: 09_model_selector_dropdown.png)
-        ai_model_dropdown = <CrawradAiModelDropdown> {}
 
         // The conversation history, under the header's clock button
         ai_history_popup = <CrawradAiHistoryPopup> {}

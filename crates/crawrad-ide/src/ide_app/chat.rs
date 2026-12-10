@@ -425,16 +425,8 @@ impl IdeApp {
             out[key] =
                 serde_json::json!({"text": btn.text(), "visible": btn.visible(), "rect": xywh(r)});
         }
-        let drop = self.painel(Panel::Chat).view(id!(ai_model_dropdown));
-        let open = self.chat.open_menu.as_deref().filter(|_| drop.visible());
-        let menu = open.and_then(|c| {
-            crawrad_agent::chat_config::menu_or_catalogue(&self.chat.live, &self.acp_config, c)
-        });
-        let items = menu.map(|m| m.items).unwrap_or_default();
-        let slots =
-            (0..chat_bar::MENU_SLOTS).map(|i| drop.button(&chat_bar::menu_slot(i)).area().rect(cx));
-        let items: Vec<_> = items.iter().zip(slots).map(|(it, r)| serde_json::json!({"label": it.label, "selected": it.selected, "rect": xywh(r)})).collect();
-        out["menu"] = serde_json::json!({"open": open, "items": items});
+        // The model and effort lists moved to a dialog of their own, which
+        // `view.get_dialog` reads with its items and the one in use.
         let rect = |r: Rect| serde_json::json!(xywh(r));
         let card = |i| {
             self.painel(Panel::Chat)

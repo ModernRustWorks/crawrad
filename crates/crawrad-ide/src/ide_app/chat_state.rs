@@ -20,8 +20,6 @@ pub struct ChatState {
     pub queue_collapsed: bool,
     pub busy: bool,
     pub acp_status_msg: Option<String>,
-    pub opt_ai_catalogue: bool,
-    pub opt_ai_advanced: bool,
     pub acp_registry_query: String,
     pub acp_registry_feedback: Option<String>,
     pub audio_gravando: bool,

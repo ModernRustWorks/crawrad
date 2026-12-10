@@ -658,7 +658,15 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `makepad-code-editor`, as the About box is -- and by moving two more
 /// `#[cfg(test)]` helpers into the test files that are their only callers.
 /// The shell ends a line SMALLER than it started, with a feature added.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_941;
+/// Tightened to 34_784 on 10/12/2026 (-157): the ACP page became the LIST,
+/// and the model picker became one dialog with two combos. Out went a
+/// two-level page, an "Agent in use" card the chat already answers, a portal
+/// link, and the sixteen-slot popup with everything that opened, positioned
+/// and dismissed it -- a slot per model, which ran out at sixteen while the
+/// agent in use offers fourteen. The shell is 155 lines lighter WITH a
+/// dialog added, the menu-slot template gone with it. The owner, on the page before this: "muito complexo, muito
+/// complexo. Tem que simplificar."
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_784;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

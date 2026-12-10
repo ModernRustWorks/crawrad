@@ -268,25 +268,45 @@ fn o_popup_de_slash_commands_e_o_thinking_estao_na_dsl() {
     );
 }
 
-/// The model selection dropdown menu (Ref 09) is declared in the DSL and shell.
+/// **The model is picked in a dialog with two combos**, not in a popup with
+/// a slot per model.
+///
+/// The slots were sixteen, laid out one by one in the DSL. The agent in use
+/// offers fourteen models today; the seventeenth would simply not be there,
+/// and nothing would say so. The owner named the fault before it bit:
+/// *"quando existe muito modelo, isso aqui vai preencher. Aqui tem que ser
+/// um combo."* A combo has no ceiling (#252).
 #[test]
 fn model_selector_is_in_dsl_and_shell() {
     let code = sem_comentario();
     assert!(
-        code.contains("ai_model_dropdown = <CrawradAiModelDropdown>")
-            || code.contains("ai_model_dropdown = <View>"),
-        "model dropdown menu is missing from the DSL"
+        code.contains("me_model = <CrawradOptionDrop>")
+            && code.contains("me_effort = <CrawradOptionDrop>"),
+        "the model and the effort are house drop-downs in the dialog"
     );
-    // The items come from the agent's configOptions, drawn in generic slots
     assert!(
-        code.contains("opt_0 = <CrawradMenuSlot>")
-            && code.contains("opt_15 = <CrawradMenuSlot>")
-            && code.contains("btn_ai_effort = <CrawradButton>"),
-        "the 16 menu slots and the effort button must be in the DSL"
+        code.contains("btn_ai_model") && code.contains("btn_ai_effort"),
+        "the chat's two buttons open that dialog and show what it chose"
     );
+    for gone in ["CrawradMenuSlot", "ai_model_dropdown"] {
+        assert!(
+            !code.contains(gone),
+            "`{gone}` belongs to the popup this replaced: a slot per model \
+             runs out, and the one that runs out is silent about it"
+        );
+    }
 }
 
-/// ACP (Agent Client Protocol) settings are present in the Options dialog DSL.
+/// **The ACP page is the LIST**, and nothing the chat already answers.
+///
+/// The owner, looking at the page this replaced: *"muito complexo, muito
+/// complexo. Tem que simplificar."* It carried a card naming the agent in
+/// use, a "Change agent..." sub-page behind it, a link out to a web portal,
+/// and the model picker -- four answers to questions the chat owns or does
+/// not need to ask here (#252).
+///
+/// So the page keeps two things: the agents you have, and the permissions
+/// you grant them. This test is the gate against the maze growing back.
 #[test]
 fn as_configuracoes_de_acp_estao_na_dsl_do_options() {
     let code = sem_comentario();
@@ -295,12 +315,31 @@ fn as_configuracoes_de_acp_estao_na_dsl_do_options() {
         "AI and ACP options page (opt_ai) must be in the Options DSL"
     );
     assert!(
-        code.contains("opt_ai_provider")
-            && code.contains("opt_ai_model")
-            && code.contains("opt_ai_endpoint")
-            && code.contains("opt_ai_test_btn"),
-        "essential ACP configuration fields (provider, model, endpoint, and test button) must be in the DSL"
+        code.contains("opt_reg_search")
+            && code.contains("opt_ai_auto_approve")
+            && code.contains("opt_ai_native_tools"),
+        "the page is the agent list plus the permissions it grants"
     );
+    // Invisible on the page, and alive on purpose: an agent still sets the
+    // provider and a hand-written endpoint through them, so taking the UI
+    // away must not take the wire away.
+    assert!(
+        code.contains("opt_ai_provider") && code.contains("opt_ai_endpoint"),
+        "the provider and endpoint aliases stay reachable for an agent"
+    );
+    for gone in [
+        "opt_ai_model",
+        "opt_ai_change_btn",
+        "opt_ai_back_btn",
+        "opt_reg_link",
+    ] {
+        assert!(
+            !code.contains(gone),
+            "`{gone}` belongs to the page this replaced: the model is picked \
+             in the chat's own dialog, and the list is the page, not a \
+             sub-page behind a button"
+        );
+    }
     assert!(
         !code.contains("opt_ai_token"),
         "per ADR 0029 and Issue #183, the IDE does not store auth token/API key in DSL or plain text"
@@ -379,18 +418,22 @@ fn the_queued_messages_card_is_in_the_dsl_and_has_a_queue_flow() {
     assert!(qmsg_img.has_image);
 }
 
-/// The model selection dropdown menu is positioned anchored above the `btn_ai_model` button.
+/// **The model dialog is centred under a veil**, not anchored to a button.
+///
+/// The popup it replaced had to be positioned by hand against the panel, the
+/// bar and the button, and dismissed by hand on a click outside, on Escape
+/// and whenever another popup opened. A dialog under `CrawradDialogVeil`
+/// gets all of that from the house (#252).
 #[test]
 fn model_menu_positioning_anchors_above_footer_button() {
     let code = sem_comentario();
     assert!(
-        code.contains("position_config_menu"),
-        "dynamic positioning calculation routine for model dropdown must exist in the shell"
+        code.contains("CrawradModelEffortDialog = <CrawradDialogVeil>"),
+        "the model dialog is a dialog under the house veil"
     );
     assert!(
-        code.contains("CrawradAiModelDropdown = <CrawradOutlined>")
-            && code.contains("margin: { left: 44.0"),
-        "model dropdown menu DSL must have initial margin anchored to the left"
+        !code.contains("position_config_menu"),
+        "positioning the model list by hand belongs to the popup this replaced"
     );
 }
 

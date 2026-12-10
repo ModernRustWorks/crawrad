@@ -102,13 +102,34 @@ pub struct State {
     pub has_selection: bool,
 }
 
+/// **Commands that answer the dialog on screen** rather than reach past it.
+///
+/// # Examples
+///
+/// ```
+/// use crawrad_mcp::guardrails::{check, State};
+/// let modal = State { modal_open: true, ..State::default() };
+/// // Pressing the open dialog's own button is how you close it:
+/// assert!(check("dialog.press", modal).is_none());
+/// // Anything else still waits for the dialog to go:
+/// assert!(check("designer.select", modal).is_some());
+/// ```
+pub fn answers_the_open_dialog(tool: &str) -> bool {
+    tool.starts_with("dialog.")
+}
+
 /// Checks a command against every guardrail. `None` means it may run.
 pub fn check(tool: &str, state: State) -> Option<Refusal> {
     // Read tools are exempted across all guardrails so agents never lose visibility.
     if only_reads(tool) {
         return None;
     }
-    if state.modal_open {
+    // The dialog tools exist ONLY for an open dialog: refusing them because
+    // one is open leaves no way to answer it, and makes `dialog.press` and
+    // `dialog.set_field` dead tools. Measured live on 10/12/2026 -- a model
+    // picker that an agent could read and never press. They stay subject to
+    // every other guardrail below.
+    if state.modal_open && !answers_the_open_dialog(tool) {
         return Some(Refusal {
             code: "dialog-open",
             message: format!(

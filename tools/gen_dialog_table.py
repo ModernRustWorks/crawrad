@@ -19,6 +19,11 @@ HAND_WRITTEN = {'newproject_dialog', 'build_dialog', 'options_dialog'}
 
 def kind_of(ty):
     """The control kind a widget type is read as, or None when it is not a control."""
+    # A widget that IS a dialog's body is not a control in it. Without this
+    # `view = <EnvironmentCheckView>` was read as a check box named `view`,
+    # because the type's name happens to contain "Check".
+    if ty.endswith('View'):
+        return None
     if ty == 'CrawradItemsRow':
         return 'Row'
     if 'Button' in ty or 'Radio' in ty:
@@ -40,10 +45,65 @@ def template_block(text, template):
     return text[start: start + 1 + nxt.start()] if nxt else text[start:]
 
 
+# Widgets that are a dialog's whole body live in another crate, so the shell's
+# DSL names them and stops. Without this the table listed `about` and
+# `model_effort` with no controls at all: an agent saw the dialog open and
+# could not press OK in it. Measured on 10/12/2026, by opening the dialog and
+# asking `view.get_dialog` what it could see.
+WIDGETS = os.path.join(ROOT, 'crates', 'makepad-code-editor', 'src')
+
+
+def widget_blocks():
+    """Every `pub Name = ...{...}` in the widget crate, by name."""
+    blocks = {}
+    for f in sorted(os.listdir(WIDGETS)):
+        if not f.endswith('.rs'):
+            continue
+        text = open(os.path.join(WIDGETS, f), encoding='utf-8').read()
+        for m in re.finditer(r'\n    pub ([A-Z][A-Za-z0-9]*) = ', text):
+            at = text.index('{', m.end())
+            # `pub Name = {{Name}} {` -- the first brace is Makepad's marker
+            # for the Rust type, not the body. Matching braces from there
+            # closed on `}}` and yielded an empty widget.
+            if text.startswith('{{', at):
+                at = text.index('{', text.index('}}', at) + 2)
+            depth, end = 0, len(text)
+            for i in range(at, len(text)):
+                if text[i] == '{':
+                    depth += 1
+                elif text[i] == '}':
+                    depth -= 1
+                    if depth == 0:
+                        end = i + 1
+                        break
+            blocks[m.group(1)] = text[at:end]
+    return blocks
+
+
+def named_controls(block, into):
+    for name, ty in re.findall(r'\b([a-z][a-z_0-9]*) = <([A-Za-z]+)', block):
+        k = kind_of(ty)
+        if k and name != 'dlg' and name not in [c[0] for c in into]:
+            into.append((name, k))
+
+
+def reach_into_widgets(block, controls, blocks, seen=None):
+    """Follow `<SomeWidget>` into the crate that defines it, once each."""
+    seen = seen if seen is not None else set()
+    for ty in re.findall(r'<([A-Z][A-Za-z0-9]*)', block):
+        if ty in seen or ty not in blocks:
+            continue
+        seen.add(ty)
+        inner = blocks[ty]
+        named_controls(inner, controls)
+        reach_into_widgets(inner, controls, blocks, seen)
+
+
 def dialogs():
     main = open(os.path.join(SHELL, 'dsl_main.rs'), encoding='utf-8').read()
     dsl_dir = os.path.join(SHELL, 'dialogs', 'dsl')
     sources = {f: open(os.path.join(dsl_dir, f), encoding='utf-8').read() for f in sorted(os.listdir(dsl_dir))}
+    blocks = widget_blocks()
     for instance, template in re.findall(r'\b([a-z_]+_dialog) = <(Crawrad[A-Za-z]+Dialog)>', main):
         if instance in HAND_WRITTEN:
             continue
@@ -55,10 +115,8 @@ def dialogs():
         if 'dlg = <' not in block:
             continue
         controls = []
-        for name, ty in re.findall(r'\b([a-z][a-z_0-9]*) = <([A-Za-z]+)', block):
-            k = kind_of(ty)
-            if k and name != 'dlg' and name not in [c[0] for c in controls]:
-                controls.append((name, k))
+        named_controls(block, controls)
+        reach_into_widgets(block, controls, blocks)
         yield instance, template, f, controls
 
 

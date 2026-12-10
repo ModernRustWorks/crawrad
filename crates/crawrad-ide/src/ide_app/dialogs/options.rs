@@ -2,15 +2,8 @@
 //! reaches the shell's private state); each dialog's draw/handle pair together.
 
 use super::super::*;
-use crawrad_agent::acp_registry::{self, AgentState};
-use crawrad_agent::chat_config::{menu_or_catalogue, pick};
+use crawrad_agent::acp_registry;
 use crawrad_runtime_makepad::drive::{checked_in, fill_drop, picked_in};
-
-#[note("ide-app-dialogs-options-agent-menus")]
-const AGENT_MENUS: [(&str, &str); 2] = [
-    ("opt_ai_model", "model"),
-    ("opt_ai_effort", "thought_level"),
-];
 
 #[note("ide-app-dialogs-options-fill-font-drop")]
 fn fill_font_drop(cx: &mut Cx, dlg: &ViewRef, drop: &[LiveId], size: u32) {
@@ -102,7 +95,6 @@ impl IdeApp {
     #[note("ide-app-dialogs-options-ideapp-open-options")]
     pub(in super::super) fn open_options(&mut self, cx: &mut Cx) {
         self.options = true;
-        self.chat.opt_ai_catalogue = false;
         self.grupos_options_fechados = options::closed_on_open().into_iter().collect();
         self.options_antes = Some((
             self.designer.grid,
@@ -240,52 +232,6 @@ impl IdeApp {
                 .set_text(cx, self.esquema_teclado.description());
         }
         if at("opt_ai") {
-            dlg.view(id!(opt_ai_main))
-                .set_visible(cx, !self.chat.opt_ai_catalogue);
-            dlg.view(id!(opt_ai_catalogue))
-                .set_visible(cx, self.chat.opt_ai_catalogue);
-            let card = self.agent_card();
-            let (op, state) = (&card.status, card.state);
-            for (label, text) in [
-                (id!(opt_ai_active_name), op.active_name.as_str()),
-                (id!(opt_ai_active_ver), &op.active_version),
-                (id!(opt_ai_status_text), state.label()),
-                (id!(opt_ai_status_hint), &card.hint),
-                (id!(opt_ai_active_cmd), &op.command),
-                (id!(opt_ai_status_detail), &card.detail),
-            ] {
-                dlg.label(label).set_text(cx, text);
-            }
-            // One dot per state, each with its own token: the page shows the one that holds.
-            for (dot, its) in [
-                (id!(opt_ai_dot_ready), AgentState::Ready),
-                (id!(opt_ai_dot_signed_out), AgentState::SignedOut),
-                (id!(opt_ai_dot_missing), AgentState::NotInstalled),
-            ] {
-                dlg.view(dot).set_visible(cx, state == its);
-            }
-            let fix_btn = dlg.button(id!(opt_ai_fix_btn));
-            fix_btn.set_visible(cx, state.fix().is_some());
-            fix_btn.set_text(cx, state.fix().unwrap_or_default());
-            let open = self.chat.opt_ai_advanced;
-            let adv = ["Show advanced", "Hide advanced"][usize::from(open)];
-            dlg.button(id!(opt_ai_adv_btn)).set_text(cx, adv);
-            dlg.view(id!(opt_ai_adv)).set_visible(cx, open);
-
-            // The same menus as the chat buttons; Effort hides when the agent offers none.
-            for (drop, category) in AGENT_MENUS {
-                let menu = menu_or_catalogue(&self.chat.live, &self.acp_config, category);
-                if category == "thought_level" {
-                    dlg.view(id!(opt_ai_effort_row))
-                        .set_visible(cx, menu.is_some());
-                }
-                if let Some(menu) = menu {
-                    let at = menu.items.iter().position(|it| it.selected);
-                    let labels = menu.items.iter().map(|it| it.label.clone()).collect();
-                    fill_drop(cx, &dlg, &[LiveId::from_str(drop)], labels, at);
-                }
-            }
-
             for flag in crawrad_agent::acp::AcpFlag::ALL {
                 let b = dlg.check_box(&[LiveId::from_str(flag.widget())]);
                 b.set_text(flag.label());
@@ -303,10 +249,6 @@ impl IdeApp {
             );
             let fb = self.chat.acp_registry_feedback.as_deref().unwrap_or(&count);
             dlg.label(id!(opt_reg_feedback)).set_text(cx, fb);
-
-            let link_text =
-                crawrad_agent::acp_registry::registry_link_text(&self.chat.acp_registry_query);
-            dlg.button(id!(opt_reg_link)).set_text(cx, &link_text);
         }
         if at("opt_editor") {
             let pref = crawrad_project::workspace::read_preferences();
@@ -530,46 +472,6 @@ impl IdeApp {
         {
             self.selecionar_provedor_ia(cx, p);
         }
-        for (btn, catalogue) in [
-            (id!(opt_ai_change_btn), true),
-            (id!(opt_ai_back_btn), false),
-        ] {
-            if dlg.button(btn).clicked(actions) {
-                self.chat.opt_ai_catalogue = catalogue;
-                self.redraw_options(cx);
-            }
-        }
-        if dlg.button(id!(opt_ai_adv_btn)).clicked(actions) {
-            self.chat.opt_ai_advanced = !self.chat.opt_ai_advanced;
-            self.redraw_options(cx);
-        }
-        if dlg.button(id!(opt_ai_fix_btn)).clicked(actions) {
-            let card = self.agent_card();
-            match card.state {
-                AgentState::SignedOut => self.abrir_url_navegador(&card.status.target_url),
-                AgentState::NotInstalled => {
-                    let agents = crawrad_agent::search_registry("");
-                    if let Some(agent) = acp_registry::active_entry(&self.acp_config, &agents) {
-                        let res = acp_registry::click_agent_action(agent, &mut self.acp_config);
-                        self.apply_agent_click_result(cx, res);
-                    }
-                }
-                AgentState::Ready | AgentState::Failed => {}
-            }
-            self.redraw_options(cx);
-        }
-        for (drop, category) in AGENT_MENUS {
-            let Some(i) = dlg.drop_down(&[LiveId::from_str(drop)]).selected(actions) else {
-                continue;
-            };
-            if let Some(menu) = menu_or_catalogue(&self.chat.live, &self.acp_config, category) {
-                if let Err(e) = pick(&mut self.chat.live, &mut self.acp_config, &menu, i) {
-                    self.chat.acp_status_msg = Some(format!("Error: {e}"));
-                }
-                self.sync_model_button(cx);
-                self.redraw_options(cx);
-            }
-        }
         if let Some((t, _)) = dlg.text_input(id!(opt_ai_endpoint)).returned(actions) {
             self.acp_config.type_endpoint(t.trim());
             self.save_acp_config();
@@ -622,11 +524,6 @@ impl IdeApp {
             self.chat.acp_registry_query.clear();
             dlg.text_input(id!(opt_reg_search)).set_text(cx, "");
             self.redraw_options(cx);
-        }
-        if dlg.button(id!(opt_reg_link)).clicked(actions) {
-            let url =
-                crawrad_agent::acp_registry::registry_browse_url(&self.chat.acp_registry_query);
-            self.abrir_url_navegador(&url);
         }
         let reg_lista = dlg.portal_list(id!(opt_reg_list));
         if reg_lista.any_items_with_actions(actions) {
