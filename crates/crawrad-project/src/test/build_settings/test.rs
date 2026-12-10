@@ -259,12 +259,14 @@ fn test_build_state_new_decision_methods() {
             severity: crate::diagnostics_model::Severity::Error,
             location: None,
             rendered: String::new(),
+            lint: None,
         },
         crate::diagnostics_model::Diagnostic {
             message: "warn found".into(),
             severity: crate::diagnostics_model::Severity::Warning,
             location: None,
             rendered: String::new(),
+            lint: None,
         },
     ];
     state.update_diagnostics(&diags);

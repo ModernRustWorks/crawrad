@@ -22,6 +22,7 @@ let diags = vec![Diagnostic {
     message: "err".to_string(),
     location: None,
     rendered: String::new(),
+    lint: None,
 }];
 assert_eq!(summary(&diags), "1 error");
 ```

@@ -22,6 +22,9 @@ let diag = Diagnostic {
     message: "mismatched types".to_string(),
     location: None,
     rendered: String::new(),
+    // A type error is not a lint: there is no level to set for it.
+    lint: None,
 };
 assert_eq!(diag.severity, Severity::Error);
+assert_eq!(diag.lint, None);
 ```
