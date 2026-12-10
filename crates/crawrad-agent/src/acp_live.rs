@@ -248,6 +248,29 @@ impl LiveAgent {
         self.retry_when_catalog = false;
     }
 
+    /// **Whether a session issued under `was_key` survives into `now_agent`.**
+    ///
+    /// A session id belongs to the agent that issued it. Asking a different
+    /// agent to load it is asking a stranger for a thread by id: at best a
+    /// refused round-trip on every switch, at worst somebody else's
+    /// conversation. Changing FOLDER is not changing agent, and reopening a
+    /// conversation on the same agent must still resume.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use crawrad_agent::acp_live::LiveAgent;
+    /// // First warm-up of all: nothing was running, so nothing is lost.
+    /// assert!(LiveAgent::session_survives("", "claude"));
+    /// // Same agent, another folder: the conversation is still its own.
+    /// assert!(LiveAgent::session_survives("claude:npx:acp", "claude"));
+    /// // Another agent: the id means nothing to it.
+    /// assert!(!LiveAgent::session_survives("claude:npx:acp", "gemini"));
+    /// ```
+    pub fn session_survives(was_key: &str, now_agent: &str) -> bool {
+        was_key.is_empty() || was_key.split(':').next() == Some(now_agent)
+    }
+
     #[note("acp-live-liveagent-ensure-warm")]
     pub fn ensure_warm(
         &mut self,
@@ -258,6 +281,9 @@ impl LiveAgent {
         let folder = cwd.as_deref().map(|p| p.display().to_string());
         let key = format!("{}|{}", Self::key_of(config), folder.unwrap_or_default());
         if self.agent_key != key {
+            if !Self::session_survives(&self.agent_key, &config.agent_id) {
+                self.resume = None;
+            }
             self.reset();
         }
         let failed = matches!(self.status, LiveStatus::Failed(_));
@@ -279,6 +305,27 @@ impl LiveAgent {
     #[note("acp-live-liveagent-resume-next")]
     pub fn resume_next(&mut self, session: Option<String>) {
         self.resume = session;
+    }
+
+    /// **The conversation the next warm-up will ask the agent to load**, if
+    /// any. It is issued by an agent, so it is only ever good for that one.
+    ///
+    /// # Examples
+    ///
+    /// It outlives [`LiveAgent::reset`] on purpose: reopening a conversation
+    /// sets it and then warms, and the warm-up resets on its way in. Only a
+    /// change of agent takes it away -- see [`LiveAgent::session_survives`].
+    ///
+    /// ```
+    /// use crawrad_agent::acp_live::LiveAgent;
+    /// let mut live = LiveAgent::default();
+    /// live.resume_next(Some("sess-1".to_string()));
+    /// assert_eq!(live.session_to_resume(), Some("sess-1"));
+    /// live.reset();
+    /// assert_eq!(live.session_to_resume(), Some("sess-1"));
+    /// ```
+    pub fn session_to_resume(&self) -> Option<&str> {
+        self.resume.as_deref()
     }
 
     #[note("acp-live-liveagent-session-id")]

@@ -244,10 +244,26 @@ impl IdeApp {
         self.render_attachment_chips(cx);
     }
 
+    /// **The agents on the shelf**, filling it once if it was never filled.
+    ///
+    /// A config written before the shelf existed has an empty one, and an
+    /// empty shelf shows an empty list: the reader opens the chooser and
+    /// finds nothing, with the agent plainly working. The seeding cannot
+    /// happen at load, because the catalogue arrives later -- it has to run
+    /// where the list is READ, so it takes the first time there is anything
+    /// to take. Measured on 10/12/2026 with a live IDE: an empty combo.
+    pub fn agents_on_shelf(&mut self) -> Vec<crawrad_agent::acp_registry::AcpAgentEntry> {
+        let agents = crawrad_agent::acp_registry::search_registry("");
+        if crawrad_agent::acp_shelf::seed_once(&agents, &mut self.acp_config) {
+            let _ = self.acp_config.save();
+        }
+        agents
+    }
+
     /// **Shows who the chat can be pointed at**, with the one mark.
     #[note("ide-app-chat-bar-ideapp-show-agent-choices")]
     pub fn show_agent_choices(&mut self, cx: &mut Cx) {
-        let agents = crawrad_agent::acp_registry::search_registry("");
+        let agents = self.agents_on_shelf();
         let rows = crawrad_agent::acp_shelf::offered(&agents, &self.acp_config);
         self.who_list().set_agents(cx, &rows);
     }
@@ -259,7 +275,7 @@ impl IdeApp {
         match self.who_list().action(actions) {
             Pick::Manage => self.open_options(cx),
             Pick::Pick(i) => {
-                let agents = crawrad_agent::acp_registry::search_registry("");
+                let agents = self.agents_on_shelf();
                 if crawrad_agent::acp_shelf::choose_nth(i, &agents, &mut self.acp_config) {
                     let _ = self.acp_config.save();
                     self.warm_live_agent(cx);

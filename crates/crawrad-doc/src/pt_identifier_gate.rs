@@ -37,7 +37,10 @@ use std::path::Path;
 /// which size it wants -- and the tab strip's `icone`, in the loop that had
 /// to be touched anyway, became `mark` to pay for it. The gate demands
 /// equality, so what the day owes is written here rather than carried.
-pub const MAX_PT_IDENTIFIERS: usize = 2_053;
+/// LOWERED on 10/12/2026 from 2,053 to 2,051. The MCP Servers dialog went --
+/// nothing could open it -- and `draw_mcp` and `atender_mcp` left with it.
+/// The gate demands equality, so the count falls by the two names.
+pub const MAX_PT_IDENTIFIERS: usize = 2_051;
 
 /// Maximum allowed Portuguese directory and file paths across `crates/` and `components/`.
 pub const MAX_PT_PATHS: usize = 10;

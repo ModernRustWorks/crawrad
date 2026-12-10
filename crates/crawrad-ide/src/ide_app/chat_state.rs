@@ -37,7 +37,6 @@ pub struct ChatState {
     /// Each visible reply card's markdown, for its Copy button.
     pub copy_texts: Vec<String>,
     pub cancel_tx: Option<Sender<()>>,
-    pub options_test_rx: Option<Receiver<Result<String, String>>>,
     pub acp_install_rx: Option<Receiver<crawrad_agent::acp_registry::InstallEnding>>,
     pub probe_rx: Option<Receiver<Result<String, String>>>,
     pub scroll_to_bottom_frames: u8,

@@ -658,15 +658,19 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `makepad-code-editor`, as the About box is -- and by moving two more
 /// `#[cfg(test)]` helpers into the test files that are their only callers.
 /// The shell ends a line SMALLER than it started, with a feature added.
-/// Tightened to 34_784 on 10/12/2026 (-157): the ACP page became the LIST,
-/// and the model picker became one dialog with two combos. Out went a
-/// two-level page, an "Agent in use" card the chat already answers, a portal
-/// link, and the sixteen-slot popup with everything that opened, positioned
-/// and dismissed it -- a slot per model, which ran out at sixteen while the
-/// agent in use offers fourteen. The shell is 155 lines lighter WITH a
-/// dialog added, the menu-slot template gone with it. The owner, on the page before this: "muito complexo, muito
-/// complexo. Tem que simplificar."
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_784;
+/// Tightened to 34_707 on 10/12/2026 (-234): the ACP page became the LIST,
+/// the model picker became one dialog -- agent, model and effort, three
+/// combos -- and three screens' worth of code that could never run went
+/// with them. The MCP Servers dialog had no way to open: the flag that
+/// showed it was never set true by anything. Three handlers in Options
+/// answered controls the page no longer has, so they read as working and
+/// never fired, and the channel the "Test connection" one filled had no
+/// writer left, which made both its readers dead too. Out also went a
+/// popup with a SLOT PER MODEL, sixteen of them, which ran out while the
+/// agent in use offers fourteen. The shell is 234 lines lighter WITH a
+/// dialog added. The owner, on the page before this: "muito complexo,
+/// muito complexo. Tem que simplificar."
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_707;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

@@ -327,22 +327,11 @@ pub const MODEL_EFFORT: DialogSpec = DialogSpec {
     root: ["model_effort_dialog", "dlg"],
     controls: &[
         one("me_title", ControlKind::Label),
+        one("me_agent", ControlKind::Drop),
         one("me_model_label", ControlKind::Label),
         one("me_model", ControlKind::Drop),
         one("me_effort", ControlKind::Drop),
         one("btn_me_ok", ControlKind::Button),
-    ],
-};
-
-#[note("dialogs-table-mcp")]
-pub const MCP: DialogSpec = DialogSpec {
-    name: "mcp",
-    root: ["mcp_dialog", "dlg"],
-    controls: &[
-        one("mcp_title", ControlKind::Label),
-        one("mcp_subtitle", ControlKind::Label),
-        one("mcp_servers_info", ControlKind::Label),
-        one("mcp_close", ControlKind::Button),
     ],
 };
 
@@ -532,7 +521,7 @@ pub const TEMPLATES: DialogSpec = DialogSpec {
 };
 
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 29] = [
+pub const GENERATED: [DialogSpec; 28] = [
     ITEMS,
     LINES,
     RENAME,
@@ -552,7 +541,6 @@ pub const GENERATED: [DialogSpec; 29] = [
     ENVIRONMENT,
     ABOUT,
     MODEL_EFFORT,
-    MCP,
     ACP_DIAGNOSTIC,
     NOTE,
     GOTO,

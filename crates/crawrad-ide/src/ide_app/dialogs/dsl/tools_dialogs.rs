@@ -80,6 +80,8 @@ live_design! {
                         height: Fit,
                         flow: Down,
                         spacing: (CRAWRAD_ESPACO_M),
+                        <CrawradLabelMuted> { width: Fill, height: Fit, text: "ACP agent" }
+                        me_agent = <CrawradOptionDrop> { width: Fill }
                         me_model_label = <CrawradLabelMuted> { width: Fill, height: Fit, text: "Model" }
                         me_model = <CrawradOptionDrop> { width: Fill }
                         me_effort_box = <View> {
@@ -92,25 +94,6 @@ live_design! {
                     <CrawradDialogFooter> {
                         <CrawradFiller> {}
                         btn_me_ok = <CrawradDialogPrimaryButton> { text: "OK" }
-                    }
-                }
-            }
-            pub CrawradMcpDialog = <CrawradDialogVeil> {
-                dlg = <CrawradDialog> {
-                    width: (CRAWRAD_OPTIONS_DLG_L), height: Fit,
-                    <CrawradDialogTitleBar> {
-                        mcp_title = <CrawradDialogTitle> { text: "MCP Servers" }
-                    }
-                    <CrawradDialogBody> {
-                        height: Fit,
-                        flow: Down,
-                        spacing: (CRAWRAD_ESPACO_M),
-                        mcp_subtitle = <CrawradLabelMuted> { width: Fill, height: Fit, text: "Connected Model Context Protocol (MCP) servers and tools." }
-                        mcp_servers_info = <CrawradLabel> { width: Fill, height: Fit, text: "" }
-                    }
-                    <CrawradDialogFooter> {
-                        <CrawradFiller> {}
-                        mcp_close = <CrawradDialogPrimaryButton> { text: "" }
                     }
                 }
             }

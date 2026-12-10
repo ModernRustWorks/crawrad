@@ -179,3 +179,51 @@ fn the_chat_names_the_agent_instead_of_guessing_at_it() {
     };
     assert_eq!(chosen_name(&agents, &typed), "My Own Agent");
 }
+
+/// **Seeding a shelf does not put the whole catalogue on it.**
+///
+/// `is_installed` answers "can this run?", and for an `npx` agent that is
+/// "is npx on the PATH" -- true for every npx agent at once. Seeding from
+/// it filled the chat's chooser with twenty-six names on a machine where
+/// one agent was in use, which is the wall the shelf exists to replace.
+/// Measured in a live IDE on 10/12/2026.
+#[test]
+fn seeding_does_not_sweep_in_every_agent_npx_could_run() {
+    let agents = crate::acp_registry::search_registry("");
+    if agents.is_empty() {
+        return; // no catalogue on this machine: nothing to tell apart
+    }
+    let mut cfg = crate::AcpConfig::default();
+    cfg.agent_id = "claude".to_string();
+    cfg.installed.clear();
+    seed_once(&agents, &mut cfg);
+
+    let npx: Vec<&str> = agents
+        .iter()
+        .filter(|a| a.distribution_kind() == Some("npx"))
+        .filter(|a| !a.answers_to("claude"))
+        .map(|a| a.id.as_str())
+        .collect();
+    for id in &npx {
+        assert!(
+            !cfg.installed.iter().any(|i| i == id),
+            "`{id}` runs through npx and was never installed on purpose: it \
+             is not on the shelf just because npx exists"
+        );
+    }
+    // The shelf holds the agent's own id, not the name the config used to
+    // reach it, so ask the registry who answers to it.
+    let in_use: Vec<&str> = agents
+        .iter()
+        .filter(|a| a.answers_to("claude"))
+        .map(|a| a.id.as_str())
+        .collect();
+    assert!(
+        in_use
+            .iter()
+            .any(|id| cfg.installed.iter().any(|i| i == id)),
+        "the agent already in use keeps its seat across the migration; \
+         answering to `claude`: {in_use:?}, on the shelf: {:?}",
+        cfg.installed
+    );
+}

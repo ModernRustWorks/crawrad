@@ -246,6 +246,30 @@ impl AcpAgentEntry {
         self.is_installed_for(current_platform(), &agents_dir())
     }
 
+    /// **Whether this agent's program is really sitting on the disk.**
+    ///
+    /// For an `npx` or a `uvx` agent the answer is always no: nothing was
+    /// downloaded, and [`AcpAgentEntry::is_installed`] answers a different
+    /// question for them -- whether the RUNNER exists. That is true of
+    /// every npx agent in the registry at once, so a shelf seeded from it
+    /// gets all twenty-six, and the chat's chooser becomes the catalogue.
+    /// Measured on 10/12/2026 in a live IDE.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use crawrad_agent::acp_registry::search_registry;
+    /// // An npx agent is never "on disk", however the machine is set up.
+    /// for agent in search_registry("") {
+    ///     if agent.distribution_kind() == Some("npx") {
+    ///         assert!(!agent.is_on_disk());
+    ///     }
+    /// }
+    /// ```
+    pub fn is_on_disk(&self) -> bool {
+        matches!(self.distribution_kind(), Some("binary")) && self.is_installed()
+    }
+
     #[note("acp-registry-acpagententry-is-active")]
     pub fn is_active(&self, cfg: &crate::AcpConfig) -> bool {
         // THE IDENTITY FIRST, and decisively. An agent that knows which agent

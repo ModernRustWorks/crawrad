@@ -361,10 +361,11 @@ fn every_dialog_has_a_distinct_root() {
     // Thirty since #198, which brought in the four the DSL had and the
     // table did not: `platform`, `build_run`, `environment` and
     // `acp_diagnostic`. Thirty-one since #251 added `about`, thirty-two
-    // since #252 added `model_effort`: a dialog an agent cannot read is a
+    // since #252 added `model_effort`, and thirty-one again once `mcp`
+    // went: nothing could open it. A dialog an agent cannot read is a
     // dialog it cannot press a button in, which is why this number is
     // written down rather than counted.
-    assert_eq!(roots.len(), 32);
+    assert_eq!(roots.len(), 31);
 }
 
 /// **Every dialog the shell declares has a row in the table.**

@@ -785,9 +785,6 @@ pub struct IdeApp {
     /// Is the **Model and Effort** dialog on screen?
     #[rust]
     model_effort_open: bool,
-    /// Is the **MCP Servers** dialog on screen?
-    #[rust]
-    mcp_aberto: bool,
     /// Is the **ACP Diagnostic** dialog on screen?
     #[rust]
     pub acp_diagnostic_open: bool,

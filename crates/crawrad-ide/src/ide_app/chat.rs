@@ -919,16 +919,6 @@ impl IdeApp {
 
     #[note("ide-app-chat-ideapp-bombear-ia")]
     pub fn bombear_ia(&mut self, cx: &mut Cx) {
-        if let Some(ref rx) = self.chat.options_test_rx
-            && let Ok(res) = rx.try_recv()
-        {
-            match res {
-                Ok(msg) => self.chat.acp_status_msg = Some(msg),
-                Err(err) => self.chat.acp_status_msg = Some(format!("🔴 Connection failed: {err}")),
-            }
-            self.chat.options_test_rx = None;
-            self.redraw_options(cx);
-        }
         if let Some(ref rx) = self.chat.probe_rx
             && let Ok(res) = rx.try_recv()
         {

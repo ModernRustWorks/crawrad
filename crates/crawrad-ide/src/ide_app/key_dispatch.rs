@@ -38,7 +38,6 @@ impl IdeApp {
                 || self.memoria_aberta
                 || self.environment_open
                 || self.about_open
-                || self.mcp_aberto
                 || self.nota_dialog_aberta
                 || self.shrink_dialog.is_some()
                 || self.component_rename.is_some()

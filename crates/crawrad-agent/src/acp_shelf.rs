@@ -196,6 +196,12 @@ pub const NOBODY: &str = "No agent";
 /// Seeds it with the agent already in use and anything genuinely sitting on
 /// the disk, so nobody opens the IDE after an update to find their agent
 /// gone. Answers whether it changed anything.
+///
+/// "On the disk" is strict on purpose. `is_installed` says yes for every
+/// `npx` agent the moment npx is on the PATH -- all twenty-six of them --
+/// and a shelf seeded that way IS the catalogue, which is the wall the
+/// shelf exists to replace. An npx agent gets on by being installed on
+/// purpose, in Options.
 #[note("acp-shelf-seed-once")]
 pub fn seed_once(agents: &[AcpAgentEntry], cfg: &mut AcpConfig) -> bool {
     if !cfg.installed.is_empty() {
@@ -204,7 +210,7 @@ pub fn seed_once(agents: &[AcpAgentEntry], cfg: &mut AcpConfig) -> bool {
     let chosen = cfg.agent_id.trim().to_string();
     for a in agents {
         let in_use = !chosen.is_empty() && a.answers_to(&chosen);
-        if in_use || a.is_installed() {
+        if in_use || a.is_on_disk() {
             cfg.installed.push(a.id.clone());
         }
     }

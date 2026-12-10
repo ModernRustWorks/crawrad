@@ -202,7 +202,12 @@ fn os_comandos_de_barra_estao_no_despacho_do_chat() {
     );
 }
 
-/// Modal AI dialogs (Memory and MCP) are declared in the DSL and instantiated in the shell.
+/// **A dialog that is declared is also mounted**, or it cannot open.
+///
+/// `mcp_dialog` was here and could never open: the flag that showed it was
+/// never set true by anything, so the tree carried a screen nobody could
+/// reach. Mounted is the easy half; this test now also refuses the dead
+/// one coming back (10/12/2026).
 #[test]
 fn the_ai_dialogs_are_in_the_dsl_and_in_the_shell() {
     let code = sem_comentario();
@@ -211,8 +216,13 @@ fn the_ai_dialogs_are_in_the_dsl_and_in_the_shell() {
         "memory dialog is not instantiated in the shell tree"
     );
     assert!(
-        code.contains("mcp_dialog = <CrawradMcpDialog> {}"),
-        "MCP dialog is not instantiated in the shell tree"
+        code.contains("model_effort_dialog = <CrawradModelEffortDialog> {}"),
+        "the Model and Effort dialog is not instantiated in the shell tree"
+    );
+    assert!(
+        !code.contains("CrawradMcpDialog"),
+        "the MCP dialog had no way to open: the servers are configured in \
+         Options, which is where Tools > MCP Servers... lands"
     );
 }
 
@@ -1366,19 +1376,16 @@ fn execute_ai_prompt_builds_live_project_context_and_memory() {
     );
 }
 
-/// Gate of The MCP dialog does not paint fixed green and calls the executable probe.
+/// **"Installed" is measured, never painted.**
+///
+/// This guarded a dialog that no longer exists -- nothing could open it --
+/// but it guards the thing that matters more: a server is reported as there
+/// only if its command is really there. A screen that paints every row
+/// green is worse than no screen, because it answers the one question it
+/// was built to answer, wrongly. Whatever draws MCP servers next inherits
+/// this.
 #[test]
 fn o_dialogo_mcp_chama_probe_e_nao_tem_verde_fixo() {
-    let mcp_dialog_code = include_str!("../../../ide_app/dialogs/mcp.rs");
-    assert!(
-        mcp_dialog_code.contains("s.probe()"),
-        "MCP dialog must invoke s.probe() to check real server availability"
-    );
-    assert!(
-        !mcp_dialog_code.contains("\"🟢 "),
-        "MCP dialog cannot fix status 🟢 without probe check"
-    );
-
     let config_fake = crawrad_agent::McpServerConfig {
         name: "fake-mcp-server".into(),
         transport: crawrad_agent::McpTransport::Stdio,
@@ -1973,11 +1980,12 @@ fn no_blocking_process_call_runs_straight_on_the_ui_thread() {
         }
     }
 
-    // Options test button must run on background thread with channel
-    assert!(
-        code.contains("options_test_rx"),
-        "AI connection test in options must use asynchronous channel to avoid freezing UI"
-    );
+    // The Options "Test connection" button is gone, and with it the channel
+    // that carried its answer: the button left the DSL when the page became
+    // the list, so its handler could not fire and nothing wrote to the
+    // channel any more. Testing a connection lives in the ACP Diagnostic
+    // dialog, which the chat opens. What this test still guards is the
+    // rule: anything that waits on a process waits on a CHANNEL.
 
     // ACP probe dispatch must use asynchronous channel
     assert!(

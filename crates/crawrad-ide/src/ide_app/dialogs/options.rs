@@ -83,6 +83,18 @@ impl IdeApp {
         self.redraw_options(cx);
     }
 
+    /// **Tools > MCP Servers...**: the Options page that holds them.
+    ///
+    /// There was a dialog of its own here, and nothing could open it: the
+    /// flag that showed it was never set true by anything, so it could only
+    /// be drawn hidden and closed. Removed on 10/12/2026; the menu item it
+    /// served still works, and lands where the servers are configured.
+    pub(in super::super) fn open_mcp(&mut self, cx: &mut Cx) {
+        self.open_options(cx);
+        self.secao = options::Category::AiAcp;
+        self.redraw_options(cx);
+    }
+
     #[note("ide-app-dialogs-options-ideapp-selecionar-provedor-ia")]
     pub fn selecionar_provedor_ia(&mut self, cx: &mut Cx, provider_name: &str) {
         self.acp_config.switch_provider(provider_name);
@@ -361,17 +373,6 @@ impl IdeApp {
             return;
         }
 
-        if let Some(ref rx) = self.chat.options_test_rx
-            && let Ok(res) = rx.try_recv()
-        {
-            match res {
-                Ok(msg) => self.chat.acp_status_msg = Some(msg),
-                Err(err) => self.chat.acp_status_msg = Some(format!("Connection failed: {err}")),
-            }
-            self.chat.options_test_rx = None;
-            self.redraw_options(cx);
-        }
-
         let dlg = self.ui.view(id!(options_dialog.dlg));
 
         // THE TREE: the group collapses, the item changes page.
@@ -484,37 +485,10 @@ impl IdeApp {
                 self.redraw_options(cx);
             }
         }
-        if let Some(i) = dlg.drop_down(id!(opt_ai_diff_mode)).selected(actions) {
-            let diff_modes = [
-                crawrad_agent::diff_review::DiffReviewMode::WaitForApproval,
-                crawrad_agent::diff_review::DiffReviewMode::ShowAndApply,
-                crawrad_agent::diff_review::DiffReviewMode::ApplyDirectly,
-            ];
-            if let Some(&mode) = diff_modes.get(i) {
-                self.acp_config.diff_review_mode = mode;
-                self.save_acp_config();
-            }
-            self.redraw_options(cx);
-        }
-        if dlg.button(id!(opt_ai_test_btn)).clicked(actions) {
-            self.chat.acp_status_msg = Some("Testing connection in background...".to_string());
-            let cfg = self.acp_config.clone();
-            let (tx, rx) = std::sync::mpsc::channel();
-            self.chat.options_test_rx = Some(rx);
-            std::thread::spawn(move || {
-                let res = cfg.test_connection();
-                let _ = tx.send(res);
-                crawrad_os::tasks::wake();
-            });
-            self.redraw_options(cx);
-        }
-        if dlg.button(id!(opt_ai_term_btn)).clicked(actions) {
-            self.options = false;
-            self.show_panel(cx, Panel::Terminal);
-            self.dock().select_tab(cx, layout::tab_of(Panel::Terminal));
-            self.ui.redraw(cx);
-        }
-
+        // Three handlers stood here for controls the simplified page no
+        // longer has: the diff-review mode drop, "Test connection" and
+        // "Open terminal". They could not fire -- the DSL has no such ids
+        // -- so they were code that read as working and never ran.
         // ACP Registry page events
         if let Some((t, _)) = dlg.text_input(id!(opt_reg_search)).returned(actions) {
             self.chat.acp_registry_query = t.trim().to_string();

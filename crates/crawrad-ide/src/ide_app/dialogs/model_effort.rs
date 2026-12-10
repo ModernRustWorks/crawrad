@@ -23,7 +23,11 @@ impl IdeApp {
             return;
         }
         let dlg = self.ui.widget(id!(model_effort_dialog.dlg));
-        let agents = crawrad_agent::acp_registry::search_registry("");
+        let agents = self.agents_on_shelf();
+        let shelf = crawrad_agent::acp_shelf::offered(&agents, &self.acp_config);
+        let at = shelf.iter().position(|(_, chosen)| *chosen);
+        let names: Vec<String> = shelf.iter().map(|(n, _)| n.clone()).collect();
+        drive::fill_drop(cx, &dlg, id!(me_agent), names, at);
         let who = crawrad_agent::acp_shelf::chosen_name(&agents, &self.acp_config);
         dlg.label(id!(me_model_label))
             .set_text(cx, &format!("Model ({who})"));
@@ -38,6 +42,29 @@ impl IdeApp {
                     .set_visible(cx, !labels.is_empty());
             }
         }
+    }
+
+    /// **Points the chat at another agent**, and hands the new one the MCP
+    /// servers the old one had.
+    ///
+    /// The IDE gives its own MCP server to the agent when the session is
+    /// made, and only then. Change the agent and say nothing, and the new
+    /// one comes up with no tools at all -- it would answer, and be blind.
+    /// `warm_live_agent` sees the agent in the warm key change, drops the
+    /// old client and warms the new one with `ide_mcp_servers()`.
+    ///
+    /// The owner, on this: *"aquele agente novo não vai receber. Você vai
+    /// ter que fazer uma checagem se teve mudança... e fazer com que a IDE
+    /// redispare para ele os MCPs que estão conectados."*
+    fn choose_agent_here(&mut self, cx: &mut Cx, nth: usize) {
+        let agents = self.agents_on_shelf();
+        if crawrad_agent::acp_shelf::choose_nth(nth, &agents, &mut self.acp_config) {
+            let _ = self.acp_config.save();
+            self.warm_live_agent(cx);
+            self.sync_model_button(cx);
+        }
+        self.draw_model_effort(cx);
+        self.refresh(cx);
     }
 
     /// One menu as the dialog needs it: the labels, and which one holds.
@@ -56,6 +83,10 @@ impl IdeApp {
             return;
         }
         let dlg = self.ui.widget(id!(model_effort_dialog.dlg));
+        if let Some(nth) = dlg.drop_down(id!(me_agent)).selected(actions) {
+            self.choose_agent_here(cx, nth);
+            return;
+        }
         if dlg.button(id!(btn_me_ok)).clicked(actions) {
             self.model_effort_open = false;
             self.draw_model_effort(cx);

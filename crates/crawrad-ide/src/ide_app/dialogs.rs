@@ -33,8 +33,6 @@ mod inherit_form;
 mod items;
 #[path = "dialogs/lines.rs"]
 mod lines;
-#[path = "dialogs/mcp.rs"]
-mod mcp;
 #[path = "dialogs/memory.rs"]
 mod memory;
 #[path = "dialogs/model_effort.rs"]

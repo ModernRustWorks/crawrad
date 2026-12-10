@@ -483,3 +483,62 @@ fn live_agent_sends_images_to_agent_accepting_images() {
     );
     let _ = std::fs::remove_dir_all(&temp_dir);
 }
+
+/// **Changing the agent re-hands the MCP servers**, because it forces a new
+/// session, and the servers only travel when a session is made.
+///
+/// The IDE gives the agent its own MCP server at `new_session` (and at
+/// `load_session`), and never again. So if a change of agent did not change
+/// the warm key, the old client would simply keep answering: the reader
+/// would see the new name and talk to the old agent, with the new one blind.
+///
+/// The owner raised it before it bit: *"se eu entrar num diálogo ali, mudar
+/// o ACP e mudar o agente, aquele agente novo não vai receber... fazer com
+/// que a IDE redispare para ele os MCPs que estão conectados."*
+#[test]
+fn changing_the_agent_forces_a_new_session_that_carries_the_mcp_servers() {
+    let mut cfg = crate::AcpConfig::default();
+    cfg.agent_id = "claude".to_string();
+    let before = LiveAgent::key_of(&cfg);
+
+    cfg.agent_id = "gemini".to_string();
+    assert_ne!(
+        before,
+        LiveAgent::key_of(&cfg),
+        "the warm key must notice the agent: `ensure_warm` resets on this \
+         comparison alone, and a key that stays equal leaves the OLD client \
+         serving the chat under the new agent's name"
+    );
+
+    // And the warm-up that follows the reset is the one that carries them.
+    assert!(
+        !ide_mcp_servers().is_empty(),
+        "the IDE hands at least its own server to every session it opens"
+    );
+}
+
+/// **A session id does not cross from one agent to another.**
+///
+/// `resume` holds the conversation the next warm-up asks the agent to load.
+/// It is issued BY an agent, so it means nothing to the next one: carrying
+/// it over costs a refused round-trip on every switch, and asks a stranger
+/// for a thread by id.
+#[test]
+fn the_session_to_resume_does_not_survive_a_change_of_agent() {
+    assert!(
+        !LiveAgent::session_survives("claude:npx:acp", "gemini"),
+        "the id was issued by claude; gemini never had that conversation"
+    );
+    // And the two ways it must NOT be thrown away. Clearing it on every
+    // reset broke reopening a conversation, which sets it and then warms:
+    // the warm-up resets because the key was empty, and the resume was
+    // gone before it was used.
+    assert!(
+        LiveAgent::session_survives("", "claude"),
+        "the first warm-up of all loses nothing: nothing was running"
+    );
+    assert!(
+        LiveAgent::session_survives("claude:npx:acp", "claude"),
+        "another folder is not another agent: the conversation is its own"
+    );
+}
