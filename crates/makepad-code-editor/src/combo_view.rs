@@ -33,18 +33,46 @@ live_design! {
 
     pub ComboView = {{ComboView}} {
         width: Fill, height: Fit, flow: Down, spacing: 2.0,
-        cb_field = <Button> {
-            width: Fill, height: 28.0,
-            align: { x: 0.0, y: 0.5 },
-            padding: { left: 10.0, right: 20.0 }
-            draw_bg: {
-                color_dither: 0.0
-                border_size: 1.0
-                border_radius: 3.0
-                color: #3c3c3c
-                color_hover: #4a4a4a
+        // THE FIELD, WITH ITS ARROW. Without the arrow this is an edit
+        // box: the owner said so in one line -- "você não sabe o que é
+        // combo box? Que tem a setinha para baixo para abrir?" -- and he
+        // was right, nothing on it said it opened. The arrow is DRAWN, a
+        // triangle in the shader, never a glyph from a font.
+        cb_head = <View> {
+            width: Fill, height: Fit, flow: Overlay,
+            cb_field = <Button> {
+                width: Fill, height: 28.0,
+                align: { x: 0.0, y: 0.5 },
+                padding: { left: 10.0, right: 26.0 }
+                draw_bg: {
+                    color_dither: 0.0
+                    border_size: 1.0
+                    border_radius: 3.0
+                    color: #3c3c3c
+                    color_hover: #4a4a4a
+                }
+                draw_text: { color: #e8e8e8 }
             }
-            draw_text: { color: #e8e8e8 }
+            <View> {
+                width: Fill, height: 28.0,
+                align: { x: 1.0, y: 0.5 },
+                padding: { right: 9.0 }
+                cb_arrow = <View> {
+                    width: 9.0, height: 5.0,
+                    show_bg: true,
+                    draw_bg: {
+                        color: #c8c8c8
+                        fn pixel(self) -> vec4 {
+                            // A triangle pointing down: wide at the top,
+                            // one point at the bottom.
+                            let away = abs(self.pos.x - 0.5) * 2.0;
+                            let edge = away - (1.0 - self.pos.y);
+                            let ink = 1.0 - smoothstep(0.0, 0.22, edge);
+                            return vec4(self.color.rgb * self.color.a * ink, self.color.a * ink);
+                        }
+                    }
+                }
+            }
         }
         cb_open = <View> {
             visible: false,
@@ -89,7 +117,7 @@ impl LiveHook for ComboView {}
 impl Widget for ComboView {
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
         let shown = self.shown().to_string();
-        self.view.button(id!(cb_field)).set_text(cx, &shown);
+        self.view.button(id!(cb_head.cb_field)).set_text(cx, &shown);
         self.view.view(id!(cb_open)).set_visible(cx, self.open);
         while let Some(next) = self.view.draw_walk(cx, scope, walk).step() {
             let list_ref = next.as_portal_list();
@@ -160,7 +188,7 @@ impl ComboView {
 
     /// **Answers a click**: the field turns the list, a row takes its item.
     pub fn action(&mut self, cx: &mut Cx, actions: &Actions) -> ComboAction {
-        if self.view.button(id!(cb_field)).clicked(actions) {
+        if self.view.button(id!(cb_head.cb_field)).clicked(actions) {
             self.open = !self.open;
             self.redraw(cx);
             return ComboAction::Turned;
