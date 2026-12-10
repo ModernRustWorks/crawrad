@@ -20,6 +20,7 @@
 
 pub mod blame;
 pub mod commands;
+pub mod conflict;
 pub mod gutter;
 pub mod log;
 pub mod status;
