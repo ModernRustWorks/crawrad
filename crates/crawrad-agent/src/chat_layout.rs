@@ -430,6 +430,11 @@ pub enum ChipLink {
 }
 
 impl ChipLink {
+    #[note("chat-layout-chiplink-opens-diagnostic")]
+    pub fn opens_diagnostic(self, live_failed: bool) -> bool {
+        live_failed || matches!(self, ChipLink::Failed | ChipLink::Cli)
+    }
+
     #[note("chat-layout-chiplink-as-str")]
     pub fn as_str(self) -> &'static str {
         match self {

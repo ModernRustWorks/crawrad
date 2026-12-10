@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::AcpConfig;
+use crawrad_note::note;
 
 /// Which of the four diagnostic steps is being reported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,12 +37,35 @@ pub enum CheckStatus {
     NotAttempted,
 }
 
+impl CheckStatus {
+    #[note("acp-diagnostic-checkstatus-mark")]
+    pub fn mark(self) -> &'static str {
+        match self {
+            CheckStatus::Passed => "\u{2713}",
+            CheckStatus::Failed => "\u{2715}",
+            CheckStatus::NotAttempted => "\u{2014}",
+        }
+    }
+}
+
 /// A single step result with short detail text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiagnosticCheck {
     pub step: DiagnosticStep,
     pub status: CheckStatus,
     pub detail: String,
+}
+
+impl DiagnosticCheck {
+    #[note("acp-diagnostic-diagnosticcheck-line")]
+    pub fn line(&self) -> String {
+        format!(
+            "{} {}: {}",
+            self.status.mark(),
+            self.step.label(),
+            self.detail
+        )
+    }
 }
 
 /// Actions offered to the user in the UI following diagnostic execution.
@@ -76,6 +100,16 @@ pub struct DiagnosticReport {
 }
 
 impl DiagnosticReport {
+    #[note("acp-diagnostic-diagnosticreport-check-lines")]
+    pub fn check_lines(&self) -> Vec<String> {
+        self.checks.iter().map(DiagnosticCheck::line).collect()
+    }
+
+    #[note("acp-diagnostic-diagnosticreport-action-labels")]
+    pub fn action_labels(&self) -> Vec<String> {
+        self.actions.iter().map(DiagnosticAction::label).collect()
+    }
+
     pub fn is_success(&self) -> bool {
         self.checks
             .iter()

@@ -616,7 +616,17 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// not here -- it is in `crawrad-terminal`, and the Windows half of it in
 /// `crawrad-os`, where every `unsafe` of this workspace lives.
 /// Measured by the gate itself: it refused 34_980 and printed 35_000.
-pub const MAX_SHELL_SOURCE_LINES: usize = 35_000;
+///
+/// And **34_959 on 10/12/2026 (-41)**, which is the first time this number
+/// came DOWN without a feature paying for it. The ACP diagnostic dialog kept
+/// five pure functions -- the status mark, a check as a line, the report's
+/// lines, its action labels, and whether the chip opens the diagnostic -- all
+/// of them over `crawrad-agent`'s own types, none of them touching `Cx`, a
+/// widget or `IdeApp`. They are now methods on those types, so the report
+/// describes itself and the shell only draws what it is handed. The three
+/// tests came with them: nothing in them needed a window.
+/// Measured by the gate itself: it refused 35_000 and printed 34_959.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_959;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///
