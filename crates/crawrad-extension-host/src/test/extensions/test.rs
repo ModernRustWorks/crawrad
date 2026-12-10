@@ -277,6 +277,43 @@ fn test_scan_workspace_extensions() {
 }
 
 pub(crate) fn get_mock_extension_binary() -> PathBuf {
+    // Six tests in this binary drive the mock, and the harness runs them in
+    // parallel. Building it on every call made them race: cargo serializes the
+    // builds, but a rebuild UNLINKS the binary before writing the new one, so a
+    // test that had already passed `exists()` could reach its `fs::copy` while
+    // the file was momentarily gone and die with `NotFound` (issue #236).
+    // Building ONCE per process closes that window, and drops five redundant
+    // `cargo build` runs out of the suite.
+    static MOCK_BINARY: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    MOCK_BINARY.get_or_init(build_mock_extension_binary).clone()
+}
+
+/// How many times this process really ran `cargo build` for the mock. It exists
+/// so the test below can state the invariant instead of trusting the reading.
+static MOCK_BUILDS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+#[test]
+fn the_mock_is_built_once_per_process_however_many_tests_ask_for_it() {
+    // Asking three more times cannot add a build: whoever arrived first already
+    // paid for it. Take the OnceLock away and each of these calls spawns its own
+    // `cargo build`, which unlinks the binary another test is copying right then
+    // (#236) — and the counter below reads 3 or more instead of 1.
+    let first = get_mock_extension_binary();
+    let second = get_mock_extension_binary();
+    let third = get_mock_extension_binary();
+
+    assert_eq!(first, second);
+    assert_eq!(second, third);
+    assert!(first.exists(), "the mock is not at {}", first.display());
+    assert_eq!(
+        MOCK_BUILDS.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "the mock was built more than once in this process"
+    );
+}
+
+fn build_mock_extension_binary() -> PathBuf {
+    MOCK_BUILDS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     // The test runs from `<target>/debug/deps/<test>.exe`, and cargo puts the
     // binaries one level up, in `<target>/debug/`. Deriving the folder from the
     // test's own executable is what makes this work with any `CARGO_TARGET_DIR`
