@@ -673,3 +673,47 @@ fn the_crawrad_note_dependency_is_added_once_as_a_path() {
     assert!(depends_on_crawrad_note(&with_table), "{with_table}");
     assert_eq!(with_crawrad_note_dependency("not = [toml", dir, note), None);
 }
+
+/// **The scan reused is the same scan**: `DocTargets::at` must answer exactly
+/// what `doc_target_at` answers, for EVERY line of a file, or the Notes panel
+/// would be faster and wrong. That is the whole claim of the change (#228):
+/// the work is paid once per file instead of once per note, and nothing else
+/// about it moves.
+#[test]
+fn reusing_one_scan_answers_what_scanning_each_time_answers() {
+    let source = concat!(
+        "//! A module.\n",
+        "\n",
+        "/// Greets.\n",
+        "pub fn hello(name: &str) -> String {\n",
+        "    // a plain comment, which documents nothing\n",
+        "    format!(\"hi {name}\")\n",
+        "}\n",
+        "\n",
+        "#[derive(Debug)]\n",
+        "pub struct Pair {\n",
+        "    pub left: u8,\n",
+        "}\n",
+        "\n",
+        "impl Pair {\n",
+        "    /// Sums.\n",
+        "    pub fn sum(&self) -> u8 {\n",
+        "        self.left\n",
+        "    }\n",
+        "}\n",
+    );
+    let scanned = DocTargets::of(source);
+    let mut found = 0;
+    for line in 0..source.lines().count() + 2 {
+        let once = scanned.at(line);
+        assert_eq!(
+            once,
+            doc_target_at(source, line),
+            "line {line} answered differently when the scan was reused"
+        );
+        found += usize::from(once.is_some());
+    }
+    // Without this the test would pass on a `DocTargets::at` that always
+    // answered `None`, which is the easiest way to be fast and wrong.
+    assert!(found >= 3, "only {found} lines documented an item");
+}
