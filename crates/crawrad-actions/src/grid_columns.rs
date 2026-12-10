@@ -7,6 +7,7 @@
 
 use crate::{Action, Context, Effect, Need, Param, ParamKind, Place, ViewAffinity};
 use crawrad_doc::{Command, Transaction};
+use crawrad_ir::field::{ColumnLook, FieldType};
 use crawrad_ir::grid_columns::{GRID_COLUMN_CLASS, title_from_field};
 use crawrad_ir::{Rect, Value};
 use crawrad_note::note;
@@ -111,29 +112,35 @@ pub fn add_all_fields(c: &Context, grid: &str, fields: &[&str], kinds: &[&str]) 
             .insert("field".into(), Value::Str(field.to_string()));
         col.props
             .insert("title".into(), Value::Str(title_from_field(field)));
+        // `field_type` keeps the probe's own spelling, because it is declared
+        // as "Database type of the bound column" and the runtime matches it
+        // loosely -- a column can carry `DATE` from a path the probe does not
+        // serve. The LOOK, though, is decided once, by `FieldType`.
         if let Some(kind) = kinds.get(i).copied()
             && !kind.is_empty()
         {
             col.props
                 .insert("field_type".into(), Value::Str(kind.to_string()));
         }
-        match kinds.get(i).copied() {
-            Some("INTEGER") => {
-                col.props
-                    .insert("alignment".into(), Value::Enum("taRightJustify".into()));
-                col.props.insert("width".into(), Value::Int(70));
-            }
-            Some("REAL") => {
-                col.props
-                    .insert("alignment".into(), Value::Enum("taRightJustify".into()));
-                col.props
-                    .insert("display_format".into(), Value::Str("#,##0.00".into()));
-            }
-            Some("BOOLEAN") => {
-                col.props
-                    .insert("renderer".into(), Value::Enum("crCheckBox".into()));
-            }
-            _ => {}
+        let look = kinds
+            .get(i)
+            .copied()
+            .and_then(FieldType::from_probe_kind)
+            .map_or(ColumnLook::PLAIN, FieldType::column_look);
+        if look.right_aligned {
+            col.props
+                .insert("alignment".into(), Value::Enum("taRightJustify".into()));
+        }
+        if let Some(w) = look.width {
+            col.props.insert("width".into(), Value::Int(w));
+        }
+        if let Some(format) = look.display_format {
+            col.props
+                .insert("display_format".into(), Value::Str(format.to_string()));
+        }
+        if look.check_box {
+            col.props
+                .insert("renderer".into(), Value::Enum("crCheckBox".into()));
         }
         tx.push(Command::AddNode {
             parent: grid.to_string(),

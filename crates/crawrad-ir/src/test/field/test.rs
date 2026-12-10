@@ -1,6 +1,6 @@
 //! The field contract: the type system itself, independent of any store.
 
-use crate::field::{FieldDescriptor, FieldType, FieldValue};
+use crate::field::{ColumnLook, FieldDescriptor, FieldType, FieldValue};
 
 /// One representative transport string per type.
 ///
@@ -200,4 +200,81 @@ fn the_probe_vocabulary_joins_this_type_system_and_no_second_one() {
 
     // And never money as a float.
     assert_ne!(FieldType::from_probe_kind("REAL"), Some(FieldType::Decimal));
+}
+
+// ---------------------------------------------------------------------------
+// ColumnLook -- one home for how the designer presents a column (#126, item 4)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_number_reads_against_the_right_edge_and_text_does_not() {
+    assert!(FieldType::Integer.column_look().right_aligned);
+    assert!(FieldType::Float.column_look().right_aligned);
+    assert!(FieldType::Decimal.column_look().right_aligned);
+    assert!(!FieldType::Text.column_look().right_aligned);
+    assert!(!FieldType::Memo.column_look().right_aligned);
+    assert!(!FieldType::Bytes.column_look().right_aligned);
+}
+
+#[test]
+fn only_the_fractional_types_carry_a_format() {
+    assert_eq!(
+        FieldType::Float.column_look().display_format,
+        Some("#,##0.00")
+    );
+    assert_eq!(
+        FieldType::Decimal.column_look().display_format,
+        Some("#,##0.00"),
+        "money must read like money, the same way Float already did"
+    );
+    assert_eq!(
+        FieldType::Integer.column_look().display_format,
+        None,
+        "an integer with two decimal places would be a lie"
+    );
+}
+
+#[test]
+fn a_boolean_is_drawn_as_a_box_and_nothing_else_is() {
+    assert!(FieldType::Boolean.column_look().check_box);
+    for t in FieldType::ALL {
+        if t != FieldType::Boolean {
+            assert!(!t.column_look().check_box, "{t} must not be a check box");
+        }
+    }
+}
+
+#[test]
+fn the_date_types_are_plain_on_purpose_and_this_test_is_the_reminder() {
+    // Not an oversight: how a date column is aligned and formatted is a
+    // decision the owner takes by looking at it, and none of the three can
+    // reach a column from the probe yet. When he decides, `column_look` is
+    // the one place to change -- and THIS test is what will fail, which is
+    // how the decision gets recorded instead of drifting in.
+    for t in [FieldType::Date, FieldType::Time, FieldType::Timestamp] {
+        assert_eq!(
+            t.column_look(),
+            ColumnLook::PLAIN,
+            "{t} has gained a look: say so here, deliberately"
+        );
+        assert!(
+            !t.has_probe_source(),
+            "{t} now comes from the probe, so its look is reachable and has to be decided"
+        );
+    }
+}
+
+#[test]
+fn every_type_answers_without_panicking_and_the_match_stays_exhaustive() {
+    // The point of the exhaustive match in `column_look`: a type added to
+    // FieldType cannot reach a grid column with no decision behind it.
+    for t in FieldType::ALL {
+        let look = t.column_look();
+        if look.width.is_some() {
+            assert!(look.right_aligned, "{t} suggests a width but no alignment");
+        }
+        if look.check_box {
+            assert_eq!(look.display_format, None, "{t} is a box, not a number");
+        }
+    }
 }
