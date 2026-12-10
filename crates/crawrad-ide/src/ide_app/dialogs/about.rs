@@ -19,7 +19,8 @@ impl IdeApp {
         if self.about_open {
             let about = crate::ABOUT;
             let view = self.ui.about_view(id!(about_dialog.view));
-            view.set_view(cx, &about.heading(), &about.rows());
+            let crab = crawrad_runtime_makepad::welcome::WELCOME_CRAB_PNG;
+            view.set_view(cx, &about.heading(), &about.rows(), crab);
         }
     }
 

@@ -646,7 +646,13 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `use makepad_code_editor::about_view::*;` -- Makepad fails to find a widget
 /// SILENTLY, and only the shell's DSL probe says so -- and the shell does not
 /// reshape the facts either: `About::rows` gives the pairs a view takes.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_947;
+/// Tightened to 34_942 on 10/12/2026 (-5): the About box got the crab, which
+/// the shell hands over (`makepad-code-editor` carries no CrawRAD resources).
+/// Paid by moving `menu::rows` into the test file that is its only caller: it
+/// sat in `ide_app/menu.rs` behind a `#[cfg(test)]`, costing the ratchet for
+/// code no shipped build contains. Measured by the gate: it refused 34_947
+/// and printed 34_942.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_942;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

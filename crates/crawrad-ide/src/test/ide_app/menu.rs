@@ -19,6 +19,15 @@ use super::menu::{self, Menu};
 /// The Makepad shell, as text.
 use super::casca::CASCA as SHELL;
 
+/// The rows of a menu, using the active keymap scheme.
+///
+/// A TEST helper, and here because of that: it lived in the shell's own
+/// `ide_app/menu.rs` behind a `#[cfg(test)]`, where it cost the shell's line
+/// ratchet for code no shipped build ever contains.
+fn rows(menu: Menu, ctx: &crawrad_actions::Context) -> Vec<crawrad_actions::menu::Row> {
+    crawrad_actions::menu::rows_with_scheme(menu, ctx, crate::ide_app::teclado::active_scheme())
+}
+
 /// A context with **no document** — the IDE just opened, before anything is
 /// loaded.
 ///
@@ -79,14 +88,14 @@ fn the_bar_has_the_menus_in_the_classic_order() {
 /// a row that does nothing.
 #[test]
 fn o_menu_component_so_desenha_o_que_nao_pede_argumento() {
-    let linhas = with_nothing(|ctx| menu::rows(Menu::Component, ctx));
+    let linhas = with_nothing(|ctx| rows(Menu::Component, ctx));
     let ids: Vec<&str> = linhas.iter().filter_map(|r| r.action.as_deref()).collect();
     assert_eq!(ids, vec!["component.install", "component.installed"]);
 }
 
 #[test]
 fn o_menu_tools_tem_a_acao_options() {
-    let linhas = with_nothing(|ctx| menu::rows(Menu::Tools, ctx));
+    let linhas = with_nothing(|ctx| rows(Menu::Tools, ctx));
     let ids: Vec<&str> = linhas.iter().filter_map(|r| r.action.as_deref()).collect();
     assert_eq!(
         ids,
@@ -107,7 +116,7 @@ fn o_menu_tools_tem_a_acao_options() {
 #[test]
 fn no_menu_opens_empty() {
     for m in Menu::ALL {
-        let rows = with_nothing(|ctx| menu::rows(*m, ctx));
+        let rows = with_nothing(|ctx| rows(*m, ctx));
         assert!(
             rows.iter().any(|r| r.action.is_some()),
             "the `{}` menu has no catalogue command at all. The menu title IS \
@@ -150,7 +159,7 @@ fn each_menu_is_its_group_in_the_catalogue() {
                 None => vec![a.id],
             })
             .collect();
-        let rows = with_nothing(|ctx| menu::rows(*m, ctx));
+        let rows = with_nothing(|ctx| rows(*m, ctx));
         let drawn: Vec<&str> = rows.iter().filter_map(|r| r.action.as_deref()).collect();
         assert_eq!(
             drawn,
@@ -170,7 +179,7 @@ fn each_menu_is_its_group_in_the_catalogue() {
 #[test]
 fn the_label_and_the_shortcut_are_the_catalogue_ones() {
     for m in Menu::ALL {
-        for row in with_nothing(|ctx| menu::rows(*m, ctx)) {
+        for row in with_nothing(|ctx| rows(*m, ctx)) {
             let Some(id) = row.action.as_deref() else {
                 continue;
             };
@@ -233,7 +242,7 @@ fn the_label_and_the_shortcut_are_the_catalogue_ones() {
 fn an_action_that_needs_an_argument_stays_out_of_the_menu() {
     let rows: Vec<menu::Row> = Menu::ALL
         .iter()
-        .flat_map(|m| with_nothing(|ctx| menu::rows(*m, ctx)))
+        .flat_map(|m| with_nothing(|ctx| rows(*m, ctx)))
         .collect();
     let drawn: Vec<&str> = rows.iter().filter_map(|r| r.action.as_deref()).collect();
     for row in &rows {
@@ -272,7 +281,7 @@ fn an_action_that_needs_an_argument_stays_out_of_the_menu() {
 /// and disabled. With no document open, `edit.copy` is exactly that case.
 #[test]
 fn what_cannot_run_is_drawn_muted_and_never_removed() {
-    let rows = with_nothing(|ctx| menu::rows(Menu::Edit, ctx));
+    let rows = with_nothing(|ctx| rows(Menu::Edit, ctx));
     let copy = rows
         .iter()
         .find(|r| r.action.as_deref() == Some("edit.copy"))
@@ -348,7 +357,7 @@ fn the_grey_is_the_catalogue_predicate_and_it_follows_the_selection() {
             editor_dirty: false,
             text: Default::default(),
         };
-        menu::rows(Menu::Edit, &ctx)
+        rows(Menu::Edit, &ctx)
             .into_iter()
             .find(|r| r.action.as_deref() == Some("edit.copy"))
             .map(|r| r.enabled)
@@ -529,7 +538,7 @@ fn the_widest_menu_fits_the_popup() {
     const USABLE: f64 = 260.0 - 2.0 * 10.0;
 
     for m in Menu::ALL {
-        for row in with_nothing(|ctx| menu::rows(*m, ctx)) {
+        for row in with_nothing(|ctx| rows(*m, ctx)) {
             let chars = row.label.chars().count()
                 + row.shortcut.as_ref().map_or(0, |s| s.chars().count() + 2);
             let width = chars as f64 * CEILING_PER_CHAR;
@@ -663,7 +672,7 @@ fn every_panel_row_carries_its_own_argument() {
 /// by exactly 3 rules.
 #[test]
 fn a_rule_separates_the_sections_of_the_view_menu() {
-    let rows = with_nothing(|ctx| menu::rows(Menu::View, ctx));
+    let rows = with_nothing(|ctx| rows(Menu::View, ctx));
     let reset_idx = rows
         .iter()
         .position(|r| r.action.as_deref() == Some("layout.reset"))
@@ -690,7 +699,7 @@ fn a_rule_separates_the_sections_of_the_view_menu() {
 #[test]
 fn no_menu_starts_or_ends_with_a_rule_and_no_rules_are_adjacent() {
     for m in Menu::ALL {
-        let rows = with_nothing(|ctx| menu::rows(*m, ctx));
+        let rows = with_nothing(|ctx| rows(*m, ctx));
         if rows.is_empty() {
             continue;
         }
@@ -889,7 +898,7 @@ fn the_edit_menu_lists_the_twin_of_the_view_in_front() {
                 ..Default::default()
             },
         };
-        menu::rows(Menu::Edit, &ctx)
+        rows(Menu::Edit, &ctx)
             .iter()
             .filter_map(|r| r.action.as_deref().map(str::to_owned))
             .collect::<Vec<_>>()
@@ -945,7 +954,7 @@ fn text_cut_copy_and_paste_are_muted_without_their_input() {
                 unit_has_form: false,
             },
         };
-        menu::rows(Menu::Edit, &ctx)
+        rows(Menu::Edit, &ctx)
             .iter()
             .filter_map(|r| Some((r.action.as_deref()?.to_owned(), r.enabled)))
             .collect::<std::collections::BTreeMap<_, _>>()

@@ -79,20 +79,40 @@ live_design! {
             about_close = <AboutCloseButton> {}
         }
 
+        // The crab lives on a band of its own, in the splash's own ember, so
+        // the box is recognisably the same product that just opened.
+        banner = <View> {
+            width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 14.0,
+            padding: { left: 18.0, right: 18.0, top: 16.0, bottom: 16.0 },
+            show_bg: true,
+            draw_bg: {
+                fn pixel(self) -> vec4 {
+                    // The splash's gradient, across and down: night into ember.
+                    let t = self.pos.x * 0.34 + self.pos.y * 0.94;
+                    return mix(vec4(0.13, 0.08, 0.16, 1.0), vec4(0.55, 0.14, 0.12, 1.0), clamp(t, 0.0, 1.0));
+                }
+            }
+            about_crab = <Image> { width: 72.0, height: 62.0, fit: Stretch }
+            <View> {
+                width: Fill, height: Fit, flow: Down, spacing: 2.0,
+                about_heading = <AboutText> {
+                    width: Fill, height: Fit,
+                    draw_text: { color: #ffffff, text_style: <THEME_FONT_BOLD> { font_size: 17.0 } }
+                    text: "CrawRAD"
+                }
+                <AboutText> {
+                    width: Fill, height: Fit,
+                    draw_text: { color: #f0c8b4, text_style: <THEME_FONT_REGULAR> { font_size: 10.0 } }
+                    text: "Visual RAD for Rust"
+                }
+            }
+        }
+
         body = <View> {
             width: Fill, height: Fit, flow: Down, spacing: 10.0,
-            padding: { left: 16.0, right: 16.0, top: 14.0, bottom: 12.0 },
+            padding: { left: 18.0, right: 18.0, top: 14.0, bottom: 12.0 },
             show_bg: true,
             draw_bg: { color: #1e2021 }
-
-            about_heading = <AboutText> {
-                width: Fill, height: Fit,
-                draw_text: { color: #f5f5f8, text_style: <THEME_FONT_BOLD> { font_size: 15.0 } }
-                text: "CrawRAD"
-            }
-            <AboutMuted> { width: Fill, height: Fit, text: "Visual RAD for Rust" }
-
-            <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #2b2b2d } }
 
             facts = <View> {
                 width: Fill, height: Fit, flow: Down, spacing: 5.0,
@@ -153,8 +173,20 @@ impl AboutView {
     ///
     /// A row past the last one the DSL declares is not shown, so the count is
     /// clamped here rather than being silently dropped: see [`ROWS`].
-    pub fn set_view(&mut self, cx: &mut Cx, heading: &str, facts: &[(String, String)]) {
+    pub fn set_view(
+        &mut self,
+        cx: &mut Cx,
+        heading: &str,
+        facts: &[(String, String)],
+        crab_png: &[u8],
+    ) {
         self.view.label(id!(about_heading)).set_text(cx, heading);
+        // The picture is given, not held: this crate carries no CrawRAD
+        // resources, and the drawing is the IDE's.
+        let crab = self.view.image(id!(about_crab));
+        if !crab.is_empty() && !crab.has_texture() {
+            let _ = crab.load_png_from_data(cx, crab_png);
+        }
         for (i, row_id) in ROW_IDS.iter().enumerate() {
             let row = self.view.view(&[*row_id]);
             match facts.get(i) {
@@ -185,9 +217,15 @@ impl AboutView {
 
 impl AboutViewRef {
     /// Puts the heading and the facts on screen, if the widget is there.
-    pub fn set_view(&self, cx: &mut Cx, heading: &str, facts: &[(String, String)]) {
+    pub fn set_view(
+        &self,
+        cx: &mut Cx,
+        heading: &str,
+        facts: &[(String, String)],
+        crab_png: &[u8],
+    ) {
         if let Some(mut inner) = self.borrow_mut() {
-            inner.set_view(cx, heading, facts);
+            inner.set_view(cx, heading, facts, crab_png);
         }
     }
 
