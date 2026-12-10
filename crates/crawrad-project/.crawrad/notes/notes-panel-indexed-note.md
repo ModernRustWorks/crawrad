@@ -7,7 +7,7 @@ author:
 created: 
 title: "indexed_note"
 tags: []
-signature: "fn indexed_note (note : SidecarNote , anchor : Option < (& str , & str , usize) >) -> IndexedNote"
+signature: "fn indexed_note (note : SidecarNote , anchor : Option < (& str , & str , usize) > , scanned : Option < & DocTargets < '_ > >) -> IndexedNote"
 ---
 
 Constructs a note as listed in the panel.

@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use crate::doc_note::{doc_target_at, item_facts_for_target};
+use crate::doc_note::{DocTargets, item_facts_for_target};
 use crate::sidecar_notes::{NoteKind, SidecarNote, extract_anchors, list_notes};
 use crawrad_note::note;
 
@@ -492,12 +492,26 @@ pub fn alert_reason(
     source: Option<&str>,
     line: Option<usize>,
 ) -> Option<String> {
+    let scanned = source.map(DocTargets::of);
+    alert_reason_in(note, source, line, scanned.as_ref())
+}
+
+/// **The same answer, from a file already scanned**: [`alert_reason`] scans
+/// one for the single note, which the project-wide index cannot afford.
+#[note("notes-panel-alert-reason-in")]
+pub fn alert_reason_in(
+    note: &SidecarNote,
+    source: Option<&str>,
+    line: Option<usize>,
+    scanned: Option<&DocTargets<'_>>,
+) -> Option<String> {
     if note.kind != NoteKind::Doc {
         return None;
     }
     let found = source
         .zip(line)
-        .and_then(|(source, line)| Some((source, doc_target_at(source, line.checked_sub(1)?)?)));
+        .zip(scanned)
+        .and_then(|((source, line), scanned)| Some((source, scanned.at(line.checked_sub(1)?)?)));
     let Some((source, target)) = found else {
         return Some("Orphan".to_string());
     };
@@ -548,41 +562,50 @@ pub fn index_project_live(root: &Path, live: impl Fn(&Path) -> Option<String>) -
             .unwrap_or(&path)
             .to_string_lossy()
             .replace('\\', "/");
+        // Once per FILE, not once per note: every note in it asks this same
+        // scan, and asking it again per note was most of the IDE's start (#228).
+        let scanned = DocTargets::of(&source);
         let mut anchors: Vec<(usize, String)> = extract_anchors(&source)
             .into_iter()
             .map(|m| (m.line_number, m.note_id))
             .collect();
-        anchors.extend(doc_attribute_anchors(&source));
+        anchors.extend(doc_attribute_anchors(&source, &scanned));
         anchors.sort();
         for (line, id) in anchors {
             // A note already placed keeps its first anchor.
             if let Some(note) = notes.remove(&id) {
-                indexed.push(indexed_note(note, Some((&rel, &source, line))));
+                indexed.push(indexed_note(note, Some((&rel, &source, line)), Some(&scanned)));
             }
         }
     }
-    indexed.extend(notes.into_values().map(|n| indexed_note(n, None)));
+    indexed.extend(notes.into_values().map(|n| indexed_note(n, None, None)));
     indexed
 }
 
 #[note("notes-panel-doc-attribute-anchors")]
-fn doc_attribute_anchors(source: &str) -> Vec<(usize, String)> {
+fn doc_attribute_anchors(source: &str, scanned: &DocTargets<'_>) -> Vec<(usize, String)> {
     source
         .lines()
         .enumerate()
         .filter(|(_, l)| l.trim_start().starts_with("#[") && l.contains("note(\""))
-        .filter_map(|(i, _)| Some((i + 1, doc_target_at(source, i)?.existing_note?)))
+        .filter_map(|(i, _)| Some((i + 1, scanned.at(i)?.existing_note?)))
         .collect()
 }
 
 #[note("notes-panel-indexed-note")]
-fn indexed_note(note: SidecarNote, anchor: Option<(&str, &str, usize)>) -> IndexedNote {
-    let target = anchor.and_then(|(_, source, line)| doc_target_at(source, line.checked_sub(1)?));
+fn indexed_note(
+    note: SidecarNote,
+    anchor: Option<(&str, &str, usize)>,
+    scanned: Option<&DocTargets<'_>>,
+) -> IndexedNote {
+    let target = anchor
+        .zip(scanned)
+        .and_then(|((_, _, line), scanned)| scanned.at(line.checked_sub(1)?));
     let title = match target {
         Some(t) if note.kind == NoteKind::Doc && note.title.trim().is_empty() => t.name,
         _ => note.title.clone(),
     };
-    let alert = alert_reason(&note, anchor.map(|a| a.1), anchor.map(|a| a.2));
+    let alert = alert_reason_in(&note, anchor.map(|a| a.1), anchor.map(|a| a.2), scanned);
     IndexedNote {
         id: note.id,
         kind: note.kind,
