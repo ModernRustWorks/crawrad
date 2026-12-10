@@ -22,6 +22,8 @@ struct CargoMessage {
     #[serde(default)]
     spans: Vec<CargoSpan>,
     code: Option<CargoCode>,
+    #[serde(default)]
+    children: Vec<CargoMessage>,
 }
 
 /// The lint or error code cargo puts on a message, when it has one.
@@ -36,6 +38,12 @@ struct CargoSpan {
     line_start: usize,
     column_start: usize,
     is_primary: bool,
+    /// Byte offsets into the file, which is what an edit needs. Columns are
+    /// counted in characters, and `café` makes those two different numbers.
+    byte_start: usize,
+    byte_end: usize,
+    suggested_replacement: Option<String>,
+    suggestion_applicability: Option<String>,
 }
 
 // --------------------------------------------------------------- the diagnostic
@@ -87,6 +95,8 @@ pub struct Diagnostic {
     /// `unused_imports`. `None` for anything that is not a lint -- a type
     /// error has a code like `E0308` and no level to set.
     pub lint: Option<String>,
+    /// What cargo offered to do about it, if anything (#167).
+    pub fixes: Vec<Fix>,
 }
 
 #[note("diagnostics-model-marks-in")]
@@ -172,9 +182,11 @@ pub fn parse_diagnostics(output: &str) -> Vec<Diagnostic> {
                 message,
                 location: None,
                 rendered,
-                // Read off rendered text, which does not carry the code.
-                // Cargo's JSON does, and that is the path the panel uses.
+                // Read off rendered text, which carries neither the code
+                // nor a suggestion. Cargo's JSON carries both, and that is
+                // the path the panel uses.
                 lint: None,
+                fixes: Vec::new(),
             });
             continue;
         }
@@ -207,6 +219,7 @@ fn line_diagnostic(line: &str) -> Option<Diagnostic> {
             .code
             .map(|code| code.code)
             .filter(|code| lint_of(code).is_some()),
+        fixes: fixes_in(&m.children),
     })
 }
 
@@ -461,4 +474,119 @@ pub fn by_lint(diags: &[Diagnostic]) -> Vec<(String, String, usize)> {
     // same findings.
     counted.sort_by_key(|(_, _, how_many)| std::cmp::Reverse(*how_many));
     counted
+}
+
+// ------------------------------------------------------------ the quick fix
+
+/// **One piece of text to replace**, in byte offsets into one file (#167).
+///
+/// Bytes, not line and column, because cargo gives both and only one of them
+/// survives `café`: a column is counted in characters, and an edit is made in
+/// bytes. Taking the column would put the cut in the wrong place in every
+/// file that has an accent in it before the finding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Edit {
+    /// The file this cuts into.
+    pub file: PathBuf,
+    /// First byte to replace.
+    pub from: usize,
+    /// One past the last byte to replace.
+    pub to: usize,
+    /// What goes in its place; empty deletes.
+    pub replacement: String,
+}
+
+#[note("diagnostics-model-fix")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fix {
+    /// Cargo's own words for the offer: "remove the whole `use` item".
+    pub what: String,
+    /// The edits, which belong together.
+    pub edits: Vec<Edit>,
+    /// Cargo called every edit of it machine applicable.
+    ///
+    /// Only these can be applied without showing the person first. The
+    /// others -- `MaybeIncorrect`, `HasPlaceholders` -- are offers to read,
+    /// not to run: a placeholder fix writes `todo!()` into their code.
+    pub sure: bool,
+}
+
+#[note("diagnostics-model-fixes-in")]
+fn fixes_in(children: &[CargoMessage]) -> Vec<Fix> {
+    children
+        .iter()
+        .filter_map(|child| {
+            let edits: Vec<Edit> = child
+                .spans
+                .iter()
+                .filter_map(|span| {
+                    Some(Edit {
+                        file: PathBuf::from(&span.file_name),
+                        from: span.byte_start,
+                        to: span.byte_end,
+                        replacement: span.suggested_replacement.clone()?,
+                    })
+                })
+                .collect();
+            if edits.is_empty() {
+                return None;
+            }
+            // Every edit, because a fix applied in half does not compile.
+            let sure = child
+                .spans
+                .iter()
+                .filter(|span| span.suggested_replacement.is_some())
+                .all(|span| span.suggestion_applicability.as_deref() == Some("MachineApplicable"));
+            Some(Fix {
+                what: child.message.clone(),
+                edits,
+                sure,
+            })
+        })
+        .collect()
+}
+
+#[note("diagnostics-model-applied")]
+pub fn applied(text: &str, edits: &[Edit]) -> Result<String, String> {
+    let mut order: Vec<&Edit> = edits.iter().collect();
+    order.sort_by_key(|edit| std::cmp::Reverse(edit.from));
+
+    // Every check against the ORIGINAL text, and all of them before the
+    // first change. The offsets cargo gave describe the file it read, so
+    // measuring a later edit against a text an earlier one has already
+    // shortened asks the wrong question -- and answers it with the wrong
+    // message, which is how this was found.
+    let mut lowest = text.len();
+    for edit in &order {
+        if edit.from > edit.to || edit.to > text.len() {
+            return Err(format!(
+                "the fix reaches bytes {}..{} of a file that is {} bytes long, \
+                 so the file on disk is not the one cargo read. Build again.",
+                edit.from,
+                edit.to,
+                text.len()
+            ));
+        }
+        if edit.to > lowest {
+            return Err(
+                "two parts of this fix cover the same text, so applying both would \
+                 corrupt it. Show the fix instead of making it."
+                    .to_string(),
+            );
+        }
+        if !text.is_char_boundary(edit.from) || !text.is_char_boundary(edit.to) {
+            return Err(format!(
+                "the fix cuts bytes {}..{}, which falls inside a character. \
+                 The file on disk is not the one cargo read.",
+                edit.from, edit.to
+            ));
+        }
+        lowest = edit.from;
+    }
+
+    let mut out = text.to_string();
+    for edit in order {
+        out.replace_range(edit.from..edit.to, &edit.replacement);
+    }
+    Ok(out)
 }

@@ -260,6 +260,7 @@ fn test_build_state_new_decision_methods() {
             location: None,
             rendered: String::new(),
             lint: None,
+            fixes: Vec::new(),
         },
         crate::diagnostics_model::Diagnostic {
             message: "warn found".into(),
@@ -267,6 +268,7 @@ fn test_build_state_new_decision_methods() {
             location: None,
             rendered: String::new(),
             lint: None,
+            fixes: Vec::new(),
         },
     ];
     state.update_diagnostics(&diags);

@@ -235,6 +235,7 @@ fn test_diagnostics_text_and_error_lines() {
             }),
             rendered: "warning: unused variable\n --> src/lib.rs:5:9".into(),
             lint: None,
+            fixes: Vec::new(),
         },
         Diagnostic {
             severity: Severity::Error,
@@ -246,6 +247,7 @@ fn test_diagnostics_text_and_error_lines() {
             }),
             rendered: "expected usize, found bool".into(),
             lint: None,
+            fixes: Vec::new(),
         },
     ];
 

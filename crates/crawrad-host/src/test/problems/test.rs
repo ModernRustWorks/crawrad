@@ -31,6 +31,7 @@ fn diagnostic(severity: Severity, message: &str, line: usize, rendered: &str) ->
         }),
         rendered: rendered.into(),
         lint: None,
+        fixes: Vec::new(),
     }
 }
 
