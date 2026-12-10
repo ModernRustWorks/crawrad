@@ -1081,6 +1081,28 @@ pub enum AgentClickResult {
 /// **How a download ended**: the agent's id and name, or why it did not.
 pub type InstallEnding = Result<(String, String), String>;
 
+impl AgentClickResult {
+    /// **What to tell the reader**, or `None` while an install is still
+    /// running and the watcher does the telling.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use crawrad_agent::acp_registry::AgentClickResult;
+    /// let said = AgentClickResult::Removed("Codex".into()).said();
+    /// assert_eq!(said.as_deref(), Some("Removed Codex"));
+    /// assert!(AgentClickResult::NeedsRequirement("needs npx".into()).said().is_some());
+    /// ```
+    pub fn said(self) -> Option<String> {
+        match self {
+            Self::Installed(name) => Some(format!("{name} is ready — pick it in the chat")),
+            Self::Removed(name) => Some(format!("Removed {name}")),
+            Self::NeedsRequirement(msg) => Some(msg),
+            Self::InstallStarted(..) => None,
+        }
+    }
+}
+
 #[note("acp-registry-click-agent-action")]
 pub fn click_agent_action(agent: &AcpAgentEntry, cfg: &mut crate::AcpConfig) -> AgentClickResult {
     match crate::acp_shelf::shelf_action(agent, cfg) {

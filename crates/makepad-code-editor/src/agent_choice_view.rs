@@ -68,7 +68,7 @@ live_design! {
         btn_manage_agents = <Button> {
             width: Fill, height: 26.0,
             margin: { top: 2.0 },
-            text: "Manage ACP agents…"
+            text: "Manage ACP Registry…"
         }
     }
 

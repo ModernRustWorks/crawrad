@@ -786,6 +786,8 @@ live_design! {
             flow: Down,
             spacing: 2.0,
 
+            ctx_main = <View> {
+            width: Fill, height: Fit, flow: Down, spacing: 2.0,
             btn_ai_media = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🖼   Media" }
             btn_ai_mentions = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "@   Mentions" }
             btn_ai_actions = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "☑   Actions" }
@@ -793,10 +795,12 @@ live_design! {
             btn_ai_memory = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🧠   Memory" }
             btn_ai_mcp = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🔌   MCP Tools" }
             btn_ai_agent = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🤖   Agents" }
+            }
 
-            // WHO IS WORKING NOW: one list, one mark. The widget carries
-            // the rule, so no screen has to remember it (#252).
-            who_list = <AgentChoiceView> {}
+            // A SECOND PAGE, not a tail: hung below the six items the list
+            // ran under the status bar. "Um item só, ACP, e aí dentro,
+            // sub-itens" -- the owner, who asked for this shape (#252).
+            who_list = <AgentChoiceView> { visible: false }
         }
     }
 

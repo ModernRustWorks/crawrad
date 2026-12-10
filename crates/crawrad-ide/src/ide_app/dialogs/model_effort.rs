@@ -44,25 +44,10 @@ impl IdeApp {
         }
     }
 
-    /// **Points the chat at another agent**, and hands the new one the MCP
-    /// servers the old one had.
-    ///
-    /// The IDE gives its own MCP server to the agent when the session is
-    /// made, and only then. Change the agent and say nothing, and the new
-    /// one comes up with no tools at all -- it would answer, and be blind.
-    /// `warm_live_agent` sees the agent in the warm key change, drops the
-    /// old client and warms the new one with `ide_mcp_servers()`.
-    ///
-    /// The owner, on this: *"aquele agente novo não vai receber. Você vai
-    /// ter que fazer uma checagem se teve mudança... e fazer com que a IDE
-    /// redispare para ele os MCPs que estão conectados."*
+    /// **Points the chat at another agent**, warming it so the new one
+    /// gets the MCP servers; the rule lives in `point_chat_at_agent`.
     fn choose_agent_here(&mut self, cx: &mut Cx, nth: usize) {
-        let agents = self.agents_on_shelf();
-        if crawrad_agent::acp_shelf::choose_nth(nth, &agents, &mut self.acp_config) {
-            let _ = self.acp_config.save();
-            self.warm_live_agent(cx);
-            self.sync_model_button(cx);
-        }
+        self.point_chat_at_agent(cx, nth);
         self.draw_model_effort(cx);
         self.refresh(cx);
     }

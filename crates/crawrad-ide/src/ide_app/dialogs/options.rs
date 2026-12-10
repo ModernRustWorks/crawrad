@@ -713,20 +713,6 @@ impl IdeApp {
         }
     }
 
-    #[note("ide-app-dialogs-options-ideapp-agent-card")]
-    pub(crate) fn agent_card(&self) -> acp_registry::AgentCard {
-        // The chip reads the LIVE failure; the hero footer reads this card. If
-        // the live failure does not reach here, the panel says "ACP unavailable"
-        // at the top and "Ready" at the bottom, at the same time -- which is the
-        // contradiction the owner reported. Same source, one verdict.
-        let msg = self
-            .chat
-            .acp_status_msg
-            .as_deref()
-            .or_else(|| self.chat.live.live_failure());
-        acp_registry::agent_card(&self.acp_config, msg, self.chat.live.client().is_some())
-    }
-
     #[note("ide-app-dialogs-options-ideapp-apply-agent-click-result")]
     fn apply_agent_click_result(
         &mut self,
@@ -734,13 +720,10 @@ impl IdeApp {
         res: crawrad_agent::acp_registry::AgentClickResult,
     ) {
         use crawrad_agent::acp_registry::AgentClickResult as Click;
-        let said = match res {
-            Click::Installed(name) => format!("{name} is ready — pick it in the chat"),
-            Click::Removed(name) => format!("Removed {name}"),
-            Click::NeedsRequirement(msg) => msg,
-            Click::InstallStarted(name, rx) => return self.watch_agent_install(&name, rx),
-        };
-        self.chat.acp_registry_feedback = Some(said);
+        if let Click::InstallStarted(name, rx) = res {
+            return self.watch_agent_install(&name, rx);
+        }
+        self.chat.acp_registry_feedback = res.said();
         self.redraw_options(cx);
     }
 

@@ -204,10 +204,24 @@ pub const NOBODY: &str = "No agent";
 /// purpose, in Options.
 #[note("acp-shelf-seed-once")]
 pub fn seed_once(agents: &[AcpAgentEntry], cfg: &mut AcpConfig) -> bool {
+    let chosen = cfg.agent_id.trim().to_string();
     if !cfg.installed.is_empty() {
+        // THE ONE IN USE IS ALWAYS ON THE SHELF. You cannot be working
+        // with an agent that is not there, and the chat's list reading
+        // otherwise is how the agent in use disappeared from its own
+        // chooser: the shelf was rebuilt from scratch on a launch where
+        // that agent was npx and nothing was on the disk to find.
+        let seated = agents
+            .iter()
+            .find(|a| !chosen.is_empty() && a.answers_to(&chosen));
+        if let Some(a) = seated
+            && !cfg.installed.iter().any(|i| *i == a.id)
+        {
+            cfg.installed.push(a.id.clone());
+            return true;
+        }
         return false;
     }
-    let chosen = cfg.agent_id.trim().to_string();
     for a in agents {
         let in_use = !chosen.is_empty() && a.answers_to(&chosen);
         if in_use || a.is_on_disk() {

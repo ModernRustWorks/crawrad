@@ -892,6 +892,18 @@ impl AcpConfig {
                             cfg.custom_models = c;
                         }
                     }
+                    // The shelf: which agents this person installed on
+                    // purpose. Neither read nor written before, so it lived
+                    // only in memory -- install an npx agent and it was
+                    // gone at the next launch, and switching away from one
+                    // dropped it off the chat's list. Measured live on
+                    // 10/12/2026: the agent in use vanished from the "+"
+                    // the moment another was picked.
+                    "installed" => {
+                        if let Ok(c) = serde_json::from_value(v) {
+                            cfg.installed = c;
+                        }
+                    }
                     _ => {
                         extra_fields.insert(k, v);
                     }
@@ -967,6 +979,8 @@ impl AcpConfig {
                 .unwrap_or_else(|_| serde_json::json!({}));
         root_val["custom_models"] =
             serde_json::to_value(&self.custom_models).unwrap_or_else(|_| serde_json::json!([]));
+        root_val["installed"] =
+            serde_json::to_value(&self.installed).unwrap_or_else(|_| serde_json::json!([]));
 
         let json = serde_json::to_string_pretty(&root_val).map_err(std::io::Error::other)?;
 

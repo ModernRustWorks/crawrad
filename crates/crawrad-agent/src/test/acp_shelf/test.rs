@@ -227,3 +227,33 @@ fn seeding_does_not_sweep_in_every_agent_npx_could_run() {
         cfg.installed
     );
 }
+
+/// **The agent in use cannot be missing from the shelf.**
+///
+/// It happened: the shelf was never written to disk, so each launch
+/// rebuilt it from what was in use plus what sat on the disk. Pick an npx
+/// agent, restart, and the one you were TALKING TO was not in its own
+/// chooser. Persistence fixed the cause; this keeps the invariant even on
+/// a shelf somebody edited by hand.
+#[test]
+fn the_agent_in_use_is_always_on_the_shelf() {
+    let agents = crate::acp_registry::search_registry("");
+    let Some(claude) = agents.iter().find(|a| a.answers_to("claude")) else {
+        return; // no catalogue on this machine
+    };
+    let mut cfg = crate::AcpConfig::default();
+    cfg.agent_id = "claude".to_string();
+    // A shelf that is NOT empty, and does not hold the agent in use.
+    cfg.installed = vec!["somebody-else".to_string()];
+
+    assert!(seed_once(&agents, &mut cfg), "it had to put the seat back");
+    assert!(
+        cfg.installed.iter().any(|i| *i == claude.id),
+        "the agent answering the chat is on its own list: {:?}",
+        cfg.installed
+    );
+    assert!(
+        cfg.installed.iter().any(|i| i == "somebody-else"),
+        "and nothing else was swept off it"
+    );
+}

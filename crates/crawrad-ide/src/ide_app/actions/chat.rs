@@ -56,12 +56,20 @@ impl IdeApp {
                 self.open_acp_diagnostic(cx);
             }
         } else if self.pick_agent_choice(cx, actions) {
+        } else if self
+            .painel(Panel::Chat)
+            .view(id!(ai_context_popup.ctx_list.ctx_main))
+            .button(id!(btn_ai_agent))
+            .clicked(actions)
+        {
+            // "Agents" turns the popup to its list; it does not grow it.
+            self.show_agent_page(cx, true);
+            self.painel(Panel::Chat).redraw(cx);
         } else if self.chat_tool("btn_ai_attach").clicked(actions) {
             let p = self.painel(Panel::Chat).view(id!(ai_context_popup));
             let abrir = !p.visible();
             if abrir {
-                self.show_agent_choices(cx);
-                self.posicionar_context_popup(cx);
+                self.show_agent_page(cx, false);
                 self.chat_shows(cx, id!(ai_slash_popup), false);
             }
             p.set_visible(cx, abrir);

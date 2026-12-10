@@ -268,6 +268,38 @@ impl IdeApp {
         self.who_list().set_agents(cx, &rows);
     }
 
+    /// **Turns the "+" popup to its agent page, or back to the items.**
+    ///
+    /// They never show together: carrying both, the popup grew past the
+    /// bottom of the panel and its last row sat under the status bar.
+    pub fn show_agent_page(&mut self, cx: &mut Cx, on: bool) {
+        let popup = self.painel(Panel::Chat).view(id!(ai_context_popup));
+        popup.view(id!(ctx_list.ctx_main)).set_visible(cx, !on);
+        popup.widget(id!(ctx_list.who_list)).set_visible(cx, on);
+        if on {
+            self.show_agent_choices(cx);
+        }
+        self.posicionar_context_popup(cx);
+    }
+
+    /// **Points the chat at the agent at this place in the offered list.**
+    ///
+    /// Saving is not enough: the IDE hands an agent its MCP servers when the
+    /// SESSION is made and never again, so the one taking over has to be
+    /// warmed or it answers with no tools at all. Two screens choose an
+    /// agent -- this popup and the Model and Effort dialog -- and both come
+    /// through here, so neither can forget that second half (#252).
+    pub fn point_chat_at_agent(&mut self, cx: &mut Cx, nth: usize) -> bool {
+        let agents = self.agents_on_shelf();
+        if !crawrad_agent::acp_shelf::choose_nth(nth, &agents, &mut self.acp_config) {
+            return false;
+        }
+        let _ = self.acp_config.save();
+        self.warm_live_agent(cx);
+        self.sync_model_button(cx);
+        true
+    }
+
     /// **Points the chat at the agent that was clicked.**
     #[note("ide-app-chat-bar-ideapp-pick-agent-choice")]
     pub fn pick_agent_choice(&mut self, cx: &mut Cx, actions: &Actions) -> bool {
@@ -275,11 +307,7 @@ impl IdeApp {
         match self.who_list().action(actions) {
             Pick::Manage => self.open_options(cx),
             Pick::Pick(i) => {
-                let agents = self.agents_on_shelf();
-                if crawrad_agent::acp_shelf::choose_nth(i, &agents, &mut self.acp_config) {
-                    let _ = self.acp_config.save();
-                    self.warm_live_agent(cx);
-                }
+                self.point_chat_at_agent(cx, i);
             }
             Pick::None => return false,
         }
@@ -296,61 +324,48 @@ impl IdeApp {
 
     #[note("ide-app-chat-bar-ideapp-posicionar-context-popup")]
     pub fn posicionar_context_popup(&mut self, cx: &mut Cx) {
-        let chat = self.painel(Panel::Chat);
-        let btn = self.chat_tool("btn_ai_attach");
-        let btn_rect = btn.area().rect(cx);
-        let panel_rect = chat.area().rect(cx);
-        let bar = self.get_chat_input_bar();
-        let bar_rect = bar.area().rect(cx);
-        let popup = chat.view(id!(ai_context_popup));
-        let p_rect = popup.area().rect(cx);
-
         // unsized before its first draw: 215 is its measured height (245 left a 30 px gap)
-        let popup_h = Some(p_rect.size.y).filter(|h| *h > 60.0).unwrap_or(215.0);
+        let (btn, panel, bar, popup_h) = self.popup_frame(cx, id!(ai_context_popup), 215.0);
+        let (x, y) = crawrad_agent::chat_layout::context_popup_margin(btn, bar, panel, popup_h);
+        self.move_popup(cx, id!(ai_context_popup), x, y);
+    }
 
-        let panel = (panel_rect.pos.x, panel_rect.pos.y, panel_rect.size.y);
-        let (x, y) = crawrad_agent::chat_layout::context_popup_margin(
-            (btn_rect.pos.x, btn_rect.pos.y),
-            (bar_rect.pos.x, bar_rect.pos.y),
-            panel,
-            popup_h,
-        );
+    /// **What a floating popup needs to place itself**: the "+" button, the
+    /// panel, the input bar, and the popup's own height -- its measured one
+    /// once it has been drawn, and `unsized` before that.
+    fn popup_frame(
+        &mut self,
+        cx: &mut Cx,
+        popup: &[LiveId],
+        unsized_h: f64,
+    ) -> ((f64, f64), (f64, f64, f64), (f64, f64), f64) {
+        let chat = self.painel(Panel::Chat);
+        let btn = self.chat_tool("btn_ai_attach").area().rect(cx);
+        let panel = chat.area().rect(cx);
+        let bar = self.get_chat_input_bar().area().rect(cx);
+        let p = chat.view(popup).area().rect(cx);
+        let h = Some(p.size.y).filter(|h| *h > 60.0).unwrap_or(unsized_h);
+        (
+            (btn.pos.x, btn.pos.y),
+            (panel.pos.x, panel.pos.y, panel.size.y),
+            (bar.pos.x, bar.pos.y),
+            h,
+        )
+    }
 
-        popup.apply_over(
-            cx,
-            live! {
-                margin: { left: (x), top: (y) }
-            },
-        );
-        self.painel(Panel::Chat).redraw(cx);
+    /// Puts a popup at a place the layout worked out, and redraws the chat.
+    fn move_popup(&mut self, cx: &mut Cx, popup: &[LiveId], x: f64, y: f64) {
+        let chat = self.painel(Panel::Chat);
+        chat.view(popup)
+            .apply_over(cx, live! { margin: { left: (x), top: (y) } });
+        chat.redraw(cx);
     }
 
     #[note("ide-app-chat-bar-ideapp-posicionar-slash-popup")]
     pub fn posicionar_slash_popup(&mut self, cx: &mut Cx) {
-        let chat = self.painel(Panel::Chat);
-        let panel_rect = chat.area().rect(cx);
-        let bar = self.get_chat_input_bar();
-        let bar_rect = bar.area().rect(cx);
-        let popup = chat.view(id!(ai_slash_popup));
-        let p_rect = popup.area().rect(cx);
-
-        let popup_h = if p_rect.size.y > 60.0 {
-            p_rect.size.y
-        } else {
-            280.0
-        };
-
-        let panel = (panel_rect.pos.x, panel_rect.pos.y, panel_rect.size.y);
-        let bar = (bar_rect.pos.x, bar_rect.pos.y);
+        let (_, panel, bar, popup_h) = self.popup_frame(cx, id!(ai_slash_popup), 280.0);
         let (x, y) = crawrad_agent::chat_layout::slash_popup_margin(bar, panel, popup_h);
-
-        popup.apply_over(
-            cx,
-            live! {
-                margin: { left: (x), top: (y) }
-            },
-        );
-        self.painel(Panel::Chat).redraw(cx);
+        self.move_popup(cx, id!(ai_slash_popup), x, y);
     }
 
     #[note("ide-app-chat-bar-ideapp-update-ai-queue-visual")]
@@ -414,11 +429,7 @@ impl IdeApp {
 
     #[note("ide-app-chat-bar-ideapp-get-active-agent-name")]
     pub fn get_active_agent_name(&self) -> String {
-        let profile = crawrad_agent::agent_profile::find_profile_by_id(&self.acp_config.agent_id)
-            .unwrap_or_else(|| {
-                crawrad_agent::agent_profile::resolve_profile(&self.acp_config.provider)
-            });
-        profile.display_name.to_string()
+        crawrad_agent::agent_profile::display_name_of(&self.acp_config)
     }
 
     #[note("ide-app-chat-bar-ideapp-get-chat-prompt-input")]

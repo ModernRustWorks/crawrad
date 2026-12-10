@@ -382,8 +382,17 @@ impl IdeApp {
                 .set_visible(cx, dot == chip.link.dot());
         }
         let hero = chat.view(id!(ai_messages_view.ai_hero_view));
-        let (msgs, agent) = (&self.chat.session.messages, self.agent_card().state);
+        // The chip reads the LIVE failure and so must the footer: without
+        // it the panel said "ACP unavailable" at the top and "Ready" at the
+        // bottom, at the same time. One source, one verdict.
+        let why = self
+            .chat
+            .acp_status_msg
+            .as_deref()
+            .or_else(|| self.chat.live.live_failure());
         let connected = self.chat.live.client().is_some();
+        let agent = crawrad_agent::acp_registry::agent_card(&self.acp_config, why, connected).state;
+        let msgs = &self.chat.session.messages;
         for (label, text) in crawrad_agent::chat_layout::hero_labels(msgs, agent, connected) {
             hero.label(&[LiveId::from_str(label)]).set_text(cx, &text);
         }
