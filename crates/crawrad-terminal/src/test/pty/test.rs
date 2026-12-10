@@ -25,6 +25,39 @@ fn wait_for(term: &LiveTerminal, needle: &str) -> String {
     }
 }
 
+/// Waits for a row that **BEGINS** with `prefix`, and gives its number.
+///
+/// Not [`wait_for`], and the difference is a defect this file had three times
+/// over: a shell ECHOES the command before it runs it, so a needle that is
+/// also in the command TYPED is satisfied by our own typing, and the test
+/// passes without the shell ever having answered.
+///
+/// The echoed line begins with the PROMPT. A row that begins with the marker
+/// is therefore the answer and nothing else. The LAST such row, because the
+/// screen may hold answers to earlier commands.
+fn wait_for_row(term: &LiveTerminal, prefix: &str) -> usize {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let found = term
+            .lines()
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| line.starts_with(prefix))
+            .map(|(index, _)| index)
+            .next_back();
+        if let Some(index) = found {
+            return index;
+        }
+        if Instant::now() > deadline {
+            panic!(
+                "no row of the terminal begins with `{prefix}`. What it shows:\n{}",
+                term.text()
+            );
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 /// The shell every machine running these tests has.
 fn host_shell() -> ShellType {
     match cfg!(windows) {
@@ -39,10 +72,17 @@ fn the_shell_answers_what_is_typed_into_it() {
     let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
     term.send_line("echo crawrad-pty-lives");
-    let screen = wait_for(&term, "crawrad-pty-lives");
-    assert!(
-        screen.contains("crawrad-pty-lives"),
-        "the echo never reached the grid:\n{screen}"
+
+    // NOT `wait_for`: the shell echoes what we typed, and the marker is in
+    // what we typed. A row that BEGINS with it is the shell's own answer.
+    let row = wait_for_row(&term, "crawrad-pty-lives");
+
+    let lines = term.lines();
+    assert_eq!(
+        lines[row].trim_end(),
+        "crawrad-pty-lives",
+        "the answer row carries more than the answer:\n{}",
+        term.text()
     );
 }
 
@@ -59,16 +99,33 @@ fn a_cd_sticks_for_the_next_command() {
 
     let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
-    term.send_line(&format!("cd {}", dir.display()));
-    let (where_am_i, needle) = match host_shell() {
-        ShellType::Cmd => ("cd", "crawrad-pty-cd"),
-        _ => ("pwd", "crawrad-pty-cd"),
+    // `/d` on cmd, because the scratch folder is on another DRIVE and a bare
+    // `cd` does not cross one -- it changes that drive's own folder and stays
+    // where it is, silently. The test that used to be here never caught it:
+    // it waited for the folder name, which is in the `cd` line we typed.
+    let go_there = match host_shell() {
+        ShellType::Cmd => format!("cd /d {}", dir.display()),
+        _ => format!("cd {}", dir.display()),
+    };
+    term.send_line(&go_there);
+    // The folder is asked for through the shell's OWN variable, in brackets.
+    // Typing `cd` or `pwd` and waiting for the folder name proves nothing:
+    // the `cd` we typed to GET here has the name in it, and the shell echoes
+    // it. Nothing we typed begins with a bracket.
+    let where_am_i = match host_shell() {
+        ShellType::Cmd => "echo [%CD%]",
+        _ => "echo \"[$PWD]\"",
     };
     term.send_line(where_am_i);
-    let screen = wait_for(&term, needle);
+    let row = wait_for_row(&term, "[");
+
+    let lines = term.lines();
     assert!(
-        screen.contains(needle),
-        "the second command did not run where the first one left us:\n{screen}"
+        lines[row].contains("crawrad-pty-cd"),
+        "the second command did not run where the first one left us. \
+         It answered {:?}:\n{}",
+        lines[row],
+        term.text()
     );
     drop(term);
     let _ = std::fs::remove_dir_all(&dir);
@@ -84,12 +141,17 @@ fn a_long_line_wraps_instead_of_vanishing() {
     };
     let term = LiveTerminal::start(host_shell(), ".", size).expect("the shell has to start");
     term.send_line("echo abcdefghijklmnopqrstuvwxyz0123456789");
-    let screen = wait_for(&term, "abcdefghij");
-    let joined: String = screen
-        .lines()
-        .map(str::trim_end)
+
+    // The command we typed wraps as well, so joining the WHOLE screen finds
+    // the tail in our own typing. Only the answer's own rows count.
+    let row = wait_for_row(&term, "abcdefghij");
+    let lines = term.lines();
+    let joined: String = lines[row..]
+        .iter()
+        .map(|line| line.trim_end())
         .collect::<Vec<_>>()
         .join("");
+    let screen = term.text();
     assert!(
         joined.contains("uvwxyz0123456789"),
         "the tail of a wrapped line is missing, so the grid is dropping \
@@ -428,25 +490,47 @@ fn the_coloured_reading_of_the_screen_says_exactly_what_the_plain_one_says() {
 
 // --- selection and copy (#200) ---------------------------------------------
 
-/// The row the output landed on, found by a marker the shell cannot invent.
+/// A row of `lines()` as the grid numbers it, which is what a gesture takes.
 ///
-/// The LAST match, because the shell echoes the command before it runs it and
-/// the command line contains the marker too.
-fn row_starting_with(term: &LiveTerminal, prefix: &str) -> i32 {
-    let lines = term.lines();
-    let found = lines
-        .iter()
-        .enumerate()
-        .filter(|(_, line)| line.starts_with(prefix))
-        .map(|(index, _)| index)
-        .next_back();
-    match found {
-        Some(index) => i32::try_from(index).expect("the screen is not that tall"),
-        None => panic!(
-            "no row starts with `{prefix}`. The screen:\n{}",
+/// 0 is the top of the SCREEN and scrollback is negative, so an index into
+/// what is on screen is the same number.
+fn grid_row(index: usize) -> i32 {
+    i32::try_from(index).expect("the screen is not that tall")
+}
+
+#[test]
+fn the_row_found_is_the_latest_answer_and_not_an_older_one() {
+    // Two commands, one marker. The screen then carries the OLD answer as
+    // well, and a test that read the first one would be reading history.
+    let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo SELECTME-twice");
+    let first = wait_for_row(&term, "SELECTME-twice");
+
+    term.send_line("echo SELECTME-twice");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let carried = term
+            .lines()
+            .iter()
+            .filter(|line| line.starts_with("SELECTME-twice"))
+            .count();
+        if carried >= 2 {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the second answer never came:\n{}",
             term.text()
-        ),
+        );
+        std::thread::sleep(Duration::from_millis(50));
     }
+    let second = wait_for_row(&term, "SELECTME-twice");
+
+    assert!(
+        second > first,
+        "the older answer was found: row {first} again instead of a later one"
+    );
 }
 
 #[test]
@@ -465,8 +549,7 @@ fn a_whole_line_swept_over_is_the_text_that_goes_on_the_clipboard() {
     let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
     term.send_line("echo SELECTME-alpha beta");
-    wait_for(&term, "SELECTME-alpha beta");
-    let row = row_starting_with(&term, "SELECTME-");
+    let row = grid_row(wait_for_row(&term, "SELECTME-"));
 
     term.start_select(row, 0, Grab::Lines);
 
@@ -485,8 +568,7 @@ fn a_double_click_takes_the_whole_word_and_not_the_character_under_it() {
     let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
     term.send_line("echo SELECTME-alpha beta");
-    wait_for(&term, "SELECTME-alpha beta");
-    let row = row_starting_with(&term, "SELECTME-");
+    let row = grid_row(wait_for_row(&term, "SELECTME-"));
 
     term.start_select(row, 3, Grab::Word);
 
@@ -503,8 +585,7 @@ fn a_selection_dragged_right_to_left_comes_back_with_its_ends_in_order() {
     let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
     term.send_line("echo SELECTME-alpha beta");
-    wait_for(&term, "SELECTME-alpha beta");
-    let row = row_starting_with(&term, "SELECTME-");
+    let row = grid_row(wait_for_row(&term, "SELECTME-"));
 
     term.start_select(row, 10, Grab::Cells);
     term.extend_select(row, 2);
@@ -528,8 +609,7 @@ fn a_second_gesture_starts_over_instead_of_growing_the_first() {
     let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
     term.send_line("echo SELECTME-alpha beta");
-    wait_for(&term, "SELECTME-alpha beta");
-    let row = row_starting_with(&term, "SELECTME-");
+    let row = grid_row(wait_for_row(&term, "SELECTME-"));
 
     term.start_select(row, 0, Grab::Cells);
     term.extend_select(row, 18);
@@ -550,8 +630,7 @@ fn clearing_the_selection_leaves_nothing_to_copy() {
     let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
     term.send_line("echo SELECTME-alpha beta");
-    wait_for(&term, "SELECTME-alpha beta");
-    let row = row_starting_with(&term, "SELECTME-");
+    let row = grid_row(wait_for_row(&term, "SELECTME-"));
     term.start_select(row, 0, Grab::Lines);
     assert!(term.selected().is_some(), "nothing was selected to clear");
 
@@ -579,11 +658,9 @@ fn a_block_grab_takes_a_rectangle_and_not_the_lines_between() {
     let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
         .expect("the host's own shell has to start");
     term.send_line("echo SELECTME-first");
-    wait_for(&term, "SELECTME-first");
+    let first = grid_row(wait_for_row(&term, "SELECTME-first"));
     term.send_line("echo SELECTME-second");
-    wait_for(&term, "SELECTME-second");
-    let first = row_starting_with(&term, "SELECTME-first");
-    let second = row_starting_with(&term, "SELECTME-second");
+    let second = grid_row(wait_for_row(&term, "SELECTME-second"));
 
     term.start_select(first, 0, Grab::Block);
     term.extend_select(second, 8);
