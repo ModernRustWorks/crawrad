@@ -626,7 +626,14 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// describes itself and the shell only draws what it is handed. The three
 /// tests came with them: nothing in them needed a window.
 /// Measured by the gate itself: it refused 35_000 and printed 34_959.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_959;
+/// Tightened to 34_953 on 10/12/2026 (-6): the splash now says where CrawRAD
+/// lives, which cost the shell one line in `SPLASH_PRODUCT` (`CARGO_PKG_HOMEPAGE`,
+/// from the workspace manifest, so the address is written once). Paid for by
+/// moving `to_center_view` out of `ide_app/source.rs`: a pure `match` between
+/// two types that are BOTH outside the shell, now on `crawrad_host::ViewCenter`,
+/// beside the type it maps from. Measured by the gate itself: it refused 34_959
+/// and printed 34_953.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_953;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

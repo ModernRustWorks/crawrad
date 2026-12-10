@@ -24,6 +24,7 @@ let product = Product {
     version: "1.2.3",
     authors: "Example Author",
     license: "GPL-3.0-only",
+    home: "",
 };
 open(product, || (0, 0, 0));
 ```

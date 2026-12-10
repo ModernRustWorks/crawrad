@@ -183,6 +183,8 @@ pub struct Product {
     pub version: &'static str,
     pub authors: &'static str,
     pub license: &'static str,
+    /// Where CrawRAD lives, from the manifest's `homepage`.
+    pub home: &'static str,
 }
 
 /// The version as the splash shows it: major and minor only.
@@ -226,6 +228,15 @@ impl Product {
             (true, true) => String::new(),
         }
     }
+
+    /// **Where CrawRAD lives**, on its own line under the copyright.
+    ///
+    /// Its own line because it is the one part of the footer a reader is meant
+    /// to take away, and because both on one line do not fit the column.
+    #[note("product-home-line")]
+    pub fn home_line(&self) -> String {
+        self.home.trim().to_string()
+    }
 }
 
 #[note("size")]
@@ -238,7 +249,13 @@ const ROW: f32 = 21.0;
 const TITLE_AREA: [f32; 4] = [LEFT - 3.0, 66.0, 600.0, 146.0];
 const TITLE_SIZE: f32 = 70.0;
 const TITLE_WEIGHT: i32 = 800;
-const FOOTER_AREA: [f32; 4] = [LEFT, 372.0, COLUMN, 390.0];
+const FOOTER_AREA: [f32; 4] = [LEFT, 366.0, COLUMN, 380.0];
+// The home address gets a line of its OWN, under the copyright. Both on one
+// line is 88 characters, and `fitted_size` would have shrunk that to 5.9 px
+// inside the column -- present, and unreadable. The column is where they both
+// belong: the mascot fills the bottom right from x 327 at this height, so a
+// footer run the width of the splash would be written over the drawing.
+const HOME_AREA: [f32; 4] = [LEFT, 382.0, COLUMN, 396.0];
 const FOOTER_SIZE: f32 = 11.0;
 const FOOTER_WEIGHT: i32 = 400;
 // Conservative em-width per character calibrated against Win32 GDI Segoe UI
@@ -351,6 +368,22 @@ pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
             FOOTER_AREA,
             art::mix(art::MUTED, art::INK, 0.5),
             footer_size,
+            FOOTER_WEIGHT,
+        ));
+    }
+    let home = product.home_line();
+    if !home.is_empty() {
+        let home_size = fitted_size(
+            &home,
+            FOOTER_SIZE,
+            HOME_AREA[2] - HOME_AREA[0],
+            FOOTER_CHAR_EM,
+        );
+        frame.texts.push(text(
+            &home,
+            HOME_AREA,
+            art::mix(art::MUTED, art::INK, 0.3),
+            home_size,
             FOOTER_WEIGHT,
         ));
     }

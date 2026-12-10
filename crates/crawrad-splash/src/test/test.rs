@@ -5,6 +5,7 @@ const SAMPLE_PRODUCT: Product = Product {
     version: "9.8.7",
     authors: "Isaque Pinheiro",
     license: "GPL-3.0-only",
+    home: "",
 };
 
 #[test]
@@ -181,6 +182,7 @@ fn the_footer_formats_authors_and_license_from_product_metadata() {
         version: "2.3.4",
         authors: "Ada Lovelace",
         license: "MIT",
+        home: "",
     };
     assert_eq!(single.footer(), "Copyright © Ada Lovelace · MIT");
 
@@ -188,6 +190,7 @@ fn the_footer_formats_authors_and_license_from_product_metadata() {
         version: "2.3.4",
         authors: "Ada Lovelace:Grace Hopper",
         license: "GPL-3.0-only",
+        home: "",
     };
     assert_eq!(
         multiple.footer(),
@@ -335,6 +338,7 @@ fn long_version_or_footer_scales_down_instead_of_clipping() {
         version: "2026-12-03-nightly-abcdef0123456789",
         authors: "First Author:Second Author:Third Author",
         license: "GPL-3.0-only",
+        home: "",
     };
     let frame = super::layout(&Steps::default(), ShaderCount::default(), long);
     let title = &frame.texts[1];
@@ -361,6 +365,7 @@ fn the_title_shows_only_major_and_minor() {
         version: v,
         authors: "Isaque Pinheiro",
         license: "GPL-3.0-only",
+        home: "",
     };
     assert_eq!(p("0.1.1").title(), "CrawRAD 0.1");
     assert_eq!(p("12.34.56").title(), "CrawRAD 12.34");
@@ -370,4 +375,36 @@ fn the_title_shows_only_major_and_minor() {
     assert_eq!(p("1.2.3-rc.4").title(), "CrawRAD 1.2");
     assert_eq!(p("  0.9.7  ").title(), "CrawRAD 0.9");
     assert_eq!(p("").title(), "CrawRAD");
+}
+
+/// **The footer stays readable with the home address on it.** `fitted_size`
+/// shrinks a line that does not fit, silently: inside the step column's
+/// 258 px the shipped footer came out at 5.9 px, which is present and
+/// unreadable. The footer runs the width of the splash so it does not shrink
+/// at all, and this says so in pixels rather than trusting the arithmetic.
+#[test]
+fn the_shipped_footer_is_not_shrunk_to_fit() {
+    let shipped = Product {
+        version: "0.1.4",
+        authors: "Isaque Pinheiro",
+        license: "GPL-3.0-only",
+        home: "https://www.isaquepinheiro.com.br/crawrad",
+    };
+    let frame = super::layout(&Steps::default(), ShaderCount::default(), shipped);
+    for line in [shipped.footer(), shipped.home_line()] {
+        let drawn = frame
+            .texts
+            .iter()
+            .find(|t| t.text == line)
+            .unwrap_or_else(|| panic!("'{line}' is not drawn"));
+        assert_eq!(
+            drawn.size,
+            super::FOOTER_SIZE,
+            "'{line}' was fitted down to {} px: it does not fit the area it is given",
+            drawn.size
+        );
+        // Left of the mascot, which fills the bottom right of the picture.
+        assert!(drawn.area[2] <= super::COLUMN, "'{line}' runs into the mascot");
+    }
+    assert_eq!(shipped.home_line(), "https://www.isaquepinheiro.com.br/crawrad");
 }

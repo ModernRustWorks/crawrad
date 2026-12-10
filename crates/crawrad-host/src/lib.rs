@@ -79,6 +79,24 @@ impl ViewCenter {
         matches!(self, Self::FormSource | Self::Code)
     }
 
+    /// **Which of the two text views shows this centre.**
+    ///
+    /// Pure, and about two types that are both outside the shell: it was a
+    /// `match` in `crawrad-ide/src/ide_app/source.rs`, where it cost the
+    /// shell's line ratchet and could not be reached by anything else.
+    #[note("viewcenter-to-center-view")]
+    pub fn to_center_view(self) -> crawrad_project::source::CenterView {
+        use crawrad_project::source::CenterView;
+        match self {
+            Self::Code | Self::History => CenterView::Code,
+            Self::FormSource
+            | Self::Design
+            | Self::Sizes
+            | Self::Translations
+            | Self::Welcome => CenterView::FormSource,
+        }
+    }
+
     #[note("viewcenter-as-str")]
     pub fn as_str(self) -> &'static str {
         match self {

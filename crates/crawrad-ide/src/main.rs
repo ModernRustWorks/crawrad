@@ -64,6 +64,7 @@ pub(crate) const SPLASH_PRODUCT: crawrad_splash::Product = crawrad_splash::Produ
     version: env!("CARGO_PKG_VERSION"),
     authors: env!("CARGO_PKG_AUTHORS"),
     license: env!("CARGO_PKG_LICENSE"),
+    home: env!("CARGO_PKG_HOMEPAGE"),
 };
 
 fn main() {
