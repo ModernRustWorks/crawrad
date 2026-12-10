@@ -387,3 +387,7 @@ fn block_on<T, F: std::future::Future<Output = Result<T, String>>>(future: F) ->
 #[cfg(test)]
 #[path = "test/columns/test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "test/vocabulary/test.rs"]
+mod vocabulary_tests;

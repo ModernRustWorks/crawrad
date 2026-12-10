@@ -13,5 +13,12 @@ portadb = { path = "../../components/portadb", features = ["rusqlite"] }
 tokio = { version = "1.43", features = ["rt", "time"] }
 serde_json.workspace = true
 
+# The IR is a DEV dependency only. The probe's job is to answer with names, and
+# it must not grow a dependency on the designer's type system to do that -- but
+# the gate in `src/test/vocabulary` has to see BOTH sides to prove the names it
+# produces are names the IR can read.
+[dev-dependencies]
+crawrad-ir = { workspace = true }
+
 [lints]
 workspace = true

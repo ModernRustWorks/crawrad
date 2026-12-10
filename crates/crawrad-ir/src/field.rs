@@ -124,6 +124,43 @@ impl FieldType {
         }
     }
 
+    #[note("field-fieldtype-column-look")]
+    pub fn column_look(self) -> ColumnLook {
+        match self {
+            FieldType::Integer => ColumnLook {
+                right_aligned: true,
+                width: Some(70),
+                ..ColumnLook::PLAIN
+            },
+            // Decimal gets Float's format and not a new one: it is the type
+            // the doc comment above calls "the one for money", so money
+            // reading like money is consistency, not a new decision. It is
+            // also unreachable from the probe today, so nothing on screen
+            // changes by its being here.
+            FieldType::Float | FieldType::Decimal => ColumnLook {
+                right_aligned: true,
+                display_format: Some("#,##0.00"),
+                ..ColumnLook::PLAIN
+            },
+            FieldType::Boolean => ColumnLook {
+                check_box: true,
+                ..ColumnLook::PLAIN
+            },
+            // **Date, Time and Timestamp are deliberately plain.** How a date
+            // column is aligned and formatted is something the owner decides
+            // by looking at it, and none of the three can reach here from the
+            // probe yet ([`Self::has_probe_source`]). Guessing a format would
+            // put a choice on screen that nobody approved; this is the one
+            // place to make it when he does.
+            FieldType::Text
+            | FieldType::Memo
+            | FieldType::Date
+            | FieldType::Time
+            | FieldType::Timestamp
+            | FieldType::Bytes => ColumnLook::PLAIN,
+        }
+    }
+
     #[note("field-fieldtype-parse")]
     pub fn parse(self, text: &str) -> Result<FieldValue, String> {
         match self {
@@ -173,6 +210,30 @@ impl FieldType {
             _ => None,
         }
     }
+}
+
+#[note("field-columnlook")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ColumnLook {
+    /// Does the cell's text sit against the right edge?
+    pub right_aligned: bool,
+    /// A starting width in pixels, when the type suggests one.
+    pub width: Option<i64>,
+    /// A number format, in the designer's format string syntax.
+    pub display_format: Option<&'static str>,
+    /// Is the cell drawn as a check box instead of text?
+    pub check_box: bool,
+}
+
+impl ColumnLook {
+    /// Left-aligned text with no format: what a column looks like when its
+    /// type suggests nothing.
+    pub const PLAIN: ColumnLook = ColumnLook {
+        right_aligned: false,
+        width: None,
+        display_format: None,
+        check_box: false,
+    };
 }
 
 impl fmt::Display for FieldType {
