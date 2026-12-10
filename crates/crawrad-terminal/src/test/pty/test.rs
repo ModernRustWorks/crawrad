@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use crate::pty::{GridSize, LiveTerminal};
+use crate::pty::{Grab, GridSize, LiveTerminal};
 use crate::session::ShellType;
 
 /// Waits for the screen to contain `needle`, and gives up saying what it
@@ -423,5 +423,182 @@ fn the_coloured_reading_of_the_screen_says_exactly_what_the_plain_one_says() {
     assert_eq!(
         painted, plain,
         "the coloured reading and the plain one disagree about the screen"
+    );
+}
+
+// --- selection and copy (#200) ---------------------------------------------
+
+/// The row the output landed on, found by a marker the shell cannot invent.
+///
+/// The LAST match, because the shell echoes the command before it runs it and
+/// the command line contains the marker too.
+fn row_starting_with(term: &LiveTerminal, prefix: &str) -> i32 {
+    let lines = term.lines();
+    let found = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line.starts_with(prefix))
+        .map(|(index, _)| index)
+        .next_back();
+    match found {
+        Some(index) => i32::try_from(index).expect("the screen is not that tall"),
+        None => panic!(
+            "no row starts with `{prefix}`. The screen:\n{}",
+            term.text()
+        ),
+    }
+}
+
+#[test]
+fn nothing_selected_is_nothing_and_not_an_empty_string() {
+    // A panel that copied "" over the person's clipboard would have thrown
+    // away what was on it.
+    let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+
+    assert_eq!(term.selected(), None);
+    assert!(term.selected_cells().is_none());
+}
+
+#[test]
+fn a_whole_line_swept_over_is_the_text_that_goes_on_the_clipboard() {
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo SELECTME-alpha beta");
+    wait_for(&term, "SELECTME-alpha beta");
+    let row = row_starting_with(&term, "SELECTME-");
+
+    term.start_select(row, 0, Grab::Lines);
+
+    let copied = term.selected().expect("something is selected");
+    assert_eq!(
+        copied.trim_end(),
+        "SELECTME-alpha beta",
+        "copied {copied:?}"
+    );
+}
+
+#[test]
+fn a_double_click_takes_the_whole_word_and_not_the_character_under_it() {
+    // The expansion is the terminal's: where a word ends is its decision, and
+    // it already makes it for every other terminal built on it.
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo SELECTME-alpha beta");
+    wait_for(&term, "SELECTME-alpha beta");
+    let row = row_starting_with(&term, "SELECTME-");
+
+    term.start_select(row, 3, Grab::Word);
+
+    let copied = term.selected().expect("something is selected");
+    assert_eq!(
+        copied, "SELECTME-alpha",
+        "a word grab took {copied:?} instead of the word"
+    );
+}
+
+#[test]
+fn a_selection_dragged_right_to_left_comes_back_with_its_ends_in_order() {
+    // A drawer must never have to ask which way round the person dragged.
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo SELECTME-alpha beta");
+    wait_for(&term, "SELECTME-alpha beta");
+    let row = row_starting_with(&term, "SELECTME-");
+
+    term.start_select(row, 10, Grab::Cells);
+    term.extend_select(row, 2);
+
+    let range = term.selected_cells().expect("a range");
+    assert!(
+        range.start <= range.end,
+        "the ends came back the wrong way round: {range:?}"
+    );
+    let copied = term.selected().expect("something is selected");
+    assert!(
+        "SELECTME-alpha beta".contains(copied.trim()),
+        "copied {copied:?}, which is not part of the line"
+    );
+}
+
+#[test]
+fn a_second_gesture_starts_over_instead_of_growing_the_first() {
+    // The person clicked somewhere else. Growing the old selection to meet
+    // the new click is the defect this test exists for.
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo SELECTME-alpha beta");
+    wait_for(&term, "SELECTME-alpha beta");
+    let row = row_starting_with(&term, "SELECTME-");
+
+    term.start_select(row, 0, Grab::Cells);
+    term.extend_select(row, 18);
+    let wide = term.selected().expect("the first selection");
+
+    term.start_select(row, 0, Grab::Cells);
+    term.extend_select(row, 3);
+    let narrow = term.selected().expect("the second selection");
+
+    assert!(
+        narrow.len() < wide.len(),
+        "the second gesture grew the first: {wide:?} then {narrow:?}"
+    );
+}
+
+#[test]
+fn clearing_the_selection_leaves_nothing_to_copy() {
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo SELECTME-alpha beta");
+    wait_for(&term, "SELECTME-alpha beta");
+    let row = row_starting_with(&term, "SELECTME-");
+    term.start_select(row, 0, Grab::Lines);
+    assert!(term.selected().is_some(), "nothing was selected to clear");
+
+    term.clear_select();
+
+    assert_eq!(term.selected(), None);
+    assert!(term.selected_cells().is_none());
+}
+
+#[test]
+fn dragging_with_nothing_started_is_not_a_failure_and_selects_nothing() {
+    // A panel reports mouse movement whether or not a button is down.
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+
+    term.extend_select(0, 5);
+
+    assert_eq!(term.selected(), None);
+}
+
+#[test]
+fn a_block_grab_takes_a_rectangle_and_not_the_lines_between() {
+    // How a column of numbers is taken out of a table. A `Cells` grab over
+    // the same two corners takes everything in between as well.
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo SELECTME-first");
+    wait_for(&term, "SELECTME-first");
+    term.send_line("echo SELECTME-second");
+    wait_for(&term, "SELECTME-second");
+    let first = row_starting_with(&term, "SELECTME-first");
+    let second = row_starting_with(&term, "SELECTME-second");
+
+    term.start_select(first, 0, Grab::Block);
+    term.extend_select(second, 8);
+    let block = term.selected().expect("a block selection");
+
+    term.start_select(first, 0, Grab::Cells);
+    term.extend_select(second, 8);
+    let cells = term.selected().expect("a cell selection");
+
+    assert!(
+        block.len() < cells.len(),
+        "the block took as much as the sweep did: {block:?} against {cells:?}"
+    );
+    assert!(
+        block.contains("SELECTME"),
+        "the block took {block:?}, which is not the left edge of both rows"
     );
 }
