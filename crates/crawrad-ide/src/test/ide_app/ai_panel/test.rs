@@ -523,9 +523,20 @@ fn model_and_context_comboboxes_have_helpers_supporting_base_chat() {
         "get_chat_input_bar must navigate under chat_base to measure the floating input bar"
     );
     assert!(
-        code.contains(r#"self.chat_tool("btn_ai_model").clicked(actions)"#)
-            && code.contains(r#"self.chat_tool("btn_ai_attach").clicked(actions)"#),
-        "click dispatch in chat panel must use get_btn_ai_model and get_btn_ai_attach helpers"
+        code.contains(r#"self.chat_tool("btn_ai_attach").clicked(actions)"#),
+        "click dispatch in chat panel must use the chat_tool helper"
+    );
+    // EVERY option hangs off the "+". The model chip and the effort chip
+    // show what was chosen; they do not each open something of their own.
+    // The owner: "se focar tudo no mais, pronto, todo mundo já vai saber
+    // que o mais serve para todo tipo de opção" (#252).
+    assert!(
+        !code.contains(r#"self.chat_tool("btn_ai_model").clicked(actions)"#),
+        "the model chip reports the choice; the '+' menu makes it"
+    );
+    assert!(
+        code.contains("btn_ai_select_acp"),
+        "the '+' menu carries the item that opens the Model and Effort dialog"
     );
 }
 
@@ -1236,9 +1247,20 @@ fn canceling_options_restores_previous_configuration() {
         "open_options must save snapshot of acp_config in acp_antes"
     );
     assert!(
-        code.contains("if let Some(acp_antes) = self.acp_antes.take() {")
+        code.contains("if let Some(mut acp_antes) = self.acp_antes.take() {")
             && code.contains("self.acp_config = acp_antes;"),
         "desfazer_options (Cancel) must restore self.acp_antes"
+    );
+    // ...except the shelf. Installing an agent DOWNLOADS it and puts it on
+    // the list the chat reads: the button does that there and then, so
+    // Cancel rolling it back left the binary on the disk and the agent off
+    // the list. Worse, the snapshot is taken when the dialog OPENS, so it
+    // wiped agents the reader never touched here. Measured on 10/12/2026:
+    // the owner's second agent vanished, and the chat's combo was left
+    // with one item, reading like a fixed label.
+    assert!(
+        code.contains("acp_antes.installed = std::mem::take(&mut self.acp_config.installed);"),
+        "Cancel must not undo an install: the shelf is not a draft"
     );
     assert!(
         code.contains("self.acp_antes = None;"),

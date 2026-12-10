@@ -5,7 +5,6 @@ use makepad_widgets::*;
 
 pub mod about_view;
 pub mod action_bulb_view;
-pub mod agent_choice_view;
 pub mod char;
 pub mod code_editor;
 pub mod code_view;
@@ -79,7 +78,6 @@ pub use self::{
 
 pub fn live_design(cx: &mut Cx) {
     crate::action_bulb_view::live_design(cx);
-    crate::agent_choice_view::live_design(cx);
     crate::note_icon::live_design(cx);
     crate::notes_panel_view::live_design(cx);
     crate::source_control_view::live_design(cx);

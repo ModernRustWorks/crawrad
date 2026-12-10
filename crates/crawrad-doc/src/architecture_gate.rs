@@ -658,19 +658,16 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// `makepad-code-editor`, as the About box is -- and by moving two more
 /// `#[cfg(test)]` helpers into the test files that are their only callers.
 /// The shell ends a line SMALLER than it started, with a feature added.
-/// Tightened to 34_707 on 10/12/2026 (-234): the ACP page became the LIST,
-/// the model picker became one dialog -- agent, model and effort, three
-/// combos -- and three screens' worth of code that could never run went
-/// with them. The MCP Servers dialog had no way to open: the flag that
-/// showed it was never set true by anything. Three handlers in Options
-/// answered controls the page no longer has, so they read as working and
-/// never fired, and the channel the "Test connection" one filled had no
-/// writer left, which made both its readers dead too. Out also went a
-/// popup with a SLOT PER MODEL, sixteen of them, which ran out while the
-/// agent in use offers fourteen. The shell is 234 lines lighter WITH a
-/// dialog added. The owner, on the page before this: "muito complexo,
-/// muito complexo. Tem que simplificar."
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_707;
+/// Tightened to 34_665 on 10/12/2026 (-276): EVERY option hangs off the
+/// "+". The chat's agent list, the model chip and the effort chip each used
+/// to open something of their own; now one item on that menu opens one
+/// pop-up that changes the agent, the model and the level. The owner: "se
+/// focar tudo no mais, pronto, todo mundo já vai saber que o mais serve
+/// para todo tipo de opção". Out with them went a two-level Options page,
+/// an "Agent in use" card, a portal link, the MCP Servers dialog nothing
+/// could open, and a popup with a SLOT PER MODEL that ran out at sixteen.
+/// The shell is 276 lines lighter WITH a dialog added.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_665;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

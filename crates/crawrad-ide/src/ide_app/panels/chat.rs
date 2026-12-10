@@ -7,7 +7,6 @@ live_design! {
     use link::theme::*;
     use link::shaders::*;
     use link::crawrad_theme::*;
-    use makepad_code_editor::agent_choice_view::*;
 
     // ----------------------------------------------------------------- AI Cards
     // Each assistant card is an autonomous, decoupled, and self-contained component.
@@ -795,12 +794,15 @@ live_design! {
             btn_ai_memory = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🧠   Memory" }
             btn_ai_mcp = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🔌   MCP Tools" }
             btn_ai_agent = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🤖   Agents" }
+            sep_ctx_acp = <CrawradSeparatorH> { margin: { top: 4.0, bottom: 4.0 } }
+            // EVERY option is on the "+". One more item here, and it opens
+            // the pop-up that changes the ACP, the model and the level.
+            // Which agent is in use is NOT repeated here: the chat's header
+            // says it already. The owner: "o sinal de mais serve para isso
+            // ... todo mundo já vai saber que o mais serve para todo tipo
+            // de opção" (#252).
+            btn_ai_select_acp = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "⚙   Manage ACP Agents…" }
             }
-
-            // A SECOND PAGE, not a tail: hung below the six items the list
-            // ran under the status bar. "Um item só, ACP, e aí dentro,
-            // sub-itens" -- the owner, who asked for this shape (#252).
-            who_list = <AgentChoiceView> { visible: false }
         }
     }
 

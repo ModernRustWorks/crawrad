@@ -797,7 +797,16 @@ impl IdeApp {
             self.apply_history_settings();
             self.reabrir_no_canvas(cx);
         }
-        if let Some(acp_antes) = self.acp_antes.take() {
+        if let Some(mut acp_antes) = self.acp_antes.take() {
+            // THE SHELF IS NOT A DRAFT. Installing an agent downloads it and
+            // puts it on the list the chat reads; the button does it there
+            // and then. Rolling that back on Cancel left the binary on the
+            // disk and the agent off the list -- and it wiped agents the
+            // reader never touched in this dialog, because the snapshot was
+            // taken before the shelf was even filled. Measured on
+            // 10/12/2026: the owner's second agent vanished from the chat's
+            // combo, which then looked like a fixed label.
+            acp_antes.installed = std::mem::take(&mut self.acp_config.installed);
             self.acp_config = acp_antes;
             self.save_acp_config();
             self.sync_model_button(cx);
