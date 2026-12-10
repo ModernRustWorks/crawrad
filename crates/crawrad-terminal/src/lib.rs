@@ -111,11 +111,41 @@ impl TerminalModel {
         self.active_live().map(pty::LiveTerminal::text)
     }
 
+    /// **Tells the active tab's shell that the panel is a different size.**
+    ///
+    /// Answers whether there was a shell to tell. Nothing happens on a tab
+    /// without one, and that is not a failure: the Welcome page has no
+    /// shell whose idea of the edge could be wrong.
+    ///
+    /// Called on every frame the panel's measurement changes, so it has to
+    /// be cheap when nothing changed -- which is why the comparison lives
+    /// in [`pty::LiveTerminal::resize`] and not in the caller: one place
+    /// decides, and the caller cannot forget to ask.
+
+    #[note("terminalmodel-resize")]
+    pub fn resize(&mut self, size: pty::GridSize) -> bool {
+        match self.active_live_mut() {
+            Some(live) => {
+                live.resize(size);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// The shell of the active tab, when it has one.
     #[note("terminalmodel-active-live")]
     pub fn active_live(&self) -> Option<&pty::LiveTerminal> {
         let id = &self.sessions.get(self.active_session_idx)?.id;
         self.live.get(id)
+    }
+
+    /// The shell of the active tab, when it has one, to be told something.
+
+    #[note("terminalmodel-active-live-mut")]
+    fn active_live_mut(&mut self) -> Option<&mut pty::LiveTerminal> {
+        let id = self.sessions.get(self.active_session_idx)?.id.clone();
+        self.live.get_mut(&id)
     }
 
     pub fn open_shell(&mut self, shell: ShellType, cwd: &str) -> usize {

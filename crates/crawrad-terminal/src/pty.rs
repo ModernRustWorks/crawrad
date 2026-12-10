@@ -21,6 +21,11 @@ use crawrad_note::note;
 
 use crate::session::ShellType;
 
+/// The grid of cells a `Term` keeps -- the screen and the history above it.
+
+#[note("pty-screen")]
+type Screen = alacritty_terminal::grid::Grid<alacritty_terminal::term::cell::Cell>;
+
 /// The size of the grid, in cells.
 ///
 /// The pixel sizes are what a pty is told so that a program asking "how
@@ -156,6 +161,42 @@ impl LiveTerminal {
         self.send("\u{3}");
     }
 
+    /// **How many lines are above the screen**, waiting to be scrolled to.
+    ///
+    /// It was never zero. `alacritty_terminal`'s own default keeps 10 000
+    /// lines of history, so every line that scrolled off has been in memory
+    /// all along -- #200 says *"the grid is what fits; what scrolled off is
+    /// gone"*, and that was wrong about the cause. Nothing was lost: it was
+    /// thrown away on the way to the screen, by `lines`, which reads the
+    /// visible rows and no others.
+    ///
+    /// Measured: a shell with a six-line grid, asked to echo twenty-one
+    /// lines, showed none of the first and held 62 in history.
+
+    #[note("pty-live-terminal-scrollback")]
+    pub fn scrollback(&self) -> usize {
+        use alacritty_terminal::grid::Dimensions as _;
+        self.term.lock().grid().history_size()
+    }
+
+    /// **The screen as it would look scrolled up by `above` lines.**
+    ///
+    /// `above` of 0 is [`Self::lines`]; `above` of [`Self::scrollback`] is
+    /// the oldest thing the terminal still remembers. More than that is
+    /// CLAMPED rather than refused: a scroll gesture that reaches the top
+    /// should stop at the top, not fail, and the panel should not have to
+    /// know the history's size to ask.
+
+    #[note("pty-live-terminal-lines-from")]
+    pub fn lines_from(&self, above: usize) -> Vec<String> {
+        let term = self.term.lock();
+        let grid = term.grid();
+        let above = above.min(Self::history_of(grid)) as i32;
+        (0..grid.screen_lines())
+            .map(|l| Self::row_text(grid, l as i32 - above))
+            .collect()
+    }
+
     /// **The visible grid, one string per line**, with the trailing blanks
     /// taken off -- a panel that draws 120 spaces per line draws nothing
     /// and scrolls forever.
@@ -164,14 +205,31 @@ impl LiveTerminal {
         let term = self.term.lock();
         let grid = term.grid();
         (0..grid.screen_lines())
-            .map(|l| {
-                let row = &grid[alacritty_terminal::index::Line(l as i32)];
-                let text: String = (0..grid.columns())
-                    .map(|c| row[alacritty_terminal::index::Column(c)].c)
-                    .collect();
-                text.trim_end().to_string()
-            })
+            .map(|l| Self::row_text(grid, l as i32))
             .collect()
+    }
+
+    /// One row of the grid as text, blanks at the end taken off.
+    ///
+    /// A NEGATIVE index is a line of history: that is how
+    /// `alacritty_terminal` addresses what scrolled off, and it is the whole
+    /// reason `lines_from` is three lines rather than a second reader.
+
+    #[note("pty-live-terminal-row-text")]
+    fn row_text(grid: &Screen, line: i32) -> String {
+        let row = &grid[alacritty_terminal::index::Line(line)];
+        let text: String = (0..grid.columns())
+            .map(|c| row[alacritty_terminal::index::Column(c)].c)
+            .collect();
+        text.trim_end().to_string()
+    }
+
+    /// How much history the grid holds, without borrowing the lock twice.
+
+    #[note("pty-live-terminal-history-of")]
+    fn history_of(grid: &Screen) -> usize {
+        use alacritty_terminal::grid::Dimensions as _;
+        grid.history_size()
     }
 
     /// Everything on the screen, as one block of text.
@@ -180,7 +238,41 @@ impl LiveTerminal {
         self.lines().join("\n")
     }
 
-    /// The grid this terminal was started with.
+    /// **Tells the shell the grid is a different size now.**
+    ///
+    /// TWO things are told, and leaving either out is a defect of its own.
+    /// The parser is resized so the next line wraps where the panel's edge
+    /// actually is, and **the pty is resized too** -- which is the half a
+    /// program asks about: `cargo` reads the width to lay out its columns,
+    /// and anything full-screen redraws itself from it. A parser resized
+    /// alone would wrap text the shell had already wrapped somewhere else.
+    ///
+    /// A size of zero in either direction is IGNORED rather than passed on.
+    /// A panel in the frame before its first layout measures zero, and a
+    /// terminal of zero columns is a terminal that cannot be drawn in or
+    /// reasoned about -- `alacritty_terminal` clamps it, and the shell on
+    /// the other side is told something no real window ever reports.
+
+    #[note("pty-live-terminal-resize")]
+    pub fn resize(&mut self, size: GridSize) {
+        if size.columns == 0 || size.lines == 0 || size == self.size {
+            return;
+        }
+        self.size = size;
+        self.term.lock().resize(size);
+        self.notifier
+            .0
+            .send(Msg::Resize(WindowSize {
+                num_lines: size.lines,
+                num_cols: size.columns,
+                cell_width: 8,
+                cell_height: 16,
+            }))
+            .ok();
+    }
+
+    /// The grid this terminal has NOW -- what it started with until
+    /// [`Self::resize`] says otherwise.
     #[note("pty-live-terminal-size")]
     pub fn size(&self) -> GridSize {
         self.size

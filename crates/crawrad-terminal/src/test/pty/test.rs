@@ -257,3 +257,145 @@ fn without_the_interrupt_the_shell_stays_busy() {
         term.text()
     );
 }
+
+/// **A command that makes the shell report the width the PTY told it.**
+///
+/// This is the half that matters, and the half a parser resized on its own
+/// would not prove: `cargo` lays out its columns from the width the pty
+/// reports, so a panel dragged wider has to reach the program, not just the
+/// grid we draw.
+///
+/// `stty size` writes `lines columns` on Unix. On Windows `mode con` writes
+/// a little report whose labels are TRANSLATED -- a pt-BR Windows says
+/// `Colunas:` -- so parsing it would pass on my machine and fail on a
+/// German one. PowerShell's `RawUI` reads the pseudo-console directly and
+/// says the number alone, in every locale.
+fn ask_the_width() -> &'static str {
+    match host_shell() {
+        ShellType::Cmd => "powershell -NoProfile -Command \"$Host.UI.RawUI.WindowSize.Width\"",
+        _ => "stty size",
+    }
+}
+
+#[test]
+fn a_resized_panel_tells_the_shell_and_the_shell_repeats_the_new_width() {
+    // 120 is the default; 64 is a panel someone dragged narrow.
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo crawrad-ready");
+    wait_for(&term, "crawrad-ready");
+
+    term.resize(GridSize {
+        columns: 64,
+        lines: 20,
+    });
+    assert_eq!(term.size().columns, 64, "the grid did not take the size");
+
+    term.send_line(ask_the_width());
+    let screen = wait_for(&term, "64");
+    // The number has to appear on a line of its OWN answer, not merely
+    // somewhere on a screen that still carries the command we typed.
+    let answered = screen
+        .lines()
+        .filter(|l| !l.contains("stty") && !l.contains("RawUI"))
+        .any(|l| l.split_whitespace().any(|word| word == "64"));
+    assert!(
+        answered,
+        "the shell was never told the panel is 64 columns wide:\n{screen}"
+    );
+}
+
+#[test]
+fn a_size_of_zero_is_ignored_because_a_panel_measures_zero_before_its_first_layout() {
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    let was = term.size();
+    term.resize(GridSize {
+        columns: 0,
+        lines: 0,
+    });
+    assert_eq!(term.size(), was, "zero must not reach the shell");
+    term.resize(GridSize {
+        columns: 80,
+        lines: 0,
+    });
+    assert_eq!(
+        term.size(),
+        was,
+        "zero lines must not reach the shell either"
+    );
+}
+
+#[test]
+fn what_scrolled_off_is_still_there_and_scrolling_up_reaches_it() {
+    // #200 says "the grid is what fits; what scrolled off is gone". That was
+    // wrong about the CAUSE, and the measurement is in this test:
+    // `alacritty_terminal` keeps 10 000 lines of history by default, so
+    // nothing was ever lost -- `lines` threw it away on the way to the
+    // screen by reading only the visible rows.
+    let term = LiveTerminal::start(
+        host_shell(),
+        ".",
+        GridSize {
+            columns: 80,
+            lines: 6,
+        },
+    )
+    .expect("the host's own shell has to start");
+    term.send_line("echo crawrad-oldest-line");
+    wait_for(&term, "crawrad-oldest-line");
+    for i in 0..20 {
+        term.send_line(&format!("echo crawrad-filler-{i}"));
+    }
+    wait_for(&term, "crawrad-filler-19");
+
+    // It is off the screen: this is the defect as a person meets it.
+    let screen = term.lines().join("\n");
+    assert!(
+        !screen.contains("crawrad-oldest-line"),
+        "the grid is six lines tall, so the first line cannot still be on it:\n{screen}"
+    );
+
+    // And it is in the history, which is the part nobody was reading.
+    let history = term.scrollback();
+    assert!(history > 6, "nothing was kept above the screen: {history}");
+
+    let scrolled = term.lines_from(history).join("\n");
+    assert!(
+        scrolled.contains("crawrad-oldest-line"),
+        "scrolled to the top, the first line did not come back. \
+         History is {history} lines. What came back:\n{scrolled}"
+    );
+}
+
+#[test]
+fn scrolling_past_the_top_stops_at_the_top_instead_of_failing() {
+    // A scroll gesture should not have to know the history's size to ask,
+    // and reaching the end of a list is not an error anywhere else either.
+    let term = LiveTerminal::start(
+        host_shell(),
+        ".",
+        GridSize {
+            columns: 80,
+            lines: 6,
+        },
+    )
+    .expect("the host's own shell has to start");
+    term.send_line("echo crawrad-anchor");
+    wait_for(&term, "crawrad-anchor");
+
+    let top = term.lines_from(term.scrollback());
+    let way_past = term.lines_from(usize::MAX);
+    assert_eq!(way_past, top, "past the top must be the top");
+}
+
+#[test]
+fn asking_for_no_scroll_is_exactly_the_visible_screen() {
+    // `lines_from(0)` and `lines` must not be two answers about the same
+    // rows: they share one row reader precisely so they cannot drift.
+    let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    term.send_line("echo crawrad-same");
+    wait_for(&term, "crawrad-same");
+    assert_eq!(term.lines_from(0), term.lines());
+}
