@@ -652,7 +652,13 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// sat in `ide_app/menu.rs` behind a `#[cfg(test)]`, costing the ratchet for
 /// code no shipped build contains. Measured by the gate: it refused 34_947
 /// and printed 34_942.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_942;
+/// Tightened to 34_941 on 10/12/2026 (-1): the chat chooses which ACP agent
+/// works now, and the registry card only installs or removes. Paid in full
+/// by keeping the new list OUT of the shell -- it is `AgentChoiceView` in
+/// `makepad-code-editor`, as the About box is -- and by moving two more
+/// `#[cfg(test)]` helpers into the test files that are their only callers.
+/// The shell ends a line SMALLER than it started, with a feature added.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_941;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

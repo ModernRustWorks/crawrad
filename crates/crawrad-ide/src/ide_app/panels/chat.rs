@@ -7,6 +7,7 @@ live_design! {
     use link::theme::*;
     use link::shaders::*;
     use link::crawrad_theme::*;
+    use makepad_code_editor::agent_choice_view::*;
 
     // ----------------------------------------------------------------- AI Cards
     // Each assistant card is an autonomous, decoupled, and self-contained component.
@@ -793,6 +794,10 @@ live_design! {
             btn_ai_memory = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🧠   Memory" }
             btn_ai_mcp = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🔌   MCP Tools" }
             btn_ai_agent = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🤖   Agents" }
+
+            // WHO IS WORKING NOW: one list, one mark. The widget carries
+            // the rule, so no screen has to remember it (#252).
+            who_list = <AgentChoiceView> {}
         }
     }
 

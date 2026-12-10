@@ -387,18 +387,14 @@ live_design! {
                                                     spacing: 5.0,
                                                     show_bg: true,
                                                     draw_bg: {
-                                                        instance is_active: 0.0
                                                         color: (CRAWRAD_ACP_CARD_BG)
                                                         uniform border_default: (CRAWRAD_ACP_CARD_BORDA)
-                                                        uniform border_active: (CRAWRAD_ACP_CARD_ACTIVE_BORDA)
 
                                                         fn pixel(self) -> vec4 {
                                                             let sdf = Sdf2d::viewport(self.pos * self.rect_size);
                                                             sdf.box(0.5, 0.5, self.rect_size.x - 1.0, self.rect_size.y - 1.0, 6.0);
                                                             sdf.fill_keep(self.color);
-                                                            let border_c = mix(self.border_default, self.border_active, self.is_active);
-                                                            let border_w = mix(1.0, 1.5, self.is_active);
-                                                            sdf.stroke(border_c, border_w);
+                                                            sdf.stroke(self.border_default, 1.0);
                                                             return sdf.result;
                                                         }
                                                     }
@@ -408,7 +404,6 @@ live_design! {
                                                         reg_agent_name = <CrawradLabel> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_ENFASE), text_style: <THEME_FONT_BOLD> { font_size: 11.5 } }, text: "" }
                                                         reg_badge_box = <RoundedView> { width: Fit, height: Fit, padding: { left: 6.0, right: 6.0, top: 1.0, bottom: 2.0 }, draw_bg: { color: (CRAWRAD_FLUTUANTE), border_size: 1.0, border_radius: 4.0, border_color: (CRAWRAD_DIVISOR) }, reg_agent_badge = <CrawradLabelMuted> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_SECUNDARIO), text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }, text: "" } }
                                                         reg_installed_box = <RoundedView> { visible: false, width: Fit, height: Fit, padding: { left: 6.0, right: 6.0, top: 1.0, bottom: 2.0 }, draw_bg: { color: (CRAWRAD_ACP_INSTALLED_BG), border_size: 1.0, border_radius: 4.0, border_color: (CRAWRAD_ACP_INSTALLED_BORDA) }, reg_installed_lbl = <CrawradLabel> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_ACP_INSTALLED_TEXTO), text_style: <THEME_FONT_BOLD> { font_size: 8.5 } }, text: "Installed" } }
-                                                        reg_active_box = <RoundedView> { visible: false, width: Fit, height: Fit, padding: { left: 6.0, right: 6.0, top: 1.0, bottom: 2.0 }, draw_bg: { color: (CRAWRAD_ACP_ACTIVE_BG), border_size: 1.0, border_radius: 4.0, border_color: (CRAWRAD_ACP_ACTIVE_BORDA) }, reg_active_lbl = <CrawradLabel> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_ACP_ACTIVE_TEXTO), text_style: <THEME_FONT_BOLD> { font_size: 8.5 } }, text: "In use" } }
                                                         <CrawradFiller> {}
                                                         reg_agent_action = <CrawradPrimaryButton> { width: Fit, height: 24.0, text: "" }
                                                     }

@@ -7,7 +7,7 @@ author:
 created: 
 title: "mcp_install_agent"
 tags: []
-signature: "pub fn mcp_install_agent (id : & str ,) -> Result < (String , std :: sync :: mpsc :: Receiver < Result < String , String > >) , String >"
+signature: "pub fn mcp_install_agent (id : & str , cfg : & mut crate :: AcpConfig ,) -> Result < Option < (String , std :: sync :: mpsc :: Receiver < InstallEnding >) > , String >"
 ---
 
 MCP tool handler for `acp.install_agent`.
@@ -19,8 +19,10 @@ Returns an error if the agent is not found or has no binary distribution.
 # Examples
 
 ```rust
-use crawrad_agent::acp_registry::mcp_install_agent;
+use crawrad_agent::{AcpConfig, acp_registry::mcp_install_agent};
 
-let res = mcp_install_agent("unknown-agent-id");
-assert!(res.is_err());
+let mut cfg = AcpConfig::default();
+// An id the registry does not carry is refused, and says which one.
+let err = mcp_install_agent("no-such-agent", &mut cfg).unwrap_err();
+assert!(err.contains("no-such-agent"), "{err}");
 ```

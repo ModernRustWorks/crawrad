@@ -421,6 +421,25 @@ fn shift_com_seta_redimensiona_e_nao_move() {
 /// The Makepad shell, as text.
 use super::casca::CASCA;
 
+/// The commands a key fires in a given keymap scheme.
+///
+/// A TEST helper, and here because of that: it lived in the shell's own
+/// `ide_app/keyboard.rs` behind a `#[cfg(test)]`, costing the shell's line
+/// ratchet for code no shipped build ever contains.
+fn commands_with_scheme(
+    tecla: KeyCode,
+    m: &KeyModifiers,
+    do_campo: bool,
+    esquema: crawrad_actions::KeymapScheme,
+) -> Vec<teclado::Comando> {
+    let matches = |c: &str| teclado::matches_shortcut(c, tecla, m);
+    crawrad_actions::key_routing::commands_with_scheme(
+        &teclado::press(tecla, m, &matches),
+        do_campo,
+        esquema,
+    )
+}
+
 /// The bridge, as text.
 const PONTE: &str = include_str!("../../ide_app/keyboard.rs");
 const ROTEADOR: &str = include_str!("../../../../crawrad-actions/src/key_routing.rs");
@@ -710,10 +729,10 @@ fn keyboard_schemes_toggle_build_and_run_commands() {
 
     // Test directly via commands_with_scheme
     let run_modern =
-        teclado::commands_with_scheme(f5, &nada(), false, crawrad_actions::KeymapScheme::Modern);
+        commands_with_scheme(f5, &nada(), false, crawrad_actions::KeymapScheme::Modern);
     assert!(run_modern.contains(&Comando::Acao("project.run")));
 
-    let build_modern = teclado::commands_with_scheme(
+    let build_modern = commands_with_scheme(
         KeyCode::KeyB,
         &ctrl_shift_b,
         false,
@@ -722,15 +741,15 @@ fn keyboard_schemes_toggle_build_and_run_commands() {
     assert!(build_modern.contains(&Comando::Acao("project.build_manager")));
 
     let run_classic =
-        teclado::commands_with_scheme(f9, &nada(), false, crawrad_actions::KeymapScheme::Classic);
+        commands_with_scheme(f9, &nada(), false, crawrad_actions::KeymapScheme::Classic);
     assert!(run_classic.contains(&Comando::Acao("project.run")));
 
     let build_classic =
-        teclado::commands_with_scheme(f9, &shift_f9, false, crawrad_actions::KeymapScheme::Classic);
+        commands_with_scheme(f9, &shift_f9, false, crawrad_actions::KeymapScheme::Classic);
     assert!(build_classic.contains(&Comando::Acao("project.build_manager")));
 
     let gen_classic =
-        teclado::commands_with_scheme(f9, &ctrl_f9, false, crawrad_actions::KeymapScheme::Classic);
+        commands_with_scheme(f9, &ctrl_f9, false, crawrad_actions::KeymapScheme::Classic);
     assert!(gen_classic.contains(&Comando::Acao("project.generate")));
 
     // Test dynamic switching of active scheme
@@ -769,8 +788,7 @@ fn definition_and_back_forward_keys_reach_the_catalog() {
         alt,
         ..Default::default()
     };
-    let hit =
-        |key, mods: &KeyModifiers, scheme| teclado::commands_with_scheme(key, mods, false, scheme);
+    let hit = |key, mods: &KeyModifiers, scheme| commands_with_scheme(key, mods, false, scheme);
     let vs = crawrad_actions::KeymapScheme::Modern;
     let go = |id: &'static str| vec![Comando::Acao(id)];
     assert_eq!(
@@ -814,8 +832,7 @@ fn format_document_keys_reach_the_catalog() {
         shift,
         alt,
     };
-    let hit =
-        |key, mods: &KeyModifiers, scheme| teclado::commands_with_scheme(key, mods, false, scheme);
+    let hit = |key, mods: &KeyModifiers, scheme| commands_with_scheme(key, mods, false, scheme);
     let go = |id: &'static str| vec![Comando::Acao(id)];
     assert_eq!(
         hit(KeyCode::KeyF, &m(false, true, true), vs),
@@ -851,8 +868,7 @@ fn find_references_keys_reach_the_catalog() {
         shift,
         alt,
     };
-    let hit =
-        |key, mods: &KeyModifiers, scheme| teclado::commands_with_scheme(key, mods, false, scheme);
+    let hit = |key, mods: &KeyModifiers, scheme| commands_with_scheme(key, mods, false, scheme);
     let go = |id: &'static str| vec![Comando::Acao(id)];
     assert_eq!(
         hit(KeyCode::F12, &m(false, true, true), vs),
@@ -888,7 +904,7 @@ fn save_all_key_reaches_the_catalog_in_the_classic_scheme() {
         shift: true,
         ..Default::default()
     };
-    let hit = |scheme| teclado::commands_with_scheme(KeyCode::KeyS, &ctrl_shift, false, scheme);
+    let hit = |scheme| commands_with_scheme(KeyCode::KeyS, &ctrl_shift, false, scheme);
     assert_eq!(hit(classic), vec![Comando::Acao("file.save_all")]);
     assert!(!hit(vs).contains(&Comando::Acao("file.save_all")));
 }
@@ -909,7 +925,7 @@ fn rename_symbol_key_reaches_the_catalog_in_the_classic_scheme() {
         shift: true,
         ..Default::default()
     };
-    let hit = |scheme| teclado::commands_with_scheme(KeyCode::KeyE, &ctrl_shift, false, scheme);
+    let hit = |scheme| commands_with_scheme(KeyCode::KeyE, &ctrl_shift, false, scheme);
     assert_eq!(hit(classic), vec![Comando::Acao("editor.rename_symbol")]);
     assert!(!hit(vs).contains(&Comando::Acao("editor.rename_symbol")));
 }

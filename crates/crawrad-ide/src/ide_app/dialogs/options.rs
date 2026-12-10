@@ -39,7 +39,7 @@ use crawrad_note::note;
 pub use crawrad_project::options::{FONT_SIZES, TAB_SIZES};
 
 #[note("ide-app-dialogs-options-agentinstall")]
-type AgentInstall = std::sync::mpsc::Receiver<Result<String, String>>;
+type AgentInstall = std::sync::mpsc::Receiver<acp_registry::InstallEnding>;
 
 #[note("ide-app-dialogs-options-scheme")]
 pub(crate) fn scheme(i: usize, part: &str) -> [LiveId; 1] {
@@ -571,7 +571,7 @@ impl IdeApp {
             }
         }
         if let Some((t, _)) = dlg.text_input(id!(opt_ai_endpoint)).returned(actions) {
-            self.acp_config.endpoint = t.trim().to_string();
+            self.acp_config.type_endpoint(t.trim());
             self.save_acp_config();
         }
         for flag in crawrad_agent::acp::AcpFlag::ALL {
@@ -809,7 +809,7 @@ impl IdeApp {
         if dlg.button(id!(opt_save)).clicked(actions) {
             let endp = dlg.text_input(id!(opt_ai_endpoint)).text();
             if !endp.trim().is_empty() {
-                self.acp_config.endpoint = endp.trim().to_string();
+                self.acp_config.type_endpoint(endp.trim());
             }
             self.save_acp_config();
 
@@ -863,17 +863,14 @@ impl IdeApp {
         res: crawrad_agent::acp_registry::AgentClickResult,
     ) {
         use crawrad_agent::acp_registry::AgentClickResult as Click;
-        match res {
-            Click::Connected(msg) => {
-                self.chat.acp_registry_feedback = Some(msg);
-                self.warm_live_agent(cx);
-            }
-            Click::NeedsRequirement(msg) => {
-                self.chat.acp_registry_feedback = Some(msg);
-            }
-            Click::InstallStarted(name, rx) => self.watch_agent_install(&name, rx),
-            Click::Ignored => {}
-        }
+        let said = match res {
+            Click::Installed(name) => format!("{name} is ready — pick it in the chat"),
+            Click::Removed(name) => format!("Removed {name}"),
+            Click::NeedsRequirement(msg) => msg,
+            Click::InstallStarted(name, rx) => return self.watch_agent_install(&name, rx),
+        };
+        self.chat.acp_registry_feedback = Some(said);
+        self.redraw_options(cx);
     }
 
     #[note("ide-app-dialogs-options-ideapp-save-acp-config")]
@@ -969,8 +966,8 @@ impl IdeApp {
             .as_ref()
             .and_then(|rx| rx.try_recv().ok());
         let Some(res) = got else { return };
-        self.chat.acp_registry_feedback =
-            Some(res.map(|n| format!("Installed {n}")).unwrap_or_else(|e| e));
+        let told = acp_registry::finish_install(res, &mut self.acp_config);
+        self.chat.acp_registry_feedback = Some(told);
         self.chat.acp_install_rx = None;
         self.redraw_options(cx);
     }

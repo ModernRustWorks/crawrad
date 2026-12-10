@@ -56,10 +56,12 @@ impl IdeApp {
             if self.is_agent_failing() {
                 self.open_acp_diagnostic(cx);
             }
+        } else if self.pick_agent_choice(cx, actions) {
         } else if self.chat_tool("btn_ai_attach").clicked(actions) {
             let p = self.painel(Panel::Chat).view(id!(ai_context_popup));
             let abrir = !p.visible();
             if abrir {
+                self.show_agent_choices(cx);
                 self.posicionar_context_popup(cx);
                 self.chat_shows(cx, id!(ai_slash_popup), false);
                 self.chat_shows(cx, id!(ai_model_dropdown), false);

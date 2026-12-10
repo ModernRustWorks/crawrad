@@ -416,3 +416,71 @@ fn hero_labels_carry_the_real_agent_state() {
     let ready = crate::chat_layout::hero_labels(&[], AgentState::Ready, true);
     assert_eq!(ready[2].1, "🟢 Connected · ready");
 }
+
+/// **Only ONE agent can be the one in use.**
+///
+/// The owner opened the list and found Agoragentic, Auggie CLI and Claude
+/// Agent all wearing the "In use" badge at once, while the page's own
+/// diagnostic said it was talking to `claude`. They are all distributed by
+/// `npx`, so the launch program of every one of them is the string "npx" --
+/// and the card asked "is the saved endpoint my launch program?".
+///
+/// `npx` is not an identity. The answer was yes for all of them.
+#[test]
+fn only_one_agent_in_the_list_can_be_the_one_in_use() {
+    let agents = parse_registry_json(&fixture_json()).expect("fixture");
+    let npx: Vec<&AcpAgentEntry> = agents
+        .iter()
+        .filter(|a| a.distribution_kind() == Some("npx"))
+        .collect();
+    assert!(
+        npx.len() >= 3,
+        "the registry must carry several npx agents for this to mean anything, got {}",
+        npx.len()
+    );
+
+    // Connected to Agoragentic, as the owner was.
+    let cfg = crate::AcpConfig {
+        agent_id: "agoragentic-acp".into(),
+        endpoint: "npx".into(),
+        provider: "Agoragentic (ACP)".into(),
+        ..Default::default()
+    };
+
+    let wearing: Vec<&str> = agents
+        .iter()
+        .filter(|a| a.is_active(&cfg))
+        .map(|a| a.id.as_str())
+        .collect();
+    assert_eq!(
+        wearing,
+        vec!["agoragentic-acp"],
+        "exactly one agent is in use, and it is the one that was chosen"
+    );
+}
+
+/// **Choosing an agent REMEMBERS which agent it was.**
+///
+/// It wrote the literal `"custom"` over the identity of every agent the
+/// registry offers, which is why the list could not tell them apart and the
+/// page reported one agent's name over another agent's connection.
+#[test]
+fn choosing_an_agent_records_which_agent_it_was() {
+    let agents = parse_registry_json(&fixture_json()).expect("fixture");
+    let claude = agents
+        .iter()
+        .find(|a| a.id == "claude-acp")
+        .expect("claude in the fixture");
+    let mut cfg = crate::AcpConfig::default();
+    claude.remember_in(&mut cfg);
+    assert_eq!(cfg.agent_id, "claude-acp", "the identity is the id");
+    assert_eq!(cfg.provider, claude.provider_key);
+
+    // And the list agrees with what was just chosen -- only that one.
+    let wearing: Vec<&str> = agents
+        .iter()
+        .filter(|a| a.is_active(&cfg))
+        .map(|a| a.id.as_str())
+        .collect();
+    assert_eq!(wearing, vec!["claude-acp"]);
+}

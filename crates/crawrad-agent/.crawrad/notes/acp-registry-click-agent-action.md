@@ -10,7 +10,7 @@ tags: []
 signature: "pub fn click_agent_action (agent : & AcpAgentEntry , cfg : & mut crate :: AcpConfig) -> AgentClickResult"
 ---
 
-Handles clicking the primary action button for an agent in the catalog.
+Toggles whether an agent is on the shelf, saying what it just did.
 
 # Examples
 
@@ -35,7 +35,10 @@ let entry = AcpAgentEntry {
     website: None,
     distribution: None,
 };
-let mut cfg = AcpConfig::default();
-let res = click_agent_action(&entry, &mut cfg);
-assert!(matches!(res, AgentClickResult::NeedsRequirement(_)));
+// The card's one button is a TOGGLE of the shelf, and only of the shelf.
+let mut cfg = AcpConfig { installed: Vec::new(), ..Default::default() };
+assert!(matches!(click_agent_action(&entry, &mut cfg), AgentClickResult::Installed(_)));
+assert!(cfg.installed.iter().any(|id| id == "test"));
+assert!(matches!(click_agent_action(&entry, &mut cfg), AgentClickResult::Removed(_)));
+assert!(cfg.installed.is_empty());
 ```

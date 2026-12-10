@@ -212,6 +212,13 @@ pub struct AcpConfig {
     /// Mode for reviewing and applying agent code edits (wait_for_approval, show_and_apply, apply_directly).
     #[serde(default)]
     pub diff_review_mode: super::diff_review::DiffReviewMode,
+    /// **The agents on the shelf**, by registry id: what the chat may offer.
+    ///
+    /// Installing adds one; choosing is a separate act, recorded in
+    /// `agent_id`. Keeping the two apart is what stops a list from showing
+    /// several agents in use at once (#252).
+    #[serde(default)]
+    pub installed: Vec<String>,
     /// Saved model selection history per provider.
     #[serde(default)]
     pub models_per_provider: HashMap<String, String>,
@@ -229,6 +236,27 @@ pub struct AcpConfig {
     pub extra_fields: HashMap<String, serde_json::Value>,
 }
 
+impl AcpConfig {
+    /// **The user typed a launch command themselves.**
+    ///
+    /// The identity stops naming whichever agent was chosen from the
+    /// registry, because the list would otherwise keep lighting up an agent
+    /// that is no longer the one being run (#252).
+    ///
+    /// Typing nothing new changes nothing: the Save button reads the box
+    /// back whether it was touched or not, and that must not quietly turn a
+    /// chosen agent into a custom command.
+    #[note("acp-acpconfig-type-endpoint")]
+    pub fn type_endpoint(&mut self, endpoint: &str) {
+        let typed = endpoint.trim();
+        if typed == self.endpoint {
+            return;
+        }
+        self.endpoint = typed.to_string();
+        self.agent_id = crate::acp_registry::CUSTOM_AGENT_ID.to_string();
+    }
+}
+
 impl Default for AcpConfig {
     fn default() -> Self {
         Self {
@@ -242,6 +270,7 @@ impl Default for AcpConfig {
             enable_thinking: true,
             allow_native_agent_tools: false,
             diff_review_mode: super::diff_review::DiffReviewMode::WaitForApproval,
+            installed: Vec::new(),
             models_per_provider: HashMap::new(),
             custom_models_by_provider: HashMap::new(),
             custom_models: Vec::new(),

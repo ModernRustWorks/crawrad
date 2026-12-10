@@ -296,6 +296,40 @@ impl IdeApp {
         self.painel(Panel::Chat).redraw(cx);
     }
 
+    /// **Shows who the chat can be pointed at**, with the one mark.
+    #[note("ide-app-chat-bar-ideapp-show-agent-choices")]
+    pub fn show_agent_choices(&mut self, cx: &mut Cx) {
+        let agents = crawrad_agent::acp_registry::search_registry("");
+        let rows = crawrad_agent::acp_shelf::offered(&agents, &self.acp_config);
+        self.who_list().set_agents(cx, &rows);
+    }
+
+    /// **Points the chat at the agent that was clicked.**
+    #[note("ide-app-chat-bar-ideapp-pick-agent-choice")]
+    pub fn pick_agent_choice(&mut self, cx: &mut Cx, actions: &Actions) -> bool {
+        use makepad_code_editor::agent_choice_view::AgentChoiceAction as Pick;
+        match self.who_list().action(actions) {
+            Pick::Manage => self.open_options(cx),
+            Pick::Pick(i) => {
+                let agents = crawrad_agent::acp_registry::search_registry("");
+                if crawrad_agent::acp_shelf::choose_nth(i, &agents, &mut self.acp_config) {
+                    let _ = self.acp_config.save();
+                    self.warm_live_agent(cx);
+                }
+            }
+            Pick::None => return false,
+        }
+        self.chat_shows(cx, id!(ai_context_popup), false);
+        true
+    }
+
+    /// The chat's agent list, inside the "+" menu.
+    fn who_list(&self) -> makepad_code_editor::agent_choice_view::AgentChoiceViewRef {
+        use makepad_code_editor::agent_choice_view::AgentChoiceViewWidgetRefExt;
+        self.painel(Panel::Chat)
+            .agent_choice_view(id!(ai_context_popup.ctx_list.who_list))
+    }
+
     #[note("ide-app-chat-bar-ideapp-posicionar-context-popup")]
     pub fn posicionar_context_popup(&mut self, cx: &mut Cx) {
         let chat = self.painel(Panel::Chat);

@@ -7,15 +7,15 @@ author:
 created: 
 title: "AcpAgentEntry::is_active"
 tags: []
-signature: "pub fn is_active (& self , endpoint : & str , provider : & str) -> bool"
+signature: "pub fn is_active (& self , cfg : & crate :: AcpConfig) -> bool"
 ---
 
-Checks if this agent entry matches the currently active endpoint or provider.
+Tells whether this entry is the agent that is in use right now.
 
 # Examples
 
 ```rust
-use crawrad_agent::AcpAgentEntry;
+use crawrad_agent::{AcpAgentEntry, AcpConfig};
 
 let entry = AcpAgentEntry {
     id: "test".to_string(),
@@ -34,5 +34,18 @@ let entry = AcpAgentEntry {
     website: None,
     distribution: None,
 };
-assert!(entry.is_active("test-cmd", ""));
+// Chosen by IDENTITY: the one agent saved is the one in use.
+let chosen = AcpConfig { agent_id: "test".into(), ..Default::default() };
+assert!(entry.is_active(&chosen));
+let other = AcpConfig { agent_id: "claude-acp".into(), ..Default::default() };
+assert!(!entry.is_active(&other));
+
+// Only a config that names NO agent falls back to the command it runs.
+// A config built from `Default` always names one, so it never gets here.
+let nameless = AcpConfig {
+    agent_id: String::new(),
+    endpoint: "test-cmd".into(),
+    ..Default::default()
+};
+assert!(entry.is_active(&nameless));
 ```
