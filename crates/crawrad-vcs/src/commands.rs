@@ -306,6 +306,12 @@ fn git_quiet(root: &Path, args: &[&str]) -> Result<String, String> {
 ///
 /// A phrase for the status bar; a repository before its first commit has
 /// no last commit, and that is one of them.
+#[note("commands-blame")]
+pub fn blame(root: &Path, path: &str) -> Result<crate::blame::Blame, String> {
+    let said = git_out(root, &["blame", "--porcelain", "--", path])?;
+    Ok(crate::blame::Blame::parse(&said))
+}
+
 #[note("commands-last-commit")]
 pub fn last_commit(root: &Path) -> Result<String, String> {
     git_out(root, &["log", "-1", "--format=%s"]).map(|s| s.trim().to_string())
