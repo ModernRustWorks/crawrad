@@ -7,9 +7,7 @@
 use std::path::Path;
 
 use super::super::*;
-use crawrad_agent::{
-    CheckStatus, DiagnosticAction, DiagnosticCheck, DiagnosticReport, DiagnosticStep,
-};
+use crawrad_agent::{DiagnosticAction, DiagnosticStep};
 
 /// Number of allocated button slots for actions in the dialog footer.
 ///
@@ -35,41 +33,6 @@ pub fn diag_action_id(i: usize) -> [LiveId; 1] {
 /// Returns the widget LiveId path for check label `i`.
 pub fn diag_check_id(i: usize) -> [LiveId; 1] {
     [LiveId::from_str(&format!("diag_check_{i}"))]
-}
-
-/// Returns the visual status mark corresponding to CheckStatus.
-pub fn check_status_mark(status: CheckStatus) -> &'static str {
-    match status {
-        CheckStatus::Passed => "✓",
-        CheckStatus::Failed => "✕",
-        CheckStatus::NotAttempted => "—",
-    }
-}
-
-/// Formats a single diagnostic check line.
-pub fn format_check_line(check: &DiagnosticCheck) -> String {
-    let mark = check_status_mark(check.status);
-    format!("{mark} {}: {}", check.step.label(), check.detail)
-}
-
-/// Formats all check lines in report order.
-pub fn format_check_lines(report: &DiagnosticReport) -> Vec<String> {
-    report.checks.iter().map(format_check_line).collect()
-}
-
-/// Returns all button labels for the actions in the report.
-pub fn action_button_labels(report: &DiagnosticReport) -> Vec<String> {
-    report.actions.iter().map(|a| a.label()).collect()
-}
-
-/// Pure decision: whether clicking on the agent chip should open the diagnostic.
-pub fn should_open_diagnostic_on_chip_click(
-    link: crawrad_agent::chat_layout::ChipLink,
-    live_failed: bool,
-) -> bool {
-    link == crawrad_agent::chat_layout::ChipLink::Failed
-        || link == crawrad_agent::chat_layout::ChipLink::Cli
-        || live_failed
 }
 
 /// Fallback helper to open a file in the system's default program if the IDE editor cannot open it.
@@ -102,7 +65,7 @@ impl IdeApp {
             self.chat.live.status(),
         );
         let live_failed = self.chat.live.live_failure().is_some();
-        should_open_diagnostic_on_chip_click(chip.link, live_failed)
+        chip.link.opens_diagnostic(live_failed)
     }
 
     /// Opens the ACP diagnostic dialog and triggers background execution.
@@ -193,7 +156,7 @@ impl IdeApp {
         }
 
         // 1. The checks, in order
-        let check_lines = format_check_lines(report);
+        let check_lines = report.check_lines();
         for (i, line) in check_lines.iter().enumerate().take(DIAGNOSTIC_CHECK_SLOTS) {
             dlg.label(&diag_check_id(i)).set_text(cx, line);
         }
@@ -213,7 +176,7 @@ impl IdeApp {
             .set_text(cx, &format!("Detected agents: {detected_str}"));
 
         // 3. The buttons, one per DiagnosticAction
-        let button_labels = action_button_labels(report);
+        let button_labels = report.action_labels();
         for i in 0..DIAGNOSTIC_ACTION_SLOTS {
             let btn = dlg.button(&diag_action_id(i));
             if let Some(label) = button_labels.get(i) {
@@ -290,7 +253,3 @@ impl IdeApp {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "../../test/ide_app/acp_diagnostic/test.rs"]
-mod test;
