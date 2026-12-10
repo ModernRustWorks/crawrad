@@ -1,0 +1,35 @@
+[package]
+name = "portadb-derive"
+publish = false
+version = "0.1.0"
+edition = "2024"
+authors = ["PortaDB Contributors"]
+description = "The #[derive(FromRow)]: a row is decoded into a struct by the compiler, not by hand"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/example/portadb"
+keywords = ["database", "sql", "derive", "macro", "row"]
+categories = ["database", "development-tools::procedural-macro-helpers"]
+
+[lib]
+proc-macro = true
+
+# **Compile-time only**, which is why it is a crate of its own and not a module
+# of `portadb-core`. A proc-macro crate is a compiler plugin: it is not linked
+# into the application that uses the derive, so `syn` and `quote` never reach
+# the binary of somebody who only wanted to read a table.
+#
+# The same split `crawrad-component-derive` makes, for the same reason.
+[dependencies]
+proc-macro2 = "1.0"
+quote = "1.0"
+syn = { version = "2.0", features = ["full", "extra-traits"] }
+
+# The tests derive against the facade, because that is the path the generated
+# code names. A dev-dependency back onto a crate that dev-depends on this one
+# is allowed and does not make a build cycle: neither needs the other to be
+# BUILT, only to be TESTED.
+[dev-dependencies]
+portadb = { path = "../portadb" }
+
+[lints]
+workspace = true

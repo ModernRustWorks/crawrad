@@ -1,70 +1,24 @@
 use std::ops::ControlFlow;
 
 use portadb::row_ref::column_index;
-use portadb::{
-    ConnectOptions, Connection, Database, Error, FromRow, NamedParams, RowRef, Value, decode,
-};
+use portadb::{ConnectOptions, Connection, Database, Error, FromRow, NamedParams, RowRef, Value};
+use portadb_derive::FromRow;
 
-#[derive(Debug, PartialEq, Eq)]
+// **These were written by hand until #154.** Sixty lines of index plumbing
+// that said nothing the field lists above did not already say, with the
+// column names as strings a typo could hide in. The derive generates exactly
+// what was here -- and these tests, unchanged, are what proves it.
+#[derive(Debug, PartialEq, Eq, FromRow)]
 struct Person {
     id: i64,
     name: String,
     bio: Option<String>,
 }
 
-struct PersonPlan {
-    id_idx: usize,
-    name_idx: usize,
-    bio_idx: usize,
-}
-
-impl FromRow for Person {
-    type Plan = PersonPlan;
-
-    fn plan(columns: &[String]) -> Result<Self::Plan, Error> {
-        let id_idx = column_index(columns, "id")?;
-        let name_idx = column_index(columns, "name")?;
-        let bio_idx = column_index(columns, "bio")?;
-        Ok(PersonPlan {
-            id_idx,
-            name_idx,
-            bio_idx,
-        })
-    }
-
-    fn from_row<R: RowRef + ?Sized>(plan: &Self::Plan, row: &R) -> Result<Self, Error> {
-        let id = decode(row, plan.id_idx)?;
-        let name = decode(row, plan.name_idx)?;
-        let bio = decode(row, plan.bio_idx)?;
-        Ok(Self { id, name, bio })
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, FromRow)]
 struct StrictPerson {
     id: i64,
     bio: String,
-}
-
-struct StrictPersonPlan {
-    id_idx: usize,
-    bio_idx: usize,
-}
-
-impl FromRow for StrictPerson {
-    type Plan = StrictPersonPlan;
-
-    fn plan(columns: &[String]) -> Result<Self::Plan, Error> {
-        let id_idx = column_index(columns, "id")?;
-        let bio_idx = column_index(columns, "bio")?;
-        Ok(StrictPersonPlan { id_idx, bio_idx })
-    }
-
-    fn from_row<R: RowRef + ?Sized>(plan: &Self::Plan, row: &R) -> Result<Self, Error> {
-        let id = decode(row, plan.id_idx)?;
-        let bio = decode(row, plan.bio_idx)?;
-        Ok(Self { id, bio })
-    }
 }
 
 /// Needs a column no test table has.
