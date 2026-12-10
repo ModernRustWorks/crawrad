@@ -304,6 +304,13 @@ pub const ENVIRONMENT: DialogSpec = DialogSpec {
     controls: &[one("view", ControlKind::Check)],
 };
 
+#[note("dialogs-table-about")]
+pub const ABOUT: DialogSpec = DialogSpec {
+    name: "about",
+    root: ["about_dialog", "dlg"],
+    controls: &[],
+};
+
 #[note("dialogs-table-mcp")]
 pub const MCP: DialogSpec = DialogSpec {
     name: "mcp",
@@ -502,7 +509,7 @@ pub const TEMPLATES: DialogSpec = DialogSpec {
 };
 
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 27] = [
+pub const GENERATED: [DialogSpec; 28] = [
     ITEMS,
     LINES,
     RENAME,
@@ -520,6 +527,7 @@ pub const GENERATED: [DialogSpec; 27] = [
     ICONS,
     MEMORY,
     ENVIRONMENT,
+    ABOUT,
     MCP,
     ACP_DIAGNOSTIC,
     NOTE,
