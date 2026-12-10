@@ -47,6 +47,7 @@ members = [
     "components/datagrid-sql",
     "components/portadb",
     "components/portadb-core",
+    "components/portadb-derive",
     "components/portadb-memory",
     "components/portadb-postgres",
     "components/portadb-redis",

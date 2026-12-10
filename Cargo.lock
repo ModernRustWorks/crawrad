@@ -4261,6 +4261,7 @@ version = "0.1.0"
 dependencies = [
  "criterion",
  "portadb-core",
+ "portadb-derive",
  "portadb-memory",
  "portadb-postgres",
  "portadb-redis",
@@ -4285,6 +4286,16 @@ version = "0.1.0"
 dependencies = [
  "crawrad-component",
  "crawrad-component-derive",
+]
+
+[[package]]
+name = "portadb-derive"
+version = "0.1.0"
+dependencies = [
+ "portadb",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]

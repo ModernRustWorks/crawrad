@@ -3,37 +3,17 @@ use std::ops::ControlFlow;
 
 use portadb::error::Error;
 use portadb::params;
-use portadb::row_ref::{FromRow, RowRef};
 use portadb::{
     BoxFuture, ConnectOptions, Connection, Database, Driver, DriverConnection, DriverTransaction,
     NamedParams, Row, Value, register_driver,
 };
+use portadb_derive::FromRow;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+// **Written by hand until #154**, like the ones in `query_as_test.rs`.
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
 struct Person {
     id: i64,
     name: String,
-}
-
-struct PersonPlan {
-    id_idx: usize,
-    name_idx: usize,
-}
-
-impl FromRow for Person {
-    type Plan = PersonPlan;
-
-    fn plan(columns: &[String]) -> Result<Self::Plan, Error> {
-        let id_idx = portadb::row_ref::column_index(columns, "id")?;
-        let name_idx = portadb::row_ref::column_index(columns, "name")?;
-        Ok(PersonPlan { id_idx, name_idx })
-    }
-
-    fn from_row<R: RowRef + ?Sized>(plan: &Self::Plan, row: &R) -> Result<Self, Error> {
-        let id: i64 = portadb::row_ref::decode(row, plan.id_idx)?;
-        let name: String = portadb::row_ref::decode(row, plan.name_idx)?;
-        Ok(Person { id, name })
-    }
 }
 
 // ---------------------------------------------------------------------------
