@@ -1,0 +1,430 @@
+//! **A terminal you type into** (#200).
+//!
+//! The panel showed the shell's text in a label and took commands in a box
+//! under it: no cursor, no colour, no arrow to walk the history, no Tab to
+//! complete, no Ctrl+C at the prompt. The owner, with VS Code's terminal
+//! as the reference: *"um terminal simples como é no vscode"*.
+//!
+//! So this widget draws the grid the shell wrote -- each run in its own
+//! colour, on its own paper -- with the cursor where the shell's is, and
+//! sends every key it is given to the shell as a terminal would. It knows
+//! no pty: it is handed a [`TermScreen`] and answers with bytes to send.
+//! The types are its own because this crate ships inside user apps under
+//! MIT/Apache, and the terminal engine is GPL: the IDE converts.
+//!
+//! Its size in CELLS is measured here, from the font, because only the
+//! drawer knows the font: the owner of the shell reads [`TerminalView::grid`]
+//! and resizes the pty when it changes, so a program wraps where the panel
+//! does.
+
+use crate::terminal_keys::{Held, Key, bytes_of};
+use makepad_widgets::*;
+
+live_design! {
+    use link::widgets::*;
+    use link::theme::*;
+
+    pub TerminalView = {{TerminalView}} {
+        width: Fill, height: Fill,
+        padding: 6.0,
+        draw_bg: { color: #1e1e1e }
+        draw_paper: { color: #1e1e1e }
+        draw_cursor: { color: #aeafad }
+        draw_text: {
+            text_style: <THEME_FONT_CODE> {}
+            color: #cccccc
+        }
+    }
+}
+
+/// An ink as a terminal names it: the scheme decides the colour of all but `Rgb`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TermInk {
+    Foreground,
+    Background,
+    /// One of the sixteen colours of the scheme.
+    Slot(u8),
+    Rgb(u8, u8, u8),
+}
+
+/// A stretch of a row drawn one way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TermRun {
+    pub text: String,
+    pub ink: TermInk,
+    pub paper: TermInk,
+    pub bold: bool,
+    pub dim: bool,
+    pub underline: bool,
+}
+
+/// What the view shows: the rows, the cursor as (row, column) when shown,
+/// and how many lines of history lie above, so scrolling stops at the top.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct TermScreen {
+    pub rows: Vec<Vec<TermRun>>,
+    pub cursor: Option<(usize, usize)>,
+    pub history: usize,
+}
+
+/// What the view asks of whoever owns the shell.
+#[derive(Clone, Debug, DefaultNone)]
+pub enum TerminalViewAction {
+    /// These bytes, typed into the shell.
+    Send(String),
+    None,
+}
+
+/// The sixteen colours of the scheme, VS Code's dark one, by slot.
+const SLOTS: [u32; 16] = [
+    0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5, 0x666666,
+    0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff,
+];
+
+fn rgb(hex: u32) -> Vec4 {
+    let [_, r, g, b] = hex.to_be_bytes();
+    vec4(
+        f32::from(r) / 255.0,
+        f32::from(g) / 255.0,
+        f32::from(b) / 255.0,
+        1.0,
+    )
+}
+
+#[derive(Live, LiveHook, Widget)]
+pub struct TerminalView {
+    #[walk]
+    walk: Walk,
+    #[live]
+    padding: Padding,
+    #[live]
+    draw_bg: DrawColor,
+    #[live]
+    draw_paper: DrawColor,
+    #[live]
+    draw_cursor: DrawColor,
+    #[live]
+    draw_text: DrawText,
+    #[redraw]
+    #[rust]
+    area: Area,
+    #[rust]
+    screen: Option<TermScreen>,
+    #[rust]
+    cell: DVec2,
+    #[rust]
+    grid: Option<(u16, u16)>,
+    #[rust]
+    above: usize,
+    #[rust]
+    focused: bool,
+}
+
+impl Widget for TerminalView {
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        let uid = self.widget_uid();
+        let send = |cx: &mut Cx, this: &mut Self, bytes: String| {
+            // typing brings the view back to the prompt, as every terminal does
+            if this.above != 0 {
+                this.above = 0;
+                this.area.redraw(cx);
+            }
+            cx.widget_action(uid, &scope.path, TerminalViewAction::Send(bytes));
+        };
+        match event.hits(cx, self.area) {
+            Hit::FingerDown(_) => cx.set_key_focus(self.area),
+            Hit::KeyFocus(_) => {
+                self.focused = true;
+                self.area.redraw(cx);
+            }
+            Hit::KeyFocusLost(_) => {
+                self.focused = false;
+                self.area.redraw(cx);
+            }
+            Hit::KeyDown(ke) => {
+                let m = ke.modifiers;
+                let held = Held {
+                    ctrl: m.control,
+                    alt: m.alt,
+                    shift: m.shift,
+                };
+                if let Some(key) = key_of(ke.key_code, held)
+                    && let Some(bytes) = bytes_of(key, held)
+                {
+                    send(cx, self, bytes);
+                }
+            }
+            Hit::TextInput(te) if !te.input.is_empty() => send(cx, self, te.input.clone()),
+            Hit::FingerScroll(fs) if self.cell.y > 0.0 => {
+                let history = self.screen.as_ref().map_or(0, |s| s.history);
+                let lines = (fs.scroll.y / self.cell.y).round() as i64;
+                let above = (self.above as i64 - lines).clamp(0, history as i64) as usize;
+                if above != self.above {
+                    self.above = above;
+                    self.area.redraw(cx);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        let rect = cx.walk_turtle_with_area(&mut self.area, walk);
+        self.draw_bg.draw_abs(cx, rect);
+        self.measure(cx);
+        let origin = rect.pos + dvec2(self.padding.left, self.padding.top);
+        let inner = rect.size
+            - dvec2(
+                self.padding.left + self.padding.right,
+                self.padding.top + self.padding.bottom,
+            );
+        if self.cell.x > 0.0 && self.cell.y > 0.0 {
+            let columns = (inner.x / self.cell.x).floor().clamp(2.0, 1000.0) as u16;
+            let lines = (inner.y / self.cell.y).floor().clamp(1.0, 1000.0) as u16;
+            self.grid = Some((columns, lines));
+        }
+        let Some(screen) = self.screen.take() else {
+            return DrawStep::done();
+        };
+        let at = |col: usize, row: usize| {
+            origin + dvec2(col as f64 * self.cell.x, row as f64 * self.cell.y)
+        };
+        // 1. the paper under the runs that have their own
+        for (row, runs) in screen.rows.iter().enumerate() {
+            let mut col = 0;
+            for run in runs {
+                let width = run.text.chars().count();
+                if run.paper != TermInk::Background {
+                    self.draw_paper.color = paint(run.paper, false);
+                    let size = dvec2(width as f64 * self.cell.x, self.cell.y);
+                    self.draw_paper.draw_abs(
+                        cx,
+                        Rect {
+                            pos: at(col, row),
+                            size,
+                        },
+                    );
+                }
+                col += width;
+            }
+        }
+        // 2. the cursor: a block while typing goes here, an outline when not
+        if let Some((row, col)) = screen.cursor {
+            let pos = at(col, row);
+            let size = dvec2(self.cell.x, self.cell.y);
+            if self.focused {
+                self.draw_cursor.draw_abs(cx, Rect { pos, size });
+            } else {
+                for edge in outline(pos, size) {
+                    self.draw_cursor.draw_abs(cx, edge);
+                }
+            }
+        }
+        // 3. the text, and its underlines
+        let lift = self.cell_lift();
+        for (row, runs) in screen.rows.iter().enumerate() {
+            let mut col = 0;
+            for run in runs {
+                let width = run.text.chars().count();
+                let mut ink = paint(run.ink, run.bold);
+                if run.dim {
+                    ink.w = 0.6;
+                }
+                if run.text.trim().is_empty() {
+                    col += width;
+                    continue;
+                }
+                self.draw_text.color = ink;
+                self.draw_text
+                    .draw_abs(cx, at(col, row) + dvec2(0.0, lift), &run.text);
+                if run.underline {
+                    self.draw_paper.color = ink;
+                    let pos = at(col, row) + dvec2(0.0, self.cell.y - 2.0);
+                    self.draw_paper.draw_abs(
+                        cx,
+                        Rect {
+                            pos,
+                            size: dvec2(width as f64 * self.cell.x, 1.0),
+                        },
+                    );
+                }
+                col += width;
+            }
+        }
+        self.screen = Some(screen);
+        DrawStep::done()
+    }
+}
+
+impl TerminalView {
+    /// The size of one cell, from the font, the way the code editor does it.
+    fn measure(&mut self, cx: &mut Cx2d) {
+        let text = self
+            .draw_text
+            .layout(cx, 0.0, 0.0, None, false, Align::default(), "M");
+        if let Some(glyph) = text.rows.first().and_then(|r| r.glyphs.first()) {
+            let height = glyph.ascender_in_lpxs() - glyph.descender_in_lpxs();
+            let spacing = height * self.draw_text.text_style.line_spacing;
+            self.cell = dvec2(f64::from(glyph.advance_in_lpxs()), f64::from(spacing));
+        }
+    }
+
+    /// How far the text sits down in its cell, to centre it in the spacing.
+    fn cell_lift(&self) -> f64 {
+        let spacing = self.draw_text.text_style.line_spacing.max(1.0);
+        self.cell.y * (1.0 - 1.0 / f64::from(spacing)) / 2.0
+    }
+
+    /// Shows `screen`; redraws only when it CHANGED, or an idle terminal
+    /// would redraw every frame for ever.
+    pub fn set_screen(&mut self, cx: &mut Cx, screen: TermScreen) {
+        if self.screen.as_ref() != Some(&screen) {
+            self.screen = Some(screen);
+            self.area.redraw(cx);
+        }
+    }
+
+    /// The grid that fits, (columns, lines), once the view has been drawn.
+    pub fn grid(&self) -> Option<(u16, u16)> {
+        self.grid
+    }
+
+    /// How many lines up the history the view is scrolled.
+    pub fn above(&self) -> usize {
+        self.above
+    }
+
+    /// Takes the keyboard, so what is typed next goes to the shell.
+    pub fn focus(&mut self, cx: &mut Cx) {
+        cx.set_key_focus(self.area);
+    }
+
+    /// The bytes the view asked to type, if it asked in `actions`.
+    pub fn sent(&self, actions: &Actions) -> Option<String> {
+        match actions.find_widget_action(self.widget_uid()).cast() {
+            TerminalViewAction::Send(bytes) => Some(bytes),
+            TerminalViewAction::None => None,
+        }
+    }
+}
+
+impl TerminalViewRef {
+    pub fn set_screen(&self, cx: &mut Cx, screen: TermScreen) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.set_screen(cx, screen);
+        }
+    }
+
+    pub fn grid(&self) -> Option<(u16, u16)> {
+        self.borrow().and_then(|inner| inner.grid())
+    }
+
+    pub fn above(&self) -> usize {
+        self.borrow().map_or(0, |inner| inner.above())
+    }
+
+    pub fn focus(&self, cx: &mut Cx) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.focus(cx);
+        }
+    }
+
+    pub fn sent(&self, actions: &Actions) -> Option<String> {
+        self.borrow().and_then(|inner| inner.sent(actions))
+    }
+}
+
+/// The four thin edges of a cell, for the cursor of a terminal not in focus.
+fn outline(pos: DVec2, size: DVec2) -> [Rect; 4] {
+    let t = 1.0;
+    [
+        Rect {
+            pos,
+            size: dvec2(size.x, t),
+        },
+        Rect {
+            pos: pos + dvec2(0.0, size.y - t),
+            size: dvec2(size.x, t),
+        },
+        Rect {
+            pos,
+            size: dvec2(t, size.y),
+        },
+        Rect {
+            pos: pos + dvec2(size.x - t, 0.0),
+            size: dvec2(t, size.y),
+        },
+    ]
+}
+
+/// The colour an ink stands for in this scheme. Bold lifts the eight dark
+/// slots to their bright twins, as VS Code does by default.
+fn paint(ink: TermInk, bold: bool) -> Vec4 {
+    match ink {
+        TermInk::Foreground => rgb(0xcccccc),
+        TermInk::Background => rgb(0x1e1e1e),
+        TermInk::Slot(n) if bold && n < 8 => rgb(SLOTS[usize::from(n) + 8]),
+        TermInk::Slot(n) => rgb(SLOTS[usize::from(n) % 16]),
+        TermInk::Rgb(r, g, b) => rgb(u32::from_be_bytes([0, r, g, b])),
+    }
+}
+
+/// The terminal key a Makepad key code stands for. A letter counts only
+/// with Ctrl -- plain, it comes again as typed text -- and Ctrl+V is left
+/// to the paste, which arrives as text.
+fn key_of(code: KeyCode, held: Held) -> Option<Key> {
+    Some(match code {
+        KeyCode::ReturnKey | KeyCode::NumpadEnter => Key::Enter,
+        KeyCode::Backspace => Key::Backspace,
+        KeyCode::Tab => Key::Tab,
+        KeyCode::Escape => Key::Escape,
+        KeyCode::ArrowUp => Key::Up,
+        KeyCode::ArrowDown => Key::Down,
+        KeyCode::ArrowLeft => Key::Left,
+        KeyCode::ArrowRight => Key::Right,
+        KeyCode::Home => Key::Home,
+        KeyCode::End => Key::End,
+        KeyCode::PageUp => Key::PageUp,
+        KeyCode::PageDown => Key::PageDown,
+        KeyCode::Insert => Key::Insert,
+        KeyCode::Delete => Key::Delete,
+        KeyCode::KeyV => return None,
+        _ if held.ctrl => Key::Char(letter_of(code)?),
+        _ => return None,
+    })
+}
+
+fn letter_of(code: KeyCode) -> Option<char> {
+    let letters = [
+        (KeyCode::KeyA, 'a'),
+        (KeyCode::KeyB, 'b'),
+        (KeyCode::KeyC, 'c'),
+        (KeyCode::KeyD, 'd'),
+        (KeyCode::KeyE, 'e'),
+        (KeyCode::KeyF, 'f'),
+        (KeyCode::KeyG, 'g'),
+        (KeyCode::KeyH, 'h'),
+        (KeyCode::KeyI, 'i'),
+        (KeyCode::KeyJ, 'j'),
+        (KeyCode::KeyK, 'k'),
+        (KeyCode::KeyL, 'l'),
+        (KeyCode::KeyM, 'm'),
+        (KeyCode::KeyN, 'n'),
+        (KeyCode::KeyO, 'o'),
+        (KeyCode::KeyP, 'p'),
+        (KeyCode::KeyQ, 'q'),
+        (KeyCode::KeyR, 'r'),
+        (KeyCode::KeyS, 's'),
+        (KeyCode::KeyT, 't'),
+        (KeyCode::KeyU, 'u'),
+        (KeyCode::KeyW, 'w'),
+        (KeyCode::KeyX, 'x'),
+        (KeyCode::KeyY, 'y'),
+        (KeyCode::KeyZ, 'z'),
+        (KeyCode::LBracket, '['),
+        (KeyCode::Backslash, '\\'),
+        (KeyCode::RBracket, ']'),
+        (KeyCode::Space, ' '),
+    ];
+    letters.iter().find(|(k, _)| *k == code).map(|(_, c)| *c)
+}

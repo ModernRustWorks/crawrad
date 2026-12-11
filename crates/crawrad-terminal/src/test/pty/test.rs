@@ -679,3 +679,57 @@ fn a_block_grab_takes_a_rectangle_and_not_the_lines_between() {
         "the block took {block:?}, which is not the left edge of both rows"
     );
 }
+
+/// **One frame of the screen says where the cursor is, and scrolling up
+/// takes it with the view.**
+///
+/// The terminal is typed INTO, so the view has to draw a cursor where the
+/// shell's is; scrolled up, the cursor moves down with the lines and leaves
+/// the screen, and asking for more history than there is stops at the top.
+/// `line60` is COMPUTED by the shell's loop -- the command typed says
+/// `line%i`/`line$i`, never `line60` -- so the wait cannot be met by the echo.
+#[test]
+fn a_screenful_carries_the_cursor_and_scrolls_with_the_view() {
+    let term = LiveTerminal::start(
+        host_shell(),
+        ".",
+        GridSize {
+            columns: 60,
+            lines: 6,
+        },
+    )
+    .expect("the host's own shell has to start");
+    let lines = match host_shell() {
+        ShellType::Cmd => "for /L %i in (1,1,60) do @echo line%i",
+        _ => "for i in $(seq 1 60); do echo line$i; done",
+    };
+    term.send_line(lines);
+    wait_for(&term, "line60");
+    // the prompt comes back under the last line; give it the time to
+    std::thread::sleep(Duration::from_millis(400));
+
+    let now = term.screen(0);
+    assert_eq!(now.rows.len(), 6, "a screenful is the grid's height");
+    let (row, _) = now.cursor.expect("a prompt shows its cursor");
+    assert!(
+        now.history > 0,
+        "sixty lines in a six-line grid left no history"
+    );
+
+    let up = term.screen(1);
+    assert_eq!(
+        up.cursor.map(|(r, _)| r),
+        (row + 1 < 6).then_some(row + 1),
+        "one line up, the cursor moves one row down or leaves the screen"
+    );
+    let top = term.screen(usize::MAX);
+    assert_eq!(
+        top.cursor, None,
+        "at the top of the history the prompt is out of sight"
+    );
+    assert_eq!(
+        top,
+        term.screen(now.history),
+        "further up than the history stops at its top"
+    );
+}

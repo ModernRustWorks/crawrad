@@ -99,6 +99,19 @@ impl Grab {
     }
 }
 
+/// What one frame of a live terminal shows.
+#[note("pty-screenful")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Screenful {
+    /// The rows on screen, each in runs of one style.
+    pub rows: Vec<Vec<crate::paint::Run>>,
+    /// The cursor as (row, column) on this screen, `None` when hidden or
+    /// scrolled out of view.
+    pub cursor: Option<(usize, usize)>,
+    /// How many lines of history lie above the live screen.
+    pub history: usize,
+}
+
 /// **A shell living in a pseudo-terminal.**
 ///
 /// Dropping it closes the pty, which ends the shell: a panel that forgets
@@ -257,6 +270,33 @@ impl LiveTerminal {
     fn history_of(grid: &Screen) -> usize {
         use alacritty_terminal::grid::Dimensions as _;
         grid.history_size()
+    }
+
+    /// The screen `above` lines up the history, read in one lock.
+    #[note("pty-liveterminal-screen")]
+    pub fn screen(&self, above: usize) -> Screenful {
+        let term = self.term.lock();
+        let grid = term.grid();
+        let history = Self::history_of(grid);
+        let above = above.min(history);
+        let rows = (0..grid.screen_lines())
+            .map(|l| {
+                let line = alacritty_terminal::index::Line(l as i32 - above as i32);
+                crate::paint::runs_of_row(&grid[line])
+            })
+            .collect();
+        let shown = term
+            .mode()
+            .contains(alacritty_terminal::term::TermMode::SHOW_CURSOR);
+        let at = grid.cursor.point;
+        let line = at.line.0 + above as i32;
+        let cursor = (shown && line >= 0 && (line as usize) < grid.screen_lines())
+            .then_some((line as usize, at.column.0));
+        Screenful {
+            rows,
+            cursor,
+            history,
+        }
     }
 
     #[note("pty-liveterminal-painted-lines")]
