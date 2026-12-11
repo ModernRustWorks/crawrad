@@ -207,30 +207,49 @@ impl Widget for TerminalView {
                     continue;
                 }
                 self.draw_text.color = ink;
-                // Block elements are DRAWN, as xterm.js does: a font that
-                // lacks a quadrant leaves holes in Claude Code's logo.
+                // ASCII runs are drawn as strings; every other character
+                // ALONE, in its own cell -- a fallback font's wider glyph
+                // (`⏵`) pushed the rest of the run into the next one. Block
+                // elements are DRAWN, as xterm.js does. The cell under a
+                // block cursor is drawn in the paper's colour, inverted.
                 let mut segment = String::new();
                 let mut start = col;
                 for (i, c) in run.text.chars().enumerate() {
-                    let Some(parts) = block_parts(c) else {
+                    let under_cursor = self.focused && screen.cursor == Some((row, col + i));
+                    if c.is_ascii() && !under_cursor {
                         segment.push(c);
                         continue;
-                    };
+                    }
                     if !segment.trim().is_empty() {
+                        self.draw_text.color = ink;
                         self.draw_text
                             .draw_abs(cx, at(start, row) + dvec2(0.0, lift), &segment);
                     }
                     segment.clear();
                     start = col + i + 1;
                     let cell = at(col + i, row);
-                    for (x, y, w, h, alpha) in parts {
-                        self.draw_paper.color = vec4(ink.x, ink.y, ink.z, ink.w * alpha);
-                        let pos = cell + dvec2(x * self.cell.x, y * self.cell.y);
-                        let size = dvec2(w * self.cell.x, h * self.cell.y);
-                        self.draw_paper.draw_abs(cx, Rect { pos, size });
+                    if let Some(parts) = block_parts(c) {
+                        for (x, y, w, h, alpha) in parts {
+                            self.draw_paper.color = vec4(ink.x, ink.y, ink.z, ink.w * alpha);
+                            let pos = cell + dvec2(x * self.cell.x, y * self.cell.y);
+                            let size = dvec2(w * self.cell.x, h * self.cell.y);
+                            self.draw_paper.draw_abs(cx, Rect { pos, size });
+                        }
+                    } else if !c.is_whitespace() {
+                        self.draw_text.color = if under_cursor {
+                            paint(TermInk::Background, false)
+                        } else {
+                            ink
+                        };
+                        self.draw_text.draw_abs(
+                            cx,
+                            cell + dvec2(0.0, lift),
+                            c.encode_utf8(&mut [0; 4]),
+                        );
                     }
                 }
                 if !segment.trim().is_empty() {
+                    self.draw_text.color = ink;
                     self.draw_text
                         .draw_abs(cx, at(start, row) + dvec2(0.0, lift), &segment);
                 }
