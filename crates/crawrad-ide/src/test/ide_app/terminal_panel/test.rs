@@ -178,3 +178,16 @@ fn the_terminal_page_follows_the_model() {
         "the page is a switch again"
     );
 }
+
+/// **The IDE does not act on a key the terminal took.** An arrow typed in
+/// the shell also nudged the selected control on the form (11/12/2026).
+#[test]
+fn the_ide_leaves_the_terminals_keys_alone() {
+    let events = include_str!("../../../ide_app/events.rs");
+    let at = events.find("fn handle_key_down").expect("handle_key_down");
+    let body = &events[at..at + 400];
+    assert!(
+        body.contains("term.keeps(ke)"),
+        "the IDE acts on keys the terminal took"
+    );
+}

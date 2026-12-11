@@ -41,9 +41,9 @@ impl MatchEvent for IdeApp {
 
     #[note("ide-app-events-ideapp-handle-key-down")]
     fn handle_key_down(&mut self, cx: &mut Cx, ke: &KeyEvent) {
-        if let Some(campo) = &self.campo_focado
-            && cx.has_key_focus(campo.area())
-        {
+        let term = self.painel(Panel::Terminal).terminal_view(id!(term_view));
+        let field = self.campo_focado.as_ref().map(|c| c.area());
+        if field.is_some_and(|a| cx.has_key_focus(a)) || term.keeps(ke) {
             return;
         }
         self.tecla(cx, ke, false);

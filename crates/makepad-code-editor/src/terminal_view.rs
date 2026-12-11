@@ -113,7 +113,7 @@ impl Widget for TerminalView {
                 self.focused = false;
                 self.area.redraw(cx);
             }
-            Hit::KeyDown(ke) => {
+            Hit::KeyDown(ke) if !leaves_the_terminal(ke.key_code, ke.modifiers) => {
                 let m = ke.modifiers;
                 let held = Held {
                     ctrl: m.control,
@@ -266,6 +266,11 @@ impl TerminalView {
         self.above
     }
 
+    /// Whether the keyboard is in the terminal.
+    pub fn focused(&self) -> bool {
+        self.focused
+    }
+
     /// Takes the keyboard, so what is typed next goes to the shell.
     pub fn focus(&mut self, cx: &mut Cx) {
         cx.set_key_focus(self.area);
@@ -295,6 +300,16 @@ impl TerminalViewRef {
         self.borrow().map_or(0, |inner| inner.above())
     }
 
+    pub fn focused(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.focused())
+    }
+
+    /// Whether `ke` is the terminal's: it is in focus and the key does not
+    /// go past it to the IDE. The IDE must not act on such a key too.
+    pub fn keeps(&self, ke: &KeyEvent) -> bool {
+        self.focused() && !leaves_the_terminal(ke.key_code, ke.modifiers)
+    }
+
     pub fn focus(&self, cx: &mut Cx) {
         if let Some(mut inner) = self.borrow_mut() {
             inner.focus(cx);
@@ -304,6 +319,20 @@ impl TerminalViewRef {
     pub fn sent(&self, actions: &Actions) -> Option<String> {
         self.borrow().and_then(|inner| inner.sent(actions))
     }
+}
+
+/// **Whether a key goes past the terminal to the IDE.** In focus, the
+/// terminal takes every key -- an arrow in the shell must not also move a
+/// control on the form (seen 11/12/2026) -- except F1-F12 and Ctrl+Shift
+/// chords, the IDE's own (`Ctrl+Shift+'` opens a terminal, F5 runs). The
+/// view never sends those to the shell, so no key goes to both.
+pub fn leaves_the_terminal(code: KeyCode, m: KeyModifiers) -> bool {
+    use KeyCode::*;
+    let function = matches!(
+        code,
+        F1 | F2 | F3 | F4 | F5 | F6 | F7 | F8 | F9 | F10 | F11 | F12
+    );
+    function || (m.control && m.shift)
 }
 
 /// The four thin edges of a cell, for the cursor of a terminal not in focus.

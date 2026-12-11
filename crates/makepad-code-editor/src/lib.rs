@@ -163,3 +163,7 @@ mod note_popup_test;
 #[cfg(test)]
 #[path = "test/terminal_keys/test.rs"]
 mod terminal_keys_test;
+
+#[cfg(test)]
+#[path = "test/terminal_view/test.rs"]
+mod terminal_view_test;

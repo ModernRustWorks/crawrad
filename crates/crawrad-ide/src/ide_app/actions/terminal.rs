@@ -1,7 +1,6 @@
 //! Actions for the terminal panel: a simple terminal, as VS Code's (#200).
 
 use super::super::*;
-use makepad_code_editor::terminal_view::TerminalViewWidgetRefExt;
 
 impl IdeApp {
     pub(in super::super) fn handle_terminal_actions(&mut self, cx: &mut Cx, actions: &Actions) {

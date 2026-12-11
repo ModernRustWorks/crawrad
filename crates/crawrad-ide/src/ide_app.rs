@@ -32,7 +32,7 @@ use crawrad_host::disk_watch::DiskWatch;
 use crawrad_host::source_control::SourceControl;
 use crawrad_insight::lsp_cell::LspCell;
 use crawrad_ir::{NodeId, Value};
-use makepad_code_editor::*;
+use makepad_code_editor::{terminal_view::TerminalViewWidgetRefExt, *};
 use makepad_widgets::splitter::SplitterAlign;
 use makepad_widgets::*;
 // The trait must be in scope: it provides `open`, `set_selection`,
