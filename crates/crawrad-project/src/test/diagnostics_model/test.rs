@@ -331,6 +331,7 @@ fn the_build_marks_only_the_named_file() {
         }),
         rendered: String::new(),
         lint: None,
+        fixes: Vec::new(),
     };
     let diags = [
         d("src/a.rs", 3, 5, Severity::Error),
@@ -594,6 +595,214 @@ fn a_finding_becomes_a_setting_that_cargo_then_obeys() {
         Severity::Error,
         "it still comes back as a warning:\n{}",
         same.rendered
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// --- the quick fix (#167) -------------------------------------------------
+
+use crate::diagnostics_model::{Edit, applied};
+
+/// A finding with one child that offers a fix, in cargo's own shape.
+fn with_fix(spans: &str, offer: &str) -> String {
+    format!(
+        r#"{{"reason":"compiler-message","message":{{"level":"warning","message":"m","code":{{"code":"clippy::x"}},"spans":[],"children":[{{"level":"help","message":"{offer}","spans":[{spans}]}}]}}}}"#
+    )
+}
+
+/// One span of a suggestion.
+fn span(from: usize, to: usize, replacement: &str, how: &str) -> String {
+    format!(
+        r#"{{"file_name":"src/lib.rs","line_start":1,"column_start":1,"is_primary":true,"byte_start":{from},"byte_end":{to},"suggested_replacement":"{replacement}","suggestion_applicability":"{how}"}}"#
+    )
+}
+
+#[test]
+fn a_fix_carries_every_edit_of_it_because_half_of_one_does_not_compile() {
+    // `clippy::needless_return` moves the expression AND deletes the
+    // semicolon. One without the other is code that will not build.
+    let line = with_fix(
+        &[
+            span(77, 97, "t.to_string()", "MachineApplicable"),
+            span(97, 98, "", "MachineApplicable"),
+        ]
+        .join(","),
+        "remove `return`",
+    );
+
+    let found = parse_diagnostics(&line);
+
+    assert_eq!(found[0].fixes.len(), 1, "two edits, one offer");
+    assert_eq!(found[0].fixes[0].edits.len(), 2);
+    assert!(found[0].fixes[0].sure);
+    assert_eq!(found[0].fixes[0].what, "remove `return`");
+}
+
+#[test]
+fn a_child_with_no_replacement_is_a_note_and_not_an_offer() {
+    // Cargo explains which lint fired and where it was switched on through
+    // the same list of children. Offering those as fixes would put two
+    // buttons on every finding that do nothing.
+    let line = concat!(
+        r#"{"reason":"compiler-message","message":{"level":"warning","message":"m","#,
+        r#""code":{"code":"unused_imports"},"spans":[],"children":[{"level":"note","#,
+        r#""message":"`#[warn(unused_imports)]` on by default","spans":[]}]}}"#
+    );
+
+    let found = parse_diagnostics(line);
+
+    assert!(found[0].fixes.is_empty(), "{:?}", found[0].fixes);
+}
+
+#[test]
+fn a_fix_cargo_is_not_sure_of_is_read_but_not_marked_sure() {
+    // `HasPlaceholders` writes `todo!()` into their code. It is an offer to
+    // READ, and the flag is what lets the panel tell the two apart.
+    let line = with_fix(&span(0, 4, "todo!()", "HasPlaceholders"), "write it");
+
+    let found = parse_diagnostics(&line);
+
+    assert_eq!(found[0].fixes.len(), 1, "it is still shown");
+    assert!(!found[0].fixes[0].sure);
+}
+
+#[test]
+fn one_sure_edit_beside_an_unsure_one_is_not_a_sure_fix() {
+    let line = with_fix(
+        &[
+            span(0, 4, "a", "MachineApplicable"),
+            span(5, 9, "b", "MaybeIncorrect"),
+        ]
+        .join(","),
+        "half of this is a guess",
+    );
+
+    let found = parse_diagnostics(&line);
+
+    assert!(
+        !found[0].fixes[0].sure,
+        "a fix is only sure when every part of it is"
+    );
+}
+
+fn edit(from: usize, to: usize, replacement: &str) -> Edit {
+    Edit {
+        file: std::path::PathBuf::from("src/lib.rs"),
+        from,
+        to,
+        replacement: replacement.to_string(),
+    }
+}
+
+#[test]
+fn two_edits_are_made_back_to_front_so_the_second_lands_where_it_should() {
+    // THE one. An edit earlier in the file moves every byte after it, so
+    // applying them in the order cargo lists them puts the second cut in the
+    // wrong place -- and the longer the first replacement, the further off.
+    let text = "alpha and omega";
+
+    let out =
+        applied(text, &[edit(0, 5, "FIRSTWORD"), edit(10, 15, "LASTWORD")]).expect("both apply");
+
+    assert_eq!(out, "FIRSTWORD and LASTWORD");
+}
+
+#[test]
+fn an_edit_after_an_accent_lands_on_the_right_bytes() {
+    // What byte offsets are FOR. A column is counted in characters, so
+    // taking the column would cut two bytes early in this very string.
+    let text = "café — olá and omega";
+    let at = text.find("omega").expect("it is in there");
+
+    let out = applied(text, &[edit(at, at + 5, "OMEGA")]).expect("it applies");
+
+    assert_eq!(out, "café — olá and OMEGA");
+}
+
+#[test]
+fn an_edit_that_falls_inside_a_character_is_refused_rather_than_panicking() {
+    // Slicing a string off a character boundary PANICS. A stale build that
+    // offered bytes from an older version of the file must not take the IDE
+    // down with it.
+    let text = "café";
+    let inside = 4; // the second byte of `é`
+
+    let said = applied(text, &[edit(inside, 5, "e")]).expect_err("it has to refuse");
+
+    assert!(said.contains("inside a character"), "said {said:?}");
+}
+
+#[test]
+fn an_edit_past_the_end_of_the_file_is_refused_and_says_to_build_again() {
+    let said = applied("short", &[edit(0, 500, "x")]).expect_err("it has to refuse");
+
+    assert!(said.contains("Build again"), "said {said:?}");
+}
+
+#[test]
+fn two_edits_over_the_same_text_are_refused_instead_of_corrupting_it() {
+    let said = applied("alpha and omega", &[edit(0, 9, "x"), edit(6, 15, "y")])
+        .expect_err("it has to refuse");
+
+    assert!(said.contains("same text"), "said {said:?}");
+}
+
+#[test]
+fn edits_that_merely_touch_are_both_made() {
+    // `0..5` and `5..9` do not overlap: the first is up to byte 5, the
+    // second from byte 5. Refusing these would refuse `needless_return`,
+    // whose two spans touch exactly like this.
+    let out = applied("alpha and", &[edit(0, 5, "A"), edit(5, 9, "B")]).expect("both apply");
+
+    assert_eq!(out, "AB");
+}
+
+#[test]
+fn no_edits_leaves_the_text_alone() {
+    assert_eq!(applied("untouched", &[]).expect("fine"), "untouched");
+}
+
+#[test]
+fn a_fix_cargo_offered_really_does_remove_the_warning() {
+    // The loop, again, and for the fix this time: read the offer, make it
+    // with our own code, and ask cargo whether the finding is gone. A model
+    // that computed plausible edits would pass every test above.
+    let dir = crate_with_an_unused_import("fix");
+    let source = dir.join("src/lib.rs");
+
+    let (_, out, err) = cargo_checks(&dir);
+    let found = parse_diagnostics(&out);
+    let fix = found
+        .iter()
+        .filter(|diag| diag.lint.as_deref() == Some("unused_imports"))
+        .flat_map(|diag| diag.fixes.iter())
+        .find(|fix| fix.sure)
+        .cloned();
+    let fix = match fix {
+        Some(fix) => fix,
+        None => panic!("cargo offered no sure fix for the unused import:\n{err}"),
+    };
+
+    let text = std::fs::read_to_string(&source).expect("read");
+    let fixed = applied(&text, &fix.edits).expect("the edits apply");
+    assert!(
+        !fixed.contains("HashMap"),
+        "the import is still there after the fix:\n{fixed}"
+    );
+    std::fs::write(&source, &fixed).expect("write");
+
+    let (built, out, err) = cargo_checks(&dir);
+    assert!(
+        built,
+        "the crate stopped building after its own fix:\n{err}"
+    );
+    let still = parse_diagnostics(&out);
+    assert!(
+        !still
+            .iter()
+            .any(|diag| diag.lint.as_deref() == Some("unused_imports")),
+        "cargo still reports the import it offered to remove"
     );
 
     let _ = std::fs::remove_dir_all(&dir);
