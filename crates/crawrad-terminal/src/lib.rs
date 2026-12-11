@@ -146,6 +146,13 @@ impl TerminalModel {
         self.live.get_mut(&id)
     }
 
+    /// Closes the shell on show, as VS Code's trash does; the others stay.
+    pub fn close_active(&mut self) {
+        if self.active_session().is_some_and(|s| !s.is_welcome) {
+            self.close_session(self.active_session_idx);
+        }
+    }
+
     /// The session list as the view draws it: a label and whether shown.
     pub fn session_list(&self) -> Vec<(String, bool)> {
         let showing = self.showing_agent.as_deref();

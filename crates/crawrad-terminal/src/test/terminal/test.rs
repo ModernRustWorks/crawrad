@@ -237,3 +237,19 @@ fn an_agents_output_is_shown_without_control_sequences() {
     let text: Vec<&str> = screen.rows.iter().map(|r| r[0].text.as_str()).collect();
     assert_eq!(text, ["red", "ok"]);
 }
+
+/// **The header's trash closes the shell on show, not all of them** (the
+/// owner, 11/12/2026: "não deveria só o selecionado ser excluído?"). Kill
+/// All is the Terminal menu's, as in VS Code.
+#[test]
+fn the_trash_closes_only_the_shell_on_show() {
+    let mut term = TerminalModel::new();
+    term.open_shell(ShellType::Pwsh, "a");
+    term.open_shell(ShellType::Cmd, "b");
+    term.open_shell(ShellType::Wsl, "c");
+    term.show_shell(1);
+    term.close_active();
+    let left: Vec<String> = term.shell_rows().into_iter().map(|r| r.title).collect();
+    assert_eq!(left, ["pwsh", "wsl"], "only cmd, the one on show, closed");
+    assert!(!term.active_session().unwrap().is_welcome);
+}

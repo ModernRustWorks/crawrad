@@ -25,7 +25,7 @@ impl IdeApp {
         } else if clicked(id!(term_header.btn_term_stop.button)) {
             self.stop_terminal();
         } else if clicked(id!(term_header.btn_term_trash.button)) {
-            self.terminal_command(cx, crawrad_actions::TerminalCommand::KillAll);
+            self.terminal.close_active(); // the one on show; Kill All is the menu's
         } else if clicked(id!(term_header.btn_term_shells.button)) {
             let menu = term_panel.view(id!(term_shell_menu));
             menu.set_visible(cx, !menu.visible());
