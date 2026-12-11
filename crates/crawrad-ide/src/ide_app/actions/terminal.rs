@@ -39,10 +39,7 @@ impl IdeApp {
         match cmd {
             Cmd::New => self.open_shell_here(cx, ShellType::Pwsh),
             Cmd::Stop => self.stop_terminal(),
-            Cmd::KillAll => {
-                self.terminal.close_all();
-                self.show_terminal_page(cx, false);
-            }
+            Cmd::KillAll => self.terminal.close_all(),
         }
     }
 
@@ -61,7 +58,6 @@ impl IdeApp {
                 .and_then(|s| s.buffer.last().cloned());
         }
         self.show_panel(cx, Panel::Terminal);
-        self.show_terminal_page(cx, true);
         self.painel(Panel::Terminal)
             .terminal_view(id!(term_view))
             .focus(cx);
@@ -73,13 +69,6 @@ impl IdeApp {
         self.status = (!self.terminal.interrupt()).then(|| nothing.to_string());
     }
 
-    /// The terminal's live page, or its welcome page.
-    fn show_terminal_page(&mut self, cx: &mut Cx, live: bool) {
-        let main = self.painel(Panel::Terminal).view(id!(term_main_area));
-        main.view(id!(term_welcome_view)).set_visible(cx, !live);
-        main.view(id!(term_active_view)).set_visible(cx, live);
-    }
-
     /// **Shows what the running shell has written since the last frame**
     /// (#168), and tells the shell the size the panel has.
     ///
@@ -87,6 +76,12 @@ impl IdeApp {
     /// must not cost a core.
     #[note("ide-app-actions-terminal-ideapp-refresh-terminal")]
     pub(crate) fn refresh_terminal(&mut self, cx: &mut Cx) {
+        // The page FOLLOWS the model: a re-laid dock rebuilds the panel,
+        // and a page kept as a switch came back as "no shell" over a live one.
+        let main = self.painel(Panel::Terminal).view(id!(term_main_area));
+        let live = self.terminal.active_live().is_some();
+        main.view(id!(term_welcome_view)).set_visible(cx, !live);
+        main.view(id!(term_active_view)).set_visible(cx, live);
         let view = self.painel(Panel::Terminal).terminal_view(id!(term_view));
         if let Some((columns, lines)) = view.grid() {
             self.terminal

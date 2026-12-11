@@ -156,3 +156,25 @@ fn every_terminal_header_icon_is_drawn_and_painted() {
         "buttons whose only face is a font glyph: {glyph_buttons:?}"
     );
 }
+
+/// **Which page the terminal shows follows the model, every frame.** When
+/// Problems joined the area the dock rebuilt the panel, the page went back
+/// to its DSL default, and a live shell sat behind "No shell is open"
+/// (seen 11/12/2026). A page kept as a switch is lost on any re-layout.
+#[test]
+fn the_terminal_page_follows_the_model() {
+    let handler = include_str!("../../../ide_app/actions/terminal.rs");
+    let refresh = handler
+        .find("fn refresh_terminal")
+        .expect("refresh_terminal");
+    let body = &handler[refresh..];
+    assert!(
+        body.contains("let live = self.terminal.active_live().is_some();")
+            && body.contains("set_visible(cx, live)"),
+        "the page is not derived from whether a shell is live"
+    );
+    assert!(
+        !handler.contains("fn show_terminal_page"),
+        "the page is a switch again"
+    );
+}
