@@ -1,109 +1,39 @@
-//! Actions for the Aefos Terminal panel (shells, tabs, CLI execution, shortcuts).
+//! Actions for the terminal panel: a simple terminal, as VS Code's (#200).
 
 use super::super::*;
+use crawrad_terminal::paint::{Ink, Underline};
+use makepad_code_editor::terminal_view::{TermInk, TermRun, TermScreen, TerminalViewWidgetRefExt};
 
 impl IdeApp {
     pub(in super::super) fn handle_terminal_actions(&mut self, cx: &mut Cx, actions: &Actions) {
         let term_panel = self.painel(Panel::Terminal);
-        let buffer = term_panel.label(id!(lbl_term_buffer));
         if term_panel.is_empty() {
             return;
         }
-
         let clicked = |path: &[LiveId]| term_panel.button(path).clicked(actions);
         let shells = [
             (
                 ShellType::Pwsh,
-                clicked(id!(term_header.btn_term_new.button))
-                    || clicked(id!(btn_card_pwsh))
-                    || clicked(id!(term_sessions_sidebar.btn_sess_pwsh)),
+                clicked(id!(term_header.btn_term_new.button)) || clicked(id!(btn_card_pwsh)),
             ),
-            (
-                ShellType::Cmd,
-                clicked(id!(btn_card_cmd)) || clicked(id!(term_sessions_sidebar.btn_sess_cmd)),
-            ),
-            (
-                ShellType::Wsl,
-                clicked(id!(btn_card_wsl)) || clicked(id!(term_sessions_sidebar.btn_sess_wsl)),
-            ),
-            (
-                ShellType::GitBash,
-                clicked(id!(btn_card_bash)) || clicked(id!(term_sessions_sidebar.btn_sess_bash)),
-            ),
+            (ShellType::Cmd, clicked(id!(btn_card_cmd))),
+            (ShellType::Wsl, clicked(id!(btn_card_wsl))),
+            (ShellType::GitBash, clicked(id!(btn_card_bash))),
         ];
-
         if let Some((shell, _)) = shells.into_iter().find(|(_, clicked)| *clicked) {
             self.open_shell_here(cx, shell);
-            return;
-        }
-
-        if clicked(id!(term_sessions_sidebar.btn_sess_welcome)) {
-            self.show_terminal_page(cx, false);
-        } else if clicked(id!(term_header.btn_term_ai.button)) {
-            self.terminal.toggle_ai_drawer();
-            let drawer = term_panel.view(id!(term_main_area.term_ai_drawer));
-            drawer.set_visible(cx, self.terminal.ai_drawer_open);
-        } else if clicked(id!(term_header.btn_term_actions.button))
-            || clicked(id!(term_header.btn_term_snippets.button))
-        {
-            let side = term_panel.view(id!(term_body.term_sidebar_left));
-            side.set_visible(cx, !side.visible());
-        } else if clicked(id!(term_header.btn_term_search.button)) {
-            self.status = Some("finding in the terminal is not built yet (#200)".to_string());
         } else if clicked(id!(term_header.btn_term_stop.button)) {
             self.stop_terminal();
-        } else if clicked(id!(term_header.btn_term_split.button)) {
-            self.status = Some("splitting the terminal is not built yet (#200)".to_string());
         } else if clicked(id!(term_header.btn_term_trash.button)) {
-            self.terminal.close_all();
-            self.show_terminal_page(cx, false);
-        } else if clicked(id!(btn_cli_run.button)) {
-            let inp = term_panel.text_input(id!(cli_prompt_input));
-            let cmd = inp.text();
-            if !cmd.trim().is_empty() {
-                // **Typed into the shell that is already running** (#168),
-                // so `cd` sticks and a variable survives -- which is the
-                // difference between a terminal and a command runner.
-                self.terminal.send_line(&cmd);
-                inp.set_text(cx, "");
-            }
-        } else if term_panel
-            .button(id!(term_main_area.term_ai_drawer.btn_term_ai_send.button))
-            .clicked(actions)
+            self.terminal_command(cx, crawrad_actions::TerminalCommand::KillAll);
+        } else if let Some(bytes) = term_panel.terminal_view(id!(term_view)).sent(actions)
+            && let Some(live) = self.terminal.active_live()
         {
-            let inp = term_panel.text_input(id!(term_main_area.term_ai_drawer.term_ai_input));
-            let prompt = inp.text();
-            if !prompt.trim().is_empty() {
-                let mut cur = buffer.text();
-                cur.push_str(&format!("\n🤖 Dispatched to AI Copilot: {prompt}\nPS > "));
-                buffer.set_text(cx, &cur);
-                inp.set_text(cx, "");
-                self.execute_ai_prompt(cx, &prompt);
-            }
-        } else {
-            for (btn_id, act_key) in [
-                (id!(term_body.term_sidebar_left.btn_act_pull), "pull"),
-                (id!(term_body.term_sidebar_left.btn_act_push), "push"),
-                (id!(term_body.term_sidebar_left.btn_act_build), "build"),
-                (id!(term_body.term_sidebar_left.btn_act_tasks), "tasks"),
-                (id!(term_body.term_sidebar_left.btn_act_cargo_test), "test"),
-            ] {
-                if term_panel.button(btn_id).clicked(actions)
-                    && let Some(cmd) = crawrad_terminal::actions::quick_action_command(act_key)
-                {
-                    // For real, in a shell -- never a printed answer.
-                    if self.terminal.active_live().is_none() {
-                        self.open_shell_here(cx, ShellType::Pwsh);
-                    }
-                    self.terminal.send_line(cmd);
-                    break;
-                }
-            }
+            // typed INTO the terminal: each key, as a terminal sends it
+            live.send(&bytes);
         }
     }
-}
 
-impl IdeApp {
     /// The Terminal menu's commands, through the panel buttons' own steps.
     pub(crate) fn terminal_command(&mut self, cx: &mut Cx, cmd: crawrad_actions::TerminalCommand) {
         use crawrad_actions::TerminalCommand as Cmd;
@@ -117,21 +47,25 @@ impl IdeApp {
         }
     }
 
-    /// A shell in the open file's folder, else the project's.
+    /// A shell in the open file's folder, else the project's, with the
+    /// keyboard in it -- so what is typed next goes to the shell.
     fn open_shell_here(&mut self, cx: &mut Cx, shell: ShellType) {
         let root = self.raiz();
         let here = crawrad_terminal::start_folder(self.host.active_file(), root.as_deref());
         let cwd = shell.cwd_for(&here);
         self.terminal.open_live_shell(shell, &cwd);
+        if self.terminal.active_live().is_none() {
+            self.status = self
+                .terminal
+                .sessions
+                .last()
+                .and_then(|s| s.buffer.last().cloned());
+        }
         self.show_panel(cx, Panel::Terminal);
         self.show_terminal_page(cx, true);
-        let panel = self.painel(Panel::Terminal);
-        panel
-            .label(id!(lbl_pl_cwd))
-            .set_text(cx, &format!("📁 {cwd}"));
-        panel
-            .label(id!(lbl_term_buffer))
-            .set_text(cx, &shell.welcome_banner(&cwd));
+        self.painel(Panel::Terminal)
+            .terminal_view(id!(term_view))
+            .focus(cx);
     }
 
     /// Ctrl+C to what the panel started (#200), or says nothing runs.
@@ -148,21 +82,47 @@ impl IdeApp {
     }
 
     /// **Shows what the running shell has written since the last frame**
-    /// (#168).
+    /// (#168), and tells the shell the size the panel has.
     ///
-    /// Only when it CHANGED: writing the same text every frame would ask
-    /// Makepad to redraw for ever, and an idle terminal would cost a core.
+    /// The view redraws only when the screen CHANGED: an idle terminal
+    /// must not cost a core.
     #[note("ide-app-actions-terminal-ideapp-refresh-terminal")]
     pub(crate) fn refresh_terminal(&mut self, cx: &mut Cx) {
-        let Some(text) = self.terminal.active_text() else {
-            return;
-        };
-        if self.terminal_shown.as_deref() == Some(text.as_str()) {
-            return;
+        let view = self.painel(Panel::Terminal).terminal_view(id!(term_view));
+        if let Some((columns, lines)) = view.grid() {
+            self.terminal
+                .resize(crawrad_terminal::pty::GridSize { columns, lines });
         }
-        self.terminal_shown = Some(text.clone());
-        self.painel(Panel::Terminal)
-            .label(id!(lbl_term_buffer))
-            .set_text(cx, &text);
+        if let Some(live) = self.terminal.active_live() {
+            view.set_screen(cx, for_view(live.screen(view.above())));
+        }
+    }
+}
+
+/// The engine's screen in the view's own terms: the view is MIT and ships
+/// in user apps, the engine is GPL, so only the IDE sees both.
+fn for_view(screen: crawrad_terminal::pty::Screenful) -> TermScreen {
+    let ink = |i: Ink| match i {
+        Ink::Foreground => TermInk::Foreground,
+        Ink::Background => TermInk::Background,
+        Ink::Slot(n) => TermInk::Slot(n),
+        Ink::Rgb { red, green, blue } => TermInk::Rgb(red, green, blue),
+    };
+    let run = |r: crawrad_terminal::paint::Run| TermRun {
+        ink: ink(r.style.ink),
+        paper: ink(r.style.paper),
+        bold: r.style.bold,
+        dim: r.style.dim,
+        underline: r.style.underline != Underline::None,
+        text: r.text,
+    };
+    let rows = screen
+        .rows
+        .into_iter()
+        .map(|row| row.into_iter().map(run).collect());
+    TermScreen {
+        rows: rows.collect(),
+        cursor: screen.cursor,
+        history: screen.history,
     }
 }

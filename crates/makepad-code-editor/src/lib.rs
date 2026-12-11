@@ -40,6 +40,8 @@ pub mod settings;
 pub mod snippet;
 pub mod source_control_view;
 pub mod str;
+pub mod terminal_keys;
+pub mod terminal_view;
 pub mod tests_panel_view;
 pub mod text;
 pub mod token;
@@ -81,6 +83,7 @@ pub use self::{
 pub fn live_design(cx: &mut Cx) {
     crate::action_bulb_view::live_design(cx);
     crate::combo_view::live_design(cx);
+    crate::terminal_view::live_design(cx);
     crate::model_effort_view::live_design(cx);
     crate::note_icon::live_design(cx);
     crate::notes_panel_view::live_design(cx);
@@ -154,3 +157,7 @@ mod current_line_test;
 #[cfg(test)]
 #[path = "test/note_popup/test.rs"]
 mod note_popup_test;
+
+#[cfg(test)]
+#[path = "test/terminal_keys/test.rs"]
+mod terminal_keys_test;

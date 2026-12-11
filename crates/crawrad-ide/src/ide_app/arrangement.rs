@@ -400,22 +400,10 @@ impl IdeApp {
         let head = self.painel(Panel::Terminal).view(id!(term_header));
         for (b, i) in [
             (id!(btn_term_new), icon::Chrome::New),
-            (id!(btn_term_ai), icon::Chrome::Sparkle),
-            (id!(btn_term_actions), icon::Chrome::Start),
-            (id!(btn_term_snippets), icon::Chrome::Edit),
-            (id!(btn_term_split), icon::Chrome::SplitHorizontal),
-            (id!(btn_term_search), icon::Chrome::Zoom),
             (id!(btn_term_stop), icon::Chrome::DebugStop),
             (id!(btn_term_trash), icon::Chrome::ClearChat),
         ] {
             self.paint_chrome_icon(cx, &head.widget(b).view(id!(icone.glyph)), i);
-        }
-        for b in [id!(btn_cli_run), id!(btn_term_ai_send)] {
-            let send = self
-                .painel(Panel::Terminal)
-                .widget(b)
-                .view(id!(icone.glyph));
-            self.paint_chrome_icon(cx, &send, icon::Chrome::ArrowRight);
         }
         let plus = self
             .dock()

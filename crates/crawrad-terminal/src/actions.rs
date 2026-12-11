@@ -79,17 +79,3 @@ impl TerminalCatalog {
         ]
     }
 }
-
-#[note("actions-quick-action-command")]
-pub fn quick_action_command(action: &str) -> Option<&'static str> {
-    match action {
-        "pull" => Some("git pull --rebase"),
-        // `origin HEAD`, not a bare push: a branch made in the IDE has no
-        // upstream, and a bare `git push` fails there.
-        "push" => Some("git push origin HEAD"),
-        "build" => Some("cargo build"),
-        "tasks" => Some("cargo check --workspace"),
-        "test" => Some("cargo test --workspace"),
-        _ => None,
-    }
-}

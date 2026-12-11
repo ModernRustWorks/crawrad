@@ -91,23 +91,6 @@ impl ShellType {
             Self::GitBash => format!("/{drive}{rest}"),
         }
     }
-
-    pub fn welcome_banner(self, cwd: &str) -> String {
-        match self {
-            Self::Pwsh => format!(
-                "Aefos Terminal — PowerShell 7 active\nWorking Directory: {cwd}\n\nPS {cwd}> "
-            ),
-            Self::Cmd => format!(
-                "Aefos Terminal — Command Prompt (cmd.exe) active\nWorking Directory: {cwd}\n\n{cwd}> "
-            ),
-            Self::Wsl => format!(
-                "Aefos Terminal — WSL (Ubuntu/Linux) active\nWorking Directory: {cwd}\n\nuser@aefos:{cwd}$ "
-            ),
-            Self::GitBash => format!(
-                "Aefos Terminal — Git Bash active\nWorking Directory: {cwd}\n\nuser@aefos MINGW64 {cwd} (main)\n$ "
-            ),
-        }
-    }
 }
 
 #[note("session-terminalsession")]

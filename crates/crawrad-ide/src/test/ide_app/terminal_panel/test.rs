@@ -15,34 +15,43 @@ fn terminal_panel_is_in_dock_dsl() {
     );
 }
 
+/// **A simple terminal, as VS Code's** (owner, 11/12/2026): the panel is
+/// the terminal you type into, and the mockup's extras are gone -- each
+/// comes back only real. A test, so none of them creeps back as a dummy.
 #[test]
-fn terminal_panel_has_actions_and_ai_drawer() {
+fn the_terminal_panel_is_a_terminal_you_type_into() {
     let panels = include_str!("../../../ide_app/panels/terminal.rs");
     assert!(
         panels.contains("pub CrawradPanelTerminal = <CrawradPanel> {"),
         "CrawradPanelTerminal DSL disappeared from panels/terminal.rs"
     );
     assert!(
-        panels.contains("btn_term_new"),
-        "button btn_term_new is not declared in the terminal"
+        panels.contains("term_view = <TerminalView>"),
+        "the panel is not drawn by the terminal view: a label again?"
+    );
+    for gone in [
+        "btn_term_ai",
+        "term_ai_drawer",
+        "term_sidebar_left",
+        "term_search_bar",
+        "cli_prompt_input",
+        "lbl_pl_date",
+        "term_sessions_sidebar",
+        "btn_term_split",
+    ] {
+        assert!(
+            !panels.contains(gone),
+            "{gone} is back in the terminal, a mockup piece"
+        );
+    }
+    let handler = include_str!("../../../ide_app/actions/terminal.rs");
+    assert!(
+        handler.contains(".sent(actions)") && handler.contains("live.send(&bytes)"),
+        "what is typed into the view does not reach the shell"
     );
     assert!(
-        panels.contains("btn_term_ai"),
-        "button btn_term_ai is not declared in the terminal"
-    );
-    assert!(
-        panels.contains("term_ai_drawer"),
-        "drawer term_ai_drawer is not declared in the terminal"
-    );
-    // The search bar was a dummy -- typing found nothing, its arrows were
-    // read by no one -- and left on 11/12/2026: the 🔍 now says so.
-    assert!(
-        !panels.contains("term_search_bar"),
-        "a search bar that searches nothing is back in the terminal"
-    );
-    assert!(
-        panels.contains("term_sidebar_left"),
-        "side bar term_sidebar_left for actions/snippets disappeared"
+        handler.contains(".resize(crawrad_terminal::pty::GridSize"),
+        "the shell is never told the panel's size, and wraps at 80 columns"
     );
 }
 
@@ -119,7 +128,7 @@ fn every_terminal_header_icon_is_drawn_and_painted() {
         .filter_map(|l| l.trim().split(' ').next())
         .collect();
     assert!(
-        drawn.len() >= 7,
+        drawn.len() >= 3,
         "the header lost its drawn icons: {drawn:?}"
     );
     for name in &drawn {
