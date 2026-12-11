@@ -1393,12 +1393,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "crawrad-term-screen"
+version = "0.1.0"
+
+[[package]]
 name = "crawrad-terminal"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "crawrad-note",
  "crawrad-os",
+ "crawrad-term-screen",
 ]
 
 [[package]]
@@ -3080,6 +3085,7 @@ dependencies = [
 name = "makepad-code-editor"
 version = "1.0.0"
 dependencies = [
+ "crawrad-term-screen",
  "makepad-widgets",
  "serde_json",
  "similar",

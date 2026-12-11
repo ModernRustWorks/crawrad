@@ -10,6 +10,7 @@
 use super::*;
 use crawrad_note::note;
 use crawrad_runtime_makepad::dock;
+use makepad_code_editor::group_tabs::GroupTabsWidgetRefExt;
 
 impl IdeApp {
     #[note("ide-app-arrangement-ideapp-load-state")]
@@ -250,6 +251,7 @@ impl IdeApp {
     #[note("ide-app-arrangement-ideapp-esconder-painel")]
     pub(super) fn esconder_painel(&mut self, cx: &mut Cx, p: Panel) {
         self.dock().close_tab(cx, layout::tab_of(p));
+        self.paint_area_tabs(cx);
         self.ui.redraw(cx);
     }
 
@@ -436,13 +438,29 @@ impl IdeApp {
     #[note("ide-app-arrangement-ideapp-escrever-titulos-dos-paineis")]
     pub(super) fn escrever_titulos_dos_paineis(&mut self, cx: &mut Cx) {
         for p in Panel::ALL {
-            if matches!(p, Panel::Components | Panel::Chat) {
+            if matches!(p, Panel::Components | Panel::Chat) || Panel::BOTTOM.contains(p) {
                 continue;
             }
             self.dock()
                 .item(layout::tab_of(*p))
                 .label(id!(title))
                 .set_text(cx, p.label());
+        }
+    }
+
+    /// The area under the editor's tabs: its resources, the shown one marked.
+    pub(super) fn paint_area_tabs(&mut self, cx: &mut Cx) {
+        let arrangement = self.arranjo();
+        for p in Panel::BOTTOM {
+            let item = self.dock().item(layout::tab_of(*p));
+            if let Some((tabs, at)) = dock::group_of(&arrangement, layout::tab_of(*p)) {
+                let labels: Vec<&str> = tabs
+                    .iter()
+                    .filter_map(|t| layout::panel_of_tab(*t))
+                    .map(Panel::label)
+                    .collect();
+                item.group_tabs(id!(group_tabs)).set_tabs(cx, &labels, at);
+            }
         }
     }
 
@@ -455,6 +473,7 @@ impl IdeApp {
                 self.dock().set_tab_title(cx, aba, p.label().to_string());
             }
         }
+        self.paint_area_tabs(cx);
     }
 
     #[note("ide-app-arrangement-ideapp-gravar-arranjo-se-mudou")]

@@ -1,8 +1,7 @@
 //! Actions for the terminal panel: a simple terminal, as VS Code's (#200).
 
 use super::super::*;
-use crawrad_terminal::paint::{Ink, Underline};
-use makepad_code_editor::terminal_view::{TermInk, TermRun, TermScreen, TerminalViewWidgetRefExt};
+use makepad_code_editor::terminal_view::TerminalViewWidgetRefExt;
 
 impl IdeApp {
     pub(in super::super) fn handle_terminal_actions(&mut self, cx: &mut Cx, actions: &Actions) {
@@ -94,35 +93,7 @@ impl IdeApp {
                 .resize(crawrad_terminal::pty::GridSize { columns, lines });
         }
         if let Some(live) = self.terminal.active_live() {
-            view.set_screen(cx, for_view(live.screen(view.above())));
+            view.set_screen(cx, live.screen(view.above()));
         }
-    }
-}
-
-/// The engine's screen in the view's own terms: the view is MIT and ships
-/// in user apps, the engine is GPL, so only the IDE sees both.
-fn for_view(screen: crawrad_terminal::pty::Screenful) -> TermScreen {
-    let ink = |i: Ink| match i {
-        Ink::Foreground => TermInk::Foreground,
-        Ink::Background => TermInk::Background,
-        Ink::Slot(n) => TermInk::Slot(n),
-        Ink::Rgb { red, green, blue } => TermInk::Rgb(red, green, blue),
-    };
-    let run = |r: crawrad_terminal::paint::Run| TermRun {
-        ink: ink(r.style.ink),
-        paper: ink(r.style.paper),
-        bold: r.style.bold,
-        dim: r.style.dim,
-        underline: r.style.underline != Underline::None,
-        text: r.text,
-    };
-    let rows = screen
-        .rows
-        .into_iter()
-        .map(|row| row.into_iter().map(run).collect());
-    TermScreen {
-        rows: rows.collect(),
-        cursor: screen.cursor,
-        history: screen.history,
     }
 }

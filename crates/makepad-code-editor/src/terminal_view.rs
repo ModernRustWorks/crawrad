@@ -9,13 +9,15 @@
 //! colour, on its own paper -- with the cursor where the shell's is, and
 //! sends every key it is given to the shell as a terminal would. It knows
 //! no pty: it is handed a [`TermScreen`] and answers with bytes to send.
-//! The types are its own because this crate ships inside user apps under
-//! MIT/Apache, and the terminal engine is GPL: the IDE converts.
+//! The screen's types live in `crawrad-term-screen`, MIT and without
+//! dependencies: the GPL engine writes them and this MIT view draws them.
 //!
 //! Its size in CELLS is measured here, from the font, because only the
 //! drawer knows the font: the owner of the shell reads [`TerminalView::grid`]
 //! and resizes the pty when it changes, so a program wraps where the panel
 //! does.
+
+pub use crawrad_term_screen::{TermInk, TermRun, TermScreen};
 
 use crate::terminal_keys::{Held, Key, bytes_of};
 use makepad_widgets::*;
@@ -35,36 +37,6 @@ live_design! {
             color: #cccccc
         }
     }
-}
-
-/// An ink as a terminal names it: the scheme decides the colour of all but `Rgb`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TermInk {
-    Foreground,
-    Background,
-    /// One of the sixteen colours of the scheme.
-    Slot(u8),
-    Rgb(u8, u8, u8),
-}
-
-/// A stretch of a row drawn one way.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TermRun {
-    pub text: String,
-    pub ink: TermInk,
-    pub paper: TermInk,
-    pub bold: bool,
-    pub dim: bool,
-    pub underline: bool,
-}
-
-/// What the view shows: the rows, the cursor as (row, column) when shown,
-/// and how many lines of history lie above, so scrolling stops at the top.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct TermScreen {
-    pub rows: Vec<Vec<TermRun>>,
-    pub cursor: Option<(usize, usize)>,
-    pub history: usize,
 }
 
 /// What the view asks of whoever owns the shell.

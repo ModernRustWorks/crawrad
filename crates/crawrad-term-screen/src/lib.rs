@@ -1,0 +1,60 @@
+//! **What a terminal screen shows** (#200): rows of styled runs, and a cursor.
+//!
+//! The terminal engine is GPL and the view that draws it ships inside user
+//! apps under MIT/Apache. The engine writes a screen in these types and the
+//! view draws them; neither knows the other, and nothing has to translate
+//! between them. No dependencies, on purpose: both sides can take it.
+
+#![forbid(unsafe_code)]
+
+/// An ink as a terminal names it: the scheme decides the colour of all but `Rgb`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TermInk {
+    /// The view's own text colour.
+    Foreground,
+    /// The view's own background.
+    Background,
+    /// One of the sixteen colours of the scheme, by its slot.
+    Slot(u8),
+    /// An exact colour, which the scheme has no say over.
+    Rgb(u8, u8, u8),
+}
+
+/// A stretch of a row drawn one way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TermRun {
+    pub text: String,
+    pub ink: TermInk,
+    pub paper: TermInk,
+    pub bold: bool,
+    pub dim: bool,
+    pub underline: bool,
+}
+
+/// One frame of a terminal.
+///
+/// # Examples
+///
+/// ```
+/// use crawrad_term_screen::{TermInk, TermRun, TermScreen};
+/// let prompt = TermRun {
+///     text: "PS> ".into(),
+///     ink: TermInk::Foreground,
+///     paper: TermInk::Background,
+///     bold: false,
+///     dim: false,
+///     underline: false,
+/// };
+/// let screen = TermScreen { rows: vec![vec![prompt]], cursor: Some((0, 4)), history: 0 };
+/// assert_eq!(screen.cursor, Some((0, 4)));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct TermScreen {
+    /// The rows on screen, each in runs of one style.
+    pub rows: Vec<Vec<TermRun>>,
+    /// The cursor as (row, column) on this screen, `None` when hidden or
+    /// scrolled out of view.
+    pub cursor: Option<(usize, usize)>,
+    /// How many lines of history lie above the live screen.
+    pub history: usize,
+}

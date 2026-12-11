@@ -218,7 +218,6 @@ live_design! {
             width: Fill, height: Fit,
             flow: Right, align: { y: 0.5 }, spacing: 10.0,
             padding: { left: 12.0, right: 12.0, top: 8.0, bottom: 8.0 },
-            <TestText> { draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 9.5 } } text: "Test output" }
             mark = <TestMark> {}
             name = <TestText> {}
             spacer = <View> { width: Fill, height: 1.0 }

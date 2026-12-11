@@ -71,6 +71,7 @@ pub mod menu;
 pub mod multi_select;
 pub mod paint;
 pub mod palette;
+pub mod picks;
 pub mod picture;
 pub mod progress;
 pub mod progress_card;

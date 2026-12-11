@@ -610,6 +610,7 @@ live_design! {
             }
             <CrawradFiller> {}
             reason = <CrawradLabel> { draw_text: { color: (CRAWRAD_ERRO) } text: "" }
+            btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
         problems_body = <View> {

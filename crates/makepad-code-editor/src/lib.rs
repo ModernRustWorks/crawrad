@@ -14,6 +14,7 @@ pub mod decoration;
 pub mod document;
 pub mod environment_view;
 pub mod form_check_view;
+pub mod group_tabs;
 pub mod gutter;
 pub mod gutter_mark;
 pub mod history;
@@ -84,6 +85,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::action_bulb_view::live_design(cx);
     crate::combo_view::live_design(cx);
     crate::terminal_view::live_design(cx);
+    crate::group_tabs::live_design(cx);
     crate::model_effort_view::live_design(cx);
     crate::note_icon::live_design(cx);
     crate::notes_panel_view::live_design(cx);

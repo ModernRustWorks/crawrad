@@ -575,11 +575,10 @@ impl IdeApp {
                                 self.lancar_projeto(cx, &artefatos)
                             }
                             crawrad_os::process::AfterBuild::Report(frase) => {
+                                // Build or Run: the error opens Problems (owner, 11/12).
                                 self.status = Some(frase);
-                                if mode == BuildMode::Run {
-                                    self.show_panel(cx, Panel::Problems);
-                                    self.write_problems(cx);
-                                }
+                                self.show_panel(cx, Panel::Problems);
+                                self.write_problems(cx);
                             }
                         }
                     } else {
@@ -600,9 +599,7 @@ impl IdeApp {
                     } else {
                         err
                     });
-                    if mode == BuildMode::Run {
-                        self.show_panel(cx, Panel::Problems);
-                    }
+                    self.show_panel(cx, Panel::Problems);
                     self.draw_build(cx);
                     self.draw_build_run(cx);
                     self.sincronizar(cx);

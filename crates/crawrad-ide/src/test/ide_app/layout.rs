@@ -1204,3 +1204,57 @@ fn the_first_bottom_panel_splits_the_editor_group() {
 fn bottom_tabs() -> Vec<LiveId> {
     Panel::BOTTOM.iter().map(|q| layout::tab_of(*q)).collect()
 }
+
+/// **The area under the editor: tabs inside, ONE X for the area** (owner,
+/// 11/12/2026: *"Area é o que deve ser aberto com o 'X', e dentro da area
+/// abas para cada recurso"*). Every bottom resource carries the area's tabs
+/// and its X; the X closes every resource in it; a tab only selects.
+#[test]
+fn the_bottom_area_has_tabs_and_one_x_that_closes_it_all() {
+    let header = include_str!("../../ide_app/theme/widgets.rs");
+    assert!(
+        header.contains("group_tabs = <GroupTabs>"),
+        "the panel header lost the area's tabs"
+    );
+    let main = include_str!("../../ide_app/dsl_main.rs");
+    let terminal = include_str!("../../ide_app/panels/terminal.rs");
+    let problems = include_str!("../../ide_app/panels/side_panels.rs");
+    assert!(
+        main.contains("to_header = <CrawradAreaHeader>"),
+        "Test output has no area header"
+    );
+    assert!(
+        main.contains("fc_header = <CrawradAreaHeader>"),
+        "Form check has no area header"
+    );
+    assert!(
+        terminal.contains("btn_panel_close"),
+        "the terminal has no area X"
+    );
+    let p = problems.find("pub CrawradPanelProblems").expect("Problems");
+    let body = &problems[p..p + problems[p..].find("problems_body").expect("its body")];
+    assert!(body.contains("btn_panel_close"), "Problems has no area X");
+    let panels = include_str!("../../ide_app/actions/panels.rs");
+    assert!(
+        panels.contains("fechar.is_some_and(|p| Panel::BOTTOM.contains(&p))"),
+        "the X of a bottom resource no longer closes the whole area"
+    );
+}
+
+/// **A build that fails opens Problems, Build or Run** (owner, 11/12/2026:
+/// "abre sempre"). It used to open only on Run.
+#[test]
+fn a_failed_build_opens_problems_whatever_the_mode() {
+    let build = include_str!("../../ide_app/build.rs");
+    assert!(
+        !build.contains("if mode == BuildMode::Run {\n                                    self.show_panel(cx, Panel::Problems);")
+            && !build.contains("if mode == BuildMode::Run {\n                        self.show_panel(cx, Panel::Problems);"),
+        "Problems opens on a failed Run only again"
+    );
+    assert!(
+        build
+            .matches("self.show_panel(cx, Panel::Problems);")
+            .count()
+            >= 2
+    );
+}

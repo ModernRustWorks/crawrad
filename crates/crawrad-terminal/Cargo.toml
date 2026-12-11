@@ -10,6 +10,7 @@ authors.workspace = true
 [dependencies]
 crawrad-note = { workspace = true }
 crawrad-os = { workspace = true }
+crawrad-term-screen = { workspace = true }
 alacritty_terminal = { workspace = true }
 
 [lints]

@@ -1235,24 +1235,6 @@ enum Aberto {
     LspStatus,
 }
 
-#[note("ide-app-classe-arrastada")]
-pub fn classe_arrastada(itens: &[DragItem]) -> Option<String> {
-    itens.iter().find_map(|i| match i {
-        DragItem::FilePath { path, internal_id }
-            if *internal_id == Some(live_id!(crawrad_paleta)) =>
-        {
-            Some(path.clone())
-        }
-        _ => None,
-    })
-}
-
-/// The row of `list` whose `alvo` button `actions` clicked, if any.
-pub(crate) fn clicked_row(list: &PortalListRef, actions: &Actions) -> Option<usize> {
-    let mut rows = list.items_with_actions(actions).into_iter();
-    rows.find_map(|(i, item)| item.button(id!(alvo)).clicked(actions).then_some(i))
-}
-
 #[note("ide-app-slot-path")]
 pub(crate) fn slot_path(slot: inspector::Slot) -> &'static [LiveId] {
     match slot {
@@ -1265,6 +1247,7 @@ pub(crate) fn slot_path(slot: inspector::Slot) -> &'static [LiveId] {
     }
 }
 
+pub(crate) use crawrad_runtime_makepad::picks::{clicked_row, palette_class as classe_arrastada};
 pub(crate) use crawrad_runtime_makepad::segment_list::rect_of as xywh;
 
 app_main!(IdeApp);

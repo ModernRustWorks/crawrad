@@ -2,6 +2,7 @@
 
 use super::super::*;
 use crawrad_note::note;
+use makepad_code_editor::group_tabs::GroupTabsWidgetRefExt;
 
 /// Two clicks on one project line within this make a double click.
 const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(450);
@@ -122,7 +123,24 @@ impl IdeApp {
                 fechar = Some(*p);
             }
         }
-        if let Some(p) = fechar {
+        // The area under the editor: a tab picks a resource; its X closes it all.
+        for p in Panel::BOTTOM {
+            let item = self.dock().item(layout::tab_of(*p));
+            let group =
+                crawrad_runtime_makepad::dock::group_of(&self.arranjo(), layout::tab_of(*p));
+            if let (Some(i), Some((tabs, _))) =
+                (item.group_tabs(id!(group_tabs)).clicked(actions), group)
+            {
+                self.dock().select_tab(cx, tabs[i]);
+                self.paint_area_tabs(cx);
+            }
+        }
+        if fechar.is_some_and(|p| Panel::BOTTOM.contains(&p)) {
+            Panel::BOTTOM
+                .iter()
+                .for_each(|q| self.esconder_painel(cx, *q));
+            self.sincronizar(cx);
+        } else if let Some(p) = fechar {
             // The X closed it, so the rail is no longer on it: without this
             // the next click on its icon would try to close it again.
             if self.rail_front == Some(p) {
