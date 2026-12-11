@@ -360,10 +360,13 @@ pub fn leaves_the_terminal(code: KeyCode, m: KeyModifiers) -> bool {
     function || (m.control && m.shift)
 }
 
+/// A rectangle of a cell: x, y, width, height as fractions, and alpha.
+pub type BlockPart = (f64, f64, f64, f64, f32);
+
 /// **The rectangles a block element fills**, as fractions of its cell:
 /// (x, y, width, height, alpha). `None` for any other character, which the
 /// font draws. U+2580..=U+259F: halves, eighths, shades and quadrants.
-pub fn block_parts(c: char) -> Option<Vec<(f64, f64, f64, f64, f32)>> {
+pub fn block_parts(c: char) -> Option<Vec<BlockPart>> {
     let e = |n: f64| n / 8.0;
     let rect = |x, y, w, h| vec![(x, y, w, h, 1.0)];
     let quads = |ul: bool, ur: bool, ll: bool, lr: bool| {
