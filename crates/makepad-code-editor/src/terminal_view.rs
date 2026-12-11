@@ -67,6 +67,10 @@ fn rgb(hex: u32) -> Vec4 {
 pub struct TerminalView {
     #[walk]
     walk: Walk,
+    /// A split pane is a view that hides while there is no split.
+    #[visible]
+    #[live(true)]
+    visible: bool,
     #[live]
     padding: Padding,
     #[live]
@@ -100,6 +104,9 @@ pub struct TerminalView {
 
 impl Widget for TerminalView {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if !self.visible {
+            return;
+        }
         let uid = self.widget_uid();
         let act = |cx: &mut Cx, this: &mut Self, gesture: TermGesture| {
             // typing brings the view back to the prompt, as every terminal does
@@ -185,6 +192,9 @@ impl Widget for TerminalView {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            return DrawStep::done();
+        }
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         self.draw_bg.draw_abs(cx, rect);
         self.measure(cx);

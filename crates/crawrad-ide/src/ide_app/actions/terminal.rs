@@ -1,6 +1,7 @@
 //! Actions for the terminal panel: a simple terminal, as VS Code's (#200).
 
 use super::super::*;
+use makepad_code_editor::term_sessions::TermPanesWidgetRefExt;
 
 impl IdeApp {
     pub(in super::super) fn handle_terminal_actions(&mut self, cx: &mut Cx, actions: &Actions) {
@@ -19,13 +20,20 @@ impl IdeApp {
             (ShellType::GitBash, clicked(id!(btn_card_bash))),
         ];
         if let Some((shell, _)) = shells.into_iter().find(|(_, clicked)| *clicked) {
+            term_panel.view(id!(term_shell_menu)).set_visible(cx, false);
             self.open_shell_here(cx, shell);
         } else if clicked(id!(term_header.btn_term_stop.button)) {
             self.stop_terminal();
         } else if clicked(id!(term_header.btn_term_trash.button)) {
             self.terminal_command(cx, crawrad_actions::TerminalCommand::KillAll);
-        } else if let Some(gesture) = term_panel.terminal_view(id!(term_view)).gesture(actions)
-            && let Some(live) = self.terminal.active_live_mut()
+        } else if clicked(id!(term_header.btn_term_shells.button)) {
+            let menu = term_panel.view(id!(term_shell_menu));
+            menu.set_visible(cx, !menu.visible());
+        } else if let Some(ask) = term_panel.term_panes(id!(term_panes)).asked(actions) {
+            self.terminal.on_row(ask);
+        } else if let Some((gesture, beside)) =
+            term_panel.term_panes(id!(term_panes)).gesture(actions)
+            && let Some(live) = self.terminal.live_for(beside)
             && let Some(text) = live.apply(gesture)
         {
             cx.copy_to_clipboard(&text);
@@ -81,13 +89,8 @@ impl IdeApp {
         let live = self.terminal.active_live().is_some();
         main.view(id!(term_welcome_view)).set_visible(cx, !live);
         main.view(id!(term_active_view)).set_visible(cx, live);
-        let view = self.painel(Panel::Terminal).terminal_view(id!(term_view));
-        if let Some((columns, lines)) = view.grid() {
-            self.terminal
-                .resize(crawrad_terminal::pty::GridSize { columns, lines });
-        }
-        if let Some(live) = self.terminal.active_live() {
-            view.set_screen(cx, live.screen(view.above()));
-        }
+        let (rows, split) = (self.terminal.session_list(), self.terminal.split.is_some());
+        let panes = self.painel(Panel::Terminal).term_panes(id!(term_panes));
+        panes.frame(cx, rows, split, &mut |b, g, a| self.terminal.frame(b, g, a));
     }
 }

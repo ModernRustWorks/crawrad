@@ -7,7 +7,7 @@ live_design! {
     use link::theme::*;
     use link::shaders::*;
     use link::crawrad_theme::*;
-    use makepad_code_editor::terminal_view::*;
+    use makepad_code_editor::term_sessions::*;
 
     // **A simple terminal, as VS Code's** (#200). The owner, 11/12/2026:
     // "um terminal simples a princípio, depois evoluir em cada recurso".
@@ -21,39 +21,35 @@ live_design! {
             term_hdr_spacer = <CrawradFiller> {}
             // Every icon is drawn ink: a glyph borrowed from a font came out empty.
             btn_term_new = <CrawradDrawnIconButton> {}
+            btn_term_shells = <CrawradDrawnIconButton> {}
             btn_term_stop = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
             btn_term_trash = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
             btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
+        // The arrow beside the plus: which shell to open (#257).
+        term_shell_menu = <View> {
+            width: Fill, height: Fit, visible: false, flow: Right,
+            padding: { left: (CRAWRAD_MARGEM_PAINEL), bottom: (CRAWRAD_ESPACO_S) },
+            spacing: (CRAWRAD_ESPACO_S),
+            btn_card_pwsh = <CrawradButton> { text: "PowerShell" }
+            btn_card_cmd = <CrawradButton> { text: "Command Prompt" }
+            btn_card_wsl = <CrawradButton> { text: "WSL" }
+            btn_card_bash = <CrawradButton> { text: "Git Bash" }
+        }
         term_main_area = <View> {
             width: Fill, height: Fill,
-            flow: Down,
-
-            // No shell yet: which one to open.
             term_welcome_view = <View> {
-                width: Fill, height: Fill,
-                flow: Down,
-                align: { x: 0.5, y: 0.35 },
-                spacing: (CRAWRAD_ESPACO_M),
-                term_welcome_sub = <CrawradLabelMuted> { text: "No shell is open. Open one:" }
-                term_cards_row = <View> {
-                    flow: Right, width: Fit, height: Fit,
-                    spacing: (CRAWRAD_ESPACO_S),
-                    btn_card_pwsh = <CrawradButton> { text: "PowerShell" }
-                    btn_card_cmd = <CrawradButton> { text: "Command Prompt" }
-                    btn_card_wsl = <CrawradButton> { text: "WSL" }
-                    btn_card_bash = <CrawradButton> { text: "Git Bash" }
-                }
+                width: Fill, height: Fill, align: { x: 0.5, y: 0.35 },
+                <CrawradLabelMuted> { text: "No shell is open: the plus opens one, the arrow beside it chooses which." }
             }
-
+            // The shell, the one split beside it, and the list of all (#257).
             term_active_view = <View> {
-                width: Fill, height: Fill,
-                visible: false,
-                term_view = <TerminalView> {
+                width: Fill, height: Fill, visible: false,
+                term_panes = <TermPanes> {
                     // the panel paints the paper, with its rounded corners
-                    draw_bg: { color: (CRAWRAD_TRANSPARENTE) }
-                    draw_text: { text_style: <THEME_FONT_TERMINAL> {} }
+                    term_view = { draw_bg: { color: (CRAWRAD_TRANSPARENTE) } draw_text: { text_style: <THEME_FONT_TERMINAL> {} } }
+                    term_view_b = { draw_bg: { color: (CRAWRAD_TRANSPARENTE) } draw_text: { text_style: <THEME_FONT_TERMINAL> {} } }
                 }
             }
         }

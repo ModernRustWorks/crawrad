@@ -83,3 +83,33 @@ pub enum TermGesture {
     /// The selection, to the clipboard.
     Copy,
 }
+
+/// What a row of a terminal's session list was asked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionAsk {
+    Show(usize),
+    Split(usize),
+    Close(usize),
+}
+
+/// A session row's text: the shell's name and its folder's last two parts
+/// -- enough to tell `app\src` from `lib\src` without full paths.
+///
+/// # Examples
+///
+/// ```
+/// use crawrad_term_screen::row_label;
+/// assert_eq!(row_label("pwsh", r"E:\work\app\src"), r"pwsh  app\src");
+/// assert_eq!(row_label("cmd", ""), "cmd");
+/// ```
+pub fn row_label(title: &str, folder: &str) -> String {
+    let parts: Vec<&str> = folder
+        .split(['\\', '/'])
+        .filter(|p| !p.is_empty())
+        .collect();
+    let tail = parts[parts.len().saturating_sub(2)..].join("\\");
+    match tail.is_empty() {
+        true => title.to_string(),
+        false => format!("{title}  {tail}"),
+    }
+}

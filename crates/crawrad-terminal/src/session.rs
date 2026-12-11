@@ -146,12 +146,12 @@ impl TerminalSession {
     }
 }
 
+/// A session id no other session of this process has: it keys the
+/// running shell, and two shells opened in the same tick used to share one
+/// (nanoseconds % 9000) -- the second replaced the first, which died unseen.
 fn fastrand_id() -> u32 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let d = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    (d.subsec_nanos() % 9000) + 1000
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 fn chrono_like_timestamp() -> String {

@@ -774,3 +774,38 @@ fn a_selected_line_is_shown_and_copied() {
         "the copy clears the selection"
     );
 }
+
+/// **Kill All kills**: it used to empty the list and leave every shell
+/// running, unseen. And a split opens a second shell of the same kind
+/// BESIDE the first, which stays the one shown.
+#[test]
+fn kill_all_ends_every_shell_and_a_split_opens_one_beside() {
+    let mut term = crate::TerminalModel::new();
+    term.open_live_shell(host_shell(), ".");
+    assert_eq!(term.running(), 1);
+
+    term.split_shell(0);
+    assert_eq!(term.running(), 2, "the split started a shell of its own");
+    let rows = term.shell_rows();
+    assert!(
+        rows[0].active && !rows[0].split,
+        "the first stays the one shown"
+    );
+    assert!(rows[1].split, "the new one is beside it");
+    assert!(term.split_live_mut().is_some());
+
+    term.close_all();
+    assert_eq!(term.running(), 0, "Kill All left shells running");
+    assert!(term.split_live_mut().is_none());
+}
+
+/// **Two shells opened in the same instant are two shells.** Their ids
+/// came from the clock's nanoseconds % 9000; a collision replaced the first
+/// shell with the second.
+#[test]
+fn two_shells_opened_at_once_are_two_running_shells() {
+    let mut term = crate::TerminalModel::new();
+    term.open_live_shell(host_shell(), ".");
+    term.open_live_shell(host_shell(), ".");
+    assert_eq!(term.running(), 2);
+}
