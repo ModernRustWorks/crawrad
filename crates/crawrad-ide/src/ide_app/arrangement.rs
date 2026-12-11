@@ -9,6 +9,7 @@
 
 use super::*;
 use crawrad_note::note;
+use crawrad_runtime_makepad::dock;
 
 impl IdeApp {
     #[note("ide-app-arrangement-ideapp-load-state")]
@@ -107,8 +108,36 @@ impl IdeApp {
     pub(super) fn show_panel(&mut self, cx: &mut Cx, p: Panel) {
         let aba = layout::tab_of(p);
         let doca = self.dock();
-        if self.arranjo().contains_key(&aba) {
+        let layout_now = self.arranjo();
+        // PLACED, not merely declared: a saved tab in no group was
+        // "shown" and appeared nowhere (11/12/2026). An orphan is reborn.
+        let placed = layout_now.values().any(|item| match item {
+            DockItem::Tabs { tabs, .. } => tabs.contains(&aba),
+            _ => false,
+        });
+        if !placed && layout_now.contains_key(&aba) {
+            let mut without_orphan = layout_now;
+            without_orphan.remove(&aba);
+            self.load_state(cx, without_orphan);
+        }
+        if placed {
             doca.select_tab(cx, aba);
+        } else if Panel::BOTTOM.contains(&p) {
+            // One group of tabs, born in the arrangement: via the dock it raced.
+            let mut bottom_now = self.arranjo();
+            bottom_now.insert(aba, layout::tab_item(p));
+            let bottom: Vec<LiveId> = Panel::BOTTOM.iter().map(|q| layout::tab_of(*q)).collect();
+            let (h, editor) = (
+                crawrad_project::desktop::PROBLEMS_HEIGHT,
+                layout::tab_of(Panel::Design),
+            );
+            let born = dock::joined_group(bottom_now.clone(), aba, &bottom)
+                .or_else(|| dock::born_under(bottom_now, aba, editor, h));
+            match born {
+                Some(arrangement) => self.load_state(cx, arrangement),
+                None => self.reconstruir_painel_no_arranjo(cx, p),
+            }
+            self.paint_notes(cx);
         } else {
             let grupo = Self::grupo_padrao(p);
             let mut criado = false;
@@ -133,19 +162,6 @@ impl IdeApp {
             if p == Panel::Design {
                 self.reabrir_no_canvas(cx);
                 self.sincronizar(cx);
-            }
-            // Problems is born under the editor, not under the whole window.
-            if matches!(p, Panel::Problems | Panel::TestOutput | Panel::FormCheck) {
-                let editor = self
-                    .dock()
-                    .item(layout::tab_of(Panel::Design))
-                    .area()
-                    .rect(cx);
-                self.dock_at_edge(cx, p, editor, crawrad_actions::DockSide::Bottom);
-                let mut arrangement = self.arranjo();
-                if Self::set_bottom_panel_birth_height(&mut arrangement, p) {
-                    self.load_state(cx, arrangement);
-                }
             }
             self.paint_notes(cx);
         }
@@ -262,28 +278,6 @@ impl IdeApp {
         self.ui.redraw(cx);
     }
 
-    pub(super) fn set_bottom_panel_birth_height(
-        arrangement: &mut std::collections::HashMap<LiveId, DockItem>,
-        p: Panel,
-    ) -> bool {
-        let tab = layout::tab_of(p);
-        let Some(group) = arrangement.iter().find_map(|(id, item)| match item {
-            DockItem::Tabs { tabs, .. } if tabs.contains(&tab) => Some(*id),
-            _ => None,
-        }) else {
-            return false;
-        };
-        for item in arrangement.values_mut() {
-            if let DockItem::Splitter { b, align, .. } = item
-                && *b == group
-            {
-                *align = SplitterAlign::FromB(crawrad_project::desktop::PROBLEMS_HEIGHT);
-                return true;
-            }
-        }
-        false
-    }
-
     #[note("ide-app-arrangement-ideapp-empilhar-painel")]
     pub(super) fn empilhar_painel(&mut self, cx: &mut Cx, p: Panel, sobre: Panel) {
         self.show_panel(cx, sobre);
@@ -302,7 +296,7 @@ impl IdeApp {
     #[note("ide-app-arrangement-ideapp-grupo-padrao")]
     pub(super) fn grupo_padrao(p: Panel) -> LiveId {
         match p {
-            Panel::Design | Panel::Terminal => layout::CENTER_GROUP,
+            Panel::Design => layout::CENTER_GROUP,
             Panel::Chat => layout::RIGHT_GROUP,
             _ => layout::LEFT_GROUP,
         }

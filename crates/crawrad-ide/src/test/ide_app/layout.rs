@@ -1026,54 +1026,181 @@ fn as_duas_portas_chamam_o_reparo_do_root() {
     );
 }
 
+/// **The area under the editor is one group of tabs.**
+///
+/// A bottom panel born while a sibling has a group joins it as a TAB, and
+/// leaves wherever it was created. The rect-dropping version measured a
+/// panel born in the same frame as zero, and left the terminal covering the
+/// designer beside nothing. The owner: "essa área deve ser composta por
+/// ABAS -- com abas fica dinâmica a ter várias opções".
 #[test]
-fn bottom_panel_birth_height_is_problems_height_and_not_half_of_editor() {
-    let mut layout_items = HashMap::from([
+fn a_bottom_panel_joins_the_bottom_group_as_a_tab() {
+    let design = layout::tab_of(Panel::Design);
+    let problems = layout::tab_of(Panel::Problems);
+    let terminal = layout::tab_of(Panel::Terminal);
+    let arrangement: HashMap<LiveId, DockItem> = HashMap::from([
         (
-            live_id!(root),
-            DockItem::Splitter {
-                axis: SplitterAxis::Vertical,
-                align: SplitterAlign::Weighted(0.5),
-                a: layout::CENTER_GROUP,
-                b: live_id!(bottom_group),
+            live_id!(dock_center),
+            DockItem::Tabs {
+                tabs: vec![design, terminal],
+                selected: 1,
+                closable: true,
             },
         ),
         (
             live_id!(bottom_group),
             DockItem::Tabs {
-                tabs: vec![layout::tab_of(Panel::Problems)],
+                tabs: vec![problems],
                 selected: 0,
                 closable: true,
             },
         ),
     ]);
 
-    assert!(
-        super::IdeApp::set_bottom_panel_birth_height(&mut layout_items, Panel::Problems),
-        "bottom panel birth height adjustment must find and update the bottom splitter"
-    );
+    let joined = crawrad_runtime_makepad::dock::joined_group(
+        arrangement,
+        layout::tab_of(Panel::Terminal),
+        &bottom_tabs(),
+    )
+    .expect("Problems has a group, so the terminal joins it");
 
-    match layout_items.get(&live_id!(root)) {
-        Some(DockItem::Splitter { align, .. }) => {
-            assert!(
-                matches!(*align, SplitterAlign::FromB(h) if (h - crawrad_project::desktop::PROBLEMS_HEIGHT).abs() < f64::EPSILON),
-                "bottom panel splitter must be aligned from bottom with PROBLEMS_HEIGHT, got {align:?}"
+    match joined.get(&live_id!(bottom_group)) {
+        Some(DockItem::Tabs {
+            tabs,
+            selected,
+            closable,
+        }) => {
+            assert_eq!(tabs, &vec![problems, terminal], "a tab beside Problems");
+            assert_eq!(
+                *selected, 1,
+                "and the one shown, since it was just asked for"
             );
+            assert!(*closable, "with the X to close it");
         }
-        other => panic!("expected root splitter, got {other:?}"),
+        other => panic!("the bottom group is gone: {other:?}"),
+    }
+    match joined.get(&live_id!(dock_center)) {
+        Some(DockItem::Tabs { tabs, selected, .. }) => {
+            assert_eq!(
+                tabs,
+                &vec![design],
+                "it left the centre, uncovering the designer"
+            );
+            assert_eq!(*selected, 0);
+        }
+        other => panic!("the centre group is gone: {other:?}"),
     }
 }
 
+/// **The first bottom panel opens the strip**: with no sibling there is no
+/// group to join, and the caller docks it under the editor.
 #[test]
-fn bottom_panel_birth_wires_splitter_to_problems_height() {
-    let arrangement_code = include_str!("../../ide_app/arrangement.rs");
-    let show_panel_block = arrangement_code
-        .split("pub(super) fn show_panel")
-        .nth(1)
-        .and_then(|s| s.split("pub(super) fn").next())
-        .expect("show_panel");
+fn the_first_bottom_panel_has_no_group_to_join() {
+    let arrangement: HashMap<LiveId, DockItem> = HashMap::from([(
+        live_id!(dock_center),
+        DockItem::Tabs {
+            tabs: vec![
+                layout::tab_of(Panel::Design),
+                layout::tab_of(Panel::Terminal),
+            ],
+            selected: 1,
+            closable: true,
+        },
+    )]);
     assert!(
-        show_panel_block.contains("set_bottom_panel_birth_height"),
-        "show_panel must call set_bottom_panel_birth_height after dock_at_edge when panel is born"
+        crawrad_runtime_makepad::dock::joined_group(
+            arrangement,
+            layout::tab_of(Panel::Terminal),
+            &bottom_tabs()
+        )
+        .is_none()
     );
+}
+
+/// **The first bottom panel opens a strip UNDER the editor**, by splitting
+/// the editor's group -- not as a tab of it.
+///
+/// Dropping on the editor's rect read it in the frame the new tab was
+/// selected, and the terminal became a tab of the editor's own group,
+/// covering the designer. Measured from the saved layout on 11/12/2026:
+/// `dock_center = [tab_design, tab_terminal]`.
+#[test]
+fn the_first_bottom_panel_splits_the_editor_group() {
+    let design = layout::tab_of(Panel::Design);
+    let terminal = layout::tab_of(Panel::Terminal);
+    let arrangement: HashMap<LiveId, DockItem> = HashMap::from([
+        (
+            live_id!(root),
+            DockItem::Splitter {
+                axis: SplitterAxis::Horizontal,
+                align: SplitterAlign::FromA(300.0),
+                a: live_id!(dock_left),
+                b: live_id!(dock_center),
+            },
+        ),
+        (
+            live_id!(dock_left),
+            DockItem::Tabs {
+                tabs: vec![terminal],
+                selected: 0,
+                closable: true,
+            },
+        ),
+        (
+            live_id!(dock_center),
+            DockItem::Tabs {
+                tabs: vec![design],
+                selected: 0,
+                closable: true,
+            },
+        ),
+    ]);
+
+    let born = crawrad_runtime_makepad::dock::born_under(
+        arrangement,
+        layout::tab_of(Panel::Terminal),
+        layout::tab_of(Panel::Design),
+        crawrad_project::desktop::PROBLEMS_HEIGHT,
+    )
+    .expect("the editor has a splitter above it");
+
+    // the editor's group still holds only the editor
+    match born.get(&live_id!(dock_center)) {
+        Some(DockItem::Tabs { tabs, .. }) => assert_eq!(tabs, &vec![design]),
+        other => panic!("the editor's group is gone: {other:?}"),
+    }
+    // and a vertical split puts the terminal's own group BELOW it
+    let below = born
+        .values()
+        .find_map(|item| match item {
+            DockItem::Splitter {
+                axis: SplitterAxis::Vertical,
+                a,
+                b,
+                ..
+            } if *a == live_id!(dock_center) => Some(*b),
+            _ => None,
+        })
+        .expect("a vertical split with the editor on top");
+    // born at the bottom area's height, not half of the editor (#29)
+    assert!(born.values().any(|item| matches!(item,
+        DockItem::Splitter { axis: SplitterAxis::Vertical, align: SplitterAlign::FromB(h), b, .. }
+            if *b == below && *h == crawrad_project::desktop::PROBLEMS_HEIGHT)));
+    match born.get(&below) {
+        Some(DockItem::Tabs { tabs, closable, .. }) => {
+            assert_eq!(tabs, &vec![terminal], "the terminal alone in the new strip");
+            assert!(*closable, "with the X to close it");
+        }
+        other => panic!("nothing below the editor: {other:?}"),
+    }
+    // and it left the group it was born in
+    match born.get(&live_id!(dock_left)) {
+        Some(DockItem::Tabs { tabs, .. }) => assert!(!tabs.contains(&terminal)),
+        other => panic!("the left group is gone: {other:?}"),
+    }
+}
+
+/// The bottom area's tabs, as the shell asks the dock for them.
+fn bottom_tabs() -> Vec<LiveId> {
+    Panel::BOTTOM.iter().map(|q| layout::tab_of(*q)).collect()
 }

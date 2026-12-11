@@ -104,6 +104,7 @@ fn menu_button_id(m: super::menu::Menu) -> &'static [LiveId] {
         super::menu::Menu::Refactor => id!(top_titlebar.menu_refactor),
         super::menu::Menu::Project => id!(top_titlebar.menu_project),
         super::menu::Menu::Run => id!(top_titlebar.menu_run),
+        super::menu::Menu::Terminal => id!(top_titlebar.menu_terminal),
         super::menu::Menu::Component => id!(top_titlebar.menu_component),
         super::menu::Menu::Tools => id!(top_titlebar.menu_tools),
         super::menu::Menu::Help => id!(top_titlebar.menu_help),

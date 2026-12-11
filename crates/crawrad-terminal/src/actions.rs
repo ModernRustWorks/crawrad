@@ -80,20 +80,16 @@ impl TerminalCatalog {
     }
 }
 
-#[note("actions-quick-action-output")]
-pub fn quick_action_output(action: &str) -> Option<&'static str> {
+#[note("actions-quick-action-command")]
+pub fn quick_action_command(action: &str) -> Option<&'static str> {
     match action {
-        "pull" => Some("\n$ git pull --rebase\nCurrent branch main is up to date.\nPS > "),
-        "push" => Some("\n$ git push origin HEAD\nEverything up-to-date.\nPS > "),
-        "build" => Some(
-            "\n$ cargo build\nFinished `dev` profile [unoptimized + debuginfo] in 1.42s\nPS > ",
-        ),
-        "tasks" => Some(
-            "\n$ cargo check --workspace\nChecking workspace targets... Finished in 0.88s (0 errors, 0 warnings)\nPS > ",
-        ),
-        "test" => Some(
-            "\n$ cargo test --workspace\nrunning 475 tests... test result: ok. 475 passed; 0 failed\nPS > ",
-        ),
+        "pull" => Some("git pull --rebase"),
+        // `origin HEAD`, not a bare push: a branch made in the IDE has no
+        // upstream, and a bare `git push` fails there.
+        "push" => Some("git push origin HEAD"),
+        "build" => Some("cargo build"),
+        "tasks" => Some("cargo check --workspace"),
+        "test" => Some("cargo test --workspace"),
         _ => None,
     }
 }

@@ -199,6 +199,7 @@ impl IdeApp {
             menu::Menu::Refactor => self.ui.widget(id!(top_titlebar.menu_refactor)),
             menu::Menu::Project => self.ui.widget(id!(top_titlebar.menu_project)),
             menu::Menu::Run => self.ui.widget(id!(top_titlebar.menu_run)),
+            menu::Menu::Terminal => self.ui.widget(id!(top_titlebar.menu_terminal)),
             menu::Menu::Component => self.ui.widget(id!(top_titlebar.menu_component)),
             menu::Menu::Tools => self.ui.widget(id!(top_titlebar.menu_tools)),
             menu::Menu::Help => self.ui.widget(id!(top_titlebar.menu_help)),

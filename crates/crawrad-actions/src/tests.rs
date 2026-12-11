@@ -1060,6 +1060,11 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     // WHICH AGENT the chat talks to, with which model, is about the chat
     // and the machine -- a project without a single form still has one.
     "chat.manage_acp",
+    // A SHELL runs in the project's folder, form or no form -- a console
+    // project has none, and that is where a terminal is needed most.
+    "terminal.new",
+    "terminal.stop",
+    "terminal.kill_all",
     // OPENING A FILE IN A TAB also does not speak of the form: the Explorer
     // lists the MEMBER files, and a console project created by
     // `New Project…` has no form and has `src/main.rs` to open.

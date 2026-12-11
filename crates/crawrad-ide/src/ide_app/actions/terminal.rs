@@ -10,15 +10,6 @@ impl IdeApp {
             return;
         }
 
-        let here = self
-            .host
-            .active_file()
-            .and_then(|p| p.parent())
-            .map(std::path::Path::to_path_buf)
-            .or_else(|| self.raiz())
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|| ".".to_string());
-
         let clicked = |path: &[LiveId]| term_panel.button(path).clicked(actions);
         let shells = [
             (
@@ -41,31 +32,13 @@ impl IdeApp {
             ),
         ];
 
-        for (shell, clicked) in shells {
-            if clicked {
-                let cwd = shell.cwd_for(&here);
-                self.terminal.open_live_shell(shell, &cwd);
-                term_panel
-                    .view(id!(term_main_area.term_welcome_view))
-                    .set_visible(cx, false);
-                term_panel
-                    .view(id!(term_main_area.term_active_view))
-                    .set_visible(cx, true);
-                term_panel
-                    .label(id!(lbl_pl_cwd))
-                    .set_text(cx, &format!("📁 {cwd}"));
-                buffer.set_text(cx, &shell.welcome_banner(&cwd));
-                return;
-            }
+        if let Some((shell, _)) = shells.into_iter().find(|(_, clicked)| *clicked) {
+            self.open_shell_here(cx, shell);
+            return;
         }
 
         if clicked(id!(term_sessions_sidebar.btn_sess_welcome)) {
-            term_panel
-                .view(id!(term_main_area.term_welcome_view))
-                .set_visible(cx, true);
-            term_panel
-                .view(id!(term_main_area.term_active_view))
-                .set_visible(cx, false);
+            self.show_terminal_page(cx, false);
         } else if clicked(id!(term_header.btn_term_ai)) {
             self.terminal.toggle_ai_drawer();
             term_panel
@@ -87,25 +60,10 @@ impl IdeApp {
             .button(id!(term_header.btn_term_stop.button))
             .clicked(actions)
         {
-            // **Stops what the panel started** (#200). The model answers
-            // whether there was a shell to tell, and the panel says so
-            // rather than drawing "stopped" over a tab that runs nothing.
-            self.status = match self.terminal.interrupt() {
-                true => None,
-                false => Some("this tab is not running anything to stop".to_string()),
-            };
+            self.stop_terminal();
         } else if clicked(id!(term_header.btn_term_trash)) {
-            self.terminal.sessions.clear();
-            self.terminal
-                .sessions
-                .push(crawrad_terminal::TerminalSession::new_welcome());
-            self.terminal.active_session_idx = 0;
-            term_panel
-                .view(id!(term_main_area.term_welcome_view))
-                .set_visible(cx, true);
-            term_panel
-                .view(id!(term_main_area.term_active_view))
-                .set_visible(cx, false);
+            self.terminal.close_all();
+            self.show_terminal_page(cx, false);
         } else if clicked(id!(btn_cli_run)) {
             let inp = term_panel.text_input(id!(cli_prompt_input));
             let cmd = inp.text();
@@ -138,11 +96,13 @@ impl IdeApp {
                 (id!(term_body.term_sidebar_left.btn_act_cargo_test), "test"),
             ] {
                 if term_panel.button(btn_id).clicked(actions)
-                    && let Some(out) = crawrad_terminal::actions::quick_action_output(act_key)
+                    && let Some(cmd) = crawrad_terminal::actions::quick_action_command(act_key)
                 {
-                    let mut cur = buffer.text();
-                    cur.push_str(out);
-                    buffer.set_text(cx, &cur);
+                    // For real, in a shell -- never a printed answer.
+                    if self.terminal.active_live().is_none() {
+                        self.open_shell_here(cx, ShellType::Pwsh);
+                    }
+                    self.terminal.send_line(cmd);
                     break;
                 }
             }
@@ -151,6 +111,49 @@ impl IdeApp {
 }
 
 impl IdeApp {
+    /// The Terminal menu's commands, through the panel buttons' own steps.
+    pub(crate) fn terminal_command(&mut self, cx: &mut Cx, cmd: crawrad_actions::TerminalCommand) {
+        use crawrad_actions::TerminalCommand as Cmd;
+        match cmd {
+            Cmd::New => self.open_shell_here(cx, ShellType::Pwsh),
+            Cmd::Stop => self.stop_terminal(),
+            Cmd::KillAll => {
+                self.terminal.close_all();
+                self.show_terminal_page(cx, false);
+            }
+        }
+    }
+
+    /// A shell in the open file's folder, else the project's.
+    fn open_shell_here(&mut self, cx: &mut Cx, shell: ShellType) {
+        let root = self.raiz();
+        let here = crawrad_terminal::start_folder(self.host.active_file(), root.as_deref());
+        let cwd = shell.cwd_for(&here);
+        self.terminal.open_live_shell(shell, &cwd);
+        self.show_panel(cx, Panel::Terminal);
+        self.show_terminal_page(cx, true);
+        let panel = self.painel(Panel::Terminal);
+        panel
+            .label(id!(lbl_pl_cwd))
+            .set_text(cx, &format!("📁 {cwd}"));
+        panel
+            .label(id!(lbl_term_buffer))
+            .set_text(cx, &shell.welcome_banner(&cwd));
+    }
+
+    /// Ctrl+C to what the panel started (#200), or says nothing runs.
+    fn stop_terminal(&mut self) {
+        let nothing = "this tab is not running anything to stop";
+        self.status = (!self.terminal.interrupt()).then(|| nothing.to_string());
+    }
+
+    /// The terminal's live page, or its welcome page.
+    fn show_terminal_page(&mut self, cx: &mut Cx, live: bool) {
+        let main = self.painel(Panel::Terminal).view(id!(term_main_area));
+        main.view(id!(term_welcome_view)).set_visible(cx, !live);
+        main.view(id!(term_active_view)).set_visible(cx, live);
+    }
+
     /// **Shows what the running shell has written since the last frame**
     /// (#168).
     ///
