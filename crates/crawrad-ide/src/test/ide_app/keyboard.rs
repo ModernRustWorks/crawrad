@@ -521,10 +521,14 @@ fn a_tecla_chega_ao_despacho() {
          `grep -c KeyDown` goes back to 0 in practice."
     );
     assert!(
-        corpo.contains("cx.has_key_focus(campo.area())"),
+        corpo.contains("field.is_some_and(|a|cx.has_key_focus(a))"),
         "the text field guard vanished from `handle_key_down`: typing `s` in \
          the Toolbox `Filter` would save the project, and `Del` in the AI panel \
          field would delete the selected component."
+    );
+    assert!(
+        corpo.contains("term.keeps(ke)"),
+        "the terminal guard vanished: an arrow typed in the shell nudges the form again"
     );
 
     let despacho = method_body("tecla");
