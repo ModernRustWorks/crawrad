@@ -182,3 +182,58 @@ fn closing_the_shown_shell_shows_another_one() {
         "no shell left: the Welcome page"
     );
 }
+
+/// **What the agent runs is listed after the shells, and read there**
+/// (#258): a row per agent terminal, `running` then `done`; showing it
+/// draws its output, and a pane cannot type into it.
+#[test]
+fn the_agents_terminals_are_listed_and_read_only() {
+    use crate::agent::AgentTerminals;
+    let mut term = TerminalModel::new();
+    term.agent = AgentTerminals::isolated();
+    let (cmd, args) = match cfg!(windows) {
+        true => ("cmd", vec!["/c".to_string(), "set /a 20+3".to_string()]),
+        false => ("sh", vec!["-c".to_string(), "echo $((20+3))".to_string()]),
+    };
+    let id = term
+        .agent
+        .create(cmd, &args, None, &[], None)
+        .expect("starts");
+    term.agent.wait_for_exit(&id);
+    std::thread::sleep(std::time::Duration::from_millis(200));
+
+    let list = term.session_list();
+    assert_eq!(list.len(), 1, "no shell, one agent terminal");
+    assert!(
+        list[0].0.starts_with("agent  ") && list[0].0.ends_with("(done)"),
+        "{:?}",
+        list[0]
+    );
+    assert!(!term.has_screen(), "nothing on show until it is chosen");
+
+    term.on_row(crawrad_term_screen::SessionAsk::Show(0));
+    assert!(term.has_screen());
+    let screen = term.frame(false, Some((80, 5)), 0).expect("its output");
+    assert!(
+        screen
+            .rows
+            .iter()
+            .any(|r| r.iter().any(|run| run.text.trim() == "23"))
+    );
+    assert!(
+        term.live_for(false).is_none(),
+        "an agent's terminal is not typed into"
+    );
+
+    term.on_row(crawrad_term_screen::SessionAsk::Close(0));
+    assert!(term.session_list().is_empty() && !term.has_screen());
+}
+
+/// **The agent's output is shown without its control sequences**: the
+/// protocol says a client SHOULD neutralise them.
+#[test]
+fn an_agents_output_is_shown_without_control_sequences() {
+    let screen = crate::agent::screen_of_text("\u{1b}[31mred\u{1b}[0m\r\nok\u{7}\n", 10);
+    let text: Vec<&str> = screen.rows.iter().map(|r| r[0].text.as_str()).collect();
+    assert_eq!(text, ["red", "ok"]);
+}

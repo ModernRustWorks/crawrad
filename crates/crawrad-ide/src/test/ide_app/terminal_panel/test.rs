@@ -171,7 +171,7 @@ fn the_terminal_page_follows_the_model() {
         .expect("refresh_terminal");
     let body = &handler[refresh..];
     assert!(
-        body.contains("let live = self.terminal.active_live().is_some();")
+        body.contains("let live = self.terminal.has_screen();")
             && body.contains("set_visible(cx, live)"),
         "the page is not derived from whether a shell is live"
     );

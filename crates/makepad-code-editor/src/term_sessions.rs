@@ -118,13 +118,15 @@ impl Widget for TermSessions {
 }
 
 impl TermSessions {
-    /// Shows one row per (label, active); the list itself shows only when
-    /// there are two shells or more, as VS Code's does. Redraws on change.
+    /// Shows one row per (label, active); the list itself shows when there
+    /// is somewhere else to go, as VS Code's does. Redraws on change.
     pub fn set_rows(&mut self, cx: &mut Cx, rows: Vec<(String, bool)>) {
         if rows == self.shown {
             return;
         }
-        self.view.set_visible(cx, rows.len() > 1);
+        // two rows or more, or one not on show (an agent's, #258)
+        self.view
+            .set_visible(cx, rows.len() > 1 || rows.iter().any(|r| !r.1));
         for (i, id) in ROWS.iter().enumerate() {
             let row = self.view.view(&[*id]);
             row.set_visible(cx, i < rows.len());

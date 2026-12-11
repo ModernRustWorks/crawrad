@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod actions;
+pub mod agent;
 pub mod layout;
 pub mod paint;
 pub mod pty;
@@ -35,6 +36,10 @@ pub struct TerminalModel {
     pub search_query: String,
     /// The shell shown BESIDE the active one, by session id: a split.
     pub split: Option<String>,
+    /// The commands the agent runs (#258), listed after the shells.
+    pub agent: agent::AgentTerminals,
+    /// The agent terminal on show, read-only, instead of a shell.
+    pub showing_agent: Option<String>,
 }
 
 impl TerminalModel {
@@ -52,6 +57,8 @@ impl TerminalModel {
             search_open: false,
             search_query: String::new(),
             split: None,
+            agent: agent::AgentTerminals::default(),
+            showing_agent: None,
         }
     }
 }
@@ -141,23 +148,62 @@ impl TerminalModel {
 
     /// The session list as the view draws it: a label and whether shown.
     pub fn session_list(&self) -> Vec<(String, bool)> {
+        let showing = self.showing_agent.as_deref();
         let rows = self.shell_rows().into_iter();
-        rows.map(|r| (crawrad_term_screen::row_label(&r.title, &r.cwd), r.active))
-            .collect()
+        let shells = rows.map(|r| {
+            let label = crawrad_term_screen::row_label(&r.title, &r.cwd);
+            (label, r.active && showing.is_none())
+        });
+        let agent = self.agent.rows().into_iter().map(|a| {
+            let state = if a.done { "done" } else { "running" };
+            (
+                format!("agent  {} ({state})", a.command),
+                showing == Some(a.id.as_str()),
+            )
+        });
+        shells.chain(agent).collect()
+    }
+
+    /// The agent terminal a session row stands for, past the shells.
+    fn agent_row(&self, row: usize) -> Option<String> {
+        let at = row.checked_sub(self.shell_indices().len())?;
+        self.agent.rows().into_iter().nth(at).map(|a| a.id)
+    }
+
+    /// Whether the terminal has something to show: a shell, or an agent's.
+    pub fn has_screen(&self) -> bool {
+        self.active_live().is_some() || self.showing_agent.is_some()
     }
 
     /// Answers what a row of the session list was asked.
     pub fn on_row(&mut self, ask: crawrad_term_screen::SessionAsk) {
         use crawrad_term_screen::SessionAsk as A;
-        match ask {
-            A::Show(row) => self.show_shell(row),
-            A::Split(row) => self.split_shell(row),
-            A::Close(row) => self.close_shell(row),
+        let agent = self.agent_row(match ask {
+            A::Show(r) | A::Split(r) | A::Close(r) => r,
+        });
+        match (ask, agent) {
+            (A::Show(_), Some(id)) => self.showing_agent = Some(id),
+            (A::Close(_), Some(id)) => {
+                self.agent.forget(&id);
+                if self.showing_agent.as_deref() == Some(id.as_str()) {
+                    self.showing_agent = None;
+                }
+            }
+            (A::Split(_), Some(_)) => {}
+            (A::Show(row), None) => {
+                self.showing_agent = None;
+                self.show_shell(row);
+            }
+            (A::Split(row), None) => self.split_shell(row),
+            (A::Close(row), None) => self.close_shell(row),
         }
     }
 
     /// The shell a view types into: the shown one, or the one `beside` it.
     pub fn live_for(&mut self, beside: bool) -> Option<&mut pty::LiveTerminal> {
+        if !beside && self.showing_agent.is_some() {
+            return None; // an agent's terminal is read, not typed into
+        }
         match beside {
             true => self.split_live_mut(),
             false => self.active_live_mut(),
@@ -172,6 +218,10 @@ impl TerminalModel {
         grid: Option<(u16, u16)>,
         above: usize,
     ) -> Option<crawrad_term_screen::TermScreen> {
+        if let (false, Some(id)) = (beside, self.showing_agent.clone()) {
+            let lines = grid.map_or(24, |(_, l)| usize::from(l));
+            return Some(agent::screen_of_text(&self.agent.text(&id)?, lines));
+        }
         let live = self.live_for(beside)?;
         if let Some((columns, lines)) = grid {
             live.resize(pty::GridSize { columns, lines });

@@ -126,6 +126,8 @@ pub struct AcpClient {
     last_activity_ms: Arc<AtomicU64>,
     cancelled_at_ms: Arc<AtomicU64>,
     session_cwd: Arc<Mutex<Option<std::path::PathBuf>>>,
+    /// The commands the agent runs (#258), shared with the Terminal tab.
+    terminals: crawrad_terminal::agent::AgentTerminals,
     /// Every file edit must stop at the IDE's review: see [`Self::set_review_edits`].
     review_edits: Arc<AtomicBool>,
     /// The whole session/new result, keeping configOptions and capabilities.
@@ -222,7 +224,7 @@ fn slice_file_lines(content: &str, line: Option<u64>, limit: Option<u64>) -> Str
     sliced
 }
 
-fn is_path_within_dir(path: &Path, base: &Path) -> bool {
+pub(crate) fn is_path_within_dir(path: &Path, base: &Path) -> bool {
     let resolved = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -320,6 +322,7 @@ struct ReaderShared {
     last_activity: Arc<AtomicU64>,
     session_cwd: Arc<Mutex<Option<std::path::PathBuf>>>,
     last_session: Arc<Mutex<Option<serde_json::Value>>>,
+    terminals: crawrad_terminal::agent::AgentTerminals,
 }
 
 impl AcpClient {
@@ -401,6 +404,7 @@ impl AcpClient {
         let cancelled_at_ms = Arc::new(AtomicU64::new(0));
         let session_cwd = Arc::new(Mutex::new(cwd.map(|p| p.to_path_buf())));
         let last_session = Arc::new(Mutex::new(None));
+        let terminals = crawrad_terminal::agent::AgentTerminals::shared();
 
         let reader_thread = {
             let pending = Arc::clone(&pending_responses);
@@ -412,6 +416,7 @@ impl AcpClient {
             let last_activity = Arc::clone(&last_activity_ms);
             let session_cwd_ref = Arc::clone(&session_cwd);
             let last_session_ref = Arc::clone(&last_session);
+            let terminals_ref = terminals.clone();
 
             std::thread::Builder::new()
                 .name("acp-client-reader".to_string())
@@ -430,6 +435,7 @@ impl AcpClient {
                             last_activity,
                             session_cwd: session_cwd_ref,
                             last_session: last_session_ref,
+                            terminals: terminals_ref,
                             stderr_tail,
                         },
                     );
@@ -454,6 +460,7 @@ impl AcpClient {
             cancelled_at_ms,
             session_cwd,
             last_session,
+            terminals,
             review_edits: Arc::default(),
             auth_methods: Arc::default(),
             loads_sessions: Arc::default(),
@@ -479,6 +486,7 @@ impl AcpClient {
             last_activity,
             session_cwd,
             last_session,
+            terminals,
         } = shared;
         let buf_reader = BufReader::new(reader);
         let mut titles: HashMap<String, String> = HashMap::new();
@@ -537,6 +545,45 @@ impl AcpClient {
                         && let Some(ref tx) = *guard
                     {
                         let _ = tx.send(ev);
+                    }
+                }
+                continue;
+            }
+
+            // The agent's own terminals (#258). `wait_for_exit` waits on a
+            // thread of its own: the reader must keep reading.
+            let root = session_cwd.lock().ok().and_then(|g| g.clone());
+            let params = msg.get("params").cloned().unwrap_or_default();
+            let asked = super::acp_terminal::answer(
+                method,
+                &params,
+                &terminals,
+                root.as_deref(),
+                allow_native_agent_tools,
+            );
+            if let (Some(answer), Some(id)) = (asked, req_id) {
+                let reply =
+                    move |out: &StdinWriter, result: Result<serde_json::Value, (i64, String)>| {
+                        let resp = match result {
+                            Ok(r) => serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": r }),
+                            Err((code, m)) => {
+                                serde_json::json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": m } })
+                            }
+                        };
+                        if let Ok(mut writer) = out.lock() {
+                            let _ = writeln!(writer, "{resp}");
+                            let _ = writer.flush();
+                        }
+                    };
+                match answer {
+                    super::acp_terminal::Answer::Now(result) => reply(&stdin_ref, result),
+                    super::acp_terminal::Answer::Wait(tid) => {
+                        let (out, terms) = (Arc::clone(&stdin_ref), terminals.clone());
+                        std::thread::spawn(move || {
+                            let exit = terms.wait_for_exit(&tid);
+                            let result = exit.as_ref().map(super::acp_terminal::exit_result);
+                            reply(&out, result.ok_or((-32602, format!("no terminal `{tid}`"))));
+                        });
                     }
                 }
                 continue;
@@ -1170,7 +1217,9 @@ impl AcpClient {
                 "fs": {
                     "readTextFile": true,
                     "writeTextFile": true
-                }
+                },
+                // the agent's own terminals (#258), shown in the Terminal tab
+                "terminal": true
             },
             "clientInfo": {
                 "name": "CrawRAD",
@@ -1641,6 +1690,11 @@ impl AcpClient {
     #[note("client-acpclient-set-review-edits")]
     pub fn set_review_edits(&self, on: bool) {
         self.review_edits.store(on, Ordering::Relaxed);
+    }
+
+    /// The commands this agent runs, for the Terminal tab to show (#258).
+    pub fn terminals(&self) -> crawrad_terminal::agent::AgentTerminals {
+        self.terminals.clone()
     }
 
     #[note("client-acpclient-allow-native-agent-tools")]

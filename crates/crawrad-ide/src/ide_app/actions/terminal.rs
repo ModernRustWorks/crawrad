@@ -86,7 +86,7 @@ impl IdeApp {
         // The page FOLLOWS the model: a re-laid dock rebuilds the panel,
         // and a page kept as a switch came back as "no shell" over a live one.
         let main = self.painel(Panel::Terminal).view(id!(term_main_area));
-        let live = self.terminal.active_live().is_some();
+        let live = self.terminal.has_screen();
         main.view(id!(term_welcome_view)).set_visible(cx, !live);
         main.view(id!(term_active_view)).set_visible(cx, live);
         let (rows, split) = (self.terminal.session_list(), self.terminal.split.is_some());
