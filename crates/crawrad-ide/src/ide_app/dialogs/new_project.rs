@@ -156,7 +156,7 @@ impl IdeApp {
                         combo.take(cx, at);
                         Ok(())
                     }
-                    (None, _) if !combo.items().is_empty() => Err("unknown-item".into()),
+                    (None, _) if !combo.items().is_empty() => Err("unknown-item"),
                     (None, _) => drive::pick(cx, &root, &path, label),
                 }
             }

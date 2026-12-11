@@ -273,7 +273,7 @@ fn a_bad_line_does_not_shift_the_answers() {
 /// cannot finish the handshake writes the server off for the whole session,
 /// so opening CrawRAD afterwards changed nothing and the only cure was
 /// restarting the client. The owner met this twice in one day, and said it
-/// of the Delphi product too: "o tal do MCP é chato".
+/// of the owner's other IDE product too: "o tal do MCP é chato".
 ///
 /// So the handshake and the catalogue are answered from this crate -- they
 /// are the same whoever is running -- and only work that really needs the
@@ -344,4 +344,5 @@ fn the_bridge_answers_the_handshake_with_no_ide_running() {
     );
 
     let _ = child.kill();
+    let _ = child.wait();
 }

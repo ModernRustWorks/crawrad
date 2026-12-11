@@ -32,6 +32,10 @@ fn history_slot(i: usize) -> [LiveId; 1] {
     [LiveId::from_str(&format!("hist_{i}"))]
 }
 
+/// What a floating popup needs to place itself: the "+" button's corner,
+/// the panel's corner and height, the input bar's corner, and its own height.
+type PopupFrame = ((f64, f64), (f64, f64, f64), (f64, f64), f64);
+
 impl IdeApp {
     #[note("ide-app-chat-bar-ideapp-toggle-history")]
     pub fn toggle_history(&mut self, cx: &mut Cx) {
@@ -289,12 +293,7 @@ impl IdeApp {
     /// **What a floating popup needs to place itself**: the "+" button, the
     /// panel, the input bar, and the popup's own height -- its measured one
     /// once it has been drawn, and `unsized` before that.
-    fn popup_frame(
-        &mut self,
-        cx: &mut Cx,
-        popup: &[LiveId],
-        unsized_h: f64,
-    ) -> ((f64, f64), (f64, f64, f64), (f64, f64), f64) {
+    fn popup_frame(&mut self, cx: &mut Cx, popup: &[LiveId], unsized_h: f64) -> PopupFrame {
         let chat = self.painel(Panel::Chat);
         let btn = self.chat_tool("btn_ai_attach").area().rect(cx);
         let panel = chat.area().rect(cx);

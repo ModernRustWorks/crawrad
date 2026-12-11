@@ -25,9 +25,11 @@ fn the_agents_offered_are_the_ones_on_the_shelf() {
     if agents.is_empty() {
         return; // no catalogue on this machine
     }
-    let mut cfg = AcpConfig::default();
-    cfg.agent_id = "claude".to_string();
-    cfg.installed.clear();
+    let mut cfg = AcpConfig {
+        agent_id: "claude".to_string(),
+        installed: Vec::new(),
+        ..Default::default()
+    };
     crate::acp_shelf::seed_once(&agents, &mut cfg);
 
     let offer = agents_offered(&agents, &cfg);

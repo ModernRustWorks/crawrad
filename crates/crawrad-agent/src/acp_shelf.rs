@@ -215,7 +215,7 @@ pub fn seed_once(agents: &[AcpAgentEntry], cfg: &mut AcpConfig) -> bool {
             .iter()
             .find(|a| !chosen.is_empty() && a.answers_to(&chosen));
         if let Some(a) = seated
-            && !cfg.installed.iter().any(|i| *i == a.id)
+            && !cfg.installed.contains(&a.id)
         {
             cfg.installed.push(a.id.clone());
             return true;

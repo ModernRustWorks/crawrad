@@ -497,8 +497,10 @@ fn live_agent_sends_images_to_agent_accepting_images() {
 /// que a IDE redispare para ele os MCPs que estão conectados."*
 #[test]
 fn changing_the_agent_forces_a_new_session_that_carries_the_mcp_servers() {
-    let mut cfg = crate::AcpConfig::default();
-    cfg.agent_id = "claude".to_string();
+    let mut cfg = crate::AcpConfig {
+        agent_id: "claude".to_string(),
+        ..Default::default()
+    };
     let before = LiveAgent::key_of(&cfg);
 
     cfg.agent_id = "gemini".to_string();

@@ -187,8 +187,10 @@ fn the_shelf_of_installed_agents_survives_a_save_and_load() {
     std::fs::create_dir_all(&dir).expect("a folder to write in");
     let path = dir.join("acp_config.json");
 
-    let mut cfg = crate::AcpConfig::default();
-    cfg.installed = vec!["claude".to_string(), "gemini".to_string()];
+    let cfg = crate::AcpConfig {
+        installed: vec!["claude".to_string(), "gemini".to_string()],
+        ..Default::default()
+    };
     cfg.save_to_file(&path).expect("the config saves");
 
     let back = crate::AcpConfig::load_from_file(&path).expect("the config loads");

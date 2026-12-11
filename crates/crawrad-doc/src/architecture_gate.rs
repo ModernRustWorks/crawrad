@@ -667,7 +667,9 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// an "Agent in use" card, a portal link, the MCP Servers dialog nothing
 /// could open, and a popup with a SLOT PER MODEL that ran out at sixteen.
 /// The shell is 276 lines lighter WITH a dialog added.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_665;
+// One line fewer on 10/12/2026: the popup's frame got a type name,
+// `PopupFrame`, after clippy called the tuple too complex to read.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_664;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

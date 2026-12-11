@@ -66,8 +66,10 @@ pub fn menu_offered(live: &LiveAgent, cfg: &AcpConfig, category: &str) -> Offer 
 /// use crawrad_agent::acp_choices::take_in_menu;
 /// let mut live = crawrad_agent::acp_live::LiveAgent::default();
 /// let mut cfg = crawrad_agent::AcpConfig::default();
-/// // An agent that is not up offers no menu, and taking from it says so.
-/// assert!(take_in_menu(&mut live, &mut cfg, "model", 0).is_err());
+/// // An agent that is not up offers no levels of effort, and taking from
+/// // them says so. (Models are different: a catalogue answers for them
+/// // until the agent does.)
+/// assert!(take_in_menu(&mut live, &mut cfg, "thought_level", 0).is_err());
 /// ```
 pub fn take_in_menu(
     live: &mut LiveAgent,

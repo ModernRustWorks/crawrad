@@ -193,9 +193,11 @@ fn seeding_does_not_sweep_in_every_agent_npx_could_run() {
     if agents.is_empty() {
         return; // no catalogue on this machine: nothing to tell apart
     }
-    let mut cfg = crate::AcpConfig::default();
-    cfg.agent_id = "claude".to_string();
-    cfg.installed.clear();
+    let mut cfg = crate::AcpConfig {
+        agent_id: "claude".to_string(),
+        installed: Vec::new(),
+        ..Default::default()
+    };
     seed_once(&agents, &mut cfg);
 
     let npx: Vec<&str> = agents
@@ -241,14 +243,16 @@ fn the_agent_in_use_is_always_on_the_shelf() {
     let Some(claude) = agents.iter().find(|a| a.answers_to("claude")) else {
         return; // no catalogue on this machine
     };
-    let mut cfg = crate::AcpConfig::default();
-    cfg.agent_id = "claude".to_string();
     // A shelf that is NOT empty, and does not hold the agent in use.
-    cfg.installed = vec!["somebody-else".to_string()];
+    let mut cfg = crate::AcpConfig {
+        agent_id: "claude".to_string(),
+        installed: vec!["somebody-else".to_string()],
+        ..Default::default()
+    };
 
     assert!(seed_once(&agents, &mut cfg), "it had to put the seat back");
     assert!(
-        cfg.installed.iter().any(|i| *i == claude.id),
+        cfg.installed.contains(&claude.id),
         "the agent answering the chat is on its own list: {:?}",
         cfg.installed
     );
