@@ -45,7 +45,7 @@ pub struct TermRun {
 ///     dim: false,
 ///     underline: false,
 /// };
-/// let screen = TermScreen { rows: vec![vec![prompt]], cursor: Some((0, 4)), history: 0 };
+/// let screen = TermScreen { rows: vec![vec![prompt]], cursor: Some((0, 4)), history: 0, selected: vec![] };
 /// assert_eq!(screen.cursor, Some((0, 4)));
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -57,4 +57,29 @@ pub struct TermScreen {
     pub cursor: Option<(usize, usize)>,
     /// How many lines of history lie above the live screen.
     pub history: usize,
+    /// What is selected, as (row, first column, column past the last).
+    pub selected: Vec<(usize, usize, usize)>,
+}
+
+/// **A gesture on a terminal's screen**, in its cells, for the engine to
+/// carry out: what the person typed or pointed at, nothing drawn.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TermGesture {
+    /// These bytes, typed into the shell.
+    Send(String),
+    /// A press at (line, column): two clicks take the word, three the
+    /// line, `block` a rectangle. `line` is the grid's: 0 is the live
+    /// screen's top, negative is history -- the view scrolled up says so.
+    Select {
+        line: i32,
+        column: usize,
+        clicks: u32,
+        block: bool,
+    },
+    /// The selection drawn on to (line, column).
+    Extend { line: i32, column: usize },
+    /// A click that selected nothing.
+    Clear,
+    /// The selection, to the clipboard.
+    Copy,
 }

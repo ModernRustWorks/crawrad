@@ -74,3 +74,20 @@ fn block_elements_fill_the_right_part_of_the_cell() {
     assert_eq!(block_parts('a'), None, "the font draws everything else");
     assert_eq!(block_parts('─'), None, "box drawing stays the font's");
 }
+
+/// **A press is read in cells**: the point under the mouse, from the
+/// grid's top-left, is (row, column); above or left of the grid, nothing.
+#[test]
+fn a_point_is_read_as_its_cell() {
+    use crate::terminal_view::cell_of;
+    use makepad_widgets::dvec2;
+    let cell = dvec2(8.0, 16.0);
+    assert_eq!(cell_of(dvec2(0.0, 0.0), cell), Some((0, 0)));
+    assert_eq!(cell_of(dvec2(17.0, 33.0), cell), Some((2, 2)));
+    assert_eq!(cell_of(dvec2(-1.0, 5.0), cell), None);
+    assert_eq!(
+        cell_of(dvec2(5.0, 5.0), dvec2(0.0, 0.0)),
+        None,
+        "before the font is measured"
+    );
+}

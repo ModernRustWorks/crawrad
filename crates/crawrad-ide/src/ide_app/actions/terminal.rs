@@ -24,11 +24,11 @@ impl IdeApp {
             self.stop_terminal();
         } else if clicked(id!(term_header.btn_term_trash.button)) {
             self.terminal_command(cx, crawrad_actions::TerminalCommand::KillAll);
-        } else if let Some(bytes) = term_panel.terminal_view(id!(term_view)).sent(actions)
-            && let Some(live) = self.terminal.active_live()
+        } else if let Some(gesture) = term_panel.terminal_view(id!(term_view)).gesture(actions)
+            && let Some(live) = self.terminal.active_live_mut()
+            && let Some(text) = live.apply(gesture)
         {
-            // typed INTO the terminal: each key, as a terminal sends it
-            live.send(&bytes);
+            cx.copy_to_clipboard(&text);
         }
     }
 

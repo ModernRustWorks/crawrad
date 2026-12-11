@@ -185,7 +185,7 @@ impl TerminalModel {
     /// The shell of the active tab, when it has one, to be told something.
 
     #[note("terminalmodel-active-live-mut")]
-    fn active_live_mut(&mut self) -> Option<&mut pty::LiveTerminal> {
+    pub fn active_live_mut(&mut self) -> Option<&mut pty::LiveTerminal> {
         let id = self.sessions.get(self.active_session_idx)?.id.clone();
         self.live.get_mut(&id)
     }

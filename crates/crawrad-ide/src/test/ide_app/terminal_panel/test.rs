@@ -46,7 +46,7 @@ fn the_terminal_panel_is_a_terminal_you_type_into() {
     }
     let handler = include_str!("../../../ide_app/actions/terminal.rs");
     assert!(
-        handler.contains(".sent(actions)") && handler.contains("live.send(&bytes)"),
+        handler.contains(".gesture(actions)") && handler.contains("live.apply(gesture)"),
         "what is typed into the view does not reach the shell"
     );
     assert!(

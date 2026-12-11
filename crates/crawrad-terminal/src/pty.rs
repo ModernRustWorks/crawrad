@@ -87,6 +87,17 @@ pub enum Grab {
 }
 
 impl Grab {
+    /// The grab a press asks for, by its clicks and Alt.
+    #[note("pty-grab-of")]
+    pub fn of(clicks: u32, block: bool) -> Grab {
+        match (block, clicks) {
+            (true, _) => Grab::Block,
+            (false, 2) => Grab::Word,
+            (false, 3..) => Grab::Lines,
+            _ => Grab::Cells,
+        }
+    }
+
     #[note("pty-grab-kind")]
     fn kind(self) -> alacritty_terminal::selection::SelectionType {
         use alacritty_terminal::selection::SelectionType;
@@ -282,10 +293,23 @@ impl LiveTerminal {
         let line = at.line.0 + above as i32;
         let cursor = (shown && line >= 0 && (line as usize) < grid.screen_lines())
             .then_some((line as usize, at.column.0));
+        let range = term.selection.as_ref().and_then(|s| s.to_range(&term));
+        let selected = range.map_or_else(Vec::new, |r| {
+            (0..grid.screen_lines())
+                .filter_map(|row| {
+                    let line = row as i32 - above as i32;
+                    let on = |c: &usize| r.contains(point(line, *c));
+                    let first = (0..grid.columns()).find(on)?;
+                    let last = (0..grid.columns()).rev().find(on)?;
+                    Some((row, first, last + 1))
+                })
+                .collect()
+        });
         crawrad_term_screen::TermScreen {
             rows,
             cursor,
             history,
+            selected,
         }
     }
 
@@ -298,6 +322,34 @@ impl LiveTerminal {
                 crate::paint::runs_of_row(&grid[alacritty_terminal::index::Line(line as i32)])
             })
             .collect()
+    }
+
+    /// Carries out a gesture on the screen; a copy answers its text.
+    #[note("pty-liveterminal-apply")]
+    pub fn apply(&mut self, gesture: crawrad_term_screen::TermGesture) -> Option<String> {
+        use crawrad_term_screen::TermGesture as G;
+        match gesture {
+            G::Send(bytes) => {
+                self.clear_select();
+                self.send(&bytes);
+            }
+            G::Select {
+                line,
+                column,
+                clicks,
+                block,
+            } => {
+                self.start_select(line, column, Grab::of(clicks, block));
+            }
+            G::Extend { line, column } => self.extend_select(line, column),
+            G::Clear => self.clear_select(),
+            G::Copy => {
+                let text = self.selected();
+                self.clear_select();
+                return text;
+            }
+        }
+        None
     }
 
     #[note("pty-liveterminal-start-select")]

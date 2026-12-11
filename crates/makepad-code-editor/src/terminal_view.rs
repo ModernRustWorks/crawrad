@@ -17,7 +17,7 @@
 //! and resizes the pty when it changes, so a program wraps where the panel
 //! does.
 
-pub use crawrad_term_screen::{TermInk, TermRun, TermScreen};
+pub use crawrad_term_screen::{TermGesture, TermInk, TermRun, TermScreen};
 
 use crate::terminal_keys::{Held, Key, bytes_of};
 use makepad_widgets::*;
@@ -42,8 +42,8 @@ live_design! {
 /// What the view asks of whoever owns the shell.
 #[derive(Clone, Debug, DefaultNone)]
 pub enum TerminalViewAction {
-    /// These bytes, typed into the shell.
-    Send(String),
+    /// What was typed or pointed at, for the engine to carry out.
+    Gesture(TermGesture),
     None,
 }
 
@@ -90,21 +90,53 @@ pub struct TerminalView {
     above: usize,
     #[rust]
     focused: bool,
+    /// Where the grid starts, from the last draw: a press is read in cells.
+    #[rust]
+    origin: DVec2,
+    /// The clicks of the press in progress, and whether it dragged.
+    #[rust]
+    press: (u32, bool),
 }
 
 impl Widget for TerminalView {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
         let uid = self.widget_uid();
-        let send = |cx: &mut Cx, this: &mut Self, bytes: String| {
+        let act = |cx: &mut Cx, this: &mut Self, gesture: TermGesture| {
             // typing brings the view back to the prompt, as every terminal does
-            if this.above != 0 {
+            if matches!(gesture, TermGesture::Send(_)) && this.above != 0 {
                 this.above = 0;
                 this.area.redraw(cx);
             }
-            cx.widget_action(uid, &scope.path, TerminalViewAction::Send(bytes));
+            cx.widget_action(uid, &scope.path, TerminalViewAction::Gesture(gesture));
         };
         match event.hits(cx, self.area) {
-            Hit::FingerDown(_) => cx.set_key_focus(self.area),
+            Hit::FingerDown(fe) => {
+                cx.set_key_focus(self.area);
+                self.press = (fe.tap_count, false);
+                if let Some((row, column)) = cell_of(fe.abs - self.origin, self.cell) {
+                    let line = row as i32 - self.above as i32;
+                    let (clicks, block) = (fe.tap_count, fe.modifiers.alt);
+                    act(
+                        cx,
+                        self,
+                        TermGesture::Select {
+                            line,
+                            column,
+                            clicks,
+                            block,
+                        },
+                    );
+                }
+            }
+            Hit::FingerMove(fe) => {
+                self.press.1 = true;
+                if let Some((row, column)) = cell_of(fe.abs - self.origin, self.cell) {
+                    let line = row as i32 - self.above as i32;
+                    act(cx, self, TermGesture::Extend { line, column });
+                }
+            }
+            // a plain click selects nothing
+            Hit::FingerUp(_) if self.press == (1, false) => act(cx, self, TermGesture::Clear),
             Hit::KeyFocus(_) => {
                 self.focused = true;
                 self.area.redraw(cx);
@@ -112,6 +144,16 @@ impl Widget for TerminalView {
             Hit::KeyFocusLost(_) => {
                 self.focused = false;
                 self.area.redraw(cx);
+            }
+            // Ctrl+C copies while something is selected, as VS Code does;
+            // with nothing selected it is still the interrupt
+            Hit::KeyDown(ke)
+                if ke.key_code == KeyCode::KeyC
+                    && ke.modifiers.control
+                    && !ke.modifiers.shift
+                    && self.screen.as_ref().is_some_and(|s| !s.selected.is_empty()) =>
+            {
+                act(cx, self, TermGesture::Copy);
             }
             Hit::KeyDown(ke) if !leaves_the_terminal(ke.key_code, ke.modifiers) => {
                 let m = ke.modifiers;
@@ -123,10 +165,12 @@ impl Widget for TerminalView {
                 if let Some(key) = key_of(ke.key_code, held)
                     && let Some(bytes) = bytes_of(key, held)
                 {
-                    send(cx, self, bytes);
+                    act(cx, self, TermGesture::Send(bytes));
                 }
             }
-            Hit::TextInput(te) if !te.input.is_empty() => send(cx, self, te.input.clone()),
+            Hit::TextInput(te) if !te.input.is_empty() => {
+                act(cx, self, TermGesture::Send(te.input.clone()))
+            }
             Hit::FingerScroll(fs) if self.cell.y > 0.0 => {
                 let history = self.screen.as_ref().map_or(0, |s| s.history);
                 let lines = (fs.scroll.y / self.cell.y).round() as i64;
@@ -145,6 +189,7 @@ impl Widget for TerminalView {
         self.draw_bg.draw_abs(cx, rect);
         self.measure(cx);
         let origin = rect.pos + dvec2(self.padding.left, self.padding.top);
+        self.origin = origin;
         let inner = rect.size
             - dvec2(
                 self.padding.left + self.padding.right,
@@ -179,6 +224,18 @@ impl Widget for TerminalView {
                 }
                 col += width;
             }
+        }
+        // 1b. the selection, under the text, as VS Code marks it
+        self.draw_paper.color = vec4(0.149, 0.31, 0.47, 1.0);
+        for (row, first, past) in &screen.selected {
+            let size = dvec2((past - first) as f64 * self.cell.x, self.cell.y);
+            self.draw_paper.draw_abs(
+                cx,
+                Rect {
+                    pos: at(*first, *row),
+                    size,
+                },
+            );
         }
         // 2. the cursor: a block while typing goes here, an outline when not
         if let Some((row, col)) = screen.cursor {
@@ -320,10 +377,10 @@ impl TerminalView {
         cx.set_key_focus(self.area);
     }
 
-    /// The bytes the view asked to type, if it asked in `actions`.
-    pub fn sent(&self, actions: &Actions) -> Option<String> {
+    /// What was typed or pointed at in `actions`, if anything.
+    pub fn gesture(&self, actions: &Actions) -> Option<TermGesture> {
         match actions.find_widget_action(self.widget_uid()).cast() {
-            TerminalViewAction::Send(bytes) => Some(bytes),
+            TerminalViewAction::Gesture(gesture) => Some(gesture),
             TerminalViewAction::None => None,
         }
     }
@@ -360,8 +417,8 @@ impl TerminalViewRef {
         }
     }
 
-    pub fn sent(&self, actions: &Actions) -> Option<String> {
-        self.borrow().and_then(|inner| inner.sent(actions))
+    pub fn gesture(&self, actions: &Actions) -> Option<TermGesture> {
+        self.borrow().and_then(|inner| inner.gesture(actions))
     }
 }
 
@@ -427,6 +484,15 @@ pub fn block_parts(c: char) -> Option<Vec<BlockPart>> {
         '\u{259F}' => quads(false, true, true, true),
         _ => return None,
     })
+}
+
+/// **The cell under a point**, `offset` from the grid's top-left, as
+/// (row, column); `None` above or left of the grid, or before it is measured.
+pub fn cell_of(offset: DVec2, cell: DVec2) -> Option<(usize, usize)> {
+    if offset.x < 0.0 || offset.y < 0.0 || cell.x <= 0.0 || cell.y <= 0.0 {
+        return None;
+    }
+    Some(((offset.y / cell.y) as usize, (offset.x / cell.x) as usize))
 }
 
 /// The four thin edges of a cell, for the cursor of a terminal not in focus.
