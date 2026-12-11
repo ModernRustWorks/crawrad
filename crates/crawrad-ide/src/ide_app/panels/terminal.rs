@@ -123,6 +123,7 @@ live_design! {
                         padding: (CRAWRAD_ESPACO_M),
                         lbl_term_buffer = <CrawradLabel> {
                             width: Fill, height: Fit,
+                            draw_text: { text_style: <THEME_FONT_TERMINAL> {} }
                             text: "Aefos Terminal Ready.\nPS D:\\CrawRAD> "
                         }
                     }

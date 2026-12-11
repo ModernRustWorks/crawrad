@@ -10,41 +10,40 @@ impl IdeApp {
             return;
         }
 
-        let default_cwd = self
+        let here = self
             .host
             .active_file()
             .and_then(|p| p.parent())
+            .map(std::path::Path::to_path_buf)
+            .or_else(|| self.raiz())
             .map(|p| p.display().to_string())
-            .unwrap_or_else(|| "D:\\CrawRAD".to_string());
+            .unwrap_or_else(|| ".".to_string());
 
         let clicked = |path: &[LiveId]| term_panel.button(path).clicked(actions);
         let shells = [
             (
                 ShellType::Pwsh,
-                default_cwd.clone(),
                 clicked(id!(term_header.btn_term_new))
                     || clicked(id!(btn_card_pwsh))
                     || clicked(id!(term_sessions_sidebar.btn_sess_pwsh)),
             ),
             (
                 ShellType::Cmd,
-                default_cwd,
                 clicked(id!(btn_card_cmd)) || clicked(id!(term_sessions_sidebar.btn_sess_cmd)),
             ),
             (
                 ShellType::Wsl,
-                "/mnt/d/CrawRAD".to_string(),
                 clicked(id!(btn_card_wsl)) || clicked(id!(term_sessions_sidebar.btn_sess_wsl)),
             ),
             (
                 ShellType::GitBash,
-                "/d/CrawRAD".to_string(),
                 clicked(id!(btn_card_bash)) || clicked(id!(term_sessions_sidebar.btn_sess_bash)),
             ),
         ];
 
-        for (shell, cwd, clicked) in shells {
+        for (shell, clicked) in shells {
             if clicked {
+                let cwd = shell.cwd_for(&here);
                 self.terminal.open_live_shell(shell, &cwd);
                 term_panel
                     .view(id!(term_main_area.term_welcome_view))
