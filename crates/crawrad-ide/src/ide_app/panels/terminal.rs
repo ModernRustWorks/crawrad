@@ -13,35 +13,19 @@ live_design! {
 
         // Terminal Top Toolbar (Ref 17, 19, 20)
         term_header = <CrawradPanelHeader> {
-            btn_term_new = <CrawradButton> { height: 22.0, text: "+ ▾" }
-            btn_term_ai = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "💬" }
-            btn_term_actions = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "⚡" }
-            btn_term_snippets = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "{}" }
+            btn_term_new = <CrawradDrawnIconButton> {}
+            btn_term_ai = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
+            btn_term_actions = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
+            btn_term_snippets = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
 
             term_hdr_spacer = <CrawradFiller> {}
 
-            btn_term_split_h = <CrawradIconButton> { text: "⊟" }
-            btn_term_split_v = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "⊞" }
-            btn_term_search = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "🔍" }
-            // **Stops what the panel started** (#200). Drawn, not a glyph:
-            // the header's older icons are text and the owner's rule is that
-            // an icon is drawn ink, not a character borrowed from a font.
+            btn_term_split = <CrawradDrawnIconButton> {}
+            btn_term_search = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
+            // Every icon is drawn ink: a glyph borrowed from a font came out empty.
             btn_term_stop = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
-            btn_term_trash = <CrawradIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) }, text: "🗑" }
+            btn_term_trash = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
             btn_panel_close = <CrawradDrawnPanelClose> {}
-        }
-
-        // Terminal Search Bar (Ref 26)
-        term_search_bar = <CrawradBand> {
-            width: Fill, height: Fit,
-            visible: false,
-            flow: Right,
-            padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_ESPACO_S) },
-            align: { y: 0.5 },
-            search_input = <CrawradTextInput> { width: Fill, height: 22.0, empty_text: "Find in terminal..." }
-            btn_search_prev = <CrawradIconButton> { text: "↑" }
-            btn_search_next = <CrawradIconButton> { text: "↓" }
-            btn_search_close = <CrawradIconButton> { text: "✕" }
         }
 
         // Terminal Body: Left Sidebar + Center Shell Area + Right Tabs Sidebar
@@ -135,7 +119,7 @@ live_design! {
                         padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_ESPACO_S) },
                         lbl_prompt_sign = <CrawradLabel> { text: "PS > " }
                         cli_prompt_input = <CrawradTextInput> { width: Fill, height: 22.0, empty_text: "Type command..." }
-                        btn_cli_run = <CrawradButton> { width: 30.0, height: 22.0, text: "↵" }
+                        btn_cli_run = <CrawradDrawnIconButton> {}
                     }
                 }
 
@@ -151,7 +135,7 @@ live_design! {
                         width: Fill, height: 26.0,
                         empty_text: "Message Aefos... (type / for a command)"
                     }
-                    btn_term_ai_send = <CrawradButton> { width: 32.0, height: 26.0, text: "↑" }
+                    btn_term_ai_send = <CrawradDrawnIconButton> {}
                 }
             }
 

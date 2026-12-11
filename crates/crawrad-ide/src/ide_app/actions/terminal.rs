@@ -14,7 +14,7 @@ impl IdeApp {
         let shells = [
             (
                 ShellType::Pwsh,
-                clicked(id!(term_header.btn_term_new))
+                clicked(id!(term_header.btn_term_new.button))
                     || clicked(id!(btn_card_pwsh))
                     || clicked(id!(term_sessions_sidebar.btn_sess_pwsh)),
             ),
@@ -39,32 +39,25 @@ impl IdeApp {
 
         if clicked(id!(term_sessions_sidebar.btn_sess_welcome)) {
             self.show_terminal_page(cx, false);
-        } else if clicked(id!(term_header.btn_term_ai)) {
+        } else if clicked(id!(term_header.btn_term_ai.button)) {
             self.terminal.toggle_ai_drawer();
-            term_panel
-                .view(id!(term_main_area.term_ai_drawer))
-                .set_visible(cx, self.terminal.ai_drawer_open);
-        } else if clicked(id!(term_header.btn_term_actions))
-            || clicked(id!(term_header.btn_term_snippets))
+            let drawer = term_panel.view(id!(term_main_area.term_ai_drawer));
+            drawer.set_visible(cx, self.terminal.ai_drawer_open);
+        } else if clicked(id!(term_header.btn_term_actions.button))
+            || clicked(id!(term_header.btn_term_snippets.button))
         {
-            let vis = term_panel.view(id!(term_body.term_sidebar_left)).visible();
-            term_panel
-                .view(id!(term_body.term_sidebar_left))
-                .set_visible(cx, !vis);
-        } else if clicked(id!(term_header.btn_term_search)) {
-            let vis = term_panel.view(id!(term_search_bar)).visible();
-            term_panel.view(id!(term_search_bar)).set_visible(cx, !vis);
-        } else if clicked(id!(term_search_bar.btn_search_close)) {
-            term_panel.view(id!(term_search_bar)).set_visible(cx, false);
-        } else if term_panel
-            .button(id!(term_header.btn_term_stop.button))
-            .clicked(actions)
-        {
+            let side = term_panel.view(id!(term_body.term_sidebar_left));
+            side.set_visible(cx, !side.visible());
+        } else if clicked(id!(term_header.btn_term_search.button)) {
+            self.status = Some("finding in the terminal is not built yet (#200)".to_string());
+        } else if clicked(id!(term_header.btn_term_stop.button)) {
             self.stop_terminal();
-        } else if clicked(id!(term_header.btn_term_trash)) {
+        } else if clicked(id!(term_header.btn_term_split.button)) {
+            self.status = Some("splitting the terminal is not built yet (#200)".to_string());
+        } else if clicked(id!(term_header.btn_term_trash.button)) {
             self.terminal.close_all();
             self.show_terminal_page(cx, false);
-        } else if clicked(id!(btn_cli_run)) {
+        } else if clicked(id!(btn_cli_run.button)) {
             let inp = term_panel.text_input(id!(cli_prompt_input));
             let cmd = inp.text();
             if !cmd.trim().is_empty() {
@@ -75,7 +68,7 @@ impl IdeApp {
                 inp.set_text(cx, "");
             }
         } else if term_panel
-            .button(id!(term_main_area.term_ai_drawer.btn_term_ai_send))
+            .button(id!(term_main_area.term_ai_drawer.btn_term_ai_send.button))
             .clicked(actions)
         {
             let inp = term_panel.text_input(id!(term_main_area.term_ai_drawer.term_ai_input));

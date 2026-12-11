@@ -34,9 +34,11 @@ fn terminal_panel_has_actions_and_ai_drawer() {
         panels.contains("term_ai_drawer"),
         "drawer term_ai_drawer is not declared in the terminal"
     );
+    // The search bar was a dummy -- typing found nothing, its arrows were
+    // read by no one -- and left on 11/12/2026: the 🔍 now says so.
     assert!(
-        panels.contains("term_search_bar"),
-        "bar term_search_bar is not declared in the terminal"
+        !panels.contains("term_search_bar"),
+        "a search bar that searches nothing is back in the terminal"
     );
     assert!(
         panels.contains("term_sidebar_left"),
@@ -87,17 +89,61 @@ fn the_terminal_header_has_a_stop_that_is_drawn_and_read() {
     );
     let arrangement = include_str!("../../../ide_app/arrangement.rs");
     assert!(
-        arrangement.contains("btn_term_stop.icone.glyph"),
-        "nothing paints the Stop's icon, so the header would show an empty square"
-    );
-    assert!(
-        arrangement.contains("icon::Chrome::DebugStop"),
-        "the Stop is painted with some other role than DebugStop"
+        arrangement.contains("(id!(btn_term_stop), icon::Chrome::DebugStop)"),
+        "nothing paints the Stop's icon as DebugStop, so the header would show \
+         an empty square"
     );
     let handler = include_str!("../../../ide_app/actions/terminal.rs");
     assert!(
         handler.contains("btn_term_stop.button") && handler.contains("self.terminal.interrupt()"),
         "the Stop is not read, or it is read and does not interrupt -- a button \
          that does nothing when pressed is worse than no button"
+    );
+}
+
+/// **Every icon in the terminal header is drawn, and every drawn one is
+/// painted.** The header shipped seven buttons whose icon was a character --
+/// 💬 ⚡ {} ⊟ ⊞ 🔍 🗑 -- that the font did not have: the owner saw seven
+/// empty squares (11/12/2026).
+#[test]
+fn every_terminal_header_icon_is_drawn_and_painted() {
+    let panels = include_str!("../../../ide_app/panels/terminal.rs");
+    let arrangement = include_str!("../../../ide_app/arrangement.rs");
+    let start = panels
+        .find("term_header = <CrawradPanelHeader>")
+        .expect("the header");
+    let header = &panels[start..start + panels[start..].find("\n        }").expect("its end")];
+    let drawn: Vec<&str> = header
+        .lines()
+        .filter(|l| l.contains("<CrawradDrawnIconButton>"))
+        .filter_map(|l| l.trim().split(' ').next())
+        .collect();
+    assert!(
+        drawn.len() >= 7,
+        "the header lost its drawn icons: {drawn:?}"
+    );
+    for name in &drawn {
+        assert!(
+            arrangement.contains(&format!("(id!({name}), icon::Chrome::")),
+            "{name} is drawn but nothing paints it: an empty square"
+        );
+    }
+    assert!(
+        !header.contains("<CrawradIconButton>"),
+        "a header icon is a character from a font again"
+    );
+    // Nor anywhere in the panel: ↵ and ↑ sent the command and the prompt.
+    let glyph_buttons: Vec<&str> = panels
+        .lines()
+        .filter(|l| l.contains("Button>") && l.contains("text: \""))
+        .filter(|l| {
+            let text = l.split("text: \"").nth(1).unwrap_or("");
+            let text = text.split('"').next().unwrap_or("");
+            !text.is_empty() && !text.chars().any(|c| c.is_ascii_alphanumeric())
+        })
+        .collect();
+    assert!(
+        glyph_buttons.is_empty(),
+        "buttons whose only face is a font glyph: {glyph_buttons:?}"
     );
 }
