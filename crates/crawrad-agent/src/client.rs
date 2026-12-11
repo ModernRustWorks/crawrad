@@ -534,6 +534,7 @@ impl AcpClient {
             if method == "session/update" {
                 if let Some(params) = msg.get("params") {
                     let update = params.get("update").unwrap_or(params);
+                    super::acp_terminal::on_update(update, &terminals);
                     if update.get("sessionUpdate").and_then(|s| s.as_str())
                         == Some("config_option_update")
                         && let Some(opts) = update.get("configOptions").and_then(|o| o.as_array())
@@ -1219,7 +1220,10 @@ impl AcpClient {
                     "writeTextFile": true
                 },
                 // the agent's own terminals (#258), shown in the Terminal tab
-                "terminal": true
+                "terminal": true,
+                // and the ones an agent runs itself and reports (Claude's
+                // adapter): their output arrives in the tool call's `_meta`
+                "_meta": { "terminal_output": true, "terminal_output_delta": true }
             },
             "clientInfo": {
                 "name": "CrawRAD",

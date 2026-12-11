@@ -1405,6 +1405,7 @@ dependencies = [
  "crawrad-note",
  "crawrad-os",
  "crawrad-term-screen",
+ "serde_json",
 ]
 
 [[package]]

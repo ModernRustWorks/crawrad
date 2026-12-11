@@ -96,3 +96,59 @@ fn initialize_advertises_terminals() {
         .expect("the handshake");
     assert!(client[at..at + 300].contains("\"terminal\": true"));
 }
+
+/// **What Claude's adapter reports becomes a terminal row** -- the exact
+/// shape of `claude-agent-acp` 0.117's `_meta`: `terminal_info` on the tool
+/// call, then `terminal_output` and `terminal_exit` on its update.
+#[test]
+fn a_reported_terminal_is_listed_with_its_output_and_exit() {
+    let terms = AgentTerminals::isolated();
+    on_update(
+        &json!({ "sessionUpdate": "tool_call", "toolCallId": "toolu_1", "title": "`cargo --version`",
+                 "rawInput": { "command": "cargo --version" },
+                 "_meta": { "terminal_info": { "terminal_id": "toolu_1" } } }),
+        &terms,
+    );
+    let rows = terms.rows();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].command, "cargo --version");
+    assert!(!rows[0].done);
+
+    on_update(
+        &json!({ "sessionUpdate": "tool_call_update", "toolCallId": "toolu_1",
+                 "_meta": { "terminal_info": { "terminal_id": "toolu_1" },
+                            "terminal_output": { "terminal_id": "toolu_1", "data": "cargo 1.95.0\n" },
+                            "terminal_exit": { "terminal_id": "toolu_1", "exit_code": 0, "signal": null } } }),
+        &terms,
+    );
+    assert_eq!(terms.text("toolu_1").as_deref(), Some("cargo 1.95.0\n"));
+    assert!(terms.rows()[0].done, "it ended");
+    assert_eq!(terms.rows().len(), 1, "the same terminal, not a second one");
+
+    on_update(
+        &json!({ "_meta": { "terminal_output_delta": { "terminal_id": "toolu_1", "data": "more" } } }),
+        &terms,
+    );
+    assert_eq!(
+        terms.text("toolu_1").as_deref(),
+        Some("cargo 1.95.0\nmore"),
+        "a delta appends"
+    );
+    on_update(&json!({ "sessionUpdate": "agent_message_chunk" }), &terms);
+    assert_eq!(
+        terms.rows().len(),
+        1,
+        "an update with no terminal leaves the list alone"
+    );
+}
+
+/// **The client declares it renders reported terminals**: without it the
+/// adapter keeps the output to itself, as it did in the owner's test.
+#[test]
+fn initialize_declares_the_terminal_output_extension() {
+    let client = include_str!("../../client.rs");
+    let at = client
+        .find("\"clientCapabilities\": {")
+        .expect("the handshake");
+    assert!(client[at..at + 600].contains("\"terminal_output\": true"));
+}

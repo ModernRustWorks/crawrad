@@ -74,6 +74,48 @@ pub fn answer(
     })
 }
 
+/// **A terminal an agent reports instead of asking for** (#258): Claude's
+/// adapter runs its own Bash and, to a client that declares
+/// `_meta.terminal_output`, sends it in a tool call's `_meta` --
+/// `terminal_info` opens it, `terminal_output` (or `_delta`, appended)
+/// carries what it wrote, `terminal_exit` how it ended. Each becomes a row
+/// of the Terminal tab, so what the agent runs is seen there too.
+pub fn on_update(update: &Value, terms: &AgentTerminals) {
+    let Some(meta) = update.get("_meta") else {
+        return;
+    };
+    let id_of = |v: &Value| {
+        v.get("terminal_id")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    };
+    if let Some(id) = meta.get("terminal_info").and_then(id_of) {
+        let input = update.pointer("/rawInput/command").and_then(Value::as_str);
+        let title = update.get("title").and_then(Value::as_str);
+        terms.display(&id, input.or(title).unwrap_or("command"));
+    }
+    for (key, append) in [("terminal_output", false), ("terminal_output_delta", true)] {
+        if let Some(out) = meta.get(key)
+            && let (Some(id), Some(data)) = (id_of(out), out.get("data").and_then(Value::as_str))
+        {
+            terms.display_output(&id, data, append);
+        }
+    }
+    if let Some(exit) = meta.get("terminal_exit")
+        && let Some(id) = id_of(exit)
+    {
+        let code = exit
+            .get("exit_code")
+            .and_then(Value::as_i64)
+            .map(|c| c as i32);
+        let signal = exit
+            .get("signal")
+            .and_then(Value::as_str)
+            .map(str::to_string);
+        terms.display_exit(&id, code, signal);
+    }
+}
+
 fn create(params: &Value, terms: &AgentTerminals, cwd: Option<&Path>, allowed: bool) -> Answer {
     if !allowed {
         return Answer::Now(Err((

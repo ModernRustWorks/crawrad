@@ -669,7 +669,7 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// The shell is 276 lines lighter WITH a dialog added.
 // One line fewer on 10/12/2026: the popup's frame got a type name,
 // `PopupFrame`, after clippy called the tuple too complex to read.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_498;
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_496;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

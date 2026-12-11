@@ -146,6 +146,65 @@ impl TerminalModel {
         self.live.get_mut(&id)
     }
 
+    /// **What `view.get_terminal` answers** (#258): the open shells as the
+    /// session list shows them, the agent's terminals, and the text on the
+    /// shown shell's screen -- so an agent reads the panel instead of a
+    /// screenshot of it.
+    pub fn snapshot(&self) -> serde_json::Value {
+        let sessions: Vec<_> = self.shell_rows().into_iter().enumerate().map(|(row, r)| {
+            serde_json::json!({ "row": row, "title": r.title, "cwd": r.cwd, "active": r.active, "split": r.split })
+        }).collect();
+        let agent: Vec<_> = self
+            .agent
+            .rows()
+            .into_iter()
+            .map(|a| serde_json::json!({ "id": a.id, "command": a.command, "done": a.done }))
+            .collect();
+        let screen = self
+            .active_live()
+            .map(|l| l.lines().join("\n").trim_end().to_string());
+        let hint = screen
+            .is_none()
+            .then_some("no shell is open: terminal.new opens one");
+        serde_json::json!({ "sessions": sessions, "agent_terminals": agent, "screen": screen, "hint": hint })
+    }
+
+    /// **What `terminal.send` does** (#258): types `text` into the shell on
+    /// show -- or into session `row`, shown first -- and presses Enter
+    /// unless `enter` is false. Read the answer with `view.get_terminal`.
+    pub fn send_json(&mut self, args: &serde_json::Value) -> serde_json::Value {
+        let text = args.get("text").and_then(|t| t.as_str()).unwrap_or("");
+        if let Some(row) = args.get("row").and_then(|r| r.as_u64()) {
+            if row as usize >= self.shell_indices().len() {
+                return serde_json::json!({ "sent": false, "error": format!("no session row {row}: view.get_terminal lists them") });
+            }
+            self.showing_agent = None;
+            self.show_shell(row as usize);
+        }
+        let to = self
+            .active_session()
+            .map(|s| s.title.clone())
+            .unwrap_or_default();
+        let Some(live) = self.active_live() else {
+            return serde_json::json!({ "sent": false, "error": "no shell is open: terminal.new opens one" });
+        };
+        match args.get("enter").and_then(|e| e.as_bool()).unwrap_or(true) {
+            true => live.send_line(text),
+            false => live.send(text),
+        }
+        serde_json::json!({ "sent": true, "to": to })
+    }
+
+    /// Why the shell just opened has none running: the words it put on its
+    /// own tab, for the status bar. `None` when it is running.
+    pub fn refused(&self) -> Option<String> {
+        let tab = self.active_session().filter(|s| !s.is_welcome)?;
+        match self.active_live() {
+            Some(_) => None,
+            None => tab.buffer.last().cloned(),
+        }
+    }
+
     /// Closes the shell on show, as VS Code's trash does; the others stay.
     pub fn close_active(&mut self) {
         if self.active_session().is_some_and(|s| !s.is_welcome) {

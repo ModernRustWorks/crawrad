@@ -178,6 +178,8 @@ impl McpServer {
             "editor.get_hover" => Some(app.hover_json()),
             "view.get_dialog" => Some(app.dialog_json(cx)),
             "view.get_status_bar" => Some(app.status_bar_json()),
+            "view.get_terminal" => Some(app.terminal.snapshot()),
+            "terminal.send" => Some(app.terminal.send_json(args)),
             "view.get_history" => Some(app.history_tab_json(cx)),
             "view.get_designer" => Some(app.designer_json(cx)),
             "view.get_welcome" => Some(app.welcome_json(cx)),

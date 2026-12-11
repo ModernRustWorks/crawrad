@@ -57,12 +57,8 @@ impl IdeApp {
         let here = crawrad_terminal::start_folder(self.host.active_file(), root.as_deref());
         let cwd = shell.cwd_for(&here);
         self.terminal.open_live_shell(shell, &cwd);
-        if self.terminal.active_live().is_none() {
-            self.status = self
-                .terminal
-                .sessions
-                .last()
-                .and_then(|s| s.buffer.last().cloned());
+        if let Some(why) = self.terminal.refused() {
+            self.status = Some(why);
         }
         self.show_panel(cx, Panel::Terminal);
         self.painel(Panel::Terminal)

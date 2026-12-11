@@ -253,3 +253,18 @@ fn the_trash_closes_only_the_shell_on_show() {
     assert_eq!(left, ["pwsh", "wsl"], "only cmd, the one on show, closed");
     assert!(!term.active_session().unwrap().is_welcome);
 }
+
+/// **A shell that would not start says why**, on its tab and to the status
+/// bar; a running one says nothing.
+#[test]
+fn a_refused_shell_says_why() {
+    let mut term = TerminalModel::new();
+    assert_eq!(term.refused(), None, "the Welcome page refused nothing");
+    term.open_shell(ShellType::Pwsh, "a");
+    term.sessions
+        .last_mut()
+        .unwrap()
+        .buffer
+        .push("pwsh could not be started".into());
+    assert_eq!(term.refused().as_deref(), Some("pwsh could not be started"));
+}

@@ -40,7 +40,8 @@ pub fn keep_tail(buf: &mut Vec<u8>, limit: Option<usize>) -> bool {
 
 struct Running {
     command: String,
-    child: Child,
+    /// `None` for a terminal the agent ran itself and only reports.
+    child: Option<Child>,
     output: Arc<Mutex<(Vec<u8>, bool)>>,
     limit: Option<usize>,
     exit: Option<Exit>,
@@ -50,7 +51,8 @@ struct Running {
 impl Running {
     fn poll(&mut self) -> Option<Exit> {
         if self.exit.is_none()
-            && let Ok(Some(status)) = self.child.try_wait()
+            && let Some(child) = self.child.as_mut()
+            && let Ok(Some(status)) = child.try_wait()
         {
             self.exit = Some(Exit {
                 code: status.code(),
@@ -155,7 +157,7 @@ impl AgentTerminals {
         let id = format!("term-{}", guard.0);
         let running = Running {
             command: line.collect::<Vec<_>>().join(" "),
-            child,
+            child: Some(child),
             output,
             limit,
             exit: None,
@@ -197,8 +199,10 @@ impl AgentTerminals {
         let Some(running) = guard.1.get_mut(id).filter(|r| !r.released) else {
             return false;
         };
-        let _ = running.child.kill();
-        let _ = running.child.wait();
+        if let Some(child) = running.child.as_mut() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
         running.poll();
         true
     }
@@ -213,6 +217,46 @@ impl AgentTerminals {
             running.released = true;
         }
         killed
+    }
+
+    /// **A terminal the agent ran ITSELF** and only reports -- Claude's
+    /// adapter runs its own Bash and sends the output in `_meta` -- shown
+    /// the same way, with no process of ours behind it.
+    pub fn display(&self, id: &str, command: &str) {
+        if let Ok(mut guard) = self.inner.lock() {
+            guard.1.entry(id.to_string()).or_insert_with(|| Running {
+                command: command.to_string(),
+                child: None,
+                output: Arc::default(),
+                limit: None,
+                exit: None,
+                released: false,
+            });
+        }
+    }
+
+    /// What a reported terminal wrote: the whole of it, or the next piece.
+    pub fn display_output(&self, id: &str, data: &str, append: bool) {
+        let Ok(guard) = self.inner.lock() else {
+            return;
+        };
+        if let Some(running) = guard.1.get(id)
+            && let Ok(mut out) = running.output.lock()
+        {
+            if !append {
+                out.0.clear();
+            }
+            out.0.extend_from_slice(data.as_bytes());
+        }
+    }
+
+    /// How a reported terminal ended.
+    pub fn display_exit(&self, id: &str, code: Option<i32>, signal: Option<String>) {
+        if let Ok(mut guard) = self.inner.lock()
+            && let Some(running) = guard.1.get_mut(id)
+        {
+            running.exit = Some(Exit { code, signal });
+        }
     }
 
     /// Every agent terminal, for the session list.
