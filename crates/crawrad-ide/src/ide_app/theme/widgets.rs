@@ -311,6 +311,7 @@ live_design! {
     }
     pub CrawradAreaHeader = <CrawradPanelHeader> {
         <CrawradFiller> {}
+        btn_area_max = <CrawradDrawnIconButton> {}
         btn_panel_close = <CrawradDrawnPanelClose> {}
     }
 

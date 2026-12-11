@@ -16,6 +16,7 @@ use makepad_code_editor::form_check_view::*;
 use makepad_code_editor::release_size_view::*;
 use makepad_code_editor::environment_view::*;
 use makepad_code_editor::tests_panel_view::*;
+use makepad_code_editor::output_view::*;
 use makepad_code_editor::source_control_view::SourceControlView;
 use makepad_code_editor::code_view::CodeView;
 
@@ -251,6 +252,11 @@ pub CrawradMainUi = <Window> {
                                 flow: Down,
                                 to_header = <CrawradAreaHeader> {}
                                 output_view = <TestOutputView> {}
+                            }
+                            PanelOutput = <CrawradPanel> {
+                                flow: Down,
+                                out_header = <CrawradAreaHeader> {}
+                                out_view = <OutputView> {}
                             }
                             PanelFormcheck = <CrawradPanel> {
                                 flow: Down,

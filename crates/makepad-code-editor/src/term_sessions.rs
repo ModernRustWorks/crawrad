@@ -78,6 +78,22 @@ live_design! {
         tr_7 = <TermSessionRow> {}
     }
 
+    ShellMenuButton = <Button> {
+        height: 24.0, padding: { left: 10.0, right: 10.0 }
+        draw_bg: { color_dither: 0.0, border_size: 1.0, border_radius: 3.0, color: #2a2d2e, color_hover: #37373d }
+        draw_text: { color: #cccccc, color_hover: #ffffff, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }
+    }
+
+    // The choice of shell under the arrow beside `+` (#257).
+    pub ShellMenu = {{ShellMenu}} {
+        width: Fill, height: Fit, visible: false, flow: Right, spacing: 6.0,
+        padding: { left: 12.0, bottom: 6.0 }
+        sm_0 = <ShellMenuButton> { text: "PowerShell" }
+        sm_1 = <ShellMenuButton> { text: "Command Prompt" }
+        sm_2 = <ShellMenuButton> { text: "WSL" }
+        sm_3 = <ShellMenuButton> { text: "Git Bash" }
+    }
+
     // The terminal's working area: the shown shell, the one split beside
     // it, and the list of all of them (#257).
     pub TermPanes = {{TermPanes}} {
@@ -255,5 +271,52 @@ impl TermPanesRef {
 
     pub fn asked(&self, actions: &Actions) -> Option<SessionAsk> {
         self.borrow().and_then(|inner| inner.asked(actions))
+    }
+}
+
+/// **The choice of shell** (#257): four buttons, in the order the IDE knows
+/// its shells -- PowerShell, Command Prompt, WSL, Git Bash.
+#[derive(Live, LiveHook, Widget)]
+pub struct ShellMenu {
+    #[deref]
+    view: View,
+}
+
+impl Widget for ShellMenu {
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        self.view.handle_event(cx, event, scope);
+    }
+
+    fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        self.view.draw_walk(cx, scope, walk)
+    }
+}
+
+impl ShellMenuRef {
+    /// The shell chosen in `actions`, by its place in the menu.
+    pub fn chosen(&self, actions: &Actions) -> Option<usize> {
+        let inner = self.borrow()?;
+        let ids = [
+            live_id!(sm_0),
+            live_id!(sm_1),
+            live_id!(sm_2),
+            live_id!(sm_3),
+        ];
+        ids.iter()
+            .position(|id| inner.view.button(&[*id]).clicked(actions))
+    }
+
+    /// Opens the menu if closed, closes it if open.
+    pub fn toggle(&self, cx: &mut Cx) {
+        if let Some(mut inner) = self.borrow_mut() {
+            let shown = inner.view.visible;
+            inner.view.set_visible(cx, !shown);
+        }
+    }
+
+    pub fn close(&self, cx: &mut Cx) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.view.set_visible(cx, false);
+        }
     }
 }

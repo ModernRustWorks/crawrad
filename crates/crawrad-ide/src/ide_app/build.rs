@@ -564,6 +564,7 @@ impl IdeApp {
                     // The Problems panel: the full log, why it stopped, the list.
                     let log = self.build.run(mode).map(|r| r.log().to_vec());
                     self.problems.log = log.unwrap_or_default();
+                    self.write_output(cx);
                     let failed = (!is_success).then_some((mode == BuildMode::Run, elapsed));
                     self.refresh_problems(cx, failed);
                     if !outcome.cancelled {

@@ -24,19 +24,11 @@ live_design! {
             btn_term_shells = <CrawradDrawnIconButton> {}
             btn_term_stop = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
             btn_term_trash = <CrawradDrawnIconButton> { margin: { left: (CRAWRAD_ESPACO_XS) } }
+            btn_area_max = <CrawradDrawnIconButton> {}
             btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 
-        // The arrow beside the plus: which shell to open (#257).
-        term_shell_menu = <View> {
-            width: Fill, height: Fit, visible: false, flow: Right,
-            padding: { left: (CRAWRAD_MARGEM_PAINEL), bottom: (CRAWRAD_ESPACO_S) },
-            spacing: (CRAWRAD_ESPACO_S),
-            btn_card_pwsh = <CrawradButton> { text: "PowerShell" }
-            btn_card_cmd = <CrawradButton> { text: "Command Prompt" }
-            btn_card_wsl = <CrawradButton> { text: "WSL" }
-            btn_card_bash = <CrawradButton> { text: "Git Bash" }
-        }
+        term_shell_menu = <ShellMenu> {}
         term_main_area = <View> {
             width: Fill, height: Fill,
             term_welcome_view = <View> {

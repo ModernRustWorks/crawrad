@@ -10,6 +10,8 @@ pub enum ShellType {
 
 impl ShellType {
     pub const ALL: &'static [Self] = &[Self::Cmd, Self::Pwsh, Self::Wsl, Self::GitBash];
+    /// The shells in the order the terminal's menu offers them (#257).
+    pub const MENU: [Self; 4] = [Self::Pwsh, Self::Cmd, Self::Wsl, Self::GitBash];
 
     pub fn display_name(self) -> &'static str {
         match self {

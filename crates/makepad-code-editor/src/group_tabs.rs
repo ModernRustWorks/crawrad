@@ -15,12 +15,31 @@ use makepad_widgets::*;
 live_design! {
     use link::widgets::*;
     use link::theme::*;
+    use link::shaders::*;
 
-    pub GroupTab = <View> {
-        width: Fit, height: Fit, flow: Down, visible: false,
+    // Rounded paper, so the strip and the chosen tab read as VS Code's do.
+    GroupPaper = <View> {
+        show_bg: true,
+        draw_bg: {
+            color: #0000
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                sdf.box(0.0, 0.0, self.rect_size.x, self.rect_size.y, 4.0);
+                sdf.fill(self.color);
+                return sdf.result;
+            }
+        }
+    }
+
+    pub GroupTab = <GroupPaper> {
+        width: Fit, height: Fit, flow: Right, align: { y: 0.5 }, visible: false
+        // the thin line between two tabs, gone beside the chosen one
+        gt_sep = <View> {
+            width: 1.0, height: 14.0, show_bg: true, draw_bg: { color: #424244 }
+        }
         gt_btn = <Button> {
-            height: 22.0,
-            padding: { left: 8.0, right: 8.0 }
+            height: 24.0,
+            padding: { left: 10.0, right: 10.0 }
             draw_bg: {
                 color_dither: 0.0
                 border_size: 0.0
@@ -31,15 +50,23 @@ live_design! {
                 text_style: <THEME_FONT_BOLD> { font_size: 9.0 }
             }
         }
-        // under the tab the area is showing, as VS Code marks it
-        gt_line = <View> {
-            width: Fill, height: 1.5, visible: false,
-            show_bg: true, draw_bg: { color: #e8e8e8 }
-        }
     }
 
+    // The strip: a band a shade lighter than the panel, the chosen tab in the
+    // panel's own colour on it -- it comes forward, as VS Code draws it.
     pub GroupTabs = {{GroupTabs}} {
-        width: Fit, height: Fit, flow: Right, spacing: 2.0,
+        width: Fit, height: Fit, flow: Right, align: { y: 0.5 },
+        padding: 2.0,
+        show_bg: true,
+        draw_bg: {
+            color: #202224
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                sdf.box(0.0, 0.0, self.rect_size.x, self.rect_size.y, 5.0);
+                sdf.fill(self.color);
+                return sdf.result;
+            }
+        }
         gt_0 = <GroupTab> {}
         gt_1 = <GroupTab> {}
         gt_2 = <GroupTab> {}
@@ -91,13 +118,21 @@ impl GroupTabs {
             } else {
                 vec4(0.55, 0.55, 0.55, 1.0)
             };
+            let paper = if on {
+                vec4(0.086, 0.094, 0.098, 1.0)
+            } else {
+                vec4(0.0, 0.0, 0.0, 0.0)
+            };
             let button = tab.button(id!(gt_btn));
             button.set_text(cx, label);
             button.apply_over(
                 cx,
                 live! { draw_text: { color: (ink), color_focus: (ink) } },
             );
-            tab.view(id!(gt_line)).set_visible(cx, on);
+            tab.apply_over(cx, live! { draw_bg: { color: (paper) } });
+            // a separator only between two tabs neither of which is chosen
+            let sep = i > 0 && !on && i - 1 != selected;
+            tab.view(id!(gt_sep)).set_visible(cx, sep);
         }
         self.view.redraw(cx);
     }

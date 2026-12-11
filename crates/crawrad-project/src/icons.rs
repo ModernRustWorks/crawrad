@@ -66,7 +66,8 @@ pub fn rail_role(panel: crawrad_actions::Panel) -> Option<Chrome> {
         | P::Problems
         | P::Notes
         | P::TestOutput
-        | P::FormCheck => None,
+        | P::FormCheck
+        | P::Output => None,
     }
 }
 
@@ -183,6 +184,8 @@ pub enum Chrome {
     Sparkle,
     /// Editor tab actions: Split editor
     SplitHorizontal,
+    /// The area under the editor: take the whole editor column (#257)
+    Maximize,
     /// Editor tab actions: More actions / three dots
     More,
     /// Chevron down icon (collapsible expand)
@@ -258,6 +261,7 @@ impl Chrome {
         Self::Agent,
         Self::Sparkle,
         Self::SplitHorizontal,
+        Self::Maximize,
         Self::More,
         Self::ChevronDown,
         Self::ChevronRight,
@@ -322,6 +326,7 @@ impl Chrome {
             Self::Agent => "hubot",
             Self::Sparkle => "sparkle",
             Self::SplitHorizontal => "split-horizontal",
+            Self::Maximize => "screen-full",
             Self::More => "ellipsis",
             Self::ChevronDown => "chevron-down",
             Self::ChevronRight => "chevron-right",

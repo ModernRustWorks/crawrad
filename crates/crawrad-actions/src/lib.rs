@@ -6826,6 +6826,18 @@ pub fn preferred_shortcuts(id: &str) -> &'static [&'static str] {
         .unwrap_or(&[])
 }
 
+/// Why `action_id`, labelled `label`, is refused in `ctx`; `None` when `on`.
+#[note("refusal-text")]
+pub fn refusal_text(action_id: &str, label: &str, on: bool, ctx: &Context) -> Option<String> {
+    let unmet = by_id(action_id)
+        .map(|a| a.enabled.need)
+        .filter(|n| !n.met(ctx));
+    (!on).then(|| match unmet {
+        Some(n) => format!("{label} needs {}", n.reason()),
+        None => format!("{label} is not available now"),
+    })
+}
+
 #[note("by-id")]
 pub fn by_id(id: &str) -> Option<Action> {
     by_id_with_scheme(id, KeymapScheme::Modern)

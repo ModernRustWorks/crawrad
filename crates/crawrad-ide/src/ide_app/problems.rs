@@ -11,11 +11,10 @@ use std::time::Duration;
 use super::{IdeApp, icon};
 use crawrad_note::note;
 
-const CHIPS: [(&[LiveId], Filter); 4] = [
+const CHIPS: [(&[LiveId], Filter); 3] = [
     (id!(problems_header.chip_errors), Filter::Errors),
     (id!(problems_header.chip_panics), Filter::Panics),
     (id!(problems_header.chip_warnings), Filter::Warnings),
-    (id!(problems_header.chip_output), Filter::Output),
 ];
 
 impl IdeApp {
@@ -30,6 +29,13 @@ impl IdeApp {
         if self.painel_a_vista(&self.arranjo(), Panel::Problems) {
             self.write_problems(cx);
         }
+    }
+
+    /// The Output tab: the last build's whole output.
+    pub(super) fn write_output(&mut self, cx: &mut Cx) {
+        let view = self.painel(Panel::Output).widget(id!(out_view));
+        makepad_code_editor::output_view::OutputViewWidgetRefExt::as_output_view(&view)
+            .set_lines(cx, &self.problems.log);
     }
 
     pub(super) fn write_problems(&mut self, cx: &mut Cx) {
