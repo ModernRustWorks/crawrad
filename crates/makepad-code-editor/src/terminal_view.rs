@@ -207,8 +207,33 @@ impl Widget for TerminalView {
                     continue;
                 }
                 self.draw_text.color = ink;
-                self.draw_text
-                    .draw_abs(cx, at(col, row) + dvec2(0.0, lift), &run.text);
+                // Block elements are DRAWN, as xterm.js does: a font that
+                // lacks a quadrant leaves holes in Claude Code's logo.
+                let mut segment = String::new();
+                let mut start = col;
+                for (i, c) in run.text.chars().enumerate() {
+                    let Some(parts) = block_parts(c) else {
+                        segment.push(c);
+                        continue;
+                    };
+                    if !segment.trim().is_empty() {
+                        self.draw_text
+                            .draw_abs(cx, at(start, row) + dvec2(0.0, lift), &segment);
+                    }
+                    segment.clear();
+                    start = col + i + 1;
+                    let cell = at(col + i, row);
+                    for (x, y, w, h, alpha) in parts {
+                        self.draw_paper.color = vec4(ink.x, ink.y, ink.z, ink.w * alpha);
+                        let pos = cell + dvec2(x * self.cell.x, y * self.cell.y);
+                        let size = dvec2(w * self.cell.x, h * self.cell.y);
+                        self.draw_paper.draw_abs(cx, Rect { pos, size });
+                    }
+                }
+                if !segment.trim().is_empty() {
+                    self.draw_text
+                        .draw_abs(cx, at(start, row) + dvec2(0.0, lift), &segment);
+                }
                 if run.underline {
                     self.draw_paper.color = ink;
                     let pos = at(col, row) + dvec2(0.0, self.cell.y - 2.0);
@@ -333,6 +358,53 @@ pub fn leaves_the_terminal(code: KeyCode, m: KeyModifiers) -> bool {
         F1 | F2 | F3 | F4 | F5 | F6 | F7 | F8 | F9 | F10 | F11 | F12
     );
     function || (m.control && m.shift)
+}
+
+/// **The rectangles a block element fills**, as fractions of its cell:
+/// (x, y, width, height, alpha). `None` for any other character, which the
+/// font draws. U+2580..=U+259F: halves, eighths, shades and quadrants.
+pub fn block_parts(c: char) -> Option<Vec<(f64, f64, f64, f64, f32)>> {
+    let e = |n: f64| n / 8.0;
+    let rect = |x, y, w, h| vec![(x, y, w, h, 1.0)];
+    let quads = |ul: bool, ur: bool, ll: bool, lr: bool| {
+        let all = [
+            (ul, 0.0, 0.0),
+            (ur, 0.5, 0.0),
+            (ll, 0.0, 0.5),
+            (lr, 0.5, 0.5),
+        ];
+        all.iter()
+            .filter(|q| q.0)
+            .map(|q| (q.1, q.2, 0.5, 0.5, 1.0))
+            .collect()
+    };
+    Some(match c {
+        '\u{2580}' => rect(0.0, 0.0, 1.0, 0.5),
+        '\u{2581}'..='\u{2587}' => {
+            let n = f64::from(c as u32 - 0x2580);
+            rect(0.0, 1.0 - e(n), 1.0, e(n))
+        }
+        '\u{2588}' => rect(0.0, 0.0, 1.0, 1.0),
+        '\u{2589}'..='\u{258F}' => rect(0.0, 0.0, e(f64::from(0x2590 - c as u32)), 1.0),
+        '\u{2590}' => rect(0.5, 0.0, 0.5, 1.0),
+        '\u{2591}'..='\u{2593}' => {
+            let alpha = (c as u32 - 0x2590) as f32 * 0.25;
+            vec![(0.0, 0.0, 1.0, 1.0, alpha)]
+        }
+        '\u{2594}' => rect(0.0, 0.0, 1.0, e(1.0)),
+        '\u{2595}' => rect(e(7.0), 0.0, e(1.0), 1.0),
+        '\u{2596}' => quads(false, false, true, false),
+        '\u{2597}' => quads(false, false, false, true),
+        '\u{2598}' => quads(true, false, false, false),
+        '\u{2599}' => quads(true, false, true, true),
+        '\u{259A}' => quads(true, false, false, true),
+        '\u{259B}' => quads(true, true, true, false),
+        '\u{259C}' => quads(true, true, false, true),
+        '\u{259D}' => quads(false, true, false, false),
+        '\u{259E}' => quads(false, true, true, false),
+        '\u{259F}' => quads(false, true, true, true),
+        _ => return None,
+    })
 }
 
 /// The four thin edges of a cell, for the cursor of a terminal not in focus.

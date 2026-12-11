@@ -1,5 +1,5 @@
 //! Which keys the terminal keeps.
-use crate::terminal_view::leaves_the_terminal;
+use crate::terminal_view::{block_parts, leaves_the_terminal};
 use makepad_widgets::{KeyCode, KeyModifiers};
 
 /// **An arrow in the terminal is the terminal's.** It also moved the
@@ -42,4 +42,35 @@ fn the_terminal_keeps_its_keys_and_lets_the_ide_chords_through() {
         leaves_the_terminal(KeyCode::Quote, ctrl_shift),
         "Ctrl+Shift+' opens a terminal"
     );
+}
+
+/// **Block elements are drawn, not asked of the font.** Claude Code's logo
+/// is quadrants (`▐▛███▜▌`); the terminal font has the full and half blocks
+/// but not the quadrants, and the logo came out with holes (11/12/2026).
+#[test]
+fn block_elements_fill_the_right_part_of_the_cell() {
+    let area = |c| {
+        block_parts(c)
+            .unwrap()
+            .iter()
+            .map(|p| p.2 * p.3)
+            .sum::<f64>()
+    };
+    assert_eq!(area('█'), 1.0);
+    assert_eq!(area('▀'), 0.5);
+    assert_eq!(area('▌'), 0.5);
+    assert_eq!(area('▘'), 0.25, "one quadrant");
+    assert_eq!(area('▛'), 0.75, "three quadrants: the logo's corner");
+    assert_eq!(block_parts('▜').unwrap().len(), 3);
+    // ▛ leaves the LOWER RIGHT empty
+    assert!(
+        !block_parts('▛')
+            .unwrap()
+            .iter()
+            .any(|p| p.0 == 0.5 && p.1 == 0.5)
+    );
+    assert_eq!(area('▁'), 1.0 / 8.0, "lower eighth");
+    assert_eq!(area('▏'), 1.0 / 8.0, "left eighth");
+    assert_eq!(block_parts('a'), None, "the font draws everything else");
+    assert_eq!(block_parts('─'), None, "box drawing stays the font's");
 }
