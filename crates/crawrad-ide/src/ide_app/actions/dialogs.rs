@@ -24,7 +24,8 @@ impl IdeApp {
         self.atender_icones(cx, actions);
         self.atender_memory(cx, actions);
         self.atender_environment(cx, actions);
-        self.atender_mcp(cx, actions);
+        self.atender_about(cx, actions);
+        self.atender_model_effort(cx, actions);
         self.atender_acp_diagnostic(cx, actions);
         self.atender_nota(cx, actions);
         if self.hover_note_clicked(actions) {

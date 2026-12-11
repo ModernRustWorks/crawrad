@@ -42,11 +42,17 @@ fn test_bridge_stdout_first_byte_is_bracket_and_no_bom() {
     let full = [first_bytes.to_vec(), rest].concat();
     let text = String::from_utf8_lossy(&full);
 
-    // Verify response is a valid JSON-RPC error since IDE is offline
+    // What this test is named for: the frame, not the verdict. The verdict
+    // used to be an error even for `initialize`, which is how a client came
+    // to write the server off for a whole session -- see
+    // `the_bridge_answers_the_handshake_with_no_ide_running`.
     let val: Value = serde_json::from_str(text.trim()).expect("valid json response");
     assert_eq!(val["jsonrpc"], "2.0");
     assert_eq!(val["id"], 1);
-    assert_eq!(val["error"]["code"], -32000);
+    assert!(
+        val.get("result").is_some(),
+        "the handshake is answered with CrawRAD shut: {val}"
+    );
 
     let _ = child.kill();
     let _ = child.wait();
@@ -258,4 +264,85 @@ fn a_bad_line_does_not_shift_the_answers() {
     drop(stdin);
     let _ = child.wait();
     let _ = server.join();
+}
+
+/// **The bridge survives CrawRAD being shut.**
+///
+/// It used to connect once, at start-up, and answer EVERY request with an
+/// error when the IDE was not there -- `initialize` included. A client that
+/// cannot finish the handshake writes the server off for the whole session,
+/// so opening CrawRAD afterwards changed nothing and the only cure was
+/// restarting the client. The owner met this twice in one day, and said it
+/// of the owner's other IDE product too: "o tal do MCP é chato".
+///
+/// So the handshake and the catalogue are answered from this crate -- they
+/// are the same whoever is running -- and only work that really needs the
+/// IDE is refused, with a refusal that says what to do.
+#[test]
+fn the_bridge_answers_the_handshake_with_no_ide_running() {
+    let bin = env!("CARGO_BIN_EXE_crawrad-mcp-bridge");
+    let instance = format!("nobody-is-home-{}", std::process::id());
+    let mut child = Command::new(bin)
+        .arg(format!("--instance={instance}"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn crawrad-mcp-bridge");
+
+    {
+        let mut stdin = child.stdin.take().expect("child stdin");
+        for line in [
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize"}"#,
+            r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+            r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"view.get_dialog","arguments":{}}}"#,
+        ] {
+            stdin.write_all(line.as_bytes()).expect("write");
+            stdin.write_all(b"\n").expect("newline");
+        }
+        stdin.flush().expect("flush");
+    }
+
+    let stdout = child.stdout.take().expect("child stdout");
+    let mut lines = std::io::BufReader::new(stdout).lines();
+    let mut answer = |what: &str| -> Value {
+        let line = lines
+            .next()
+            .unwrap_or_else(|| panic!("the bridge went silent instead of answering {what}"))
+            .expect("a line");
+        serde_json::from_str(&line).expect("JSON")
+    };
+
+    let init = answer("initialize");
+    assert!(
+        init.get("result").is_some(),
+        "the handshake is answered with CrawRAD shut, or the client drops \
+         the server and opening the IDE later changes nothing: {init}"
+    );
+
+    let list = answer("tools/list");
+    let tools = list
+        .get("result")
+        .and_then(|r| r.get("tools"))
+        .and_then(Value::as_array)
+        .map(Vec::len)
+        .unwrap_or_default();
+    assert!(
+        tools > 0,
+        "the catalogue comes from this crate and does not need the IDE: {list}"
+    );
+
+    let call = answer("tools/call");
+    let message = call
+        .get("error")
+        .and_then(|e| e.get("message"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    assert!(
+        message.contains("Open the IDE"),
+        "driving the IDE is refused, and the refusal says what to do: {call}"
+    );
+
+    let _ = child.kill();
+    let _ = child.wait();
 }

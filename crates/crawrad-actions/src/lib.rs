@@ -1038,6 +1038,17 @@ pub enum ViewEffect {
     AiMemory,
     /// Environment check and toolchain installation dialog — `Help ▸ Check Environment...`.
     EnvironmentCheck,
+    /// Pick the ACP agent, the model and the level of effort --
+    /// `+ ▸ Manage ACP Agents…` in the chat.
+    ///
+    /// A door, because there was none: the dialog hangs off a button in a
+    /// floating menu, which an agent cannot press from outside. It could
+    /// READ the dialog and press OK in it, and never open it. The owner
+    /// put it plainly: "o diálogo está aberto, você não vai conseguir
+    /// fechar, porque você está sem acesso a ela."
+    ModelEffort,
+    /// Show what the IDE is: version, licence, home, and what it runs on.
+    About,
     /// Quick file opening dialog in project — `File ▸ Quick Open...`.
     QuickOpen,
     /// Unified Command Palette dialog — `Ctrl+Shift+P` / `View ▸ Command Palette...`.
@@ -1602,6 +1613,51 @@ fn path_arg(c: &Context) -> PathBuf {
         .unwrap_or_default()
 }
 
+/// **An item of the Tools menu that opens a dialog**, and needs nothing to.
+///
+/// Three of them were written out whole, field by field, and differed in
+/// their names alone: the duplication gate counted the copies, and a fourth
+/// would have added to them. A family of actions is built by one function,
+/// as `recovery_action` builds the File menu's.
+fn tools_dialog(
+    id: &'static str,
+    label: &'static str,
+    hint: &'static str,
+    execute: fn(&Context) -> Effect,
+) -> Action {
+    plain_action([id, label, hint, "Tools"], &[], execute)
+}
+
+/// **An action that needs nothing and sits at the top of its menu**: the
+/// shape `tools_dialog` and `recovery_action` share. Written once, or the
+/// duplication gate counts every family that copies it.
+fn plain_action(
+    [id, label, hint, group]: [&'static str; 4],
+    params: &'static [Param],
+    execute: fn(&Context) -> Effect,
+) -> Action {
+    Action {
+        id,
+        label,
+        hint,
+        group,
+        place: Place::TOP,
+        shortcut: None,
+        params,
+        view: ViewAffinity::Any,
+        enabled: Need::Nothing.only(),
+        execute,
+    }
+}
+
+/// The effect of opening one dialog, and doing nothing else.
+fn dialog_effect(view: ViewEffect) -> Effect {
+    Effect {
+        view: Some(view),
+        ..Effect::none()
+    }
+}
+
 #[note("recovery-action")]
 fn recovery_action(
     id: &'static str,
@@ -1617,18 +1673,7 @@ fn recovery_action(
         required: false,
         domain: None,
     }];
-    Action {
-        id,
-        label,
-        hint,
-        group: "File",
-        place: Place::TOP,
-        shortcut: None,
-        params: FILES,
-        view: ViewAffinity::Any,
-        enabled: Need::Nothing.only(),
-        execute,
-    }
+    plain_action([id, label, hint, "File"], FILES, execute)
 }
 
 fn recovery_effect(c: &Context, make: fn(Vec<PathBuf>) -> FileEffect) -> Effect {
@@ -3720,6 +3765,22 @@ fn base_catalogue() -> Vec<Action> {
         },
     });
 
+    // ABOUT: LAST in Help, which is where every IDE puts it and therefore
+    // where a hand goes without reading; the three dots say a box opens. No
+    // chord -- ADR 0011 says a key is BORROWED, and nothing binds one to
+    // About. It speaks of the IDE and not of the document, so it is never
+    // dead.
+    v.push(plain_action(
+        [
+            "help.about",
+            "About CrawRAD...",
+            "What this IDE is: version, licence, home page, and the machine",
+            "Help",
+        ],
+        &[],
+        |_| dialog_effect(ViewEffect::About),
+    ));
+
     // ---- the component suite ---------------------------------------------
     //
     // The `Component` of classic RAD IDE, and step §10 of ADR 0033. The two actions
@@ -3787,37 +3848,26 @@ fn base_catalogue() -> Vec<Action> {
         },
     });
 
-    v.push(Action {
-        id: "tools.mcp",
-        label: "MCP Servers...",
-        hint: "Configure connected Model Context Protocol servers and tool integrations",
-        group: "Tools",
-        place: Place::TOP,
-        shortcut: None,
-        params: &[],
-        view: ViewAffinity::Any,
-        enabled: Need::Nothing.only(),
-        execute: |_| Effect {
-            view: Some(ViewEffect::Mcp),
-            ..Effect::none()
-        },
-    });
+    v.push(tools_dialog(
+        "tools.mcp",
+        "MCP Servers...",
+        "Configure connected Model Context Protocol servers and tool integrations",
+        |_| dialog_effect(ViewEffect::Mcp),
+    ));
 
-    v.push(Action {
-        id: "tools.ai_memory",
-        label: "AI Custom Instructions...",
-        hint: "Global instructions and context shared with all AI assistant sessions",
-        group: "Tools",
-        place: Place::TOP,
-        shortcut: None,
-        params: &[],
-        view: ViewAffinity::Any,
-        enabled: Need::Nothing.only(),
-        execute: |_| Effect {
-            view: Some(ViewEffect::AiMemory),
-            ..Effect::none()
-        },
-    });
+    v.push(tools_dialog(
+        "chat.manage_acp",
+        "Manage ACP Agents...",
+        "Pick the ACP agent, the model and the level of effort",
+        |_| dialog_effect(ViewEffect::ModelEffort),
+    ));
+
+    v.push(tools_dialog(
+        "tools.ai_memory",
+        "AI Custom Instructions...",
+        "Global instructions and context shared with all AI assistant sessions",
+        |_| dialog_effect(ViewEffect::AiMemory),
+    ));
 
     v.push(Action {
         id: "tools.sidecar_note",
@@ -5158,18 +5208,7 @@ fn profile_action(
     hint: &'static str,
     execute: fn(&Context) -> Effect,
 ) -> Action {
-    Action {
-        id,
-        label,
-        hint,
-        group: "View",
-        place: Place::TOP,
-        shortcut: None,
-        params: &[PARAM_PROFILE],
-        view: ViewAffinity::Any,
-        enabled: Need::Nothing.only(),
-        execute,
-    }
+    plain_action([id, label, hint, "View"], &[PARAM_PROFILE], execute)
 }
 
 fn profile_effect(c: &Context, make: fn(String) -> ProfileCommand) -> Effect {

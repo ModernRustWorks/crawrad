@@ -220,7 +220,6 @@ live_design! {
     }
 
     // The agent chip's dot; its colour says how the last answer came.
-    pub CrawradMenuSlot = <CrawradButton> { align: { x: 0.0, y: 0.5 }, width: Fill, height: 24.0, visible: false }
 
     pub CrawradChipDot = <View> {
         visible: false, width: 7.0, height: 7.0, show_bg: true,
@@ -786,6 +785,8 @@ live_design! {
             flow: Down,
             spacing: 2.0,
 
+            ctx_main = <View> {
+            width: Fill, height: Fit, flow: Down, spacing: 2.0,
             btn_ai_media = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🖼   Media" }
             btn_ai_mentions = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "@   Mentions" }
             btn_ai_actions = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "☑   Actions" }
@@ -793,6 +794,15 @@ live_design! {
             btn_ai_memory = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🧠   Memory" }
             btn_ai_mcp = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🔌   MCP Tools" }
             btn_ai_agent = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "🤖   Agents" }
+            sep_ctx_acp = <CrawradSeparatorH> { margin: { top: 4.0, bottom: 4.0 } }
+            // EVERY option is on the "+". One more item here, and it opens
+            // the pop-up that changes the ACP, the model and the level.
+            // Which agent is in use is NOT repeated here: the chat's header
+            // says it already. The owner: "o sinal de mais serve para isso
+            // ... todo mundo já vai saber que o mais serve para todo tipo
+            // de opção" (#252).
+            btn_ai_select_acp = <CrawradButton> { align: { x: 0.0, y: 0.5 }, padding: { left: 8.0, right: 8.0 }, width: Fill, height: 26.0, text: "⚙   Manage ACP Agents…" }
+            }
         }
     }
 
@@ -840,24 +850,6 @@ live_design! {
                 text: "⇅ navigate   Enter run   Esc close"
             }
         }
-    }
-
-    pub CrawradAiModelDropdown = <CrawradOutlined> {
-        visible: false,
-        width: 180.0, height: Fit,
-        flow: Down,
-        spacing: 2.0,
-        margin: { left: 44.0, top: 400.0 },
-        padding: 6.0,
-        draw_bg: {
-            uniform border_color: (CRAWRAD_SELECAO_FORTE)
-            color: (CRAWRAD_FLUTUANTE)
-        }
-        menu_title = <CrawradLabelMuted> { margin: { left: 4.0, bottom: 4.0, top: 2.0 }, text: "", draw_text: { text_style: <THEME_FONT_BOLD> { font_size: (CRAWRAD_FONTE_PEQUENO) } } }
-        opt_0 = <CrawradMenuSlot> {} opt_1 = <CrawradMenuSlot> {} opt_2 = <CrawradMenuSlot> {} opt_3 = <CrawradMenuSlot> {}
-        opt_4 = <CrawradMenuSlot> {} opt_5 = <CrawradMenuSlot> {} opt_6 = <CrawradMenuSlot> {} opt_7 = <CrawradMenuSlot> {}
-        opt_8 = <CrawradMenuSlot> {} opt_9 = <CrawradMenuSlot> {} opt_10 = <CrawradMenuSlot> {} opt_11 = <CrawradMenuSlot> {}
-        opt_12 = <CrawradMenuSlot> {} opt_13 = <CrawradMenuSlot> {} opt_14 = <CrawradMenuSlot> {} opt_15 = <CrawradMenuSlot> {}
     }
 
     // One past conversation in the history list (board 4 of the approved mockup)
@@ -1070,7 +1062,6 @@ live_design! {
         ai_slash_popup = <CrawradAiSlashPopup> {}
 
         // Model Selector Dropdown (Ref 09: 09_model_selector_dropdown.png)
-        ai_model_dropdown = <CrawradAiModelDropdown> {}
 
         // The conversation history, under the header's clock button
         ai_history_popup = <CrawradAiHistoryPopup> {}

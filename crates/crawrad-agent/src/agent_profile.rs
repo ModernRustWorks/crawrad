@@ -788,3 +788,22 @@ pub fn build_platform_command(bin_path: &Path, args: &[String]) -> Command {
     cmd.args(args);
     cmd
 }
+
+/// **The name to show for the agent this config names.**
+///
+/// It falls back to the provider when the id names nothing, so a config
+/// written before agents had ids still shows something true.
+///
+/// # Examples
+///
+/// ```
+/// use crawrad_agent::agent_profile::display_name_of;
+/// let cfg = crawrad_agent::AcpConfig::default();
+/// assert!(!display_name_of(&cfg).is_empty());
+/// ```
+pub fn display_name_of(cfg: &crate::AcpConfig) -> String {
+    find_profile_by_id(&cfg.agent_id)
+        .unwrap_or_else(|| resolve_profile(&cfg.provider))
+        .display_name
+        .to_string()
+}

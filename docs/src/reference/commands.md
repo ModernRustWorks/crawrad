@@ -115,6 +115,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Manage Code Templates… | — | — | Add, change, import and export your code templates | `editor.manage_templates` |
 | Options... | `Ctrl+,` | — | Configure IDE settings, designer grid, build targets and ACP agents | `tools.options` |
 | MCP Servers... | — | — | Configure connected Model Context Protocol servers and tool integrations | `tools.mcp` |
+| Manage ACP Agents... | — | — | Pick the ACP agent, the model and the level of effort | `chat.manage_acp` |
 | AI Custom Instructions... | — | — | Global instructions and context shared with all AI assistant sessions | `tools.ai_memory` |
 | Notes... | `Ctrl+Shift+N` | `Ctrl+Shift+N` | Add or edit documentation, a note or a comment at the caret | `tools.sidecar_note` |
 
@@ -188,6 +189,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 |---|---|---|---|---|
 | Welcome Page | — | — | Show the welcome page — templates and recent folders | `help.welcome` |
 | Check Environment... | — | — | Check the Rust toolchain and build tools this IDE needs | `help.environment` |
+| About CrawRAD... | — | — | What this IDE is: version, licence, home page, and the machine | `help.about` |
 
 ## Component
 

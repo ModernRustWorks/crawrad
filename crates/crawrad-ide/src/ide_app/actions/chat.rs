@@ -1,7 +1,6 @@
 //! Aefos AI panel actions (Chat, prompts, queue, permission and plan cards).
 
 use super::super::*;
-use crawrad_agent::chat_config as menus;
 
 impl IdeApp {
     pub(in super::super) fn handle_chat_actions(&mut self, cx: &mut Cx, actions: &Actions) {
@@ -56,32 +55,23 @@ impl IdeApp {
             if self.is_agent_failing() {
                 self.open_acp_diagnostic(cx);
             }
+        } else if self
+            .painel(Panel::Chat)
+            .view(id!(ai_context_popup.ctx_list.ctx_main))
+            .button(id!(btn_ai_select_acp))
+            .clicked(actions)
+        {
+            // Every option hangs off the "+", including this one.
+            self.chat_shows(cx, id!(ai_context_popup), false);
+            self.open_model_effort(cx);
         } else if self.chat_tool("btn_ai_attach").clicked(actions) {
             let p = self.painel(Panel::Chat).view(id!(ai_context_popup));
             let abrir = !p.visible();
             if abrir {
                 self.posicionar_context_popup(cx);
                 self.chat_shows(cx, id!(ai_slash_popup), false);
-                self.chat_shows(cx, id!(ai_model_dropdown), false);
             }
             p.set_visible(cx, abrir);
-            self.painel(Panel::Chat).redraw(cx);
-        } else if let Some(cat) = if self.chat_tool("btn_ai_model").clicked(actions) {
-            Some("model")
-        } else if self.chat_tool("btn_ai_effort").clicked(actions) {
-            Some("thought_level")
-        } else {
-            None
-        } {
-            self.chat_shows(cx, id!(ai_context_popup), false);
-            self.chat_shows(cx, id!(ai_slash_popup), false);
-            let drop = self.painel(Panel::Chat).view(id!(ai_model_dropdown));
-            if self.chat.open_menu.as_deref() == Some(cat) && drop.visible() {
-                drop.set_visible(cx, false);
-                self.chat.open_menu = None;
-            } else {
-                self.position_config_menu(cx, cat);
-            }
             self.painel(Panel::Chat).redraw(cx);
         } else if self.chat_tool("btn_ai_mic").clicked(actions) {
             self.toggle_audio_mic(cx);
@@ -153,25 +143,6 @@ impl IdeApp {
             self.run_slash_command(cx, idx);
         }
         self.history_actions(cx, actions);
-
-        // Clicks in dynamic configuration menu slots
-        let model_drop = chat_panel.view(id!(ai_model_dropdown));
-        for i in 0..chat_bar::MENU_SLOTS {
-            if model_drop.button(&chat_bar::menu_slot(i)).clicked(actions) {
-                let open = self.chat.open_menu.take().unwrap_or_default();
-                let menu = menus::menu_or_catalogue(&self.chat.live, &self.acp_config, &open);
-                if let Some(menu) = menu {
-                    let picked = menus::pick(&mut self.chat.live, &mut self.acp_config, &menu, i);
-                    if let Err(e) = picked {
-                        self.status = Some(format!("Could not change {}: {e}", menu.title));
-                    }
-                    self.sync_model_button(cx);
-                }
-                self.chat_shows(cx, id!(ai_model_dropdown), false);
-                self.painel(Panel::Chat).redraw(cx);
-                break;
-            }
-        }
     }
 }
 

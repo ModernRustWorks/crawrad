@@ -50,34 +50,23 @@ fn main() {
         }
     };
 
-    // Connect to the running IDE instance
-    let ipc_stream = match crawrad_os::ipc::IpcStream::connect(&instance_id) {
-        Ok(s) => s,
-        Err(_) => {
-            // IDE is offline: process stdin and answer requests with error, dropping notifications
-            let stdin = std::io::stdin();
-            let mut reader = stdin.lock();
-            let stdout = std::io::stdout();
-            let mut writer = stdout.lock();
-            let mut line = String::new();
-            while let Ok(n) = reader.read_line(&mut line) {
-                if n == 0 {
-                    break;
-                }
-                let trimmed = line.trim();
-                if !trimmed.is_empty() {
-                    respond_offline_if_request(&mut writer, trimmed, &instance_id);
-                }
-                line.clear();
-            }
-            return;
-        }
-    };
+    // THE BRIDGE OUTLIVES THE IDE. It used to connect once, at start-up,
+    // and answer EVERY request with an error if the IDE was shut -- the
+    // handshake included. A client that cannot finish `initialize` writes
+    // the server off for the whole session, so opening CrawRAD afterwards
+    // changed nothing and the only cure was restarting the client. The
+    // owner, on this: "o tal do MCP é chato, e já senti isso no Aefos AI".
+    //
+    // So: it starts with or without the IDE, answers the handshake and the
+    // catalogue from its own crate -- both are the same whoever is running
+    // -- and tries the pipe again on each request that really needs the
+    // IDE. Open CrawRAD and the next call goes through.
+    let mut ipc_stream = crawrad_os::ipc::IpcStream::connect(&instance_id).ok();
 
     // Connected: single-threaded synchronous bridge to avoid Windows named-pipe deadlocks.
     // Writes request to pipe and, if the JSON-RPC message contains an "id", synchronously
     // waits for and outputs the single-line response from the server.
-    let mut pipe_reader = std::io::BufReader::new(ipc_stream);
+    let mut pipe_reader = ipc_stream.take().map(std::io::BufReader::new);
     let stdin = std::io::stdin();
     let mut reader = stdin.lock();
     let stdout = std::io::stdout();
@@ -120,16 +109,38 @@ fn main() {
             .and_then(serde_json::Value::as_str)
             == Some("tools/list");
 
-        if pipe_reader.get_mut().write_all(line.as_bytes()).is_err()
-            || pipe_reader.get_mut().flush().is_err()
-        {
-            break;
+        // The IDE may have opened since the last message: try again before
+        // giving up on it, so nobody has to restart the client.
+        if pipe_reader.is_none() {
+            pipe_reader = crawrad_os::ipc::IpcStream::connect(&instance_id)
+                .ok()
+                .map(std::io::BufReader::new);
+        }
+
+        let Some(pipe) = pipe_reader.as_mut() else {
+            // Still shut. The handshake and the catalogue are the same
+            // whoever is running, so answer those ourselves and keep the
+            // connection alive; only work that needs the IDE is refused.
+            answer_without_the_ide(&mut writer, request.as_ref(), &instance_id, &mut toolset);
+            line.clear();
+            continue;
+        };
+
+        if pipe.get_mut().write_all(line.as_bytes()).is_err() || pipe.get_mut().flush().is_err() {
+            pipe_reader = None;
+            answer_without_the_ide(&mut writer, request.as_ref(), &instance_id, &mut toolset);
+            line.clear();
+            continue;
         }
 
         if has_id {
             let mut resp_line = String::new();
-            if pipe_reader.read_line(&mut resp_line).is_err() || resp_line.is_empty() {
-                break;
+            if pipe.read_line(&mut resp_line).is_err() || resp_line.is_empty() {
+                // The IDE went away mid-conversation: say so and stay up.
+                pipe_reader = None;
+                answer_without_the_ide(&mut writer, request.as_ref(), &instance_id, &mut toolset);
+                line.clear();
+                continue;
             }
             if is_list
                 && let Ok(mut resp) = serde_json::from_str::<serde_json::Value>(resp_line.trim())
@@ -147,27 +158,82 @@ fn main() {
     let _ = writer.flush();
 }
 
-fn respond_offline_if_request(writer: &mut impl Write, raw_request: &str, instance_id: &str) {
-    let parsed: serde_json::Value = match serde_json::from_str(raw_request) {
-        Ok(v) => v,
-        Err(_) => return,
-    };
-
-    // JSON-RPC 2.0: Only respond if "id" is present! Notifications MUST NOT be responded to.
-    let Some(id_val) = parsed.get("id").cloned() else {
+/// **Answers what can be answered with CrawRAD shut.**
+///
+/// `initialize` and `tools/list` do not need the IDE: the handshake and
+/// the catalogue come from this crate, and they are the same whoever is
+/// running. Answering them keeps the client's connection alive, so the
+/// moment CrawRAD opens the next call simply works -- instead of the
+/// client having written the server off at start-up and needing a restart.
+///
+/// Anything that really needs the IDE is refused, and the refusal SAYS
+/// what to do rather than leaving a bare code on screen.
+fn answer_without_the_ide(
+    writer: &mut impl Write,
+    request: Option<&serde_json::Value>,
+    instance_id: &str,
+    toolset: &mut crawrad_mcp::Toolset,
+) {
+    // JSON-RPC 2.0: a notification carries no id and MUST NOT be answered.
+    let Some(id_val) = request.and_then(|r| r.get("id")).cloned() else {
         return;
     };
+    let method = request
+        .and_then(|r| r.get("method"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
 
-    let err_resp = serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": id_val,
-        "error": {
-            "code": -32000,
-            "message": format!("CrawRAD IDE is not running or MCP server is unavailable for instance '{instance_id}'")
+    let answer = match method {
+        "initialize" => serde_json::json!({
+            "jsonrpc": "2.0", "id": id_val,
+            "result": crawrad_mcp::protocol::initialize_result(),
+        }),
+        "tools/list" => {
+            let mut resp = serde_json::json!({
+                "jsonrpc": "2.0", "id": id_val,
+                "result": crawrad_mcp::tools::tools_list_result(None),
+            });
+            toolset.filter_list_response(&mut resp);
+            resp
         }
-    });
+        _ => {
+            // Name the instances that ARE listening. "Not open on
+            // 'default'" is true and useless with an IDE on the screen
+            // under another name, which is exactly what happened to the
+            // owner: "a ide está aberta e foi você quem abriu".
+            let others: Vec<String> = crawrad_os::ipc::instances_listening()
+                .into_iter()
+                .filter(|name| name != instance_id)
+                .collect();
+            let elsewhere = match others.as_slice() {
+                [] => String::new(),
+                names => format!(
+                    " CrawRAD IS running on {}: point this server at it with \
+                     `--instance {}`, or start the IDE on '{instance_id}'.",
+                    names
+                        .iter()
+                        .map(|n| format!("'{n}'"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    names[0]
+                ),
+            };
+            serde_json::json!({
+                "jsonrpc": "2.0", "id": id_val,
+                "error": {
+                    "code": -32000,
+                    "message": format!(
+                        "CrawRAD is not open on instance '{instance_id}', so there \
+                         is nothing to drive. Open the IDE and send this again -- \
+                         the connection stays, and the next call goes \
+                         through.{elsewhere}"
+                    )
+                }
+            })
+        }
+    };
 
-    if let Ok(msg) = serde_json::to_string(&err_resp) {
+    if let Ok(msg) = serde_json::to_string(&answer) {
         let _ = writeln!(writer, "{msg}");
         let _ = writer.flush();
     }

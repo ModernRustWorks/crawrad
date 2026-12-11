@@ -670,17 +670,10 @@ fn sonda_da_casca() {
             .is_empty(),
         "btn_ai_attach empty in the dock"
     );
-    assert!(
-        !chat.view(id!(ai_model_dropdown)).is_empty(),
-        "ai_model_dropdown empty in the dock"
-    );
-    assert!(
-        !chat
-            .view(id!(ai_model_dropdown))
-            .button(id!(opt_0))
-            .is_empty(),
-        "opt_0 in ai_model_dropdown empty in the dock"
-    );
+    // The model and the effort are a dialog of their own now, not a popup
+    // with a slot per model: `model_effort_dialog` in the main DSL, probed
+    // by the dialog table's gate. Sixteen slots could not hold the fourteen
+    // models the agent in use offers plus whatever comes next.
     println!("{MARCA_OK}");
 }
 

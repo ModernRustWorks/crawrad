@@ -115,17 +115,10 @@ impl IdeApp {
             crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush);
         }
 
-        let badge_text = if self.acp_config.provider.contains("Claude") {
-            "Claude"
-        } else if self.acp_config.provider.contains("Gemini") {
-            "Gemini"
-        } else if !self.acp_config.provider.is_empty() {
-            "Active"
-        } else {
-            "No agent"
-        };
+        let agents = self.agents_on_shelf();
+        let badge_text = crawrad_agent::acp_shelf::chosen_name(&agents, &self.acp_config);
         chat.label(id!(ai_header.ai_mock_badge.ai_mock_text))
-            .set_text(cx, badge_text);
+            .set_text(cx, &badge_text);
 
         chat.widget(id!(ai_tools_bar.btn_ai_attach))
             .set_text(cx, "+");

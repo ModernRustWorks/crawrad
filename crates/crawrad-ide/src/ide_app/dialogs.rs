@@ -17,6 +17,8 @@ mod exit;
 #[path = "dialogs/platform.rs"]
 pub(crate) mod platform;
 pub(crate) use exit::AfterSaving;
+#[path = "dialogs/about.rs"]
+pub mod about;
 #[path = "dialogs/environment.rs"]
 pub mod environment;
 #[path = "dialogs/fields.rs"]
@@ -31,10 +33,10 @@ mod inherit_form;
 mod items;
 #[path = "dialogs/lines.rs"]
 mod lines;
-#[path = "dialogs/mcp.rs"]
-mod mcp;
 #[path = "dialogs/memory.rs"]
 mod memory;
+#[path = "dialogs/model_effort.rs"]
+pub mod model_effort;
 #[path = "dialogs/new_component.rs"]
 mod new_component;
 #[path = "dialogs/new_project.rs"]

@@ -172,3 +172,32 @@ fn test_load_prefers_crawrad_when_both_exist() {
     assert_eq!(AcpConfig::config_path_for_read(), crawrad_cfg);
     assert_eq!(AcpConfig::config_path_for_write(), crawrad_cfg);
 }
+
+/// **The shelf survives a restart**, like everything else on this config.
+///
+/// `save` writes a hand-picked list of fields and `load_from_file` reads a
+/// hand-picked list back; `installed` was in neither. It lived in memory
+/// only: an agent installed on purpose was gone at the next launch, and
+/// switching away from one dropped it off the chat's list, because the
+/// migration that refills an empty shelf only keeps what is in use plus
+/// what is on the disk. Measured in a live IDE on 10/12/2026.
+#[test]
+fn the_shelf_of_installed_agents_survives_a_save_and_load() {
+    let dir = std::env::temp_dir().join(format!("crawrad-shelf-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a folder to write in");
+    let path = dir.join("acp_config.json");
+
+    let cfg = crate::AcpConfig {
+        installed: vec!["claude".to_string(), "gemini".to_string()],
+        ..Default::default()
+    };
+    cfg.save_to_file(&path).expect("the config saves");
+
+    let back = crate::AcpConfig::load_from_file(&path).expect("the config loads");
+    assert_eq!(
+        back.installed,
+        vec!["claude".to_string(), "gemini".to_string()],
+        "an agent installed on purpose is still there after a restart"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

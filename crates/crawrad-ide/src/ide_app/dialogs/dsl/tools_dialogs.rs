@@ -10,6 +10,8 @@ live_design! {
     use makepad_code_editor::note_icon::NoteKindIcon;
     use makepad_code_editor::release_size_view::*;
     use makepad_code_editor::environment_view::*;
+    use makepad_code_editor::about_view::*;
+    use makepad_code_editor::model_effort_view::*;
             pub CrawradIconsDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> {
                     width: (CRAWRAD_ICONES_DLG_L), height: Fit,
@@ -61,22 +63,27 @@ live_design! {
             pub CrawradEnvironmentDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> { view = <EnvironmentCheckView> {} }
             }
-            pub CrawradMcpDialog = <CrawradDialogVeil> {
+            // Why: About box — what the IDE is, and what it runs on.
+            pub CrawradAboutDialog = <CrawradDialogVeil> {
+                dlg = <CrawradDialog> { view = <AboutView> {} }
+            }
+            // Which model, and how hard it thinks. Both lists are the house
+            // drop-down: a raw <DropDown> inherits a popup from the stock
+            // theme that this one replaces, and its menu never came up.
+            // The owner found that with his own mouse on 10/12/2026.
+            pub CrawradModelEffortDialog = <CrawradDialogVeil> {
                 dlg = <CrawradDialog> {
-                    width: (CRAWRAD_OPTIONS_DLG_L), height: Fit,
+                    width: 420.0, height: Fit,
                     <CrawradDialogTitleBar> {
-                        mcp_title = <CrawradDialogTitle> { text: "MCP Servers" }
+                        me_title = <CrawradDialogTitle> { text: "Model and Effort" }
                     }
                     <CrawradDialogBody> {
                         height: Fit,
-                        flow: Down,
-                        spacing: (CRAWRAD_ESPACO_M),
-                        mcp_subtitle = <CrawradLabelMuted> { width: Fill, height: Fit, text: "Connected Model Context Protocol (MCP) servers and tools." }
-                        mcp_servers_info = <CrawradLabel> { width: Fill, height: Fit, text: "" }
+                        me_body = <ModelEffortView> {}
                     }
                     <CrawradDialogFooter> {
                         <CrawradFiller> {}
-                        mcp_close = <CrawradDialogPrimaryButton> { text: "" }
+                        btn_me_ok = <CrawradDialogPrimaryButton> { text: "OK" }
                     }
                 }
             }

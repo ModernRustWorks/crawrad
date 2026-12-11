@@ -20,8 +20,6 @@ pub struct ChatState {
     pub queue_collapsed: bool,
     pub busy: bool,
     pub acp_status_msg: Option<String>,
-    pub opt_ai_catalogue: bool,
-    pub opt_ai_advanced: bool,
     pub acp_registry_query: String,
     pub acp_registry_feedback: Option<String>,
     pub audio_gravando: bool,
@@ -39,8 +37,7 @@ pub struct ChatState {
     /// Each visible reply card's markdown, for its Copy button.
     pub copy_texts: Vec<String>,
     pub cancel_tx: Option<Sender<()>>,
-    pub options_test_rx: Option<Receiver<Result<String, String>>>,
-    pub acp_install_rx: Option<Receiver<Result<String, String>>>,
+    pub acp_install_rx: Option<Receiver<crawrad_agent::acp_registry::InstallEnding>>,
     pub probe_rx: Option<Receiver<Result<String, String>>>,
     pub scroll_to_bottom_frames: u8,
     pub permission_queue: AiPermQueue,

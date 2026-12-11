@@ -148,11 +148,24 @@ impl Steps {
 
     #[note("steps-current-line")]
     pub fn current_line(&self, shaders: ShaderCount) -> String {
+        self.running_line(shaders, None)
+    }
+
+    /// **The running step's line**, with what it is working on when it says.
+    ///
+    /// A step that reports nothing shows its plain label, as before. One that
+    /// does shows the THING -- the file being read -- because a bar that
+    /// cannot move reads as a hang, and a name reads as work (#228).
+    #[note("steps-running-line")]
+    pub fn running_line(&self, shaders: ShaderCount, doing: Option<&str>) -> String {
         let Some(step) = self.list.last() else {
             return String::new();
         };
         if shaders.total == 0 || shaders.done >= shaders.total {
-            return step.label.clone();
+            return match doing.map(str::trim).filter(|d| !d.is_empty()) {
+                Some(what) => format!("{}  {what}", step.label),
+                None => step.label.clone(),
+            };
         }
         let source = if shaders.compiled == 0 {
             " (cached)"
@@ -167,13 +180,28 @@ impl Steps {
 
     #[note("steps-fraction")]
     pub fn fraction(&self, expected: usize, shaders: ShaderCount) -> f32 {
+        self.filled(expected, shaders, None)
+    }
+
+    /// **How full the bar is**, counting the running step's own progress.
+    ///
+    /// The shaders were the only thing that could move it, and they begin
+    /// AFTER the longest step: the bar stood still through the whole wait and
+    /// then jumped. Any step that reports `done` out of `total` moves it now.
+    #[note("steps-filled")]
+    pub fn filled(
+        &self,
+        expected: usize,
+        shaders: ShaderCount,
+        within: Option<(usize, usize)>,
+    ) -> f32 {
         let done = self.list.len().saturating_sub(1) as f32;
-        let running = if shaders.total > 0 {
-            shaders.done as f32 / shaders.total as f32
-        } else {
-            0.0
+        let running = match (shaders.total, within) {
+            (0, Some((at, of))) if of > 0 => at as f32 / of as f32,
+            (0, _) => 0.0,
+            (total, _) => shaders.done as f32 / total as f32,
         };
-        ((done + running) / expected.max(1) as f32).clamp(0.0, 1.0)
+        ((done + running.clamp(0.0, 1.0)) / expected.max(1) as f32).clamp(0.0, 1.0)
     }
 }
 
@@ -183,6 +211,8 @@ pub struct Product {
     pub version: &'static str,
     pub authors: &'static str,
     pub license: &'static str,
+    /// Where CrawRAD lives, from the manifest's `homepage`.
+    pub home: &'static str,
 }
 
 /// The version as the splash shows it: major and minor only.
@@ -226,6 +256,15 @@ impl Product {
             (true, true) => String::new(),
         }
     }
+
+    /// **Where CrawRAD lives**, on its own line under the copyright.
+    ///
+    /// Its own line because it is the one part of the footer a reader is meant
+    /// to take away, and because both on one line do not fit the column.
+    #[note("product-home-line")]
+    pub fn home_line(&self) -> String {
+        self.home.trim().to_string()
+    }
 }
 
 #[note("size")]
@@ -238,7 +277,13 @@ const ROW: f32 = 21.0;
 const TITLE_AREA: [f32; 4] = [LEFT - 3.0, 66.0, 600.0, 146.0];
 const TITLE_SIZE: f32 = 70.0;
 const TITLE_WEIGHT: i32 = 800;
-const FOOTER_AREA: [f32; 4] = [LEFT, 372.0, COLUMN, 390.0];
+const FOOTER_AREA: [f32; 4] = [LEFT, 366.0, COLUMN, 380.0];
+// The home address gets a line of its OWN, under the copyright. Both on one
+// line is 88 characters, and `fitted_size` would have shrunk that to 5.9 px
+// inside the column -- present, and unreadable. The column is where they both
+// belong: the mascot fills the bottom right from x 327 at this height, so a
+// footer run the width of the splash would be written over the drawing.
+const HOME_AREA: [f32; 4] = [LEFT, 382.0, COLUMN, 396.0];
 const FOOTER_SIZE: f32 = 11.0;
 const FOOTER_WEIGHT: i32 = 400;
 // Conservative em-width per character calibrated against Win32 GDI Segoe UI
@@ -305,8 +350,12 @@ pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
             area: [LEFT, top + 7.0, LEFT + 7.0, top + 14.0],
             color: if running { art::EMBER } else { art::OK },
         });
+        let said = running.then(crawrad_os::progress::said).flatten();
         let (label, color) = if running {
-            (steps.current_line(shaders), art::INK)
+            (
+                steps.running_line(shaders, said.as_ref().map(|(w, _, _)| w.as_str())),
+                art::INK,
+            )
         } else {
             (step.label.clone(), art::MUTED)
         };
@@ -317,6 +366,19 @@ pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
             13.5,
             400,
         ));
+        // The running step shows how far it is where a finished one shows how
+        // long it took: one column, never two numbers at once.
+        if let Some((_, at, of)) = said.filter(|(_, _, of)| *of > 0) {
+            let mut count = text(
+                &format!("{at} / {of}"),
+                [COLUMN - 80.0, top, COLUMN, top + ROW],
+                art::MUTED,
+                13.5,
+                400,
+            );
+            count.align_right = true;
+            frame.texts.push(count);
+        }
         if let Some(took) = step.took {
             let mut secs = text(
                 &format!("{:.1} s", took.as_secs_f32()),
@@ -329,7 +391,8 @@ pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
             frame.texts.push(secs);
         }
     }
-    let fraction = steps.fraction(PHASES.len(), shaders);
+    let within = crawrad_os::progress::said().map(|(_, at, of)| (at, of));
+    let fraction = steps.filled(PHASES.len(), shaders, within);
     frame.fills.push(Fill {
         area: [LEFT, 360.0, COLUMN, 363.0],
         color: art::mix(art::NIGHT, art::INK, 0.18),
@@ -351,6 +414,22 @@ pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
             FOOTER_AREA,
             art::mix(art::MUTED, art::INK, 0.5),
             footer_size,
+            FOOTER_WEIGHT,
+        ));
+    }
+    let home = product.home_line();
+    if !home.is_empty() {
+        let home_size = fitted_size(
+            &home,
+            FOOTER_SIZE,
+            HOME_AREA[2] - HOME_AREA[0],
+            FOOTER_CHAR_EM,
+        );
+        frame.texts.push(text(
+            &home,
+            HOME_AREA,
+            art::mix(art::MUTED, art::INK, 0.3),
+            home_size,
             FOOTER_WEIGHT,
         ));
     }

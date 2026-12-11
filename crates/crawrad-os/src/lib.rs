@@ -638,6 +638,7 @@ pub mod font;
 pub mod ipc;
 #[cfg(feature = "full")]
 pub mod process;
+pub mod progress;
 #[cfg(feature = "full")]
 pub mod splash_window;
 #[cfg(feature = "full")]

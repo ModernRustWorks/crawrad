@@ -2,7 +2,7 @@
 id: ide-app-chat-bar-ideapp-get-active-agent-name
 kind: doc
 target_file: src/ide_app/chat_bar.rs
-line_hint: 385
+line_hint: 429
 author: 
 created: 
 title: "IdeApp::get_active_agent_name"
@@ -10,14 +10,13 @@ tags: []
 signature: "pub fn get_active_agent_name (& self) -> String"
 ---
 
-Returns the active agent name for display in cards.
+The display name of the agent the config names, for the chat to sign with.
 
-Returns the friendly name of the active agent/provider for display in response cards.
+The decision is `crawrad_agent::agent_profile::display_name_of`; this is the
+shell's way to it, used from five places.
 
 # Examples
 
 ```rust,ignore
-// binary crate: doctests cannot reach main.rs items
-let app = IdeApp::default();
-assert!(!app.get_active_agent_name().is_empty());
+let who = app.get_active_agent_name();
 ```

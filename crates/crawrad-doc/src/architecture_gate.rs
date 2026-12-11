@@ -626,7 +626,50 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// describes itself and the shell only draws what it is handed. The three
 /// tests came with them: nothing in them needed a window.
 /// Measured by the gate itself: it refused 35_000 and printed 34_959.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_959;
+/// Tightened to 34_953 on 10/12/2026 (-6): the splash now says where CrawRAD
+/// lives, which cost the shell one line in `SPLASH_PRODUCT` (`CARGO_PKG_HOMEPAGE`,
+/// from the workspace manifest, so the address is written once). Paid for by
+/// moving `to_center_view` out of `ide_app/source.rs`: a pure `match` between
+/// two types that are BOTH outside the shell, now on `crawrad_host::ViewCenter`,
+/// beside the type it maps from. Measured by the gate itself: it refused 34_959
+/// and printed 34_953.
+/// Tightened to 34_951 on 10/12/2026 (-2): the About box arrived -- the dialog
+/// wiring, its state, its key, its DSL and `ABOUT` -- and cost the shell 74
+/// lines. Paid, and then some: `open_file_in_system` went to
+/// `crawrad_os::process::open_in_system` (it is the crate that knows how to
+/// start a program on each system), and `location_phrase`, `folder_refusal`
+/// and `install_folder` went to `crawrad_project::workspace` (they decide
+/// about a PROJECT, not about a window). The box's own facts never entered
+/// the shell at all: `crawrad_project::about` works them out and
+/// `makepad_code_editor::about_view` paints them. Measured by the gate
+/// itself: it refused 34_953 and printed 34_947. The DSL needs its own
+/// `use makepad_code_editor::about_view::*;` -- Makepad fails to find a widget
+/// SILENTLY, and only the shell's DSL probe says so -- and the shell does not
+/// reshape the facts either: `About::rows` gives the pairs a view takes.
+/// Tightened to 34_942 on 10/12/2026 (-5): the About box got the crab, which
+/// the shell hands over (`makepad-code-editor` carries no CrawRAD resources).
+/// Paid by moving `menu::rows` into the test file that is its only caller: it
+/// sat in `ide_app/menu.rs` behind a `#[cfg(test)]`, costing the ratchet for
+/// code no shipped build contains. Measured by the gate: it refused 34_947
+/// and printed 34_942.
+/// Tightened to 34_941 on 10/12/2026 (-1): the chat chooses which ACP agent
+/// works now, and the registry card only installs or removes. Paid in full
+/// by keeping the new list OUT of the shell -- it is `AgentChoiceView` in
+/// `makepad-code-editor`, as the About box is -- and by moving two more
+/// `#[cfg(test)]` helpers into the test files that are their only callers.
+/// The shell ends a line SMALLER than it started, with a feature added.
+/// Tightened to 34_665 on 10/12/2026 (-276): EVERY option hangs off the
+/// "+". The chat's agent list, the model chip and the effort chip each used
+/// to open something of their own; now one item on that menu opens one
+/// pop-up that changes the agent, the model and the level. The owner: "se
+/// focar tudo no mais, pronto, todo mundo já vai saber que o mais serve
+/// para todo tipo de opção". Out with them went a two-level Options page,
+/// an "Agent in use" card, a portal link, the MCP Servers dialog nothing
+/// could open, and a popup with a SLOT PER MODEL that ran out at sixteen.
+/// The shell is 276 lines lighter WITH a dialog added.
+// One line fewer on 10/12/2026: the popup's frame got a type name,
+// `PopupFrame`, after clippy called the tuple too complex to read.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_664;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

@@ -6,8 +6,24 @@
 
 use makepad_widgets::{KeyCode, KeyModifiers};
 
-use super::{Command, LineDirection, alvo, comando, command_with_scheme, navegacao};
+use super::{Command, alvo, comando, command_with_scheme};
 use crawrad_host::editor_chords::Motion;
+
+use crawrad_host::editor_chords::LineDirection;
+
+/// A `Ctrl` navigation key.
+///
+/// A TEST helper, and here because of that: it lived in the shell's own
+/// `editor/keys.rs` behind a `#[cfg(test)]`, costing the shell's line
+/// ratchet for code no shipped build ever contains.
+fn navegacao(
+    key_code: makepad_widgets::KeyCode,
+    m: &makepad_widgets::KeyModifiers,
+) -> Option<crawrad_host::editor_chords::Navigation> {
+    crawrad_host::editor_chords::navigation(&|c: &str| {
+        crawrad_runtime_makepad::keys::matches_shortcut(c, key_code, m)
+    })
+}
 use crawrad_host::word_motion::{
     word_end_right as fim_da_palavra_a_direita, word_start_left as inicio_da_palavra_a_esquerda,
 };

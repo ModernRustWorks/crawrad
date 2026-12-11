@@ -13,9 +13,6 @@ fn queue_slot(i: usize) -> LiveId {
     LiveId::from_str(&format!("q_item_{i}"))
 }
 
-#[note("ide-app-chat-bar-menu-slots")]
-pub(super) const MENU_SLOTS: usize = 16;
-
 #[note("ide-app-chat-bar-chat-cards")]
 pub(super) const CHAT_CARDS: usize = 16;
 
@@ -28,17 +25,16 @@ pub(super) fn chat_card(kind: &str, i: usize) -> [LiveId; 2] {
     ]
 }
 
-#[note("ide-app-chat-bar-menu-slot")]
-pub(super) fn menu_slot(i: usize) -> [LiveId; 1] {
-    [LiveId::from_str(&format!("opt_{i}"))]
-}
-
 #[note("ide-app-chat-bar-history-slots")]
 pub(super) const HISTORY_SLOTS: usize = 10;
 
 fn history_slot(i: usize) -> [LiveId; 1] {
     [LiveId::from_str(&format!("hist_{i}"))]
 }
+
+/// What a floating popup needs to place itself: the "+" button's corner,
+/// the panel's corner and height, the input bar's corner, and its own height.
+type PopupFrame = ((f64, f64), (f64, f64, f64), (f64, f64), f64);
 
 impl IdeApp {
     #[note("ide-app-chat-bar-ideapp-toggle-history")]
@@ -55,7 +51,7 @@ impl IdeApp {
             btn.pos.y + btn.size.y + 4.0 - panel.pos.y,
         );
         popup.apply_over(cx, live! { margin: { left: (left.max(0.0)), top: (top) } });
-        for other in ["ai_context_popup", "ai_model_dropdown", "ai_slash_popup"] {
+        for other in ["ai_context_popup", "ai_slash_popup"] {
             chat.view(&[LiveId::from_str(other)]).set_visible(cx, false);
         }
         popup.set_visible(cx, true);
@@ -252,107 +248,79 @@ impl IdeApp {
         self.render_attachment_chips(cx);
     }
 
-    #[note("ide-app-chat-bar-ideapp-position-config-menu")]
-    pub fn position_config_menu(&mut self, cx: &mut Cx, category: &str) {
-        let chat = self.painel(Panel::Chat);
-        let btn = if category == "thought_level" {
-            self.chat_tool("btn_ai_effort")
-        } else {
-            self.chat_tool("btn_ai_model")
-        };
-        let btn_rect = btn.area().rect(cx);
-        let panel_rect = chat.area().rect(cx);
-        let bar_rect = self.get_chat_input_bar().area().rect(cx);
-
-        let menu = crawrad_agent::chat_config::menu_or_catalogue(
-            &self.chat.live,
-            &self.acp_config,
-            category,
-        );
-        let (title, items) = menu.map(|m| (m.title, m.items)).unwrap_or_default();
-        let visible_count = items.len().clamp(1, MENU_SLOTS);
-        let drop_h = (visible_count as f64 * 26.0 + 34.0).max(40.0);
-        let (bx, panel, bar_y) = (btn_rect.pos.x, panel_rect, bar_rect.pos.y);
-        let (rel_x, rel_y) =
-            crawrad_agent::chat_config::menu_origin(bx, xywh(panel), bar_y, drop_h);
-
-        let drop = chat.view(id!(ai_model_dropdown));
-        drop.apply_over(cx, live! { margin: { left: (rel_x), top: (rel_y) } });
-        drop.label(id!(menu_title)).set_text(cx, &title);
-
-        for i in 0..MENU_SLOTS {
-            let slot = drop.button(&menu_slot(i));
-            if let Some(it) = items.get(i) {
-                let check = if it.selected { "✓ " } else { "   " };
-                slot.set_text(cx, &format!("{check}{}", it.label));
-                slot.set_visible(cx, true);
-            } else {
-                slot.set_visible(cx, false);
-            }
+    /// **The agents on the shelf**, filling it once if it was never filled.
+    ///
+    /// A config written before the shelf existed has an empty one, and an
+    /// empty shelf shows an empty list: the reader opens the chooser and
+    /// finds nothing, with the agent plainly working. The seeding cannot
+    /// happen at load, because the catalogue arrives later -- it has to run
+    /// where the list is READ, so it takes the first time there is anything
+    /// to take. Measured on 10/12/2026 with a live IDE: an empty combo.
+    pub fn agents_on_shelf(&mut self) -> Vec<crawrad_agent::acp_registry::AcpAgentEntry> {
+        let agents = crawrad_agent::acp_registry::search_registry("");
+        if crawrad_agent::acp_shelf::seed_once(&agents, &mut self.acp_config) {
+            let _ = self.acp_config.save();
         }
+        agents
+    }
 
-        self.chat.open_menu = Some(category.to_string());
-        drop.set_visible(cx, true);
-        self.painel(Panel::Chat).redraw(cx);
+    /// **Points the chat at the agent at this place in the offered list.**
+    ///
+    /// Saving is not enough: the IDE hands an agent its MCP servers when the
+    /// SESSION is made and never again, so the one taking over has to be
+    /// warmed or it answers with no tools at all. Two screens choose an
+    /// agent -- this popup and the Model and Effort dialog -- and both come
+    /// through here, so neither can forget that second half (#252).
+    pub fn point_chat_at_agent(&mut self, cx: &mut Cx, nth: usize) -> bool {
+        let agents = self.agents_on_shelf();
+        if !crawrad_agent::acp_shelf::choose_nth(nth, &agents, &mut self.acp_config) {
+            return false;
+        }
+        let _ = self.acp_config.save();
+        self.warm_live_agent(cx);
+        self.sync_model_button(cx);
+        true
     }
 
     #[note("ide-app-chat-bar-ideapp-posicionar-context-popup")]
     pub fn posicionar_context_popup(&mut self, cx: &mut Cx) {
-        let chat = self.painel(Panel::Chat);
-        let btn = self.chat_tool("btn_ai_attach");
-        let btn_rect = btn.area().rect(cx);
-        let panel_rect = chat.area().rect(cx);
-        let bar = self.get_chat_input_bar();
-        let bar_rect = bar.area().rect(cx);
-        let popup = chat.view(id!(ai_context_popup));
-        let p_rect = popup.area().rect(cx);
-
         // unsized before its first draw: 215 is its measured height (245 left a 30 px gap)
-        let popup_h = Some(p_rect.size.y).filter(|h| *h > 60.0).unwrap_or(215.0);
+        let (btn, panel, bar, popup_h) = self.popup_frame(cx, id!(ai_context_popup), 215.0);
+        let (x, y) = crawrad_agent::chat_layout::context_popup_margin(btn, bar, panel, popup_h);
+        self.move_popup(cx, id!(ai_context_popup), x, y);
+    }
 
-        let panel = (panel_rect.pos.x, panel_rect.pos.y, panel_rect.size.y);
-        let (x, y) = crawrad_agent::chat_layout::context_popup_margin(
-            (btn_rect.pos.x, btn_rect.pos.y),
-            (bar_rect.pos.x, bar_rect.pos.y),
-            panel,
-            popup_h,
-        );
+    /// **What a floating popup needs to place itself**: the "+" button, the
+    /// panel, the input bar, and the popup's own height -- its measured one
+    /// once it has been drawn, and `unsized` before that.
+    fn popup_frame(&mut self, cx: &mut Cx, popup: &[LiveId], unsized_h: f64) -> PopupFrame {
+        let chat = self.painel(Panel::Chat);
+        let btn = self.chat_tool("btn_ai_attach").area().rect(cx);
+        let panel = chat.area().rect(cx);
+        let bar = self.get_chat_input_bar().area().rect(cx);
+        let p = chat.view(popup).area().rect(cx);
+        let h = Some(p.size.y).filter(|h| *h > 60.0).unwrap_or(unsized_h);
+        (
+            (btn.pos.x, btn.pos.y),
+            (panel.pos.x, panel.pos.y, panel.size.y),
+            (bar.pos.x, bar.pos.y),
+            h,
+        )
+    }
 
-        popup.apply_over(
-            cx,
-            live! {
-                margin: { left: (x), top: (y) }
-            },
-        );
-        self.painel(Panel::Chat).redraw(cx);
+    /// Puts a popup at a place the layout worked out, and redraws the chat.
+    fn move_popup(&mut self, cx: &mut Cx, popup: &[LiveId], x: f64, y: f64) {
+        let chat = self.painel(Panel::Chat);
+        chat.view(popup)
+            .apply_over(cx, live! { margin: { left: (x), top: (y) } });
+        chat.redraw(cx);
     }
 
     #[note("ide-app-chat-bar-ideapp-posicionar-slash-popup")]
     pub fn posicionar_slash_popup(&mut self, cx: &mut Cx) {
-        let chat = self.painel(Panel::Chat);
-        let panel_rect = chat.area().rect(cx);
-        let bar = self.get_chat_input_bar();
-        let bar_rect = bar.area().rect(cx);
-        let popup = chat.view(id!(ai_slash_popup));
-        let p_rect = popup.area().rect(cx);
-
-        let popup_h = if p_rect.size.y > 60.0 {
-            p_rect.size.y
-        } else {
-            280.0
-        };
-
-        let panel = (panel_rect.pos.x, panel_rect.pos.y, panel_rect.size.y);
-        let bar = (bar_rect.pos.x, bar_rect.pos.y);
+        let (_, panel, bar, popup_h) = self.popup_frame(cx, id!(ai_slash_popup), 280.0);
         let (x, y) = crawrad_agent::chat_layout::slash_popup_margin(bar, panel, popup_h);
-
-        popup.apply_over(
-            cx,
-            live! {
-                margin: { left: (x), top: (y) }
-            },
-        );
-        self.painel(Panel::Chat).redraw(cx);
+        self.move_popup(cx, id!(ai_slash_popup), x, y);
     }
 
     #[note("ide-app-chat-bar-ideapp-update-ai-queue-visual")]
@@ -416,11 +384,7 @@ impl IdeApp {
 
     #[note("ide-app-chat-bar-ideapp-get-active-agent-name")]
     pub fn get_active_agent_name(&self) -> String {
-        let profile = crawrad_agent::agent_profile::find_profile_by_id(&self.acp_config.agent_id)
-            .unwrap_or_else(|| {
-                crawrad_agent::agent_profile::resolve_profile(&self.acp_config.provider)
-            });
-        profile.display_name.to_string()
+        crawrad_agent::agent_profile::display_name_of(&self.acp_config)
     }
 
     #[note("ide-app-chat-bar-ideapp-get-chat-prompt-input")]

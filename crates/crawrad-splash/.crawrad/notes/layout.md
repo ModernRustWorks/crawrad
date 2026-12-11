@@ -22,6 +22,7 @@ let product = Product {
     version: "1.2.3",
     authors: "Example Author",
     license: "GPL-3.0-only",
+    home: "",
 };
 let frame = layout(&steps, ShaderCount::default(), product);
 assert!(!frame.texts.is_empty());

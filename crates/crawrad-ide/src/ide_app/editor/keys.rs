@@ -8,8 +8,6 @@ use makepad_widgets::{Cx, Event, KeyCode, KeyModifiers, LiveId, WidgetRef, id};
 pub(super) use crawrad_host::word_motion::target as alvo;
 
 pub(super) use crawrad_host::editor_chords::Command;
-#[cfg(test)]
-pub(super) use crawrad_host::editor_chords::LineDirection;
 use crawrad_runtime_makepad::keys::matches_shortcut;
 
 /// The chord, or `None` when this key belongs to the framework or to the IDE.
@@ -26,15 +24,6 @@ pub(super) fn command_with_scheme(
     let is = |c: &str| matches_shortcut(c, key_code, m);
     let classic = scheme == crawrad_actions::KeymapScheme::Classic;
     crawrad_host::editor_chords::command(&is, classic)
-}
-
-/// A `Ctrl` navigation key: see [`crawrad_host::editor_chords::navigation`].
-#[cfg(test)]
-pub(super) fn navegacao(
-    key_code: KeyCode,
-    m: &KeyModifiers,
-) -> Option<crawrad_host::editor_chords::Navigation> {
-    crawrad_host::editor_chords::navigation(&|c: &str| matches_shortcut(c, key_code, m))
 }
 
 impl super::IdeApp {

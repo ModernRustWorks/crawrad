@@ -65,6 +65,9 @@ members = [
 edition = "2024"
 license = "GPL-3.0-only"
 authors = ["Isaque Pinheiro"]
+# Where CrawRAD lives. The splash and the About box read it from the manifest
+# (`CARGO_PKG_HOMEPAGE`), so the address is written once and never drifts.
+homepage = "https://www.isaquepinheiro.com.br/crawrad"
 
 [workspace.dependencies]
 # The terminal emulator behind the IDE's panel (#168): the pty, the VTE

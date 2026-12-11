@@ -25,6 +25,10 @@ pub const ACP_REGISTRY_SEARCH_URL: &str =
 
 // ──────────────────────────────────── data model ─────────
 
+/// The identity saved for an agent the registry does not list: a command the
+/// user typed themselves. It is NOT a registry id, and it never matches one.
+pub const CUSTOM_AGENT_ID: &str = "custom";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AcpAgentEntry {
     pub id: String,
@@ -242,17 +246,81 @@ impl AcpAgentEntry {
         self.is_installed_for(current_platform(), &agents_dir())
     }
 
+    /// **Whether this agent's program is really sitting on the disk.**
+    ///
+    /// For an `npx` or a `uvx` agent the answer is always no: nothing was
+    /// downloaded, and [`AcpAgentEntry::is_installed`] answers a different
+    /// question for them -- whether the RUNNER exists. That is true of
+    /// every npx agent in the registry at once, so a shelf seeded from it
+    /// gets all twenty-six, and the chat's chooser becomes the catalogue.
+    /// Measured on 10/12/2026 in a live IDE.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use crawrad_agent::acp_registry::search_registry;
+    /// // An npx agent is never "on disk", however the machine is set up.
+    /// for agent in search_registry("") {
+    ///     if agent.distribution_kind() == Some("npx") {
+    ///         assert!(!agent.is_on_disk());
+    ///     }
+    /// }
+    /// ```
+    pub fn is_on_disk(&self) -> bool {
+        matches!(self.distribution_kind(), Some("binary")) && self.is_installed()
+    }
+
     #[note("acp-registry-acpagententry-is-active")]
-    pub fn is_active(&self, endpoint: &str, provider: &str) -> bool {
+    pub fn is_active(&self, cfg: &crate::AcpConfig) -> bool {
+        // THE IDENTITY FIRST, and decisively. An agent that knows which agent
+        // was chosen never asks what program it launches: `npx` launches
+        // dozens of them, so that question answered YES for every one at once
+        // and the owner saw three agents wearing "In use" (#252).
+        let chosen = cfg.agent_id.trim();
+        if !chosen.is_empty() && chosen != CUSTOM_AGENT_ID {
+            return self.answers_to(chosen);
+        }
+        // Only a config that names no agent -- a hand-written endpoint, or one
+        // saved before the identity was kept -- is judged by what it runs.
+        let endpoint = cfg.endpoint.trim();
         if !endpoint.is_empty() {
             if let Ok(launch) = launch_for(self, current_platform(), &agents_dir())
                 && endpoint == launch.program
+                && launch.program != self.package_cmd
             {
                 return true;
             }
             endpoint == self.package_cmd
         } else {
-            provider == self.provider_key
+            cfg.provider == self.provider_key
+        }
+    }
+
+    /// **Whether this entry is the agent saved under `chosen`.**
+    ///
+    /// A profile's id and a registry id are not always the same word --
+    /// `codex` is the registry's `codex-acp` -- so the profile is asked
+    /// before the answer is no.
+    #[note("acp-registry-acpagententry-answers-to")]
+    pub fn answers_to(&self, chosen: &str) -> bool {
+        if self.id == chosen {
+            return true;
+        }
+        crate::agent_profile::find_profile_by_id(chosen)
+            .is_some_and(|p| p.id != CUSTOM_AGENT_ID && p.registry_id == self.id)
+    }
+
+    /// **Writes down WHICH agent this is**, so the list can tell them apart.
+    ///
+    /// Everything here is the agent's own identity. Launching it is a
+    /// separate question, and one that can fail without changing who was
+    /// chosen.
+    #[note("acp-registry-acpagententry-remember-in")]
+    pub fn remember_in(&self, cfg: &mut crate::AcpConfig) {
+        cfg.agent_id = self.id.clone();
+        cfg.provider = self.provider_key.clone();
+        if !self.default_model.is_empty() {
+            cfg.model = self.default_model.clone();
         }
     }
 
@@ -294,6 +362,20 @@ impl AcpAgentEntry {
         }
     }
 
+    /// **The version as a label**, or nothing when the registry did not say.
+    #[note("acp-registry-acpagententry-version-label")]
+    pub fn version_label(&self) -> String {
+        match self
+            .version
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        {
+            Some(v) => format!("(v{v})"),
+            None => String::new(),
+        }
+    }
+
     #[note("acp-registry-acpagententry-repo-button-text")]
     pub fn repo_button_text(&self) -> &'static str {
         if self.repository.is_some() {
@@ -321,13 +403,9 @@ impl AcpAgentEntry {
         {
             return Err(format!("Install {} first", self.name));
         }
-        cfg.agent_id = "custom".to_string();
+        self.remember_in(cfg);
         cfg.endpoint = launch.program.clone();
         cfg.endpoint_args = launch.args.clone();
-        cfg.provider = self.provider_key.clone();
-        if !self.default_model.is_empty() {
-            cfg.model = self.default_model.clone();
-        }
         cfg.save()
             .map_err(|e| format!("Failed to save ACP config: {e}"))?;
         Ok(format!(
@@ -691,11 +769,7 @@ pub fn active_entry<'a>(
     let by_profile = crate::agent_profile::find_profile_by_id(&cfg.agent_id)
         .filter(|p| p.id != "custom")
         .and_then(|p| agents.iter().find(|a| a.id == p.registry_id));
-    by_profile.or_else(|| {
-        agents
-            .iter()
-            .find(|a| a.is_active(&cfg.endpoint, &cfg.provider))
-    })
+    by_profile.or_else(|| agents.iter().find(|a| a.is_active(cfg)))
 }
 
 #[note("acp-registry-agentstate")]
@@ -810,7 +884,11 @@ pub fn get_operational_status(
         if let Some(agent) = active_entry(cfg, &agents) {
             (
                 agent.name.clone(),
-                format!("(v{})", agent.badge),
+                // The VERSION, not the badge. It printed "(vRegistry)" --
+                // the shelf the agent came from, dressed up as a version
+                // number -- and an agent whose version is unknown says
+                // nothing rather than something false (#252).
+                agent.version_label(),
                 agent.target_url().to_string(),
                 agent.is_installed(),
             )
@@ -984,42 +1062,126 @@ pub fn install_binary_agent(
 }
 
 #[note("acp-registry-agentclickresult")]
+/// **What a registry card's one button just did.**
+///
+/// All four are about the SHELF. Choosing which agent works now is the
+/// chat's question, and never this button's (#252).
 #[derive(Debug)]
 pub enum AgentClickResult {
-    Connected(String),
-    InstallStarted(String, std::sync::mpsc::Receiver<Result<String, String>>),
+    /// On the shelf, now, with no download to wait for.
+    Installed(String),
+    /// Off the shelf.
+    Removed(String),
+    /// A binary is coming down; the receiver carries the ending.
+    InstallStarted(String, std::sync::mpsc::Receiver<InstallEnding>),
+    /// It cannot go on the shelf until something else is on the machine.
     NeedsRequirement(String),
-    Ignored,
+}
+
+/// **How a download ended**: the agent's id and name, or why it did not.
+pub type InstallEnding = Result<(String, String), String>;
+
+impl AgentClickResult {
+    /// **What to tell the reader**, or `None` while an install is still
+    /// running and the watcher does the telling.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use crawrad_agent::acp_registry::AgentClickResult;
+    /// let said = AgentClickResult::Removed("Codex".into()).said();
+    /// assert_eq!(said.as_deref(), Some("Removed Codex"));
+    /// assert!(AgentClickResult::NeedsRequirement("needs npx".into()).said().is_some());
+    /// ```
+    pub fn said(self) -> Option<String> {
+        match self {
+            Self::Installed(name) => Some(format!("{name} is ready — pick it in the chat")),
+            Self::Removed(name) => Some(format!("Removed {name}")),
+            Self::NeedsRequirement(msg) => Some(msg),
+            Self::InstallStarted(..) => None,
+        }
+    }
 }
 
 #[note("acp-registry-click-agent-action")]
 pub fn click_agent_action(agent: &AcpAgentEntry, cfg: &mut crate::AcpConfig) -> AgentClickResult {
-    let is_active = agent.is_active(&cfg.endpoint, &cfg.provider);
-    let label = agent.action_button_text(is_active);
-    match label {
-        "In use" => AgentClickResult::Ignored,
-        "Needs Node.js" => AgentClickResult::NeedsRequirement(
-            "Node.js (npx) is not found in PATH. Install Node.js from https://nodejs.org/"
-                .to_string(),
-        ),
-        "Needs uv" => AgentClickResult::NeedsRequirement(
-            "uv (uvx) is not found in PATH. Install uv from https://docs.astral.sh/uv/".to_string(),
-        ),
-        "Install" => {
-            let name = agent.name.clone();
-            let (tx, rx) = std::sync::mpsc::channel();
-            let entry = agent.clone();
-            std::thread::spawn(move || {
-                let res =
-                    install_binary_agent(&entry, current_platform(), &agents_dir()).map(|_| name);
-                let _ = tx.send(res);
-            });
-            AgentClickResult::InstallStarted(agent.name.clone(), rx)
+    match crate::acp_shelf::shelf_action(agent, cfg) {
+        crate::acp_shelf::ShelfAction::Uninstall => uninstall_agent(agent, cfg),
+        _ => install_agent(agent, cfg),
+    }
+}
+
+/// **Puts an agent on the shelf**, saying so, or saying what is missing.
+///
+/// Idempotent, and explicit: a caller that asks to install never takes an
+/// agent away by accident, which a toggle would do.
+#[note("acp-registry-install-agent")]
+pub fn install_agent(agent: &AcpAgentEntry, cfg: &mut crate::AcpConfig) -> AgentClickResult {
+    use crate::acp_shelf::{self, ShelfAction};
+    if let ShelfAction::Needs(what) = acp_shelf::shelf_action(agent, cfg) {
+        let msg = ShelfAction::Needs(what)
+            .missing()
+            .unwrap_or("Missing requirement");
+        return AgentClickResult::NeedsRequirement(msg.to_string());
+    }
+    if agent.distribution_kind() == Some("binary") && !cfg.installed.contains(&agent.id) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (entry, id, name) = (agent.clone(), agent.id.clone(), agent.name.clone());
+        std::thread::spawn(move || {
+            let res =
+                install_binary_agent(&entry, current_platform(), &agents_dir()).map(|_| (id, name));
+            let _ = tx.send(res);
+        });
+        // NOT on the shelf yet: it goes there when the download lands, so a
+        // failed one is never offered in the chat.
+        return AgentClickResult::InstallStarted(agent.name.clone(), rx);
+    }
+    acp_shelf::install(agent, cfg);
+    let _ = cfg.save();
+    AgentClickResult::Installed(agent.name.clone())
+}
+
+/// **Takes an agent off the shelf**, and its binary off the disk.
+#[note("acp-registry-uninstall-agent")]
+pub fn uninstall_agent(agent: &AcpAgentEntry, cfg: &mut crate::AcpConfig) -> AgentClickResult {
+    crate::acp_shelf::uninstall(agent, cfg);
+    remove_binary_agent(agent, current_platform(), &agents_dir());
+    let _ = cfg.save();
+    AgentClickResult::Removed(agent.name.clone())
+}
+
+/// **Finishes a download**, putting the agent on the shelf when it landed.
+///
+/// Gives the line to show either way. Nothing is added on failure: a chat
+/// must never offer an agent that is not on the machine.
+#[note("acp-registry-finish-install")]
+pub fn finish_install(res: InstallEnding, cfg: &mut crate::AcpConfig) -> String {
+    match res {
+        Ok((id, name)) => {
+            if !cfg.installed.contains(&id) {
+                cfg.installed.push(id);
+            }
+            let _ = cfg.save();
+            format!("Installed {name}")
         }
-        _ => match agent.connect_to_config(cfg) {
-            Ok(msg) => AgentClickResult::Connected(msg),
-            Err(err) => AgentClickResult::NeedsRequirement(err),
-        },
+        Err(why) => why,
+    }
+}
+
+/// **Deletes an agent's downloaded binary**, if it had one.
+///
+/// Quiet on purpose: the shelf is the record that matters, and a file that
+/// was already gone is not a failure to report.
+#[note("acp-registry-remove-binary-agent")]
+pub fn remove_binary_agent(agent: &AcpAgentEntry, platform: &str, agents_dir: &std::path::Path) {
+    if agent.distribution_kind() != Some("binary") {
+        return;
+    }
+    if let Ok(launch) = launch_for(agent, platform, agents_dir) {
+        let path = std::path::Path::new(&launch.program);
+        if path.is_file() && path.starts_with(agents_dir) {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 
@@ -1033,7 +1195,7 @@ pub fn list_agents_json(
     let items: Vec<serde_json::Value> = agents
         .iter()
         .map(|a| {
-            let active = a.is_active(&cfg.endpoint, &cfg.provider);
+            let active = a.is_active(cfg);
             let installed = a.is_installed_for(platform, agents_dir);
             let kind = a.distribution_kind().unwrap_or("unknown");
             let action = a.action_button_text(active);
@@ -1055,7 +1217,7 @@ pub fn list_agents_json(
 pub struct AcpToolCall {
     pub result: crawrad_mcp::protocol::ToolCallResult,
     pub audit: &'static str,
-    pub install: Option<(String, std::sync::mpsc::Receiver<Result<String, String>>)>,
+    pub install: Option<(String, std::sync::mpsc::Receiver<InstallEnding>)>,
 }
 
 #[note("acp-registry-mcp-call")]
@@ -1076,8 +1238,8 @@ pub fn mcp_call(name: &str, args: &serde_json::Value, cfg: &mut crate::AcpConfig
         return done(R::error_text("missing-id", "id is required"), "error");
     };
     match name {
-        "acp.install_agent" => match mcp_install_agent(id) {
-            Ok((agent, rx)) => AcpToolCall {
+        "acp.install_agent" => match mcp_install_agent(id, cfg) {
+            Ok(Some((agent, rx))) => AcpToolCall {
                 result: R::success_json(
                     serde_json::json!({ "status": "started", "id": id }),
                     "Installation started in background.",
@@ -1085,6 +1247,14 @@ pub fn mcp_call(name: &str, args: &serde_json::Value, cfg: &mut crate::AcpConfig
                 audit: "applied",
                 install: Some((agent, rx)),
             },
+            // Nothing to download: it is on the shelf already.
+            Ok(None) => done(
+                R::success_json(
+                    serde_json::json!({ "status": "installed", "id": id }),
+                    "Agent is on the shelf; choose it in the chat.",
+                ),
+                "applied",
+            ),
             Err(e) => done(R::error_text("install-error", e), "error"),
         },
         _ => match mcp_connect_agent(id, cfg) {
@@ -1101,22 +1271,15 @@ pub fn mcp_list_agents(cfg: &crate::AcpConfig) -> serde_json::Value {
 #[note("acp-registry-mcp-install-agent")]
 pub fn mcp_install_agent(
     id: &str,
-) -> Result<(String, std::sync::mpsc::Receiver<Result<String, String>>), String> {
+    cfg: &mut crate::AcpConfig,
+) -> Result<Option<(String, std::sync::mpsc::Receiver<InstallEnding>)>, String> {
     let entry = registry_agent(id).ok_or_else(|| format!("Agent '{id}' not found in registry"))?;
-    if entry.distribution_kind() != Some("binary") {
-        return Err(format!(
-            "Agent '{}' runs through npx/uvx; nothing to install",
-            entry.name
-        ));
+    match install_agent(&entry, cfg) {
+        AgentClickResult::InstallStarted(name, rx) => Ok(Some((name, rx))),
+        AgentClickResult::NeedsRequirement(why) => Err(why),
+        // An npx or uvx agent needs no download: it is on the shelf already.
+        _ => Ok(None),
     }
-    let name = entry.name.clone();
-    let name_ret = name.clone();
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let res = install_binary_agent(&entry, current_platform(), &agents_dir()).map(|_| name);
-        let _ = tx.send(res);
-    });
-    Ok((name_ret, rx))
 }
 
 #[note("acp-registry-mcp-connect-agent")]

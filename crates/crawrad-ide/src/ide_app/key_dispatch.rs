@@ -37,7 +37,7 @@ impl IdeApp {
                 || self.novo_projeto.is_some()
                 || self.memoria_aberta
                 || self.environment_open
-                || self.mcp_aberto
+                || self.about_open
                 || self.nota_dialog_aberta
                 || self.shrink_dialog.is_some()
                 || self.component_rename.is_some()
@@ -90,11 +90,15 @@ impl IdeApp {
                 self.close_environment(cx);
                 return;
             }
-            let chat_drop = self.painel(Panel::Chat).view(id!(ai_model_dropdown));
-            if chat_drop.visible() {
-                chat_drop.set_visible(cx, false);
-                self.chat.open_menu = None;
-                self.painel(Panel::Chat).redraw(cx);
+            if self.about_open {
+                self.about_open = false;
+                self.draw_about(cx);
+                return;
+            }
+            if self.model_effort_open {
+                self.model_effort_open = false;
+                self.draw_model_effort(cx);
+                self.refresh(cx);
                 return;
             }
         }

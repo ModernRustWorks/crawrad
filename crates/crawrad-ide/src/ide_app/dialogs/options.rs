@@ -2,15 +2,8 @@
 //! reaches the shell's private state); each dialog's draw/handle pair together.
 
 use super::super::*;
-use crawrad_agent::acp_registry::{self, AgentState};
-use crawrad_agent::chat_config::{menu_or_catalogue, pick};
+use crawrad_agent::acp_registry;
 use crawrad_runtime_makepad::drive::{checked_in, fill_drop, picked_in};
-
-#[note("ide-app-dialogs-options-agent-menus")]
-const AGENT_MENUS: [(&str, &str); 2] = [
-    ("opt_ai_model", "model"),
-    ("opt_ai_effort", "thought_level"),
-];
 
 #[note("ide-app-dialogs-options-fill-font-drop")]
 fn fill_font_drop(cx: &mut Cx, dlg: &ViewRef, drop: &[LiveId], size: u32) {
@@ -39,7 +32,7 @@ use crawrad_note::note;
 pub use crawrad_project::options::{FONT_SIZES, TAB_SIZES};
 
 #[note("ide-app-dialogs-options-agentinstall")]
-type AgentInstall = std::sync::mpsc::Receiver<Result<String, String>>;
+type AgentInstall = std::sync::mpsc::Receiver<acp_registry::InstallEnding>;
 
 #[note("ide-app-dialogs-options-scheme")]
 pub(crate) fn scheme(i: usize, part: &str) -> [LiveId; 1] {
@@ -90,6 +83,18 @@ impl IdeApp {
         self.redraw_options(cx);
     }
 
+    /// **Tools > MCP Servers...**: the Options page that holds them.
+    ///
+    /// There was a dialog of its own here, and nothing could open it: the
+    /// flag that showed it was never set true by anything, so it could only
+    /// be drawn hidden and closed. Removed on 10/12/2026; the menu item it
+    /// served still works, and lands where the servers are configured.
+    pub(in super::super) fn open_mcp(&mut self, cx: &mut Cx) {
+        self.open_options(cx);
+        self.secao = options::Category::AiAcp;
+        self.redraw_options(cx);
+    }
+
     #[note("ide-app-dialogs-options-ideapp-selecionar-provedor-ia")]
     pub fn selecionar_provedor_ia(&mut self, cx: &mut Cx, provider_name: &str) {
         self.acp_config.switch_provider(provider_name);
@@ -102,7 +107,6 @@ impl IdeApp {
     #[note("ide-app-dialogs-options-ideapp-open-options")]
     pub(in super::super) fn open_options(&mut self, cx: &mut Cx) {
         self.options = true;
-        self.chat.opt_ai_catalogue = false;
         self.grupos_options_fechados = options::closed_on_open().into_iter().collect();
         self.options_antes = Some((
             self.designer.grid,
@@ -240,52 +244,6 @@ impl IdeApp {
                 .set_text(cx, self.esquema_teclado.description());
         }
         if at("opt_ai") {
-            dlg.view(id!(opt_ai_main))
-                .set_visible(cx, !self.chat.opt_ai_catalogue);
-            dlg.view(id!(opt_ai_catalogue))
-                .set_visible(cx, self.chat.opt_ai_catalogue);
-            let card = self.agent_card();
-            let (op, state) = (&card.status, card.state);
-            for (label, text) in [
-                (id!(opt_ai_active_name), op.active_name.as_str()),
-                (id!(opt_ai_active_ver), &op.active_version),
-                (id!(opt_ai_status_text), state.label()),
-                (id!(opt_ai_status_hint), &card.hint),
-                (id!(opt_ai_active_cmd), &op.command),
-                (id!(opt_ai_status_detail), &card.detail),
-            ] {
-                dlg.label(label).set_text(cx, text);
-            }
-            // One dot per state, each with its own token: the page shows the one that holds.
-            for (dot, its) in [
-                (id!(opt_ai_dot_ready), AgentState::Ready),
-                (id!(opt_ai_dot_signed_out), AgentState::SignedOut),
-                (id!(opt_ai_dot_missing), AgentState::NotInstalled),
-            ] {
-                dlg.view(dot).set_visible(cx, state == its);
-            }
-            let fix_btn = dlg.button(id!(opt_ai_fix_btn));
-            fix_btn.set_visible(cx, state.fix().is_some());
-            fix_btn.set_text(cx, state.fix().unwrap_or_default());
-            let open = self.chat.opt_ai_advanced;
-            let adv = ["Show advanced", "Hide advanced"][usize::from(open)];
-            dlg.button(id!(opt_ai_adv_btn)).set_text(cx, adv);
-            dlg.view(id!(opt_ai_adv)).set_visible(cx, open);
-
-            // The same menus as the chat buttons; Effort hides when the agent offers none.
-            for (drop, category) in AGENT_MENUS {
-                let menu = menu_or_catalogue(&self.chat.live, &self.acp_config, category);
-                if category == "thought_level" {
-                    dlg.view(id!(opt_ai_effort_row))
-                        .set_visible(cx, menu.is_some());
-                }
-                if let Some(menu) = menu {
-                    let at = menu.items.iter().position(|it| it.selected);
-                    let labels = menu.items.iter().map(|it| it.label.clone()).collect();
-                    fill_drop(cx, &dlg, &[LiveId::from_str(drop)], labels, at);
-                }
-            }
-
             for flag in crawrad_agent::acp::AcpFlag::ALL {
                 let b = dlg.check_box(&[LiveId::from_str(flag.widget())]);
                 b.set_text(flag.label());
@@ -303,10 +261,6 @@ impl IdeApp {
             );
             let fb = self.chat.acp_registry_feedback.as_deref().unwrap_or(&count);
             dlg.label(id!(opt_reg_feedback)).set_text(cx, fb);
-
-            let link_text =
-                crawrad_agent::acp_registry::registry_link_text(&self.chat.acp_registry_query);
-            dlg.button(id!(opt_reg_link)).set_text(cx, &link_text);
         }
         if at("opt_editor") {
             let pref = crawrad_project::workspace::read_preferences();
@@ -419,17 +373,6 @@ impl IdeApp {
             return;
         }
 
-        if let Some(ref rx) = self.chat.options_test_rx
-            && let Ok(res) = rx.try_recv()
-        {
-            match res {
-                Ok(msg) => self.chat.acp_status_msg = Some(msg),
-                Err(err) => self.chat.acp_status_msg = Some(format!("Connection failed: {err}")),
-            }
-            self.chat.options_test_rx = None;
-            self.redraw_options(cx);
-        }
-
         let dlg = self.ui.view(id!(options_dialog.dlg));
 
         // THE TREE: the group collapses, the item changes page.
@@ -530,48 +473,8 @@ impl IdeApp {
         {
             self.selecionar_provedor_ia(cx, p);
         }
-        for (btn, catalogue) in [
-            (id!(opt_ai_change_btn), true),
-            (id!(opt_ai_back_btn), false),
-        ] {
-            if dlg.button(btn).clicked(actions) {
-                self.chat.opt_ai_catalogue = catalogue;
-                self.redraw_options(cx);
-            }
-        }
-        if dlg.button(id!(opt_ai_adv_btn)).clicked(actions) {
-            self.chat.opt_ai_advanced = !self.chat.opt_ai_advanced;
-            self.redraw_options(cx);
-        }
-        if dlg.button(id!(opt_ai_fix_btn)).clicked(actions) {
-            let card = self.agent_card();
-            match card.state {
-                AgentState::SignedOut => self.abrir_url_navegador(&card.status.target_url),
-                AgentState::NotInstalled => {
-                    let agents = crawrad_agent::search_registry("");
-                    if let Some(agent) = acp_registry::active_entry(&self.acp_config, &agents) {
-                        let res = acp_registry::click_agent_action(agent, &mut self.acp_config);
-                        self.apply_agent_click_result(cx, res);
-                    }
-                }
-                AgentState::Ready | AgentState::Failed => {}
-            }
-            self.redraw_options(cx);
-        }
-        for (drop, category) in AGENT_MENUS {
-            let Some(i) = dlg.drop_down(&[LiveId::from_str(drop)]).selected(actions) else {
-                continue;
-            };
-            if let Some(menu) = menu_or_catalogue(&self.chat.live, &self.acp_config, category) {
-                if let Err(e) = pick(&mut self.chat.live, &mut self.acp_config, &menu, i) {
-                    self.chat.acp_status_msg = Some(format!("Error: {e}"));
-                }
-                self.sync_model_button(cx);
-                self.redraw_options(cx);
-            }
-        }
         if let Some((t, _)) = dlg.text_input(id!(opt_ai_endpoint)).returned(actions) {
-            self.acp_config.endpoint = t.trim().to_string();
+            self.acp_config.type_endpoint(t.trim());
             self.save_acp_config();
         }
         for flag in crawrad_agent::acp::AcpFlag::ALL {
@@ -582,37 +485,10 @@ impl IdeApp {
                 self.redraw_options(cx);
             }
         }
-        if let Some(i) = dlg.drop_down(id!(opt_ai_diff_mode)).selected(actions) {
-            let diff_modes = [
-                crawrad_agent::diff_review::DiffReviewMode::WaitForApproval,
-                crawrad_agent::diff_review::DiffReviewMode::ShowAndApply,
-                crawrad_agent::diff_review::DiffReviewMode::ApplyDirectly,
-            ];
-            if let Some(&mode) = diff_modes.get(i) {
-                self.acp_config.diff_review_mode = mode;
-                self.save_acp_config();
-            }
-            self.redraw_options(cx);
-        }
-        if dlg.button(id!(opt_ai_test_btn)).clicked(actions) {
-            self.chat.acp_status_msg = Some("Testing connection in background...".to_string());
-            let cfg = self.acp_config.clone();
-            let (tx, rx) = std::sync::mpsc::channel();
-            self.chat.options_test_rx = Some(rx);
-            std::thread::spawn(move || {
-                let res = cfg.test_connection();
-                let _ = tx.send(res);
-                crawrad_os::tasks::wake();
-            });
-            self.redraw_options(cx);
-        }
-        if dlg.button(id!(opt_ai_term_btn)).clicked(actions) {
-            self.options = false;
-            self.show_panel(cx, Panel::Terminal);
-            self.dock().select_tab(cx, layout::tab_of(Panel::Terminal));
-            self.ui.redraw(cx);
-        }
-
+        // Three handlers stood here for controls the simplified page no
+        // longer has: the diff-review mode drop, "Test connection" and
+        // "Open terminal". They could not fire -- the DSL has no such ids
+        // -- so they were code that read as working and never ran.
         // ACP Registry page events
         if let Some((t, _)) = dlg.text_input(id!(opt_reg_search)).returned(actions) {
             self.chat.acp_registry_query = t.trim().to_string();
@@ -622,11 +498,6 @@ impl IdeApp {
             self.chat.acp_registry_query.clear();
             dlg.text_input(id!(opt_reg_search)).set_text(cx, "");
             self.redraw_options(cx);
-        }
-        if dlg.button(id!(opt_reg_link)).clicked(actions) {
-            let url =
-                crawrad_agent::acp_registry::registry_browse_url(&self.chat.acp_registry_query);
-            self.abrir_url_navegador(&url);
         }
         let reg_lista = dlg.portal_list(id!(opt_reg_list));
         if reg_lista.any_items_with_actions(actions) {
@@ -809,7 +680,7 @@ impl IdeApp {
         if dlg.button(id!(opt_save)).clicked(actions) {
             let endp = dlg.text_input(id!(opt_ai_endpoint)).text();
             if !endp.trim().is_empty() {
-                self.acp_config.endpoint = endp.trim().to_string();
+                self.acp_config.type_endpoint(endp.trim());
             }
             self.save_acp_config();
 
@@ -842,20 +713,6 @@ impl IdeApp {
         }
     }
 
-    #[note("ide-app-dialogs-options-ideapp-agent-card")]
-    pub(crate) fn agent_card(&self) -> acp_registry::AgentCard {
-        // The chip reads the LIVE failure; the hero footer reads this card. If
-        // the live failure does not reach here, the panel says "ACP unavailable"
-        // at the top and "Ready" at the bottom, at the same time -- which is the
-        // contradiction the owner reported. Same source, one verdict.
-        let msg = self
-            .chat
-            .acp_status_msg
-            .as_deref()
-            .or_else(|| self.chat.live.live_failure());
-        acp_registry::agent_card(&self.acp_config, msg, self.chat.live.client().is_some())
-    }
-
     #[note("ide-app-dialogs-options-ideapp-apply-agent-click-result")]
     fn apply_agent_click_result(
         &mut self,
@@ -863,17 +720,11 @@ impl IdeApp {
         res: crawrad_agent::acp_registry::AgentClickResult,
     ) {
         use crawrad_agent::acp_registry::AgentClickResult as Click;
-        match res {
-            Click::Connected(msg) => {
-                self.chat.acp_registry_feedback = Some(msg);
-                self.warm_live_agent(cx);
-            }
-            Click::NeedsRequirement(msg) => {
-                self.chat.acp_registry_feedback = Some(msg);
-            }
-            Click::InstallStarted(name, rx) => self.watch_agent_install(&name, rx),
-            Click::Ignored => {}
+        if let Click::InstallStarted(name, rx) = res {
+            return self.watch_agent_install(&name, rx);
         }
+        self.chat.acp_registry_feedback = res.said();
+        self.redraw_options(cx);
     }
 
     #[note("ide-app-dialogs-options-ideapp-save-acp-config")]
@@ -946,7 +797,16 @@ impl IdeApp {
             self.apply_history_settings();
             self.reabrir_no_canvas(cx);
         }
-        if let Some(acp_antes) = self.acp_antes.take() {
+        if let Some(mut acp_antes) = self.acp_antes.take() {
+            // THE SHELF IS NOT A DRAFT. Installing an agent downloads it and
+            // puts it on the list the chat reads; the button does it there
+            // and then. Rolling that back on Cancel left the binary on the
+            // disk and the agent off the list -- and it wiped agents the
+            // reader never touched in this dialog, because the snapshot was
+            // taken before the shelf was even filled. Measured on
+            // 10/12/2026: the owner's second agent vanished from the chat's
+            // combo, which then looked like a fixed label.
+            acp_antes.installed = std::mem::take(&mut self.acp_config.installed);
             self.acp_config = acp_antes;
             self.save_acp_config();
             self.sync_model_button(cx);
@@ -969,8 +829,8 @@ impl IdeApp {
             .as_ref()
             .and_then(|rx| rx.try_recv().ok());
         let Some(res) = got else { return };
-        self.chat.acp_registry_feedback =
-            Some(res.map(|n| format!("Installed {n}")).unwrap_or_else(|e| e));
+        let told = acp_registry::finish_install(res, &mut self.acp_config);
+        self.chat.acp_registry_feedback = Some(told);
         self.chat.acp_install_rx = None;
         self.redraw_options(cx);
     }

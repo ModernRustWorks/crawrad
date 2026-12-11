@@ -301,70 +301,25 @@ live_design! {
                                 flow: Down,
                                 spacing: 8.0,
 
-                                opt_ai_main = <View> { visible: true, width: Fill, height: Fit, flow: Down, spacing: 8.0,
-                                    <CrawradGroupBoxTitle> { text: "Agent in use" }
-                                    <RoundedView> { width: Fill, height: Fit, flow: Down, padding: 12.0, spacing: 8.0, draw_bg: { color: (CRAWRAD_ACP_CARD_BG), border_size: 1.0, border_radius: 6.0, border_color: (CRAWRAD_ACP_CARD_BORDA) }
-                                        <View> { width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 8.0,
-                                            opt_ai_active_name = <CrawradLabel> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_ENFASE), text_style: <THEME_FONT_BOLD> { font_size: 10.5 } }, text: "" }
-                                            opt_ai_active_ver = <CrawradLabelMuted> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_TERCIARIO), text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }, text: "" }
-                                            <CrawradFiller> {}
-                                            opt_ai_dot_ready = <RoundedView> { visible: false, width: 9.0, height: 9.0, draw_bg: { color: (CRAWRAD_CHIP_ACP), border_radius: 4.5 } }
-                                            opt_ai_dot_signed_out = <RoundedView> { visible: false, width: 9.0, height: 9.0, draw_bg: { color: (CRAWRAD_AVISO), border_radius: 4.5 } }
-                                            opt_ai_dot_missing = <RoundedView> { visible: false, width: 9.0, height: 9.0, draw_bg: { color: (CRAWRAD_ERRO), border_radius: 4.5 } }
-                                            opt_ai_status_text = <CrawradLabel> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO), text_style: <THEME_FONT_REGULAR> { font_size: 9.5 } }, text: "" }
-                                            opt_ai_fix_btn = <CrawradPrimaryButton> { visible: false, width: Fit, height: 24.0, text: "" }
-                                        }
-                                        <View> { width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 8.0,
-                                            opt_ai_status_hint = <CrawradLabelMuted> { width: Fill, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_TERCIARIO), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" }
-                                            opt_ai_change_btn = <CrawradButton> { width: Fit, height: 24.0, text: "Change agent…" }
-                                        }
-                                        opt_ai_adv_btn = <CrawradButton> { width: Fit, height: 22.0, text: "Show advanced" }
-                                        opt_ai_adv = <View> { visible: false, width: Fill, height: Fit, flow: Down, spacing: 6.0,
-                                            <View> { width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0,
-                                                <CrawradLabelMuted> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_TERCIARIO), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "Command" }
-                                                opt_ai_active_cmd = <CrawradLabelMuted> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_PRIMARIO), text_style: <THEME_FONT_CODE> { font_size: 8.5 } }, text: "" }
-                                            }
-                                            <View> { width: Fill, height: 26.0, flow: Right, align: { y: 0.5 }, spacing: 8.0,
-                                                opt_ai_test_btn = <CrawradButton> { width: Fit, height: 26.0, text: "Test connection" }
-                                                opt_ai_term_btn = <CrawradButton> { width: Fit, height: 26.0, text: "Open terminal" }
-                                            }
-                                            opt_ai_status_detail = <CrawradLabelMuted> { width: Fill, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_TERCIARIO), text_style: <THEME_FONT_CODE> { font_size: 8.5 } }, text: "" }
-                                        }
-                                    }
-                                    <CrawradGroupBoxTitle> { text: "Defaults for new chats" }
-                                    <View> { width: Fill, height: 26.0, flow: Right, align: { y: 0.5 }, spacing: 8.0,
-                                        <CrawradLabel> { width: 120.0, height: Fit, text: "Model" }
-                                        opt_ai_model = <CrawradOptionDrop> { width: Fill }
-                                    }
-                                    opt_ai_effort_row = <View> { visible: false, width: Fill, height: 26.0, flow: Right, align: { y: 0.5 }, spacing: 8.0,
-                                        <CrawradLabel> { width: 120.0, height: Fit, text: "Effort" }
-                                        opt_ai_effort = <CrawradOptionDrop> { width: Fill }
-                                    }
-                                    <CrawradLabelMuted> { width: Fill, height: Fit, text: "The lists come from what the agent offers, the same as the chat buttons." }
-                                    <CrawradGroupBoxTitle> { text: "Permissions" }
-                                    opt_ai_auto_approve = <CrawradOptionCheck> { width: Fit }
-                                    opt_ai_native_tools = <CrawradOptionCheck> { width: Fit }
-                                }
 
+                                // The page IS the list. "Which agent works
+                                // now" is the chat's question, and asking it
+                                // here too is what made this page a maze
+                                // (#252). Diagnosis is reached from the chat,
+                                // where the failure is seen.
                                 opt_ai_catalogue = <View> {
-                                    visible: false,
                                     width: Fill, height: Fill,
                                     flow: Down,
                                     spacing: 8.0,
 
-                                    <View> {
-                                        width: Fill, height: Fit,
-                                        flow: Right, align: { y: 0.5 }, spacing: 8.0,
-                                        opt_ai_back_btn = <CrawradButton> { width: Fit, height: 26.0, text: "‹ AI Assistant" }
-                                        <CrawradLabel> { draw_text: { color: (CRAWRAD_TEXTO_ENFASE), text_style: <THEME_FONT_BOLD> { font_size: 13.0 } }, text: "Change agent" }
-                                        <CrawradFiller> {}
-                                        opt_reg_link = <CrawradButton> { width: Fit, height: 24.0, text: "" }
-                                    }
+                                    <CrawradGroupBoxTitle> { text: "Permissions" }
+                                    opt_ai_auto_approve = <CrawradOptionCheck> { width: Fit }
+                                    opt_ai_native_tools = <CrawradOptionCheck> { width: Fit }
+                                    <CrawradGroupBoxTitle> { text: "ACP agents" }
 
                                     <View> {
-                                        width: Fill, height: 30.0,
+                                        width: Fill, height: 30.0, spacing: 6.0,
                                         flow: Right, align: { y: 0.5 },
-                                        spacing: 6.0,
                                         opt_reg_search = <CrawradPropInput> { width: Fill, height: 28.0, empty_text: "Search agents" }
                                         opt_reg_clear = <CrawradButton> { width: 60.0, height: 28.0, text: "Clear" }
                                     }
@@ -379,7 +334,8 @@ live_design! {
                                             RegRow = <View> {
                                                 width: Fill, height: 114.0,
                                                 flow: Down,
-                                                padding: { left: 2.0, right: 6.0, top: 4.0, bottom: 4.0 },
+                                                // Right clears the scroll bar; at 6 the card touched it.
+                                                padding: { left: 4.0, right: 16.0, top: 4.0, bottom: 4.0 },
                                                 reg_card = <View> {
                                                     width: Fill, height: Fill,
                                                     flow: Down,
@@ -387,18 +343,14 @@ live_design! {
                                                     spacing: 5.0,
                                                     show_bg: true,
                                                     draw_bg: {
-                                                        instance is_active: 0.0
                                                         color: (CRAWRAD_ACP_CARD_BG)
                                                         uniform border_default: (CRAWRAD_ACP_CARD_BORDA)
-                                                        uniform border_active: (CRAWRAD_ACP_CARD_ACTIVE_BORDA)
 
                                                         fn pixel(self) -> vec4 {
                                                             let sdf = Sdf2d::viewport(self.pos * self.rect_size);
                                                             sdf.box(0.5, 0.5, self.rect_size.x - 1.0, self.rect_size.y - 1.0, 6.0);
                                                             sdf.fill_keep(self.color);
-                                                            let border_c = mix(self.border_default, self.border_active, self.is_active);
-                                                            let border_w = mix(1.0, 1.5, self.is_active);
-                                                            sdf.stroke(border_c, border_w);
+                                                            sdf.stroke(self.border_default, 1.0);
                                                             return sdf.result;
                                                         }
                                                     }
@@ -408,7 +360,6 @@ live_design! {
                                                         reg_agent_name = <CrawradLabel> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_ENFASE), text_style: <THEME_FONT_BOLD> { font_size: 11.5 } }, text: "" }
                                                         reg_badge_box = <RoundedView> { width: Fit, height: Fit, padding: { left: 6.0, right: 6.0, top: 1.0, bottom: 2.0 }, draw_bg: { color: (CRAWRAD_FLUTUANTE), border_size: 1.0, border_radius: 4.0, border_color: (CRAWRAD_DIVISOR) }, reg_agent_badge = <CrawradLabelMuted> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_TEXTO_SECUNDARIO), text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }, text: "" } }
                                                         reg_installed_box = <RoundedView> { visible: false, width: Fit, height: Fit, padding: { left: 6.0, right: 6.0, top: 1.0, bottom: 2.0 }, draw_bg: { color: (CRAWRAD_ACP_INSTALLED_BG), border_size: 1.0, border_radius: 4.0, border_color: (CRAWRAD_ACP_INSTALLED_BORDA) }, reg_installed_lbl = <CrawradLabel> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_ACP_INSTALLED_TEXTO), text_style: <THEME_FONT_BOLD> { font_size: 8.5 } }, text: "Installed" } }
-                                                        reg_active_box = <RoundedView> { visible: false, width: Fit, height: Fit, padding: { left: 6.0, right: 6.0, top: 1.0, bottom: 2.0 }, draw_bg: { color: (CRAWRAD_ACP_ACTIVE_BG), border_size: 1.0, border_radius: 4.0, border_color: (CRAWRAD_ACP_ACTIVE_BORDA) }, reg_active_lbl = <CrawradLabel> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_ACP_ACTIVE_TEXTO), text_style: <THEME_FONT_BOLD> { font_size: 8.5 } }, text: "In use" } }
                                                         <CrawradFiller> {}
                                                         reg_agent_action = <CrawradPrimaryButton> { width: Fit, height: 24.0, text: "" }
                                                     }

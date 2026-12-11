@@ -4,8 +4,6 @@
 //! (binary path, network reachability, process execution, ACP handshake)
 //! and actionable steps to recover when the agent is unavailable.
 
-use std::path::Path;
-
 use super::super::*;
 use crawrad_agent::{DiagnosticAction, DiagnosticStep};
 
@@ -33,26 +31,6 @@ pub fn diag_action_id(i: usize) -> [LiveId; 1] {
 /// Returns the widget LiveId path for check label `i`.
 pub fn diag_check_id(i: usize) -> [LiveId; 1] {
     [LiveId::from_str(&format!("diag_check_{i}"))]
-}
-
-/// Fallback helper to open a file in the system's default program if the IDE editor cannot open it.
-pub fn open_file_in_system(target: &Path) {
-    #[cfg(windows)]
-    {
-        let mut cmd = crawrad_os::process::no_console("cmd");
-        cmd.args(["/c", "start", ""]).arg(target);
-        let _ = cmd.spawn();
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let _ = crawrad_os::process::no_console("open").arg(target).spawn();
-    }
-    #[cfg(all(not(windows), not(target_os = "macos")))]
-    {
-        let _ = crawrad_os::process::no_console("xdg-open")
-            .arg(target)
-            .spawn();
-    }
 }
 
 impl IdeApp {
@@ -239,7 +217,7 @@ impl IdeApp {
                         if path.is_file() {
                             self.abrir_no_editor(cx, path.clone());
                         } else {
-                            open_file_in_system(&path);
+                            crawrad_os::process::open_in_system(&path);
                         }
                         self.status = Some(format!("Opened config: {}", path.display()));
                     }

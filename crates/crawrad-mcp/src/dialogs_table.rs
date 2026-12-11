@@ -301,18 +301,39 @@ pub const MEMORY: DialogSpec = DialogSpec {
 pub const ENVIRONMENT: DialogSpec = DialogSpec {
     name: "environment",
     root: ["environment_dialog", "dlg"],
-    controls: &[one("view", ControlKind::Check)],
+    controls: &[
+        one("env_close", ControlKind::Button),
+        one("btn_check_again", ControlKind::Button),
+        one("btn_stop", ControlKind::Button),
+        one("btn_install_all", ControlKind::Button),
+        one("btn_cancel", ControlKind::Button),
+    ],
 };
 
-#[note("dialogs-table-mcp")]
-pub const MCP: DialogSpec = DialogSpec {
-    name: "mcp",
-    root: ["mcp_dialog", "dlg"],
+#[note("dialogs-table-about")]
+pub const ABOUT: DialogSpec = DialogSpec {
+    name: "about",
+    root: ["about_dialog", "dlg"],
     controls: &[
-        one("mcp_title", ControlKind::Label),
-        one("mcp_subtitle", ControlKind::Label),
-        one("mcp_servers_info", ControlKind::Label),
-        one("mcp_close", ControlKind::Button),
+        one("about_close", ControlKind::Button),
+        one("btn_home", ControlKind::Button),
+        one("btn_about_ok", ControlKind::Button),
+    ],
+};
+
+#[note("dialogs-table-model-effort")]
+pub const MODEL_EFFORT: DialogSpec = DialogSpec {
+    name: "model_effort",
+    root: ["model_effort_dialog", "dlg"],
+    controls: &[
+        one("me_title", ControlKind::Label),
+        one("btn_me_ok", ControlKind::Button),
+        one("me_agent", ControlKind::Drop),
+        one("me_model_label", ControlKind::Label),
+        one("me_model", ControlKind::Drop),
+        one("me_effort", ControlKind::Drop),
+        one("cb_field", ControlKind::Button),
+        one("cb_item", ControlKind::Button),
     ],
 };
 
@@ -502,7 +523,7 @@ pub const TEMPLATES: DialogSpec = DialogSpec {
 };
 
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 27] = [
+pub const GENERATED: [DialogSpec; 28] = [
     ITEMS,
     LINES,
     RENAME,
@@ -520,7 +541,8 @@ pub const GENERATED: [DialogSpec; 27] = [
     ICONS,
     MEMORY,
     ENVIRONMENT,
-    MCP,
+    ABOUT,
+    MODEL_EFFORT,
     ACP_DIAGNOSTIC,
     NOTE,
     GOTO,

@@ -226,6 +226,50 @@ impl IpcListener {
     }
 }
 
+/// **Which CrawRAD instances are listening right now.**
+///
+/// A bridge told to reach `default` could only say "not open on
+/// 'default'" while an IDE sat on the screen under another name -- true,
+/// and no help at all. Naming the ones that ARE there turns a dead end
+/// into a next step. The owner hit it on 10/12/2026: "a ide está aberta e
+/// foi você quem abriu".
+///
+/// # Examples
+///
+/// ```
+/// // Nothing is listening in a test run, and that is an empty list,
+/// // never an error.
+/// let open = crawrad_os::ipc::instances_listening();
+/// assert!(open.iter().all(|name| !name.is_empty()));
+/// ```
+pub fn instances_listening() -> Vec<String> {
+    let prefix = "crawrad-mcp-";
+    #[cfg(target_os = "windows")]
+    let (dir, suffix) = (std::path::PathBuf::from(r"\\.\pipe\"), "");
+    #[cfg(unix)]
+    let (dir, suffix): (std::path::PathBuf, &str) = (std::env::temp_dir(), ".sock");
+
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let mut found: Vec<String> = entries
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter_map(|name| {
+            let rest = name.strip_prefix(prefix)?;
+            let rest = if suffix.is_empty() {
+                rest
+            } else {
+                rest.strip_suffix(suffix)?
+            };
+            (!rest.is_empty()).then(|| rest.to_string())
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
 #[cfg(unix)]
 fn socket_path_for_instance(instance_id: &str) -> PathBuf {
     std::env::temp_dir().join(format!("crawrad-mcp-{}.sock", instance_id))

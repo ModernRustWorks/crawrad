@@ -4,6 +4,7 @@ version = "0.1.4"
 description = "The CrawRAD IDE: a Makepad shell hosting the native design surface"
 edition.workspace = true
 license.workspace = true
+homepage.workspace = true
 publish = false
 authors.workspace = true
 build = "build.rs"

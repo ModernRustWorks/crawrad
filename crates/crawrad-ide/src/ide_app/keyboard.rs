@@ -23,19 +23,11 @@ pub fn is_paste(tecla: KeyCode, m: &KeyModifiers) -> bool {
     key_routing::is_paste(&press(tecla, m, &|c: &str| matches_shortcut(c, tecla, m)))
 }
 
-/// The commands a key fires in `esquema`: see [`key_routing::commands_with_scheme`].
-#[cfg(test)]
-pub fn commands_with_scheme(
+pub(crate) fn press<'a>(
     tecla: KeyCode,
     m: &KeyModifiers,
-    do_campo: bool,
-    esquema: crawrad_actions::KeymapScheme,
-) -> Vec<Comando> {
-    let matches = |c: &str| matches_shortcut(c, tecla, m);
-    key_routing::commands_with_scheme(&press(tecla, m, &matches), do_campo, esquema)
-}
-
-fn press<'a>(tecla: KeyCode, m: &KeyModifiers, matches: &'a dyn Fn(&str) -> bool) -> Press<'a> {
+    matches: &'a dyn Fn(&str) -> bool,
+) -> Press<'a> {
     let (shift, control, alt, logo) = (m.shift, m.control, m.alt, m.logo);
     let escape = tecla == KeyCode::Escape;
     let arrow = arrow_direction(tecla);

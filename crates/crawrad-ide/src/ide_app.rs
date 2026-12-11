@@ -779,9 +779,12 @@ pub struct IdeApp {
     environment: EnvironmentSessionCell,
     #[rust]
     environment_open: bool,
-    /// Is the **MCP Servers** dialog on screen?
+    /// Is the **About** box on screen?
     #[rust]
-    mcp_aberto: bool,
+    about_open: bool,
+    /// Is the **Model and Effort** dialog on screen?
+    #[rust]
+    model_effort_open: bool,
     /// Is the **ACP Diagnostic** dialog on screen?
     #[rust]
     pub acp_diagnostic_open: bool,

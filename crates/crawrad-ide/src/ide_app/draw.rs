@@ -151,8 +151,6 @@ impl IdeApp {
         let opt_linhas = self.linhas_das_options();
         let opt_secao = self.secao;
         let reg_agents = crawrad_agent::search_registry(&self.chat.acp_registry_query);
-        let active_acp_provider = self.acp_config.provider.clone();
-        let active_acp_endpoint = self.acp_config.endpoint.trim().to_string();
         let ic_lista = self
             .ui
             .view(id!(icons_dialog.dlg))
@@ -440,25 +438,17 @@ impl IdeApp {
                 item.label(id!(reg_agent_desc))
                     .set_text(cx, &agent.description);
 
-                let is_installed = agent.is_installed();
+                // The card answers ONE question: do I have this agent. Which
+                // one is working now is the chat's, and asking it here is
+                // what let three cards say "In use" at once (#252). The
+                // badge and the button read the SAME answer -- the shelf.
+                // The badge used to ask `is_installed`, which for an npx
+                // agent is "is npx on the PATH", so a card could say
+                // "Installed" with its button offering "Install".
+                let action = crawrad_agent::acp_shelf::shelf_action(agent, &self.acp_config);
                 item.view(id!(reg_installed_box))
-                    .set_visible(cx, is_installed);
-
-                let is_active = agent.is_active(&active_acp_endpoint, &active_acp_provider);
-                item.view(id!(reg_active_box)).set_visible(cx, is_active);
-
-                let active_flag = if is_active { 1.0 } else { 0.0 };
-                item.view(id!(reg_card)).apply_over(
-                    cx,
-                    live! {
-                        draw_bg: {
-                            is_active: (active_flag)
-                        }
-                    },
-                );
-
-                item.button(id!(reg_agent_action))
-                    .set_text(cx, agent.action_button_text(is_active));
+                    .set_visible(cx, action == crawrad_agent::acp_shelf::ShelfAction::Uninstall);
+                item.button(id!(reg_agent_action)).set_text(cx, action.label());
 
                 let tag_chips = [
                     (id!(reg_tag_0), id!(reg_tag_0_lbl)),

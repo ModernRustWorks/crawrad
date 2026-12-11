@@ -64,6 +64,17 @@ pub(crate) const SPLASH_PRODUCT: crawrad_splash::Product = crawrad_splash::Produ
     version: env!("CARGO_PKG_VERSION"),
     authors: env!("CARGO_PKG_AUTHORS"),
     license: env!("CARGO_PKG_LICENSE"),
+    home: env!("CARGO_PKG_HOMEPAGE"),
+};
+
+/// What the About box says. The SHIPPED binary reads its own manifest: a
+/// crate that read its own would answer for itself and not for the IDE.
+pub(crate) const ABOUT: crawrad_project::about::About = crawrad_project::about::About {
+    version: env!("CARGO_PKG_VERSION"),
+    authors: env!("CARGO_PKG_AUTHORS"),
+    license: env!("CARGO_PKG_LICENSE"),
+    home: env!("CARGO_PKG_HOMEPAGE"),
+    edition: "2024",
 };
 
 fn main() {

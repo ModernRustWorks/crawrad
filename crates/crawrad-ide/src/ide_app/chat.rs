@@ -382,8 +382,17 @@ impl IdeApp {
                 .set_visible(cx, dot == chip.link.dot());
         }
         let hero = chat.view(id!(ai_messages_view.ai_hero_view));
-        let (msgs, agent) = (&self.chat.session.messages, self.agent_card().state);
+        // The chip reads the LIVE failure and so must the footer: without
+        // it the panel said "ACP unavailable" at the top and "Ready" at the
+        // bottom, at the same time. One source, one verdict.
+        let why = self
+            .chat
+            .acp_status_msg
+            .as_deref()
+            .or_else(|| self.chat.live.live_failure());
         let connected = self.chat.live.client().is_some();
+        let agent = crawrad_agent::acp_registry::agent_card(&self.acp_config, why, connected).state;
+        let msgs = &self.chat.session.messages;
         for (label, text) in crawrad_agent::chat_layout::hero_labels(msgs, agent, connected) {
             hero.label(&[LiveId::from_str(label)]).set_text(cx, &text);
         }
@@ -425,16 +434,8 @@ impl IdeApp {
             out[key] =
                 serde_json::json!({"text": btn.text(), "visible": btn.visible(), "rect": xywh(r)});
         }
-        let drop = self.painel(Panel::Chat).view(id!(ai_model_dropdown));
-        let open = self.chat.open_menu.as_deref().filter(|_| drop.visible());
-        let menu = open.and_then(|c| {
-            crawrad_agent::chat_config::menu_or_catalogue(&self.chat.live, &self.acp_config, c)
-        });
-        let items = menu.map(|m| m.items).unwrap_or_default();
-        let slots =
-            (0..chat_bar::MENU_SLOTS).map(|i| drop.button(&chat_bar::menu_slot(i)).area().rect(cx));
-        let items: Vec<_> = items.iter().zip(slots).map(|(it, r)| serde_json::json!({"label": it.label, "selected": it.selected, "rect": xywh(r)})).collect();
-        out["menu"] = serde_json::json!({"open": open, "items": items});
+        // The model and effort lists moved to a dialog of their own, which
+        // `view.get_dialog` reads with its items and the one in use.
         let rect = |r: Rect| serde_json::json!(xywh(r));
         let card = |i| {
             self.painel(Panel::Chat)
@@ -927,16 +928,6 @@ impl IdeApp {
 
     #[note("ide-app-chat-ideapp-bombear-ia")]
     pub fn bombear_ia(&mut self, cx: &mut Cx) {
-        if let Some(ref rx) = self.chat.options_test_rx
-            && let Ok(res) = rx.try_recv()
-        {
-            match res {
-                Ok(msg) => self.chat.acp_status_msg = Some(msg),
-                Err(err) => self.chat.acp_status_msg = Some(format!("🔴 Connection failed: {err}")),
-            }
-            self.chat.options_test_rx = None;
-            self.redraw_options(cx);
-        }
         if let Some(ref rx) = self.chat.probe_rx
             && let Ok(res) = rx.try_recv()
         {

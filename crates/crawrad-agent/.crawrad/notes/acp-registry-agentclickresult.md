@@ -17,6 +17,8 @@ Result of clicking an agent action in the options catalog.
 ```rust
 use crawrad_agent::acp_registry::AgentClickResult;
 
-let res = AgentClickResult::Ignored;
-assert!(matches!(res, AgentClickResult::Ignored));
+// Every outcome is about the SHELF: having the agent, or not. Which one is
+// working now is the chat's question, and never this button's.
+let res = AgentClickResult::Removed("Claude Agent".to_string());
+assert!(matches!(res, AgentClickResult::Removed(name) if name == "Claude Agent"));
 ```

@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 
 pub mod acp;
+pub mod acp_choices;
 pub mod acp_diagnostic;
 pub mod acp_live;
 pub mod acp_registry;
+pub mod acp_shelf;
 pub mod acp_status;
 pub mod acp_turn;
 pub mod acp_update;
