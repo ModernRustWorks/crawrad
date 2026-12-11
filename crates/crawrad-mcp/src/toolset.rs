@@ -37,13 +37,13 @@ pub const GROUPS: &[(&str, &[&str])] = &[
         "code",
         &[
             "editor", "code", "lsp", "file", "build", "edit", "review", "view", "ide", "dialog",
-            "skills",
+            "skills", "terminal",
         ],
     ),
     (
         "debug",
         &[
-            "debug", "run", "build", "editor", "view", "ide", "dialog", "skills",
+            "debug", "run", "build", "editor", "view", "ide", "dialog", "skills", "terminal",
         ],
     ),
     (

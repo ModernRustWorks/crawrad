@@ -210,6 +210,14 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Rename event handler | — | — | Give the handler of an event a new name, keeping its code — every event bound to it follows | `event.rename` |
 | Bind property | — | — | Bind a component property to a data source — empty source unbinds it | `binding.set` |
 
+## Terminal
+
+| Command | Shortcut | Classic keymap | What it does | Id |
+|---|---|---|---|---|
+| New Terminal | `Ctrl+Shift+'` | `Ctrl+Shift+'` | Open a shell in the project's folder | `terminal.new` |
+| Stop Running Command | — | — | Send Ctrl+C to what the terminal is running | `terminal.stop` |
+| Kill All Terminals | — | — | Close every shell | `terminal.kill_all` |
+
 ## Align
 
 | Command | Shortcut | Classic keymap | What it does | Id |

@@ -54,6 +54,47 @@ impl TerminalModel {
 }
 
 impl TerminalModel {
+    /// **Closes every shell**, leaving only the welcome page.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let mut t = crawrad_terminal::TerminalModel::default();
+    /// t.close_all();
+    /// assert_eq!(t.sessions.len(), 1);
+    /// assert_eq!(t.active_session_idx, 0);
+    /// ```
+    pub fn close_all(&mut self) {
+        self.sessions = vec![TerminalSession::new_welcome()];
+        self.active_session_idx = 0;
+    }
+}
+
+/// **The folder a new shell starts in**: the open file's, else the
+/// project's, else the current one.
+///
+/// # Examples
+///
+/// ```
+/// use std::path::Path;
+/// use crawrad_terminal::start_folder;
+/// let file = Path::new("proj/src/main.rs");
+/// assert_eq!(start_folder(Some(file), Some(Path::new("proj"))), "proj/src");
+/// assert_eq!(start_folder(None, Some(Path::new("proj"))), "proj");
+/// assert_eq!(start_folder(None, None), ".");
+/// ```
+pub fn start_folder(
+    open_file: Option<&std::path::Path>,
+    project: Option<&std::path::Path>,
+) -> String {
+    open_file
+        .and_then(std::path::Path::parent)
+        .or(project)
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|| ".".to_string())
+}
+
+impl TerminalModel {
     pub fn new() -> Self {
         Self::fresh()
     }

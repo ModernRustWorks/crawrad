@@ -92,6 +92,27 @@ impl Panel {
         Self::FormCheck,
     ];
 
+    /// **The panels that live in the area under the editor**, as TABS of
+    /// one group: where the IDE says what went wrong, what a run printed,
+    /// and what a shell is doing. The owner: "essa área deve ser composta
+    /// por ABAS, e receber o X de fechar -- com abas fica dinâmica a ter
+    /// várias opções".
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use crawrad_actions::Panel;
+    /// assert!(Panel::BOTTOM.contains(&Panel::Problems));
+    /// assert!(Panel::BOTTOM.contains(&Panel::Terminal));
+    /// assert!(!Panel::BOTTOM.contains(&Panel::Explorer));
+    /// ```
+    pub const BOTTOM: &'static [Self] = &[
+        Self::Problems,
+        Self::TestOutput,
+        Self::FormCheck,
+        Self::Terminal,
+    ];
+
     #[note("panel-panel-tab-name")]
     pub fn tab_name(self) -> String {
         format!("tab_{}", self.id())

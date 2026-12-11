@@ -58,6 +58,40 @@ impl ShellType {
         }
     }
 
+    /// **Where this shell should start**, given the folder in Windows form.
+    ///
+    /// WSL and Git Bash do not take `D:\\work\\app`: one wants
+    /// `/mnt/d/work/app`, the other `/d/work/app`. The panel used to hand
+    /// them `/mnt/d/CrawRAD` and `/d/CrawRAD` -- a mockup's paths, written
+    /// in as literals -- so both opened in the IDE's own source folder
+    /// whatever project was open. A path that is not a drive path is passed
+    /// through: there is nothing to translate.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use crawrad_terminal::ShellType;
+    /// let here = r"D:\work\app";
+    /// assert_eq!(ShellType::Pwsh.cwd_for(here), here);
+    /// assert_eq!(ShellType::Wsl.cwd_for(here), "/mnt/d/work/app");
+    /// assert_eq!(ShellType::GitBash.cwd_for(here), "/d/work/app");
+    /// assert_eq!(ShellType::Wsl.cwd_for("/home/me"), "/home/me");
+    /// ```
+    pub fn cwd_for(self, windows: &str) -> String {
+        let mut chars = windows.chars();
+        let drive = match (chars.next(), chars.next()) {
+            (Some(d), Some(':')) if d.is_ascii_alphabetic() => d.to_ascii_lowercase(),
+            _ => return windows.to_string(),
+        };
+        let rest = windows[2..].replace('\\', "/");
+        let rest = rest.trim_end_matches('/');
+        match self {
+            Self::Cmd | Self::Pwsh => windows.to_string(),
+            Self::Wsl => format!("/mnt/{drive}{rest}"),
+            Self::GitBash => format!("/{drive}{rest}"),
+        }
+    }
+
     pub fn welcome_banner(self, cwd: &str) -> String {
         match self {
             Self::Pwsh => format!(
@@ -148,3 +182,7 @@ fn chrono_like_timestamp() -> String {
     let minutes = (secs / 60) % 60;
     format!("{hours:02}:{minutes:02}")
 }
+
+#[cfg(test)]
+#[path = "test/session/test.rs"]
+mod tests;

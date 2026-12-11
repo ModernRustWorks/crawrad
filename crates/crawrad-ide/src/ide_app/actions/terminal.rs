@@ -10,104 +10,54 @@ impl IdeApp {
             return;
         }
 
-        let default_cwd = self
-            .host
-            .active_file()
-            .and_then(|p| p.parent())
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|| "D:\\CrawRAD".to_string());
-
         let clicked = |path: &[LiveId]| term_panel.button(path).clicked(actions);
         let shells = [
             (
                 ShellType::Pwsh,
-                default_cwd.clone(),
-                clicked(id!(term_header.btn_term_new))
+                clicked(id!(term_header.btn_term_new.button))
                     || clicked(id!(btn_card_pwsh))
                     || clicked(id!(term_sessions_sidebar.btn_sess_pwsh)),
             ),
             (
                 ShellType::Cmd,
-                default_cwd,
                 clicked(id!(btn_card_cmd)) || clicked(id!(term_sessions_sidebar.btn_sess_cmd)),
             ),
             (
                 ShellType::Wsl,
-                "/mnt/d/CrawRAD".to_string(),
                 clicked(id!(btn_card_wsl)) || clicked(id!(term_sessions_sidebar.btn_sess_wsl)),
             ),
             (
                 ShellType::GitBash,
-                "/d/CrawRAD".to_string(),
                 clicked(id!(btn_card_bash)) || clicked(id!(term_sessions_sidebar.btn_sess_bash)),
             ),
         ];
 
-        for (shell, cwd, clicked) in shells {
-            if clicked {
-                self.terminal.open_live_shell(shell, &cwd);
-                term_panel
-                    .view(id!(term_main_area.term_welcome_view))
-                    .set_visible(cx, false);
-                term_panel
-                    .view(id!(term_main_area.term_active_view))
-                    .set_visible(cx, true);
-                term_panel
-                    .label(id!(lbl_pl_cwd))
-                    .set_text(cx, &format!("📁 {cwd}"));
-                buffer.set_text(cx, &shell.welcome_banner(&cwd));
-                return;
-            }
+        if let Some((shell, _)) = shells.into_iter().find(|(_, clicked)| *clicked) {
+            self.open_shell_here(cx, shell);
+            return;
         }
 
         if clicked(id!(term_sessions_sidebar.btn_sess_welcome)) {
-            term_panel
-                .view(id!(term_main_area.term_welcome_view))
-                .set_visible(cx, true);
-            term_panel
-                .view(id!(term_main_area.term_active_view))
-                .set_visible(cx, false);
-        } else if clicked(id!(term_header.btn_term_ai)) {
+            self.show_terminal_page(cx, false);
+        } else if clicked(id!(term_header.btn_term_ai.button)) {
             self.terminal.toggle_ai_drawer();
-            term_panel
-                .view(id!(term_main_area.term_ai_drawer))
-                .set_visible(cx, self.terminal.ai_drawer_open);
-        } else if clicked(id!(term_header.btn_term_actions))
-            || clicked(id!(term_header.btn_term_snippets))
+            let drawer = term_panel.view(id!(term_main_area.term_ai_drawer));
+            drawer.set_visible(cx, self.terminal.ai_drawer_open);
+        } else if clicked(id!(term_header.btn_term_actions.button))
+            || clicked(id!(term_header.btn_term_snippets.button))
         {
-            let vis = term_panel.view(id!(term_body.term_sidebar_left)).visible();
-            term_panel
-                .view(id!(term_body.term_sidebar_left))
-                .set_visible(cx, !vis);
-        } else if clicked(id!(term_header.btn_term_search)) {
-            let vis = term_panel.view(id!(term_search_bar)).visible();
-            term_panel.view(id!(term_search_bar)).set_visible(cx, !vis);
-        } else if clicked(id!(term_search_bar.btn_search_close)) {
-            term_panel.view(id!(term_search_bar)).set_visible(cx, false);
-        } else if term_panel
-            .button(id!(term_header.btn_term_stop.button))
-            .clicked(actions)
-        {
-            // **Stops what the panel started** (#200). The model answers
-            // whether there was a shell to tell, and the panel says so
-            // rather than drawing "stopped" over a tab that runs nothing.
-            self.status = match self.terminal.interrupt() {
-                true => None,
-                false => Some("this tab is not running anything to stop".to_string()),
-            };
-        } else if clicked(id!(term_header.btn_term_trash)) {
-            self.terminal.sessions.clear();
-            self.terminal
-                .sessions
-                .push(crawrad_terminal::TerminalSession::new_welcome());
-            self.terminal.active_session_idx = 0;
-            term_panel
-                .view(id!(term_main_area.term_welcome_view))
-                .set_visible(cx, true);
-            term_panel
-                .view(id!(term_main_area.term_active_view))
-                .set_visible(cx, false);
-        } else if clicked(id!(btn_cli_run)) {
+            let side = term_panel.view(id!(term_body.term_sidebar_left));
+            side.set_visible(cx, !side.visible());
+        } else if clicked(id!(term_header.btn_term_search.button)) {
+            self.status = Some("finding in the terminal is not built yet (#200)".to_string());
+        } else if clicked(id!(term_header.btn_term_stop.button)) {
+            self.stop_terminal();
+        } else if clicked(id!(term_header.btn_term_split.button)) {
+            self.status = Some("splitting the terminal is not built yet (#200)".to_string());
+        } else if clicked(id!(term_header.btn_term_trash.button)) {
+            self.terminal.close_all();
+            self.show_terminal_page(cx, false);
+        } else if clicked(id!(btn_cli_run.button)) {
             let inp = term_panel.text_input(id!(cli_prompt_input));
             let cmd = inp.text();
             if !cmd.trim().is_empty() {
@@ -118,7 +68,7 @@ impl IdeApp {
                 inp.set_text(cx, "");
             }
         } else if term_panel
-            .button(id!(term_main_area.term_ai_drawer.btn_term_ai_send))
+            .button(id!(term_main_area.term_ai_drawer.btn_term_ai_send.button))
             .clicked(actions)
         {
             let inp = term_panel.text_input(id!(term_main_area.term_ai_drawer.term_ai_input));
@@ -139,11 +89,13 @@ impl IdeApp {
                 (id!(term_body.term_sidebar_left.btn_act_cargo_test), "test"),
             ] {
                 if term_panel.button(btn_id).clicked(actions)
-                    && let Some(out) = crawrad_terminal::actions::quick_action_output(act_key)
+                    && let Some(cmd) = crawrad_terminal::actions::quick_action_command(act_key)
                 {
-                    let mut cur = buffer.text();
-                    cur.push_str(out);
-                    buffer.set_text(cx, &cur);
+                    // For real, in a shell -- never a printed answer.
+                    if self.terminal.active_live().is_none() {
+                        self.open_shell_here(cx, ShellType::Pwsh);
+                    }
+                    self.terminal.send_line(cmd);
                     break;
                 }
             }
@@ -152,6 +104,49 @@ impl IdeApp {
 }
 
 impl IdeApp {
+    /// The Terminal menu's commands, through the panel buttons' own steps.
+    pub(crate) fn terminal_command(&mut self, cx: &mut Cx, cmd: crawrad_actions::TerminalCommand) {
+        use crawrad_actions::TerminalCommand as Cmd;
+        match cmd {
+            Cmd::New => self.open_shell_here(cx, ShellType::Pwsh),
+            Cmd::Stop => self.stop_terminal(),
+            Cmd::KillAll => {
+                self.terminal.close_all();
+                self.show_terminal_page(cx, false);
+            }
+        }
+    }
+
+    /// A shell in the open file's folder, else the project's.
+    fn open_shell_here(&mut self, cx: &mut Cx, shell: ShellType) {
+        let root = self.raiz();
+        let here = crawrad_terminal::start_folder(self.host.active_file(), root.as_deref());
+        let cwd = shell.cwd_for(&here);
+        self.terminal.open_live_shell(shell, &cwd);
+        self.show_panel(cx, Panel::Terminal);
+        self.show_terminal_page(cx, true);
+        let panel = self.painel(Panel::Terminal);
+        panel
+            .label(id!(lbl_pl_cwd))
+            .set_text(cx, &format!("📁 {cwd}"));
+        panel
+            .label(id!(lbl_term_buffer))
+            .set_text(cx, &shell.welcome_banner(&cwd));
+    }
+
+    /// Ctrl+C to what the panel started (#200), or says nothing runs.
+    fn stop_terminal(&mut self) {
+        let nothing = "this tab is not running anything to stop";
+        self.status = (!self.terminal.interrupt()).then(|| nothing.to_string());
+    }
+
+    /// The terminal's live page, or its welcome page.
+    fn show_terminal_page(&mut self, cx: &mut Cx, live: bool) {
+        let main = self.painel(Panel::Terminal).view(id!(term_main_area));
+        main.view(id!(term_welcome_view)).set_visible(cx, !live);
+        main.view(id!(term_active_view)).set_visible(cx, live);
+    }
+
     /// **Shows what the running shell has written since the last frame**
     /// (#168).
     ///

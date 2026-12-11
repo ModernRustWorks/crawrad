@@ -324,6 +324,7 @@ impl IdeApp {
             Some(crawrad_actions::ViewEffect::AiMemory) => self.open_memory(cx),
             Some(crawrad_actions::ViewEffect::EnvironmentCheck) => self.open_environment(cx),
             Some(crawrad_actions::ViewEffect::About) => self.open_about(cx),
+            Some(crawrad_actions::ViewEffect::Terminal(cmd)) => self.terminal_command(cx, cmd),
             Some(crawrad_actions::ViewEffect::QuickOpen) => self.open_quick_open(cx),
             Some(crawrad_actions::ViewEffect::CommandPalette) => self.open_command_palette(cx),
             Some(crawrad_actions::ViewEffect::Build) => self.open_build(cx),

@@ -421,6 +421,16 @@ live_design! {
         },
         line_spacing: 1.35
     }
+    // THE TERMINAL'S FAMILY: the code family's monospace latin, so the
+    // columns a shell aligns come out straight, and the regular family's
+    // chinese and emoji INHERITED -- the code family is latin only, so a
+    // path or an emoji in a shell's output would be an empty box.
+    pub THEME_FONT_TERMINAL = <THEME_FONT_REGULAR> {
+        font_family: {
+            latin = font("crate://self/resources/LiberationMono-Regular.ttf", 0.0, 0.0)
+        },
+        line_spacing: 1.35
+    }
     pub THEME_FONT_ICONS = {
         font_family:{
             latin = font("crate://makepad_widgets/resources/fa-solid-900.ttf", 0.0, 0.0)

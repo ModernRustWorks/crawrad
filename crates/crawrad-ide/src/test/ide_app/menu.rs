@@ -69,6 +69,10 @@ fn the_bar_has_the_menus_in_the_classic_order() {
             "Refactor",
             "Project",
             "Run",
+            // A menu of its own, right after Run: running something and
+            // watching it run are neighbours. Before it, the only door to the
+            // terminal was a gear-menu item called "Tasks".
+            "Terminal",
             "Component",
             "Tools",
             "Help"

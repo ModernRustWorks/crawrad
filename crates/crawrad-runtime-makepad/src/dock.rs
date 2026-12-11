@@ -101,3 +101,78 @@ pub fn side_by_side(a: LiveId, b: LiveId, align: SplitterAlign) -> DockItem {
         b,
     }
 }
+
+/// `mine` as a tab of the group that already holds one of `siblings`.
+#[note("dock-joined-group")]
+pub fn joined_group(
+    mut arrangement: HashMap<LiveId, DockItem>,
+    mine: LiveId,
+    siblings: &[LiveId],
+) -> Option<HashMap<LiveId, DockItem>> {
+    let group = arrangement.iter().find_map(|(id, item)| match item {
+        DockItem::Tabs { tabs, .. } if tabs.iter().any(|t| *t != mine && siblings.contains(t)) => {
+            Some(*id)
+        }
+        _ => None,
+    })?;
+    take_out(&mut arrangement, mine);
+    if let Some(DockItem::Tabs { tabs, selected, .. }) = arrangement.get_mut(&group) {
+        tabs.push(mine);
+        *selected = tabs.len() - 1;
+    }
+    Some(arrangement)
+}
+
+/// `mine` in a new strip under the group that holds `anchor`.
+#[note("dock-born-under")]
+pub fn born_under(
+    mut arrangement: HashMap<LiveId, DockItem>,
+    mine: LiveId,
+    anchor: LiveId,
+    height: f64,
+) -> Option<HashMap<LiveId, DockItem>> {
+    let group = arrangement.iter().find_map(|(id, item)| match item {
+        DockItem::Tabs { tabs, .. } if tabs.contains(&anchor) => Some(*id),
+        _ => None,
+    })?;
+    let parent = arrangement.iter().find_map(|(id, item)| match item {
+        DockItem::Splitter { a, b, .. } if *a == group || *b == group => Some(*id),
+        _ => None,
+    })?;
+    take_out(&mut arrangement, mine);
+    let (split, bottom) = (LiveId::unique(), LiveId::unique());
+    if let Some(DockItem::Splitter { a, b, .. }) = arrangement.get_mut(&parent) {
+        if *a == group { *a = split } else { *b = split }
+    }
+    arrangement.insert(
+        split,
+        DockItem::Splitter {
+            axis: SplitterAxis::Vertical,
+            align: SplitterAlign::FromB(height),
+            a: group,
+            b: bottom,
+        },
+    );
+    arrangement.insert(
+        bottom,
+        DockItem::Tabs {
+            tabs: vec![mine],
+            selected: 0,
+            closable: true,
+        },
+    );
+    Some(arrangement)
+}
+
+/// Takes a tab out of whichever group holds it, keeping that group's
+/// selection inside its bounds.
+fn take_out(arrangement: &mut HashMap<LiveId, DockItem>, mine: LiveId) {
+    for item in arrangement.values_mut() {
+        if let DockItem::Tabs { tabs, selected, .. } = item
+            && let Some(at) = tabs.iter().position(|t| *t == mine)
+        {
+            tabs.remove(at);
+            *selected = (*selected).min(tabs.len().saturating_sub(1));
+        }
+    }
+}

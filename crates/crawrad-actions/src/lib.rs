@@ -988,6 +988,22 @@ pub enum DesignerMode {
     ToggleLive,
 }
 
+/// **What the Terminal menu can ask for.**
+///
+/// Only what the panel really does: a new shell in the project, Ctrl+C to
+/// what it runs, and closing every shell. Split panes, a terminal window
+/// and tasks have no engine yet, and a menu draws only an action that
+/// exists -- so they are not here to be found and do nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TerminalCommand {
+    /// Open a shell, in the project's folder, and show the terminal.
+    New,
+    /// Send Ctrl+C to what the terminal is running.
+    Stop,
+    /// Close every shell the terminal has.
+    KillAll,
+}
+
 #[note("vieweffect")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewEffect {
@@ -1049,6 +1065,8 @@ pub enum ViewEffect {
     ModelEffort,
     /// Show what the IDE is: version, licence, home, and what it runs on.
     About,
+    /// One of the Terminal menu's commands.
+    Terminal(TerminalCommand),
     /// Quick file opening dialog in project — `File ▸ Quick Open...`.
     QuickOpen,
     /// Unified Command Palette dialog — `Ctrl+Shift+P` / `View ▸ Command Palette...`.
@@ -1864,6 +1882,7 @@ pub fn default_shortcut(id: &str) -> Option<&'static str> {
         "view.toggle_problems" => Some("Ctrl+Shift+M"),
         "tools.options" => Some("Ctrl+,"),
         "tools.sidecar_note" => Some("Ctrl+Shift+N"),
+        "terminal.new" => Some("Ctrl+Shift+'"),
         "editor.add_documentation" => Some("Ctrl+Alt+D"),
         "editor.add_note" => Some("Ctrl+Alt+N"),
         "editor.add_comment" => Some("Ctrl+Alt+M"),
@@ -3853,6 +3872,37 @@ fn base_catalogue() -> Vec<Action> {
         "MCP Servers...",
         "Configure connected Model Context Protocol servers and tool integrations",
         |_| dialog_effect(ViewEffect::Mcp),
+    ));
+
+    v.push(plain_action(
+        [
+            "terminal.new",
+            "New Terminal",
+            "Open a shell in the project's folder",
+            "Terminal",
+        ],
+        &[],
+        |_| dialog_effect(ViewEffect::Terminal(TerminalCommand::New)),
+    ));
+    v.push(plain_action(
+        [
+            "terminal.stop",
+            "Stop Running Command",
+            "Send Ctrl+C to what the terminal is running",
+            "Terminal",
+        ],
+        &[],
+        |_| dialog_effect(ViewEffect::Terminal(TerminalCommand::Stop)),
+    ));
+    v.push(plain_action(
+        [
+            "terminal.kill_all",
+            "Kill All Terminals",
+            "Close every shell",
+            "Terminal",
+        ],
+        &[],
+        |_| dialog_effect(ViewEffect::Terminal(TerminalCommand::KillAll)),
     ));
 
     v.push(tools_dialog(

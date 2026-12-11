@@ -49,6 +49,7 @@ pub CrawradMainUi = <Window> {
                     menu_refactor = <CrawradMenuButton> { text: "" }
                     menu_project = <CrawradMenuButton> { text: "" }
                     menu_run = <CrawradMenuButton> { text: "" }
+                    menu_terminal = <CrawradMenuButton> { text: "" }
                     menu_component = <CrawradMenuButton> { text: "" }
                     menu_tools = <CrawradMenuButton> { text: "" }
                     menu_help = <CrawradMenuButton> { text: "" }
