@@ -81,6 +81,14 @@ pub fn answer(
 /// carries what it wrote, `terminal_exit` how it ended. Each becomes a row
 /// of the Terminal tab, so what the agent runs is seen there too.
 pub fn on_update(update: &Value, terms: &AgentTerminals) {
+    // the command line can come on an update that no longer carries the
+    // terminal's `_meta`: the tool call's id is the terminal's
+    if let (Some(command), Some(id)) = (
+        update.pointer("/rawInput/command").and_then(Value::as_str),
+        update.get("toolCallId").and_then(Value::as_str),
+    ) {
+        terms.display_command(id, command);
+    }
     let Some(meta) = update.get("_meta") else {
         return;
     };
@@ -89,10 +97,15 @@ pub fn on_update(update: &Value, terms: &AgentTerminals) {
             .and_then(Value::as_str)
             .map(str::to_string)
     };
+    let input = update.pointer("/rawInput/command").and_then(Value::as_str);
     if let Some(id) = meta.get("terminal_info").and_then(id_of) {
-        let input = update.pointer("/rawInput/command").and_then(Value::as_str);
         let title = update.get("title").and_then(Value::as_str);
         terms.display(&id, input.or(title).unwrap_or("command"));
+        // the command line often comes in a LATER update than the opening
+        // one, which names only the tool ("Terminal"): it wins when it does
+        if let Some(command) = input {
+            terms.display_command(&id, command);
+        }
     }
     for (key, append) in [("terminal_output", false), ("terminal_output_delta", true)] {
         if let Some(out) = meta.get(key)

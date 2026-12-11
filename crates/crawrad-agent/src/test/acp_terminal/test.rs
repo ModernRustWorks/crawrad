@@ -152,3 +152,30 @@ fn initialize_declares_the_terminal_output_extension() {
         .expect("the handshake");
     assert!(client[at..at + 600].contains("\"terminal_output\": true"));
 }
+
+/// **The row names the command, not the tool**: the adapter's first report
+/// carries only the title "Terminal"; `rawInput.command` comes on a later
+/// update, and the row takes it (seen live, 11/12/2026: "agent Terminal").
+#[test]
+fn the_row_takes_the_command_when_it_arrives_later() {
+    let terms = AgentTerminals::isolated();
+    on_update(
+        &json!({ "sessionUpdate": "tool_call", "toolCallId": "t2", "title": "Terminal",
+                 "rawInput": {}, "_meta": { "terminal_info": { "terminal_id": "t2" } } }),
+        &terms,
+    );
+    assert_eq!(terms.rows()[0].command, "Terminal");
+    on_update(
+        &json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t2", "title": "Terminal",
+                 "rawInput": { "command": "cargo --version" },
+                 "_meta": { "terminal_info": { "terminal_id": "t2" } } }),
+        &terms,
+    );
+    assert_eq!(terms.rows()[0].command, "cargo --version");
+    // and from an update with no `_meta` at all, by the tool call's id
+    on_update(
+        &json!({ "toolCallId": "t2", "rawInput": { "command": "git status" } }),
+        &terms,
+    );
+    assert_eq!(terms.rows()[0].command, "git status");
+}

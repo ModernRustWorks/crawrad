@@ -235,6 +235,16 @@ impl AgentTerminals {
         }
     }
 
+    /// The command line of a reported terminal, once the agent sends it:
+    /// its first report can carry only the tool's name.
+    pub fn display_command(&self, id: &str, command: &str) {
+        if let Ok(mut guard) = self.inner.lock()
+            && let Some(running) = guard.1.get_mut(id)
+        {
+            running.command = command.to_string();
+        }
+    }
+
     /// What a reported terminal wrote: the whole of it, or the next piece.
     pub fn display_output(&self, id: &str, data: &str, append: bool) {
         let Ok(guard) = self.inner.lock() else {
