@@ -248,9 +248,13 @@ pub CrawradMainUi = <Window> {
                                 tests_view = <TestsPanelView> {}
                             }
                             PanelTestoutput = <CrawradPanel> {
+                                flow: Down,
+                                to_header = <CrawradAreaHeader> {}
                                 output_view = <TestOutputView> {}
                             }
                             PanelFormcheck = <CrawradPanel> {
+                                flow: Down,
+                                fc_header = <CrawradAreaHeader> {}
                                 check_view = <FormCheckView> {}
                             }
                             PanelDesign = <CrawradPanelDesign> {}

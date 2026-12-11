@@ -6,6 +6,7 @@ live_design! {
     use link::widgets::*;
     use link::shaders::*;
     use link::crawrad_theme::*;
+    use makepad_code_editor::group_tabs::*;
     pub CrawradOutlined = <View> {
         show_bg: true,
         draw_bg: {
@@ -204,6 +205,8 @@ live_design! {
             }
             text: ""
         }
+        // The area under the editor's resources as tabs; empty elsewhere.
+        group_tabs = <GroupTabs> {}
     }
 
 
@@ -305,6 +308,10 @@ live_design! {
     pub CrawradDrawnPanelClose = <CrawradDrawnIconButton> {
         width: 20.0, height: 20.0,
         margin: { left: (CRAWRAD_ESPACO_S) }
+    }
+    pub CrawradAreaHeader = <CrawradPanelHeader> {
+        <CrawradFiller> {}
+        btn_panel_close = <CrawradDrawnPanelClose> {}
     }
 
     pub CrawradPrimaryButton = <CrawradButton> {

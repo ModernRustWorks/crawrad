@@ -9,13 +9,15 @@
 //! colour, on its own paper -- with the cursor where the shell's is, and
 //! sends every key it is given to the shell as a terminal would. It knows
 //! no pty: it is handed a [`TermScreen`] and answers with bytes to send.
-//! The types are its own because this crate ships inside user apps under
-//! MIT/Apache, and the terminal engine is GPL: the IDE converts.
+//! The screen's types live in `crawrad-term-screen`, MIT and without
+//! dependencies: the GPL engine writes them and this MIT view draws them.
 //!
 //! Its size in CELLS is measured here, from the font, because only the
 //! drawer knows the font: the owner of the shell reads [`TerminalView::grid`]
 //! and resizes the pty when it changes, so a program wraps where the panel
 //! does.
+
+pub use crawrad_term_screen::{TermGesture, TermInk, TermRun, TermScreen};
 
 use crate::terminal_keys::{Held, Key, bytes_of};
 use makepad_widgets::*;
@@ -37,41 +39,11 @@ live_design! {
     }
 }
 
-/// An ink as a terminal names it: the scheme decides the colour of all but `Rgb`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TermInk {
-    Foreground,
-    Background,
-    /// One of the sixteen colours of the scheme.
-    Slot(u8),
-    Rgb(u8, u8, u8),
-}
-
-/// A stretch of a row drawn one way.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TermRun {
-    pub text: String,
-    pub ink: TermInk,
-    pub paper: TermInk,
-    pub bold: bool,
-    pub dim: bool,
-    pub underline: bool,
-}
-
-/// What the view shows: the rows, the cursor as (row, column) when shown,
-/// and how many lines of history lie above, so scrolling stops at the top.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct TermScreen {
-    pub rows: Vec<Vec<TermRun>>,
-    pub cursor: Option<(usize, usize)>,
-    pub history: usize,
-}
-
 /// What the view asks of whoever owns the shell.
 #[derive(Clone, Debug, DefaultNone)]
 pub enum TerminalViewAction {
-    /// These bytes, typed into the shell.
-    Send(String),
+    /// What was typed or pointed at, for the engine to carry out.
+    Gesture(TermGesture),
     None,
 }
 
@@ -118,21 +90,53 @@ pub struct TerminalView {
     above: usize,
     #[rust]
     focused: bool,
+    /// Where the grid starts, from the last draw: a press is read in cells.
+    #[rust]
+    origin: DVec2,
+    /// The clicks of the press in progress, and whether it dragged.
+    #[rust]
+    press: (u32, bool),
 }
 
 impl Widget for TerminalView {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
         let uid = self.widget_uid();
-        let send = |cx: &mut Cx, this: &mut Self, bytes: String| {
+        let act = |cx: &mut Cx, this: &mut Self, gesture: TermGesture| {
             // typing brings the view back to the prompt, as every terminal does
-            if this.above != 0 {
+            if matches!(gesture, TermGesture::Send(_)) && this.above != 0 {
                 this.above = 0;
                 this.area.redraw(cx);
             }
-            cx.widget_action(uid, &scope.path, TerminalViewAction::Send(bytes));
+            cx.widget_action(uid, &scope.path, TerminalViewAction::Gesture(gesture));
         };
         match event.hits(cx, self.area) {
-            Hit::FingerDown(_) => cx.set_key_focus(self.area),
+            Hit::FingerDown(fe) => {
+                cx.set_key_focus(self.area);
+                self.press = (fe.tap_count, false);
+                if let Some((row, column)) = cell_of(fe.abs - self.origin, self.cell) {
+                    let line = row as i32 - self.above as i32;
+                    let (clicks, block) = (fe.tap_count, fe.modifiers.alt);
+                    act(
+                        cx,
+                        self,
+                        TermGesture::Select {
+                            line,
+                            column,
+                            clicks,
+                            block,
+                        },
+                    );
+                }
+            }
+            Hit::FingerMove(fe) => {
+                self.press.1 = true;
+                if let Some((row, column)) = cell_of(fe.abs - self.origin, self.cell) {
+                    let line = row as i32 - self.above as i32;
+                    act(cx, self, TermGesture::Extend { line, column });
+                }
+            }
+            // a plain click selects nothing
+            Hit::FingerUp(_) if self.press == (1, false) => act(cx, self, TermGesture::Clear),
             Hit::KeyFocus(_) => {
                 self.focused = true;
                 self.area.redraw(cx);
@@ -141,7 +145,17 @@ impl Widget for TerminalView {
                 self.focused = false;
                 self.area.redraw(cx);
             }
-            Hit::KeyDown(ke) => {
+            // Ctrl+C copies while something is selected, as VS Code does;
+            // with nothing selected it is still the interrupt
+            Hit::KeyDown(ke)
+                if ke.key_code == KeyCode::KeyC
+                    && ke.modifiers.control
+                    && !ke.modifiers.shift
+                    && self.screen.as_ref().is_some_and(|s| !s.selected.is_empty()) =>
+            {
+                act(cx, self, TermGesture::Copy);
+            }
+            Hit::KeyDown(ke) if !leaves_the_terminal(ke.key_code, ke.modifiers) => {
                 let m = ke.modifiers;
                 let held = Held {
                     ctrl: m.control,
@@ -151,10 +165,12 @@ impl Widget for TerminalView {
                 if let Some(key) = key_of(ke.key_code, held)
                     && let Some(bytes) = bytes_of(key, held)
                 {
-                    send(cx, self, bytes);
+                    act(cx, self, TermGesture::Send(bytes));
                 }
             }
-            Hit::TextInput(te) if !te.input.is_empty() => send(cx, self, te.input.clone()),
+            Hit::TextInput(te) if !te.input.is_empty() => {
+                act(cx, self, TermGesture::Send(te.input.clone()))
+            }
             Hit::FingerScroll(fs) if self.cell.y > 0.0 => {
                 let history = self.screen.as_ref().map_or(0, |s| s.history);
                 let lines = (fs.scroll.y / self.cell.y).round() as i64;
@@ -173,6 +189,7 @@ impl Widget for TerminalView {
         self.draw_bg.draw_abs(cx, rect);
         self.measure(cx);
         let origin = rect.pos + dvec2(self.padding.left, self.padding.top);
+        self.origin = origin;
         let inner = rect.size
             - dvec2(
                 self.padding.left + self.padding.right,
@@ -208,6 +225,18 @@ impl Widget for TerminalView {
                 col += width;
             }
         }
+        // 1b. the selection, under the text, as VS Code marks it
+        self.draw_paper.color = vec4(0.149, 0.31, 0.47, 1.0);
+        for (row, first, past) in &screen.selected {
+            let size = dvec2((past - first) as f64 * self.cell.x, self.cell.y);
+            self.draw_paper.draw_abs(
+                cx,
+                Rect {
+                    pos: at(*first, *row),
+                    size,
+                },
+            );
+        }
         // 2. the cursor: a block while typing goes here, an outline when not
         if let Some((row, col)) = screen.cursor {
             let pos = at(col, row);
@@ -235,8 +264,52 @@ impl Widget for TerminalView {
                     continue;
                 }
                 self.draw_text.color = ink;
-                self.draw_text
-                    .draw_abs(cx, at(col, row) + dvec2(0.0, lift), &run.text);
+                // ASCII runs are drawn as strings; every other character
+                // ALONE, in its own cell -- a fallback font's wider glyph
+                // (`⏵`) pushed the rest of the run into the next one. Block
+                // elements are DRAWN, as xterm.js does. The cell under a
+                // block cursor is drawn in the paper's colour, inverted.
+                let mut segment = String::new();
+                let mut start = col;
+                for (i, c) in run.text.chars().enumerate() {
+                    let under_cursor = self.focused && screen.cursor == Some((row, col + i));
+                    if c.is_ascii() && !under_cursor {
+                        segment.push(c);
+                        continue;
+                    }
+                    if !segment.trim().is_empty() {
+                        self.draw_text.color = ink;
+                        self.draw_text
+                            .draw_abs(cx, at(start, row) + dvec2(0.0, lift), &segment);
+                    }
+                    segment.clear();
+                    start = col + i + 1;
+                    let cell = at(col + i, row);
+                    if let Some(parts) = block_parts(c) {
+                        for (x, y, w, h, alpha) in parts {
+                            self.draw_paper.color = vec4(ink.x, ink.y, ink.z, ink.w * alpha);
+                            let pos = cell + dvec2(x * self.cell.x, y * self.cell.y);
+                            let size = dvec2(w * self.cell.x, h * self.cell.y);
+                            self.draw_paper.draw_abs(cx, Rect { pos, size });
+                        }
+                    } else if !c.is_whitespace() {
+                        self.draw_text.color = if under_cursor {
+                            paint(TermInk::Background, false)
+                        } else {
+                            ink
+                        };
+                        self.draw_text.draw_abs(
+                            cx,
+                            cell + dvec2(0.0, lift),
+                            c.encode_utf8(&mut [0; 4]),
+                        );
+                    }
+                }
+                if !segment.trim().is_empty() {
+                    self.draw_text.color = ink;
+                    self.draw_text
+                        .draw_abs(cx, at(start, row) + dvec2(0.0, lift), &segment);
+                }
                 if run.underline {
                     self.draw_paper.color = ink;
                     let pos = at(col, row) + dvec2(0.0, self.cell.y - 2.0);
@@ -294,15 +367,20 @@ impl TerminalView {
         self.above
     }
 
+    /// Whether the keyboard is in the terminal.
+    pub fn focused(&self) -> bool {
+        self.focused
+    }
+
     /// Takes the keyboard, so what is typed next goes to the shell.
     pub fn focus(&mut self, cx: &mut Cx) {
         cx.set_key_focus(self.area);
     }
 
-    /// The bytes the view asked to type, if it asked in `actions`.
-    pub fn sent(&self, actions: &Actions) -> Option<String> {
+    /// What was typed or pointed at in `actions`, if anything.
+    pub fn gesture(&self, actions: &Actions) -> Option<TermGesture> {
         match actions.find_widget_action(self.widget_uid()).cast() {
-            TerminalViewAction::Send(bytes) => Some(bytes),
+            TerminalViewAction::Gesture(gesture) => Some(gesture),
             TerminalViewAction::None => None,
         }
     }
@@ -323,15 +401,98 @@ impl TerminalViewRef {
         self.borrow().map_or(0, |inner| inner.above())
     }
 
+    pub fn focused(&self) -> bool {
+        self.borrow().is_some_and(|inner| inner.focused())
+    }
+
+    /// Whether `ke` is the terminal's: it is in focus and the key does not
+    /// go past it to the IDE. The IDE must not act on such a key too.
+    pub fn keeps(&self, ke: &KeyEvent) -> bool {
+        self.focused() && !leaves_the_terminal(ke.key_code, ke.modifiers)
+    }
+
     pub fn focus(&self, cx: &mut Cx) {
         if let Some(mut inner) = self.borrow_mut() {
             inner.focus(cx);
         }
     }
 
-    pub fn sent(&self, actions: &Actions) -> Option<String> {
-        self.borrow().and_then(|inner| inner.sent(actions))
+    pub fn gesture(&self, actions: &Actions) -> Option<TermGesture> {
+        self.borrow().and_then(|inner| inner.gesture(actions))
     }
+}
+
+/// **Whether a key goes past the terminal to the IDE.** In focus, the
+/// terminal takes every key -- an arrow in the shell must not also move a
+/// control on the form (seen 11/12/2026) -- except F1-F12 and Ctrl+Shift
+/// chords, the IDE's own (`Ctrl+Shift+'` opens a terminal, F5 runs). The
+/// view never sends those to the shell, so no key goes to both.
+pub fn leaves_the_terminal(code: KeyCode, m: KeyModifiers) -> bool {
+    use KeyCode::*;
+    let function = matches!(
+        code,
+        F1 | F2 | F3 | F4 | F5 | F6 | F7 | F8 | F9 | F10 | F11 | F12
+    );
+    function || (m.control && m.shift)
+}
+
+/// A rectangle of a cell: x, y, width, height as fractions, and alpha.
+pub type BlockPart = (f64, f64, f64, f64, f32);
+
+/// **The rectangles a block element fills**, as fractions of its cell:
+/// (x, y, width, height, alpha). `None` for any other character, which the
+/// font draws. U+2580..=U+259F: halves, eighths, shades and quadrants.
+pub fn block_parts(c: char) -> Option<Vec<BlockPart>> {
+    let e = |n: f64| n / 8.0;
+    let rect = |x, y, w, h| vec![(x, y, w, h, 1.0)];
+    let quads = |ul: bool, ur: bool, ll: bool, lr: bool| {
+        let all = [
+            (ul, 0.0, 0.0),
+            (ur, 0.5, 0.0),
+            (ll, 0.0, 0.5),
+            (lr, 0.5, 0.5),
+        ];
+        all.iter()
+            .filter(|q| q.0)
+            .map(|q| (q.1, q.2, 0.5, 0.5, 1.0))
+            .collect()
+    };
+    Some(match c {
+        '\u{2580}' => rect(0.0, 0.0, 1.0, 0.5),
+        '\u{2581}'..='\u{2587}' => {
+            let n = f64::from(c as u32 - 0x2580);
+            rect(0.0, 1.0 - e(n), 1.0, e(n))
+        }
+        '\u{2588}' => rect(0.0, 0.0, 1.0, 1.0),
+        '\u{2589}'..='\u{258F}' => rect(0.0, 0.0, e(f64::from(0x2590 - c as u32)), 1.0),
+        '\u{2590}' => rect(0.5, 0.0, 0.5, 1.0),
+        '\u{2591}'..='\u{2593}' => {
+            let alpha = (c as u32 - 0x2590) as f32 * 0.25;
+            vec![(0.0, 0.0, 1.0, 1.0, alpha)]
+        }
+        '\u{2594}' => rect(0.0, 0.0, 1.0, e(1.0)),
+        '\u{2595}' => rect(e(7.0), 0.0, e(1.0), 1.0),
+        '\u{2596}' => quads(false, false, true, false),
+        '\u{2597}' => quads(false, false, false, true),
+        '\u{2598}' => quads(true, false, false, false),
+        '\u{2599}' => quads(true, false, true, true),
+        '\u{259A}' => quads(true, false, false, true),
+        '\u{259B}' => quads(true, true, true, false),
+        '\u{259C}' => quads(true, true, false, true),
+        '\u{259D}' => quads(false, true, false, false),
+        '\u{259E}' => quads(false, true, true, false),
+        '\u{259F}' => quads(false, true, true, true),
+        _ => return None,
+    })
+}
+
+/// **The cell under a point**, `offset` from the grid's top-left, as
+/// (row, column); `None` above or left of the grid, or before it is measured.
+pub fn cell_of(offset: DVec2, cell: DVec2) -> Option<(usize, usize)> {
+    if offset.x < 0.0 || offset.y < 0.0 || cell.x <= 0.0 || cell.y <= 0.0 {
+        return None;
+    }
+    Some(((offset.y / cell.y) as usize, (offset.x / cell.x) as usize))
 }
 
 /// The four thin edges of a cell, for the cursor of a terminal not in focus.

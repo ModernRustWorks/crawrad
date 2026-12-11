@@ -7,7 +7,7 @@ author:
 created: 
 title: "screen"
 tags: []
-signature: "pub fn screen (& self , above : usize) -> Screenful"
+signature: "pub fn screen (& self , above : usize) -> crawrad_term_screen :: TermScreen"
 ---
 
 The screen `above` lines up the history, read in one lock.

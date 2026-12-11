@@ -102,6 +102,20 @@ pub fn side_by_side(a: LiveId, b: LiveId, align: SplitterAlign) -> DockItem {
     }
 }
 
+/// The tabs of the group that holds `tab`, and which of them is selected.
+#[note("dock-group-of")]
+pub fn group_of(
+    arrangement: &HashMap<LiveId, DockItem>,
+    tab: LiveId,
+) -> Option<(Vec<LiveId>, usize)> {
+    arrangement.values().find_map(|item| match item {
+        DockItem::Tabs { tabs, selected, .. } if tabs.contains(&tab) => {
+            Some((tabs.clone(), (*selected).min(tabs.len().saturating_sub(1))))
+        }
+        _ => None,
+    })
+}
+
 /// `mine` as a tab of the group that already holds one of `siblings`.
 #[note("dock-joined-group")]
 pub fn joined_group(

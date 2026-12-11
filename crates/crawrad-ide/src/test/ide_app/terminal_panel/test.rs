@@ -46,7 +46,7 @@ fn the_terminal_panel_is_a_terminal_you_type_into() {
     }
     let handler = include_str!("../../../ide_app/actions/terminal.rs");
     assert!(
-        handler.contains(".sent(actions)") && handler.contains("live.send(&bytes)"),
+        handler.contains(".gesture(actions)") && handler.contains("live.apply(gesture)"),
         "what is typed into the view does not reach the shell"
     );
     assert!(
@@ -154,5 +154,40 @@ fn every_terminal_header_icon_is_drawn_and_painted() {
     assert!(
         glyph_buttons.is_empty(),
         "buttons whose only face is a font glyph: {glyph_buttons:?}"
+    );
+}
+
+/// **Which page the terminal shows follows the model, every frame.** When
+/// Problems joined the area the dock rebuilt the panel, the page went back
+/// to its DSL default, and a live shell sat behind "No shell is open"
+/// (seen 11/12/2026). A page kept as a switch is lost on any re-layout.
+#[test]
+fn the_terminal_page_follows_the_model() {
+    let handler = include_str!("../../../ide_app/actions/terminal.rs");
+    let refresh = handler
+        .find("fn refresh_terminal")
+        .expect("refresh_terminal");
+    let body = &handler[refresh..];
+    assert!(
+        body.contains("let live = self.terminal.active_live().is_some();")
+            && body.contains("set_visible(cx, live)"),
+        "the page is not derived from whether a shell is live"
+    );
+    assert!(
+        !handler.contains("fn show_terminal_page"),
+        "the page is a switch again"
+    );
+}
+
+/// **The IDE does not act on a key the terminal took.** An arrow typed in
+/// the shell also nudged the selected control on the form (11/12/2026).
+#[test]
+fn the_ide_leaves_the_terminals_keys_alone() {
+    let events = include_str!("../../../ide_app/events.rs");
+    let at = events.find("fn handle_key_down").expect("handle_key_down");
+    let body = &events[at..at + 400];
+    assert!(
+        body.contains("term.keeps(ke)"),
+        "the IDE acts on keys the terminal took"
     );
 }

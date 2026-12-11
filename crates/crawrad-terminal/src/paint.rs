@@ -209,6 +209,27 @@ pub struct Run {
     pub style: Style,
 }
 
+impl Run {
+    /// This run in the screen's terms, the ones the view draws.
+    #[note("paint-run-for-screen")]
+    pub fn for_screen(self) -> crawrad_term_screen::TermRun {
+        let ink = |i: Ink| match i {
+            Ink::Foreground => crawrad_term_screen::TermInk::Foreground,
+            Ink::Background => crawrad_term_screen::TermInk::Background,
+            Ink::Slot(n) => crawrad_term_screen::TermInk::Slot(n),
+            Ink::Rgb { red, green, blue } => crawrad_term_screen::TermInk::Rgb(red, green, blue),
+        };
+        crawrad_term_screen::TermRun {
+            ink: ink(self.style.ink),
+            paper: ink(self.style.paper),
+            bold: self.style.bold,
+            dim: self.style.dim,
+            underline: self.style.underline != Underline::None,
+            text: self.text,
+        }
+    }
+}
+
 #[note("paint-runs-of-row")]
 pub fn runs_of_row(row: &Row<Cell>) -> Vec<Run> {
     let mut runs: Vec<Run> = Vec::new();

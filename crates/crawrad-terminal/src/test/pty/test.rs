@@ -733,3 +733,44 @@ fn a_screenful_carries_the_cursor_and_scrolls_with_the_view() {
         "further up than the history stops at its top"
     );
 }
+
+/// **Three clicks on a line, then a copy, gives the line** -- and the
+/// screen shows the selection until the copy clears it. `craw23rad` is
+/// COMPUTED by the shell, so the row found is the answer, never the echo
+/// of the command that asked for it.
+#[test]
+fn a_selected_line_is_shown_and_copied() {
+    use crawrad_term_screen::TermGesture;
+    let mut term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+        .expect("the host's own shell has to start");
+    let (setup, ask, answer) = computed_marker();
+    term.send_line(&setup);
+    term.send_line(&ask);
+    wait_for(&term, answer);
+    let row = term
+        .lines()
+        .iter()
+        .position(|l| l.trim() == answer)
+        .expect("the answer on a line of its own");
+
+    term.apply(TermGesture::Select {
+        line: row as i32,
+        column: 2,
+        clicks: 3,
+        block: false,
+    });
+    let shown = term.screen(0).selected;
+    assert!(
+        shown.iter().any(|(r, first, _)| *r == row && *first == 0),
+        "{shown:?}"
+    );
+
+    let copied = term
+        .apply(TermGesture::Copy)
+        .expect("a copy of the selection");
+    assert_eq!(copied.trim(), answer);
+    assert!(
+        term.screen(0).selected.is_empty(),
+        "the copy clears the selection"
+    );
+}

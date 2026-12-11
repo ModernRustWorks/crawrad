@@ -1,0 +1,11 @@
+[package]
+name = "crawrad-term-screen"
+version = "0.1.0"
+description = "What a terminal screen shows: rows of styled runs and a cursor"
+edition.workspace = true
+license = "MIT OR Apache-2.0"
+publish = false
+authors.workspace = true
+
+[lints]
+workspace = true
