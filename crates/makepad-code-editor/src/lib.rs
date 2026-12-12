@@ -41,6 +41,7 @@ pub mod settings;
 pub mod snippet;
 pub mod source_control_view;
 pub mod str;
+pub mod term_sessions;
 pub mod terminal_keys;
 pub mod terminal_view;
 pub mod tests_panel_view;
@@ -86,6 +87,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::combo_view::live_design(cx);
     crate::terminal_view::live_design(cx);
     crate::group_tabs::live_design(cx);
+    crate::term_sessions::live_design(cx);
     crate::model_effort_view::live_design(cx);
     crate::note_icon::live_design(cx);
     crate::notes_panel_view::live_design(cx);

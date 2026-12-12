@@ -402,6 +402,7 @@ impl IdeApp {
         let head = self.painel(Panel::Terminal).view(id!(term_header));
         for (b, i) in [
             (id!(btn_term_new), icon::Chrome::New),
+            (id!(btn_term_shells), icon::Chrome::ChevronDown),
             (id!(btn_term_stop), icon::Chrome::DebugStop),
             (id!(btn_term_trash), icon::Chrome::ClearChat),
         ] {

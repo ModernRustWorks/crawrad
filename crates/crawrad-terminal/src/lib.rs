@@ -33,6 +33,8 @@ pub struct TerminalModel {
     pub snippets_panel_open: bool,
     pub search_open: bool,
     pub search_query: String,
+    /// The shell shown BESIDE the active one, by session id: a split.
+    pub split: Option<String>,
 }
 
 impl TerminalModel {
@@ -49,6 +51,7 @@ impl TerminalModel {
             snippets_panel_open: false,
             search_open: false,
             search_query: String::new(),
+            split: None,
         }
     }
 }
@@ -65,10 +68,141 @@ impl TerminalModel {
     /// assert_eq!(t.active_session_idx, 0);
     /// ```
     pub fn close_all(&mut self) {
+        // The shells go with their tabs: Kill All used to drop the list and
+        // keep every process running, unseen.
+        self.live.clear();
+        self.split = None;
         self.sessions = vec![TerminalSession::new_welcome()];
         self.active_session_idx = 0;
     }
+
+    /// The open shells, as the session list shows them: the Welcome page is
+    /// not one. A name used twice is numbered, `pwsh`, `pwsh (2)`.
+    pub fn shell_rows(&self) -> Vec<ShellRow> {
+        let mut seen = std::collections::HashMap::new();
+        self.shell_indices()
+            .into_iter()
+            .map(|i| {
+                let s = &self.sessions[i];
+                let n = seen.entry(s.title.clone()).or_insert(0);
+                *n += 1;
+                let title = match *n {
+                    1 => s.title.clone(),
+                    n => format!("{} ({n})", s.title),
+                };
+                let split = self.split.as_deref() == Some(s.id.as_str());
+                ShellRow {
+                    title,
+                    cwd: s.cwd.clone(),
+                    active: i == self.active_session_idx,
+                    split,
+                }
+            })
+            .collect()
+    }
+
+    /// Shows the `row`-th open shell.
+    pub fn show_shell(&mut self, row: usize) {
+        if let Some(&i) = self.shell_indices().get(row) {
+            self.active_session_idx = i;
+            if self.split.as_deref() == Some(self.sessions[i].id.as_str()) {
+                self.split = None;
+            }
+        }
+    }
+
+    /// Closes the `row`-th open shell, and its process with it.
+    pub fn close_shell(&mut self, row: usize) {
+        if let Some(&i) = self.shell_indices().get(row) {
+            self.close_session(i);
+        }
+    }
+
+    /// Opens another shell of the same kind, in the same folder, BESIDE the
+    /// `row`-th one, which stays the active one.
+    pub fn split_shell(&mut self, row: usize) {
+        let Some(&i) = self.shell_indices().get(row) else {
+            return;
+        };
+        let (shell, cwd) = (self.sessions[i].shell, self.sessions[i].cwd.clone());
+        let Some(shell) = shell else {
+            return;
+        };
+        let new = self.open_live_shell(shell, &cwd);
+        self.split = Some(self.sessions[new].id.clone());
+        self.active_session_idx = i;
+    }
+
+    /// The shell shown beside the active one, when there is a split.
+    pub fn split_live_mut(&mut self) -> Option<&mut pty::LiveTerminal> {
+        let id = self.split.clone()?;
+        self.live.get_mut(&id)
+    }
+
+    /// The session list as the view draws it: a label and whether shown.
+    pub fn session_list(&self) -> Vec<(String, bool)> {
+        let rows = self.shell_rows().into_iter();
+        rows.map(|r| (crawrad_term_screen::row_label(&r.title, &r.cwd), r.active))
+            .collect()
+    }
+
+    /// Answers what a row of the session list was asked.
+    pub fn on_row(&mut self, ask: crawrad_term_screen::SessionAsk) {
+        use crawrad_term_screen::SessionAsk as A;
+        match ask {
+            A::Show(row) => self.show_shell(row),
+            A::Split(row) => self.split_shell(row),
+            A::Close(row) => self.close_shell(row),
+        }
+    }
+
+    /// The shell a view types into: the shown one, or the one `beside` it.
+    pub fn live_for(&mut self, beside: bool) -> Option<&mut pty::LiveTerminal> {
+        match beside {
+            true => self.split_live_mut(),
+            false => self.active_live_mut(),
+        }
+    }
+
+    /// One frame of a view: tells its shell the grid the view measured,
+    /// and answers the screen to draw, `above` lines up the history.
+    pub fn frame(
+        &mut self,
+        beside: bool,
+        grid: Option<(u16, u16)>,
+        above: usize,
+    ) -> Option<crawrad_term_screen::TermScreen> {
+        let live = self.live_for(beside)?;
+        if let Some((columns, lines)) = grid {
+            live.resize(pty::GridSize { columns, lines });
+        }
+        Some(live.screen(above))
+    }
+
+    /// How many shells are running: one process per session that has one.
+    pub fn running(&self) -> usize {
+        self.live.len()
+    }
+
+    fn shell_indices(&self) -> Vec<usize> {
+        (0..self.sessions.len())
+            .filter(|i| !self.sessions[*i].is_welcome)
+            .collect()
+    }
 }
+
+/// One open shell, as the session list draws it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShellRow {
+    pub title: String,
+    pub cwd: String,
+    /// The one the terminal shows.
+    pub active: bool,
+    /// Shown beside the active one.
+    pub split: bool,
+}
+
+impl TerminalModel {}
 
 /// **The folder a new shell starts in**: the open file's, else the
 /// project's, else the current one.
@@ -204,7 +338,19 @@ impl TerminalModel {
             // leave a process behind (#168).
             let gone = self.sessions.remove(index);
             self.live.remove(&gone.id);
+            if self.split.as_deref() == Some(gone.id.as_str()) {
+                self.split = None;
+            }
+            // A tab before the active one moves it down a place; closing
+            // the active one shows its neighbour, else the last.
+            if index < self.active_session_idx {
+                self.active_session_idx -= 1;
+            }
             if self.active_session_idx >= self.sessions.len() {
+                self.active_session_idx = self.sessions.len() - 1;
+            }
+            // Never the Welcome page while a shell is still open.
+            if self.sessions[self.active_session_idx].is_welcome {
                 self.active_session_idx = self.sessions.len() - 1;
             }
         }

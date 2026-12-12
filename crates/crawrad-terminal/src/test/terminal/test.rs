@@ -130,3 +130,55 @@ fn an_interrupt_over_a_live_shell_answers_true() {
     );
     assert!(term.interrupt(), "a live shell is something to tell");
 }
+
+/// **The session list numbers a name used twice**, shows the one chosen,
+/// and closing a shell BEFORE the active one keeps the active one active
+/// -- it used to slide onto its neighbour.
+#[test]
+fn the_session_list_numbers_shows_and_closes_the_right_shell() {
+    let mut term = TerminalModel::new();
+    term.open_shell(ShellType::Pwsh, "a");
+    term.open_shell(ShellType::Cmd, "b");
+    term.open_shell(ShellType::Pwsh, "c");
+    let titles: Vec<String> = term.shell_rows().into_iter().map(|r| r.title).collect();
+    assert_eq!(
+        titles,
+        ["pwsh", "cmd", "pwsh (2)"],
+        "the Welcome page is not a shell"
+    );
+    assert!(term.shell_rows()[2].active, "the last opened is shown");
+
+    term.show_shell(1);
+    assert!(term.shell_rows()[1].active);
+    assert_eq!(term.active_session().unwrap().cwd, "b");
+
+    term.close_shell(0);
+    let rows = term.shell_rows();
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows[0].active,
+        "cmd is still the one shown after a shell before it closed"
+    );
+    assert_eq!(term.active_session().unwrap().cwd, "b");
+}
+
+/// **Closing the shell on show shows another shell**, never the Welcome
+/// page while shells are still open.
+#[test]
+fn closing_the_shown_shell_shows_another_one() {
+    let mut term = TerminalModel::new();
+    term.open_shell(ShellType::Pwsh, "a");
+    term.open_shell(ShellType::Cmd, "b");
+    term.show_shell(0);
+    term.close_shell(0);
+    assert!(
+        !term.active_session().unwrap().is_welcome,
+        "the Welcome page over an open shell"
+    );
+    assert_eq!(term.active_session().unwrap().cwd, "b");
+    term.close_shell(0);
+    assert!(
+        term.active_session().unwrap().is_welcome,
+        "no shell left: the Welcome page"
+    );
+}

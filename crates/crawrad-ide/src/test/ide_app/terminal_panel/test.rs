@@ -26,7 +26,7 @@ fn the_terminal_panel_is_a_terminal_you_type_into() {
         "CrawradPanelTerminal DSL disappeared from panels/terminal.rs"
     );
     assert!(
-        panels.contains("term_view = <TerminalView>"),
+        panels.contains("term_panes = <TermPanes>"),
         "the panel is not drawn by the terminal view: a label again?"
     );
     for gone in [
@@ -50,7 +50,9 @@ fn the_terminal_panel_is_a_terminal_you_type_into() {
         "what is typed into the view does not reach the shell"
     );
     assert!(
-        handler.contains(".resize(crawrad_terminal::pty::GridSize"),
+        handler.contains("self.terminal.frame(b, g, a)")
+            && include_str!("../../../../../crawrad-terminal/src/lib.rs")
+                .contains("live.resize(pty::GridSize { columns, lines })"),
         "the shell is never told the panel's size, and wraps at 80 columns"
     );
 }
@@ -189,5 +191,34 @@ fn the_ide_leaves_the_terminals_keys_alone() {
     assert!(
         body.contains("term.keeps(ke)"),
         "the IDE acts on keys the terminal took"
+    );
+}
+
+/// **Several shells, a session list, a split, and `+ ▾`** (#257): the panel
+/// holds the working area as one widget, the arrow beside the plus opens
+/// the choice of shells, and a row's asks and either pane's keys reach the
+/// model -- the split pane's to the shell beside, not the shown one.
+#[test]
+fn the_terminal_has_sessions_a_split_and_a_shell_menu() {
+    let panels = include_str!("../../../ide_app/panels/terminal.rs");
+    for part in [
+        "term_panes = <TermPanes>",
+        "term_shell_menu = <View>",
+        "btn_term_shells",
+    ] {
+        assert!(panels.contains(part), "{part} left the terminal panel");
+    }
+    let handler = include_str!("../../../ide_app/actions/terminal.rs");
+    assert!(
+        handler.contains("self.terminal.on_row(ask)"),
+        "a session row's ask is not answered"
+    );
+    assert!(
+        handler.contains("self.terminal.live_for(beside)"),
+        "the split pane's keys do not go to the shell beside"
+    );
+    assert!(
+        handler.contains("self.terminal.frame(b, g, a)"),
+        "the panes are not drawn each frame"
     );
 }
