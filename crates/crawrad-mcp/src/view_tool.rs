@@ -146,6 +146,8 @@ pub fn view_read_message(name: &str) -> Option<&'static str> {
         "editor.get_hover" => Some("Hover card read."),
         "view.get_dialog" => Some("Dialog read."),
         "view.get_status_bar" => Some("Status bar read."),
+        "view.get_terminal" => Some("Terminal read."),
+        "terminal.send" => Some("Typed into the terminal."),
         "view.get_history" => Some("History view read."),
         "view.get_designer" => Some("Designer bar read."),
         "view.get_welcome" => Some("Welcome page read."),
@@ -174,7 +176,7 @@ pub fn view_read_message(name: &str) -> Option<&'static str> {
 /// Formats the success envelope for a read-only view inspection tool call.
 pub fn view_read_result(name: &str, answer: Value) -> Option<ToolCallResult> {
     let said = view_read_message(name)?;
-    if name == "view.set_toolbox_filter" {
+    if name == "view.set_toolbox_filter" || name == "terminal.send" {
         return Some(ToolCallResult::success_json(answer, said));
     }
     Some(ToolCallResult::success_read_json(answer))

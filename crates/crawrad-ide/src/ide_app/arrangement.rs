@@ -398,6 +398,11 @@ impl IdeApp {
                 .item(layout::tab_of(*p))
                 .view(id!(btn_panel_close.icone.glyph));
             self.paint_chrome_icon(cx, &x, icon::Chrome::Close);
+            let max = self
+                .dock()
+                .item(layout::tab_of(*p))
+                .view(id!(btn_area_max.icone.glyph));
+            self.paint_chrome_icon(cx, &max, icon::Chrome::Maximize);
         }
         let head = self.painel(Panel::Terminal).view(id!(term_header));
         for (b, i) in [

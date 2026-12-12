@@ -31,6 +31,7 @@ pub mod note_anchor;
 pub mod note_icon;
 pub mod note_popup;
 pub mod notes_panel_view;
+pub mod output_view;
 pub mod release_size_view;
 pub mod review;
 pub mod scope_guides;
@@ -87,6 +88,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::combo_view::live_design(cx);
     crate::terminal_view::live_design(cx);
     crate::group_tabs::live_design(cx);
+    crate::output_view::live_design(cx);
     crate::term_sessions::live_design(cx);
     crate::model_effort_view::live_design(cx);
     crate::note_icon::live_design(cx);

@@ -809,3 +809,37 @@ fn two_shells_opened_at_once_are_two_running_shells() {
     term.open_live_shell(host_shell(), ".");
     assert_eq!(term.running(), 2);
 }
+
+/// **An agent types into the panel and reads it back** (#258): what
+/// `terminal.send` types runs in the shell the person sees, and
+/// `view.get_terminal` shows the screen -- with the answer the shell
+/// COMPUTED, never the echo of the line typed.
+#[test]
+fn send_types_into_the_shown_shell_and_snapshot_reads_it() {
+    let mut term = crate::TerminalModel::new();
+    term.agent = crate::agent::AgentTerminals::isolated();
+    let none = term.send_json(&serde_json::json!({ "text": "x" }));
+    assert_eq!(none["sent"], false, "no shell open: said, not pretended");
+    assert!(term.snapshot()["screen"].is_null());
+
+    term.open_live_shell(host_shell(), ".");
+    let (setup, ask, answer) = computed_marker();
+    assert_eq!(
+        term.send_json(&serde_json::json!({ "text": setup }))["sent"],
+        true
+    );
+    term.send_json(&serde_json::json!({ "text": ask }));
+    wait_for(term.active_live().expect("live"), answer);
+    let snap = term.snapshot();
+    let screen = snap["screen"].as_str().expect("the screen's text");
+    assert!(screen.lines().any(|l| l.trim() == answer), "{screen}");
+    assert_eq!(snap["sessions"][0]["active"], true);
+
+    let wrong = term.send_json(&serde_json::json!({ "text": "x", "row": 7 }));
+    assert!(
+        wrong["error"]
+            .as_str()
+            .unwrap()
+            .contains("no session row 7")
+    );
+}

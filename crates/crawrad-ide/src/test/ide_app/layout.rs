@@ -1258,3 +1258,77 @@ fn a_failed_build_opens_problems_whatever_the_mode() {
             >= 2
     );
 }
+
+/// **The terminal stays LAST in the area's tabs**, even when Problems opens
+/// after it (owner, 11/12/2026: "Terminal sempre fica por último, mesmo
+/// abrindo problems depois dele"), as VS Code orders its panel: the order is
+/// `Panel::BOTTOM`'s, not the order they were opened.
+#[test]
+fn the_terminal_tab_stays_last_whatever_opens_after_it() {
+    let (problems, terminal) = (
+        layout::tab_of(Panel::Problems),
+        layout::tab_of(Panel::Terminal),
+    );
+    let arrangement: HashMap<LiveId, DockItem> = HashMap::from([(
+        live_id!(bottom_group),
+        DockItem::Tabs {
+            tabs: vec![terminal],
+            selected: 0,
+            closable: true,
+        },
+    )]);
+    let joined = crawrad_runtime_makepad::dock::joined_group(arrangement, problems, &bottom_tabs())
+        .expect("the terminal has a group, so Problems joins it");
+    match joined.get(&live_id!(bottom_group)) {
+        Some(DockItem::Tabs { tabs, selected, .. }) => {
+            assert_eq!(
+                tabs,
+                &vec![problems, terminal],
+                "Problems before the terminal"
+            );
+            assert_eq!(*selected, 0, "the one just opened is the one shown");
+        }
+        other => panic!("the bottom group is gone: {other:?}"),
+    }
+}
+
+/// **The area's own controls, and the Output tab** (owner, 11/12/2026):
+/// every resource of the area carries the maximize; "Full output" left the
+/// Problems chips to be the Output tab ("Problems e Output"), before the
+/// terminal; and Problems' Errors/Warnings sit on the RIGHT of its header.
+#[test]
+fn the_area_has_a_maximize_an_output_tab_and_filters_on_the_right() {
+    let terminal = include_str!("../../ide_app/panels/terminal.rs");
+    let problems = include_str!("../../ide_app/panels/side_panels.rs");
+    let header = include_str!("../../ide_app/theme/widgets.rs");
+    let main = include_str!("../../ide_app/dsl_main.rs");
+    assert!(terminal.contains("btn_area_max") && header.contains("btn_area_max"));
+    let p = problems
+        .find("problems_header = <CrawradPanelHeader>")
+        .expect("Problems' header");
+    let head = &problems[p..p + problems[p..].find("problems_body").expect("its body")];
+    assert!(head.contains("btn_area_max"), "Problems has no maximize");
+    assert!(
+        !head.contains("chip_output"),
+        "Full output is a tab now, not a chip"
+    );
+    let (filler, errors) = (
+        head.find("<CrawradFiller>").unwrap(),
+        head.find("chip_errors").unwrap(),
+    );
+    assert!(
+        filler < errors,
+        "the filters are on the right of the header"
+    );
+    assert!(
+        main.contains("PanelOutput = <CrawradPanel>") && main.contains("out_view = <OutputView>")
+    );
+    let bottom = Panel::BOTTOM;
+    let at = |p: Panel| bottom.iter().position(|q| *q == p).unwrap();
+    assert!(at(Panel::Problems) < at(Panel::Output) && at(Panel::Output) < at(Panel::Terminal));
+    assert_eq!(
+        bottom.last(),
+        Some(&Panel::Terminal),
+        "the terminal is always last"
+    );
+}

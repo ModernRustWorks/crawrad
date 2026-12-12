@@ -508,6 +508,26 @@ impl Chrome {
                 Stroke,
             ],
 
+            // ---- maximize: four corners opening out, as VS Code draws it --
+            Self::Maximize => &[
+                MoveTo(3.0, 6.0),
+                LineTo(3.0, 3.0),
+                LineTo(6.0, 3.0),
+                Stroke,
+                MoveTo(10.0, 3.0),
+                LineTo(13.0, 3.0),
+                LineTo(13.0, 6.0),
+                Stroke,
+                MoveTo(13.0, 10.0),
+                LineTo(13.0, 13.0),
+                LineTo(10.0, 13.0),
+                Stroke,
+                MoveTo(6.0, 13.0),
+                LineTo(3.0, 13.0),
+                LineTo(3.0, 10.0),
+                Stroke,
+            ],
+
             // ---- the lock: the shackle first, the body over it ----------------
             //
             // The first draft read as a MUSHROOM on the contact sheet: a tiny

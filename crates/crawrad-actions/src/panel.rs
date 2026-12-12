@@ -69,6 +69,8 @@ pub enum Panel {
     TestOutput,
     /// What is wrong with the open form, under the editor.
     FormCheck,
+    /// The last build's whole output: VS Code's OUTPUT, in the area (#257).
+    Output,
 }
 
 impl Panel {
@@ -90,6 +92,7 @@ impl Panel {
         Self::Tests,
         Self::TestOutput,
         Self::FormCheck,
+        Self::Output,
     ];
 
     /// **The panels that live in the area under the editor**, as TABS of
@@ -108,6 +111,7 @@ impl Panel {
     /// ```
     pub const BOTTOM: &'static [Self] = &[
         Self::Problems,
+        Self::Output,
         Self::TestOutput,
         Self::FormCheck,
         Self::Terminal,
@@ -142,6 +146,7 @@ impl Panel {
             Self::Tests => "tests",
             Self::TestOutput => "testoutput",
             Self::FormCheck => "formcheck",
+            Self::Output => "output",
         }
     }
 
@@ -164,6 +169,7 @@ impl Panel {
             Self::Tests => "Tests",
             Self::TestOutput => "Test output",
             Self::FormCheck => "Form check",
+            Self::Output => "Output",
         }
     }
 

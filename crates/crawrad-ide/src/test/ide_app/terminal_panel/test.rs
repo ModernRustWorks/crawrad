@@ -135,7 +135,8 @@ fn every_terminal_header_icon_is_drawn_and_painted() {
     );
     for name in &drawn {
         assert!(
-            arrangement.contains(&format!("(id!({name}), icon::Chrome::")),
+            arrangement.contains(&format!("(id!({name}), icon::Chrome::"))
+                || arrangement.contains(&format!("id!({name}.icone.glyph)")),
             "{name} is drawn but nothing paints it: an empty square"
         );
     }
@@ -171,7 +172,7 @@ fn the_terminal_page_follows_the_model() {
         .expect("refresh_terminal");
     let body = &handler[refresh..];
     assert!(
-        body.contains("let live = self.terminal.active_live().is_some();")
+        body.contains("let live = self.terminal.has_screen();")
             && body.contains("set_visible(cx, live)"),
         "the page is not derived from whether a shell is live"
     );
@@ -203,7 +204,7 @@ fn the_terminal_has_sessions_a_split_and_a_shell_menu() {
     let panels = include_str!("../../../ide_app/panels/terminal.rs");
     for part in [
         "term_panes = <TermPanes>",
-        "term_shell_menu = <View>",
+        "term_shell_menu = <ShellMenu>",
         "btn_term_shells",
     ] {
         assert!(panels.contains(part), "{part} left the terminal panel");

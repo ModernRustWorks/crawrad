@@ -1,7 +1,7 @@
 //! Actions for the terminal panel: a simple terminal, as VS Code's (#200).
 
 use super::super::*;
-use makepad_code_editor::term_sessions::TermPanesWidgetRefExt;
+use makepad_code_editor::term_sessions::{ShellMenuWidgetRefExt, TermPanesWidgetRefExt};
 
 impl IdeApp {
     pub(in super::super) fn handle_terminal_actions(&mut self, cx: &mut Cx, actions: &Actions) {
@@ -10,25 +10,17 @@ impl IdeApp {
             return;
         }
         let clicked = |path: &[LiveId]| term_panel.button(path).clicked(actions);
-        let shells = [
-            (
-                ShellType::Pwsh,
-                clicked(id!(term_header.btn_term_new.button)) || clicked(id!(btn_card_pwsh)),
-            ),
-            (ShellType::Cmd, clicked(id!(btn_card_cmd))),
-            (ShellType::Wsl, clicked(id!(btn_card_wsl))),
-            (ShellType::GitBash, clicked(id!(btn_card_bash))),
-        ];
-        if let Some((shell, _)) = shells.into_iter().find(|(_, clicked)| *clicked) {
-            term_panel.view(id!(term_shell_menu)).set_visible(cx, false);
-            self.open_shell_here(cx, shell);
+        let menu = term_panel.shell_menu(id!(term_shell_menu));
+        let new = clicked(id!(term_header.btn_term_new.button)).then_some(0);
+        if let Some(i) = menu.chosen(actions).or(new) {
+            menu.close(cx);
+            self.open_shell_here(cx, ShellType::MENU[i]);
         } else if clicked(id!(term_header.btn_term_stop.button)) {
             self.stop_terminal();
         } else if clicked(id!(term_header.btn_term_trash.button)) {
-            self.terminal_command(cx, crawrad_actions::TerminalCommand::KillAll);
+            self.terminal.close_active(); // the one on show; Kill All is the menu's
         } else if clicked(id!(term_header.btn_term_shells.button)) {
-            let menu = term_panel.view(id!(term_shell_menu));
-            menu.set_visible(cx, !menu.visible());
+            menu.toggle(cx);
         } else if let Some(ask) = term_panel.term_panes(id!(term_panes)).asked(actions) {
             self.terminal.on_row(ask);
         } else if let Some((gesture, beside)) =
@@ -57,12 +49,8 @@ impl IdeApp {
         let here = crawrad_terminal::start_folder(self.host.active_file(), root.as_deref());
         let cwd = shell.cwd_for(&here);
         self.terminal.open_live_shell(shell, &cwd);
-        if self.terminal.active_live().is_none() {
-            self.status = self
-                .terminal
-                .sessions
-                .last()
-                .and_then(|s| s.buffer.last().cloned());
+        if let Some(why) = self.terminal.refused() {
+            self.status = Some(why);
         }
         self.show_panel(cx, Panel::Terminal);
         self.painel(Panel::Terminal)
@@ -86,7 +74,7 @@ impl IdeApp {
         // The page FOLLOWS the model: a re-laid dock rebuilds the panel,
         // and a page kept as a switch came back as "no shell" over a live one.
         let main = self.painel(Panel::Terminal).view(id!(term_main_area));
-        let live = self.terminal.active_live().is_some();
+        let live = self.terminal.has_screen();
         main.view(id!(term_welcome_view)).set_visible(cx, !live);
         main.view(id!(term_active_view)).set_visible(cx, live);
         let (rows, split) = (self.terminal.session_list(), self.terminal.split.is_some());

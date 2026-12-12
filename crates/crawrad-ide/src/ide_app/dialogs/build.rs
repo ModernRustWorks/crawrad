@@ -265,9 +265,8 @@ impl IdeApp {
         } else {
             if card.show_clicked(actions) {
                 if self.build.is_failed_run() {
-                    self.problems.filter = crawrad_host::problems::Filter::Output;
-                    self.show_panel(cx, Panel::Problems);
-                    self.write_problems(cx);
+                    self.show_panel(cx, Panel::Output);
+                    self.write_output(cx);
                 } else {
                     self.build
                         .switch_page(BuildPage::Command(self.build.active_or_last_mode()));

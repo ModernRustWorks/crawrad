@@ -470,8 +470,7 @@ fn after_failed_run_corner_card_is_hidden_and_problems_panel_holds_failure() {
 }
 
 #[test]
-fn show_output_on_failed_run_reveals_problems_panel_and_does_not_open_build_dialog() {
-    use crawrad_host::problems::Filter;
+fn show_output_on_failed_run_reveals_the_output_tab_and_does_not_open_build_dialog() {
     use crawrad_project::build_progress::BuildProgress;
     use crawrad_project::build_settings::BuildMode;
     use makepad_widgets::{
@@ -506,14 +505,11 @@ fn show_output_on_failed_run_reveals_problems_panel_and_does_not_open_build_dial
         !app.build.dialog,
         "Build dialog must NOT be opened on Show output for a failed Run"
     );
-    assert_eq!(
-        app.problems.filter,
-        Filter::Output,
-        "Problems panel must be revealed on its Output filter"
-    );
+    // "Full output" is the Output tab now (owner, 11/12/2026: "Problems e
+    // Output"), not a filter of Problems.
     assert!(
-        app.painel_a_vista(&app.arranjo(), crawrad_actions::Panel::Problems),
-        "Problems panel must be revealed"
+        app.painel_a_vista(&app.arranjo(), crawrad_actions::Panel::Output),
+        "the Output tab must be revealed with the run's whole output"
     );
 }
 

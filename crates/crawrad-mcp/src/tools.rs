@@ -644,6 +644,26 @@ pub fn build_tools_list_with_registry(
     });
 
     list.push(ToolDefinition {
+        name: "view.get_terminal".to_string(),
+        description: "[Operation: Read] The Terminal panel as the person sees it: `sessions` (one per open shell: `row`, `title`, `cwd`, `active`, `split`), `agent_terminals` (commands an agent runs: `id`, `command`, `done`), and `screen`, the text on the shown shell's screen (null with no shell open). Does not change the view".to_string(),
+        input_schema: json!({ "type": "object", "properties": {} }),
+    });
+
+    list.push(ToolDefinition {
+        name: "terminal.send".to_string(),
+        description: "[Operation: Write] Types into the IDE's own Terminal panel, as the person would: `text` into the shown shell -- or into session `row` from view.get_terminal, shown first -- then Enter unless `enter` is false. The command runs in the shell the person sees; read its answer with view.get_terminal. With no shell open it says so: terminal.new opens one".to_string(),
+        input_schema: json!({
+            "type": "object",
+            "properties": {
+                "text": { "type": "string", "description": "What to type, e.g. a command line" },
+                "row": { "type": "integer", "description": "The session row from view.get_terminal; the shown shell when left out" },
+                "enter": { "type": "boolean", "description": "Press Enter after the text; true when left out" }
+            },
+            "required": ["text"]
+        }),
+    });
+
+    list.push(ToolDefinition {
         name: "view.get_history".to_string(),
         description: "[Operation: Read] The local history view of the file in the centre: whether it is open, the file path, mode (differences, information, contents), entries, selected copy index, change blocks count and active block, and clickable control rects [x, y, w, h]".to_string(),
         input_schema: json!({

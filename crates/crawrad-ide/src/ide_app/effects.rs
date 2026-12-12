@@ -101,13 +101,7 @@ impl IdeApp {
         if let Some(why) = crawrad_mcp::dialogs::modal_refusal(self.modal_open(), &label) {
             return Some(why.to_string());
         }
-        let unmet = crawrad_actions::by_id(action_id)
-            .map(|a| a.enabled.need)
-            .filter(|n| !n.met(&ctx));
-        (!on).then(|| match unmet {
-            Some(n) => format!("{label} needs {}", n.reason()),
-            None => format!("{label} is not available now"),
-        })
+        crawrad_actions::refusal_text(action_id, &label, on, &ctx)
     }
 
     #[note("ide-app-effects-ideapp-apply-effect")]

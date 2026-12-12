@@ -580,36 +580,27 @@ live_design! {
         target = <CrawradListRowOverlay> { width: Fill, height: Fill }
     }
 
+    pub CrawradErrorChip = <CrawradProblemChip> {
+        draw_bg: { fill: (CRAWRAD_ERROR_CHIP), border: (CRAWRAD_ERROR_CHIP) }
+        draw_text: {
+            color: (CRAWRAD_ERROR_CHIP_TEXT), color_hover: (CRAWRAD_ERROR_CHIP_TEXT)
+            color_down: (CRAWRAD_ERROR_CHIP_TEXT), color_focus: (CRAWRAD_ERROR_CHIP_TEXT)
+        }
+    }
+
     pub CrawradPanelProblems = <CrawradPanel> {
         width: Fill, height: Fill,
         flow: Down,
 
         problems_header = <CrawradPanelHeader> {
             title = { text: "" }
-            chip_errors = <CrawradProblemChip> {
-                draw_bg: { fill: (CRAWRAD_ERROR_CHIP), border: (CRAWRAD_ERROR_CHIP) }
-                draw_text: {
-                    color: (CRAWRAD_ERROR_CHIP_TEXT), color_hover: (CRAWRAD_ERROR_CHIP_TEXT)
-                    color_down: (CRAWRAD_ERROR_CHIP_TEXT), color_focus: (CRAWRAD_ERROR_CHIP_TEXT)
-                }
-            }
-            chip_warnings = <CrawradProblemChip> {}
-            chip_panics = <CrawradProblemChip> {
-                visible: false
-                draw_bg: { fill: (CRAWRAD_ERROR_CHIP), border: (CRAWRAD_ERROR_CHIP) }
-                draw_text: {
-                    color: (CRAWRAD_ERROR_CHIP_TEXT), color_hover: (CRAWRAD_ERROR_CHIP_TEXT)
-                    color_down: (CRAWRAD_ERROR_CHIP_TEXT), color_focus: (CRAWRAD_ERROR_CHIP_TEXT)
-                }
-            }
-            chip_output = <CrawradProblemChip> {
-                draw_text: {
-                    color: (CRAWRAD_TEXTO_TERCIARIO), color_hover: (CRAWRAD_TEXTO_TERCIARIO)
-                    color_down: (CRAWRAD_TEXTO_TERCIARIO), color_focus: (CRAWRAD_TEXTO_TERCIARIO)
-                }
-            }
             <CrawradFiller> {}
             reason = <CrawradLabel> { draw_text: { color: (CRAWRAD_ERRO) } text: "" }
+            // the filters, on the right as VS Code has them
+            chip_errors = <CrawradErrorChip> {}
+            chip_warnings = <CrawradProblemChip> {}
+            chip_panics = <CrawradErrorChip> { visible: false }
+            btn_area_max = <CrawradDrawnIconButton> {}
             btn_panel_close = <CrawradDrawnPanelClose> {}
         }
 

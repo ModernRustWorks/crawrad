@@ -130,11 +130,42 @@ pub fn joined_group(
         _ => None,
     })?;
     take_out(&mut arrangement, mine);
+    // In `siblings`' order, not the order they were opened: the owner wants
+    // the terminal LAST even when Problems opens after it, as VS Code has it.
+    let rank = |t: &LiveId| siblings.iter().position(|s| s == t);
     if let Some(DockItem::Tabs { tabs, selected, .. }) = arrangement.get_mut(&group) {
-        tabs.push(mine);
-        *selected = tabs.len() - 1;
+        let after = tabs
+            .iter()
+            .position(|t| rank(t).zip(rank(&mine)).is_some_and(|(a, m)| a > m));
+        let at = after.unwrap_or(tabs.len());
+        tabs.insert(at, mine);
+        *selected = at;
     }
     Some(arrangement)
+}
+
+/// Maximizes the area that holds `tab`, or restores it from `was`.
+#[note("dock-toggled-max")]
+pub fn toggled_max(
+    mut arrangement: HashMap<LiveId, DockItem>,
+    tab: LiveId,
+    was: Option<SplitterAlign>,
+) -> Option<(HashMap<LiveId, DockItem>, Option<SplitterAlign>)> {
+    let group = group_id(&arrangement, tab)?;
+    let split = arrangement.values_mut().find_map(|item| match item {
+        DockItem::Splitter { align, b, .. } if *b == group => Some(align),
+        _ => None,
+    })?;
+    let before = *split;
+    *split = was.unwrap_or(SplitterAlign::FromA(0.0));
+    Some((arrangement, was.is_none().then_some(before)))
+}
+
+fn group_id(arrangement: &HashMap<LiveId, DockItem>, tab: LiveId) -> Option<LiveId> {
+    arrangement.iter().find_map(|(id, item)| match item {
+        DockItem::Tabs { tabs, .. } if tabs.contains(&tab) => Some(*id),
+        _ => None,
+    })
 }
 
 /// `mine` in a new strip under the group that holds `anchor`.
