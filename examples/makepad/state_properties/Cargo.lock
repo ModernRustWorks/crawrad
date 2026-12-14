@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "crawrad-note"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "crawrad-note-format",
  "proc-macro2",
@@ -137,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "crawrad-note-format"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proc-macro2",
  "quote",

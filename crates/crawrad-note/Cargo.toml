@@ -1,11 +1,12 @@
 [package]
 name = "crawrad-note"
-version = "0.1.0"
-description = "Turns CrawRAD IDE notes into rustdoc: #[note(\"id\")] reads .crawrad/notes/<id>.md"
+version = "0.1.1"
+description = "Keep long documentation in Markdown files beside the code: #[note(\"id\")] turns them into rustdoc. Works in any Rust project, no IDE needed."
 edition.workspace = true
 license = "MIT OR Apache-2.0"
 authors.workspace = true
 repository = "https://github.com/ModernRustWorks/crawrad"
+homepage = "https://www.isaquepinheiro.com.br/crawrad"
 readme = "README.md"
 keywords = ["crawrad", "rustdoc", "documentation", "notes", "ide"]
 categories = ["development-tools"]

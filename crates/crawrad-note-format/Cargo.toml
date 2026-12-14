@@ -1,11 +1,12 @@
 [package]
 name = "crawrad-note-format"
-version = "0.1.0"
-description = "The CrawRAD note file: YAML front matter + markdown body, shared by the IDE, the #[note] macro and the CLI"
+version = "0.1.1"
+description = "Reads, checks and writes the Markdown notes behind crawrad-note's #[note] macro, for tools and editor plugins of your own."
 edition.workspace = true
 license = "MIT OR Apache-2.0"
 authors.workspace = true
 repository = "https://github.com/ModernRustWorks/crawrad"
+homepage = "https://www.isaquepinheiro.com.br/crawrad"
 readme = "README.md"
 keywords = ["crawrad", "rustdoc", "documentation", "notes", "ide"]
 categories = ["development-tools"]

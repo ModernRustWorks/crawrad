@@ -1,4 +1,5 @@
-//! Turns CrawRAD IDE notes into rustdoc: `#[note("id")]` reads `.crawrad/notes/<id>.md`.
+//! Keeps long documentation in Markdown files beside the code: `#[note("id")]` reads
+//! `.crawrad/notes/<id>.md` and turns it into rustdoc. Works in any Rust project, no IDE needed.
 //!
 //! # Usage
 //!
@@ -23,7 +24,7 @@ use proc_macro::TokenStream;
 mod expand;
 mod parse;
 
-/// Transforms an IDE note from `.crawrad/notes/<id>.md` into rustdoc (`#[doc = "..."]`)
+/// Transforms a note from `.crawrad/notes/<id>.md` into rustdoc (`#[doc = "..."]`)
 /// and makes cargo rebuild the crate when the note changes.
 #[proc_macro_attribute]
 pub fn note(attr: TokenStream, item: TokenStream) -> TokenStream {
