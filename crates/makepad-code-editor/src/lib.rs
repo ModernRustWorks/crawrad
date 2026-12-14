@@ -18,6 +18,7 @@ pub mod group_tabs;
 pub mod gutter;
 pub mod gutter_mark;
 pub mod history;
+pub mod history_lanes;
 pub mod inlays;
 pub mod iter;
 pub mod layout;
@@ -93,6 +94,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::model_effort_view::live_design(cx);
     crate::note_icon::live_design(cx);
     crate::notes_panel_view::live_design(cx);
+    crate::history_lanes::live_design(cx);
     crate::source_control_view::live_design(cx);
     crate::tests_panel_view::live_design(cx);
     crate::environment_view::live_design(cx);

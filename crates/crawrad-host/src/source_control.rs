@@ -273,6 +273,8 @@ pub struct SourceControl {
     pub history_open: bool,
     /// The commits as git last gave them, read when the history opens.
     history: Vec<crawrad_vcs::log::Commit>,
+    /// The graph's lanes beside each commit of `history`, in its order.
+    graph: Vec<crawrad_vcs::graph::Row>,
 }
 
 impl SourceControl {
@@ -743,6 +745,10 @@ impl SourceControl {
             .clone()
             .ok_or_else(|| Blocked::NoRepository.say())?;
         self.history = commands::history(&root, HISTORY_ROWS + 1)?;
+        // Read with the same order and count: row i of the graph is the
+        // lanes of commit i of the list.
+        let nodes = commands::history_parents(&root, HISTORY_ROWS + 1)?;
+        self.graph = crawrad_vcs::graph::rows(&nodes);
         self.history_open = true;
         Ok(())
     }
@@ -804,15 +810,25 @@ impl SourceControl {
     #[note("source-control-view-history")]
     pub fn view_history(&self) -> Vec<HistoryParts> {
         let now = crawrad_vcs::log::now();
+        // Every row as wide as the widest, so the hashes stand in one column
+        // whatever the graph does beside them.
+        let width = (self.graph.iter().take(HISTORY_ROWS))
+            .map(|row| row.width)
+            .max()
+            .unwrap_or(0);
         self.history
             .iter()
             .take(HISTORY_ROWS)
-            .map(|commit| {
+            .enumerate()
+            .map(|(i, commit)| {
                 let ago = crawrad_vcs::log::ago(crawrad_vcs::log::elapsed_since(commit.when, now));
+                let row = self.graph.get(i).cloned().unwrap_or_default();
+                let lanes = (width, row.node, row.up, row.down, row.joins);
                 (
                     commit.short().to_string(),
                     commit.subject.clone(),
                     format!("{} - {ago}", commit.author),
+                    lanes,
                 )
             })
             .collect()
@@ -1032,7 +1048,12 @@ pub type HeadParts = (String, String, String, bool, String, String);
 pub type RowParts = (bool, String, String, String, bool, bool, bool, bool);
 
 /// One row of the history: `(short hash, subject, who and how long ago)`.
-pub type HistoryParts = (String, String, String);
+/// The lanes are `(width, node, up, down, joins)`, as
+/// [`crawrad_vcs::graph::Row`] has them, with the width of the widest row.
+pub type HistoryParts = (String, String, String, Lanes);
+
+/// One row of the history graph, in the shape the panel draws.
+pub type Lanes = (usize, usize, Vec<usize>, Vec<usize>, Vec<usize>);
 
 impl SourceControl {
     /// The head, ready to paint.
