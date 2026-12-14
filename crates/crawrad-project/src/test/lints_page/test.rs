@@ -53,7 +53,7 @@ fn nothing_is_written_until_save_and_comments_survive() {
     let mut page = LintsPage::open(&p.0, None);
     page.level(1, 1).expect("warn");
     page.add("clippy::expect-used").expect("added");
-    page.remove(0);
+    page.remove(0).expect("removed");
     assert_eq!(
         std::fs::read_to_string(p.0.join("Cargo.toml")).expect("read"),
         MANIFEST,
@@ -96,4 +96,19 @@ fn a_package_that_inherits_the_workspace_s_lints_is_read_only() {
     assert!(!page.editable());
     assert!(page.note().contains("workspace"), "{}", page.note());
     assert!(page.add("clippy::unwrap_used").is_err());
+}
+
+#[test]
+fn a_refusal_is_said_over_the_list_until_the_next_change() {
+    let p = project("refused", MANIFEST);
+    let mut page = LintsPage::open(&p.0, None);
+    let done = page.add("not a lint");
+    let (note, ..) = page.answer(done);
+    assert!(note.contains("clippy::name"), "{note}");
+    let done = page.add("clippy::expect_used");
+    let (note, ..) = page.answer(done);
+    assert!(
+        note.contains("[lints]"),
+        "back to the page's own line: {note}"
+    );
 }

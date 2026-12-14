@@ -34,6 +34,7 @@ pub mod note_icon;
 pub mod note_popup;
 pub mod notes_panel_view;
 pub mod output_view;
+pub mod portal_rows;
 pub mod release_size_view;
 pub mod review;
 pub mod scope_guides;

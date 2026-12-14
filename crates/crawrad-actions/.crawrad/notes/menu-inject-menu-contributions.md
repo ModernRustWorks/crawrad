@@ -7,7 +7,7 @@ author:
 created: 
 title: "inject_menu_contributions"
 tags: []
-signature: "pub fn inject_menu_contributions (target_menu : Menu , rows : & mut Vec < Row > , contributions : & [crawrad_extension_api :: contribution :: MenuContribution] , registry : Option < & crate :: capability :: CapabilityRegistry > , ctx : & Context ,)"
+signature: "pub fn inject_menu_contributions < C > (target_menu : Menu , rows : & mut Vec < Row > , contributions : & [C] , registry : Option < & crate :: capability :: CapabilityRegistry > , ctx : & Context ,) where C : std :: borrow :: Borrow < crawrad_extension_api :: contribution :: MenuContribution > ,"
 ---
 
 Injects extension menu contributions into the target menu.

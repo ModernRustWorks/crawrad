@@ -11,6 +11,9 @@ use makepad_widgets::*;
 /// many times the last build found it, or `None` when nothing was counted).
 pub type LintRowParts = (String, usize, Option<usize>);
 
+/// The page: the note over the list, the rows, and whether it may change.
+pub type LintsParts = (String, Vec<LintRowParts>, bool);
+
 /// The four levels, in the buttons' order.
 pub const LEVELS: [&str; 4] = ["allow", "warn", "deny", "forbid"];
 
@@ -37,13 +40,11 @@ live_design! {
     use link::shaders::*;
     use link::widgets::*;
     use link::theme::*;
+    // The panel's own text styles, shared with the Form check panel.
+    use crate::form_check_view::*;
 
-    LintText = <Label> {
-        width: Fit, height: Fit,
-        draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } color: #e7e7ea }
-        text: ""
-    }
-    LintMuted = <LintText> { draw_text: { color: #8d9093 } }
+    LintText = <CheckText> {}
+    LintMuted = <CheckMuted> {}
 
     // One level of the four: the chosen one filled, the others outlined.
     LintLevel = <Button> {
@@ -64,7 +65,7 @@ live_design! {
         level_2 = <LintLevel> { text: "deny" }
         level_3 = <LintLevel> { text: "forbid" }
         remove = <Button> {
-            width: 24.0, height: 22.0, text: "✕",
+            width: 62.0, height: 22.0, text: "Remove",
             draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #8d9093 color_hover: #f0a39c }
             draw_bg: { border_radius: 3.0, border_size: 0.0, color: #00000000, color_hover: #3a2626, color_down: #3a2626 }
         }
@@ -119,15 +120,16 @@ impl Widget for LintsView {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
-        while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
-            let list = step.as_portal_list();
-            let Some(mut list) = list.borrow_mut() else {
-                continue;
-            };
-            list.set_item_range(cx, 0, self.rows.len());
-            while let Some(i) = list.next_visible_item(cx) {
-                let Some((name, level, found)) = self.rows.get(i) else {
-                    continue;
+        let (rows, editable) = (&self.rows, self.editable);
+        crate::portal_rows::draw_portal_rows(
+            &mut self.view,
+            cx,
+            scope,
+            walk,
+            rows.len(),
+            |cx, scope, list, i| {
+                let Some((name, level, found)) = rows.get(i) else {
+                    return;
                 };
                 let item = list.item(cx, i, live_id!(LintRow));
                 item.label(id!(name)).set_text(cx, name);
@@ -137,8 +139,7 @@ impl Widget for LintsView {
                 };
                 item.label(id!(found)).set_text(cx, &found);
                 for (l, id) in LEVEL_IDS.iter().enumerate() {
-                    let on = l == *level;
-                    let (bg, ink) = match on {
+                    let (bg, ink) = match l == *level {
                         true => (
                             vec4(0.910, 0.569, 0.290, 1.0),
                             vec4(0.106, 0.114, 0.122, 1.0),
@@ -146,25 +147,30 @@ impl Widget for LintsView {
                         false => (vec4(0.0, 0.0, 0.0, 0.0), vec4(0.788, 0.796, 0.808, 1.0)),
                     };
                     let button = item.button(&[*id]);
+                    // Every state of the text and the fill: a button keeps
+                    // whichever state it was last in, and with only `color`
+                    // set the chosen level's word was drawn unreadable.
                     button.apply_over(
                         cx,
-                        live! { draw_bg: { color: (bg) } draw_text: { color: (ink) } },
+                        live! {
+                            draw_bg: { color: (bg), color_hover: (bg), color_down: (bg), color_focus: (bg) }
+                            draw_text: { color: (ink), color_hover: (ink), color_down: (ink), color_focus: (ink) }
+                        },
                     );
-                    button.set_enabled(cx, self.editable);
+                    button.set_enabled(cx, editable);
                 }
-                item.button(id!(remove)).set_visible(cx, self.editable);
+                item.button(id!(remove)).set_visible(cx, editable);
                 item.draw_all(cx, scope);
-            }
-        }
-        DrawStep::done()
+            },
+        )
     }
 }
 
 impl LintsView {
     /// Paints the note and the rows. `editable` is false when the project
     /// takes its lints from the workspace: they are changed there.
-    pub fn set_view(&mut self, cx: &mut Cx, note: &str, rows: Vec<LintRowParts>, editable: bool) {
-        self.view.label(id!(note)).set_text(cx, note);
+    pub fn set_view(&mut self, cx: &mut Cx, (note, rows, editable): LintsParts) {
+        self.view.label(id!(note)).set_text(cx, &note);
         self.view.view(id!(add_row)).set_visible(cx, editable);
         self.rows = rows;
         self.editable = editable;
@@ -198,9 +204,9 @@ impl LintsView {
 }
 
 impl LintsViewRef {
-    pub fn set_view(&self, cx: &mut Cx, note: &str, rows: Vec<LintRowParts>, editable: bool) {
+    pub fn set_view(&self, cx: &mut Cx, parts: LintsParts) {
         if let Some(mut inner) = self.borrow_mut() {
-            inner.set_view(cx, note, rows, editable);
+            inner.set_view(cx, parts);
         }
     }
 

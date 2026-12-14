@@ -32,6 +32,7 @@ use crawrad_host::disk_watch::DiskWatch;
 use crawrad_host::source_control::SourceControl;
 use crawrad_insight::lsp_cell::LspCell;
 use crawrad_ir::{NodeId, Value};
+use crawrad_project::lints_page::LintsPage;
 use makepad_code_editor::{terminal_view::TerminalViewWidgetRefExt, *};
 use makepad_widgets::splitter::SplitterAlign;
 use makepad_widgets::*;
@@ -729,7 +730,7 @@ pub struct IdeApp {
     options: bool,
     /// Project › Options… open: the project folder and the dialog's state.
     #[rust]
-    project_options: Option<(PathBuf, ProjectOptionsState)>,
+    project_options: Option<(PathBuf, ProjectOptionsState, LintsPage)>,
     /// The chosen page in its tree.
     #[rust]
     secao: OptionsCategory,

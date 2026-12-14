@@ -7,7 +7,7 @@ author:
 created: 
 title: "rows_with_scheme_and_contributions"
 tags: []
-signature: "pub fn rows_with_scheme_and_contributions (menu : Menu , ctx : & Context , scheme : crate :: KeymapScheme , registry : Option < & crate :: capability :: CapabilityRegistry > , contributions : & [crawrad_extension_api :: contribution :: MenuContribution] ,) -> Vec < Row >"
+signature: "pub fn rows_with_scheme_and_contributions < C > (menu : Menu , ctx : & Context , scheme : crate :: KeymapScheme , registry : Option < & crate :: capability :: CapabilityRegistry > , contributions : & [C] ,) -> Vec < Row > where C : std :: borrow :: Borrow < crawrad_extension_api :: contribution :: MenuContribution > ,"
 ---
 
 The rows of a menu, including dynamic contributions from extensions.

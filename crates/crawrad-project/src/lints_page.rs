@@ -12,6 +12,12 @@ use std::path::{Path, PathBuf};
 use crate::diagnostics_model::{Diagnostic, by_lint};
 use crate::lints::{Level, Lints};
 
+/// One row: `(tool::name, level index, times the last build found it)`.
+pub type Row = (String, usize, Option<usize>);
+
+/// What the page draws: the note, the rows, and whether it may change.
+pub type Parts = (String, Vec<Row>, bool);
+
 /// The levels in the page's order: the buttons' index.
 pub const LEVELS: [Level; 4] = [Level::Allow, Level::Warn, Level::Deny, Level::Forbid];
 
@@ -22,6 +28,8 @@ pub struct LintsPage {
     lints: Result<Lints, String>,
     counts: BTreeMap<String, usize>,
     changed: bool,
+    /// Why the last change was refused, shown over the list until the next.
+    refused: Option<String>,
 }
 
 impl LintsPage {
@@ -42,6 +50,7 @@ impl LintsPage {
             lints,
             counts,
             changed: false,
+            refused: None,
         }
     }
 
@@ -53,8 +62,12 @@ impl LintsPage {
             .is_ok_and(|lints| !lints.inherits_the_workspace())
     }
 
-    /// The line over the list: what the page edits, or why it cannot.
+    /// The line over the list: why the last change was refused, else what
+    /// the page edits, or why it cannot.
     pub fn note(&self) -> String {
+        if let Some(why) = &self.refused {
+            return why.clone();
+        }
         match &self.lints {
             Err(why) => why.clone(),
             Ok(lints) if lints.inherits_the_workspace() => {
@@ -69,7 +82,7 @@ impl LintsPage {
     }
 
     /// The rows: `(tool::name, level index, times found)`.
-    pub fn rows(&self) -> Vec<(String, usize, Option<usize>)> {
+    pub fn rows(&self) -> Vec<Row> {
         let Ok(lints) = &self.lints else {
             return Vec::new();
         };
@@ -102,16 +115,30 @@ impl LintsPage {
     }
 
     /// Takes row `row`'s lint out of the table.
-    pub fn remove(&mut self, row: usize) {
+    ///
+    /// # Errors
+    ///
+    /// The manifest could not be read, so there is no table to change.
+    pub fn remove(&mut self, row: usize) -> Result<(), String> {
         let Some((key, ..)) = self.rows().get(row).cloned() else {
-            return;
+            return Ok(());
         };
         let (tool, name) = split(&key);
-        if let Ok(lints) = self.lints.as_mut()
-            && lints.remove(tool, name)
-        {
-            self.changed = true;
-        }
+        self.changed |= self.lints_mut()?.remove(tool, name);
+        Ok(())
+    }
+
+    /// Takes the outcome of a change -- a refusal is kept for the note -- and
+    /// answers what the page draws now.
+    pub fn answer(&mut self, done: Result<(), String>) -> Parts {
+        self.refused = done.err();
+        self.parts()
+    }
+
+    /// Everything the page draws: the note, the rows, and whether it may be
+    /// changed -- in the shape the view takes.
+    pub fn parts(&self) -> Parts {
+        (self.note(), self.rows(), self.editable())
     }
 
     /// Adds a lint typed as `tool::name`, or a bare name for rustc's own

@@ -271,7 +271,8 @@ pub fn recent_rows(items: &[(String, std::path::PathBuf)]) -> Vec<Row> {
 
 #[note("menu-rows-with-scheme")]
 pub fn rows_with_scheme(menu: Menu, ctx: &Context, scheme: crate::KeymapScheme) -> Vec<Row> {
-    rows_with_scheme_and_contributions(menu, ctx, scheme, None, &[])
+    let none: &[crawrad_extension_api::contribution::MenuContribution] = &[];
+    rows_with_scheme_and_contributions(menu, ctx, scheme, None, none)
 }
 
 #[note("menu-hidden-by-twin")]
@@ -368,13 +369,16 @@ fn or_nothing_here(mut out: Vec<Row>) -> Vec<Row> {
 }
 
 #[note("menu-rows-with-scheme-and-contributions")]
-pub fn rows_with_scheme_and_contributions(
+pub fn rows_with_scheme_and_contributions<C>(
     menu: Menu,
     ctx: &Context,
     scheme: crate::KeymapScheme,
     registry: Option<&crate::capability::CapabilityRegistry>,
-    contributions: &[crawrad_extension_api::contribution::MenuContribution],
-) -> Vec<Row> {
+    contributions: &[C],
+) -> Vec<Row>
+where
+    C: std::borrow::Borrow<crawrad_extension_api::contribution::MenuContribution>,
+{
     let actions = drawn_actions(menu, ctx, scheme);
     let mut out = sectioned_rows(actions, |a| a.place.section, true, ctx);
     inject_menu_contributions(menu, &mut out, contributions, registry, ctx);
@@ -453,16 +457,18 @@ pub fn submenu_rows(
 }
 
 #[note("menu-inject-menu-contributions")]
-pub fn inject_menu_contributions(
+pub fn inject_menu_contributions<C>(
     target_menu: Menu,
     rows: &mut Vec<Row>,
-    contributions: &[crawrad_extension_api::contribution::MenuContribution],
+    contributions: &[C],
     registry: Option<&crate::capability::CapabilityRegistry>,
     ctx: &Context,
-) {
+) where
+    C: std::borrow::Borrow<crawrad_extension_api::contribution::MenuContribution>,
+{
     use crawrad_extension_api::contribution::MenuPosition;
 
-    for contrib in contributions {
+    for contrib in contributions.iter().map(std::borrow::Borrow::borrow) {
         if !contrib.target.eq_ignore_ascii_case(target_menu.title()) {
             continue;
         }
