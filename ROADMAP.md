@@ -141,7 +141,7 @@ timeline
 | 🐍 Editor | Python with Rust through PyO3 | [#166](https://github.com/ModernRustWorks/crawrad/issues/166) |
 | ✔️ Quality | Lint manager for rustc, Clippy and custom rules | [#167](https://github.com/ModernRustWorks/crawrad/issues/167) |
 | 💻 Terminal | Built-in terminal panel | [#168](https://github.com/ModernRustWorks/crawrad/issues/168) |
-| 📝 Notes | The note crate published for any Rust project | [#169](https://github.com/ModernRustWorks/crawrad/issues/169) |
+| 📝 Notes | The note command for any editor, as the `crawrad` crate on crates.io | [#263](https://github.com/ModernRustWorks/crawrad/issues/263) |
 
 <div align="center">
 
