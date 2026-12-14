@@ -168,12 +168,9 @@ impl McpServer {
         };
         let args = &args_val;
         if let Some(answer) = app.scm_tool(cx, name, args) {
-            let outcome = if answer.is_ok() { "applied" } else { "error" };
+            let (result, outcome) = crawrad_mcp::scm_tool::result(name, answer);
             self.record_audit(name, args, outcome);
-            return match answer {
-                Ok(data) => crawrad_mcp::scm_tool::result(name, data),
-                Err(why) => ToolCallResult::error_text("scm-refused", why),
-            };
+            return result;
         }
         // The tools that only read a part of the view: what each answers and
         // the line it says, audited and answered alike.

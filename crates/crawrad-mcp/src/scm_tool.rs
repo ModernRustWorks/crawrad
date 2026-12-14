@@ -113,15 +113,21 @@ pub fn definitions() -> Vec<ToolDefinition> {
     ]
 }
 
-/// The answer envelope: a read is answered as data; a write also says, in
-/// its own words, what it did.
-pub fn result(name: &str, data: serde_json::Value) -> crate::protocol::ToolCallResult {
+/// The answer envelope, and the audit's word for it. A read is answered as
+/// data; a write also says, in its own words, what it did.
+pub fn result(
+    name: &str,
+    answer: Result<serde_json::Value, String>,
+) -> (crate::protocol::ToolCallResult, &'static str) {
     use crate::protocol::ToolCallResult;
-    match name {
-        "scm.blame" | "scm.conflicts" => ToolCallResult::success_read_json(data),
-        _ => {
+    match answer {
+        Err(why) => (ToolCallResult::error_text("scm-refused", why), "error"),
+        Ok(data) if matches!(name, "scm.blame" | "scm.conflicts") => {
+            (ToolCallResult::success_read_json(data), "applied")
+        }
+        Ok(data) => {
             let said = data["said"].as_str().unwrap_or("done").to_string();
-            ToolCallResult::success_json(data, said)
+            (ToolCallResult::success_json(data, said), "applied")
         }
     }
 }

@@ -34,9 +34,32 @@ pub const TOOLS: [&str; 9] = [
     "scm.resolve",
 ];
 
+/// What a tool answers: its data, or the sentence that says why not.
+pub type Answer = Result<Value, String>;
+
 /// Whether a tool only reads: the IDE repaints nothing after one of these.
 pub fn reads_only(name: &str) -> bool {
     matches!(name, "scm.blame" | "scm.conflicts")
+}
+
+/// [`run`] for the IDE: reads git first when the panel never did, and says
+/// whether the repository may have changed, so the caller repaints.
+pub fn run_in(
+    sc: &mut SourceControl,
+    project: &Path,
+    name: &str,
+    args: &Value,
+) -> Option<(Answer, bool)> {
+    if !TOOLS.contains(&name) {
+        return None;
+    }
+    if sc.root().is_none()
+        && let Err(why) = sc.open(project)
+    {
+        return Some((Err(why), false));
+    }
+    let answer = run(sc, name, args)?;
+    Some((answer, !reads_only(name)))
 }
 
 /// Runs one Source Control tool.
