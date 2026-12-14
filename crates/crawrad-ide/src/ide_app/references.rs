@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use crawrad_actions::{Args, Panel};
+use crawrad_host::conflict_lens as conflicts;
 use crawrad_host::references::{Hit, Row, same_file};
 use crawrad_lsp::code_lens::{self, LensKind};
 use crawrad_lsp::protocol::Location;
@@ -99,14 +100,15 @@ impl IdeApp {
         if let Some(lenses) = lenses {
             cv.set_lenses(cx, &code_lens::rows(&lenses));
         }
-        let Some(line) = cv.take_lens_click() else {
+        cv.set_conflict_lenses(cx, &conflicts::rows(&self.texto_na_vista));
+        let Some(line) = cv.take_lens_click_or(cx, conflicts::settle(&self.texto_na_vista)) else {
             return;
         };
         drop(cv);
         let shown = self.lsp_hints.code_lenses.shown();
         match code_lens::at_line(&shown, line).map(|c| (&c.title, &c.kind)) {
             Some((title, LensKind::ShowLocations(places))) => {
-                let panel = crawrad_actions::Args::text("panel", Panel::References.id());
+                let panel = Args::text("panel", Panel::References.id());
                 self.execute_with(cx, "layout.show_panel", panel);
                 self.show_places(cx, title, places.clone());
             }

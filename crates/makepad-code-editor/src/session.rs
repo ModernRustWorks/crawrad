@@ -130,6 +130,16 @@ impl CodeSession {
     /// See [`CodeDocument::set_lenses`]. Recomputes the y cache. Returns whether anything changed.
     pub fn set_lenses(&self, lenses: &[(usize, String)]) -> bool {
         let changed = self.document.set_lenses(lenses);
+        self.lenses_moved(changed)
+    }
+
+    /// See [`CodeDocument::set_conflict_lenses`].
+    pub fn set_conflict_lenses(&self, lenses: &[(usize, String)]) -> bool {
+        let changed = self.document.set_conflict_lenses(lenses);
+        self.lenses_moved(changed)
+    }
+
+    fn lenses_moved(&self, changed: bool) -> bool {
         if changed {
             self.layout.borrow_mut().y.clear();
             self.update_y();
