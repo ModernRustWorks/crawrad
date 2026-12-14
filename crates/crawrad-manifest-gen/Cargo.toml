@@ -9,7 +9,7 @@ authors.workspace = true
 
 # **DUAS dependencias, e as duas sao de LEITURA DE RUST.**
 #
-# Este crate existe porque o `#[derive(Component)]` e o `crawrad manifest` fazem
+# Este crate existe porque o `#[derive(Component)]` e o `crawrad-manifest` fazem
 # a MESMA coisa a partir da mesma fonte, e um deles e um proc-macro -- que o
 # Cargo nao deixa ninguem usar como biblioteca comum. Enquanto o codigo morou la
 # dentro, o CLI era impossivel.

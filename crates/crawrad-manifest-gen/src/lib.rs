@@ -11,7 +11,7 @@
 //! | who | when | what it adds |
 //! |---|---|---|
 //! | `#[derive(Component)]` | on the component author's `cargo build` | **proves** that `Default::default()` matches the declared defaults |
-//! | `crawrad manifest` | on request, without compiling anything | **writes** the file, and it is what `New Project ▸ Package` will call |
+//! | `crawrad-manifest` | on request, without compiling anything | **writes** the file, and it is what `New Project ▸ Package` will call |
 //!
 //! While this code lived inside the proc-macro crate, the second one was
 //! **impossible**: Cargo does not let a proc-macro be an ordinary dependency of

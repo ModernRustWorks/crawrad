@@ -93,7 +93,7 @@ fn a_public_crate_must_not_declare_publish() {
 }
 
 #[test]
-fn the_two_public_crates_name_a_readme_that_exists() {
+fn the_public_crates_name_a_readme_that_exists() {
     let found = packages(&root());
     for name in PUBLIC {
         let package = &found[name];

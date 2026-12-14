@@ -1,0 +1,38 @@
+[package]
+name = "crawrad"
+version = "0.1.0"
+description = "The crawrad command: create, check, extract and inline the Markdown notes behind #[note], in any Rust project, without the CrawRAD IDE."
+edition.workspace = true
+license = "MIT OR Apache-2.0"
+authors.workspace = true
+repository = "https://github.com/ModernRustWorks/crawrad"
+homepage = "https://www.isaquepinheiro.com.br/crawrad"
+readme = "README.md"
+keywords = ["crawrad", "rustdoc", "documentation", "notes", "cli"]
+categories = ["development-tools", "command-line-utilities"]
+# The crate documents itself with notes: without them in the package, every
+# `#[note]` fails the build on crates.io (measured with `cargo publish --dry-run`).
+include = ["src/**", ".crawrad/notes/*.md", "Cargo.toml", "README.md", "LICENSE-*"]
+
+[[bin]]
+name = "crawrad"
+path = "src/main.rs"
+
+# Only crates that are on crates.io: the publishable gate refuses a public
+# crate that leans on a private one.
+[dependencies]
+crawrad-note = { workspace = true }
+crawrad-note-format = { workspace = true, features = ["syn"] }
+# `span-locations`: the anchor's line comes from its span, not a text search.
+proc-macro2 = { version = "1.0", features = ["span-locations"] }
+quote = "1.0"
+# Parses the json diagnostics of `cargo doc` for `--links`.
+serde_json = "1.0"
+# `extra-traits`: `note.rs` compares `AttrStyle`. Inside the workspace another
+# crate turned it on; built alone from crates.io, nothing did.
+syn = { version = "2.0", features = ["full", "visit", "extra-traits"] }
+# Reads the package Cargo.toml.
+toml = "1.1"
+
+[lints]
+workspace = true

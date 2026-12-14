@@ -7,11 +7,11 @@
 //! | who | when | what only it can do |
 //! |---|---|---|
 //! | the test that `manifest!` emits | on `cargo test`, with the crate compiled | **prove** that `Default::default()` matches the declared defaults |
-//! | `crawrad manifest` | on request, without compiling anything | **write** the file, and it is what `New Project ▸ Package` calls |
+//! | `crawrad-manifest` | on request, without compiling anything | **write** the file, and it is what `New Project ▸ Package` calls |
 //!
 //! Two writers are two chances to disagree, and the disagreement would show up
 //! in the worst way: the author's `cargo test` green, the CI's
-//! `crawrad manifest --check` red, both looking at the same file.
+//! `crawrad-manifest --check` red, both looking at the same file.
 //!
 //! This is what prevents it. It runs the CLI's assembly over the **real**
 //! packages of this tree and compares byte for byte with the file the macro's

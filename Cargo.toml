@@ -21,6 +21,7 @@ members = [
     "crates/crawrad-note-format",
     "crates/crawrad-manifest-gen",
     "crates/crawrad-cli",
+    "crates/crawrad",
     "crates/crawrad-package",
     "crates/crawrad-binding",
     "crates/crawrad-extension-api",
@@ -89,8 +90,9 @@ crawrad-runtime-slint = { path = "crates/crawrad-runtime-slint", version = "0.1.
 crawrad-codegen = { path = "crates/crawrad-codegen", version = "0.1.0" }
 crawrad-component = { path = "crates/crawrad-component", version = "0.1.0" }
 crawrad-component-derive = { path = "crates/crawrad-component-derive", version = "0.1.0" }
-crawrad-note = { path = "crates/crawrad-note", version = "0.1.0" }
-crawrad-note-format = { path = "crates/crawrad-note-format", version = "0.1.0" }
+crawrad-note = { path = "crates/crawrad-note", version = "0.1.1" }
+crawrad-note-format = { path = "crates/crawrad-note-format", version = "0.1.1" }
+crawrad = { path = "crates/crawrad", version = "0.1.0" }
 crawrad-manifest-gen = { path = "crates/crawrad-manifest-gen", version = "0.1.0" }
 crawrad-package = { path = "crates/crawrad-package", version = "0.1.0" }
 crawrad-binding = { path = "crates/crawrad-binding", version = "0.1.0" }

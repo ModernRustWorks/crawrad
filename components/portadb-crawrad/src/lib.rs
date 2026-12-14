@@ -40,7 +40,7 @@
 //! # This package's manifest is GENERATED
 //!
 //! Modify a `struct` here and run `CRAWRAD_BLESS=1 cargo test`, or
-//! `crawrad manifest components/portadb-crawrad`. Hand-editing `manifest.json` is
+//! `crawrad-manifest components/portadb-crawrad`. Hand-editing `manifest.json` is
 //! what the macro exists to prevent.
 
 use crawrad_component_derive::Component;

@@ -1,6 +1,6 @@
 //! # Static AST parser for `impl Paint for Component`
 //!
-//! When the CrawRAD CLI runs `crawrad manifest`, it parses Rust source files
+//! When the CrawRAD CLI runs `crawrad-manifest`, it parses Rust source files
 //! directly via `syn` without compiling the project. This module analyzes
 //! `impl Paint for <Component>` blocks and extracts `DrawSpec` drawing steps
 //! directly from the AST method calls on `canvas`.
