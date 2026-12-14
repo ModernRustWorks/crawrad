@@ -48,10 +48,8 @@ impl IdeApp {
 
     /// `debug.toggle_breakpoint`: the caret's line, as a click on the margin.
     pub(super) fn toggle_breakpoint(&mut self, cx: &mut Cx) {
-        let view = self.code_view();
-        let Some(mut cv) = view.borrow_mut::<CodeView>() else {
-            return;
-        };
-        cv.toggle_breakpoint_at_cursor(cx);
+        if let Some(mut cv) = self.code_view().borrow_mut::<CodeView>() {
+            cv.toggle_breakpoint_at_cursor(cx);
+        }
     }
 }

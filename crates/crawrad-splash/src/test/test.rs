@@ -432,9 +432,9 @@ fn a_step_that_says_what_it_is_doing_moves_the_bar_and_names_the_work() {
 
     // Before: three finished of six, and nothing else could move it.
     assert_eq!(steps.filled(super::PHASES.len(), quiet, None), 0.5);
-    assert_eq!(steps.running_line(quiet, None), "Loading the interface");
+    assert_eq!(steps.running_line(quiet), "Loading the interface");
 
-    // Saying how far moves it WITHIN the step, and the name is on the line.
+    // Saying how far moves it WITHIN the step.
     let half = steps.filled(super::PHASES.len(), quiet, Some((975, 1950)));
     assert!(
         half > 0.5 && half < 0.67,
@@ -444,10 +444,8 @@ fn a_step_that_says_what_it_is_doing_moves_the_bar_and_names_the_work() {
         steps.filled(super::PHASES.len(), quiet, Some((1950, 1950))) > half,
         "further along must be further along"
     );
-    assert_eq!(
-        steps.running_line(quiet, Some("notes_panel.rs")),
-        "Loading the interface  notes_panel.rs"
-    );
+    // The name is not on the label's row any more: it ran under the counter.
+    assert_eq!(steps.running_line(quiet), "Loading the interface");
 
     // A step that reports a total of zero is not a division by zero, and
     // must not pretend to be anywhere: it reads as the old behaviour.
@@ -462,5 +460,50 @@ fn a_step_that_says_what_it_is_doing_moves_the_bar_and_names_the_work() {
     assert_eq!(
         steps.filled(super::PHASES.len(), compiling, Some((0, 1950))),
         0.5833333
+    );
+}
+
+/// **The name of the file being read never runs under the `at / of`
+/// counter** (seen by the owner on the splash): it is drawn on its own line
+/// under the running step, and the counter keeps its place at the right.
+#[test]
+fn the_thing_being_read_has_its_own_line_under_the_step() {
+    let t0 = Instant::now();
+    let mut steps = Steps::default();
+    for (i, phase) in super::PHASES.iter().take(4).enumerate() {
+        steps.begin(phase, t0 + Duration::from_millis(i as u64 * 10));
+    }
+    let long = "crates/crawrad-project/src/a/folder/deep/enough/to/overflow/notes_panel.rs";
+    crawrad_os::progress::say(long, 975, 1950);
+    let frame = super::layout(&steps, ShaderCount::default(), SAMPLE_PRODUCT);
+    crawrad_os::progress::done();
+
+    let find = |pred: &dyn Fn(&str) -> bool| frame.texts.iter().find(|t| pred(&t.text)).cloned();
+    let label = find(&|t| t == "Loading the interface").expect("the step's label, alone");
+    let count = find(&|t| t == "975 / 1950").expect("the counter");
+    let name = find(&|t| t.ends_with("notes_panel.rs")).expect("the file being read");
+
+    assert_eq!(
+        count.area[1], label.area[1],
+        "the counter stays on the step's row"
+    );
+    assert!(
+        name.area[1] >= label.area[3],
+        "the name is under the step, not on its row: {:?} vs {:?}",
+        name.area,
+        label.area
+    );
+    assert!(name.area[3] <= 360.0, "and above the bar: {:?}", name.area);
+    assert!(name.area[2] <= super::COLUMN, "left of the mascot");
+    assert!(
+        name.text.starts_with('\u{2026}'),
+        "too long: keeps the end, {}",
+        name.text
+    );
+    assert!(
+        name.text.chars().count() as f32 * super::DETAIL_SIZE * 0.5
+            <= super::COLUMN - name.area[0] + 1.0,
+        "the cut name fits its column: {}",
+        name.text
     );
 }
