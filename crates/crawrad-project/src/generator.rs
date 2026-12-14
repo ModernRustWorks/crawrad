@@ -96,6 +96,12 @@ pub fn refused(status: &str) -> bool {
 #[note("generator-active-target")]
 static ACTIVE_TARGET: AtomicU8 = AtomicU8::new(0);
 
+/// The status bar's target cell: the project's own kind when it has one,
+/// else the generator's active target in short.
+pub fn target_label(project_kind: Option<&str>) -> String {
+    project_kind.map_or_else(|| active_target().alvo_curto().to_string(), str::to_string)
+}
+
 #[note("generator-active-target-2")]
 pub fn active_target() -> crawrad_codegen::AlvoGerador {
     match ACTIVE_TARGET.load(Ordering::Relaxed) {

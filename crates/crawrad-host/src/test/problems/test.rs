@@ -60,6 +60,7 @@ fn rows_are_flat_with_the_error_first_as_the_mockup_draws_them() {
                 message: "mismatched types: expected i32, found &str".into(),
                 place: "src/main.rs:8:20".into(),
                 code: "E0308".into(),
+                fix: String::new(),
             },
             Row::Problem {
                 index: 1,
@@ -67,6 +68,7 @@ fn rows_are_flat_with_the_error_first_as_the_mockup_draws_them() {
                 message: "unused variable: sum".into(),
                 place: "src/main.rs:2:9".into(),
                 code: "unused_variables".into(),
+                fix: String::new(),
             },
         ]
     );
@@ -321,4 +323,109 @@ fn plain_cargo_error_with_caused_by_populates_problems_and_updates_summary() {
     problems.populate(&diags, None);
     assert_eq!(problems.error_count(), 1);
     assert_ne!(problems.summary(), "No problems");
+}
+
+/// **A fix cargo is sure of is offered on its row and made on the text**
+/// (#167); one it is not sure of is never offered.
+#[test]
+fn a_sure_fix_is_offered_and_made_and_an_unsure_one_is_not() {
+    use crawrad_project::diagnostics_model::{Edit, Fix};
+    let text = "use std::fmt;\nfn main() {}\n";
+    let edit = Edit {
+        file: PathBuf::from("src/main.rs"),
+        from: 0,
+        to: 14,
+        replacement: String::new(),
+    };
+    let mut sure = diagnostic(Severity::Warning, "unused import: `std::fmt`", 1, "");
+    sure.fixes = vec![Fix {
+        what: "remove the whole `use` item".into(),
+        edits: vec![edit.clone()],
+        sure: true,
+    }];
+    let mut unsure = diagnostic(Severity::Warning, "maybe", 2, "");
+    unsure.fixes = vec![Fix {
+        what: "a guess".into(),
+        edits: vec![edit],
+        sure: false,
+    }];
+
+    let mut problems = Problems::default();
+    problems.populate(&[sure, unsure], Some(Path::new("/proj")));
+    let fixes: Vec<String> = problems
+        .rows()
+        .into_iter()
+        .filter_map(|r| match r {
+            Row::Problem { fix, .. } => Some(fix),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        fixes,
+        vec![
+            "Fix: remove the whole `use` item".to_string(),
+            String::new()
+        ]
+    );
+
+    let (file, fixed, what) = problems
+        .fixed(0, |f| {
+            (f == Path::new("/proj/src/main.rs")).then(|| text.to_string())
+        })
+        .expect("made");
+    assert_eq!(file, Path::new("/proj/src/main.rs"));
+    assert_eq!(fixed, "fn main() {}\n");
+    assert_eq!(what, "remove the whole `use` item");
+
+    let why = problems
+        .fixed(1, |_| Some(text.to_string()))
+        .expect_err("not sure");
+    assert!(why.contains("sure"), "{why}");
+}
+
+/// Where the fix lands: the editor's buffer for the file in front, the disk
+/// otherwise, and nowhere over unsaved work in another tab.
+#[test]
+fn the_fix_lands_in_the_editor_or_on_the_disk_never_over_unsaved_work() {
+    use crawrad_project::diagnostics_model::{Edit, Fix};
+    let dir = std::env::temp_dir().join(format!("crawrad-problems-fix-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).expect("folder");
+    let file = dir.join("src").join("main.rs");
+    std::fs::write(&file, "use std::fmt;\nfn main() {}\n").expect("write");
+    let edit = Edit {
+        file: PathBuf::from("src/main.rs"),
+        from: 0,
+        to: 14,
+        replacement: String::new(),
+    };
+    let mut d = diagnostic(Severity::Warning, "unused import", 1, "");
+    d.fixes = vec![Fix {
+        what: "remove it".into(),
+        edits: vec![edit],
+        sure: true,
+    }];
+    let mut problems = Problems::default();
+    problems.populate(&[d], Some(&dir));
+    let read = |f: &Path| std::fs::read_to_string(f).ok();
+
+    let (text, said) = problems.fix(0, read, Some(&file), |_| false);
+    assert_eq!(text.as_deref(), Some("fn main() {}\n"), "{said}");
+    assert!(
+        std::fs::read_to_string(&file)
+            .expect("read")
+            .starts_with("use"),
+        "the disk waits for Save"
+    );
+
+    let (text, said) = problems.fix(0, read, None, |_| true);
+    assert!(text.is_none() && said.contains("unsaved"), "{said}");
+
+    let (text, said) = problems.fix(0, read, None, |_| false);
+    assert!(text.is_none() && said.starts_with("Fixed"), "{said}");
+    assert_eq!(
+        std::fs::read_to_string(&file).expect("read"),
+        "fn main() {}\n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -518,6 +518,7 @@ live_design! {
     pub CrawradProblemRow = <View> {
         width: Fill, height: Fit,
         flow: Overlay,
+        target = <CrawradListRowOverlay> { width: Fill, height: Fill } // under the columns: the Fix takes its own click
         face = <View> {
             width: Fill, height: Fit,
             flow: Right, align: { y: 0.5 },
@@ -530,8 +531,8 @@ live_design! {
             message = <CrawradLabel> { width: Fill, text: "" }
             place = <CrawradMonoLabelMuted> { width: 170., text: "" }
             code = <CrawradMonoLabelMuted> { width: 140., text: "" }
+            fix = <View> { width: Fit, height: Fit, cursor: Hand, label = <CrawradLabel> { draw_text: { color: (CRAWRAD_LINK) } text: "" } }
         }
-        target = <CrawradListRowOverlay> { width: Fill, height: Fill }
     }
 
     // A panic of the app Run started: the message and its spot, then the thread.
