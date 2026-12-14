@@ -173,7 +173,7 @@ fn chains_of(code: &str) -> Vec<String> {
 }
 
 #[note("inline-values-cut")]
-fn cut(value: &str, max: usize) -> String {
+pub(crate) fn cut(value: &str, max: usize) -> String {
     let one_line = value.split_whitespace().collect::<Vec<_>>().join(" ");
     if one_line.chars().count() <= max {
         return one_line;

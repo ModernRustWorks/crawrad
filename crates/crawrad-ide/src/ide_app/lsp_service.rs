@@ -150,6 +150,7 @@ impl IdeApp {
         self.follow_item_doc(cx);
         self.poll_semantic(cx);
         self.follow_line_marks(cx);
+        self.sync_breakpoints(cx); // the caret moves on events `sincronizar` misses
         self.follow_unsaved(cx);
         self.follow_extension_views(cx);
         self.focus_quick_open(cx);
