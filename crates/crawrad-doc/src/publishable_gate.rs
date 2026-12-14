@@ -1,4 +1,4 @@
-//! Two crates of this workspace are meant for the world, and thirty-eight are not.
+//! Three crates of this workspace are meant for the world, and the rest are not.
 //!
 //! The owner's rule on #169 is a sentence — "not to be published without the
 //! owner's order" — and a sentence does not stop `cargo publish`. This gate
@@ -14,9 +14,10 @@
 //! Caused by: no matching package named `crawrad-note-format` found
 //! ```
 //!
-//! That is fine for the two of them, in order. It stops being fine the moment
-//! somebody adds a dependency on an IDE crate to the macro -- and nothing today
-//! would say so until the day the publish is ordered.
+//! That is fine for the three of them, published in order: the format, the
+//! macro, the command. It stops being fine the moment somebody adds a
+//! dependency on an IDE crate to one of them -- and nothing today would say so
+//! until the day the publish is ordered.
 //!
 //! **Why `components/` is private too, which is a measurement and not a view.**
 //! A generated project reaches a component by local path -- `component_crate_path`
@@ -29,7 +30,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The crates that may go to crates.io. Everything else says `publish = false`.
-pub const PUBLIC: [&str; 2] = ["crawrad-note", "crawrad-note-format"];
+pub const PUBLIC: [&str; 3] = ["crawrad", "crawrad-note", "crawrad-note-format"];
 
 /// What the gate needs from one crate's manifest.
 #[derive(Debug, Default, Clone)]

@@ -76,7 +76,7 @@ use syn::{DeriveInput, parse_macro_input};
 // **Reading and writing live OUTSIDE**, in `crawrad-manifest-gen`.
 //
 // Not for elegance: Cargo does not let a proc-macro be an ordinary dependency
-// of a binary, so while they lived here `crawrad manifest` was impossible.
+// of a binary, so while they lived here `crawrad-manifest` was impossible.
 // This crate kept only what a proc-macro alone can do: take the compiler's
 // tree and give code back.
 use crawrad_manifest_gen::{ComponentSpec, ItemSpec};

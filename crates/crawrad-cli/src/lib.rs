@@ -1,4 +1,4 @@
-//! # What `crawrad` does, and the binary only wraps it
+//! # What `crawrad-manifest` does, and the binary only wraps it
 //!
 //! The assembly lives here, and not in `main.rs`, for one reason: **the gate
 //! has to reach it.** `the_cli_writes_the_same_as_the_macro` runs this function
@@ -15,22 +15,11 @@
 
 use std::path::{Path, PathBuf};
 
-pub mod note;
 use crawrad_note::note;
-pub use note::{
-    BrokenLink, DanglingAnchor, ExtractReport, ExtractedNote, InlineReport, InlinedNote,
-    KindMismatch, MissingDoc, NoteEntry, NoteReport, SkippedDoc, SkippedNote, StaleSignature,
-    broken_links, broken_links_from_cargo_json, extract_notes, inline_notes, missing_docs,
-    scan as scan_notes,
-};
 
 #[cfg(test)]
 #[path = "test/contract/test.rs"]
 mod contract_test;
-
-#[cfg(test)]
-#[path = "test/note/test.rs"]
-mod note_test;
 
 #[note("manifest-file")]
 pub const MANIFEST_FILE: &str = "manifest.json";

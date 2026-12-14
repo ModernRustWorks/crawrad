@@ -1,6 +1,6 @@
 //! The CrawRAD note file: YAML front matter + markdown body.
 //!
-//! Shared by the IDE (`crawrad-project`), the `#[note]` macro (`crawrad-note`), and the CLI (`crawrad-cli`).
+//! Shared by the IDE (`crawrad-project`), the `#[note]` macro (`crawrad-note`), and the `crawrad` command.
 
 #![forbid(unsafe_code)]
 

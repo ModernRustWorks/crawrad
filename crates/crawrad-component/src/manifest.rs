@@ -133,7 +133,7 @@ pub fn json_string(raw: &str) -> String {
 /// | who | when |
 /// |---|---|
 /// | `manifest!`, through the test it emits | on `cargo test`, from the compiled constants |
-/// | `crawrad manifest`, the CLI | when somebody asks, **without compiling anything** |
+/// | `crawrad-manifest`, the CLI | when somebody asks, **without compiling anything** |
 ///
 /// If each had its own assembler, they would agree until the first person
 /// touched one of them — and then a package would carry a file that its own
@@ -198,7 +198,7 @@ macro_rules! manifest {
             /// The file as the structs describe it, byte for byte.
             ///
             /// The assembling itself is [`assemble`], and not written here: the
-            /// `crawrad manifest` CLI writes the same file without compiling
+            /// `crawrad-manifest` CLI writes the same file without compiling
             /// anything, and two assemblers would be two files that agree only
             /// until somebody touches one.
             fn from_the_structs() -> String {

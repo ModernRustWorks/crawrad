@@ -1,4 +1,4 @@
-//! **Reading a whole `.rs` file**: what `crawrad manifest` does.
+//! **Reading a whole `.rs` file**: what `crawrad-manifest` does.
 //!
 //! The macro receives ONE `struct`, already chosen by the compiler. The CLI
 //! receives the text of a file and has to find which `struct`s are components.
