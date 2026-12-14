@@ -151,6 +151,37 @@ impl IdeApp {
         self.paint_source_control(cx);
     }
 
+    /// **A Source Control tool an agent called** (#153), through the same
+    /// model the panel uses. `None` when `name` is not one.
+    ///
+    /// A tool that changed the repository repaints the panel and re-reads
+    /// the change bars, exactly as the button that does the same would.
+    pub(super) fn scm_tool(
+        &mut self,
+        cx: &mut Cx,
+        name: &str,
+        args: &serde_json::Value,
+    ) -> Option<Result<serde_json::Value, String>> {
+        use crawrad_host::source_control_tool as tool;
+        if !tool::TOOLS.contains(&name) {
+            return None;
+        }
+        // The panel may never have been opened: read git first.
+        if self.source_control.root().is_none() {
+            let root = self.raiz_do_projeto();
+            if let Err(why) = self.source_control.open(&root) {
+                return Some(Err(why));
+            }
+        }
+        let answer = tool::run(&mut self.source_control, name, args)?;
+        if !tool::reads_only(name) {
+            self.change_tracker = Default::default();
+            self.rebase_change_bars(cx);
+            self.paint_source_control(cx);
+        }
+        Some(answer)
+    }
+
     /// Reads the baseline of the file in front from git again, and redraws
     /// its bars.
     fn rebase_change_bars(&mut self, cx: &mut Cx) {
