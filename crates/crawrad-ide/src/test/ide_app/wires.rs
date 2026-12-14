@@ -1758,3 +1758,39 @@ fn the_source_control_header_has_a_history_that_is_drawn_read_and_painted() {
         "what the model answered must reach the view"
     );
 }
+
+/// **The Source Control tools reach the panel's model** (#153): the catalogue
+/// lists exactly what the host answers, and the MCP dispatcher calls it.
+///
+/// Two lists in two crates are two lists that drift: a tool listed but not
+/// answered falls through to "unknown tool", and one answered but not listed
+/// is a tool no agent ever sees.
+#[test]
+fn the_source_control_tools_are_listed_and_dispatched() {
+    let listed: Vec<String> = crawrad_mcp::scm_tool::definitions()
+        .into_iter()
+        .map(|d| d.name)
+        .collect();
+    let answered: Vec<String> = crawrad_host::source_control_tool::TOOLS
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(listed, answered);
+
+    let catalogue: Vec<String> = crawrad_mcp::tools::build_tools_list()
+        .into_iter()
+        .map(|d| d.name)
+        .collect();
+    for name in &answered {
+        assert!(catalogue.contains(name), "{name} is not in tools/list");
+    }
+
+    let host: String = include_str!("../../ide_app/mcp_host.rs")
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    assert!(
+        host.contains("app.scm_tool(cx,name,args)"),
+        "mcp_host no longer hands the scm.* tools to the panel's model"
+    );
+}

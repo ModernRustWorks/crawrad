@@ -806,6 +806,35 @@ impl SourceControl {
         (None, said.map(|s| vec![(line, s)]).unwrap_or_default())
     }
 
+    /// The branch control: opens the menu (reading git, so a branch made in
+    /// a terminal beside the IDE is there) or shuts it.
+    ///
+    /// # Errors
+    ///
+    /// As [`SourceControl::open_branches`].
+    pub fn toggle_branches(&mut self) -> Result<(), String> {
+        match self.branches_open {
+            true => {
+                self.close_branches();
+                Ok(())
+            }
+            false => self.open_branches(),
+        }
+    }
+
+    /// The remote control: opens the menu of ways to reach it, or shuts it.
+    ///
+    /// # Errors
+    ///
+    /// Never; a `Result` so the panel treats every menu alike.
+    pub fn toggle_shares(&mut self) -> Result<(), String> {
+        match self.shares_open {
+            true => self.close_shares(),
+            false => self.open_shares(),
+        }
+        Ok(())
+    }
+
     #[note("source-control-history-view")]
     pub fn history_view(&self) -> (Vec<HistoryParts>, String, bool) {
         let note = match self.nothing_in_history() {

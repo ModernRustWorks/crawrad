@@ -34,6 +34,7 @@ pub mod quick_open;
 pub mod references;
 pub mod rename;
 pub mod source_control;
+pub mod source_control_tool;
 pub mod ui_scale;
 pub mod word_motion;
 

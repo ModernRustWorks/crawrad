@@ -37,7 +37,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
         "code",
         &[
             "editor", "code", "lsp", "file", "build", "edit", "review", "view", "ide", "dialog",
-            "skills", "terminal",
+            "skills", "terminal", "scm",
         ],
     ),
     (
@@ -50,7 +50,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
         "project",
         &[
             "project", "explorer", "file", "build", "tools", "help", "view", "ide", "dialog",
-            "skills",
+            "skills", "scm",
         ],
     ),
     // The AI chat and its agents: one slice an agent loads alone to
