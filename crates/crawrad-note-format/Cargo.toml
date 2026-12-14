@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 authors.workspace = true
 repository = "https://github.com/ModernRustWorks/crawrad"
 readme = "README.md"
-keywords = ["rustdoc", "documentation", "notes", "ide"]
+keywords = ["crawrad", "rustdoc", "documentation", "notes", "ide"]
 categories = ["development-tools"]
 
 [dependencies]
