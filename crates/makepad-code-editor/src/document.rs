@@ -51,6 +51,7 @@ impl CodeDocument {
             line_messages: RefCell::new(Vec::new()),
             line_changes: RefCell::new(Vec::new()),
             review_rows: RefCell::new(Vec::new()),
+            lens_sources: RefCell::new([Vec::new(), Vec::new()]),
             edit_senders: RefCell::new(HashMap::new()),
         }));
         inner.update_indent_state();
@@ -259,12 +260,34 @@ impl CodeDocument {
         )
     }
 
+    /// The language server's code lens rows: REPLACES them, keeps the
+    /// conflict rows (see [`Self::set_conflict_lenses`]). Returns whether
+    /// anything drawn changed.
+    pub fn set_lenses(&self, lenses: &[(usize, String)]) -> bool {
+        self.0.lens_sources.borrow_mut()[0] = lenses.to_vec();
+        self.place_lenses()
+    }
+
+    /// The rows over this file's merge conflicts (#153): REPLACES them, keeps
+    /// the language server's. Two sources in one place because a row is ONE
+    /// line of the document, and either setter alone would erase the other's.
+    pub fn set_conflict_lenses(&self, lenses: &[(usize, String)]) -> bool {
+        if self.0.lens_sources.borrow()[1] == lenses {
+            return false;
+        }
+        self.0.lens_sources.borrow_mut()[1] = lenses.to_vec();
+        self.place_lenses()
+    }
+
     /// Code lens lines shown ABOVE their lines: REPLACES every [`BlockInlay::Lens`]
     /// (keeps other block inlays), one per line at most (joining multiple with `" | "`),
     /// sorted by line, drops lines past the end of the text. Returns whether anything changed.
-    pub fn set_lenses(&self, lenses: &[(usize, String)]) -> bool {
+    fn place_lenses(&self) -> bool {
+        let sources = self.0.lens_sources.borrow();
+        let all: Vec<(usize, String)> = sources.iter().flatten().cloned().collect();
+        drop(sources);
         // A review shows merged text: the file's decorations would land on the wrong lines.
-        let lenses = if self.reviewing() { &[][..] } else { lenses };
+        let lenses = if self.reviewing() { &[][..] } else { &all[..] };
         let line_count = self.as_text().as_lines().len();
         let mut grouped: Vec<(usize, String)> = Vec::new();
         for &(line, ref text) in lenses {
@@ -1154,6 +1177,9 @@ struct DocumentInner {
     line_changes: RefCell<Vec<(usize, LineChange)>>,
     /// The diff review rows for inline change display.
     review_rows: RefCell<Vec<crate::review::ReviewRow>>,
+    /// The code lens rows by who gave them: the language server's, then the
+    /// merge conflicts'.
+    lens_sources: RefCell<[Vec<(usize, String)>; 2]>,
     edit_senders: RefCell<HashMap<SessionId, Sender<SessionEdit>>>,
 }
 

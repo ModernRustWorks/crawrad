@@ -61,9 +61,10 @@ pub struct CodeView {
     /// is in this view's file.
     #[rust]
     execution_line: Option<usize>,
-    /// The code lens line clicked, waiting for the IDE to act on it.
+    /// The code lens clicked -- the line below it, and which of its titles --
+    /// waiting for the IDE to act on it.
     #[rust]
-    lens_clicked: Option<usize>,
+    lens_clicked: Option<(usize, usize)>,
     /// The first change of a review just shown, revealed on the next draw —
     /// after any caret the IDE restores for the tab in the same frame.
     #[rust]
@@ -278,9 +279,28 @@ impl CodeView {
         self.editor.take_note_click()
     }
 
-    /// The line of the code lens row that was clicked, once.
-    pub fn take_lens_click(&mut self) -> Option<usize> {
+    /// The code lens row that was clicked, once: the line below it, and
+    /// which of its titles (joined by ` | `), counting from 0.
+    pub fn take_lens_click(&mut self) -> Option<(usize, usize)> {
         self.lens_clicked.take()
+    }
+
+    /// The line of the lens row clicked, once -- unless `settle` answers the
+    /// click with a new text for the whole buffer, which then replaces it as
+    /// ONE undo step and the click is spent (a merge conflict's row, #153).
+    pub fn take_lens_click_or(
+        &mut self,
+        cx: &mut Cx,
+        settle: impl Fn(usize, usize) -> Option<String>,
+    ) -> Option<usize> {
+        let (line, segment) = self.take_lens_click()?;
+        match settle(line, segment) {
+            Some(text) => {
+                self.replace_all(cx, &text);
+                None
+            }
+            None => Some(line),
+        }
     }
 
     /// The per-change review decision clicked, once: (change_index, accept).
@@ -517,6 +537,16 @@ impl CodeView {
         }
     }
 
+    /// The lens rows over merge conflicts (#153), beside the language
+    /// server's. Redraws only when changed.
+    pub fn set_conflict_lenses(&mut self, cx: &mut Cx, lenses: &[(usize, String)]) {
+        if let Some(session) = &self.session
+            && session.set_conflict_lenses(lenses)
+        {
+            self.redraw(cx);
+        }
+    }
+
     /// Code lens lines above source lines. Redraws only when changed.
     pub fn set_lenses(&mut self, cx: &mut Cx, lenses: &[(usize, String)]) {
         if let Some(session) = &self.session
@@ -584,8 +614,8 @@ impl Widget for CodeView {
             .editor
             .handle_event(cx, event, &mut Scope::empty(), session)
         {
-            if let CodeEditorAction::LensClicked(line) = action {
-                self.lens_clicked = Some(line);
+            if let CodeEditorAction::LensClicked(line, segment) = action {
+                self.lens_clicked = Some((line, segment));
             }
             if let CodeEditorAction::ReviewChoice { change, accept } = action {
                 self.review_choice.set(Some((change, accept)));

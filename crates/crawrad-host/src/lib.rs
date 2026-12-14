@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 pub mod bookmarks;
 pub mod breadcrumb;
 pub mod breakpoints;
+pub mod conflict_lens;
 pub mod dataset_columns;
 pub mod debug;
 pub mod debug_panel;
