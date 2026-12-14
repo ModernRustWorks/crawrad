@@ -7,10 +7,12 @@ author:
 created: 
 title: "running_line"
 tags: []
-signature: "pub fn running_line (& self , shaders : ShaderCount , doing : Option < & str >) -> String"
+signature: "pub fn running_line (& self , shaders : ShaderCount) -> String"
 ---
 
-Gives the running step's line, with what it is working on when it says.
+Gives the running step's label, with the shader counter while they compile.
+
+What the step is working on is drawn on a line of its own under this one, so a long name never runs under the counter at the right of the row.
 
 # Examples
 
@@ -20,11 +22,5 @@ use std::time::Instant;
 
 let mut steps = Steps::default();
 steps.begin("Loading the interface", Instant::now());
-// A step that says nothing shows its plain label.
-assert_eq!(steps.running_line(ShaderCount::default(), None), "Loading the interface");
-// One that does shows the thing, because a name reads as work.
-assert_eq!(
-    steps.running_line(ShaderCount::default(), Some("notes_panel.rs")),
-    "Loading the interface  notes_panel.rs",
-);
+assert_eq!(steps.running_line(ShaderCount::default()), "Loading the interface");
 ```

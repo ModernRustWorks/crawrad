@@ -148,24 +148,23 @@ impl Steps {
 
     #[note("steps-current-line")]
     pub fn current_line(&self, shaders: ShaderCount) -> String {
-        self.running_line(shaders, None)
+        self.running_line(shaders)
     }
 
-    /// **The running step's line**, with what it is working on when it says.
+    /// **The running step's line**: its label, and the shader counter while
+    /// the shaders compile.
     ///
-    /// A step that reports nothing shows its plain label, as before. One that
-    /// does shows the THING -- the file being read -- because a bar that
-    /// cannot move reads as a hang, and a name reads as work (#228).
+    /// What the step is working on -- the file being read -- is NOT on this
+    /// line: written after the label, a long name ran under the `at / of`
+    /// counter at the right of the same row (seen by the owner on the
+    /// splash). It has a line of its own under this one, see [`layout`].
     #[note("steps-running-line")]
-    pub fn running_line(&self, shaders: ShaderCount, doing: Option<&str>) -> String {
+    pub fn running_line(&self, shaders: ShaderCount) -> String {
         let Some(step) = self.list.last() else {
             return String::new();
         };
         if shaders.total == 0 || shaders.done >= shaders.total {
-            return match doing.map(str::trim).filter(|d| !d.is_empty()) {
-                Some(what) => format!("{}  {what}", step.label),
-                None => step.label.clone(),
-            };
+            return step.label.clone();
         }
         let source = if shaders.compiled == 0 {
             " (cached)"
@@ -314,6 +313,34 @@ fn text(text: &str, area: [f32; 4], color: u32, size: f32, weight: i32) -> Text 
     }
 }
 
+/// How big the name of the thing being worked on is drawn.
+pub const DETAIL_SIZE: f32 = 11.0;
+
+/// **The thing the running step is working on**, on a line of its own under
+/// the step's label, so it never runs under the counter at the right.
+///
+/// The running step is always the last row, and between it and the bar there
+/// is room for one small line. A name too long for the column keeps its END
+/// -- the file name -- and loses its start, because the end is what changes
+/// from one file to the next.
+fn detail(what: &str, top: f32) -> Option<Text> {
+    let what = what.trim();
+    if what.is_empty() {
+        return None;
+    }
+    let area = [LEFT + 16.0, top + ROW, COLUMN, top + ROW + 15.0];
+    let room = ((area[2] - area[0]) / (DETAIL_SIZE * FOOTER_CHAR_EM)) as usize;
+    let count = what.chars().count();
+    let shown = match count > room {
+        true => {
+            let kept: String = what.chars().skip(count + 1 - room).collect();
+            format!("\u{2026}{kept}")
+        }
+        false => what.to_string(),
+    };
+    Some(text(&shown, area, art::MUTED, DETAIL_SIZE, 400))
+}
+
 #[note("layout")]
 pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
     let mut frame = Frame::default();
@@ -351,11 +378,11 @@ pub fn layout(steps: &Steps, shaders: ShaderCount, product: Product) -> Frame {
             color: if running { art::EMBER } else { art::OK },
         });
         let said = running.then(crawrad_os::progress::said).flatten();
+        if let Some(line) = said.as_ref().and_then(|(what, _, _)| detail(what, top)) {
+            frame.texts.push(line);
+        }
         let (label, color) = if running {
-            (
-                steps.running_line(shaders, said.as_ref().map(|(w, _, _)| w.as_str())),
-                art::INK,
-            )
+            (steps.running_line(shaders), art::INK)
         } else {
             (step.label.clone(), art::MUTED)
         };
