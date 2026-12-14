@@ -13,7 +13,9 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use crawrad::{broken_links, create_note, extract_notes, inline_notes, missing_docs, scan_notes};
+use crawrad::{
+    broken_links, create_note, extract_notes, inline_notes, lint, missing_docs, scan_notes,
+};
 use crawrad_note_format::NoteKind;
 
 const USAGE: &str = "\
@@ -24,6 +26,7 @@ USAGE:
     crawrad note [--check] [--missing] [--links] [PATH]
     crawrad note inline [--check] [PATH]
     crawrad note extract [--dry-run] [--all] [PATH]
+    crawrad lint [--check] [PATH]
 
 PATH is the crate folder, the one with Cargo.toml (default: .).
 
@@ -46,6 +49,10 @@ COMMANDS:
                  Private items need a one-sentence summary; public items also
                  the rustdoc sections. Run `cargo fmt` afterwards: the added
                  `use crawrad_note::note;` follows the file's last `use`.
+
+    lint         Runs cargo clippy, which obeys the package's [lints] table,
+                 lists each finding and counts them by lint. With --check,
+                 exits 1 when anything was found: the step for CI.
 
 OPTIONS:
     --all       Extract docs even when they fail rustdoc style conventions.
@@ -73,6 +80,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         ["note", rest @ ..] => note(rest),
+        ["lint", rest @ ..] => run_lint(rest),
         [other, ..] => {
             eprintln!("crawrad: `{other}` is not a command\n\n{USAGE}");
             ExitCode::FAILURE
@@ -181,6 +189,33 @@ fn note(args: &[&str]) -> ExitCode {
         } else {
             ExitCode::SUCCESS
         }
+    }
+}
+
+fn run_lint(args: &[&str]) -> ExitCode {
+    let mut check = false;
+    let mut path: Option<&str> = None;
+    for a in args {
+        match *a {
+            "--check" => check = true,
+            other if other.starts_with('-') => {
+                eprintln!("crawrad lint: unknown option `{other}`\n\n{USAGE}");
+                return ExitCode::FAILURE;
+            }
+            other => path = Some(other),
+        }
+    }
+    let report = match lint(&PathBuf::from(path.unwrap_or("."))) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("crawrad lint: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    print!("{report}");
+    match check && !report.findings.is_empty() {
+        true => ExitCode::FAILURE,
+        false => ExitCode::SUCCESS,
     }
 }
 

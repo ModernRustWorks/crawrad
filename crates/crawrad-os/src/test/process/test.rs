@@ -686,9 +686,12 @@ fn every_child_process_goes_through_no_console() {
         // The link opener ships INSIDE the generated app (the egui target
         // inlines its source), which cannot depend on this crate: it carries
         // `CREATE_NO_WINDOW` itself, and is held to it here.
-        // `crawrad note --links` runs cargo doc from a CLI crate that stays
-        // off the adapter: held to the same flag.
-        if path.ends_with("crawrad-runtime/src/shell.rs") || path.ends_with("crawrad/src/note.rs") {
+        // `crawrad note --links` and `crawrad lint` run cargo from a CLI crate
+        // that stays off the adapter: held to the same flag.
+        if path.ends_with("crawrad-runtime/src/shell.rs")
+            || path.ends_with("crawrad/src/note.rs")
+            || path.ends_with("crawrad/src/lint.rs")
+        {
             assert!(
                 text.contains(".creation_flags(0x0800_0000)"),
                 "{path} starts processes without `CREATE_NO_WINDOW`"
