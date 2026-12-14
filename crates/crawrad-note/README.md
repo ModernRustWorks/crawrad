@@ -3,6 +3,12 @@
 Turns external Markdown notes into rustdoc documentation at compile time.
 Annotating an item with `#[crawrad_note::note("id")]` reads `.crawrad/notes/<id>.md`, injects its body as doc comments, and tracks rebuilds.
 
+## Install
+
+```text
+cargo add crawrad-note
+```
+
 ## Minimal Example
 
 Create `.crawrad/notes/sum.md`:
@@ -50,3 +56,7 @@ cargo doc --open
 - **Packaging and docs.rs**: `cargo package` ships `.crawrad/notes/*.md` under the same rule (in git, or in `include`), so docs.rs renders the notes too. Check with `cargo package --list`.
 - **Signature staleness**: When a note's front matter records a `signature`, the build warns if the item's signature in source code changes without updating the note.
 - **CI validation**: `crawrad note --check` finds orphan notes, dangling anchors, kind mismatches and stale signatures without compiling anything. The command ships with the CrawRAD IDE and is **not** on crates.io, so outside that repository it is built from the source there (<https://github.com/ModernRustWorks/crawrad>). The macro needs none of it — a note that is wrong fails the build on its own.
+
+## Licence
+
+MIT or Apache-2.0, at your option.
