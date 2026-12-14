@@ -273,6 +273,11 @@ pub struct SourceControl {
     pub history_open: bool,
     /// The commits as git last gave them, read when the history opens.
     history: Vec<crawrad_vcs::log::Commit>,
+    /// The caret line's blame, kept between frames (see [`crate::line_blame`]).
+    caret_blame: crate::line_blame::LineBlame,
+    /// The folder git was last asked about, so a project opened by any way
+    /// is followed without asking git again on every frame.
+    opened_for: Option<PathBuf>,
 }
 
 impl SourceControl {
@@ -287,6 +292,7 @@ impl SourceControl {
     /// When the folder IS in a repository and git could not be asked.
     #[note("source-control-open")]
     pub fn open(&mut self, folder: &Path) -> Result<(), String> {
+        self.opened_for = Some(folder.to_path_buf());
         self.root = status::repo_root(folder);
         self.status = Status::default();
         self.selected = None;
@@ -761,6 +767,43 @@ impl SourceControl {
             }
             false => self.open_history(),
         }
+    }
+
+    /// **Reads git again when the project is another folder** than the one
+    /// it was last asked about, by any way the project was opened. Once per
+    /// change, so it costs nothing on the frames in between; a folder outside
+    /// git is remembered too, and not asked about again.
+    pub fn follow(&mut self, project: &Path) {
+        if self.opened_for.as_deref() != Some(project) {
+            // Outside git is not an error, and a git that cannot be asked is
+            // said by the panel when it is shown, which reads again.
+            let _ = self.open(project);
+        }
+    }
+
+    /// **What the editor writes after its lines**: the debugger's values
+    /// when a program is stopped in this file, and otherwise who last
+    /// touched the caret's line (#153).
+    ///
+    /// The debugger wins because both use the same place after the line,
+    /// and while stepping, what a line holds now is the question.
+    pub fn beside_lines(
+        &mut self,
+        stop: (Option<usize>, Vec<(usize, String)>),
+        (project, file): (&Path, &Path),
+        (caret, unsaved): (Option<usize>, bool),
+    ) -> (Option<usize>, Vec<(usize, String)>) {
+        self.follow(project);
+        let (Some(line), (None, true)) = (caret, (stop.0, stop.1.is_empty())) else {
+            return stop;
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or_default();
+        let at = (self.root.as_deref(), self.relative(file));
+        let said = self.caret_blame.text(at, file, line, unsaved, now);
+        (None, said.map(|s| vec![(line, s)]).unwrap_or_default())
     }
 
     #[note("source-control-history-view")]
