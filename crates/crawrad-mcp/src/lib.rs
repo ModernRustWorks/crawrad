@@ -23,6 +23,7 @@ pub mod protocol;
 pub mod review_tool;
 pub mod route;
 pub mod run_tool;
+pub mod scm_tool;
 pub mod skills;
 pub mod skills_tool;
 pub mod strings_tool;

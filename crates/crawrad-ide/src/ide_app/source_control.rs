@@ -6,6 +6,9 @@ use makepad_widgets::*;
 
 use crawrad_runtime_makepad::segment_list::drawn_rects;
 
+use crawrad_host::source_control_tool::{self as scm, Answer};
+use serde_json::Value;
+
 use super::{IdeApp, layout};
 
 impl IdeApp {
@@ -56,66 +59,32 @@ impl IdeApp {
             }
             SourceControlAction::CommitWay(at) => {
                 self.source_control.ways_open = false;
-                self.source_control.commit_way_at(at).map(|said| {
-                    self.status = Some(said);
-                    self.change_tracker = Default::default();
-                    self.rebase_change_bars(cx);
-                })
+                let done = self.source_control.commit_way_at(at);
+                done.map(|said| self.after_git(cx, said))
             }
-            SourceControlAction::Commit => self.source_control.commit().map(|said| {
-                self.status = Some(said);
-                // Every change bar measured against the commit before this
-                // one: they all have to be read from git again.
-                self.change_tracker = Default::default();
-                self.rebase_change_bars(cx);
-            }),
-            // The branch menu reads git when it opens, so a branch made in a
-            // terminal beside the IDE is there.
-            SourceControlAction::BranchMenu => match self.source_control.branches_open {
-                true => {
-                    self.source_control.close_branches();
-                    Ok(())
-                }
-                false => self.source_control.open_branches(),
-            },
+            SourceControlAction::Commit => {
+                let done = self.source_control.commit();
+                done.map(|said| self.after_git(cx, said))
+            }
+            SourceControlAction::BranchMenu => self.source_control.toggle_branches(),
             SourceControlAction::FindBranch(text) => {
                 self.source_control.new_branch = text;
                 Ok(())
             }
             SourceControlAction::SwitchTo(at) => {
-                self.source_control.switch_at(at).map(|said| {
-                    if !said.is_empty() {
-                        self.status = Some(said);
-                    }
-                    // Every change bar was measured against the commit of
-                    // the branch we were on: on another branch they all
-                    // have to be read from git again.
-                    self.change_tracker = Default::default();
-                    self.rebase_change_bars(cx);
-                })
+                let done = self.source_control.switch_at(at);
+                done.map(|said| self.after_git(cx, said))
             }
-            SourceControlAction::StartBranch => self.source_control.start_branch().map(|said| {
-                self.status = Some(said);
-                self.change_tracker = Default::default();
-                self.rebase_change_bars(cx);
-            }),
+            SourceControlAction::StartBranch => {
+                let done = self.source_control.start_branch();
+                done.map(|said| self.after_git(cx, said))
+            }
             SourceControlAction::HistoryMenu => self.source_control.toggle_history(),
-            SourceControlAction::SharesMenu => {
-                match self.source_control.shares_open {
-                    true => self.source_control.close_shares(),
-                    false => self.source_control.open_shares(),
-                }
-                Ok(())
+            SourceControlAction::SharesMenu => self.source_control.toggle_shares(),
+            SourceControlAction::Share(at) => {
+                let done = self.source_control.share_at(at);
+                done.map(|said| self.after_git(cx, said))
             }
-            // Pull, Push and Sync reach the remote, so the bars are measured
-            // against a commit that may have moved under them.
-            SourceControlAction::Share(at) => self.source_control.share_at(at).map(|said| {
-                if !said.is_empty() {
-                    self.status = Some(said);
-                }
-                self.change_tracker = Default::default();
-                self.rebase_change_bars(cx);
-            }),
             SourceControlAction::Fold(at) => {
                 self.source_control.fold_at(at);
                 Ok(())
@@ -149,6 +118,28 @@ impl IdeApp {
             self.status = Some(why);
         }
         self.paint_source_control(cx);
+    }
+
+    /// After git moved what the change bars are measured against -- a
+    /// commit, another branch, the remote -- says what git said, and reads
+    /// every bar from git again.
+    fn after_git(&mut self, cx: &mut Cx, said: String) {
+        if !said.is_empty() {
+            self.status = Some(said);
+        }
+        self.change_tracker = Default::default();
+        self.rebase_change_bars(cx);
+    }
+
+    /// An `scm.*` tool an agent called (#153): the panel's own model answers.
+    pub(super) fn scm_tool(&mut self, cx: &mut Cx, name: &str, args: &Value) -> Option<Answer> {
+        let root = self.raiz_do_projeto();
+        let (answer, wrote) = scm::run_in(&mut self.source_control, &root, name, args)?;
+        if wrote {
+            self.after_git(cx, String::new());
+            self.paint_source_control(cx);
+        }
+        Some(answer)
     }
 
     /// Reads the baseline of the file in front from git again, and redraws
