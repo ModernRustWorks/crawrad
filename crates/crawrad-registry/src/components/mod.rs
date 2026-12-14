@@ -15,6 +15,7 @@ pub mod combo_box;
 pub mod date_time_picker;
 pub mod drawer;
 pub mod edit;
+pub mod field;
 pub mod form;
 pub mod grid;
 pub mod group_box;
@@ -136,6 +137,7 @@ pub fn all_builtin() -> Vec<ComponentDesc> {
         tree_view(),
         grid(),
         grid_column(),
+        field::field(),
         style_rule(),
         scroll_bar(),
         scroll_box(),

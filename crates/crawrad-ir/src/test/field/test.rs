@@ -278,3 +278,49 @@ fn every_type_answers_without_panicking_and_the_match_stays_exhaustive() {
         }
     }
 }
+
+/// **A dataset's persistent fields** are its `Field` items, typed by their
+/// `data_type`; a nameless item names nothing, and an unknown type reads as
+/// text rather than losing the field (#126).
+#[test]
+fn a_dataset_s_fields_are_its_field_items() {
+    use crate::field::FIELD_CLASS;
+    use crate::{Document, Node, Value};
+    let mut doc = Document::new("form", "Form");
+    doc.add_child("form", Node::new("dst1", "Dataset"))
+        .expect("dataset");
+    let field = |id: &str, name: &str, kind: &str, required: bool| {
+        let mut n = Node::new(id, FIELD_CLASS);
+        n.props.insert("field".into(), Value::Str(name.into()));
+        n.props.insert("data_type".into(), Value::Enum(kind.into()));
+        n.props.insert("required".into(), Value::Bool(required));
+        n
+    };
+    for n in [
+        field("fld1", "id", "integer", true),
+        field("fld2", "name", "text", false),
+        field("fld3", "", "text", false),
+        field("fld4", "notes", "made_up", false),
+    ] {
+        doc.add_child("dst1", n).expect("field");
+    }
+    let dataset = doc.node("dst1").expect("dataset").clone();
+    let fields = FieldDescriptor::of_dataset(&doc, &dataset);
+    assert_eq!(
+        fields,
+        vec![
+            FieldDescriptor::new("id", FieldType::Integer).not_null(),
+            FieldDescriptor::new("name", FieldType::Text),
+            FieldDescriptor::new("notes", FieldType::Text),
+        ]
+    );
+    assert_eq!(
+        FieldType::from_name("timestamp"),
+        Some(FieldType::Timestamp)
+    );
+    assert_eq!(
+        FieldType::from_name("TIMESTAMP"),
+        None,
+        "the stored name, exactly"
+    );
+}
