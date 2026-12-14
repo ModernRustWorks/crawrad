@@ -1,0 +1,99 @@
+//! The Lints page (#167): rows from the manifest, changes kept until OK.
+
+use std::path::PathBuf;
+
+use super::*;
+
+struct Project(PathBuf);
+
+impl Drop for Project {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn project(name: &str, manifest: &str) -> Project {
+    let dir =
+        std::env::temp_dir().join(format!("crawrad-lints-page-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("folder");
+    std::fs::write(dir.join("Cargo.toml"), manifest).expect("manifest");
+    Project(dir)
+}
+
+const MANIFEST: &str = "[package]\nname = \"p\"\nversion = \"0.1.0\"\n\n\
+[lints.rust]\nunsafe_code = \"forbid\"\n\n\
+# the team's choice\n[lints.clippy]\nunwrap_used = \"deny\"\n";
+
+#[test]
+fn the_rows_are_the_table_with_the_last_build_s_counts() {
+    let p = project("rows", MANIFEST);
+    let found = crate::diagnostics_model::Diagnostic {
+        severity: crate::diagnostics_model::Severity::Warning,
+        message: String::new(),
+        location: None,
+        rendered: String::new(),
+        lint: Some("clippy::unwrap_used".to_string()),
+        fixes: Vec::new(),
+    };
+    let page = LintsPage::open(&p.0, Some(&[found.clone(), found]));
+    assert!(page.editable());
+    assert_eq!(
+        page.rows(),
+        vec![
+            ("rust::unsafe_code".to_string(), 3, None),
+            ("clippy::unwrap_used".to_string(), 2, Some(2)),
+        ]
+    );
+}
+
+#[test]
+fn nothing_is_written_until_save_and_comments_survive() {
+    let p = project("save", MANIFEST);
+    let mut page = LintsPage::open(&p.0, None);
+    page.level(1, 1).expect("warn");
+    page.add("clippy::expect-used").expect("added");
+    page.remove(0);
+    assert_eq!(
+        std::fs::read_to_string(p.0.join("Cargo.toml")).expect("read"),
+        MANIFEST,
+        "a Cancel must leave the file as it was"
+    );
+
+    assert_eq!(page.save(), Ok(true));
+    let text = std::fs::read_to_string(p.0.join("Cargo.toml")).expect("read");
+    assert!(text.contains("# the team's choice"), "{text}");
+    assert!(text.contains("unwrap_used = \"warn\""), "{text}");
+    assert!(
+        text.contains("expect_used = \"warn\""),
+        "the dash is a manifest's underscore: {text}"
+    );
+    assert!(!text.contains("unsafe_code"), "{text}");
+}
+
+#[test]
+fn a_bare_name_is_rustc_s_and_a_bad_name_says_how_to_write_it() {
+    let p = project("add", MANIFEST);
+    let mut page = LintsPage::open(&p.0, None);
+    page.add("missing_docs").expect("added");
+    assert!(page.rows().iter().any(|(k, ..)| k == "rust::missing_docs"));
+    let why = page.add("not a lint").expect_err("refused");
+    assert!(why.contains("clippy::name"), "{why}");
+    assert_eq!(
+        LintsPage::open(&p.0, None).save(),
+        Ok(false),
+        "unchanged: not written"
+    );
+}
+
+#[test]
+fn a_package_that_inherits_the_workspace_s_lints_is_read_only() {
+    let p = project(
+        "ws",
+        "[package]\nname = \"p\"\nversion = \"0.1.0\"\n\n[lints]\nworkspace = true\n",
+    );
+    let mut page = LintsPage::open(&p.0, None);
+    assert!(!page.editable());
+    assert!(page.note().contains("workspace"), "{}", page.note());
+    assert!(page.add("clippy::unwrap_used").is_err());
+}

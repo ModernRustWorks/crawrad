@@ -23,6 +23,7 @@ pub mod iter;
 pub mod layout;
 pub mod line_change;
 pub mod line_mark;
+pub mod lints_view;
 pub mod minimap;
 pub mod minimap_model;
 pub mod modal_veil;
@@ -93,6 +94,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::model_effort_view::live_design(cx);
     crate::note_icon::live_design(cx);
     crate::notes_panel_view::live_design(cx);
+    crate::lints_view::live_design(cx);
     crate::source_control_view::live_design(cx);
     crate::tests_panel_view::live_design(cx);
     crate::environment_view::live_design(cx);
