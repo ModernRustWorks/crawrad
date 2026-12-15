@@ -467,6 +467,27 @@ impl Events {
         "OnValidate",
         "fn(&mut self, row: &crawrad_runtime::grid::RowValues, value: &str, error: &mut String)",
     );
+    /// A dataset field's text for its value, as the controls bound to it show
+    /// it (#126); `text` arrives as the field's own text. Its own name, not
+    /// the grid column's `on_get_text`: one name has one signature in the
+    /// catalogue, and a column's handler gets the row, not the value.
+    pub const FIELD_GET_TEXT: EventDesc = EventDesc::new(
+        "on_field_get_text",
+        "OnGetText",
+        "fn(&mut self, value: &crawrad_binding::FieldValue, text: &mut String)",
+    );
+    /// The text a bound control typed, before the field reads it as a value.
+    pub const FIELD_SET_TEXT: EventDesc = EventDesc::new(
+        "on_field_set_text",
+        "OnSetText",
+        "fn(&mut self, text: &mut String)",
+    );
+    /// The value about to be kept in the field: any text in `error` refuses it.
+    pub const FIELD_VALIDATE: EventDesc = EventDesc::new(
+        "on_field_validate",
+        "OnValidate",
+        "fn(&mut self, value: &crawrad_binding::FieldValue, error: &mut String)",
+    );
     pub const BUTTON_CLICK: EventDesc = EventDesc::new(
         "on_button_click",
         "OnButtonClick",
