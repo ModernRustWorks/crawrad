@@ -210,3 +210,27 @@ fn folding_never_restores_or_touches_collapsed_lines() {
     let layout = s.layout();
     assert_eq!(layout.line(1).height(), 0.0);
 }
+
+/// **Text after the end of a line never wraps it** (#153). The caret line's
+/// blame and the debugger's values are written there; wrapped, they pushed
+/// the code under them down a row. Text INSIDE the line still wraps.
+#[test]
+fn text_after_the_line_does_not_wrap_it() {
+    let s = session("let x = 1;\nlet y = 2;\n");
+    s.set_wrap_column(Some(30));
+    let long = "    Somebody, 4 days ago \u{2022} a subject long enough to pass the edge";
+    s.set_line_end_texts(&[(0, long.to_string())]);
+    assert_eq!(
+        s.layout().line(0).row_count(),
+        1,
+        "the note wrapped the line"
+    );
+
+    let s = session("let words = one two three four five six seven eight nine ten;\n");
+    s.set_wrap_column(Some(30));
+    s.set_line_end_texts(&[]);
+    assert!(
+        s.layout().line(0).row_count() > 1,
+        "the line's own text must still wrap"
+    );
+}

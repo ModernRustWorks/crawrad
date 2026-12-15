@@ -695,6 +695,10 @@ pub struct CodeEditor {
     /// Where each code lens row was last drawn: (the line below it, rect).
     #[rust]
     lens_rects: Vec<(usize, Rect)>,
+    /// The text of each lens row drawn, in the order of `lens_rects`: what a
+    /// click is measured against to learn WHICH of its titles was pressed.
+    #[rust]
+    lens_texts: Vec<String>,
     #[rust]
     line_mark_clicked: Option<(String, String)>,
     /// The notes' previews the IDE handed over, by note id.
@@ -1831,7 +1835,8 @@ impl CodeEditor {
                 if let Some(line) = session.lens_at_y(norm_y)
                     && abs.x >= self.viewport_rect.pos.x
                 {
-                    actions.push(CodeEditorAction::LensClicked(line));
+                    let segment = self.lens_segment_at(line, abs.x);
+                    actions.push(CodeEditorAction::LensClicked(line, segment));
                 }
             }
             Hit::FingerDown(fe) if self.note_popup.open => {
@@ -2372,6 +2377,7 @@ impl CodeEditor {
 
     fn draw_text_layer(&mut self, cx: &mut Cx2d, session: &CodeSession) {
         self.lens_rects.clear();
+        self.lens_texts.clear();
         let total_lines = session.document().as_text().as_lines().len();
         if total_lines == 0 || self.line_start >= total_lines || self.line_start >= self.line_end {
             return;
@@ -2562,7 +2568,7 @@ impl CodeEditor {
                     let keep_color = self.draw_text.color;
                     let keep_scale = self.draw_text.font_scale;
                     self.draw_text.color = INLAY_COLOR;
-                    self.draw_text.font_scale = 0.85;
+                    self.draw_text.font_scale = LENS_FONT_SCALE;
                     let x = indent_cols as f64 * self.cell_size.x + self.viewport_rect.pos.x;
                     let y = origin_y * self.cell_size.y + self.viewport_rect.pos.y;
                     self.draw_text
@@ -2578,6 +2584,7 @@ impl CodeEditor {
                             size,
                         },
                     ));
+                    self.lens_texts.push(text.to_string());
                     self.draw_text.color = keep_color;
                     self.draw_text.font_scale = keep_scale;
                     origin_y += LENS_HEIGHT;
@@ -2880,6 +2887,24 @@ impl CodeEditor {
     }
 
     /// Where each code lens row was last drawn: (the line below it, rect).
+    /// Which title of the lens row above `line` lies under `x`: the titles of
+    /// one row are joined by ` | `, and the row is drawn in monospace at
+    /// [`LENS_FONT_SCALE`] of the code's size.
+    fn lens_segment_at(&self, line: usize, x: f64) -> usize {
+        let Some(at) = self.lens_rects.iter().position(|(l, _)| *l == line) else {
+            return 0;
+        };
+        let (Some((_, rect)), Some(text)) = (self.lens_rects.get(at), self.lens_texts.get(at))
+        else {
+            return 0;
+        };
+        let char_width = self.cell_size.x * f64::from(LENS_FONT_SCALE);
+        if char_width <= 0.0 || x < rect.pos.x {
+            return 0;
+        }
+        crate::lens::segment_at(text, ((x - rect.pos.x) / char_width) as usize)
+    }
+
     pub fn lens_rects(&self) -> &[(usize, Rect)] {
         &self.lens_rects
     }
@@ -3736,12 +3761,20 @@ impl CodeEditor {
     }
 }
 
+/// How big a code lens row is drawn, against the code's own size.
+pub const LENS_FONT_SCALE: f32 = 0.85;
+
 #[derive(Clone, Copy, Debug, PartialEq, DefaultNone)]
 pub enum CodeEditorAction {
     TextDidChange,
     UnhandledKeyDown(KeyEvent),
-    LensClicked(usize),
-    ReviewChoice { change: usize, accept: bool },
+    /// A code lens row was clicked: the line below it, and which of its
+    /// titles -- they are joined by ` | ` -- counting from 0.
+    LensClicked(usize, usize),
+    ReviewChoice {
+        change: usize,
+        accept: bool,
+    },
     None,
 }
 

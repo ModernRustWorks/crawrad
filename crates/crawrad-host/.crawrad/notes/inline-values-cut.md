@@ -7,7 +7,7 @@ author:
 created: 
 title: "cut"
 tags: []
-signature: "fn cut (value : & str , max : usize) -> String"
+signature: "pub (crate) fn cut (value : & str , max : usize) -> String"
 ---
 
 `value` on one line, cut to `max` characters with `…`.

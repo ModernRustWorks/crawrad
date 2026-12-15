@@ -37,21 +37,18 @@ impl IdeApp {
         {
             cv.set_bookmarks(cx, &file, &marks);
         }
-        // The yellow arrow, where the program stands if it is in this file.
-        cv.show_stop(
-            cx,
-            self.host
-                .debug_mut()
-                .stop_view_in(&file, &self.texto_na_vista),
-        );
+        // The yellow arrow and the values, or the caret line's blame (#153).
+        let (project, text) = (self.raiz_do_projeto(), &self.texto_na_vista);
+        let stop = self.host.debug_mut().stop_view_in(&file, text);
+        let at = (cv.caret().map(|c| c.0), self.host.buffer(&file).is_some());
+        let beside = (self.source_control).beside_lines(stop, (&project, &file), at);
+        cv.show_stop(cx, beside);
     }
 
     /// `debug.toggle_breakpoint`: the caret's line, as a click on the margin.
     pub(super) fn toggle_breakpoint(&mut self, cx: &mut Cx) {
-        let view = self.code_view();
-        let Some(mut cv) = view.borrow_mut::<CodeView>() else {
-            return;
-        };
-        cv.toggle_breakpoint_at_cursor(cx);
+        if let Some(mut cv) = self.code_view().borrow_mut::<CodeView>() {
+            cv.toggle_breakpoint_at_cursor(cx);
+        }
     }
 }

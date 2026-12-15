@@ -22,6 +22,7 @@ pub mod history_lanes;
 pub mod inlays;
 pub mod iter;
 pub mod layout;
+pub mod lens;
 pub mod line_change;
 pub mod line_mark;
 pub mod minimap;
