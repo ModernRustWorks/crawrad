@@ -1,17 +1,14 @@
-//! The centered build modal dialog: draws live compilation progress for Run.
+//! The centered build modal dialog: draws live compilation progress for any active build mode.
 
 use super::super::*;
 
 impl IdeApp {
     pub(in super::super) fn draw_build_run(&mut self, cx: &mut Cx) {
-        let is_run = self
+        let running_progress = self
             .build
             .running
             .as_ref()
-            .is_some_and(|(m, _, _)| *m == crate::ide_app::dialogs::build::BuildMode::Run);
-        let run = self
-            .build
-            .run(crate::ide_app::dialogs::build::BuildMode::Run);
+            .and_then(|(mode, _, _)| self.build.run(*mode));
         let elapsed = self
             .build
             .running
@@ -21,15 +18,18 @@ impl IdeApp {
         let target_dir = self
             .alvo_do_cargo()
             .map(|(r, _)| r.join("target").join("debug"));
-        let content = run.map(|p| {
+        let content = running_progress.map(|p| {
             crawrad_project::build_dialog::dialog_content(p, target_dir.as_deref(), elapsed)
         });
-        let aberto = is_run && content.as_ref().is_some_and(|c| c.should_stay_open);
-        self.show_veil(cx, id!(build_run_dialog), aberto);
-        if !aberto {
+        // The Build dialog shows its own progress: the centred one would
+        // stack a second modal over it.
+        let is_open = self.build.running.is_some()
+            && !self.build.dialog
+            && content.as_ref().is_some_and(|c| c.should_stay_open);
+        self.show_veil(cx, id!(build_run_dialog), is_open);
+        if !is_open {
             return;
         }
-        self.ui.widget(id!(build_card)).set_visible(cx, false);
         let Some(c) = content else { return };
         let dlg = self.ui.view(id!(build_run_dialog.dlg));
         dlg.label(id!(run_title)).set_text(cx, &c.title);
@@ -50,18 +50,12 @@ impl IdeApp {
     }
 
     pub(in super::super) fn check_build_run_cancel(&mut self, cx: &mut Cx) {
-        let is_run = self
-            .build
-            .running
-            .as_ref()
-            .is_some_and(|(m, _, _)| *m == crate::ide_app::dialogs::build::BuildMode::Run);
-        if is_run
+        if let Some((_, id, _)) = self.build.running
             && self
                 .ui
                 .view(id!(build_run_dialog.dlg))
                 .button(id!(run_cancel))
                 .clicked(&cx.new_actions)
-            && let Some((_, id, _)) = self.build.running
         {
             self.build_tasks.cancel(id);
         }

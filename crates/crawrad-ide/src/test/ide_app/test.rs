@@ -383,41 +383,41 @@ fn create_test_ide_app_with_form() -> (makepad_widgets::Cx, super::IdeApp) {
     (cx, app)
 }
 
-/// A build state representing a Run in progress displays the centered build dialog
-/// inside the body overlay and keeps the corner card hidden.
+/// A build state representing any build mode in progress displays the centered
+/// build dialog inside the body overlay, and no `build_card` widget exists.
 #[test]
-fn centered_build_run_dialog_is_visible_and_corner_card_hidden_during_run() {
+fn centered_build_dialog_is_visible_for_run_and_build_and_no_build_card_exists() {
     use crawrad_project::build_progress::BuildProgress;
     use crawrad_project::build_settings::BuildMode;
     use makepad_widgets::{LiveId, id};
 
     let (mut cx, mut app) = create_test_ide_app_with_form();
-    let now = std::time::Instant::now();
-    app.build.mode = BuildMode::Run;
-    app.build.start_run(
-        BuildMode::Run,
-        BuildProgress::new("Running", "pg2", "cargo build -p pg2"),
-    );
-    app.build.running = Some((BuildMode::Run, crawrad_os::tasks::TaskId(1), now));
+    for (mode, verb) in [(BuildMode::Run, "Running"), (BuildMode::Build, "Building")] {
+        let now = std::time::Instant::now();
+        app.build.mode = mode;
+        app.build
+            .start_run(mode, BuildProgress::new(verb, "pg2", "cargo build -p pg2"));
+        app.build.running = Some((mode, crawrad_os::tasks::TaskId(1), now));
 
-    app.draw_build(&mut cx);
-    app.draw_build_run(&mut cx);
-    app.sincronizar(&mut cx);
+        app.draw_build(&mut cx);
+        app.draw_build_run(&mut cx);
+        app.sincronizar(&mut cx);
 
-    let body = app.ui.widget(id!(body));
-    let in_body = body.widget(id!(build_run_dialog));
+        let body = app.ui.widget(id!(body));
+        let in_body = body.widget(id!(build_run_dialog));
+        assert!(
+            !in_body.is_empty() && in_body.visible(),
+            "build_run_dialog must be mounted inside body and visible for {mode:?}"
+        );
+    }
     assert!(
-        !in_body.is_empty() && in_body.visible(),
-        "build_run_dialog must be mounted inside body and visible"
-    );
-    assert!(
-        !app.ui.widget(id!(build_card)).visible(),
-        "build_card must not be visible while Run is in progress"
+        app.ui.widget(id!(build_card)).is_empty(),
+        "build_card widget must not exist in the UI"
     );
 }
 
 #[test]
-fn after_failed_run_corner_card_is_hidden_and_problems_panel_holds_failure() {
+fn after_failed_run_dialog_closes_and_problems_panel_holds_failure() {
     use crawrad_project::build_progress::BuildProgress;
     use crawrad_project::build_settings::BuildMode;
     use makepad_widgets::{LiveId, id};
@@ -452,11 +452,19 @@ fn after_failed_run_corner_card_is_hidden_and_problems_panel_holds_failure() {
         }
     }
     app.draw_build(&mut cx);
+    app.draw_build_run(&mut cx);
     app.sincronizar(&mut cx);
 
     assert!(
-        !app.ui.widget(id!(build_card)).visible(),
-        "build_card must not be visible after a failed Run"
+        app.ui.widget(id!(build_card)).is_empty(),
+        "build_card widget must not exist in the UI"
+    );
+    assert!(
+        !app.ui
+            .widget(id!(body))
+            .widget(id!(build_run_dialog))
+            .visible(),
+        "build_run_dialog must be hidden after a failed Run"
     );
     assert_eq!(
         app.problems.error_count(),
@@ -466,50 +474,6 @@ fn after_failed_run_corner_card_is_hidden_and_problems_panel_holds_failure() {
     assert!(
         app.painel_a_vista(&app.arranjo(), crawrad_actions::Panel::Problems),
         "Problems panel must be open after a failed Run"
-    );
-}
-
-#[test]
-fn show_output_on_failed_run_reveals_the_output_tab_and_does_not_open_build_dialog() {
-    use crawrad_project::build_progress::BuildProgress;
-    use crawrad_project::build_settings::BuildMode;
-    use makepad_widgets::{
-        ButtonAction, HeapLiveIdPath, KeyModifiers, LiveId, WidgetActionCxExt, id,
-    };
-
-    let (mut cx, mut app) = create_test_ide_app();
-    let now = std::time::Instant::now();
-    app.build.mode = BuildMode::Run;
-    let mut run = BuildProgress::new("Running", "pg2", "cargo build -p pg2");
-    run.finish(crawrad_project::build_progress::Finish {
-        success: false,
-        cancelled: false,
-        errors: 1,
-        warnings: 0,
-        elapsed: std::time::Duration::from_secs(1),
-    });
-    app.build.start_run(BuildMode::Run, run);
-    app.build.record_finish(BuildMode::Run, now);
-
-    let btn = app.ui.widget(id!(build_card)).widget(id!(btn_show));
-    let actions = cx.capture_actions(|cx| {
-        cx.widget_action(
-            btn.widget_uid(),
-            &HeapLiveIdPath::default(),
-            ButtonAction::Clicked(KeyModifiers::default()),
-        );
-    });
-    app.atender_build(&mut cx, &actions);
-
-    assert!(
-        !app.build.dialog,
-        "Build dialog must NOT be opened on Show output for a failed Run"
-    );
-    // "Full output" is the Output tab now (owner, 11/12/2026: "Problems e
-    // Output"), not a filter of Problems.
-    assert!(
-        app.painel_a_vista(&app.arranjo(), crawrad_actions::Panel::Output),
-        "the Output tab must be revealed with the run's whole output"
     );
 }
 

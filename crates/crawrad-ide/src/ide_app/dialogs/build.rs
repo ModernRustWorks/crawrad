@@ -4,7 +4,6 @@
 use super::super::*;
 use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
 use crawrad_runtime_makepad::chips::CrawradChipsWidgetRefExt;
-use crawrad_runtime_makepad::progress_card::CrawradProgressCardWidgetRefExt;
 
 use crawrad_note::note;
 pub use crawrad_project::build_settings::{
@@ -69,38 +68,6 @@ impl IdeApp {
 
     #[note("ide-app-dialogs-build-ideapp-draw-build")]
     pub(in super::super) fn draw_build(&mut self, cx: &mut Cx) {
-        let card = self.ui.widget(id!(build_card)).as_crawrad_progress_card();
-        if !self.build.dialog
-            && !self.build.release_card_dismissed
-            && let Some(rc) = self.build.last_release.as_ref()
-        {
-            card.set_visible(cx, true);
-            card.set_release(
-                cx,
-                &rc.headline,
-                &rc.size,
-                rc.change.as_ref().map(|(s, g)| (s.as_str(), *g)),
-                rc.mostly.as_deref(),
-            );
-            card.set_button_texts(cx, "See what weighs", "Dismiss");
-        } else {
-            let card_opt = self.build.card_now();
-            let show_card = !self.build.dialog && card_opt.is_some();
-            card.set_visible(cx, show_card);
-            if let (true, Some(c)) = (show_card, card_opt) {
-                card.set(
-                    cx,
-                    &c.icon,
-                    &c.headline,
-                    &c.detail,
-                    &c.clock,
-                    c.fraction,
-                    c.running,
-                );
-                card.set_button_texts(cx, "Show output", "Cancel");
-            }
-        }
-
         self.show_veil(cx, id!(build_dialog), self.build.dialog);
         if !self.build.dialog {
             return;
@@ -245,44 +212,6 @@ impl IdeApp {
 
     #[note("ide-app-dialogs-build-ideapp-atender-build")]
     pub(in super::super) fn atender_build(&mut self, cx: &mut Cx, actions: &Actions) {
-        let card = self.ui.widget(id!(build_card)).as_crawrad_progress_card();
-        if !self.build.dialog
-            && !self.build.release_card_dismissed
-            && self.build.last_release.is_some()
-        {
-            if card.show_clicked(actions) {
-                self.build.release_card_dismissed = true;
-                self.build.switch_page(BuildPage::Size);
-                self.open_build(cx);
-                return;
-            }
-            if card.cancel_clicked(actions) {
-                self.build.release_card_dismissed = true;
-                card.set_visible(cx, false);
-                self.refresh(cx);
-                return;
-            }
-        } else {
-            if card.show_clicked(actions) {
-                if self.build.is_failed_run() {
-                    self.show_panel(cx, Panel::Output);
-                    self.write_output(cx);
-                } else {
-                    self.build
-                        .switch_page(BuildPage::Command(self.build.active_or_last_mode()));
-                    self.open_build(cx);
-                }
-                self.refresh(cx);
-                return;
-            }
-            if card.cancel_clicked(actions) {
-                if let Some((_, id, _)) = self.build.running {
-                    self.build_tasks.cancel(id);
-                }
-                return;
-            }
-        }
-
         if !self.build.dialog {
             return;
         }
