@@ -1179,9 +1179,7 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
     );
     // And clicking in Explorer arrives via the CATALOG, like every row in the panel.
     assert!(
-        c.contains(
-            "Some(FileEffect::OpenInTab(rel))=>self.abrir_aba_relativa(cx,&rel),"
-        ),
+        c.contains("Some(FileEffect::OpenInTab(rel))=>self.abrir_aba_relativa(cx,&rel),"),
         "the `OpenInTab` effect lost its arm in this shell. The Explorer row \
          goes back to being a click that only informs"
     );
