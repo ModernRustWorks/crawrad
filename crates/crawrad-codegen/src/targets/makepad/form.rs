@@ -182,6 +182,8 @@ fn form_designer_rs_inner(
 
     let mut fields = String::new();
     let mut default_fields = String::new();
+    // A dataset with persistent fields gets a type of its own (#126).
+    let mut dataset_types = String::new();
     for n in emitted {
         let field = identificador(n.name())?;
         // **A THIRD-PARTY TYPE COMES WRITTEN IN FULL**, with its crate
@@ -198,9 +200,21 @@ fn form_designer_rs_inner(
                 None => n.class.clone(),
             }
         };
-        fields.push_str(&format!("    pub {field}: {class_name},\n"));
-
         let init = components::emit_default_com(reg, doc, n);
+        let typed = super::dataset_fields::fields_of(doc, n)?;
+        let (class_name, init) = match typed.is_empty() {
+            true => (class_name, init),
+            false => {
+                let name = super::dataset_fields::type_name(&field);
+                dataset_types.push_str(&super::dataset_fields::type_code(
+                    &field,
+                    &class_name,
+                    &typed,
+                ));
+                (name.clone(), format!("{name}::new({init})"))
+            }
+        };
+        fields.push_str(&format!("    pub {field}: {class_name},\n"));
         default_fields.push_str(&format!("            {field}: {init},\n"));
 
         if is_inheriting && let Some(desc) = components::terceiro(reg, &n.class) {
@@ -249,10 +263,16 @@ fn form_designer_rs_inner(
     let dataset_actions = crate::targets::data_binding::collect_dataset_actions(doc, emitted)?;
 
     let mut sync_lines = String::new();
-    let datasets = crate::targets::data_binding::active_datasets(&bound_controls, &dataset_actions);
-    sync_lines.push_str(&crate::targets::data_binding::open_datasets_code(
+    let typed_datasets = crate::targets::data_binding::typed_datasets(doc, emitted)?;
+    let datasets = crate::targets::data_binding::with_typed(
+        crate::targets::data_binding::active_datasets(&bound_controls, &dataset_actions),
+        &typed_datasets,
+    );
+    let typed_names: Vec<String> = typed_datasets.iter().map(|(d, _)| d.clone()).collect();
+    sync_lines.push_str(&crate::targets::data_binding::open_datasets_attaching(
         &datasets,
         "self.form.",
+        &typed_names,
     ));
     for a in &dataset_actions {
         if !a.has_on_update {
@@ -281,9 +301,11 @@ fn form_designer_rs_inner(
     let mut usa_shader = false;
     // what components keep in the `App` itself (a Timer's interval)
     let mut app = super::components::codegen::AppState::default();
-    if let Some(db_app) =
-        crate::targets::data_binding::makepad_app_state_all(&bound_controls, &dataset_actions)
-    {
+    if let Some(db_app) = crate::targets::data_binding::makepad_app_state_with(
+        &bound_controls,
+        &dataset_actions,
+        &typed_datasets,
+    ) {
         app.uses.push_str(&db_app.uses);
         app.field.push_str(&db_app.field);
     }
@@ -757,6 +779,7 @@ fn form_designer_rs_inner(
          \x20   }}\n\
          }}\n\
          \n\
+         {dataset_types}\
          {derive_default}\
          pub struct {form_type} {{\n\
          \x20   pub base: {base_type},\n\

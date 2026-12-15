@@ -524,3 +524,77 @@ fn bound_controls_derive_readonly_from_declared_and_can_modify_in_both_targets()
         "egui dataset binding must never disable bound controls:\n{egui}"
     );
 }
+
+/// **A dataset with persistent fields is a type with typed members** (#126
+/// stage 2): `dst1.code` reads in its own type, the dataset opens even with
+/// no control bound to it, and its fields follow the adapter once open.
+#[test]
+fn makepad_types_a_dataset_s_persistent_fields() {
+    let r = catalog();
+    let mut d = bound_form(&r);
+    for node in ["edit_name", "chk_active"] {
+        if let Some(n) = d.node_mut(node) {
+            n.bindings.clear();
+        }
+    }
+    let field = |id: &str, name: &str, column: &str, kind: &str| {
+        let mut n = r
+            .instantiate("Field", id.to_string(), Rect::new(0.0, 0.0, 28.0, 28.0))
+            .expect("Field instantiates");
+        n.set_name(name);
+        n.props.insert("field".into(), Value::Str(column.into()));
+        n.props.insert("data_type".into(), Value::Enum(kind.into()));
+        n
+    };
+    d.add_child("dst1", field("field1", "code", "Code", "integer"))
+        .unwrap();
+    d.add_child("dst1", field("field2", "title", "title", "text"))
+        .unwrap();
+
+    let out = generate_designer(&GeradorMakepad, &d, &r);
+    assert!(out.contains("pub struct Dst1Fields {"), "{out}");
+    assert!(out.contains("pub dst1: Dst1Fields,"), "{out}");
+    assert!(
+        out.contains("pub code: crawrad_binding::TypedField,"),
+        "the member is the Field's name, never the column translated"
+    );
+    assert!(out.contains(
+        "code: crawrad_binding::TypedField::new(\"Code\", crawrad_binding::FieldType::Integer, true),"
+    ), "the column stays the column: {out}");
+    assert!(
+        out.contains("Dst1Fields::new(portadb_crawrad::Dataset {"),
+        "{out}"
+    );
+    assert!(out.contains("self.form.dst1.attach(&adapter);"), "{out}");
+    assert!(
+        out.contains("pub dst1_adapter: Option<DatasetAdapter>,"),
+        "opened with no binding"
+    );
+    assert!(
+        out.contains("impl std::ops::Deref for Dst1Fields {"),
+        "dst1.sql keeps working"
+    );
+}
+
+/// A field named like something the dataset type answers to is refused,
+/// saying where to rename it, instead of generating code that hides it.
+#[test]
+fn a_field_named_like_the_dataset_s_own_members_is_refused() {
+    let r = catalog();
+    let mut d = bound_form(&r);
+    let mut n = r
+        .instantiate(
+            "Field",
+            "field1".to_string(),
+            Rect::new(0.0, 0.0, 28.0, 28.0),
+        )
+        .expect("Field instantiates");
+    n.set_name("sql");
+    n.props.insert("field".into(), Value::Str("sql".into()));
+    d.add_child("dst1", n).unwrap();
+    let why = GeradorMakepad
+        .gerar(&d, "app", &r)
+        .expect_err("refused")
+        .to_string();
+    assert!(why.contains("Inspector"), "{why}");
+}

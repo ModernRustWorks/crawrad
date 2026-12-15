@@ -51,6 +51,12 @@ use std::fmt;
 /// The class of a dataset's field items in the form (#126).
 pub const FIELD_CLASS: &str = "Field";
 
+/// Names a dataset's field cannot take: the generated dataset type holds
+/// the component as `dataset` and reaches its `connection`, `table`, `sql`
+/// and `active` through it, and a field by one of these names would hide
+/// them from the code that opens the dataset.
+pub const RESERVED_FIELD_NAMES: [&str; 5] = ["dataset", "connection", "table", "sql", "active"];
+
 #[note("field-fieldtype")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum FieldType {
@@ -353,6 +359,19 @@ impl FieldDescriptor {
     /// unknown `data_type` reads as text, the type every value can be shown
     /// as, rather than dropping a field the person declared.
     pub fn of_dataset(doc: &crate::Document, dataset: &crate::Node) -> Vec<FieldDescriptor> {
+        FieldDescriptor::of_dataset_named(doc, dataset)
+            .into_iter()
+            .map(|(_, d)| d)
+            .collect()
+    }
+
+    /// [`FieldDescriptor::of_dataset`], each with the name of its `Field`
+    /// component -- the name the Inspector shows and the generated code uses
+    /// for the member, which the column's own name need not be.
+    pub fn of_dataset_named(
+        doc: &crate::Document,
+        dataset: &crate::Node,
+    ) -> Vec<(String, FieldDescriptor)> {
         dataset
             .children
             .iter()
@@ -369,11 +388,12 @@ impl FieldDescriptor {
                 };
                 let required = matches!(n.props.get("required"), Some(crate::Value::Bool(true)));
                 let descriptor = FieldDescriptor::new(name, field_type.unwrap_or(FieldType::Text));
-                Some(if required {
+                let descriptor = if required {
                     descriptor.not_null()
                 } else {
                     descriptor
-                })
+                };
+                Some((n.name().to_string(), descriptor))
             })
             .collect()
     }
