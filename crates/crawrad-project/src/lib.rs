@@ -16,6 +16,7 @@ pub mod code_templates;
 pub mod codicons;
 pub mod color_scheme_file;
 pub mod creation;
+pub mod custom_templates;
 pub mod desktop;
 pub mod diagnostics_model;
 pub mod doc_note;

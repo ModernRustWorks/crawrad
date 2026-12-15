@@ -3,6 +3,7 @@
 
 use super::super::*;
 use crawrad_agent::acp_registry;
+use crawrad_project::workspace;
 use crawrad_runtime_makepad::drive::{checked_in, fill_drop, picked_in};
 
 #[note("ide-app-dialogs-options-fill-font-drop")]
@@ -36,14 +37,14 @@ type AgentInstall = std::sync::mpsc::Receiver<acp_registry::InstallEnding>;
 
 #[note("ide-app-dialogs-options-scheme")]
 pub(crate) fn scheme(i: usize, part: &str) -> [LiveId; 1] {
-    let stem = crawrad_project::workspace::COLOR_FIELDS[i].0;
+    let stem = workspace::COLOR_FIELDS[i].0;
     [LiveId::from_str(&format!("opt_cs_{stem}_{part}"))]
 }
 
 impl IdeApp {
     #[note("ide-app-dialogs-options-ideapp-apply-history-settings")]
     pub(crate) fn apply_history_settings(&mut self) {
-        let p = crawrad_project::workspace::read_preferences();
+        let p = workspace::read_preferences();
         self.disk
             .set_history_settings(crawrad_host::history::HistorySettings {
                 enabled: p.history_enabled,
@@ -58,27 +59,23 @@ impl IdeApp {
         let dlg = self.ui.view(id!(options_dialog.dlg));
         let inputs: [String; 15] =
             std::array::from_fn(|i| dlg.text_input(&scheme(i, "val")).text());
-        let errors = crawrad_project::workspace::Preferences::color_field_errors(&inputs);
+        let errors = workspace::Preferences::color_field_errors(&inputs);
         for (i, err) in errors.iter().enumerate() {
             let label = dlg.label(&scheme(i, "err"));
             let height = if err.is_some() { 16.0 } else { 0.0 };
             label.apply_over(cx, live! { height: (height) });
             label.set_text(cx, err.unwrap_or(""));
         }
-        let mut pref = crawrad_project::workspace::read_preferences();
+        let mut pref = workspace::read_preferences();
         if pref.update_color_fields(&inputs) {
-            crawrad_project::workspace::save_preferences(pref);
+            workspace::save_preferences(pref);
             self.aplicar_tema_editor(cx);
             self.redraw_options(cx);
         }
     }
 
-    fn save_history_pref(
-        &mut self,
-        cx: &mut Cx,
-        change: impl FnOnce(&mut crawrad_project::workspace::Preferences),
-    ) {
-        crawrad_project::workspace::update_preferences(change);
+    fn save_history_pref(&mut self, cx: &mut Cx, change: impl FnOnce(&mut workspace::Preferences)) {
+        workspace::update_preferences(change);
         self.apply_history_settings();
         self.redraw_options(cx);
     }
@@ -112,7 +109,7 @@ impl IdeApp {
             self.designer.grid,
             self.designer.snap,
             self.ver_grade,
-            crawrad_project::workspace::read_preferences(),
+            workspace::read_preferences(),
         ));
         self.acp_antes = Some(self.acp_config.clone());
         self.refresh(cx);
@@ -185,7 +182,7 @@ impl IdeApp {
                 .set_visible(cx, !m.has_any());
 
             // Synchronize visible controls in results
-            let pref = crawrad_project::workspace::read_preferences();
+            let pref = workspace::read_preferences();
             if m.font {
                 fill_font_drop(cx, &dlg, id!(opt_sr_font_size), pref.editor_font_size);
             }
@@ -211,7 +208,7 @@ impl IdeApp {
         }
 
         if at("opt_commonly_used") {
-            let pref = crawrad_project::workspace::read_preferences();
+            let pref = workspace::read_preferences();
             fill_font_drop(cx, &dlg, id!(opt_cu_font_size), pref.editor_font_size);
 
             let boxes = [id!(opt_cu_ver_grade), id!(opt_cu_snap)];
@@ -263,18 +260,16 @@ impl IdeApp {
             dlg.label(id!(opt_reg_feedback)).set_text(cx, fb);
         }
         if at("opt_editor") {
-            let pref = crawrad_project::workspace::read_preferences();
+            let pref = workspace::read_preferences();
             fill_font_drop(cx, &dlg, id!(opt_editor_font_size), pref.editor_font_size);
             let tabs = TAB_SIZES.iter().map(|s| format!("{s} spaces")).collect();
             let at = TAB_SIZES.iter().position(|&s| s == pref.editor_tab_size);
             fill_drop(cx, &dlg, id!(opt_editor_tab_size), tabs, at);
         }
         if at("opt_color_scheme") {
-            let pref = crawrad_project::workspace::read_preferences();
+            let pref = workspace::read_preferences();
 
-            let presets = crawrad_project::workspace::EditorColorScheme::preset_labels(
-                pref.editor_color_base,
-            );
+            let presets = workspace::EditorColorScheme::preset_labels(pref.editor_color_base);
             let at = Some(pref.editor_color_scheme.position());
             fill_drop(cx, &dlg, id!(opt_cs_preset), presets, at);
 
@@ -287,7 +282,7 @@ impl IdeApp {
                 if input.text() != value {
                     input.set_text(cx, value);
                 }
-                if let Some([r, g, b, a]) = crawrad_project::workspace::hex_to_rgba(value) {
+                if let Some([r, g, b, a]) = workspace::hex_to_rgba(value) {
                     let col = vec4(r, g, b, a);
                     let swatch = dlg.view(&scheme(i, "sw"));
                     swatch.apply_over(cx, live! { draw_bg: { color: (col) } });
@@ -313,7 +308,7 @@ impl IdeApp {
                 .set(cx, bg, preview_rows);
         }
         if at("opt_folders") {
-            let pref = crawrad_project::workspace::read_preferences();
+            let pref = workspace::read_preferences();
             let input = dlg.text_input(id!(opt_default_dir_input));
             let current = pref
                 .default_projects_dir
@@ -325,13 +320,13 @@ impl IdeApp {
             }
         }
         // The Saving and Recovering boxes, wherever they sit.
-        let pref = crawrad_project::workspace::read_preferences();
+        let pref = workspace::read_preferences();
         let at = Some(pref.auto_save.position());
         fill_drop(
             cx,
             &dlg,
             id!(opt_auto_save),
-            crawrad_project::workspace::AutoSave::labels(),
+            workspace::AutoSave::labels(),
             at,
         );
         let names = crawrad_project::profile::all();
@@ -533,7 +528,7 @@ impl IdeApp {
             if self.esquema_teclado != picked {
                 self.esquema_teclado = picked;
                 crate::ide_app::teclado::set_active_scheme(picked);
-                crawrad_project::workspace::update_preferences(|p| p.keymap_scheme = picked);
+                workspace::update_preferences(|p| p.keymap_scheme = picked);
                 self.redraw_options(cx);
             }
         }
@@ -548,10 +543,10 @@ impl IdeApp {
             ],
         ) && let Some(&tam) = FONT_SIZES.get(pos)
         {
-            let mut pref = crawrad_project::workspace::read_preferences();
+            let mut pref = workspace::read_preferences();
             if pref.editor_font_size != tam {
                 pref.editor_font_size = tam;
-                crawrad_project::workspace::save_preferences(pref);
+                workspace::save_preferences(pref);
                 self.redraw_options(cx);
             }
         }
@@ -559,10 +554,10 @@ impl IdeApp {
         if let Some(pos) = dlg.drop_down(id!(opt_editor_tab_size)).selected(actions)
             && let Some(&tab) = TAB_SIZES.get(pos)
         {
-            let mut pref = crawrad_project::workspace::read_preferences();
+            let mut pref = workspace::read_preferences();
             if pref.editor_tab_size != tab {
                 pref.editor_tab_size = tab;
-                crawrad_project::workspace::save_preferences(pref);
+                workspace::save_preferences(pref);
                 self.redraw_options(cx);
             }
         }
@@ -570,7 +565,7 @@ impl IdeApp {
         use options::EditorCheck as Look;
         for check in Look::ALL {
             if let Some(on) = checked_in(&dlg, actions, check.widgets()) {
-                crawrad_project::workspace::update_preferences(|p| check.set(p, on));
+                workspace::update_preferences(|p| check.set(p, on));
                 match check {
                     Look::InlayHints => self.set_inlay_hints(cx, on),
                     Look::BreadcrumbChevron => self.escrever_breadcrumbs_do_editor(cx),
@@ -581,14 +576,14 @@ impl IdeApp {
         }
         for check in options::SavingCheck::ALL {
             if let Some(on) = checked_in(&dlg, actions, check.widgets()) {
-                crawrad_project::workspace::update_preferences(|p| check.set(p, on));
+                workspace::update_preferences(|p| check.set(p, on));
             }
         }
         self.atender_profiles(cx, actions, &dlg);
         if let Some(pos) = dlg.drop_down(id!(opt_auto_save)).selected(actions) {
-            self.auto_save = crawrad_project::workspace::AutoSave::ALL[pos.min(3)];
+            self.auto_save = workspace::AutoSave::ALL[pos.min(3)];
             let chosen = self.auto_save;
-            crawrad_project::workspace::update_preferences(|p| p.auto_save = chosen);
+            workspace::update_preferences(|p| p.auto_save = chosen);
         }
         if let Some(on) = dlg.check_box(id!(opt_history_enabled)).changed(actions) {
             self.save_history_pref(cx, |p| p.history_enabled = on);
@@ -603,22 +598,22 @@ impl IdeApp {
         }
 
         if let Some(pos) = dlg.drop_down(id!(opt_cs_preset)).selected(actions) {
-            let mut pref = crawrad_project::workspace::read_preferences();
+            let mut pref = workspace::read_preferences();
             // The LAST index, not 3: a scheme added to the list (#164)
             // would otherwise be unreachable, and picking the last entry
             // would hand back the wrong one.
-            let schemes = crawrad_project::workspace::EditorColorScheme::ALL;
+            let schemes = workspace::EditorColorScheme::ALL;
             let picked = schemes[pos.min(schemes.len() - 1)];
             if pref.editor_color_scheme != picked {
                 pref.pick_scheme(picked);
-                crawrad_project::workspace::save_preferences(pref);
+                workspace::save_preferences(pref);
                 self.aplicar_tema_editor(cx);
                 self.redraw_options(cx);
             }
         }
 
         if dlg.button(id!(opt_cs_reset_btn)).clicked(actions) {
-            crawrad_project::workspace::update_preferences(|p| p.reset_colors());
+            workspace::update_preferences(|p| p.reset_colors());
             self.aplicar_tema_editor(cx);
             self.redraw_options(cx);
         }
@@ -627,7 +622,7 @@ impl IdeApp {
         // where it can be driven without a window (#164). The shell's share
         // is the button and the phrase.
         if dlg.button(id!(opt_cs_export_btn)).clicked(actions) {
-            let pref = crawrad_project::workspace::read_preferences();
+            let pref = workspace::read_preferences();
             if let Some(frase) = crawrad_project::color_scheme_file::export_dialog(&pref) {
                 self.status = Some(frase);
             }
@@ -636,7 +631,7 @@ impl IdeApp {
             match crawrad_project::color_scheme_file::import_dialog() {
                 Some(Ok(esquema)) => {
                     let scheme_name = esquema.name.clone();
-                    crawrad_project::workspace::update_preferences(|p| p.adopt_scheme(esquema));
+                    workspace::update_preferences(|p| p.adopt_scheme(esquema));
                     self.status = Some(format!("Colour scheme `{scheme_name}` is in use"));
                     self.aplicar_tema_editor(cx);
                     self.redraw_options(cx);
@@ -658,7 +653,7 @@ impl IdeApp {
             let text = dlg.text_input(&scheme(i, "val")).text();
             let current =
                 crawrad_ir::Color::from_hex(text.trim()).unwrap_or(crawrad_ir::Color::rgb(0, 0, 0));
-            let title = format!("Color · {}", crawrad_project::workspace::COLOR_FIELDS[i].1);
+            let title = format!("Color · {}", workspace::COLOR_FIELDS[i].1);
             let target = crawrad_actions::color_dialog::ColorTarget::SchemeField(i);
             self.open_color(cx, title, current, target);
             return;
@@ -667,9 +662,7 @@ impl IdeApp {
         if dlg.button(id!(opt_default_dir_btn)).clicked(actions)
             && let Some(pasta) = rfd::FileDialog::new().pick_folder()
         {
-            crawrad_project::workspace::update_preferences(|p| {
-                p.default_projects_dir = Some(pasta)
-            });
+            workspace::update_preferences(|p| p.default_projects_dir = Some(pasta));
             self.redraw_options(cx);
         }
 
@@ -686,7 +679,7 @@ impl IdeApp {
 
             self.apply_scheme_fields(cx);
             let input_dir = dlg.text_input(id!(opt_default_dir_input)).text();
-            let mut pref = crawrad_project::workspace::read_preferences();
+            let mut pref = workspace::read_preferences();
             pref.keymap_scheme = self.esquema_teclado;
             if !input_dir.trim().is_empty() {
                 pref.default_projects_dir = Some(std::path::PathBuf::from(input_dir.trim()));
@@ -695,7 +688,7 @@ impl IdeApp {
             pref.designer_grid = self.designer.grid as u32;
             (pref.designer_snap, pref.designer_show_grid) = (self.designer.snap, self.ver_grade);
 
-            crawrad_project::workspace::save_preferences(pref);
+            workspace::save_preferences(pref);
             self.aplicar_tema_editor(cx);
             self.apply_history_settings();
 
@@ -757,7 +750,7 @@ impl IdeApp {
             (
                 dlg.button(id!(opt_profile_delete))
                     .clicked(actions)
-                    .then(|| crawrad_project::workspace::read_preferences().desktop_profile),
+                    .then(|| workspace::read_preferences().desktop_profile),
                 "layout.delete_profile",
             ),
             (save.then(|| typed.clone()), "layout.save_profile"),
@@ -792,7 +785,7 @@ impl IdeApp {
             self.esquema_teclado = pref_antes.keymap_scheme;
             self.auto_save = pref_antes.auto_save;
             crate::ide_app::teclado::set_active_scheme(pref_antes.keymap_scheme);
-            crawrad_project::workspace::save_preferences(pref_antes);
+            workspace::save_preferences(pref_antes);
             self.aplicar_tema_editor(cx);
             self.apply_history_settings();
             self.reabrir_no_canvas(cx);
