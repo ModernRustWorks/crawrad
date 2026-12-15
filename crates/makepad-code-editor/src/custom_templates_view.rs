@@ -6,11 +6,12 @@
 
 use makepad_widgets::*;
 
-/// `(installed_rows, selected_index, question_rows, refusal)`.
+/// `(installed_rows, selected_index, question_rows, gallery_rows, refusal)`.
 pub type CustomTemplatesParts = (
     Vec<(String, String, String)>,
     Option<usize>,
     Vec<(String, String, String)>,
+    Vec<(String, String, String, bool)>,
     Option<String>,
 );
 
@@ -22,6 +23,8 @@ pub enum CustomTemplatesAction {
     Remove(usize),
     Install(String),
     Answer(usize, String),
+    RefreshGallery,
+    InstallFromGallery(usize),
 }
 
 live_design! {
@@ -86,6 +89,31 @@ live_design! {
         answer = <TextInput> { width: Fill, height: 24.0 }
     }
 
+    GalleryRow = <View> {
+        width: Fill, height: Fit,
+        flow: Right, align: { y: 0.5 },
+        padding: { left: 10.0, right: 10.0, top: 6.0, bottom: 6.0 },
+        spacing: 8.0,
+        show_bg: true,
+        draw_bg: { color: #182232 }
+        <View> {
+            width: Fill, height: Fit,
+            flow: Down, spacing: 2.0,
+            <View> {
+                width: Fill, height: Fit,
+                flow: Right, align: { y: 0.5 }, spacing: 8.0,
+                name = <CheckText> { width: Fit, draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 10.0 } } }
+                category = <CheckMuted> { width: Fit }
+            }
+            description = <CheckMuted> { width: Fill }
+        }
+        install = <Button> {
+            width: Fit, height: 22.0, padding: { left: 8.0, right: 8.0 },
+            text: "Install",
+            draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }
+        }
+    }
+
     pub CustomTemplatesView = {{CustomTemplatesView}} {
         width: Fill, height: Fill,
         flow: Down, spacing: 6.0,
@@ -93,6 +121,25 @@ live_design! {
             width: Fill, height: Fill,
             scroll_bar: <ScrollBar> {}
             CustomRow = <CustomRow> {}
+        }
+        gallery_header = <View> {
+            width: Fill, height: Fit,
+            flow: Right, align: { y: 0.5 }, spacing: 8.0,
+            <CheckText> {
+                width: Fill, height: Fit,
+                draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 9.5 } }
+                text: "Gallery"
+            }
+            refresh = <Button> {
+                width: Fit, height: 22.0, padding: { left: 8.0, right: 8.0 },
+                text: "Refresh",
+                draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }
+            }
+        }
+        gallery = <PortalList> {
+            width: Fill, height: Fill,
+            scroll_bar: <ScrollBar> {}
+            GalleryRow = <GalleryRow> {}
         }
         install_row = <View> {
             width: Fill, height: Fit,
@@ -134,6 +181,8 @@ pub struct CustomTemplatesView {
     selected: Option<usize>,
     #[rust]
     questions: Vec<(String, String, String)>,
+    #[rust]
+    gallery: Vec<(String, String, String, bool)>,
 }
 
 impl Widget for CustomTemplatesView {
@@ -152,6 +201,7 @@ impl Widget for CustomTemplatesView {
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
         let installed_list = self.view.portal_list(id!(list));
+        let gallery_list = self.view.portal_list(id!(gallery));
         let questions_list = self.view.portal_list(id!(questions));
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = installed_list.borrow_mut_if_eq(&step) {
@@ -166,6 +216,21 @@ impl Widget for CustomTemplatesView {
                     item.label(id!(name)).set_text(cx, name);
                     item.label(id!(category)).set_text(cx, cat);
                     item.label(id!(description)).set_text(cx, desc);
+                    item.draw_all(cx, scope);
+                }
+            } else if let Some(mut list) = gallery_list.borrow_mut_if_eq(&step) {
+                list.set_item_range(cx, 0, self.gallery.len());
+                while let Some(i) = list.next_visible_item(cx) {
+                    let Some((name, cat, desc, installed)) = self.gallery.get(i) else {
+                        continue;
+                    };
+                    let item = list.item(cx, i, live_id!(GalleryRow));
+                    item.label(id!(name)).set_text(cx, name);
+                    item.label(id!(category)).set_text(cx, cat);
+                    item.label(id!(description)).set_text(cx, desc);
+                    let btn = item.button(id!(install));
+                    btn.set_text(cx, if *installed { "Installed" } else { "Install" });
+                    btn.set_enabled(cx, !*installed);
                     item.draw_all(cx, scope);
                 }
             } else if let Some(mut list) = questions_list.borrow_mut_if_eq(&step) {
@@ -192,19 +257,21 @@ impl Widget for CustomTemplatesView {
 }
 
 impl CustomTemplatesView {
-    /// Updates the view from `(rows, selected, questions, refusal)`.
+    /// Updates the view from `(rows, selected, questions, gallery, refusal)`.
     pub fn set_view(
         &mut self,
         cx: &mut Cx,
-        (rows, selected, questions, refusal): CustomTemplatesParts,
+        (rows, selected, questions, gallery, refusal): CustomTemplatesParts,
     ) {
         self.rows = rows;
         self.selected = selected;
         self.questions = questions;
+        self.gallery = gallery;
         self.view
             .label(id!(refusal))
             .set_text(cx, refusal.as_deref().unwrap_or(""));
         self.view.portal_list(id!(list)).redraw(cx);
+        self.view.portal_list(id!(gallery)).redraw(cx);
         self.view.portal_list(id!(questions)).redraw(cx);
         self.redraw(cx);
     }
@@ -216,12 +283,28 @@ impl CustomTemplatesView {
         if self.view.button(id!(install_row.install)).clicked(actions) || returned {
             return CustomTemplatesAction::Install(typed.text());
         }
+        if self
+            .view
+            .button(id!(gallery_header.refresh))
+            .clicked(actions)
+        {
+            return CustomTemplatesAction::RefreshGallery;
+        }
         for (i, item) in self.view.portal_list(id!(list)).items_with_actions(actions) {
             if item.button(id!(remove)).clicked(actions) {
                 return CustomTemplatesAction::Remove(i);
             }
             if item.button(id!(hit)).clicked(actions) {
                 return CustomTemplatesAction::Select(i);
+            }
+        }
+        for (i, item) in self
+            .view
+            .portal_list(id!(gallery))
+            .items_with_actions(actions)
+        {
+            if item.button(id!(install)).clicked(actions) {
+                return CustomTemplatesAction::InstallFromGallery(i);
             }
         }
         for (i, item) in self

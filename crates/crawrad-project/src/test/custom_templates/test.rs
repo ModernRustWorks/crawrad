@@ -274,3 +274,98 @@ fn the_category_column_in_built_in_mode() {
     assert_eq!(filter, 4);
     assert!(!pick_category(None, &mut filter, 4));
 }
+
+#[test]
+fn gallery_refresh_and_install_selects_template() {
+    use std::process::Command;
+    if Command::new("git").arg("--version").output().is_err() {
+        eprintln!("skipping gallery_refresh_and_install_selects_template: git not on PATH");
+        return;
+    }
+
+    let guard = TempGuard::new("custom-tpl-gallery");
+    let store = guard.path().join("store");
+    let cache = guard.path().join("cache");
+    let repo = guard.path().join("repo");
+
+    write_template(
+        &repo.join("templates/console-hello"),
+        "[crawrad]\ncategory = \"Console\"\ndescription = \"Hello\"\n",
+        &[("src/main.rs", "fn main() {}\n")],
+    );
+    std::fs::write(
+        repo.join("index.toml"),
+        "version = 1\n\n[[template]]\nid = \"console-hello\"\nname = \"Console hello\"\ncategory = \"Console\"\ndescription = \"Hello\"\npath = \"templates/console-hello\"\n",
+    )
+    .unwrap();
+
+    assert!(
+        Command::new("git")
+            .arg("init")
+            .current_dir(&repo)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert!(
+        Command::new("git")
+            .args(["add", "."])
+            .current_dir(&repo)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert!(
+        Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-m",
+                "init",
+            ])
+            .current_dir(&repo)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+
+    let url_s = repo.to_string_lossy().replace('\\', "/");
+    let url = if url_s.starts_with('/') {
+        format!("file://{url_s}")
+    } else {
+        format!("file:///{url_s}")
+    };
+
+    let mut model = CustomTemplates::open_with(store.clone(), Some(cache.clone()), url.clone());
+    assert!(model.gallery_rows().is_empty());
+
+    model.refresh_gallery().unwrap();
+    assert_eq!(model.refusal(), None);
+    assert_eq!(
+        model.gallery_rows(),
+        vec![(
+            "Console hello".to_string(),
+            "Console".to_string(),
+            "Hello".to_string(),
+            false
+        )]
+    );
+
+    // Re-opening reads from cache without network.
+    let mut reopened = CustomTemplates::open_with(store, Some(cache), url);
+    assert_eq!(reopened.gallery_rows().len(), 1);
+    assert!(!reopened.gallery_rows()[0].3);
+
+    reopened.install_from_gallery(0).unwrap();
+    assert_eq!(reopened.rows().len(), 1);
+    assert_eq!(reopened.selected(), Some(0));
+    let (_, _, _, gallery_rows, refusal) = reopened.parts();
+    assert_eq!(refusal, None);
+    assert!(gallery_rows[0].3);
+}
