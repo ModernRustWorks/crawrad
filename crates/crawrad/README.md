@@ -57,6 +57,19 @@ paths = ["src/**"]
 except = ["src/bin/**"]
 ```
 
+### External analyzers
+
+The same `crawrad-rules.toml` can also run external tools that report in SARIF 2.1.0:
+
+```toml
+[[analyzer]]
+name = "company"                       # the tool part of each finding's lint: company::<ruleId>
+command = ["company-lint", "--sarif"]  # argv; run in the crate folder
+output = "target/company.sarif"        # optional: read this file after the run; without it, stdout is the SARIF
+```
+
+An analyzer is a command the repository asks to run — the same trust `cargo clippy` already needs, since it runs the project's build scripts.
+
 A first note, from nothing:
 
 ```text

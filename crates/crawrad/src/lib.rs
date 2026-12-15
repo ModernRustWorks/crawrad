@@ -25,9 +25,12 @@ pub mod lint;
 pub mod lint_baseline;
 pub mod lint_rules;
 pub mod note;
+pub mod sarif;
 
 pub use create::{CreatedNote, create_note};
-pub use lint::{Finding, LintReport, lint, lint_with_rules};
+pub use lint::{
+    Finding, LintReport, lint, lint_with_rules, lint_with_rules_reporting, run_analyzer,
+};
 pub use note::{
     BrokenLink, DanglingAnchor, ExtractReport, ExtractedNote, InlineReport, InlinedNote,
     KindMismatch, MissingDoc, NoteEntry, NoteReport, SkippedDoc, SkippedNote, StaleSignature,
