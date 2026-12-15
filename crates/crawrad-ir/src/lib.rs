@@ -36,6 +36,7 @@ pub mod grid_columns;
 pub mod handler_name;
 pub mod item;
 pub mod mask;
+pub mod number_format;
 pub mod scrolling;
 pub mod style_rule;
 pub mod translation_key;

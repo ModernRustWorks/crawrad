@@ -206,10 +206,12 @@ fn form_designer_rs_inner(
             true => (class_name, init),
             false => {
                 let name = super::dataset_fields::type_name(&field);
+                let shown = super::dataset_fields::displays_of(doc, n, &typed);
                 dataset_types.push_str(&super::dataset_fields::type_code(
                     &field,
                     &class_name,
                     &typed,
+                    &shown,
                 ));
                 (name.clone(), format!("{name}::new({init})"))
             }

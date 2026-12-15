@@ -857,7 +857,7 @@ fn every_interactive_egui_component_honours_enabled() {
     // MaskEdit specifically delegates to `edit::emit_text_box` and wraps in `add_enabled_ui`.
     let mask_ctrl = placed
         .iter()
-        .find(|c| c.model_props.iter().any(|p| p == "edit_mask"))
+        .find(|c| c.class == "MaskEdit")
         .expect("MaskEdit placed");
     let mask_block = egui_component_block(show_body, &mask_ctrl.field, &mask_ctrl.class)
         .expect("MaskEdit block in show()");

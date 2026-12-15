@@ -415,6 +415,64 @@ impl FieldDescriptor {
     }
 }
 
+/// **How a persistent field shows itself** (#126 stage 4), apart from what
+/// it IS (its [`FieldDescriptor`]): the classic field's `DisplayLabel`,
+/// `DisplayFormat`, `EditMask`, `Visible` and `ReadOnly`. A grid column made
+/// from the field starts with them, and the typed field reads its text
+/// through them.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FieldDisplay {
+    /// The title a grid column or a label shows; empty means the field's name.
+    pub label: String,
+    /// A number's mask (`#,##0.00`); empty shows the text as stored.
+    pub display_format: String,
+    /// The edit mask a grid column takes; empty means none.
+    pub edit_mask: String,
+    /// `false` keeps the field out of the columns *Add all fields* makes.
+    pub hidden: bool,
+    /// `true` refuses every write through the field.
+    pub read_only: bool,
+}
+
+impl FieldDisplay {
+    /// What the `Field` node `field` keeps: absent props are the defaults.
+    pub fn of(field: &crate::Node) -> Self {
+        let text = |key: &str| match field.props.get(key) {
+            Some(crate::Value::Str(s)) => s.trim().to_string(),
+            _ => String::new(),
+        };
+        FieldDisplay {
+            label: text("display_label"),
+            display_format: text("display_format"),
+            edit_mask: text("edit_mask"),
+            hidden: matches!(field.props.get("visible"), Some(crate::Value::Bool(false))),
+            read_only: matches!(field.props.get("readonly"), Some(crate::Value::Bool(true))),
+        }
+    }
+
+    /// The `Field` of `dataset` that reads `column`, and how it shows
+    /// itself; `None` when the dataset keeps no field for it.
+    pub fn of_column<'a>(
+        doc: &'a crate::Document,
+        dataset: &'a crate::Node,
+        column: &str,
+    ) -> Option<(&'a crate::Node, Self)> {
+        dataset
+            .children
+            .iter()
+            .filter_map(|id| doc.node(id))
+            .filter(|n| n.class == FIELD_CLASS)
+            .find(|n| matches!(n.props.get("field"), Some(crate::Value::Str(f)) if f.trim() == column))
+            .map(|n| (n, Self::of(n)))
+    }
+
+    /// `text` as the field shows it: through the display format, when
+    /// there is one.
+    pub fn shown(&self, text: &str) -> String {
+        crate::number_format::format_display(text, &self.display_format)
+    }
+}
+
 fn validate_decimal(text: &str) -> Result<String, String> {
     let body = text.strip_prefix(['-', '+']).unwrap_or(text);
     let mut digits = 0usize;
