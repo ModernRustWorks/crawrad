@@ -382,14 +382,6 @@ pub CrawradMainUi = <Window> {
                 zone_none = <CrawradButton> { width: Fill, text: "" }
             }
 
-            // CORNER CARD: live progress and lingering verdict of background builds
-            <View> {
-                width: Fill, height: Fill,
-                align: { x: 1.0, y: 1.0 },
-                padding: { right: 16.0, bottom: 36.0 },
-                build_card = <CrawradProgressCard> { visible: false }
-            }
-
             items_dialog = <CrawradItemsDialog> {}
             lines_dialog = <CrawradLinesDialog> {}
             // RENAME SYMBOL: the new name, then the preview.

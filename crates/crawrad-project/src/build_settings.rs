@@ -219,7 +219,6 @@ pub struct BuildState {
     pub last_release_symbols: Vec<crate::release_size::Symbol>,
     pub size_unseen: bool,
     pub last_release: Option<crate::release_size::ReleaseCard>,
-    pub release_card_dismissed: bool,
 }
 
 impl Default for BuildState {
@@ -251,7 +250,6 @@ impl Default for BuildState {
             last_release_symbols: Vec::new(),
             size_unseen: false,
             last_release: None,
-            release_card_dismissed: false,
         }
     }
 }
@@ -276,7 +274,6 @@ impl BuildState {
     #[note("build-settings-buildstate-start-run")]
     pub fn start_run(&mut self, m: BuildMode, p: BuildProgress) {
         self.last_release = None;
-        self.release_card_dismissed = false;
         if let Some((_, existing)) = self.runs.iter_mut().find(|(mode, _)| *mode == m) {
             *existing = p;
         } else {
@@ -615,9 +612,6 @@ impl BuildState {
             .map(|f| f.elapsed)
             .unwrap_or_default();
         self.last_release = Some(release_size::release_card(&history, &current, elapsed));
-        if self.dialog {
-            self.release_card_dismissed = true;
-        }
         let line = release_size::size_line(&history, &current);
         match release_size::record(root, current) {
             Ok(()) => Some(line),
