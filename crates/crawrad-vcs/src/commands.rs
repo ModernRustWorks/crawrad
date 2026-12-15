@@ -259,11 +259,27 @@ pub fn pull(root: &Path) -> Result<String, String> {
 /// any other reason -- a broken repository, or a `root` that is not one.
 #[note("commands-history")]
 pub fn history(root: &Path, limit: usize) -> Result<Vec<crate::log::Commit>, String> {
+    log(root, limit, crate::log::FORMAT).map(|said| crate::log::parse(&said))
+}
+
+/// **The same commits as [`history`], with their parents**: what the graph
+/// draws its lanes from.
+///
+/// # Errors
+///
+/// As [`history`].
+pub fn history_parents(root: &Path, limit: usize) -> Result<Vec<crate::graph::Node>, String> {
+    log(root, limit, crate::log::PARENTS_FORMAT).map(|said| crate::log::parse_parents(&said))
+}
+
+/// `git log` in `--date-order`, which never lists a parent before all of
+/// its children -- what a graph needs, and the list reads the same order.
+fn log(root: &Path, limit: usize, format: &str) -> Result<String, String> {
     let count = format!("-{limit}");
-    let format = format!("--format={}", crate::log::FORMAT);
-    match git_out(root, &["log", "-z", &count, &format]) {
-        Ok(said) => Ok(crate::log::parse(&said)),
-        Err(why) if unborn(&why) => Ok(Vec::new()),
+    let format = format!("--format={format}");
+    match git_out(root, &["log", "-z", "--date-order", &count, &format]) {
+        Ok(said) => Ok(said),
+        Err(why) if unborn(&why) => Ok(String::new()),
         Err(why) => Err(why),
     }
 }

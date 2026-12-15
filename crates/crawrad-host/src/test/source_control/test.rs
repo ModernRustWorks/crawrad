@@ -1906,3 +1906,50 @@ fn the_history_of_a_folder_outside_a_repository_refuses_in_our_words() {
 
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+/// **The history draws the branch and the merge beside the commits** (#153),
+/// read from a real merge, and every row's lanes are one width so the hashes
+/// stand in one column.
+#[test]
+fn the_history_draws_a_real_merge_in_its_lanes() {
+    let root = a_repository("graph");
+    git(&root, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(root.join("a.txt"), "a\n").expect("written");
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-m", "base"]);
+    git(&root, &["switch", "-c", "side"]);
+    std::fs::write(root.join("b.txt"), "b\n").expect("written");
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-m", "on the side"]);
+    git(&root, &["switch", "main"]);
+    std::fs::write(root.join("c.txt"), "c\n").expect("written");
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-m", "on main"]);
+    git(&root, &["merge", "--no-ff", "-m", "merge side", "side"]);
+
+    let mut panel = SourceControl::default();
+    panel.open(&root).expect("the repository is read");
+    panel.open_history().expect("the history is read");
+    let rows = panel.view_history();
+    let lanes: Vec<Lanes> = rows.iter().map(|r| r.3.clone()).collect();
+
+    assert_eq!(rows[0].1, "merge side");
+    assert_eq!(
+        lanes[0],
+        (2, 0, vec![], vec![0, 1], vec![1]),
+        "the merge opens the side's lane"
+    );
+    assert_eq!(rows.last().map(|r| r.1.as_str()), Some("base"));
+    let last = lanes.last().cloned().unwrap_or_default();
+    assert_eq!(
+        (last.1, last.3.clone(), last.4.clone()),
+        (0, vec![], vec![1]),
+        "the side closes where it was cut: {lanes:?}"
+    );
+    assert!(
+        lanes.iter().all(|l| l.0 == 2),
+        "one width for every row: {lanes:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
