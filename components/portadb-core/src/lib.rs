@@ -19,6 +19,8 @@ pub mod params;
 pub mod query;
 pub mod row;
 pub mod row_ref;
+#[cfg(feature = "snapshot")]
+pub mod schema_snapshot;
 pub mod value;
 
 pub use capability::{Capabilities, Feature};

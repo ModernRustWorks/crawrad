@@ -11,6 +11,14 @@ categories = ["database"]
 
 [dependencies]
 thiserror = "2.0"
+# The schema snapshot and the SQL check (#154), behind `snapshot`: an app
+# that never checks SQL does not build a SQL parser.
+serde = { version = "1.0", features = ["derive"], optional = true }
+serde_json = { version = "1.0", optional = true }
+sqlparser = { version = "0.64", features = ["visitor"], optional = true }
+
+[features]
+snapshot = ["dep:serde", "dep:serde_json", "dep:sqlparser"]
 
 [dev-dependencies]
 tokio = { version = "1.43", features = ["full"] }
