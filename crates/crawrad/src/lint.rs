@@ -151,6 +151,25 @@ pub fn lint(root: &Path) -> Result<LintReport, String> {
     Ok(report)
 }
 
+/// Runs [`lint`] and appends findings from any structural rules in
+/// [`crate::lint_rules::RULES_FILE`].
+///
+/// # Errors
+///
+/// Returns an error if [`lint`] fails or if the rules file cannot be read or
+/// parsed.
+pub fn lint_with_rules(root: &Path) -> Result<LintReport, String> {
+    let mut report = lint(root)?;
+    let rules = crate::lint_rules::read_rules(root)?;
+    if !rules.is_empty() {
+        let custom = crate::lint_rules::check(root, &rules)?;
+        report.findings.extend(custom);
+        report.findings.sort();
+        report.findings.dedup();
+    }
+    Ok(report)
+}
+
 #[cfg(test)]
 #[path = "test/lint/test.rs"]
 mod tests;
