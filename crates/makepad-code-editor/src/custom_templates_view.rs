@@ -181,7 +181,8 @@ impl Widget for CustomTemplatesView {
                         inp.set_text(cx, ans);
                     }
                     item.label(id!(heading.hint)).set_text(cx, hint);
-                    item.widget(id!(heading.hint)).set_visible(cx, !hint.is_empty());
+                    item.widget(id!(heading.hint))
+                        .set_visible(cx, !hint.is_empty());
                     item.draw_all(cx, scope);
                 }
             }
