@@ -35,6 +35,7 @@ let ctx = Context {
     text: EditorText::default(),
 };
 let mut rows = Vec::new();
-inject_menu_contributions(Menu::File, &mut rows, &[], None, &ctx);
+let none: &[crawrad_extension_api::contribution::MenuContribution] = &[];
+inject_menu_contributions(Menu::File, &mut rows, none, None, &ctx);
 assert!(rows.is_empty());
 ```
