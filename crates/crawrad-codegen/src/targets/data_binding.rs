@@ -191,6 +191,36 @@ pub fn collect_bound_controls(
     Ok(controls)
 }
 
+/// `active`, and every dataset in `typed` it does not already name.
+pub fn with_typed(
+    mut active: Vec<(String, String)>,
+    typed: &[(String, String)],
+) -> Vec<(String, String)> {
+    active.extend(typed.iter().cloned());
+    active.sort();
+    active.dedup();
+    active
+}
+
+/// The datasets of `emitted` that keep persistent fields (#126) and reach a
+/// connection: `(dataset, connection)`, as [`active_datasets`] gives them.
+///
+/// # Errors
+///
+/// A name that is not an identifier.
+pub fn typed_datasets(doc: &Document, emitted: &[&Node]) -> Result<Vec<(String, String)>, Erro> {
+    let mut out = Vec::new();
+    for node in emitted {
+        if crawrad_ir::field::FieldDescriptor::of_dataset(doc, node).is_empty() {
+            continue;
+        }
+        if let Some(b) = crate::targets::shared::bound_dataset_connection(doc, &node.id)? {
+            out.push((b.dataset_name, b.engine_name));
+        }
+    }
+    Ok(out)
+}
+
 #[note("targets-data-binding-active-datasets")]
 pub fn active_datasets(
     controls: &[BoundControl],
@@ -261,8 +291,28 @@ pub fn egui_fields(controls: &[BoundControl]) -> (String, String) {
 
 #[note("targets-data-binding-open-datasets-code")]
 pub fn open_datasets_code(datasets: &[(String, String)], form: &str) -> String {
+    open_datasets_attaching(datasets, form, &[])
+}
+
+/// [`open_datasets_code`], and the datasets named in `typed` -- those with
+/// persistent fields (#126) -- have their fields follow the adapter the
+/// moment it opens.
+pub fn open_datasets_attaching(
+    datasets: &[(String, String)],
+    form: &str,
+    typed: &[String],
+) -> String {
     let mut code = String::new();
     for (dataset, engine) in datasets {
+        let opened = match typed.contains(dataset) {
+            true => format!(
+                "Ok(adapter) => {{\n\
+                 \x20                   {form}{dataset}.attach(&adapter);\n\
+                 \x20                   self.{dataset}_adapter = Some(adapter)\n\
+                 \x20               }}\n"
+            ),
+            false => format!("Ok(adapter) => self.{dataset}_adapter = Some(adapter),\n"),
+        };
         let open_expr = crate::targets::shared::bound_dataset_open(
             &format!("&{form}{engine}.url"),
             &format!("&{form}{dataset}.table"),
@@ -272,7 +322,7 @@ pub fn open_datasets_code(datasets: &[(String, String)], form: &str) -> String {
              \x20       if {dataset}_just_opened {{\n\
              \x20           self.{dataset}_opened = true;\n\
              \x20           match {open_expr} {{\n\
-             \x20               Ok(adapter) => self.{dataset}_adapter = Some(adapter),\n\
+             \x20               {opened}\
              \x20               Err(err) => self.{dataset}_error = Some(err),\n\
              \x20           }}\n\
              \x20       }}\n"
@@ -430,7 +480,17 @@ pub fn makepad_app_state_all(
     controls: &[BoundControl],
     actions: &[DatasetAction],
 ) -> Option<crate::targets::makepad::components::codegen::AppState> {
-    let datasets = active_datasets(controls, actions);
+    makepad_app_state_with(controls, actions, &[])
+}
+
+/// [`makepad_app_state_all`], with the datasets that keep persistent fields
+/// (#126) opened too: a field reads nothing from a dataset nobody opens.
+pub fn makepad_app_state_with(
+    controls: &[BoundControl],
+    actions: &[DatasetAction],
+    typed: &[(String, String)],
+) -> Option<crate::targets::makepad::components::codegen::AppState> {
+    let datasets = with_typed(active_datasets(controls, actions), typed);
     if datasets.is_empty() && controls.is_empty() {
         return None;
     }

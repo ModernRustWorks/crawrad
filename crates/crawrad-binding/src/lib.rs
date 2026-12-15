@@ -30,6 +30,7 @@ pub mod converter;
 pub mod mode;
 pub mod observable;
 pub mod scalar;
+pub mod typed_field;
 
 #[cfg(feature = "portadb")]
 pub use adapter::PortaDbBridge;
@@ -46,6 +47,7 @@ pub use crawrad_ir::field::{FieldDescriptor, FieldType, FieldValue};
 pub use mode::BindingMode;
 pub use observable::{Observable, SubscriptionId};
 pub use scalar::ScalarBinding;
+pub use typed_field::TypedField;
 
 #[cfg(test)]
 #[path = "test/field/test.rs"]

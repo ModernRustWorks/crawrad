@@ -121,6 +121,17 @@ pub fn add_all_fields(c: &Context, grid: &str, fields: &[&str], kinds: &[&str]) 
             let name = field_type.unwrap_or(FieldType::Text).name();
             col.props
                 .insert("data_type".into(), Value::Enum(name.into()));
+            // The component's name is the member the generated code reads,
+            // so it starts as the column's own -- suggested here, once, and
+            // the person's to change in the Inspector afterwards.
+            let taken = |n: &str| {
+                ir.node(n).is_some()
+                    || ir.node_by_name(n).is_some()
+                    || created.iter().any(|k| k == n)
+            };
+            if let Some(name) = field_component_name(field, &taken) {
+                col.props.insert("name".into(), Value::Str(name));
+            }
             tx.push(Command::AddNode {
                 parent: grid.to_string(),
                 node: col,
@@ -174,6 +185,21 @@ pub fn add_all_fields(c: &Context, grid: &str, fields: &[&str], kinds: &[&str]) 
         return Effect::none().with_status("every field is already there");
     }
     Effect::tx(tx)
+}
+
+/// The name *Add all fields* gives the `Field` of `column`: the column when
+/// it is already a snake_case name, else the Inspector's own suggestion for
+/// it, with `_field` after a name the dataset type uses itself; `None` when
+/// that name is taken, and the item keeps its suggested id.
+fn field_component_name(column: &str, taken: &dyn Fn(&str) -> bool) -> Option<String> {
+    let mut name = match crawrad_ir::is_snake_case_name(column) {
+        true => column.to_string(),
+        false => crawrad_ir::snake_case_hint(column)?,
+    };
+    if crawrad_ir::field::RESERVED_FIELD_NAMES.contains(&name.as_str()) {
+        name.push_str("_field");
+    }
+    (crawrad_ir::is_snake_case_name(&name) && !taken(&name)).then_some(name)
 }
 
 #[cfg(test)]
