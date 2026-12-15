@@ -12,7 +12,7 @@
 //! shows: a target emits the name the user wrote and never translates one
 //! (the owner's rule, held by `no_target_converts_the_case_of_a_name`).
 
-use crawrad_ir::field::{FieldDescriptor, FieldType, RESERVED_FIELD_NAMES};
+use crawrad_ir::field::{FieldDescriptor, FieldDisplay, FieldType, RESERVED_FIELD_NAMES};
 use crawrad_ir::{Document, Node};
 
 use crate::{Erro, identificador};
@@ -66,7 +66,12 @@ pub fn fields_of(doc: &Document, node: &Node) -> Result<Vec<(String, FieldDescri
 /// The type for the dataset member `field` over `inner` (the component's
 /// type), with one typed member per field, its constructor, `attach`, and
 /// the `Deref` to the component.
-pub fn type_code(field: &str, inner: &str, fields: &[(String, FieldDescriptor)]) -> String {
+pub fn type_code(
+    field: &str,
+    inner: &str,
+    fields: &[(String, FieldDescriptor)],
+    displays: &[FieldDisplay],
+) -> String {
     let name = type_name(field);
     let members: String = fields
         .iter()
@@ -74,9 +79,11 @@ pub fn type_code(field: &str, inner: &str, fields: &[(String, FieldDescriptor)])
         .collect();
     let built: String = fields
         .iter()
-        .map(|(m, f)| {
+        .enumerate()
+        .map(|(i, (m, f))| {
+            let shown = displays.get(i).map(display_code).unwrap_or_default();
             format!(
-                "            {m}: crawrad_binding::TypedField::new({:?}, crawrad_binding::FieldType::{}, {}),\n",
+                "            {m}: crawrad_binding::TypedField::new({:?}, crawrad_binding::FieldType::{}, {}){shown},\n",
                 f.name,
                 type_path(f.field_type),
                 f.nullable
@@ -122,5 +129,34 @@ pub fn type_code(field: &str, inner: &str, fields: &[(String, FieldDescriptor)])
          \x20       &mut self.dataset\n\
          \x20   }}\n\
          }}\n\n"
+    )
+}
+
+/// How each of `fields` shows itself, in the same order: the defaults for a
+/// field the dataset does not keep.
+pub fn displays_of(
+    doc: &Document,
+    dataset: &Node,
+    fields: &[(String, FieldDescriptor)],
+) -> Vec<FieldDisplay> {
+    fields
+        .iter()
+        .map(|(_, f)| {
+            FieldDisplay::of_column(doc, dataset, &f.name)
+                .map(|(_, shown)| shown)
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
+/// `.with_display(..)` for a field that does not show itself the default
+/// way; nothing for one that does, so a plain field reads as before.
+fn display_code(d: &FieldDisplay) -> String {
+    if *d == FieldDisplay::default() {
+        return String::new();
+    }
+    format!(
+        ".with_display(crawrad_binding::FieldDisplay {{ label: {:?}.into(), display_format: {:?}.into(), edit_mask: {:?}.into(), hidden: {}, read_only: {} }})",
+        d.label, d.display_format, d.edit_mask, d.hidden, d.read_only
     )
 }

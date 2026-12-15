@@ -509,15 +509,29 @@ impl HostModel {
     }
 
     /// **What *Add all fields* adds to `node`**: the field names and their
-    /// kinds, for a grid's columns from the rows it shows, for a dataset's
-    /// persistent fields (#126) from the table it reads. `None` while the
-    /// table is not known yet.
+    /// kinds. A grid over a dataset that keeps persistent fields takes those,
+    /// in their order, with no database (#126 stage 4); another grid takes
+    /// the rows it shows, and a dataset's own fields come from the table it
+    /// reads. `None` while the table is not known yet.
     pub fn fields_to_add(
         &self,
         project_dir: Option<&Path>,
         node: &str,
     ) -> Option<(Vec<String>, Vec<String>)> {
         let doc = self.doc()?.ir();
+        let kept = doc
+            .node(node)
+            .and_then(|grid| crawrad_ir::design_rows::grid_binding(doc, grid))
+            .and_then(|b| b.dataset)
+            .map(|ds| crawrad_ir::field::FieldDescriptor::of_dataset_named(doc, ds))
+            .filter(|fields| !fields.is_empty());
+        if let Some(fields) = kept {
+            let kinds = fields
+                .iter()
+                .map(|(_, f)| f.field_type.name().to_string())
+                .collect();
+            return Some((fields.into_iter().map(|(_, f)| f.name).collect(), kinds));
+        }
         if let Some(rows) = self.design_rows.rows(doc, project_dir, node) {
             return Some((rows.columns().to_vec(), rows.kinds().to_vec()));
         }
@@ -1262,3 +1276,7 @@ mod tests {
 #[cfg(test)]
 #[path = "test/form_strip/test.rs"]
 mod form_strip_test;
+
+#[cfg(test)]
+#[path = "test/fields_to_add/test.rs"]
+mod fields_to_add_test;

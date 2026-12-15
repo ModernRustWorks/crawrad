@@ -7,7 +7,7 @@
 
 use crate::{Action, Context, Effect, Need, Param, ParamKind, Place, ViewAffinity};
 use crawrad_doc::{Command, Transaction};
-use crawrad_ir::field::{ColumnLook, FIELD_CLASS, FieldType};
+use crawrad_ir::field::{ColumnLook, FIELD_CLASS, FieldDisplay, FieldType};
 use crawrad_ir::grid_columns::{GRID_COLUMN_CLASS, title_from_field};
 use crawrad_ir::{Rect, Value};
 use crawrad_note::note;
@@ -92,11 +92,22 @@ pub fn add_all_fields(c: &Context, grid: &str, fields: &[&str], kinds: &[&str]) 
             .filter_map(|id| ir.node(id))
             .any(|n| matches!(n.props.get("field"), Some(Value::Str(f)) if f == field))
     };
+    // A grid over a dataset that keeps persistent fields (#126 stage 4): each
+    // column starts as its field shows itself, as the classic grid's do.
+    let dataset = crawrad_ir::design_rows::grid_binding(ir, node).and_then(|b| b.dataset);
+    let display = |field: &str| {
+        dataset
+            .and_then(|d| FieldDisplay::of_column(ir, d, field))
+            .map(|(_, shown)| shown)
+    };
     let mut tx = Transaction::new("Add all fields", c.author.clone());
     let mut created: Vec<String> = Vec::new();
     let mut index = node.children.len();
     for (i, field) in fields.iter().enumerate() {
-        if field.is_empty() || has_column(field) {
+        let shown = (item_class == GRID_COLUMN_CLASS)
+            .then(|| display(field))
+            .flatten();
+        if field.is_empty() || has_column(field) || shown.as_ref().is_some_and(|d| d.hidden) {
             continue;
         }
         // The columns made here are not in the document yet: `created` counts too.
@@ -156,7 +167,7 @@ pub fn add_all_fields(c: &Context, grid: &str, fields: &[&str], kinds: &[&str]) 
         let look = kinds
             .get(i)
             .copied()
-            .and_then(FieldType::from_probe_kind)
+            .and_then(|k| FieldType::from_name(k).or_else(|| FieldType::from_probe_kind(k)))
             .map_or(ColumnLook::PLAIN, FieldType::column_look);
         if look.right_aligned {
             col.props
@@ -172,6 +183,20 @@ pub fn add_all_fields(c: &Context, grid: &str, fields: &[&str], kinds: &[&str]) 
         if look.check_box {
             col.props
                 .insert("renderer".into(), Value::Enum("crCheckBox".into()));
+        }
+        if let Some(shown) = shown {
+            for (key, value) in [
+                ("title", shown.label),
+                ("display_format", shown.display_format),
+                ("edit_mask", shown.edit_mask),
+            ] {
+                if !value.is_empty() {
+                    col.props.insert(key.into(), Value::Str(value));
+                }
+            }
+            if shown.read_only {
+                col.props.insert("readonly".into(), Value::Bool(true));
+            }
         }
         tx.push(Command::AddNode {
             parent: grid.to_string(),

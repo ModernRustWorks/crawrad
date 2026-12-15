@@ -43,7 +43,7 @@ pub use converter::{ClosureConverter, DisplayFromStrConverter, IdentityConverter
 // runtime all share; re-exported here so a dataset's callers need one import.
 #[cfg(feature = "portadb")]
 pub use adapter::portadb_bridge::field_type_from_portadb;
-pub use crawrad_ir::field::{FieldDescriptor, FieldType, FieldValue};
+pub use crawrad_ir::field::{FieldDescriptor, FieldDisplay, FieldType, FieldValue};
 pub use mode::BindingMode;
 pub use observable::{Observable, SubscriptionId};
 pub use scalar::ScalarBinding;

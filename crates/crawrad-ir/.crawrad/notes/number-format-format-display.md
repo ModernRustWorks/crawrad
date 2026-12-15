@@ -1,7 +1,7 @@
 ---
-id: grid-format-display
+id: number-format-format-display
 kind: doc
-target_file: src/grid.rs
+target_file: src/number_format.rs
 line_hint: 698
 author: 
 created: 
@@ -19,7 +19,7 @@ empty mask, comes back unchanged.
 # Examples
 
 ```rust
-use crawrad_runtime::grid::format_display;
+use crawrad_ir::number_format::format_display;
 
 assert_eq!(format_display("1250", "#,##0.00"), "1,250.00");
 assert_eq!(format_display("5", "000"), "005");

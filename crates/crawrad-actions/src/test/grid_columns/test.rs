@@ -224,3 +224,75 @@ fn a_dataset_s_field_is_named_after_its_column() {
         "the column stays the column; only the component's name is a member"
     );
 }
+
+/// **A grid over a dataset with persistent fields starts each column as its
+/// field shows itself** (#126 stage 4): the field's DisplayLabel is the
+/// title, its DisplayFormat, EditMask and ReadOnly carry over, and a field
+/// marked not Visible gets no column.
+#[test]
+fn a_grid_s_columns_start_as_the_dataset_s_fields_show_themselves() {
+    let mut doc = Document::new("form_main", "Form");
+    doc.add_child("form_main", Node::new("conn1", "Connection"))
+        .unwrap();
+    let mut dst = Node::new("dst1", "Dataset");
+    dst.props
+        .insert("connection".into(), Value::Ref("conn1".into()));
+    doc.add_child("form_main", dst).unwrap();
+    let field = |id: &str, column: &str, props: &[(&str, Value)]| {
+        let mut n = Node::new(id, "Field");
+        n.props.insert("field".into(), Value::Str(column.into()));
+        for (k, v) in props {
+            n.props.insert((*k).into(), v.clone());
+        }
+        n
+    };
+    doc.add_child(
+        "dst1",
+        field(
+            "field1",
+            "price",
+            &[
+                ("display_label", Value::Str("Unit price".into())),
+                ("display_format", Value::Str("#,##0.00".into())),
+                ("readonly", Value::Bool(true)),
+            ],
+        ),
+    )
+    .unwrap();
+    doc.add_child(
+        "dst1",
+        field("field2", "secret", &[("visible", Value::Bool(false))]),
+    )
+    .unwrap();
+    let mut grid = Node::new("grid1", "Grid");
+    grid.set_rect(Rect::new(0.0, 0.0, 300.0, 200.0));
+    grid.props
+        .insert("data_source".into(), Value::Ref("dst1".into()));
+    doc.add_child("form_main", grid).unwrap();
+
+    let (r, a) = (Registry::builtin(), Clipboard::default());
+    let mut d = Doc::new(doc);
+    let e = add_all_fields(
+        &ctx(&d, &r, &a),
+        "grid1",
+        &["price", "secret", "city"],
+        &["DECIMAL", "TEXT", "TEXT"],
+    );
+    d.apply(e.transaction.expect("columns added")).unwrap();
+    let cols = columns(&d);
+    let fields: Vec<&Value> = cols.iter().map(|c| &c.props["field"]).collect();
+    assert_eq!(
+        fields,
+        vec![&Value::Str("price".into()), &Value::Str("city".into())],
+        "the hidden field gets no column; a column without a field still comes"
+    );
+    let price = cols[0];
+    assert_eq!(price.props["title"], Value::Str("Unit price".into()));
+    assert_eq!(price.props["display_format"], Value::Str("#,##0.00".into()));
+    assert_eq!(price.props["readonly"], Value::Bool(true));
+    assert_eq!(
+        cols[1].props["title"],
+        Value::Str(title_from_field("city")),
+        "no field: the column keeps its own title"
+    );
+}

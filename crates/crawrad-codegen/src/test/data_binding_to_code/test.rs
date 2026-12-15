@@ -733,3 +733,54 @@ fn makepad_runs_a_field_s_events_on_the_binding() {
         "{user}"
     );
 }
+
+/// **A field shows itself as the form keeps it** (#126 stage 4): the
+/// dataset's type builds the field with its DisplayLabel, DisplayFormat and
+/// ReadOnly, and a control bound to a read-only field is read-only too. A
+/// field left at the defaults builds exactly as before.
+#[test]
+fn makepad_builds_each_field_as_it_shows_itself() {
+    let r = catalog();
+    let mut d = bound_form(&r);
+    let mut name = r
+        .instantiate(
+            "Field",
+            "field1".to_string(),
+            Rect::new(0.0, 0.0, 28.0, 28.0),
+        )
+        .expect("Field instantiates");
+    name.set_name("name");
+    name.props.insert("field".into(), Value::Str("name".into()));
+    name.props
+        .insert("display_label".into(), Value::Str("Full name".into()));
+    name.props.insert("readonly".into(), Value::Bool(true));
+    d.add_child("dst1", name).unwrap();
+    let mut active = r
+        .instantiate(
+            "Field",
+            "field2".to_string(),
+            Rect::new(0.0, 0.0, 28.0, 28.0),
+        )
+        .expect("Field instantiates");
+    active.set_name("active_field");
+    active
+        .props
+        .insert("field".into(), Value::Str("active".into()));
+    d.add_child("dst1", active).unwrap();
+
+    let out = generate_designer(&GeradorMakepad, &d, &r);
+    assert!(
+        out.contains("label: \"Full name\".into()") && out.contains("read_only: true"),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "active_field: crawrad_binding::TypedField::new(\"active\", crawrad_binding::FieldType::Text, true),"
+        ),
+        "a field at the defaults builds as before: {out}"
+    );
+    assert!(
+        out.contains("#[rust(true)]\n    pub edit_name_declared_readonly: bool,"),
+        "the Edit bound to a read-only field is read-only: {out}"
+    );
+}

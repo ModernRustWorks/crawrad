@@ -191,10 +191,16 @@ pub fn collect_bound_controls(
         };
         let node_name = crate::identificador(node.name())?;
         let member = typed_member(doc, &binding.source, col, node.name())?;
-        let declared_readonly = matches!(
-            node.props.get("readonly"),
-            Some(crawrad_ir::Value::Bool(true))
-        );
+        // A read-only field makes its controls read-only too (#126 stage 4).
+        let field_read_only = doc.node(&binding.source).is_some_and(|ds| {
+            crawrad_ir::field::FieldDisplay::of_column(doc, ds, col)
+                .is_some_and(|(_, shown)| shown.read_only)
+        });
+        let declared_readonly = field_read_only
+            || matches!(
+                node.props.get("readonly"),
+                Some(crawrad_ir::Value::Bool(true))
+            );
         controls.push(BoundControl {
             node_id: node.id.clone(),
             node_name,

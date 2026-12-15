@@ -63,3 +63,35 @@ fn a_typed_text_is_checked_before_it_is_kept() {
     assert!(id.set_text("seven").is_err(), "not a number");
     assert_eq!(id.text(), "7", "a refused text leaves the value alone");
 }
+
+#[test]
+fn a_field_shows_itself_as_the_form_keeps_it() {
+    let adapter = people();
+    let mut id = TypedField::new("id", FieldType::Integer, false).with_display(FieldDisplay {
+        label: "Code".into(),
+        display_format: "#,##0".into(),
+        read_only: true,
+        ..FieldDisplay::default()
+    });
+    id.attach(&adapter);
+    assert_eq!(id.label(), "Code");
+    let before = id.text();
+    assert!(id.set_text("1234567").is_err(), "a read-only field refuses");
+    assert_eq!(id.text(), before, "and keeps its value");
+    let plain = TypedField::new("name", FieldType::Text, true);
+    assert_eq!(plain.label(), "name", "no DisplayLabel: the name");
+    assert!(!plain.is_read_only());
+}
+
+#[test]
+fn the_display_text_goes_through_the_format() {
+    let adapter = people();
+    let mut id = TypedField::new("id", FieldType::Integer, false).with_display(FieldDisplay {
+        display_format: "0000".into(),
+        ..FieldDisplay::default()
+    });
+    id.attach(&adapter);
+    id.set_text("7").unwrap();
+    assert_eq!(id.text(), "7", "what is stored");
+    assert_eq!(id.display_text(), "0007", "what is shown");
+}

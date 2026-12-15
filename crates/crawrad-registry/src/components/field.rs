@@ -1,4 +1,7 @@
-use crate::{ComponentDesc, Events, ICON_SIZE, Props, component, non_visual_props};
+use crate::{
+    Category, ComponentDesc, Events, ICON_SIZE, PropDesc, PropKind, Props, Value, component,
+    non_visual_props,
+};
 
 /// **One field of a dataset** (#126), as the classic IDE's persistent field:
 /// an item of the `Dataset`'s collection, kept in the form so the generator
@@ -19,11 +22,28 @@ pub fn field() -> ComponentDesc {
             Props::field(""),
             Props::data_type("text"),
             Props::required(false),
+            display_label(),
+            Props::display_format(""),
+            Props::edit_mask(""),
+            Props::visible(true),
+            Props::readonly(false),
         ],
         events: [
             Events::FIELD_GET_TEXT,
             Events::FIELD_SET_TEXT,
             Events::FIELD_VALIDATE,
         ],
+    )
+}
+
+/// The title the field's grid column and labels show (#126 stage 4): empty
+/// means the field's own name.
+fn display_label() -> PropDesc {
+    PropDesc::new_typed(
+        "display_label",
+        "DisplayLabel",
+        Value::Str(String::new()),
+        Category::Data,
+        PropKind::String,
     )
 }

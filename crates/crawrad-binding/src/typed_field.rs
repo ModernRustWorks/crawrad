@@ -9,12 +9,13 @@
 
 use crate::adapter::dataset::DatasetAdapter;
 use crate::observable::Observable;
-use crawrad_ir::field::{FieldDescriptor, FieldType, FieldValue};
+use crawrad_ir::field::{FieldDescriptor, FieldDisplay, FieldType, FieldValue};
 
 /// One persistent field of a dataset.
 #[derive(Debug, Clone)]
 pub struct TypedField {
     descriptor: FieldDescriptor,
+    display: FieldDisplay,
     value: Option<Observable<String>>,
 }
 
@@ -29,8 +30,36 @@ impl TypedField {
         };
         TypedField {
             descriptor,
+            display: FieldDisplay::default(),
             value: None,
         }
+    }
+
+    /// The field as the form shows it (#126 stage 4): its label, display
+    /// format, mask, and whether it is read-only.
+    pub fn with_display(mut self, display: FieldDisplay) -> Self {
+        self.display = display;
+        self
+    }
+
+    /// The title a column or a label shows: the DisplayLabel, or the name.
+    pub fn label(&self) -> &str {
+        if self.display.label.is_empty() {
+            &self.descriptor.name
+        } else {
+            &self.display.label
+        }
+    }
+
+    /// Whether every write through the field is refused.
+    pub fn is_read_only(&self) -> bool {
+        self.display.read_only
+    }
+
+    /// The current record's text through the DisplayFormat: what a grid or
+    /// a label shows, never what is written back.
+    pub fn display_text(&self) -> String {
+        self.display.shown(&self.text())
     }
 
     /// What the field is: its name, type and whether it admits null.
@@ -79,6 +108,9 @@ impl TypedField {
     ///
     /// The dataset is not open, or `value` is not of the field's type.
     pub fn set(&self, value: &FieldValue) -> Result<(), String> {
+        if self.display.read_only {
+            return Err(format!("field `{}` is read-only", self.descriptor.name));
+        }
         let Some(obs) = &self.value else {
             return Err(format!(
                 "field `{}`: the dataset is not open",
