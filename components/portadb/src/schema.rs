@@ -60,15 +60,10 @@ impl SchemaInspector {
                 }
                 Ok(tables)
             }
-            Database::Redis => {
-                // In Redis, abstract keys as a single 'keys' or 'kv' collection
-                Ok(vec!["kv".to_string()])
-            }
-            _ => {
-                // Fallback generic inspection
+            Database::SqlServer => {
                 let rows = engine
                     .query(
-                        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
+                        "SELECT CAST(table_name AS NVARCHAR(256)) AS table_name FROM information_schema.tables WHERE table_catalog = DB_NAME() AND table_type = 'BASE TABLE' AND table_name NOT LIKE '_portadb_%' ORDER BY table_name",
                         &params![],
                     )
                     .await?;
@@ -79,6 +74,10 @@ impl SchemaInspector {
                     }
                 }
                 Ok(tables)
+            }
+            Database::Redis => {
+                // In Redis, abstract keys as a single 'keys' or 'kv' collection
+                Ok(vec!["kv".to_string()])
             }
         }
     }
@@ -142,16 +141,51 @@ impl SchemaInspector {
                 }
                 Ok(schema)
             }
+            Database::SqlServer => {
+                let pk_sql = "SELECT CAST(kcu.column_name AS NVARCHAR(256)) AS column_name \
+                    FROM information_schema.table_constraints tc \
+                    INNER JOIN information_schema.key_column_usage kcu \
+                      ON tc.constraint_name = kcu.constraint_name \
+                      AND tc.table_schema = kcu.table_schema \
+                      AND tc.table_name = kcu.table_name \
+                    WHERE tc.table_catalog = DB_NAME() \
+                      AND tc.table_name = :table \
+                      AND tc.constraint_type = 'PRIMARY KEY'";
+                let pk_rows = engine.query(pk_sql, &params![("table", table)]).await?;
+                let pk_columns: Vec<String> = pk_rows
+                    .into_iter()
+                    .filter_map(|r| r.get::<String>("column_name").ok())
+                    .collect();
+
+                let sql = "SELECT CAST(column_name AS NVARCHAR(256)) AS column_name, \
+                    CAST(data_type AS NVARCHAR(256)) AS data_type, \
+                    CAST(is_nullable AS NVARCHAR(256)) AS is_nullable \
+                    FROM information_schema.columns \
+                    WHERE table_catalog = DB_NAME() AND table_name = :table \
+                    ORDER BY ordinal_position";
+                let rows = engine.query(sql, &params![("table", table)]).await?;
+                let mut schema = TableSchema::new();
+                for r in rows {
+                    let name: String = r.get("column_name")?;
+                    let type_str: String = r.get::<String>("data_type").unwrap_or_default();
+                    let is_null_str: String = r.get::<String>("is_nullable").unwrap_or_default();
+                    let nullable = is_null_str.eq_ignore_ascii_case("YES");
+
+                    let data_type = map_sqlserver_type(&type_str);
+                    let mut col = ColumnDef::new(name.clone(), data_type, nullable);
+                    if pk_columns.iter().any(|pk| pk == &name) {
+                        col = col.primary_key();
+                    }
+                    schema = schema.with_column(col);
+                }
+                Ok(schema)
+            }
             Database::Redis => {
                 // Key-value default schema (no primary key guessing).
                 let schema = TableSchema::new()
                     .with_column(ColumnDef::new("key", DataType::Text, false))
                     .with_column(ColumnDef::new("value", DataType::Text, true));
                 Ok(schema)
-            }
-            _ => {
-                // Fallback generic inspection leaves `primary_key` as false (no guessing).
-                Ok(TableSchema::new())
             }
         }
     }
@@ -211,6 +245,28 @@ fn map_mysql_type(t: &str) -> DataType {
     } else if s.contains("BLOB") || s.contains("BINARY") {
         DataType::Blob
     } else if s.contains("BOOL") || s.contains("BIT") {
+        DataType::Boolean
+    } else {
+        DataType::Text
+    }
+}
+
+fn map_sqlserver_type(t: &str) -> DataType {
+    let s = t.to_ascii_uppercase();
+    if s.contains("INT") {
+        DataType::Integer
+    } else if s.contains("CHAR") || s.contains("TEXT") || s == "XML" || s == "UNIQUEIDENTIFIER" {
+        DataType::Text
+    } else if s.contains("FLOAT")
+        || s.contains("REAL")
+        || s.contains("DECIMAL")
+        || s.contains("NUMERIC")
+        || s.contains("MONEY")
+    {
+        DataType::Real
+    } else if s.contains("BINARY") || s.contains("IMAGE") {
+        DataType::Blob
+    } else if s == "BIT" {
         DataType::Boolean
     } else {
         DataType::Text

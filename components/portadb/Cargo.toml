@@ -19,6 +19,7 @@ rusqlite = ["dep:portadb-rusqlite", "dep:tokio"]
 sqlx-sqlite = ["dep:portadb-sqlite", "dep:tokio"]
 sqlx-postgres = ["dep:portadb-postgres", "dep:tokio"]
 sqlx-mysql = ["dep:portadb-mysql", "dep:tokio"]
+mssql = ["dep:portadb-mssql", "dep:tokio"]
 
 [dependencies]
 portadb-core = { path = "../portadb-core" }
@@ -28,6 +29,7 @@ portadb-rusqlite = { path = "../portadb-rusqlite", optional = true }
 portadb-sqlite = { path = "../portadb-sqlite", optional = true }
 portadb-postgres = { path = "../portadb-postgres", optional = true }
 portadb-mysql = { path = "../portadb-mysql", optional = true }
+portadb-mssql = { path = "../portadb-mssql", optional = true }
 thiserror = "2.0"
 tokio = { version = "1.43", features = ["sync", "rt", "time"], optional = true }
 

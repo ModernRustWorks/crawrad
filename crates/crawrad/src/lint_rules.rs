@@ -77,6 +77,14 @@ pub struct Rule {
     pub except: Vec<String>,
 }
 
+/// One external SARIF analyzer declared in [`RULES_FILE`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Analyzer {
+    pub name: String,
+    pub command: Vec<String>,
+    pub output: Option<String>,
+}
+
 /// Parses rules from TOML text.
 ///
 /// # Errors
@@ -205,6 +213,104 @@ pub fn read_rules(root: &Path) -> Result<Vec<Rule>, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(format!("cannot read {}: {e}", path.display())),
     }
+}
+
+/// Parses external `[[analyzer]]` entries from TOML text.
+///
+/// Ignores `[[rule]]` entries.
+///
+/// # Errors
+///
+/// Returns an error naming the analyzer (or its index when `name` is missing)
+/// if the TOML is invalid or an analyzer has a missing/empty `name`, a `name`
+/// that is not a lowercase word with `_`/`-`, an empty or missing `command`, or
+/// an invalid `output`.
+pub fn parse_analyzers(text: &str) -> Result<Vec<Analyzer>, String> {
+    let root: toml::Value =
+        toml::from_str(text).map_err(|e| format!("invalid {RULES_FILE}: {e}"))?;
+
+    let Some(analyzer_val) = root.get("analyzer") else {
+        return Ok(Vec::new());
+    };
+    let arr = analyzer_val
+        .as_array()
+        .ok_or_else(|| format!("invalid {RULES_FILE}: `analyzer` must be an array of tables"))?;
+
+    let mut analyzers = Vec::with_capacity(arr.len());
+    for (idx, item) in arr.iter().enumerate() {
+        let table = item
+            .as_table()
+            .ok_or_else(|| format!("analyzer #{idx}: must be a table"))?;
+
+        let raw_name = table.get("name").and_then(|v| v.as_str()).map(str::trim);
+        let label = match raw_name {
+            Some(name) if !name.is_empty() => format!("analyzer `{name}`"),
+            _ => format!("analyzer #{idx}"),
+        };
+
+        let name = raw_name
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("{label}: missing `name`"))?;
+
+        if !is_valid_analyzer_name(name) {
+            return Err(format!(
+                "{label}: `name` must be a lowercase word with `_` or `-`"
+            ));
+        }
+
+        if !table.contains_key("command") {
+            return Err(format!("{label}: missing `command`"));
+        }
+        let command = parse_string_list(table, "command", &label)?;
+        if command.is_empty() || command[0].trim().is_empty() {
+            return Err(format!("{label}: `command` must not be empty"));
+        }
+
+        let output = match table.get("output") {
+            None => None,
+            Some(v) => {
+                let s = v
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| format!("{label}: `output` must be a non-empty string"))?;
+                Some(s.to_string())
+            }
+        };
+
+        analyzers.push(Analyzer {
+            name: name.to_string(),
+            command,
+            output,
+        });
+    }
+
+    Ok(analyzers)
+}
+
+/// Reads and parses `[[analyzer]]` entries from [`RULES_FILE`] in `root`.
+///
+/// Returns an empty list if the file does not exist.
+///
+/// # Errors
+///
+/// Returns an error if the file exists but cannot be read or fails
+/// [`parse_analyzers`].
+pub fn read_analyzers(root: &Path) -> Result<Vec<Analyzer>, String> {
+    let path = root.join(RULES_FILE);
+    match std::fs::read_to_string(&path) {
+        Ok(text) => parse_analyzers(&text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(format!("cannot read {}: {e}", path.display())),
+    }
+}
+
+fn is_valid_analyzer_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+        && name.bytes().any(|b| b.is_ascii_lowercase())
 }
 
 /// Checks all `.rs` files under `src`, `tests`, `examples`, and `benches` in
