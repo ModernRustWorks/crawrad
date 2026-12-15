@@ -191,3 +191,20 @@ fn from_json_refuses_wrong_version() {
         "expected error telling user to refresh, got: {err}"
     );
 }
+
+/// A SQL Server snapshot reads SQL Server's own syntax: `TOP` and
+/// `[bracketed]` names, which a generic parser refuses (#288).
+#[test]
+fn a_sqlserver_snapshot_reads_sqlserver_syntax() {
+    let mut snapshot = contacts();
+    snapshot.dialect = "mssql".to_string();
+    assert_eq!(
+        snapshot.check_sql("SELECT TOP 5 [name] FROM [contacts] WHERE [id] = @p1"),
+        Ok(())
+    );
+    assert!(
+        snapshot
+            .check_sql("SELECT TOP 5 [phone] FROM [contacts]")
+            .is_err()
+    );
+}

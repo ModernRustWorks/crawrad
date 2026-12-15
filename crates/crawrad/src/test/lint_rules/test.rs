@@ -360,3 +360,99 @@ macro = "println"
     assert_eq!(findings.len(), 1, "{findings:?}");
     assert_eq!(findings[0].file, "src/ok.rs");
 }
+
+#[test]
+fn parse_analyzers_accepts_valid_entries_and_ignores_rules() {
+    let toml = r#"
+[[rule]]
+id = "team::no_println"
+level = "warn"
+message = "use the logger"
+macro = "println"
+
+[[analyzer]]
+name = "company"
+command = ["company-lint", "--sarif"]
+output = "target/company.sarif"
+
+[[analyzer]]
+name = "extra_tool-2"
+command = ["extra-lint"]
+"#;
+
+    let analyzers = parse_analyzers(toml).expect("valid analyzers");
+    assert_eq!(analyzers.len(), 2);
+    assert_eq!(
+        analyzers[0],
+        Analyzer {
+            name: "company".to_string(),
+            command: vec!["company-lint".to_string(), "--sarif".to_string()],
+            output: Some("target/company.sarif".to_string()),
+        }
+    );
+    assert_eq!(
+        analyzers[1],
+        Analyzer {
+            name: "extra_tool-2".to_string(),
+            command: vec!["extra-lint".to_string()],
+            output: None,
+        }
+    );
+
+    let rules = parse_rules(toml).expect("parse_rules ignores [[analyzer]]");
+    assert_eq!(rules.len(), 1);
+    assert_eq!(rules[0].id, "team::no_println");
+}
+
+#[test]
+fn parse_analyzers_refuses_invalid_definitions() {
+    let missing_name = parse_analyzers(
+        r#"
+[[analyzer]]
+command = ["tool"]
+"#,
+    )
+    .expect_err("missing name");
+    assert!(missing_name.contains("missing `name`"), "{missing_name}");
+
+    let empty_name = parse_analyzers(
+        r#"
+[[analyzer]]
+name = "   "
+command = ["tool"]
+"#,
+    )
+    .expect_err("empty name");
+    assert!(empty_name.contains("missing `name`"), "{empty_name}");
+
+    for bad in ["Company", "my tool", "my::tool", "---"] {
+        let err = parse_analyzers(&format!(
+            r#"
+[[analyzer]]
+name = "{bad}"
+command = ["tool"]
+"#
+        ))
+        .expect_err("invalid name");
+        assert!(err.contains(bad), "{err}");
+    }
+
+    let missing_cmd = parse_analyzers(
+        r#"
+[[analyzer]]
+name = "company"
+"#,
+    )
+    .expect_err("missing command");
+    assert!(missing_cmd.contains("company"), "{missing_cmd}");
+
+    let empty_cmd = parse_analyzers(
+        r#"
+[[analyzer]]
+name = "company"
+command = []
+"#,
+    )
+    .expect_err("empty command");
+    assert!(empty_cmd.contains("company"), "{empty_cmd}");
+}

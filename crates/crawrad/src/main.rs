@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use crawrad::{
-    broken_links, create_note, extract_notes, inline_notes, lint_baseline, lint_with_rules,
-    missing_docs, scan_notes,
+    broken_links, create_note, extract_notes, inline_notes, lint_baseline,
+    lint_with_rules_reporting, missing_docs, scan_notes,
 };
 use crawrad_note_format::NoteKind;
 
@@ -54,9 +54,10 @@ COMMANDS:
     lint         Runs cargo clippy, which obeys the package's [lints] table,
                  lists each finding and counts them by lint. A crawrad-rules.toml
                  next to Cargo.toml adds the team's own rules (macro, call,
-                 method, type, use), checked on the syntax tree. With --check,
-                 exits 1 when anything was found: the step for CI. With a
-                 lint-baseline.json in PATH, only findings not in it are
+                 method, type, use), checked on the syntax tree. [[analyzer]]
+                 entries in the same file run external tools that report SARIF.
+                 With --check, exits 1 when anything was found: the step for CI.
+                 With a lint-baseline.json in PATH, only findings not in it are
                  listed and count for --check; --update-baseline writes the
                  file from today's findings.
 
@@ -224,13 +225,16 @@ fn run_lint(args: &[&str]) -> ExitCode {
     let root = PathBuf::from(path.unwrap_or("."));
 
     if update_baseline {
-        let report = match lint_with_rules(&root) {
+        let (report, ran) = match lint_with_rules_reporting(&root) {
             Ok(r) => r,
             Err(e) => {
                 eprintln!("crawrad lint: {e}");
                 return ExitCode::FAILURE;
             }
         };
+        for line in ran {
+            eprintln!("{line}");
+        }
         let baseline = lint_baseline::Baseline::from_report(&report, lint_baseline::code_in(&root));
         let written = match lint_baseline::write(&root, &baseline) {
             Ok(p) => p,
@@ -255,13 +259,16 @@ fn run_lint(args: &[&str]) -> ExitCode {
         }
     };
 
-    let report = match lint_with_rules(&root) {
+    let (report, ran) = match lint_with_rules_reporting(&root) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("crawrad lint: {e}");
             return ExitCode::FAILURE;
         }
     };
+    for line in ran {
+        eprintln!("{line}");
+    }
 
     if let Some(baseline) = baseline {
         let comparison = baseline.compare(&report, lint_baseline::code_in(&root));

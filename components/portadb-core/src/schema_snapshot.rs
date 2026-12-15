@@ -26,7 +26,9 @@ use sqlparser::ast::{
     AssignmentTarget, Expr, ObjectName, Query, SelectItem, SetExpr, Statement, TableFactor, Visit,
     Visitor,
 };
-use sqlparser::dialect::{Dialect, GenericDialect, MySqlDialect, PostgreSqlDialect, SQLiteDialect};
+use sqlparser::dialect::{
+    Dialect, GenericDialect, MsSqlDialect, MySqlDialect, PostgreSqlDialect, SQLiteDialect,
+};
 use sqlparser::parser::Parser;
 
 /// The snapshot's file name, at the root of the crate that uses `query!`.
@@ -181,7 +183,8 @@ impl SchemaSnapshot {
         let in_scope: Vec<&TableSnapshot> =
             seen.tables.iter().filter_map(|t| self.table(t)).collect();
         for (qualifier, column) in &seen.columns {
-            if NILADIC.iter().any(|k| k.eq_ignore_ascii_case(column)) {
+            // `@p1` is a SQL Server variable or parameter, never a column.
+            if NILADIC.iter().any(|k| k.eq_ignore_ascii_case(column)) || column.starts_with('@') {
                 continue;
             }
             match qualifier {
@@ -241,7 +244,8 @@ fn dialect_named(name: &str) -> Box<dyn Dialect> {
     match name.to_ascii_lowercase().as_str() {
         "sqlite" => Box::new(SQLiteDialect {}),
         "postgres" | "postgresql" => Box::new(PostgreSqlDialect {}),
-        "mysql" => Box::new(MySqlDialect {}),
+        "mysql" | "mariadb" => Box::new(MySqlDialect {}),
+        "mssql" | "sqlserver" => Box::new(MsSqlDialect {}),
         _ => Box::new(GenericDialect {}),
     }
 }
