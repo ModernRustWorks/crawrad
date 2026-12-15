@@ -17,11 +17,12 @@ use crawrad_mcp::project_tree::canonical_key;
 use crawrad_mcp::protocol::{JsonRpcResponse, ToolCallResult};
 use crawrad_mcp::review_tool;
 use crawrad_mcp::tools::tools_list_result;
-use crawrad_mcp::view_tool::Drive;
+use crawrad_mcp::{action_tool, project_tool, run_tool, view_tool};
 use makepad_widgets::Cx;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use view_tool::Drive;
 
 #[note("ide-app-mcp-host-start-mcp-listener")]
 pub fn start_mcp_listener(
@@ -41,7 +42,7 @@ pub struct McpServer {
     /// Optional custom audit log path for testing.
     pub audit_log_path: Option<PathBuf>,
     /// Optional child process spawned by run.start.
-    pub running_process: crawrad_mcp::run_tool::RunSlot,
+    pub running_process: run_tool::RunSlot,
     /// Mutation proof flag: disables the diff review gate when set to true.
     pub disable_diff_review_gate: bool,
 }
@@ -210,7 +211,7 @@ impl McpServer {
         };
         if let Some(answer) = read {
             self.record_audit(name, args, "applied");
-            if let Some(res) = crawrad_mcp::view_tool::view_read_result(name, answer) {
+            if let Some(res) = view_tool::view_read_result(name, answer) {
                 return res;
             }
         }
@@ -226,22 +227,22 @@ impl McpServer {
         let known = |id: &str| {
             crawrad_actions::is_known_action(id) || app.capabilities().resolve_id(id).is_some()
         };
-        if let Some(asked) = crawrad_mcp::view_tool::drive(name, args, app.host.doc(), known) {
+        if let Some(asked) = view_tool::drive(name, args, app.host.doc(), known) {
             let drive = match asked {
                 Ok(drive) => drive,
                 Err(refused) => return self.audited(name, args, refused),
             };
             match &drive {
                 Drive::RunAction(id) => {
-                    if crawrad_mcp::run_tool::is_run_launch(id)
+                    if run_tool::is_run_launch(id)
                         && let Some(pid) = self.running_pid(&app.app_run)
                     {
-                        let a = crawrad_mcp::run_tool::already_running(pid);
+                        let a = run_tool::already_running(pid);
                         return self.audited(name, args, a);
                     }
                     let given = crawrad_actions::args_from_json(&args["args"]);
                     if let Some(why) = app.refusal(id, &given) {
-                        let refused = crawrad_mcp::view_tool::refused(id, &why);
+                        let refused = view_tool::refused(id, &why);
                         return self.audited(name, args, refused);
                     }
                     app.execute_with(cx, id, given);
@@ -253,7 +254,7 @@ impl McpServer {
                 Drive::Select(id) => app.select_node(cx, id),
             }
             app.sincronizar(cx);
-            let a = crawrad_mcp::view_tool::done(&drive, app.host.doc());
+            let a = view_tool::done(&drive, app.host.doc());
             return self.audited(name, args, a);
         }
         match name {
@@ -316,7 +317,7 @@ impl McpServer {
                     .map(|(n, ..)| (n.as_ref(), sub_rows.as_slice()));
                 let open = app.open_menu.map(|m| format!("{m:?}"));
                 let hint = app.menu_hint.as_ref().map(|(_, why)| why.clone());
-                return crawrad_mcp::view_tool::open_menu_result(
+                return view_tool::open_menu_result(
                     open,
                     app.menu_highlight(),
                     &rows,
@@ -407,11 +408,8 @@ impl McpServer {
             _ => {}
         }
         // 6. Project & Build tools
-        if let Some(a) =
-            crawrad_mcp::project_tool::dispatch_workspace(name, app.host.workspace_root(), args)
-                .or_else(|| {
-                    crawrad_mcp::run_tool::dispatch_build(name, app.host.workspace_root(), args)
-                })
+        if let Some(a) = project_tool::dispatch_workspace(name, app.host.workspace_root(), args)
+            .or_else(|| run_tool::dispatch_build(name, app.host.workspace_root(), args))
         {
             return self.audited(name, args, a);
         }
@@ -429,7 +427,7 @@ impl McpServer {
         }
         if name == "project.install_extension" || name == "project.uninstall_extension" {
             let done = app.extension_tool(cx, name, args);
-            let a = crawrad_mcp::project_tool::extension_tool_result(done);
+            let a = project_tool::extension_tool_result(done);
             return self.audited(name, args, a);
         }
         if name == "project.create" {
@@ -447,10 +445,10 @@ impl McpServer {
         if name == "review.accept" || name == "review.reject" {
             return self.tool_review_decide(app, cx, args, name == "review.accept");
         }
-        if crawrad_mcp::run_tool::is_run_launch(name)
+        if run_tool::is_run_launch(name)
             && let Some(pid) = self.running_pid(&app.app_run)
         {
-            return self.audited(name, args, crawrad_mcp::run_tool::already_running(pid));
+            return self.audited(name, args, run_tool::already_running(pid));
         }
         if name == "run.start" {
             // The form IS the program: generate first, as the IDE's Run does.
@@ -484,12 +482,9 @@ impl McpServer {
             .find(|a| a.id == name);
         if let Some(action) = action_opt {
             let is_design = app.center() == Center::Design;
-            if let Err((refusal, outcome)) = crawrad_mcp::action_tool::check_action_preconditions(
-                &action,
-                args,
-                app.modal_open(),
-                is_design,
-            ) {
+            if let Err((refusal, outcome)) =
+                action_tool::check_action_preconditions(&action, args, app.modal_open(), is_design)
+            {
                 self.record_audit(name, args, outcome);
                 return refusal;
             }
@@ -507,14 +502,12 @@ impl McpServer {
                 text: app.editor_text(),
             };
 
-            if let Err((refusal, outcome)) =
-                crawrad_mcp::action_tool::check_action_enabled(&action, &ctx)
-            {
+            if let Err((refusal, outcome)) = action_tool::check_action_enabled(&action, &ctx) {
                 self.record_audit(name, args, outcome);
                 return refusal;
             }
 
-            let snap_antes = crawrad_mcp::action_tool::StateSnapshot::capture(
+            let snap_antes = action_tool::StateSnapshot::capture(
                 app.doc(),
                 app.center().as_str(),
                 app.is_editor_dirty(),
@@ -524,13 +517,13 @@ impl McpServer {
 
             match app.apply_effect(cx, efeito) {
                 Ok(()) => {
-                    let snap_depois = crawrad_mcp::action_tool::StateSnapshot::capture(
+                    let snap_depois = action_tool::StateSnapshot::capture(
                         app.doc(),
                         app.center().as_str(),
                         app.is_editor_dirty(),
                     );
                     self.record_audit(name, args, "applied");
-                    crawrad_mcp::action_tool::format_action_result(name, &snap_antes, &snap_depois)
+                    action_tool::format_action_result(name, &snap_antes, &snap_depois)
                 }
                 Err(e) => {
                     self.record_audit(name, args, "error");
@@ -567,13 +560,11 @@ impl McpServer {
                     let status_msg = efeito.status.clone();
                     let _ = app.apply_effect(cx, efeito);
                     self.record_audit(name, args, "applied");
-                    crawrad_mcp::action_tool::format_capability_result(
-                        &cap_id, status_msg, ext_result, &msgs,
-                    )
+                    action_tool::format_capability_result(&cap_id, status_msg, ext_result, &msgs)
                 }
                 Err(cap_err) => {
                     self.record_audit(name, args, "rejected");
-                    crawrad_mcp::action_tool::format_capability_error(cap_err)
+                    action_tool::format_capability_error(cap_err)
                 }
             }
         } else {
@@ -711,13 +702,7 @@ impl McpServer {
             .map(|p| p.display().to_string())
             .collect();
         self.record_audit("project.info", &json!({}), "applied");
-        crawrad_mcp::project_tool::workspace_info(
-            root,
-            active,
-            host.center().as_str(),
-            host.is_dirty(),
-            open,
-        )
+        project_tool::workspace_info(root, active, host.center().as_str(), host.is_dirty(), open)
     }
 
     fn tool_project_create(
@@ -726,16 +711,15 @@ impl McpServer {
         cx: &mut Cx,
         args: &Value,
     ) -> ToolCallResult {
-        let (name, folder, template, git_init, framework) =
-            match crawrad_mcp::project_tool::create_args(args) {
-                Ok(found) => found,
-                Err(refused) => return self.audited("project.create", args, refused),
-            };
+        let (name, folder, template, git_init, framework) = match project_tool::create_args(args) {
+            Ok(found) => found,
+            Err(refused) => return self.audited("project.create", args, refused),
+        };
         if app.has_anything_to_save() {
             return self.audited(
                 "project.create",
                 args,
-                crawrad_mcp::project_tool::unsaved_changes_refusal(),
+                project_tool::unsaved_changes_refusal(),
             );
         }
         let framework = match crawrad_project::frameworks::resolve_framework(framework) {
@@ -750,11 +734,7 @@ impl McpServer {
             .doc()
             .is_some_and(|d| d.revision() != app.host.saved_revision())
         {
-            return self.audited(
-                "project.create",
-                args,
-                crawrad_mcp::project_tool::unsaved_work_refusal(),
-            );
+            return self.audited("project.create", args, project_tool::unsaved_work_refusal());
         }
         let made = crate::ide_app::dialogs::new_project::create_project_template(
             &PathBuf::from(folder),
@@ -767,12 +747,12 @@ impl McpServer {
             sync_workspace_mcp_config(dir, &self.instance_id);
             app.open_created_project(cx, dir);
         }
-        let a = crawrad_mcp::project_tool::created(&made, name, template);
+        let a = project_tool::created(&made, name, template);
         self.audited("project.create", args, a)
     }
 
     fn tool_project_open(&mut self, app: &mut IdeApp, cx: &mut Cx, args: &Value) -> ToolCallResult {
-        let target_path = match crawrad_mcp::project_tool::check_open_path(args) {
+        let target_path = match project_tool::check_open_path(args) {
             Ok(path) => path,
             Err(refused) => return self.audited("project.open", args, refused),
         };
@@ -781,7 +761,7 @@ impl McpServer {
             return self.audited(
                 "project.open",
                 args,
-                crawrad_mcp::project_tool::unsaved_changes_refusal(),
+                project_tool::unsaved_changes_refusal(),
             );
         }
         if target_path.is_dir() {

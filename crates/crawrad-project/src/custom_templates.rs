@@ -1,0 +1,286 @@
+//! View-model for the New Project dialog's Custom Templates mode.
+
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
+
+use crate::cargo_template::{CargoTemplate, PlaceholderKind};
+use crate::installed_templates::{self, Installed};
+
+/// One line of the list or of the questions: three texts.
+pub type Line = (String, String, String);
+
+/// What the view draws: `(rows, selected, questions, refusal)`, in the shape
+/// `CustomTemplatesView::set_view` takes.
+pub type Parts = (Vec<Line>, Option<usize>, Vec<Line>, Option<String>);
+
+/// State and actions for browsing, installing, configuring, and creating
+/// projects from user-installed `cargo-generate` templates.
+#[derive(Debug, Clone)]
+pub struct CustomTemplates {
+    store: PathBuf,
+    installed: Vec<Installed>,
+    selected: Option<usize>,
+    answers: BTreeMap<String, String>,
+    pub install_text: String,
+    refusal: Option<String>,
+}
+
+impl CustomTemplates {
+    /// Opens `store`, lists installed templates, and selects the first if any.
+    pub fn open(store: PathBuf) -> Self {
+        let installed = installed_templates::list(&store);
+        let mut model = Self {
+            store,
+            installed,
+            selected: None,
+            answers: BTreeMap::new(),
+            install_text: String::new(),
+            refusal: None,
+        };
+        if !model.installed.is_empty() {
+            model.select(0);
+        }
+        model
+    }
+
+    /// Returns `(rows, selected, questions, refusal)` for `CustomTemplatesView::set_view`.
+    pub fn parts(&self) -> Parts {
+        (
+            self.rows(),
+            self.selected(),
+            self.questions(),
+            self.refusal.clone(),
+        )
+    }
+
+    /// Returns `(name, category, description)` for each installed template.
+    pub fn rows(&self) -> Vec<(String, String, String)> {
+        self.installed
+            .iter()
+            .map(|t| (t.name.clone(), t.category.clone(), t.description.clone()))
+            .collect()
+    }
+
+    /// Returns the currently selected template index, if any.
+    pub fn selected(&self) -> Option<usize> {
+        self.selected
+    }
+
+    /// Selects template `i` and resets `answers` to its placeholder defaults.
+    pub fn select(&mut self, i: usize) {
+        if i >= self.installed.len() {
+            self.selected = None;
+            self.answers.clear();
+            return;
+        }
+        self.selected = Some(i);
+        self.refusal = None;
+        self.answers = default_answers(&self.installed[i].path);
+    }
+
+    /// Returns `(prompt, current_answer, hint)` for the selected template's placeholders.
+    pub fn questions(&self) -> Vec<(String, String, String)> {
+        let Some(tpl) = self.open_selected().and_then(Result::ok) else {
+            return Vec::new();
+        };
+        tpl.placeholders()
+            .iter()
+            .map(|p| {
+                let current = self.answers.get(&p.name).cloned().unwrap_or_default();
+                let hint = match &p.kind {
+                    PlaceholderKind::Bool => "true / false".to_string(),
+                    PlaceholderKind::Choice(choices) => choices.join(" / "),
+                    PlaceholderKind::Text => String::new(),
+                };
+                (p.prompt.clone(), current, hint)
+            })
+            .collect()
+    }
+
+    /// Updates the answer for placeholder `i` of the selected template.
+    pub fn answer(&mut self, i: usize, text: String) {
+        let Some(Ok(tpl)) = self.open_selected() else {
+            return;
+        };
+        if let Some(p) = tpl.placeholders().get(i) {
+            self.answers.insert(p.name.clone(), text);
+            self.refusal = None;
+        }
+    }
+
+    /// The selected template's category, for the detail's subtitle; empty
+    /// when nothing is selected.
+    pub fn category(&self) -> String {
+        self.selected
+            .and_then(|i| self.installed.get(i))
+            .map(|t| t.category.clone())
+            .unwrap_or_default()
+    }
+
+    /// Returns `(title, description, tree)` for the selected template, or the
+    /// `check_answers` refusal in place of the tree when answers are invalid.
+    pub fn detail(&self, project_name: &str) -> (String, String, String) {
+        let Some(inst) = self.selected.and_then(|i| self.installed.get(i)) else {
+            return (
+                "No custom templates installed".to_string(),
+                "Install a cargo-generate template from a Git URL or folder below.".to_string(),
+                String::new(),
+            );
+        };
+        let tree = match CargoTemplate::open(&inst.path)
+            .and_then(|tpl| tpl.preview(project_name, &self.answers))
+        {
+            Ok(paths) => format_tree(project_name, &paths),
+            Err(err) => err,
+        };
+        (inst.name.clone(), inst.description.clone(), tree)
+    }
+
+    /// Installs a template from `install_text` (Git URL or local folder path),
+    /// refreshes the list, selects the new template, and clears `install_text`.
+    pub fn install(&mut self) -> Result<(), String> {
+        let trimmed = self.install_text.trim();
+        if trimmed.is_empty() {
+            let err = "Enter a Git URL or folder path.".to_string();
+            self.refusal = Some(err.clone());
+            return Err(err);
+        }
+        let result = if is_git_url(trimmed) {
+            installed_templates::install_git(&self.store, trimmed, None)
+        } else {
+            installed_templates::install_folder(&self.store, Path::new(trimmed), None)
+        };
+        match result {
+            Ok(item) => {
+                self.installed = installed_templates::list(&self.store);
+                let idx = self
+                    .installed
+                    .iter()
+                    .position(|t| t.id == item.id)
+                    .unwrap_or(0);
+                if !self.installed.is_empty() {
+                    self.select(idx);
+                }
+                self.install_text.clear();
+                self.refusal = None;
+                Ok(())
+            }
+            Err(err) => {
+                self.refusal = Some(err.clone());
+                Err(err)
+            }
+        }
+    }
+
+    /// Removes the installed template at index `i` and refreshes the list.
+    pub fn remove(&mut self, i: usize) -> Result<(), String> {
+        let Some(inst) = self.installed.get(i) else {
+            let err = format!("No template at index {i}.");
+            self.refusal = Some(err.clone());
+            return Err(err);
+        };
+        let id = inst.id.clone();
+        if let Err(err) = installed_templates::remove(&self.store, &id) {
+            self.refusal = Some(err.clone());
+            return Err(err);
+        }
+        self.installed = installed_templates::list(&self.store);
+        if self.installed.is_empty() {
+            self.selected = None;
+            self.answers.clear();
+        } else if let Some(sel) = self.selected {
+            if sel == i || sel >= self.installed.len() {
+                self.select(i.min(self.installed.len() - 1));
+            } else if sel > i {
+                self.selected = Some(sel - 1);
+            }
+        }
+        self.refusal = None;
+        Ok(())
+    }
+
+    /// Validates answers and generates the project into `dest_parent/<project_name>`.
+    pub fn create(&self, dest_parent: &Path, project_name: &str) -> Result<PathBuf, String> {
+        let Some(inst) = self.selected.and_then(|i| self.installed.get(i)) else {
+            return Err("No custom template selected.".to_string());
+        };
+        let tpl = CargoTemplate::open(&inst.path)?;
+        tpl.check_answers(&self.answers)?;
+        let dest = dest_parent.join(project_name);
+        tpl.generate(&dest, project_name, &self.answers)?;
+        Ok(dest)
+    }
+
+    /// Returns the last recorded refusal, if any.
+    pub fn refusal(&self) -> Option<&str> {
+        self.refusal.as_deref()
+    }
+
+    /// Records `Err` as the current refusal, or clears it on `Ok`.
+    pub fn note(&mut self, r: Result<(), String>) {
+        self.refusal = r.err();
+    }
+
+    fn open_selected(&self) -> Option<Result<CargoTemplate, String>> {
+        self.selected
+            .and_then(|i| self.installed.get(i))
+            .map(|inst| CargoTemplate::open(&inst.path))
+    }
+}
+
+fn default_answers(path: &Path) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    if let Ok(tpl) = CargoTemplate::open(path) {
+        for p in tpl.placeholders() {
+            if let Some(def) = &p.default {
+                map.insert(p.name.clone(), def.clone());
+            }
+        }
+    }
+    map
+}
+
+fn is_git_url(s: &str) -> bool {
+    ["http://", "https://", "git@", "ssh://", "file://"]
+        .iter()
+        .any(|prefix| s.starts_with(prefix))
+}
+
+#[derive(Default)]
+struct TreeNode(BTreeMap<String, TreeNode>);
+
+fn format_tree(project_name: &str, paths: &[PathBuf]) -> String {
+    let mut root = TreeNode::default();
+    for path in paths {
+        let mut cursor = &mut root;
+        for comp in path.components() {
+            if let Component::Normal(seg) = comp {
+                cursor = cursor
+                    .0
+                    .entry(seg.to_string_lossy().into_owned())
+                    .or_default();
+            }
+        }
+    }
+    let mut lines = vec![format!("{project_name}/")];
+    write_tree_children(&root, "", &mut lines);
+    lines.join("\n")
+}
+
+fn write_tree_children(node: &TreeNode, prefix: &str, lines: &mut Vec<String>) {
+    let len = node.0.len();
+    for (idx, (name, child)) in node.0.iter().enumerate() {
+        let is_last = idx + 1 == len;
+        let branch = if is_last { "└── " } else { "├── " };
+        let suffix = if child.0.is_empty() { "" } else { "/" };
+        lines.push(format!("{prefix}{branch}{name}{suffix}"));
+        if !child.0.is_empty() {
+            let next_prefix = format!("{prefix}{}", if is_last { "    " } else { "│   " });
+            write_tree_children(child, &next_prefix, lines);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "test/custom_templates/test.rs"]
+mod tests;

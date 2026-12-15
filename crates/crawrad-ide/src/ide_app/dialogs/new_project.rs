@@ -4,12 +4,18 @@
 use super::super::*;
 use crawrad_project::workspace::{folder_refusal, install_folder, location_phrase};
 use crawrad_project::workspace_edit::WorkspaceStep as Step;
+use crawrad_project::{
+    creation, custom_templates, frameworks, installed_templates, project_template, workspace,
+};
 use crawrad_runtime_makepad::card::CrawradFormCardWidgetRefExt;
 use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
 use crawrad_runtime_makepad::chips::CrawradChipsWidgetRefExt;
 use crawrad_runtime_makepad::drive;
 use crawrad_runtime_makepad::list::CrawradListBoxWidgetRefExt;
 use makepad_code_editor::combo_view::ComboViewWidgetRefExt;
+use makepad_code_editor::custom_templates_view::{
+    CustomTemplatesAction, CustomTemplatesViewWidgetRefExt,
+};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -40,6 +46,7 @@ pub struct NovoProjetoDados {
     /// next keystroke in the name field, and a letter of the name does not make
     /// a protected folder writable.
     pub folder_refusal: Option<String>,
+    pub custom: Option<custom_templates::CustomTemplates>,
 }
 
 pub use crawrad_project::project_template::TEMPLATES;
@@ -77,8 +84,8 @@ impl IdeApp {
         // wrong for the Store one, where that directory IS the package's read-only
         // install folder. `default_project_parent` decides; this only reads the
         // environment for it.
-        let escolhida = crawrad_project::workspace::read_preferences().default_projects_dir;
-        let pasta_padrao = crawrad_project::workspace::default_project_parent(
+        let escolhida = workspace::read_preferences().default_projects_dir;
+        let pasta_padrao = workspace::default_project_parent(
             escolhida.as_deref(),
             self.welcome.first().map(PathBuf::as_path),
             std::env::var("USERPROFILE")
@@ -109,6 +116,7 @@ impl IdeApp {
             fonte_templates: 0,
             add_to,
             folder_refusal: None,
+            custom: None,
         });
         self.np_recusa = None;
         self.refresh(cx);
@@ -285,24 +293,18 @@ impl IdeApp {
         }
 
         // Column 1: the categories, the palette ListBox with each count
-        let cat_counts = [
-            dados.favoritos.len().to_string(),
-            "4".to_string(),
-            "2".to_string(),
-            "2".to_string(),
-            "2".to_string(),
-            "2".to_string(),
-            "1".to_string(),
-            "6".to_string(),
-            "3".to_string(),
-        ];
+        let cat_counts = project_template::category_counts(dados.favoritos.len());
         let names: Vec<String> = NP_CATEGORIES.iter().map(|n| n.to_string()).collect();
         let cats = dlg.widget(id!(np_cat_list)).as_crawrad_list_box();
         cats.set_items(cx, &names);
         cats.set_details(cx, &cat_counts);
         cats.set_selected(cx, Some(dados.categoria_filtro));
 
-        // Column 2: Template Cards (Scrollable gallery)
+        // Column 2: Template Cards (Scrollable gallery) or Custom Templates
+        let is_custom = dados.fonte_templates == 1;
+        dlg.view(id!(np_templates_scroll))
+            .set_visible(cx, !is_custom);
+        dlg.widget(id!(np_custom)).set_visible(cx, is_custom);
 
         let q = dados.busca.trim().to_lowercase();
 
@@ -311,16 +313,10 @@ impl IdeApp {
             let card_id = np_id(format!("np_card_{idx}"));
             let (icon_id, title_id, fav_id) = (part("icon"), part("title"), part("fav"));
             let (desc_id, plat_id) = (part("desc"), part("plat"));
-            let match_cat = match dados.categoria_filtro {
-                0 => dados.favoritos.contains(&idx),
-                1 => def.category_idx == 1 || idx == 1 || idx == 6, // Desktop (4)
-                2 => def.category_idx == 2 || idx == 7,             // Console (2)
-                3 => def.category_idx == 3 || idx == 0,             // WASM (2)
-                4 => def.category_idx == 4 || idx == 7,             // Mobile (2)
-                5 => def.category_idx == 5,                         // Library (2)
-                6 => def.category_idx == 2,                         // Embedded (1)
-                7 => def.category_idx == 7 || (idx != 4 && idx != 3), // Examples (6)
-                _ => idx >= 5,                                      // More Templates (3)
+            let match_cat = if dados.categoria_filtro == 0 {
+                dados.favoritos.contains(&idx)
+            } else {
+                project_template::template_in_category(dados.categoria_filtro, idx, def)
             };
             let match_busca = q.is_empty()
                 || def.name.to_lowercase().contains(&q)
@@ -357,77 +353,95 @@ impl IdeApp {
         }
 
         // Column 3: Details Panel
-        let tpl = &TEMPLATES[dados.template_selecionado.min(TEMPLATES.len() - 1)];
-        dlg.label(id!(np_det_icon)).set_text(cx, tpl.icon);
-        dlg.label(id!(np_det_title)).set_text(cx, tpl.name);
-        let is_tpl_fav = dados.favoritos.contains(&dados.template_selecionado);
-        dlg.label(id!(np_det_star))
-            .set_text(cx, if is_tpl_fav { "★" } else { "☆" });
-        dlg.label(id!(np_det_sub)).set_text(cx, tpl.subtitle);
-        dlg.label(id!(np_det_desc)).set_text(cx, tpl.description);
-        dlg.label(id!(np_det_plat))
-            .set_text(cx, tpl.platforms_detail);
-
-        let with_fw = tpl.supports_framework;
-        let chosen = crawrad_project::frameworks::of(dados.framework);
-        let (fw_name, fw_dep) = (chosen.name, chosen.crate_dep);
-        dlg.view(id!(np_fw_section)).set_visible(cx, with_fw);
-        dlg.view(id!(np_fw_none)).set_visible(cx, !with_fw);
-        // The palette's own ListBox lists the catalogue
-        let list = crawrad_project::frameworks::CATALOGUE;
-        let names: Vec<String> = list
-            .iter()
-            .map(|f| match crawrad_project::frameworks::badge(f) {
-                "" => f.name.to_string(),
-                b => format!("{}  · {b}", f.name),
-            })
-            .collect();
-        let lb = dlg.widget(id!(np_fw_list)).as_crawrad_list_box();
-        dlg.widget(id!(np_fw_list)).set_visible(cx, with_fw);
-        lb.set_items(cx, &names);
-        let at = list.iter().position(|f| f.target == Some(dados.framework));
-        lb.set_selected(cx, at);
-        let h = 26.0 * list.len() as f64;
-        dlg.widget(id!(np_fw_list))
-            .apply_over(cx, live! { height: (h) });
-        dlg.label(id!(np_fw_det_summary))
-            .set_text(cx, chosen.summary);
-        dlg.label(id!(np_fw_det_platforms))
-            .set_text(cx, chosen.platforms);
-        dlg.label(id!(np_fw_det_crate))
-            .set_text(cx, &format!("Cargo.toml: {}", chosen.crate_dep));
-        if with_fw {
-            dlg.label(id!(np_det_sub))
-                .set_text(cx, &tpl.subtitle.replace("Makepad", fw_name));
-            dlg.label(id!(np_det_desc))
-                .set_text(cx, &tpl.description.replace("Makepad", fw_name));
-            dlg.button(id!(np_escolher))
-                .set_text(cx, &format!("Create {fw_name} project"));
-        }
-        // live-reload is Makepad's own
-        dlg.check_box(id!(np_opt_livereload)).set_visible(
-            cx,
-            with_fw && dados.framework == crawrad_codegen::AlvoGerador::Makepad,
-        );
-
-        let nome_exibicao = crawrad_project::project_template::name_or_default(&dados.nome);
-        let mut tree = structure_preview(tpl, &nome_exibicao, dados.add_to.as_deref());
-        if with_fw {
-            // on the project's own manifest, the last one (the first is the workspace's)
-            if let Some(at) = tree.rfind("Cargo.toml") {
-                tree.insert_str(at + "Cargo.toml".len(), &format!("      {fw_dep}"));
+        let nome_exibicao = project_template::name_or_default(&dados.nome);
+        dlg.view(id!(np_plat_block)).set_visible(cx, !is_custom);
+        dlg.view(id!(np_opts_block)).set_visible(cx, !is_custom);
+        if is_custom {
+            dlg.view(id!(np_fw_section)).set_visible(cx, false);
+            dlg.view(id!(np_fw_none)).set_visible(cx, false);
+            if let Some(custom) = &dados.custom {
+                dlg.custom_templates_view(id!(np_custom))
+                    .set_view(cx, custom.parts());
+                let (t, d, tree) = custom.detail(&nome_exibicao);
+                dlg.label(id!(np_det_title)).set_text(cx, &t);
+                dlg.label(id!(np_det_desc)).set_text(cx, &d);
+                dlg.label(id!(np_det_tree)).set_text(cx, &tree);
+                dlg.label(id!(np_det_sub)).set_text(cx, &custom.category());
             }
-        }
-        dlg.label(id!(np_det_tree)).set_text(cx, &tree);
+            dlg.label(id!(np_det_icon)).set_text(cx, "📦");
+            dlg.label(id!(np_det_star)).set_text(cx, "");
+        } else {
+            let tpl = &TEMPLATES[dados.template_selecionado.min(TEMPLATES.len() - 1)];
+            dlg.label(id!(np_det_icon)).set_text(cx, tpl.icon);
+            dlg.label(id!(np_det_title)).set_text(cx, tpl.name);
+            let is_tpl_fav = dados.favoritos.contains(&dados.template_selecionado);
+            dlg.label(id!(np_det_star))
+                .set_text(cx, if is_tpl_fav { "★" } else { "☆" });
+            dlg.label(id!(np_det_sub)).set_text(cx, tpl.subtitle);
+            dlg.label(id!(np_det_desc)).set_text(cx, tpl.description);
+            dlg.label(id!(np_det_plat))
+                .set_text(cx, tpl.platforms_detail);
 
-        dlg.check_box(id!(np_opt_example))
-            .set_active(cx, dados.opt_example);
-        dlg.check_box(id!(np_opt_livereload))
-            .set_active(cx, dados.opt_livereload);
-        dlg.check_box(id!(np_opt_menu))
-            .set_active(cx, dados.opt_menu);
-        dlg.check_box(id!(np_opt_tracing))
-            .set_active(cx, dados.opt_tracing);
+            let with_fw = tpl.supports_framework;
+            let chosen = frameworks::of(dados.framework);
+            let (fw_name, fw_dep) = (chosen.name, chosen.crate_dep);
+            dlg.view(id!(np_fw_section)).set_visible(cx, with_fw);
+            dlg.view(id!(np_fw_none)).set_visible(cx, !with_fw);
+            // The palette's own ListBox lists the catalogue
+            let list = frameworks::CATALOGUE;
+            let names: Vec<String> = list
+                .iter()
+                .map(|f| match frameworks::badge(f) {
+                    "" => f.name.to_string(),
+                    b => format!("{}  · {b}", f.name),
+                })
+                .collect();
+            let lb = dlg.widget(id!(np_fw_list)).as_crawrad_list_box();
+            dlg.widget(id!(np_fw_list)).set_visible(cx, with_fw);
+            lb.set_items(cx, &names);
+            let at = list.iter().position(|f| f.target == Some(dados.framework));
+            lb.set_selected(cx, at);
+            let h = 26.0 * list.len() as f64;
+            dlg.widget(id!(np_fw_list))
+                .apply_over(cx, live! { height: (h) });
+            dlg.label(id!(np_fw_det_summary))
+                .set_text(cx, chosen.summary);
+            dlg.label(id!(np_fw_det_platforms))
+                .set_text(cx, chosen.platforms);
+            dlg.label(id!(np_fw_det_crate))
+                .set_text(cx, &format!("Cargo.toml: {}", chosen.crate_dep));
+            if with_fw {
+                dlg.label(id!(np_det_sub))
+                    .set_text(cx, &tpl.subtitle.replace("Makepad", fw_name));
+                dlg.label(id!(np_det_desc))
+                    .set_text(cx, &tpl.description.replace("Makepad", fw_name));
+                dlg.button(id!(np_escolher))
+                    .set_text(cx, &format!("Create {fw_name} project"));
+            }
+            // live-reload is Makepad's own
+            dlg.check_box(id!(np_opt_livereload)).set_visible(
+                cx,
+                with_fw && dados.framework == crawrad_codegen::AlvoGerador::Makepad,
+            );
+
+            let mut tree = structure_preview(tpl, &nome_exibicao, dados.add_to.as_deref());
+            if with_fw {
+                // on the project's own manifest, the last one (the first is the workspace's)
+                if let Some(at) = tree.rfind("Cargo.toml") {
+                    tree.insert_str(at + "Cargo.toml".len(), &format!("      {fw_dep}"));
+                }
+            }
+            dlg.label(id!(np_det_tree)).set_text(cx, &tree);
+
+            dlg.check_box(id!(np_opt_example))
+                .set_active(cx, dados.opt_example);
+            dlg.check_box(id!(np_opt_livereload))
+                .set_active(cx, dados.opt_livereload);
+            dlg.check_box(id!(np_opt_menu))
+                .set_active(cx, dados.opt_menu);
+            dlg.check_box(id!(np_opt_tracing))
+                .set_active(cx, dados.opt_tracing);
+        }
 
         // Bottom Configuration Panel
         let campo_nome = dlg.text_input(id!(np_nome));
@@ -457,7 +471,7 @@ impl IdeApp {
         dlg.button(id!(np_tpl_source)).set_text(cx, tpl_source_lbl);
 
         // Validation and refusal
-        let recusa = crawrad_project::workspace::refusal_typed_name(&nome_exibicao);
+        let recusa = workspace::refusal_typed_name(&nome_exibicao);
         let frase = location_phrase(
             recusa.as_deref(),
             self.np_recusa.as_deref(),
@@ -528,8 +542,7 @@ impl IdeApp {
             .widget(id!(np_fw_list))
             .as_crawrad_list_box()
             .selected(actions);
-        if let Some(fw) = picked.and_then(|i| crawrad_project::frameworks::CATALOGUE.get(i)?.target)
-        {
+        if let Some(fw) = picked.and_then(|i| frameworks::CATALOGUE.get(i)?.target) {
             mudou |= dados.framework != fw;
             dados.framework = fw;
         }
@@ -600,11 +613,36 @@ impl IdeApp {
             if dados.fonte_templates == 1 {
                 dados.categoria_filtro = 7; // Examples / Custom
                 dados.template_selecionado = 7;
+                if dados.custom.is_none() {
+                    dados.custom = installed_templates::default_store()
+                        .map(custom_templates::CustomTemplates::open);
+                }
             } else {
                 dados.categoria_filtro = 1; // Desktop
                 dados.template_selecionado = 0;
             }
             mudou = true;
+        }
+
+        if dados.fonte_templates == 1
+            && let Some(custom) = dados.custom.as_mut()
+        {
+            let act = dlg.custom_templates_view(id!(np_custom)).action(actions);
+            mudou |= act != CustomTemplatesAction::None;
+            match act {
+                CustomTemplatesAction::None => {}
+                CustomTemplatesAction::Select(i) => custom.select(i),
+                CustomTemplatesAction::Remove(i) => {
+                    let r = custom.remove(i);
+                    custom.note(r);
+                }
+                CustomTemplatesAction::Install(s) => {
+                    custom.install_text = s;
+                    let r = custom.install();
+                    custom.note(r);
+                }
+                CustomTemplatesAction::Answer(i, t) => custom.answer(i, t),
+            }
         }
 
         // Cancel
@@ -633,8 +671,8 @@ impl IdeApp {
         cx: &mut Cx,
         dados: &NovoProjetoDados,
     ) {
-        let nome = crawrad_project::project_template::name_or_default(&dados.nome);
-        if let Some(frase) = crawrad_project::workspace::refusal_typed_name(&nome) {
+        let nome = project_template::name_or_default(&dados.nome);
+        if let Some(frase) = workspace::refusal_typed_name(&nome) {
             self.np_recusa = Some(frase);
             self.refresh(cx);
             return;
@@ -649,11 +687,28 @@ impl IdeApp {
             self.refresh(cx);
             return;
         };
-        if let Err(refusal) =
-            crawrad_project::workspace::make_project_parent(&pasta, install_folder().as_deref())
-        {
+        if let Err(refusal) = workspace::make_project_parent(&pasta, install_folder().as_deref()) {
             self.np_recusa = Some(refusal.phrase);
             self.refresh(cx);
+            return;
+        }
+
+        if dados.fonte_templates == 1 {
+            let res = dados
+                .custom
+                .as_ref()
+                .ok_or_else(|| "No custom template selected.".to_string())
+                .and_then(|c| c.create(&pasta, &nome));
+            match res {
+                Ok(root) => {
+                    self.novo_projeto = None;
+                    self.open_created_project(cx, &root);
+                }
+                Err(e) => {
+                    self.np_recusa = Some(e);
+                    self.refresh(cx);
+                }
+            }
             return;
         }
 
@@ -677,15 +732,13 @@ impl IdeApp {
         let add_to = dados.add_to.clone();
 
         self.creation_tasks.spawn("new-project", move |reporter| {
-            let relatar = |p: crawrad_project::creation::CreationStep| {
-                let _ = tx.send(crawrad_project::creation::CreationProgress::Running(p));
+            let relatar = |p: creation::CreationStep| {
+                let _ = tx.send(creation::CreationProgress::Running(p));
                 crawrad_os::tasks::wake();
             };
-            relatar(crawrad_project::creation::CreationStep::Started(
-                crawrad_project::workspace::Step::Package,
-            ));
+            relatar(creation::CreationStep::Started(workspace::Step::Package));
 
-            let created = crawrad_project::project_template::create_or_add(
+            let created = project_template::create_or_add(
                 add_to.as_deref(),
                 &pasta_thread,
                 &nome_da_thread,
@@ -695,27 +748,25 @@ impl IdeApp {
             );
             let veredito = match created {
                 Ok(r) => {
-                    relatar(crawrad_project::creation::CreationStep::Started(
-                        crawrad_project::workspace::Step::Code,
-                    ));
-                    Ok(crawrad_project::creation::CreatedProject {
+                    relatar(creation::CreationStep::Started(workspace::Step::Code));
+                    Ok(creation::CreatedProject {
                         root: r,
                         warning: None,
                     })
                 }
-                Err(e) => Err(crawrad_project::workspace::Refusal {
+                Err(e) => Err(workspace::Refusal {
                     phrase: e,
                     open_instead: false,
                 }),
             };
 
-            let _ = tx.send(crawrad_project::creation::CreationProgress::Done(veredito));
+            let _ = tx.send(creation::CreationProgress::Done(veredito));
             crawrad_os::tasks::wake();
             reporter.done(());
         });
 
         self.novo_projeto = None;
-        self.criando = Some(crawrad_project::creation::Creation {
+        self.criando = Some(creation::Creation {
             rx,
             project_type: tipo,
             root: raiz,
@@ -739,13 +790,13 @@ impl IdeApp {
         let mut acabou = None;
         while let Ok(a) = c.rx.try_recv() {
             match a {
-                crawrad_project::creation::CreationProgress::Running(p) => c.advance(p),
-                crawrad_project::creation::CreationProgress::Done(v) => acabou = Some(v),
+                creation::CreationProgress::Running(p) => c.advance(p),
+                creation::CreationProgress::Done(v) => acabou = Some(v),
             }
         }
         if let Some(veredito) = acabou {
             let raiz = c.root.clone();
-            let desfecho = crawrad_project::creation::creation_outcome(&raiz, veredito, Ok(()));
+            let desfecho = creation::creation_outcome(&raiz, veredito, Ok(()));
             if let Some(abrir) = desfecho.root_to_open().map(std::path::Path::to_path_buf) {
                 self.open_created_project(cx, &abrir);
             }
@@ -765,9 +816,7 @@ impl IdeApp {
         let (registry, notice) = crawrad_project::installed::open_project(raiz);
         self.designer.registry = Some(registry);
         self.close_current_project(cx);
-        let doc = crawrad_project::workspace::documents_in(raiz)
-            .into_iter()
-            .next();
+        let doc = workspace::documents_in(raiz).into_iter().next();
         match doc {
             Some(d) => {
                 self.abrir_formulario(cx, &d);
@@ -815,7 +864,7 @@ impl IdeApp {
         let desfecho = c
             .outcome
             .as_ref()
-            .and_then(crawrad_project::creation::Outcome::on_screen)
+            .and_then(creation::Outcome::on_screen)
             .map(|(frase, _)| frase)
             .unwrap_or_default();
         let dlg = self.ui.view(id!(creating_dialog.dlg));

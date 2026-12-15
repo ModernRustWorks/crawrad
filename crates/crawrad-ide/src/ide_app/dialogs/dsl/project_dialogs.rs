@@ -7,6 +7,7 @@ live_design! {
     use link::shaders::*;
     use link::crawrad_theme::*;
     use link::crawrad::*;
+    use makepad_code_editor::custom_templates_view::*;
     use makepad_code_editor::lints_view::*;
 
     // New Inherited Form: the base on the left, the new
@@ -263,6 +264,7 @@ live_design! {
                                     np_c7_plat = <NpCardPlat> { text: "⚙" }
                                 }
                             }
+                            np_custom = <CustomTemplatesView> { width: 460.0, height: Fill, visible: false }
 
                             // COLUMN 3: Details panel (Fill with scroll)
                             np_det_scroll = <ScrollYView> {
@@ -336,7 +338,7 @@ live_design! {
                                     text: ""
                                 }
 
-                                <View> {
+                                np_plat_block = <View> {
                                     width: Fill, height: Fit,
                                     flow: Down, spacing: 3.0,
                                     <CrawradLabel> {
@@ -442,7 +444,7 @@ live_design! {
                                     }
                                 }
 
-                                <View> {
+                                np_opts_block = <View> {
                                     width: Fill, height: Fit,
                                     flow: Down, spacing: 3.0,
                                     <CrawradLabel> {

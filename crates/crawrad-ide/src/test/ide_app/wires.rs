@@ -220,7 +220,7 @@ fn save_writes_form_to_disk() {
         "`Ctrl+S` in this shell stopped generating. What prunes the empty handler is          generation, and without it the empty block stays in the file and the name stays in the          Object Inspector"
     );
     assert!(
-        salvar.contains("crawrad_project::generator::should_generate_on_save("),
+        salvar.contains("generator::should_generate_on_save("),
         "the decision to generate on save stopped coming from the function that BOTH shells          read — and two rules for the same question diverge"
     );
 }
@@ -309,7 +309,7 @@ fn inspector_rows_reach_screen() {
          would be the Toolbox again — two sources, and the second aging silently."
     );
     assert!(
-        corpo.contains("crawrad_project::generator::target_key()"),
+        corpo.contains("generator::target_key()"),
         "the Inspector stopped filtering properties by the project's OUTPUT \
          framework (#491, ADR 0002): a property the target does not draw \
          would appear as if it changed the generated app."
@@ -621,7 +621,7 @@ fn run_generates_compiles_and_launches() {
          of debugging."
     );
     assert!(
-        preparar.contains("crawrad_project::generator::refused"),
+        preparar.contains("generator::refused"),
         "`Run` stopped checking generator refusal. Without this it calls \
          cargo on code that was not written, and the user reads the compiler error \
          instead of ours."
@@ -1618,7 +1618,7 @@ fn mcp_run_start_generates_before_cargo_run() {
         "run.start must generate BEFORE `cargo run`"
     );
     assert!(
-        arm[..run_at].contains("crawrad_project::generator::refused(&said)"),
+        arm[..run_at].contains("generator::refused(&said)"),
         "a refused generation must not fall through to `cargo run`"
     );
 }
