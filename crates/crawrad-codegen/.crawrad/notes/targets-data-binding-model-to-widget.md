@@ -7,7 +7,7 @@ author:
 created: 
 title: "model_to_widget"
 tags: []
-signature: "fn model_to_widget (controls : & [BoundControl] , form : & str , push : impl Fn (& BoundControl) -> String ,) -> String"
+signature: "fn model_to_widget (controls : & [BoundControl] , form : & str , typed : bool , push : impl Fn (& BoundControl) -> String ,) -> String"
 ---
 
 Generates model to widget synchronization code for bound controls.

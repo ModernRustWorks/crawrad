@@ -27,6 +27,10 @@ pub struct BoundControl {
     /// Design-time `readonly` declared on the control (`true` keeps it
     /// read-only even while the dataset is in `Edit`/`Insert`).
     pub declared_readonly: bool,
+    /// The dataset's typed member for `column`, when the dataset keeps
+    /// persistent fields (#126 stage 3): the Makepad target then reads and
+    /// writes through it, so a wrong name does not compile.
+    pub member: Option<String>,
 }
 
 #[note("targets-data-binding-datasetaction")]
@@ -172,6 +176,7 @@ pub fn collect_bound_controls(
             continue;
         };
         let node_name = crate::identificador(node.name())?;
+        let member = typed_member(doc, &binding.source, col, node.name())?;
         let declared_readonly = matches!(
             node.props.get("readonly"),
             Some(crawrad_ir::Value::Bool(true))
@@ -186,9 +191,42 @@ pub fn collect_bound_controls(
             dataset_name: conn.dataset_name,
             engine_name: conn.engine_name,
             declared_readonly,
+            member,
         });
     }
     Ok(controls)
+}
+
+/// The typed member a binding to `column` of `dataset` goes through, when
+/// the dataset keeps persistent fields (#126 stage 3); `None` when it keeps
+/// none and the column is read by name, as before.
+///
+/// # Errors
+///
+/// The dataset keeps fields and `column` is none of them: the binding would
+/// read a field the dataset does not declare, so the generation stops and
+/// says where to add it.
+fn typed_member(
+    doc: &Document,
+    dataset: &str,
+    column: &str,
+    control: &str,
+) -> Result<Option<String>, Erro> {
+    let Some(node) = doc.node(dataset) else {
+        return Ok(None);
+    };
+    let fields = crate::targets::makepad::dataset_fields::fields_of(doc, node)?;
+    if fields.is_empty() {
+        return Ok(None);
+    }
+    match fields.into_iter().find(|(_, f)| f.name == column) {
+        Some((member, _)) => Ok(Some(member)),
+        None => Err(Erro::Message(format!(
+            "`{control}` is bound to `{column}`, which is not a field of `{}`: add it in {}.Fields, or bind another field",
+            node.name(),
+            node.name()
+        ))),
+    }
 }
 
 /// `active`, and every dataset in `typed` it does not already name.
@@ -335,6 +373,7 @@ pub fn open_datasets_attaching(
 fn model_to_widget(
     controls: &[BoundControl],
     form: &str,
+    typed: bool,
     push: impl Fn(&BoundControl) -> String,
 ) -> String {
     let mut code = String::new();
@@ -368,9 +407,15 @@ fn model_to_widget(
         } else {
             format!("self.{ds}_adapter.as_ref()")
         };
+        // Through the typed member when there is one: a field the dataset
+        // does not declare is then a compile error, not an empty string.
+        let (bind, read) = match (&c.member, typed) {
+            (Some(m), true) => ("_adapter", format!("{form}{ds}.{m}.text()")),
+            _ => ("adapter", format!("adapter.field_or_create({col}).get()")),
+        };
         code.push_str(&format!(
-            "        if let Some(adapter) = {adapter} {{\n\
-             \x20           let val = adapter.field_or_create({col}).get();\n\
+            "        if let Some({bind}) = {adapter} {{\n\
+             \x20           let val = {read};\n\
              {normalize}\
              \x20           if val != self.{name}_{prop}_bound {{\n\
              {assign}\
@@ -384,7 +429,7 @@ fn model_to_widget(
 }
 
 #[note("targets-data-binding-widget-to-model")]
-fn widget_to_model(c: &BoundControl, form: &str, indent: &str) -> String {
+fn widget_to_model(c: &BoundControl, form: &str, indent: &str, typed: bool) -> String {
     if !matches!(c.mode, BindingMode::TwoWay | BindingMode::OneWayToSource) {
         return String::new();
     }
@@ -397,6 +442,21 @@ fn widget_to_model(c: &BoundControl, form: &str, indent: &str) -> String {
     } else {
         format!("{form}{name}.checked.to_string()")
     };
+    if let (Some(m), true) = (&c.member, typed) {
+        // The field's type checks what was typed: a refusal is the dataset's
+        // error to show, never a value kept in the wrong type.
+        return format!(
+            "{indent}let current = {current};\n\
+             {indent}if current != self.{name}_{prop}_bound {{\n\
+             {indent}    if self.{ds}_adapter.is_some()\n\
+             {indent}        && let Err(err) = {form}{ds}.{m}.set_text(&current)\n\
+             {indent}    {{\n\
+             {indent}        self.{ds}_error = Some(err);\n\
+             {indent}    }}\n\
+             {indent}    self.{name}_{prop}_bound = current;\n\
+             {indent}}}\n"
+        );
+    }
     format!(
         "{indent}let current = {current};\n\
          {indent}if current != self.{name}_{prop}_bound {{\n\
@@ -451,7 +511,9 @@ pub fn egui_before_components_all(controls: &[BoundControl], actions: &[DatasetA
         }
     }
     code.push_str(&bound_controls_readonly_sync(controls, "self."));
-    code.push_str(&model_to_widget(controls, "self.", |_| String::new()));
+    code.push_str(&model_to_widget(controls, "self.", false, |_| {
+        String::new()
+    }));
     code
 }
 
@@ -465,7 +527,7 @@ pub fn egui_after_components(controls: &[BoundControl]) -> String {
     controls
         .iter()
         .map(|c| {
-            let block = widget_to_model(c, "self.", "            ");
+            let block = widget_to_model(c, "self.", "            ", false);
             if block.is_empty() {
                 block
             } else {
@@ -534,7 +596,7 @@ pub fn makepad_app_state(
 
 #[note("targets-data-binding-makepad-model-to-widget")]
 pub fn makepad_model_to_widget(controls: &[BoundControl]) -> String {
-    model_to_widget(controls, "self.form.", |c| {
+    model_to_widget(controls, "self.form.", true, |c| {
         let name = &c.node_name;
         if c.class == "Edit" {
             format!("                self.ui.text_input(id!({name})).set_text(cx, &val);\n")
@@ -579,7 +641,7 @@ pub fn makepad_sync(controls: &[BoundControl]) -> String {
 pub fn makepad_writeback(doc: &Document, node: &Node) -> Result<String, Erro> {
     Ok(collect_bound_controls(doc, &[node])?
         .first()
-        .map(|c| widget_to_model(c, "self.form.", "            "))
+        .map(|c| widget_to_model(c, "self.form.", "            ", true))
         .unwrap_or_default())
 }
 

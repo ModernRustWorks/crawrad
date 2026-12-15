@@ -30,6 +30,7 @@ let ctrl = BoundControl {
     // Design-time `readonly`: `true` keeps the control read-only even while
     // the dataset is in Edit or Insert.
     declared_readonly: false,
+    member: None,
 };
 assert_eq!(ctrl.class, "Edit");
 ```

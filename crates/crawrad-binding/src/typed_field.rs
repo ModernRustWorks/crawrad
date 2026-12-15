@@ -62,6 +62,17 @@ impl TypedField {
         self.value.as_ref().map(Observable::get).unwrap_or_default()
     }
 
+    /// Writes `text` into the current record, if it reads as the field's
+    /// type -- what a bound control types, checked before it is kept.
+    ///
+    /// # Errors
+    ///
+    /// The dataset is not open, or `text` is not a value of the field's type.
+    pub fn set_text(&self, text: &str) -> Result<(), String> {
+        let value = self.descriptor.parse(text)?;
+        self.set(&value)
+    }
+
     /// Writes `value` into the current record.
     ///
     /// # Errors

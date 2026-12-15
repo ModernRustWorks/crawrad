@@ -52,3 +52,14 @@ fn a_write_takes_the_field_s_own_type_only() {
         .expect_err("integer into text");
     assert!(why.contains("text"), "{why}");
 }
+
+#[test]
+fn a_typed_text_is_checked_before_it_is_kept() {
+    let adapter = people();
+    let mut id = TypedField::new("id", FieldType::Integer, false);
+    id.attach(&adapter);
+    id.set_text("7").expect("a number into an integer");
+    assert_eq!(id.value(), Ok(FieldValue::Integer(7)));
+    assert!(id.set_text("seven").is_err(), "not a number");
+    assert_eq!(id.text(), "7", "a refused text leaves the value alone");
+}
