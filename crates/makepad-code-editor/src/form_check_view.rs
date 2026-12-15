@@ -27,12 +27,12 @@ live_design! {
     use link::widgets::*;
     use link::theme::*;
 
-    CheckText = <Label> {
+    pub CheckText = <Label> {
         width: Fit, height: Fit,
         draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } color: #e7e7ea }
         text: ""
     }
-    CheckMuted = <CheckText> { draw_text: { color: #8d9093 } }
+    pub CheckMuted = <CheckText> { draw_text: { color: #8d9093 } }
 
     CheckChip = <RoundedView> {
         width: Fit, height: 22.0,
