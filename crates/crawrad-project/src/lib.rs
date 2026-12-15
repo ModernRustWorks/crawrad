@@ -34,6 +34,7 @@ pub mod inherited_form;
 pub mod installation;
 pub mod installed;
 pub mod lints;
+pub mod lints_page;
 pub mod locales;
 pub mod new_component;
 pub mod note_dialog;

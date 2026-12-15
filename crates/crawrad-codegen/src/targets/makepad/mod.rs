@@ -10,6 +10,7 @@ pub mod binding;
 pub mod components;
 pub mod control_events;
 pub mod cursor;
+pub mod dataset_fields;
 pub mod declarado;
 pub mod drawing;
 pub mod form_hint;

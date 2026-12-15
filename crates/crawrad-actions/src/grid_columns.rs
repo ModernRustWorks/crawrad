@@ -7,7 +7,7 @@
 
 use crate::{Action, Context, Effect, Need, Param, ParamKind, Place, ViewAffinity};
 use crawrad_doc::{Command, Transaction};
-use crawrad_ir::field::{ColumnLook, FieldType};
+use crawrad_ir::field::{ColumnLook, FIELD_CLASS, FieldType};
 use crawrad_ir::grid_columns::{GRID_COLUMN_CLASS, title_from_field};
 use crawrad_ir::{Rect, Value};
 use crawrad_note::note;
@@ -74,13 +74,15 @@ pub fn add_all_fields(c: &Context, grid: &str, fields: &[&str], kinds: &[&str]) 
     let Some(node) = ir.node(grid) else {
         return Effect::none().with_status(format!("no such component: `{grid}`"));
     };
-    let takes_columns = c
-        .registry
-        .get(&node.class)
-        .is_some_and(|d| d.item_class() == Some(GRID_COLUMN_CLASS));
-    if !takes_columns {
-        return Effect::none().with_status(format!("`{}` has no grid columns", node.class));
-    }
+    // A grid's columns, or a dataset's persistent fields (#126): one item
+    // per field either way, and only the grid's carry the look.
+    let item_class = match c.registry.get(&node.class).and_then(|d| d.item_class()) {
+        Some(class @ (GRID_COLUMN_CLASS | FIELD_CLASS)) => class,
+        _ => {
+            return Effect::none()
+                .with_status(format!("`{}` has no grid columns or fields", node.class));
+        }
+    };
     if fields.is_empty() {
         return Effect::none().with_status("add all fields: the table has no fields");
     }
@@ -98,18 +100,47 @@ pub fn add_all_fields(c: &Context, grid: &str, fields: &[&str], kinds: &[&str]) 
             continue;
         }
         // The columns made here are not in the document yet: `created` counts too.
-        let id = c.registry.suggest_id(GRID_COLUMN_CLASS, |n| {
+        let id = c.registry.suggest_id(item_class, |n| {
             ir.node(n).is_some() || ir.node_by_name(n).is_some() || created.iter().any(|k| k == n)
         });
         let (w, h) = crawrad_registry::ICON_SIZE;
         let Some(mut col) =
             c.registry
-                .instantiate(GRID_COLUMN_CLASS, id.clone(), Rect::new(0.0, 0.0, w, h))
+                .instantiate(item_class, id.clone(), Rect::new(0.0, 0.0, w, h))
         else {
-            return Effect::none().with_status("add all fields: no GridColumn in the catalogue");
+            return Effect::none()
+                .with_status(format!("add all fields: no {item_class} in the catalogue"));
         };
         col.props
             .insert("field".into(), Value::Str(field.to_string()));
+        if item_class == FIELD_CLASS {
+            // Our own type: the stored name, or the probe's spelling mapped in.
+            let kind = kinds.get(i).copied().unwrap_or_default();
+            let field_type =
+                FieldType::from_name(kind).or_else(|| FieldType::from_probe_kind(kind));
+            let name = field_type.unwrap_or(FieldType::Text).name();
+            col.props
+                .insert("data_type".into(), Value::Enum(name.into()));
+            // The component's name is the member the generated code reads,
+            // so it starts as the column's own -- suggested here, once, and
+            // the person's to change in the Inspector afterwards.
+            let taken = |n: &str| {
+                ir.node(n).is_some()
+                    || ir.node_by_name(n).is_some()
+                    || created.iter().any(|k| k == n)
+            };
+            if let Some(name) = field_component_name(field, &taken) {
+                col.props.insert("name".into(), Value::Str(name));
+            }
+            tx.push(Command::AddNode {
+                parent: grid.to_string(),
+                node: col,
+                index,
+            });
+            created.push(id);
+            index += 1;
+            continue;
+        }
         col.props
             .insert("title".into(), Value::Str(title_from_field(field)));
         // `field_type` keeps the probe's own spelling, because it is declared
@@ -151,9 +182,24 @@ pub fn add_all_fields(c: &Context, grid: &str, fields: &[&str], kinds: &[&str]) 
         index += 1;
     }
     if created.is_empty() {
-        return Effect::none().with_status("every field already has a column");
+        return Effect::none().with_status("every field is already there");
     }
     Effect::tx(tx)
+}
+
+/// The name *Add all fields* gives the `Field` of `column`: the column when
+/// it is already a snake_case name, else the Inspector's own suggestion for
+/// it, with `_field` after a name the dataset type uses itself; `None` when
+/// that name is taken, and the item keeps its suggested id.
+fn field_component_name(column: &str, taken: &dyn Fn(&str) -> bool) -> Option<String> {
+    let mut name = match crawrad_ir::is_snake_case_name(column) {
+        true => column.to_string(),
+        false => crawrad_ir::snake_case_hint(column)?,
+    };
+    if crawrad_ir::field::RESERVED_FIELD_NAMES.contains(&name.as_str()) {
+        name.push_str("_field");
+    }
+    (crawrad_ir::is_snake_case_name(&name) && !taken(&name)).then_some(name)
 }
 
 #[cfg(test)]

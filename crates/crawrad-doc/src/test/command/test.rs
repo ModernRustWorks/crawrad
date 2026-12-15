@@ -219,3 +219,18 @@ fn rename_component_preserves_custom_event_handler() {
         Some("do_it")
     );
 }
+
+/// What an extension is told about the designer: the form's name and the
+/// selected components' names, in the selection's order.
+#[test]
+fn the_root_and_the_selection_are_told_by_name() {
+    let mut doc = crate::Doc::new(com_painel());
+    assert_eq!(
+        doc.root_and_selected_names(),
+        (Some("form".to_string()), vec![])
+    );
+    doc.select(["btn".into(), "pnl".into()]);
+    let (root, selected) = doc.root_and_selected_names();
+    assert_eq!(root.as_deref(), Some("form"));
+    assert_eq!(selected.len(), 2, "{selected:?}");
+}

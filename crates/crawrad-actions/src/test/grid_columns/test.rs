@@ -155,3 +155,72 @@ fn open_collection_takes_a_grid_and_refuses_a_button() {
             .is_some_and(|s| s.contains("no item collection"))
     );
 }
+
+/// **A dataset's fields** (#126): one `Field` per field, typed in our own
+/// system whether the kind came as our name or the probe's spelling.
+#[test]
+fn a_dataset_gets_one_typed_field_per_field() {
+    let mut r = Registry::builtin();
+    let mut dataset = crawrad_registry::components::grid::grid();
+    dataset.class = "Dataset";
+    dataset.children = crawrad_registry::Children::Collection { item: "Field" };
+    r.register(dataset);
+    let mut doc = Document::new("form_main", "Form");
+    doc.add_child("form_main", Node::new("dst1", "Dataset"))
+        .unwrap();
+    let (mut d, a) = (Doc::new(doc), Clipboard::default());
+    let e = add_all_fields(
+        &ctx(&d, &r, &a),
+        "dst1",
+        &["id", "price"],
+        &["integer", "REAL"],
+    );
+    d.apply(e.transaction.expect("fields added")).unwrap();
+    let ir = d.ir();
+    let fields = crawrad_ir::field::FieldDescriptor::of_dataset(ir, ir.node("dst1").unwrap());
+    let types: Vec<_> = fields
+        .iter()
+        .map(|f| (f.name.as_str(), f.field_type))
+        .collect();
+    assert_eq!(
+        types,
+        vec![("id", FieldType::Integer), ("price", FieldType::Float)]
+    );
+}
+
+/// The `Field` of a column is named after it -- the member the generated
+/// code reads -- in snake case, never taking a name the dataset uses.
+#[test]
+fn a_dataset_s_field_is_named_after_its_column() {
+    let mut r = Registry::builtin();
+    let mut dataset = crawrad_registry::components::grid::grid();
+    dataset.class = "Dataset";
+    dataset.children = crawrad_registry::Children::Collection { item: "Field" };
+    r.register(dataset);
+    let mut doc = Document::new("form_main", "Form");
+    doc.add_child("form_main", Node::new("dst1", "Dataset"))
+        .unwrap();
+    let (mut d, a) = (Doc::new(doc), Clipboard::default());
+    let e = add_all_fields(
+        &ctx(&d, &r, &a),
+        "dst1",
+        &["id", "CustomerName", "sql"],
+        &[],
+    );
+    d.apply(e.transaction.expect("fields added")).unwrap();
+    let ir = d.ir();
+    let named = crawrad_ir::field::FieldDescriptor::of_dataset_named(ir, ir.node("dst1").unwrap());
+    let names: Vec<(&str, &str)> = named
+        .iter()
+        .map(|(n, f)| (n.as_str(), f.name.as_str()))
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            ("id", "id"),
+            ("customer_name", "CustomerName"),
+            ("sql_field", "sql")
+        ],
+        "the column stays the column; only the component's name is a member"
+    );
+}

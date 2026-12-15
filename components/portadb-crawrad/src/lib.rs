@@ -356,7 +356,9 @@ impl Default for Connection {
     size = (28.0, 28.0),
     visual = false,
     display = "Dataset",
-    provides = ["DbDataset", "DbRowSource"]
+    provides = ["DbDataset", "DbRowSource"],
+    children = "collection",
+    item_class = "Field"
 )]
 #[requires(crate = "portadb", version = "0.1")]
 #[event(name = "on_after_post")]

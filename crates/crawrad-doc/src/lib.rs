@@ -508,6 +508,15 @@ impl Doc {
         &self.selection
     }
 
+    /// The form's name and the selected components' names: what an extension
+    /// is told about the designer. Names, not ids -- an extension speaks the
+    /// names the person sees in the Inspector.
+    pub fn root_and_selected_names(&self) -> (Option<String>, Vec<String>) {
+        let name = |id: &NodeId| self.doc.nodes.get(id).map(|n| n.name().to_string());
+        let selected = self.selection.iter().filter_map(name).collect();
+        (name(&self.doc.root), selected)
+    }
+
     pub fn select(&mut self, ids: impl IntoIterator<Item = NodeId>) {
         self.selection = ids
             .into_iter()

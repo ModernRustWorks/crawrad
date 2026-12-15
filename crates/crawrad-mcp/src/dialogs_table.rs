@@ -212,6 +212,7 @@ pub const PROJECT_OPTIONS: DialogSpec = DialogSpec {
         one("popt_close", ControlKind::Button),
         one("popt_page_app", ControlKind::Row),
         one("popt_page_log", ControlKind::Row),
+        one("popt_page_lints", ControlKind::Row),
         one("popt_title_input", ControlKind::Text),
         one("popt_load_btn", ControlKind::Button),
         one("popt_default_btn", ControlKind::Button),
@@ -238,6 +239,8 @@ pub const PROJECT_OPTIONS: DialogSpec = DialogSpec {
         one("popt_error_lbl", ControlKind::Label),
         one("popt_ok", ControlKind::Button),
         one("popt_cancel", ControlKind::Button),
+        one("add_box", ControlKind::Text),
+        one("add", ControlKind::Button),
     ],
 };
 

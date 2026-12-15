@@ -345,3 +345,20 @@ fn columns_is_the_names_of_fields_with_no_parallel_path() {
     );
     assert_eq!(fields[1].field_type, FieldType::Float);
 }
+
+/// **A dataset nothing binds is probed too** (#126): its *Add all fields*
+/// reads the table's fields from this cache, and with no binding and no
+/// reference it used to be asked about by nobody.
+#[test]
+fn a_dataset_nothing_binds_is_probed_for_its_fields() {
+    let mut doc = form(Some("sqlite://app.db"), Some("orders"), Some("conn1"));
+    doc.node_mut("Edit1").unwrap().bindings.clear();
+    let proj = Path::new("C:/p");
+    let mut cache =
+        DatasetColumns::with_probe(|| Some(PathBuf::from("probe")), |_, _, _| Ok(vec![]));
+    cache.ensure(&doc, 1, Some(proj));
+    assert_eq!(
+        cache.state("sqlite://C:/p/app.db", "orders"),
+        Some(&ColumnState::Loading)
+    );
+}
