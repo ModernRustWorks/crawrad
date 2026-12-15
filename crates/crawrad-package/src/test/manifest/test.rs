@@ -375,7 +375,7 @@ fn kind_payload_appears_only_once() {
 // 3 — THE FIRST THIRD-PARTY COMPONENT, AND WHAT IT FOUND
 // ---------------------------------------------------------------------------
 
-/// The connection package of this codebase: five native providers and the abstraction.
+/// The connection package of this codebase: seven native providers and the abstraction.
 const PORTADB: &str = include_str!("../../../../../components/portadb-crawrad/manifest.json");
 
 /// **A manifest TYPED BY HUMANS is read.**
@@ -454,7 +454,7 @@ fn hand_written_manifest_is_read() {
     assert!(scale.options.contains(&"Kelvin".to_string()));
 }
 
-/// **The connection package brings the six providers AND the abstraction.**
+/// **The connection package brings the seven providers AND the abstraction.**
 ///
 /// It is the design described by the owner on 2026-09-18: the native one exists as
 /// a component, the abstraction points to one of them, and both go to the screen.
@@ -465,8 +465,8 @@ fn connection_package_brings_providers_and_abstraction() {
     assert_eq!(m.package.name, "portadb-crawrad");
     assert_eq!(
         m.components.len(),
-        8,
-        "six providers, the abstraction and the dataset"
+        9,
+        "seven providers, the abstraction and the dataset"
     );
 
     let abstraction = m
@@ -489,13 +489,13 @@ fn connection_package_brings_providers_and_abstraction() {
     assert_eq!(provider.kind, crate::manifest::Kind::Reference);
     assert_eq!(provider.ref_class.as_deref(), Some("DbProvider"));
 
-    // And the six offer it.
+    // And the seven offer it.
     let offering = m
         .components
         .iter()
         .filter(|c| c.provides.iter().any(|p| p == "DbProvider"))
         .count();
-    assert_eq!(offering, 6, "the six providers offer the capability");
+    assert_eq!(offering, 7, "the seven providers offer the capability");
 
     // **The dataset asks for the CONNECTION the same way, and the abstraction offers it.**
     assert!(abstraction.provides.iter().any(|p| p == "DbConnection"));
@@ -638,8 +638,8 @@ fn provider_components_enter_catalogue() {
     let components = m.to_components().expect("format is correct");
     assert_eq!(
         components.len(),
-        8,
-        "six providers, the abstraction and the dataset"
+        9,
+        "seven providers, the abstraction and the dataset"
     );
 
     let mut catalogue = Registry::builtin();
@@ -652,8 +652,8 @@ fn provider_components_enter_catalogue() {
     }
     assert_eq!(
         catalogue.all().count(),
-        before + 8,
-        "the eight had to be in the catalogue"
+        before + 9,
+        "the nine had to be in the catalogue"
     );
 
     // And they appear on the PALETTE, in the group they declared.
@@ -662,7 +662,7 @@ fn provider_components_enter_catalogue() {
         .iter()
         .find(|(name, _)| *name == "Data")
         .expect("group `Data` was created with the providers");
-    assert_eq!(group.1.len(), 8);
+    assert_eq!(group.1.len(), 9);
 }
 
 /// **Each provider enables ITS feature, and that is what it exists to do.**
@@ -718,8 +718,8 @@ fn each_provider_enables_the_feature_declared_by_crate() {
         }
     }
     assert_eq!(
-        with_requirement, 7,
-        "the six providers and the dataset declare the engine crate; the abstraction declares \
+        with_requirement, 8,
+        "the seven providers and the dataset declare the engine crate; the abstraction declares \
          none, and that is how it should be"
     );
     assert!(

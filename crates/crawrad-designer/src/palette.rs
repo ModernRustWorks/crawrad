@@ -138,7 +138,7 @@ pub fn web_block(class: &str) -> Option<&'static str> {
         "SqliteProvider" | "SqliteSqlxProvider" => {
             Some("a web page cannot open a database file on the user's disk")
         }
-        "PostgresProvider" | "MySqlProvider" | "RedisProvider" => {
+        "PostgresProvider" | "MySqlProvider" | "MsSqlProvider" | "RedisProvider" => {
             Some("a web page cannot open a network socket to a database server")
         }
         "OpenDialog" | "SaveDialog" => Some("a web page has no native file dialog"),

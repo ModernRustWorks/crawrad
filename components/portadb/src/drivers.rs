@@ -30,6 +30,11 @@ pub use portadb_mysql as sqlx_mysql;
 #[cfg(feature = "sqlx-mysql")]
 pub use portadb_mysql::{Connection as SqlxMySqlConnection, Driver as SqlxMySqlDriver};
 
+#[cfg(feature = "mssql")]
+pub use portadb_mssql as mssql;
+#[cfg(feature = "mssql")]
+pub use portadb_mssql::{Connection as MsSqlConnection, Driver as MsSqlDriver};
+
 pub use portadb_redis as redis;
 pub use portadb_redis::{Connection as RedisConnection, Driver as RedisDriver};
 
