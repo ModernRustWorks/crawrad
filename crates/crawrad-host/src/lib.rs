@@ -508,6 +508,27 @@ impl HostModel {
         self.dataset_columns.answer(doc.ir(), project_dir, id)
     }
 
+    /// **What *Add all fields* adds to `node`**: the field names and their
+    /// kinds, for a grid's columns from the rows it shows, for a dataset's
+    /// persistent fields (#126) from the table it reads. `None` while the
+    /// table is not known yet.
+    pub fn fields_to_add(
+        &self,
+        project_dir: Option<&Path>,
+        node: &str,
+    ) -> Option<(Vec<String>, Vec<String>)> {
+        let doc = self.doc()?.ir();
+        if let Some(rows) = self.design_rows.rows(doc, project_dir, node) {
+            return Some((rows.columns().to_vec(), rows.kinds().to_vec()));
+        }
+        let fields = self.dataset_columns.fields(doc, project_dir, node)?;
+        let kinds = fields
+            .iter()
+            .map(|f| f.field_type.name().to_string())
+            .collect();
+        Some((fields.into_iter().map(|f| f.name).collect(), kinds))
+    }
+
     #[note("hostmodel-design-rows")]
     pub fn design_rows(
         &self,
