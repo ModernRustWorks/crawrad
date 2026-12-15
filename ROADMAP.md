@@ -112,7 +112,7 @@ timeline
 
 ### 🗄️ Data and quality
 - **PortaDB**: one database layer with a provider for SQLite, PostgreSQL,
-  MySQL / MariaDB and Redis; **SQL checked at compile time** against a
+  MySQL / MariaDB, SQL Server and Redis; **SQL checked at compile time** against a
   schema snapshot, the form's datasets included
 - A dataset keeps its **typed fields** in the form: `dst1.` completes them,
   each with its label, format, mask and events
@@ -156,7 +156,6 @@ timeline
 | 🌍 Editor | Any language through installable language packages | [#165](https://github.com/ModernRustWorks/crawrad/issues/165) |
 | 🐍 Editor | Python with Rust through PyO3 | [#166](https://github.com/ModernRustWorks/crawrad/issues/166) |
 | ✔️ Quality | Team lint rules and SARIF analyzers, in `crawrad lint` and Problems | [#274](https://github.com/ModernRustWorks/crawrad/issues/274) |
-| 🗄️ Data | A SQL Server provider for PortaDB | [#288](https://github.com/ModernRustWorks/crawrad/issues/288) |
 
 <div align="center">
 
