@@ -180,6 +180,20 @@ impl ShellExtensionHost {
     }
 
     /// [`Self::load_workspace_extensions_from`] this user's extension store.
+    /// **Follows the open project**: loads its extensions when it is another
+    /// folder than the one last loaded, and answers whether it did -- the
+    /// caller then registers the manifests' capabilities. The same folder
+    /// asked again loads nothing.
+    pub fn follow_workspace(&mut self, workspace_root: &Path) -> bool {
+        let path = workspace_root.to_string_lossy().to_string();
+        if self.context.workspace_path.as_deref() == Some(path.as_str()) {
+            return false;
+        }
+        self.context.workspace_path = Some(path);
+        self.load_workspace_extensions(workspace_root);
+        true
+    }
+
     pub fn load_workspace_extensions(&mut self, workspace_root: &Path) {
         self.load_workspace_extensions_from(workspace_root, &crate::install::user_extensions_dir());
     }

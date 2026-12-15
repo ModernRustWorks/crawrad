@@ -7,6 +7,7 @@ live_design! {
     use link::shaders::*;
     use link::crawrad_theme::*;
     use link::crawrad::*;
+    use makepad_code_editor::lints_view::*;
 
     // New Inherited Form: the base on the left, the new
     // form's name on the right, under a preview of the base.
@@ -826,7 +827,7 @@ live_design! {
             <View> { width: (CRAWRAD_OPTIONS_ARVORE), height: Fill, flow: Down
                 popt_page_app = <CrawradItemsRow> { rotulo = { text: "Application" } }
                 popt_page_log = <CrawradItemsRow> { rotulo = { text: "Log" } }
-                <CrawradLabelMuted> { padding: { left: (CRAWRAD_ESPACO_M), top: 6.0 }, text: "… later pages" } }
+                popt_page_lints = <CrawradItemsRow> { rotulo = { text: "Lints" } } }
             <View> { width: Fill, height: Fill, flow: Down, spacing: 8.0 <View> { width: Fill, height: Fill, flow: Overlay
                 popt_view_app = <View> { width: Fill, height: Fill, flow: Down, spacing: 12.0
                     <CrawradLabel> { draw_text: { color: (CRAWRAD_TEXTO_ENFASE), text_style: <THEME_FONT_BOLD> { font_size: (CRAWRAD_FONTE_TITULO) } }, text: "Application" }
@@ -840,6 +841,7 @@ live_design! {
                             <CrawradPoFrame> { popt_icon_48 = <Image> { width: 48.0, height: 48.0 } popt_icon_32 = <Image> { width: 32.0, height: 32.0 }
                                 popt_icon_16 = <Image> { width: 16.0, height: 16.0 } <CrawradLabelMuted> { text: "48 · 32 · 16" } } } }
                     <CrawradLabel> { width: Fill, text: "•  Windows: the icon goes into the .exe (Explorer, taskbar, Alt+Tab).\n•  Every OS: the window shows it in its title bar / dock while the app runs (Makepad and egui).\n•  A new project starts with the crab; \"Default\" brings it back." } }
+                popt_view_lints = <LintsView> { visible: false }
                 popt_view_log = <View> { width: Fill, height: Fill, flow: Down, spacing: 8.0, visible: false
                     plog_enabled = <CrawradOptionCheck> { text: "Write the log points to a file" }
                     <CrawradPoHead> { text: "File name" }

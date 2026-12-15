@@ -87,34 +87,20 @@ impl IdeApp {
 
     #[note("ide-app-view-state-ideapp-sincronizar-extensoes")]
     pub(super) fn sincronizar_extensoes(&mut self) {
-        if let Some(raiz) = self.raiz() {
-            let raiz_str = raiz.to_string_lossy().to_string();
-            if self.extensions.context.workspace_path.as_deref() != Some(&raiz_str) {
-                self.extensions.context.workspace_path = Some(raiz_str);
-                self.extensions.load_workspace_extensions(&raiz);
-                for manifest in &self.extensions.manifests {
-                    let _ = self.capabilities.register_extension_manifest(manifest);
-                }
+        if let Some(raiz) = self.raiz()
+            && self.extensions.follow_workspace(&raiz)
+        {
+            for manifest in &self.extensions.manifests {
+                let _ = self.capabilities.register_extension_manifest(manifest);
             }
         }
         self.extensions
             .sync_editor_state(self.editavel.clone(), &self.texto_na_vista);
-        if let Some(doc) = self.host.doc() {
-            let root_name = doc
-                .ir()
-                .nodes
-                .get(&doc.ir().root)
-                .map(|n| n.name().to_string());
-            let selected = doc
-                .selection()
-                .iter()
-                .filter_map(|id| doc.ir().nodes.get(id).map(|n| n.name().to_string()))
-                .collect();
-            self.extensions.sync_designer_state(root_name, selected);
+        if let Some((root, selected)) = self.host.doc().map(|d| d.root_and_selected_names()) {
+            self.extensions.sync_designer_state(root, selected);
         }
-        let msgs = self.extensions.take_messages();
-        if let Some((_lvl, txt)) = msgs.last() {
-            self.status = Some(txt.clone());
+        if let Some((_, said)) = self.extensions.take_messages().pop() {
+            self.status = Some(said);
         }
     }
 

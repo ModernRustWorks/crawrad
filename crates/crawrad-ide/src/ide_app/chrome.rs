@@ -237,12 +237,7 @@ impl IdeApp {
     fn rows_of(&self, aberto: Aberto, ctx: &crawrad_actions::Context) -> Vec<menu::Row> {
         match aberto {
             Aberto::Barra(m) => {
-                let contributed_menus = self
-                    .extensions
-                    .contributed_menus()
-                    .into_iter()
-                    .cloned()
-                    .collect::<Vec<_>>();
+                let contributed_menus = self.extensions.contributed_menus();
                 let mut rows = menu::rows_with_scheme_and_contributions(
                     m,
                     ctx,
