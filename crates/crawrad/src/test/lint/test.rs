@@ -85,3 +85,69 @@ fn nothing_found_says_so() {
     assert_eq!(report.to_string(), "no lint findings\n");
     assert!(report.by_lint().is_empty());
 }
+
+#[test]
+fn run_analyzer_reads_sarif_from_stdout_and_names_missing_command() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let root =
+        std::env::temp_dir().join(format!("crawrad_run_analyzer_{}_{n}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("create temp dir");
+
+    let sarif = serde_json::json!({
+        "version": "2.1.0",
+        "runs": [{
+            "tool": { "driver": { "name": "company" } },
+            "results": [{
+                "ruleId": "custom-rule",
+                "level": "warning",
+                "message": { "text": "from external tool" },
+                "locations": [{
+                    "physicalLocation": {
+                        "artifactLocation": { "uri": "src/lib.rs" },
+                        "region": { "startLine": 7 }
+                    }
+                }]
+            }]
+        }]
+    })
+    .to_string();
+    std::fs::write(root.join("out.sarif"), sarif).expect("write out.sarif");
+
+    let command = if cfg!(windows) {
+        vec![
+            "cmd".to_string(),
+            "/C".to_string(),
+            "type".to_string(),
+            "out.sarif".to_string(),
+        ]
+    } else {
+        vec!["cat".to_string(), "out.sarif".to_string()]
+    };
+    let analyzer = crate::lint_rules::Analyzer {
+        name: "company".to_string(),
+        command,
+        output: None,
+    };
+
+    let findings = run_analyzer(&root, &analyzer).expect("run_analyzer");
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!(findings[0].lint, "company::custom-rule");
+    assert_eq!(findings[0].file, "src/lib.rs");
+    assert_eq!(findings[0].line, 7);
+    assert_eq!(findings[0].level, "warning");
+    assert_eq!(findings[0].message, "from external tool");
+
+    let missing = crate::lint_rules::Analyzer {
+        name: "missing-tool".to_string(),
+        command: vec!["crawrad-nonexistent-analyzer-binary".to_string()],
+        output: None,
+    };
+    let err = run_analyzer(&root, &missing).expect_err("missing binary must fail");
+    assert!(err.contains("missing-tool"), "{err}");
+    assert!(err.contains("crawrad-nonexistent-analyzer-binary"), "{err}");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
