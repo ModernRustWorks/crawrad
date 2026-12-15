@@ -32,6 +32,7 @@
 
 #![forbid(unsafe_code)]
 
+use portadb_core::schema_snapshot::{SNAPSHOT_FILE, SchemaSnapshot};
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, Ident, LitStr, parse_macro_input, spanned::Spanned};
@@ -182,3 +183,67 @@ fn column_name(field: &syn::Field, ident: &Ident) -> syn::Result<LitStr> {
     }
     Ok(found.unwrap_or_else(|| LitStr::new(&ident.to_string(), ident.span())))
 }
+
+/// **Checks a SQL string against the project's schema snapshot at compile time.**
+///
+/// Reads `portadb-schema.json` from `CARGO_MANIFEST_DIR` and verifies that
+/// every table and column named in the SQL exists in the snapshot. No
+/// database connection is needed at build time. When the check passes, the
+/// macro returns the SQL string literal unchanged as a `&'static str`.
+///
+/// ```ignore
+/// let sql = query!("SELECT id, name FROM contacts WHERE id = :id");
+/// ```
+#[proc_macro]
+pub fn query(input: TokenStream) -> TokenStream {
+    let Ok(sql) = syn::parse::<LitStr>(input) else {
+        return syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "query! takes one SQL string literal",
+        )
+        .to_compile_error()
+        .into();
+    };
+    expand_query(&sql, read_snapshot()).into()
+}
+
+fn read_snapshot() -> Result<String, String> {
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+        .map_err(|err| format!("CARGO_MANIFEST_DIR is not set: {err}"))?;
+    let path = std::path::Path::new(&manifest_dir).join(SNAPSHOT_FILE);
+    std::fs::read_to_string(&path).map_err(|_| {
+        format!(
+            "no schema snapshot at {}: take one in the IDE with Project > Refresh Schema Snapshot",
+            path.display()
+        )
+    })
+}
+
+fn expand_query(sql: &LitStr, snapshot: Result<String, String>) -> proc_macro2::TokenStream {
+    let text = match snapshot {
+        Ok(text) => text,
+        Err(message) => return syn::Error::new(sql.span(), message).to_compile_error(),
+    };
+    let schema = match SchemaSnapshot::from_json(&text) {
+        Ok(schema) => schema,
+        Err(message) => return syn::Error::new(sql.span(), message).to_compile_error(),
+    };
+    if let Err(problems) = schema.check_sql(&sql.value()) {
+        let mut message = String::from("the SQL does not match the schema snapshot:");
+        for problem in problems {
+            message.push_str("\n- ");
+            message.push_str(&problem);
+        }
+        return syn::Error::new(sql.span(), message).to_compile_error();
+    }
+    quote! {
+        {
+            const _: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/portadb-schema.json"));
+            #sql
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "test/query/test.rs"]
+mod query_test;

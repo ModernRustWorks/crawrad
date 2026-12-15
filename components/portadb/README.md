@@ -199,6 +199,27 @@ async fn main() -> Result<(), portadb::Error> {
 
 ---
 
+## SQL Checked at Compile Time
+
+`portadb_derive::query!` checks a SQL string against a **snapshot of the
+database's schema** that the project keeps as `portadb-schema.json`, next to
+its `Cargo.toml`. A table or a column the snapshot does not have is a compile
+error that points at the string; the build itself needs no database, so CI and
+a fresh clone keep building. The IDE takes the snapshot from the database.
+
+```rust,ignore
+let sql: &'static str = portadb_derive::query!("SELECT id, name FROM contacts WHERE id = :id");
+```
+
+```text
+error: the SQL does not match the schema snapshot:
+       - no column `phone` in table `contacts`
+```
+
+The macro returns the string unchanged, and cargo checks it again whenever the
+snapshot changes. The check reports only what it is sure of: when a CTE or a
+subquery in `FROM` is in play, it checks the tables but not the columns.
+
 ## Escape Hatch: Accessing the Raw Driver
 
 When specialized driver-specific features are needed (e.g. SQLite backup APIs, raw pragmas, or low-level connection pooling), use [`Connection::downcast_raw`]:
