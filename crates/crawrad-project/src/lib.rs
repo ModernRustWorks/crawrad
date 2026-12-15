@@ -34,6 +34,7 @@ pub mod icons;
 pub mod inherited_form;
 pub mod installation;
 pub mod installed;
+pub mod installed_templates;
 pub mod lint_profiles;
 pub mod lints;
 pub mod lints_page;
