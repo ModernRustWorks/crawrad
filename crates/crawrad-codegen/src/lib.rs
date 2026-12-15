@@ -52,6 +52,7 @@ pub mod events;
 pub mod link;
 pub mod locales;
 pub mod scaffold;
+pub mod schema_check;
 pub mod stamp;
 pub mod targets;
 
@@ -62,6 +63,7 @@ pub use dependencies::{
     Dependencia, component_dependencies, dependencias_do_projeto, documento_tem_bindings,
     has_bound_controls, has_bound_grid, locale_dependencies, minimum_rustc,
 };
+pub use schema_check::{SCHEMA_SNAPSHOT_FILE, SchemaCheckScope, schema_check};
 pub use targets::AlvoGerador;
 pub use targets::egui as rxp;
 pub use targets::egui::{GeradorRxp, LocalesScope, has_locales, set_has_locales};
