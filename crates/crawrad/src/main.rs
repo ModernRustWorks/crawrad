@@ -14,7 +14,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use crawrad::{
-    broken_links, create_note, extract_notes, inline_notes, lint, missing_docs, scan_notes,
+    broken_links, create_note, extract_notes, inline_notes, lint, lint_baseline, missing_docs,
+    scan_notes,
 };
 use crawrad_note_format::NoteKind;
 
@@ -26,7 +27,7 @@ USAGE:
     crawrad note [--check] [--missing] [--links] [PATH]
     crawrad note inline [--check] [PATH]
     crawrad note extract [--dry-run] [--all] [PATH]
-    crawrad lint [--check] [PATH]
+    crawrad lint [--check] [--update-baseline] [PATH]
 
 PATH is the crate folder, the one with Cargo.toml (default: .).
 
@@ -52,7 +53,10 @@ COMMANDS:
 
     lint         Runs cargo clippy, which obeys the package's [lints] table,
                  lists each finding and counts them by lint. With --check,
-                 exits 1 when anything was found: the step for CI.
+                 exits 1 when anything was found: the step for CI. With a
+                 lint-baseline.json in PATH, only findings not in it are
+                 listed and count for --check; --update-baseline writes the
+                 file from today's findings.
 
 OPTIONS:
     --all       Extract docs even when they fail rustdoc style conventions.
@@ -63,6 +67,8 @@ OPTIONS:
     --links     Also run cargo doc and report broken intra-doc links.
     --missing   List public items without documentation under PATH/src.
     --title     (note new) The note's title (default: the ID).
+    --update-baseline
+                (lint) Write lint-baseline.json from today's findings.
     --version   Print the version.
 ";
 
@@ -194,10 +200,12 @@ fn note(args: &[&str]) -> ExitCode {
 
 fn run_lint(args: &[&str]) -> ExitCode {
     let mut check = false;
+    let mut update_baseline = false;
     let mut path: Option<&str> = None;
     for a in args {
         match *a {
             "--check" => check = true,
+            "--update-baseline" => update_baseline = true,
             other if other.starts_with('-') => {
                 eprintln!("crawrad lint: unknown option `{other}`\n\n{USAGE}");
                 return ExitCode::FAILURE;
@@ -205,17 +213,69 @@ fn run_lint(args: &[&str]) -> ExitCode {
             other => path = Some(other),
         }
     }
-    let report = match lint(&PathBuf::from(path.unwrap_or("."))) {
+
+    if check && update_baseline {
+        eprintln!("crawrad lint: --check cannot be used with --update-baseline\n\n{USAGE}");
+        return ExitCode::FAILURE;
+    }
+
+    let root = PathBuf::from(path.unwrap_or("."));
+
+    if update_baseline {
+        let report = match lint(&root) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("crawrad lint: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let baseline = lint_baseline::Baseline::from_report(&report, lint_baseline::code_in(&root));
+        let written = match lint_baseline::write(&root, &baseline) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("crawrad lint: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let shown = match path {
+            None | Some(".") => lint_baseline::BASELINE_FILE.to_string(),
+            Some(_) => written.display().to_string(),
+        };
+        println!("wrote {shown}: {} findings", baseline.len());
+        return ExitCode::SUCCESS;
+    }
+
+    let baseline = match lint_baseline::read(&root) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("crawrad lint: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let report = match lint(&root) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("crawrad lint: {e}");
             return ExitCode::FAILURE;
         }
     };
-    print!("{report}");
-    match check && !report.findings.is_empty() {
-        true => ExitCode::FAILURE,
-        false => ExitCode::SUCCESS,
+
+    if let Some(baseline) = baseline {
+        let comparison = baseline.compare(&report, lint_baseline::code_in(&root));
+        print!("{}", lint_baseline::format_comparison(&comparison));
+        if check && !comparison.new.is_empty() {
+            ExitCode::FAILURE
+        } else {
+            ExitCode::SUCCESS
+        }
+    } else {
+        print!("{report}");
+        if check && !report.findings.is_empty() {
+            ExitCode::FAILURE
+        } else {
+            ExitCode::SUCCESS
+        }
     }
 }
 

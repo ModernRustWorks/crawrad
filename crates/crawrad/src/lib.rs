@@ -22,6 +22,7 @@
 
 pub mod create;
 pub mod lint;
+pub mod lint_baseline;
 pub mod note;
 
 pub use create::{CreatedNote, create_note};
