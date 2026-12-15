@@ -466,6 +466,13 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
     let inst = crate::installed::ide_catalog();
     let mut missing = Vec::new();
     let target = crate::generator::active_target();
+    // The same question generation asked: a project with a schema snapshot
+    // checks its datasets' SQL, and that needs `portadb-derive` (#154).
+    let _schema = crawrad_codegen::SchemaCheckScope::new(
+        destination
+            .join(crawrad_codegen::SCHEMA_SNAPSHOT_FILE)
+            .is_file(),
+    );
 
     let manifest =
         std::fs::read_to_string(destination.join(crate::workspace::MANIFEST)).unwrap_or_default();

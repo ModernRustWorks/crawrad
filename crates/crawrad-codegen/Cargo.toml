@@ -61,3 +61,4 @@ egui = "0.36.1"
 # windowing backend.
 slint-interpreter = { version = "=1.9.2", default-features = false, features = ["compat-1-2"] }
 syn = { version = "2.0", features = ["full", "parsing"] }
+portadb-core = { path = "../../components/portadb-core", features = ["snapshot"] }

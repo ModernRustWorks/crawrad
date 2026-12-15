@@ -784,3 +784,27 @@ fn makepad_builds_each_field_as_it_shows_itself() {
         "the Edit bound to a read-only field is read-only: {out}"
     );
 }
+
+#[test]
+fn makepad_emits_schema_checks_only_under_scope() {
+    let r = catalog();
+    let d = bound_form(&r);
+
+    {
+        let _on = crate::SchemaCheckScope::new(true);
+        let with_checks = generate_designer(&GeradorMakepad, &d, &r);
+        assert!(
+            with_checks.contains("portadb_derive::query!("),
+            "expected portadb_derive::query! when SchemaCheckScope is active:\n{with_checks}"
+        );
+    }
+
+    {
+        let _off = crate::SchemaCheckScope::new(false);
+        let without_checks = generate_designer(&GeradorMakepad, &d, &r);
+        assert!(
+            !without_checks.contains("portadb_derive::query!("),
+            "unexpected portadb_derive::query! when SchemaCheckScope is inactive:\n{without_checks}"
+        );
+    }
+}

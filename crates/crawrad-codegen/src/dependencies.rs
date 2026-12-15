@@ -265,6 +265,15 @@ pub fn component_dependencies(doc: &crawrad_ir::Document, alvo: AlvoGerador) -> 
             ));
         }
     }
+    if alvo == AlvoGerador::Makepad
+        && crate::schema_check::schema_check()
+        && !crate::schema_check::checks(doc).is_empty()
+    {
+        deps.push(Dependencia::caminho(
+            "portadb-derive",
+            component_crate_path("portadb-derive"),
+        ));
+    }
     deps
 }
 
