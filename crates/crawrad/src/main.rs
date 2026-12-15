@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use crawrad::{
-    broken_links, create_note, extract_notes, inline_notes, lint, lint_baseline, missing_docs,
-    scan_notes,
+    broken_links, create_note, extract_notes, inline_notes, lint_baseline, lint_with_rules,
+    missing_docs, scan_notes,
 };
 use crawrad_note_format::NoteKind;
 
@@ -52,7 +52,9 @@ COMMANDS:
                  `use crawrad_note::note;` follows the file's last `use`.
 
     lint         Runs cargo clippy, which obeys the package's [lints] table,
-                 lists each finding and counts them by lint. With --check,
+                 lists each finding and counts them by lint. A crawrad-rules.toml
+                 next to Cargo.toml adds the team's own rules (macro, call,
+                 method, type, use), checked on the syntax tree. With --check,
                  exits 1 when anything was found: the step for CI. With a
                  lint-baseline.json in PATH, only findings not in it are
                  listed and count for --check; --update-baseline writes the
@@ -222,7 +224,7 @@ fn run_lint(args: &[&str]) -> ExitCode {
     let root = PathBuf::from(path.unwrap_or("."));
 
     if update_baseline {
-        let report = match lint(&root) {
+        let report = match lint_with_rules(&root) {
             Ok(r) => r,
             Err(e) => {
                 eprintln!("crawrad lint: {e}");
@@ -253,7 +255,7 @@ fn run_lint(args: &[&str]) -> ExitCode {
         }
     };
 
-    let report = match lint(&root) {
+    let report = match lint_with_rules(&root) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("crawrad lint: {e}");

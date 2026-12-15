@@ -43,6 +43,20 @@ the end.
 
 For an existing crate with pre-existing findings, `crawrad lint --update-baseline` records them in `lint-baseline.json` (keyed by file, lint and message, not line number). When `lint-baseline.json` is present, `crawrad lint` and `crawrad lint --check` report and fail only on new findings.
 
+### Team lint rules
+
+A `crawrad-rules.toml` file next to `Cargo.toml` adds structural rules (`macro`, `call`, `method`, `type`, `use`) checked directly on the Rust syntax tree:
+
+```toml
+[[rule]]
+id = "team::no_println"
+level = "warn"
+message = "use the logger, not println!"
+macro = "println"
+paths = ["src/**"]
+except = ["src/bin/**"]
+```
+
 A first note, from nothing:
 
 ```text
