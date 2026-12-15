@@ -39,6 +39,7 @@ the end.
 | `crawrad note --links` | also runs `cargo doc` and maps broken intra-doc links to their notes |
 | `crawrad note extract` | turns existing `///` comments into notes and leaves anchors in their place |
 | `crawrad note inline` | the reverse: puts the notes back as `///` and removes the anchors |
+| `crawrad lint` | runs `cargo clippy`, which obeys the package's `[lints]` table, lists each finding and counts them by lint. `--check` exits 1 when anything was found, for CI |
 
 A first note, from nothing:
 

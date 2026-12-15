@@ -50,20 +50,11 @@ impl IdeApp {
     #[note("ide-app-status-bar-ideapp-celulas-do-rodape")]
     pub(super) fn celulas_do_rodape(&self) -> Vec<String> {
         let (erros, avisos) = self.conta_dos_problemas();
-        let mensagem = match &self.status {
-            Some(s) => s.clone(),
-            None => documento::file_label(self.host.active_file(), self.falha.as_deref()),
-        };
-        let target = (self.project_kind.clone()).unwrap_or_else(|| {
-            crawrad_project::generator::active_target()
-                .alvo_curto()
-                .to_string()
-        });
-        let project_name = self
-            .raiz()
-            .as_deref()
-            .and_then(crawrad_project::active_project::active_project_name);
-        let project = crawrad_project::active_project::status_project_text(project_name.as_deref());
+        let file = || documento::file_label(self.host.active_file(), self.falha.as_deref());
+        let mensagem = self.status.clone().unwrap_or_else(file);
+        let target = crawrad_project::generator::target_label(self.project_kind.as_deref());
+        let project =
+            crawrad_project::active_project::status_project_text_of(self.raiz().as_deref());
         documento::status_bar_cells(documento::StatusBarInputs {
             errors: erros,
             warnings: avisos,

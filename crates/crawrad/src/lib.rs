@@ -10,6 +10,9 @@
 //! - [`extract_notes`] turns `///` comments into notes and leaves anchors;
 //! - [`inline_notes`] does the reverse.
 //!
+//! And [`lint()`] runs `cargo clippy` and counts the findings by lint, for
+//! the `[lints]` table those settings live in.
+//!
 //! The binary is `crawrad`; `crawrad --help` lists its commands.
 //!
 //! [`crawrad-note`]: https://crates.io/crates/crawrad-note
@@ -18,9 +21,11 @@
 #![forbid(unsafe_code)]
 
 pub mod create;
+pub mod lint;
 pub mod note;
 
 pub use create::{CreatedNote, create_note};
+pub use lint::{Finding, LintReport, lint};
 pub use note::{
     BrokenLink, DanglingAnchor, ExtractReport, ExtractedNote, InlineReport, InlinedNote,
     KindMismatch, MissingDoc, NoteEntry, NoteReport, SkippedDoc, SkippedNote, StaleSignature,

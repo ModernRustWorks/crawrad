@@ -3,6 +3,7 @@
 use crawrad_actions::Panel;
 use crawrad_host::problems::{Filter, Row};
 use makepad_code_editor::CodeDocument;
+use makepad_code_editor::code_view::CodeView;
 use makepad_code_editor::decoration::{Decoration, DecorationType::Error};
 use makepad_code_editor::text::Position;
 use makepad_widgets::*;
@@ -84,15 +85,30 @@ impl IdeApp {
             return;
         }
         let rows = self.problems.rows();
+        let fixing = |item: &WidgetRef| item.view(id!(face.fix)).finger_up(actions).is_some();
         let picked = list
             .items_with_actions(actions)
             .into_iter()
-            .find(|(_, item)| item.button(id!(target)).clicked(actions))
-            .and_then(|(i, _)| rows.get(i).cloned());
-        let place = picked.and_then(|row| self.problems.row_place(&row));
+            .find(|(_, item)| fixing(item) || item.button(id!(target)).clicked(actions))
+            .and_then(|(i, item)| Some((rows.get(i).cloned()?, fixing(&item))));
+        if let Some((Row::Problem { index, .. }, true)) = picked {
+            return self.fix_problem(cx, index);
+        }
+        let place = picked.and_then(|(row, _)| self.problems.row_place(&row));
         if let Some(place) = place {
             self.go_to_place(cx, place);
         }
+    }
+
+    /// A problem's Fix (#167): in the editor when its file is in front.
+    fn fix_problem(&mut self, cx: &mut Cx, index: usize) {
+        let view = self.editavel.as_deref();
+        let unsaved = |f: &_| self.host.buffer(f).is_some();
+        let (text, said) = self.problems.fix(index, |f| self.text_of(f), view, unsaved);
+        if let (Some(text), Some(mut cv)) = (text, self.code_view().borrow_mut::<CodeView>()) {
+            cv.replace_all(cx, &text);
+        }
+        self.status = Some(said);
     }
 
     /// The app ended in a panic: the panel leads with it, the editor

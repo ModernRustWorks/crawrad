@@ -48,6 +48,8 @@ pub enum Row {
         message: String,
         place: String,
         code: String,
+        /// What the fix cargo is sure of does (#167), or empty without one.
+        fix: String,
     },
     /// A panic of the app: `site` is its position in [`Problems::panics`].
     Panic {
@@ -87,11 +89,13 @@ impl Row {
                 message,
                 place,
                 code,
+                fix,
                 ..
             } => vec![
                 ("face.message", message),
                 ("face.place", place),
                 ("face.code", code),
+                ("face.fix.label", fix),
             ],
             Self::Panic {
                 message,
@@ -246,6 +250,9 @@ impl Problems {
             message: detail(d),
             place: d.location.as_ref().map(place_text).unwrap_or_default(),
             code: code_of(d),
+            fix: sure_fix(d)
+                .map(|f| format!("Fix: {}", f.what))
+                .unwrap_or_default(),
         };
         let mut rows = match self.filter {
             Filter::All | Filter::Panics => self.panic_rows(),
@@ -343,6 +350,77 @@ impl Problems {
         })
     }
 
+    /// **The problem `index` after its fix** (#167): the file, its text with
+    /// the fix made, and what the fix did. `text_of` gives the file's text as
+    /// the person has it -- the editor's buffer when it is open, else the disk.
+    ///
+    /// Only a fix cargo called machine applicable is made: the others are
+    /// offers to read, and one with a placeholder writes `todo!()` into the
+    /// code.
+    ///
+    /// # Errors
+    ///
+    /// There is no such fix, it reaches into more than one file, the file
+    /// cannot be read, or its edits no longer fit the text.
+    pub fn fixed(
+        &self,
+        index: usize,
+        text_of: impl FnOnce(&Path) -> Option<String>,
+    ) -> Result<(PathBuf, String, String), String> {
+        let fix = (self.items.get(index))
+            .and_then(sure_fix)
+            .ok_or("cargo offered no fix it is sure of for this one")?;
+        let file = match fix.edits.first().map(|e| &e.file) {
+            Some(f) if fix.edits.iter().all(|e| &e.file == f) => f.clone(),
+            _ => {
+                return Err(
+                    "this fix reaches into more than one file: apply it with cargo fix".into(),
+                );
+            }
+        };
+        let file = match &self.root {
+            Some(root) if file.is_relative() => root.join(file),
+            _ => file,
+        };
+        let text = text_of(&file).ok_or_else(|| format!("cannot read {}", file.display()))?;
+        let fixed = crawrad_project::diagnostics_model::applied(&text, &fix.edits)?;
+        Ok((file, fixed, fix.what.clone()))
+    }
+
+    /// **Makes problem `index`'s fix** where the person's text is: answers
+    /// the new text when the file is `in_view` -- the editor replaces its
+    /// buffer, one undo step -- else writes the disk, and always says what
+    /// happened. A file with unsaved changes in another tab is left alone:
+    /// writing the disk under it would be overwritten by the next save.
+    pub fn fix(
+        &self,
+        index: usize,
+        text_of: impl FnOnce(&Path) -> Option<String>,
+        in_view: Option<&Path>,
+        unsaved: impl FnOnce(&Path) -> bool,
+    ) -> (Option<String>, String) {
+        let (file, text, what) = match self.fixed(index, text_of) {
+            Ok(done) => done,
+            Err(why) => return (None, why),
+        };
+        if in_view.is_some_and(|v| crate::references::same_file(v, &file)) {
+            return (Some(text), format!("Fixed: {what}"));
+        }
+        if unsaved(&file) {
+            return (
+                None,
+                format!("{} has unsaved changes: open it, then Fix", file.display()),
+            );
+        }
+        match std::fs::write(&file, text) {
+            Ok(()) => (
+                None,
+                format!("Fixed: {what} -- build again to refresh the list"),
+            ),
+            Err(e) => (None, format!("cannot write {}: {e}", file.display())),
+        }
+    }
+
     /// Where a click on the problem `index` goes: 0-based line and column.
     pub fn place(&self, index: usize) -> Option<Place> {
         let at = self.items.get(index)?.location.as_ref()?;
@@ -356,6 +434,11 @@ impl Problems {
             byte: at.column.saturating_sub(1),
         })
     }
+}
+
+/// The first fix cargo is sure of, if it offered one.
+fn sure_fix(d: &Diagnostic) -> Option<&crawrad_project::diagnostics_model::Fix> {
+    d.fixes.iter().find(|f| f.sure)
 }
 
 /// A panic's spot as the row shows it, with forward slashes.
