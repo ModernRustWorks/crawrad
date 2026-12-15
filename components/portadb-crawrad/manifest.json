@@ -230,6 +230,73 @@
       ]
     },
     {
+      "class": "MySqlProvider",
+      "display": "MySQL Provider (sqlx)",
+      "palette": "Data",
+      "prefix": "my",
+      "default_size": [28.0, 28.0],
+      "visual": false,
+      "private_state": false,
+      "targets": ["*"],
+      "provides": ["DbProvider"],
+      "doc": "MySQL and MariaDB via `sqlx`.",
+      "props": [
+        {
+          "key": "name",
+          "display": "Name",
+          "category": "identity",
+          "kind": "text",
+          "default": "",
+          "doc": "The instance name. Every component has one, so the derive writes it."
+        },
+        {
+          "key": "rect",
+          "display": "Rect",
+          "category": "layout",
+          "kind": "rect",
+          "default": { "x": 0.0, "y": 0.0, "w": 28.0, "h": 28.0 },
+          "doc": "Where the instance sits. The size comes from `size` on the struct."
+        },
+        {
+          "key": "host",
+          "display": "Host",
+          "category": "behavior",
+          "kind": "text",
+          "default": "localhost",
+          "doc": "Where the server is located."
+        },
+        {
+          "key": "port",
+          "display": "Port",
+          "category": "behavior",
+          "kind": "int",
+          "default": 3306,
+          "min": 1,
+          "max": 65535,
+          "doc": "The server port."
+        }
+      ],
+      "icon": [
+        { "step": "move_to", "x": 10.0, "y": 1.0 },
+        { "step": "line_to", "x": 10.0, "y": 8.0 },
+        { "step": "line_to", "x": 3.5, "y": 9.5 },
+        { "step": "close_path" },
+        { "step": "fill" },
+        { "step": "move_to", "x": 6.0, "y": 15.0 },
+        { "step": "line_to", "x": 6.0, "y": 8.0 },
+        { "step": "line_to", "x": 12.5, "y": 6.5 },
+        { "step": "close_path" },
+        { "step": "fill" }
+      ],
+      "requires": [
+        {
+          "crate": "portadb",
+          "version": "0.1",
+          "features": ["sqlx-mysql"]
+        }
+      ]
+    },
+    {
       "class": "RedisProvider",
       "display": "Redis Provider",
       "palette": "Data",

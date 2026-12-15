@@ -113,6 +113,8 @@ pub use drivers::RedisDriver;
 pub use drivers::RusqliteDriver;
 #[cfg(feature = "sqlx-sqlite")]
 pub use drivers::SqlxDriver;
+#[cfg(feature = "sqlx-mysql")]
+pub use drivers::SqlxMySqlDriver;
 #[cfg(feature = "sqlx-postgres")]
 pub use drivers::SqlxPostgresDriver;
 
