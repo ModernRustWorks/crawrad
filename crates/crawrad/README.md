@@ -41,6 +41,8 @@ the end.
 | `crawrad note inline` | the reverse: puts the notes back as `///` and removes the anchors |
 | `crawrad lint` | runs `cargo clippy`, which obeys the package's `[lints]` table, lists each finding and counts them by lint. `--check` exits 1 when anything was found, for CI |
 
+For an existing crate with pre-existing findings, `crawrad lint --update-baseline` records them in `lint-baseline.json` (keyed by file, lint and message, not line number). When `lint-baseline.json` is present, `crawrad lint` and `crawrad lint --check` report and fail only on new findings.
+
 A first note, from nothing:
 
 ```text
