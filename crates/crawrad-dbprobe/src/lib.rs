@@ -187,7 +187,7 @@ pub fn sample_sql(url: &str, sql: &str, limit: usize) -> Result<Sample, String> 
             .map_err(|e| e.to_string())?;
         let query_rows = engine
             .query(
-                &format!("SELECT * FROM ({sql}) LIMIT {limit}"),
+                &format!("SELECT * FROM ({sql}) AS crawrad_sample LIMIT {limit}"),
                 &portadb::params![],
             )
             .await
@@ -212,7 +212,7 @@ pub fn sample_sql(url: &str, sql: &str, limit: usize) -> Result<Sample, String> 
             .collect();
         let count_rows = engine
             .query(
-                &format!("SELECT COUNT(*) AS n FROM ({sql})"),
+                &format!("SELECT COUNT(*) AS n FROM ({sql}) AS crawrad_sample"),
                 &portadb::params![],
             )
             .await

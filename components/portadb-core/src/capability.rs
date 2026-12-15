@@ -108,6 +108,24 @@ impl Capabilities {
         }
     }
 
+    /// Capabilities for MySQL and MariaDB.
+    ///
+    /// MySQL has no `RETURNING` clause; MariaDB 10.5+ supports `RETURNING`, but
+    /// this provider promises the common ground shared by both engines.
+    #[must_use]
+    pub const fn mysql() -> Self {
+        Self {
+            transactions: true,
+            savepoints: true,
+            relational_ddl: true,
+            joins: true,
+            sql_queries: true,
+            key_value: false,
+            returning: false,
+            prepared_statements: true,
+        }
+    }
+
     /// Capabilities for the In-Memory mock driver.
     #[must_use]
     pub const fn memory() -> Self {

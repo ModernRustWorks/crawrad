@@ -315,6 +315,9 @@ pub fn plan_with_prepass(
         .unwrap_or_default();
     let has_locales = destination.is_some_and(|d| !crate::locales::read_all(d).is_empty());
     let _scope = crawrad_codegen::LocalesScope::new(has_locales);
+    let _schema = crawrad_codegen::SchemaCheckScope::new(
+        destination.is_some_and(|d| d.join(crawrad_codegen::SCHEMA_SNAPSHOT_FILE).is_file()),
+    );
     let (expired, files) = if expired.is_empty() {
         (expired, plan_for_with_bases(ir, package, &bases, is_base))
     } else {
@@ -624,6 +627,9 @@ pub fn generate_for_new_project_with(
     use crawrad_codegen::Gerador as _;
     let has_locales = !crate::locales::read_all(member).is_empty();
     let _scope = crawrad_codegen::LocalesScope::new(has_locales);
+    let _schema = crawrad_codegen::SchemaCheckScope::new(
+        member.join(crawrad_codegen::SCHEMA_SNAPSHOT_FILE).is_file(),
+    );
     let files = target
         .create_generator()
         .gerar(doc, &package_name_in(member), catalog())

@@ -782,6 +782,7 @@ fn form_designer_rs_inner(
          }}\n\
          \n\
          {dataset_types}\
+         {schema_checks}\
          {derive_default}\
          pub struct {form_type} {{\n\
          \x20   pub base: {base_type},\n\
@@ -865,6 +866,7 @@ fn form_designer_rs_inner(
         app_handle = app.handle,
         focus_after = super::tab_order::release_disabled_call(reg, doc, emitted),
         cursor_after = super::cursor::after_widgets(reg, doc, emitted)?,
+        schema_checks = crate::schema_check::checks_code(doc),
     );
 
     // `crawrad_runtime::prelude` carries a `KeyCode` of its own, so a

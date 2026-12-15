@@ -33,5 +33,7 @@ fn register_defaults(reg: &DriverRegistry) {
     reg.register(Arc::new(crate::drivers::SqlxDriver::new()));
     #[cfg(feature = "sqlx-postgres")]
     reg.register(Arc::new(crate::drivers::SqlxPostgresDriver::new()));
+    #[cfg(feature = "sqlx-mysql")]
+    reg.register(Arc::new(crate::drivers::SqlxMySqlDriver::new()));
     reg.register(Arc::new(crate::drivers::RedisDriver::new()));
 }
