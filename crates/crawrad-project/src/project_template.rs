@@ -33,6 +33,20 @@ pub struct TemplateDef {
     pub families: &'static [PlatformFamily],
 }
 
+/// The New Project dialog's built-in categories, in the order
+/// `TemplateDef::category_idx` and `category_counts` number them.
+pub const CATEGORY_NAMES: [&str; 9] = [
+    "⭐  Favorites",
+    "💻  Desktop",
+    ">_  Console",
+    "🌐  WebAssembly",
+    "📱  Mobile",
+    "📦  Library",
+    "⚙  Embedded",
+    "📖  Examples",
+    "•••  More Templates",
+];
+
 pub const TEMPLATES: &[TemplateDef] = &[
     TemplateDef {
         id: "gui_app",
