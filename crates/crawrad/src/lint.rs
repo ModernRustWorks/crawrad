@@ -151,22 +151,126 @@ pub fn lint(root: &Path) -> Result<LintReport, String> {
     Ok(report)
 }
 
-/// Runs [`lint`] and appends findings from any structural rules in
-/// [`crate::lint_rules::RULES_FILE`].
+/// Runs an external SARIF analyzer in `root` and returns its findings.
+///
+/// A non-zero exit code is allowed when the analyzer still produces valid SARIF.
+/// If reading or parsing the SARIF fails after a non-zero exit, the error
+/// includes the first lines of stderr.
 ///
 /// # Errors
 ///
-/// Returns an error if [`lint`] fails or if the rules file cannot be read or
-/// parsed.
-pub fn lint_with_rules(root: &Path) -> Result<LintReport, String> {
+/// Returns an error if the command is empty, cannot be started, or fails to
+/// produce readable SARIF.
+pub fn run_analyzer(
+    root: &Path,
+    analyzer: &crate::lint_rules::Analyzer,
+) -> Result<Vec<Finding>, String> {
+    let Some(program) = analyzer.command.first() else {
+        return Err(format!("analyzer `{}`: empty command", analyzer.name));
+    };
+
+    // A file left by an earlier run must never pass for this run's answer:
+    // an analyzer that fails before writing would report stale findings.
+    if let Some(rel_path) = &analyzer.output {
+        let _ = std::fs::remove_file(root.join(rel_path));
+    }
+
+    let mut command = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let output = command
+        .args(&analyzer.command[1..])
+        .current_dir(root)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|e| {
+            format!(
+                "analyzer `{}`: could not run `{program}`: {e}",
+                analyzer.name
+            )
+        })?;
+
+    let sarif_result = match &analyzer.output {
+        Some(rel_path) => {
+            let out_path = root.join(rel_path);
+            std::fs::read_to_string(&out_path)
+                .map_err(|e| format!("analyzer `{}`: cannot read {rel_path}: {e}", analyzer.name))
+                .and_then(|text| crate::sarif::findings_from_sarif(&text, &analyzer.name, root))
+        }
+        None => {
+            let text = String::from_utf8_lossy(&output.stdout);
+            crate::sarif::findings_from_sarif(&text, &analyzer.name, root)
+        }
+    };
+
+    match sarif_result {
+        Ok(findings) => Ok(findings),
+        Err(err) if !output.status.success() => {
+            let snippet = first_stderr_lines(&output.stderr);
+            if snippet.is_empty() {
+                Err(err)
+            } else {
+                Err(format!("{err}\n{snippet}"))
+            }
+        }
+        Err(err) => Err(err),
+    }
+}
+
+fn first_stderr_lines(stderr: &[u8]) -> String {
+    let text = String::from_utf8_lossy(stderr);
+    text.lines()
+        .map(str::trim_end)
+        .filter(|l| !l.trim().is_empty())
+        .take(5)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Runs [`lint`], structural rules, and external analyzers from
+/// [`crate::lint_rules::RULES_FILE`], returning the report and one status line
+/// per analyzer run.
+///
+/// # Errors
+///
+/// Returns an error if [`lint`] fails, if the rules file cannot be read or
+/// parsed, or if an analyzer fails.
+pub fn lint_with_rules_reporting(root: &Path) -> Result<(LintReport, Vec<String>), String> {
     let mut report = lint(root)?;
     let rules = crate::lint_rules::read_rules(root)?;
     if !rules.is_empty() {
         let custom = crate::lint_rules::check(root, &rules)?;
         report.findings.extend(custom);
-        report.findings.sort();
-        report.findings.dedup();
     }
+    let analyzers = crate::lint_rules::read_analyzers(root)?;
+    let mut ran = Vec::with_capacity(analyzers.len());
+    for analyzer in &analyzers {
+        let findings = run_analyzer(root, analyzer)?;
+        report.findings.extend(findings);
+        ran.push(format!(
+            "ran analyzer `{}`: {}",
+            analyzer.name,
+            analyzer.command.join(" ")
+        ));
+    }
+    report.findings.sort();
+    report.findings.dedup();
+    Ok((report, ran))
+}
+
+/// Runs [`lint`], structural rules, and external analyzers from
+/// [`crate::lint_rules::RULES_FILE`].
+///
+/// # Errors
+///
+/// Returns an error if [`lint`] fails, if the rules file cannot be read or
+/// parsed, or if an analyzer fails.
+pub fn lint_with_rules(root: &Path) -> Result<LintReport, String> {
+    let (report, _) = lint_with_rules_reporting(root)?;
     Ok(report)
 }
 

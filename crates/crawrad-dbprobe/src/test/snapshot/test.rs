@@ -85,3 +85,22 @@ fn snapshot_allows_an_empty_database() {
 
     let _ = std::fs::remove_file(&db_path);
 }
+
+/// The snapshot's dialect follows the url's scheme for every engine the
+/// probe reaches: a `mariadb://` url is MySQL's syntax, an `mssql://` or
+/// `sqlserver://` one is SQL Server's (#288).
+#[test]
+fn the_dialect_follows_every_scheme() {
+    for (url, dialect) in [
+        ("sqlite://shop.db", "sqlite"),
+        ("postgres://h/db", "postgres"),
+        ("postgresql://h/db", "postgres"),
+        ("mysql://h/db", "mysql"),
+        ("mariadb://h/db", "mysql"),
+        ("mssql://h/db", "mssql"),
+        ("sqlserver://h/db", "mssql"),
+        ("redis://h", ""),
+    ] {
+        assert_eq!(dialect_from_url(url), dialect, "{url}");
+    }
+}
