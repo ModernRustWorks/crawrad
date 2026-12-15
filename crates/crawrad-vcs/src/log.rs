@@ -65,6 +65,24 @@ impl Commit {
 /// place they can disagree is the place they should not be apart.
 pub const FORMAT: &str = "%H%x1f%an%x1f%at%x1f%s";
 
+/// What `--format` must be given for [`parse_parents`]: the hash, then the
+/// parents' hashes separated by spaces (none for a root commit).
+pub const PARENTS_FORMAT: &str = "%H%x1f%P";
+
+/// **Reads what `git log -z --format=`[`PARENTS_FORMAT`] wrote**: each commit
+/// and its parents, in the order git listed them -- what the history graph
+/// draws its lanes from ([`crate::graph`]).
+pub fn parse_parents(text: &str) -> Vec<crate::graph::Node> {
+    text.split('\0')
+        .filter_map(|record| {
+            let (hash, parents) = record.trim_start_matches('\n').split_once('\u{1f}')?;
+            let hash = hash.trim();
+            let parents = parents.split_whitespace().map(str::to_string).collect();
+            (!hash.is_empty()).then(|| (hash.to_string(), parents))
+        })
+        .collect()
+}
+
 /// **Reads what `git log -z --format=`[`FORMAT`] wrote.**
 ///
 /// A record the shape does not fit is DROPPED rather than guessed at: the

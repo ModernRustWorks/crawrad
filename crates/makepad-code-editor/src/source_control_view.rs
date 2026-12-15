@@ -8,6 +8,8 @@
 
 use makepad_widgets::*;
 
+use crate::history_lanes::HistoryLanesWidgetExt;
+
 /// One drawn line.
 ///
 /// `(heading, text, note, letter, folded, selected, staged, discard offered)`
@@ -31,7 +33,9 @@ pub type ScBranchParts = (String, bool);
 /// The hash is drawn in the code font and the rest in the panel's: a hash is
 /// a token to be copied character by character, and a proportional font makes
 /// `1`, `l` and `I` the same shape.
-pub type ScHistoryParts = (String, String, String);
+/// One commit: short hash, subject, who and when, and the graph's lanes
+/// beside it -- the commit's own line, then the line under it.
+pub type ScHistoryParts = (String, String, String, crate::history_lanes::ScLanes);
 
 /// One row of the remote menu: `(label, why it cannot run)`.
 ///
@@ -98,6 +102,7 @@ live_design! {
     use link::shaders::*;
     use link::widgets::*;
     use link::theme::*;
+    use crate::history_lanes::*;
 
     ScText = <Label> {
         width: Fit, height: Fit,
@@ -278,7 +283,7 @@ live_design! {
     // One commit of the history. A View and not a Button, for the reason
     // `ScWay` is one: a Button brings a height of its own, and twelve of
     // them turn a list into a column of gaps.
-    ScCommit = <View> {
+    ScCommit = <HistoryLanes> {
         width: Fill, height: Fit,
         flow: Down,
         show_bg: true,
@@ -1011,11 +1016,13 @@ impl SourceControlView {
         self.view.view(id!(history)).set_visible(cx, open);
         for (i, slot) in COMMITS.into_iter().enumerate() {
             let row = self.view.view(&[live_id!(history), slot]);
-            let Some((hash, subject, who)) = commits.get(i) else {
+            let Some((hash, subject, who, lanes)) = commits.get(i) else {
                 row.set_visible(cx, false);
                 continue;
             };
             row.set_visible(cx, open);
+            let lanes_ref = self.view.history_lanes(&[live_id!(history), slot]);
+            lanes_ref.set_lanes(cx, lanes.clone());
             row.label(id!(top.hash)).set_text(cx, hash);
             row.label(id!(top.subject)).set_text(cx, subject);
             row.label(id!(who)).set_text(cx, who);
