@@ -26,17 +26,20 @@ pub enum Page {
     #[default]
     Application,
     Log,
+    /// The `[lints]` table of the package's Cargo.toml (#167).
+    Lints,
 }
 
 impl Page {
     /// Every page in display order.
-    pub const ALL: &'static [Self] = &[Self::Application, Self::Log];
+    pub const ALL: &'static [Self] = &[Self::Application, Self::Log, Self::Lints];
 
     /// User-visible label for the page.
     pub fn label(&self) -> &'static str {
         match self {
             Self::Application => "Application",
             Self::Log => "Log",
+            Self::Lints => "Lints",
         }
     }
 }

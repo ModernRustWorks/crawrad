@@ -5,7 +5,7 @@ use std::path::PathBuf;
 #[test]
 fn default_initial_state() {
     let state = ProjectOptionsState::new("my_project", false, "my_project");
-    assert_eq!(state.pages, vec![Page::Application, Page::Log]);
+    assert_eq!(state.pages, vec![Page::Application, Page::Log, Page::Lints]);
     assert_eq!(state.current_page, Page::Application);
     assert_eq!(state.title, "my_project");
     assert_eq!(state.pending_icon, None);

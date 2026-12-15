@@ -4,11 +4,13 @@
 use super::super::*;
 use crawrad_actions::project_options_dialog::{IconSource, Page, ProjectOptionsState};
 use crawrad_project::project_options as po;
+use makepad_code_editor::lints_view::{LintsAction, LintsViewWidgetRefExt};
 
 /// The page list's rows, the view each one shows, and its page.
-const PAGES: [(&[LiveId], &[LiveId], Page); 2] = [
+const PAGES: [(&[LiveId], &[LiveId], Page); 3] = [
     (id!(popt_page_app), id!(popt_view_app), Page::Application),
     (id!(popt_page_log), id!(popt_view_log), Page::Log),
+    (id!(popt_page_lints), id!(popt_view_lints), Page::Lints),
 ];
 
 /// The previews beside each other, and the frame each one shows.
@@ -30,7 +32,11 @@ impl IdeApp {
         let custom = opts.icon == po::IconChoice::Custom;
         let st =
             ProjectOptionsState::new(&opts.title, custom, &package).with_log(po::read_log(&dir));
-        self.project_options = Some((dir.clone(), st));
+        let lints = LintsPage::open(&dir, self.diagnosticos.as_deref());
+        let dlg = self.ui.widget(id!(project_options_dialog.dlg));
+        dlg.lints_view(id!(popt_view_lints))
+            .set_view(cx, lints.parts());
+        self.project_options = Some((dir.clone(), st, lints));
         self.show_icon_previews(cx, &po::current_icon(&dir, opts.icon));
         self.refresh(cx);
     }
@@ -38,14 +44,14 @@ impl IdeApp {
     pub(in super::super) fn draw_project_options(&mut self, cx: &mut Cx) {
         let open = self.project_options.is_some();
         self.show_veil(cx, id!(project_options_dialog), open);
-        let Some((_, st)) = self.project_options.as_ref() else {
+        let Some((_, st, _)) = self.project_options.as_ref() else {
             return;
         };
         let dlg = self.ui.widget(id!(project_options_dialog.dlg));
         super::fields::paint(cx, &dlg, st);
         for (row, view, page) in PAGES {
             let on = page == st.current_page;
-            dlg.view(view).set_visible(cx, on);
+            dlg.widget(view).set_visible(cx, on);
             let on = if on { 1.0 } else { 0.0 };
             dlg.view(row)
                 .apply_over(cx, live! { draw_bg: { selecionada: (on) } });
@@ -56,9 +62,19 @@ impl IdeApp {
 
     pub(in super::super) fn atender_project_options(&mut self, cx: &mut Cx, actions: &Actions) {
         let dlg = self.ui.widget(id!(project_options_dialog.dlg));
-        let Some((dir, st)) = self.project_options.as_mut() else {
+        let Some((dir, st, lints)) = self.project_options.as_mut() else {
             return;
         };
+        let page = dlg.lints_view(id!(popt_view_lints));
+        let done = match page.action(actions) {
+            LintsAction::None => None,
+            LintsAction::Level(row, level) => Some(lints.level(row, level)),
+            LintsAction::Remove(row) => Some(lints.remove(row)),
+            LintsAction::Add(typed) => Some(lints.add(&typed)),
+        };
+        if let Some(done) = done {
+            page.set_view(cx, lints.answer(done));
+        }
         let _ = super::fields::take_input(cx, &dlg, actions, st);
         let mut icon = None;
         for (row, _, page) in PAGES {
@@ -93,7 +109,7 @@ impl IdeApp {
             || dlg.button(id!(popt_cancel)).clicked(actions);
         // A failed OK keeps the dialog and the pending icon: the user reads why and retries.
         if dlg.button(id!(popt_ok)).clicked(actions) {
-            match po::save_dialog(dir, st) {
+            match po::save_dialog(dir, st).and_then(|said| lints.save().map(|_| said)) {
                 Ok(saved) => (self.status, close) = (Some(saved), true),
                 Err(e) => st.set_error(e),
             }
