@@ -17,11 +17,20 @@ pub type LintsParts = (String, Vec<LintRowParts>, bool);
 /// The four levels, in the buttons' order.
 pub const LEVELS: [&str; 4] = ["allow", "warn", "deny", "forbid"];
 
+/// The lint profiles, in the buttons' order; must match `crawrad_project::lint_profiles::PROFILES`.
+pub const PROFILE_NAMES: [&str; 3] = ["Strict", "Library", "Prototype"];
+
 const LEVEL_IDS: [LiveId; 4] = [
     live_id!(level_0),
     live_id!(level_1),
     live_id!(level_2),
     live_id!(level_3),
+];
+
+const PROFILE_IDS: [LiveId; 3] = [
+    live_id!(profile_0),
+    live_id!(profile_1),
+    live_id!(profile_2),
 ];
 
 /// What the Lints page was asked this frame.
@@ -34,6 +43,8 @@ pub enum LintsAction {
     Remove(usize),
     /// A lint typed in the box, to add at `warn`.
     Add(String),
+    /// Profile `.0` (an index into [`PROFILE_NAMES`]) applied.
+    Profile(usize),
 }
 
 live_design! {
@@ -79,6 +90,14 @@ live_design! {
             text: "Lints"
         }
         note = <LintMuted> { width: Fill }
+        profiles = <View> {
+            width: Fill, height: Fit,
+            flow: Right, align: { y: 0.5 }, spacing: 6.0,
+            <LintMuted> { text: "Profile:" }
+            profile_0 = <Button> { width: Fit, height: 24.0, padding: { left: 12.0, right: 12.0 }, text: "Strict" }
+            profile_1 = <Button> { width: Fit, height: 24.0, padding: { left: 12.0, right: 12.0 }, text: "Library" }
+            profile_2 = <Button> { width: Fit, height: 24.0, padding: { left: 12.0, right: 12.0 }, text: "Prototype" }
+        }
         list = <PortalList> {
             width: Fill, height: Fill,
             scroll_bar: <ScrollBar> {}
@@ -171,6 +190,7 @@ impl LintsView {
     /// takes its lints from the workspace: they are changed there.
     pub fn set_view(&mut self, cx: &mut Cx, (note, rows, editable): LintsParts) {
         self.view.label(id!(note)).set_text(cx, &note);
+        self.view.view(id!(profiles)).set_visible(cx, editable);
         self.view.view(id!(add_row)).set_visible(cx, editable);
         self.rows = rows;
         self.editable = editable;
@@ -180,6 +200,14 @@ impl LintsView {
 
     /// What the user did this frame.
     pub fn action(&mut self, actions: &Actions) -> LintsAction {
+        if self.editable {
+            let profiles = self.view.view(id!(profiles));
+            for (i, id) in PROFILE_IDS.iter().enumerate() {
+                if profiles.button(&[*id]).clicked(actions) {
+                    return LintsAction::Profile(i);
+                }
+            }
+        }
         let typed = self.view.text_input(id!(add_row.add_box));
         let returned = typed.returned(actions).is_some();
         if self.view.button(id!(add_row.add)).clicked(actions) || returned {

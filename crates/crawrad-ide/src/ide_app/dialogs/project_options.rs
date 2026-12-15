@@ -66,13 +66,13 @@ impl IdeApp {
             return;
         };
         let page = dlg.lints_view(id!(popt_view_lints));
-        let done = match page.action(actions) {
+        if let Some(done) = match page.action(actions) {
             LintsAction::None => None,
             LintsAction::Level(row, level) => Some(lints.level(row, level)),
             LintsAction::Remove(row) => Some(lints.remove(row)),
             LintsAction::Add(typed) => Some(lints.add(&typed)),
-        };
-        if let Some(done) = done {
+            LintsAction::Profile(i) => Some(lints.profile(i)),
+        } {
             page.set_view(cx, lints.answer(done));
         }
         let _ = super::fields::take_input(cx, &dlg, actions, st);

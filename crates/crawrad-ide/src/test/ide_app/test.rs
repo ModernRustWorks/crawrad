@@ -576,3 +576,9 @@ fn a_browser_run_draws_the_step_it_is_on() {
     // nowhere.
     assert_eq!(headline(&app), "Running demo failed");
 }
+
+#[test]
+fn lint_profile_names_match_project_profiles() {
+    let expected = crawrad_project::lint_profiles::PROFILES.map(|p| p.name);
+    assert_eq!(makepad_code_editor::lints_view::PROFILE_NAMES, expected);
+}
