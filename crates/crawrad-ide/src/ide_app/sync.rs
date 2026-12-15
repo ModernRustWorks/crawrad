@@ -120,17 +120,8 @@ impl IdeApp {
         self.escrever_rodape_do_editor(cx);
         self.refresh_footer(cx);
 
-        let active_proj = self
-            .raiz()
-            .as_deref()
-            .and_then(crawrad_project::active_project::active_project_name);
-        let form_file = self
-            .host
-            .active_file()
-            .and_then(|p| p.file_name())
-            .and_then(|n| n.to_str());
-        let title =
-            crawrad_project::active_project::window_title(active_proj.as_deref(), form_file);
+        let (root, front) = (self.raiz(), self.host.active_file());
+        let title = crawrad_project::active_project::window_title_of(root.as_deref(), front);
         self.ui
             .label(id!(top_titlebar.title_container.title_lbl))
             .set_text(cx, &title);

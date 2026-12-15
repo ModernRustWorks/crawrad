@@ -26,6 +26,7 @@ pub mod history;
 pub mod history_view;
 pub mod hover_card;
 pub mod inline_values;
+pub mod line_blame;
 pub mod line_edits;
 pub mod link_pick;
 pub mod navigation;
