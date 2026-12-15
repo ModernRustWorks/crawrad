@@ -5,6 +5,8 @@
 
 use super::*;
 use crawrad_note::note;
+use crawrad_os::tasks::TaskEvent;
+use crawrad_project::{build_progress, diagnostics_model, generator};
 
 impl IdeApp {
     #[note("ide-app-build-ideapp-bombear")]
@@ -141,7 +143,7 @@ impl IdeApp {
         let (Some(root), Some(member)) = (self.raiz(), self.active_member_folder()) else {
             return;
         };
-        let package = crawrad_project::generator::package_name_in(&member);
+        let package = generator::package_name_in(&member);
         if let Some(said) = self.web_run.rebuild(&root, &package) {
             self.status = Some(match self.status.take() {
                 Some(saved) => format!("{saved} — {said}"),
@@ -166,7 +168,7 @@ impl IdeApp {
                 return false;
             }
         };
-        if !crawrad_project::generator::should_generate_on_save(falhou, self.host.has_doc()) {
+        if !generator::should_generate_on_save(falhou, self.host.has_doc()) {
             return !falhou;
         }
         let salvo = self.status.take().unwrap_or_default();
@@ -327,7 +329,7 @@ impl IdeApp {
         }
         self.gerar_projeto(cx);
         let status = self.status.as_deref();
-        !status.is_some_and(crawrad_project::generator::refused)
+        !status.is_some_and(generator::refused)
     }
 
     #[note("ide-app-build-ideapp-gerar-projeto")]
@@ -341,7 +343,7 @@ impl IdeApp {
         if self.has_any_pending_diff_review() {
             // Through `refusal`, so `generator::refused` recognises it: otherwise
             // `run.start` over MCP would sail past a generation that never ran.
-            self.status = Some(crawrad_project::generator::refusal(format!(
+            self.status = Some(generator::refusal(format!(
                 "cannot generate: {}",
                 super::diff_review::REVIEW_PENDING
             )));
@@ -351,19 +353,15 @@ impl IdeApp {
             return;
         }
         let Some(destino) = self.membro() else {
-            self.status = Some(crawrad_project::generator::refusal(
-                crawrad_project::generator::NO_MEMBER,
-            ));
+            self.status = Some(generator::refusal(generator::NO_MEMBER));
             return;
         };
         // The package name comes out BEFORE the document: it requires all of `&self`.
-        let pacote = crawrad_project::generator::package_name_in(&destino);
+        let pacote = generator::package_name_in(&destino);
         let plano = match self.host.doc() {
-            Some(d) => crawrad_project::generator::prepare(&destino, &mut (), &d.own_ir(), &pacote),
+            Some(d) => generator::prepare(&destino, &mut (), &d.own_ir(), &pacote),
             None => {
-                self.status = Some(crawrad_project::generator::refusal(
-                    crawrad_project::generator::NO_DOCUMENT,
-                ));
+                self.status = Some(generator::refusal(generator::NO_DOCUMENT));
                 return;
             }
         };
@@ -380,8 +378,8 @@ impl IdeApp {
         {
             self.status = Some(format!("doc: {e}"));
         }
-        let had_target = crawrad_project::generator::has_a_target(&destino);
-        self.status = Some(crawrad_project::generator::write(&destino, plano, &mut ()));
+        let had_target = generator::has_a_target(&destino);
+        self.status = Some(generator::write(&destino, plano, &mut ()));
         if let Some(aviso) = self
             .host
             .doc()
@@ -393,7 +391,7 @@ impl IdeApp {
             });
             self.lsp_reload_workspace();
         }
-        if !had_target && crawrad_project::generator::has_a_target(&destino) {
+        if !had_target && generator::has_a_target(&destino) {
             self.lsp_reload_workspace();
         }
         self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
@@ -435,7 +433,7 @@ impl IdeApp {
         let cmd_line = format!("cargo build -p {pacote}");
         self.build.start_run(
             BuildMode::Run,
-            crawrad_project::build_progress::BuildProgress::new("Running", &pacote, &cmd_line),
+            build_progress::BuildProgress::new("Running", &pacote, &cmd_line),
         );
         let now = std::time::Instant::now();
         let id = self.build_tasks.spawn("build", move |reporter| {
@@ -477,8 +475,8 @@ impl IdeApp {
         let events = self.build_tasks.drain();
         for (_, event) in events {
             match event {
-                crawrad_os::tasks::TaskEvent::Progress(text) => {
-                    if let Some((pipe, line)) = crawrad_project::build_progress::decode_line(&text)
+                TaskEvent::Progress(text) => {
+                    if let Some((pipe, line)) = build_progress::decode_line(&text)
                         && let Some((mode, _, _)) = self.build.running
                     {
                         if let Some(run) = self.build.run_mut(mode) {
@@ -488,21 +486,18 @@ impl IdeApp {
                         self.draw_build_run(cx);
                     }
                 }
-                crawrad_os::tasks::TaskEvent::Done(outcome) => {
+                TaskEvent::Done(outcome) => {
                     let (mode, elapsed) = self.build.take_running();
-                    let mut diags =
-                        crawrad_project::diagnostics_model::parse_diagnostics(&outcome.stdout);
-                    crawrad_project::diagnostics_model::append_diagnostics(
-                        &mut diags,
-                        &outcome.stderr,
-                    );
+                    let mut diags = diagnostics_model::parse_diagnostics(&outcome.stdout);
+                    diagnostics_model::append_diagnostics(&mut diags, &outcome.stderr);
                     self.build.update_diagnostics(&diags);
                     self.diagnosticos = Some(diags.clone());
+                    self.host.start_team_lints(self.membro().as_deref(), &diags);
 
                     let is_success = outcome.success && self.build.errors_count == 0;
                     let (errors, warnings) = (self.build.errors_count, self.build.warnings_count);
                     if let Some(run) = self.build.run_mut(mode) {
-                        run.finish(crawrad_project::build_progress::Finish {
+                        run.finish(build_progress::Finish {
                             success: is_success,
                             cancelled: outcome.cancelled,
                             errors,
@@ -516,8 +511,7 @@ impl IdeApp {
                         .alvo_do_cargo()
                         .map(|(r, p)| (Some(r), p))
                         .unwrap_or_else(|| (self.raiz(), "project".into()));
-                    let artefatos =
-                        crawrad_project::diagnostics_model::extract_artifacts(&outcome.stdout);
+                    let artefatos = diagnostics_model::extract_artifacts(&outcome.stdout);
                     let manifest = crawrad_project::build_report::manifest_path(
                         raiz_opt.as_deref(),
                         &pacote,
@@ -591,7 +585,7 @@ impl IdeApp {
                     self.apply_diagnostics_decorations(cx);
                     self.sincronizar(cx);
                 }
-                crawrad_os::tasks::TaskEvent::Failed(err) => {
+                TaskEvent::Failed(err) => {
                     let (mode, elapsed) = self.build.take_running();
                     self.build.finish_failed_run(mode, elapsed, &err);
                     self.finish_build_mode(cx, mode);
@@ -699,7 +693,7 @@ impl IdeApp {
             );
             return;
         }
-        let package = crawrad_project::generator::package_name_in(&membro);
+        let package = generator::package_name_in(&membro);
         let into = membro.join("publish");
         self.status = Some(
             match crawrad_project::web_run::publish(&raiz, &package, &into) {

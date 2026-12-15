@@ -1139,6 +1139,7 @@ dependencies = [
 name = "crawrad-host"
 version = "0.1.0"
 dependencies = [
+ "crawrad",
  "crawrad-dap",
  "crawrad-doc",
  "crawrad-ir",
