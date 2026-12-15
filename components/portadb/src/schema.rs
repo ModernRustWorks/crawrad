@@ -41,6 +41,25 @@ impl SchemaInspector {
                 }
                 Ok(tables)
             }
+            Database::MySql => {
+                // MySQL 8 names information_schema's columns in CAPITALS
+                // (`TABLE_NAME`) and sends them as binary strings: the CAST
+                // makes them text, and the alias gives back the spelling read
+                // below. Without both, every name fails to read -- silently.
+                let rows = engine
+                    .query(
+                        "SELECT CAST(table_name AS CHAR) AS table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name NOT LIKE '_portadb_%' ORDER BY table_name",
+                        &params![],
+                    )
+                    .await?;
+                let mut tables = Vec::new();
+                for r in rows {
+                    if let Ok(name) = r.get::<String>("table_name") {
+                        tables.push(name);
+                    }
+                }
+                Ok(tables)
+            }
             Database::Redis => {
                 // In Redis, abstract keys as a single 'keys' or 'kv' collection
                 Ok(vec!["kv".to_string()])
@@ -103,6 +122,26 @@ impl SchemaInspector {
                 }
                 Ok(schema)
             }
+            Database::MySql => {
+                let sql = "SELECT CAST(column_name AS CHAR) AS column_name, CAST(data_type AS CHAR) AS data_type, CAST(is_nullable AS CHAR) AS is_nullable, CAST(column_key AS CHAR) AS column_key FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = :table ORDER BY ordinal_position";
+                let rows = engine.query(sql, &params![("table", table)]).await?;
+                let mut schema = TableSchema::new();
+                for r in rows {
+                    let name: String = r.get("column_name")?;
+                    let type_str: String = r.get::<String>("data_type").unwrap_or_default();
+                    let is_null_str: String = r.get::<String>("is_nullable").unwrap_or_default();
+                    let nullable = is_null_str.eq_ignore_ascii_case("YES");
+                    let column_key: String = r.get::<String>("column_key").unwrap_or_default();
+
+                    let data_type = map_mysql_type(&type_str);
+                    let mut col = ColumnDef::new(name, data_type, nullable);
+                    if column_key.eq_ignore_ascii_case("PRI") {
+                        col = col.primary_key();
+                    }
+                    schema = schema.with_column(col);
+                }
+                Ok(schema)
+            }
             Database::Redis => {
                 // Key-value default schema (no primary key guessing).
                 let schema = TableSchema::new()
@@ -151,3 +190,33 @@ fn map_postgres_type(t: &str) -> DataType {
         DataType::Text
     }
 }
+
+fn map_mysql_type(t: &str) -> DataType {
+    let s = t.to_ascii_uppercase();
+    if s.contains("INT") {
+        DataType::Integer
+    } else if s.contains("CHAR")
+        || s.contains("TEXT")
+        || s.contains("ENUM")
+        || s.contains("SET")
+        || s.contains("JSON")
+    {
+        DataType::Text
+    } else if s.contains("DOUBLE")
+        || s.contains("FLOAT")
+        || s.contains("DECIMAL")
+        || s.contains("NUMERIC")
+    {
+        DataType::Real
+    } else if s.contains("BLOB") || s.contains("BINARY") {
+        DataType::Blob
+    } else if s.contains("BOOL") || s.contains("BIT") {
+        DataType::Boolean
+    } else {
+        DataType::Text
+    }
+}
+
+#[cfg(test)]
+#[path = "test/schema/test.rs"]
+mod tests;
