@@ -375,7 +375,7 @@ fn center_tab_strip_uses_same_views() {
 fn unit_view_does_not_trigger_generate_in_other_shell() {
     let casca = compacto();
     assert!(
-        casca.contains("Some(crawrad_actions::FileEffect::Generate)=>self.gerar_projeto(cx),"),
+        casca.contains("Some(FileEffect::Generate)=>self.gerar_projeto(cx),"),
         "`Generate` left this shell. If it really left, unit view \
          message must say where to generate again — and this test is \
          where that decision appears"

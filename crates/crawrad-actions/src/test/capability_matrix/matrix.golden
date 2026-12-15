@@ -80,6 +80,7 @@ debug.stop                               .    .       .       .    .        x
 project.open_editor                      x    x       x       x    x        x    
 editor.open                              x    x       x       x    x        x    
 project.generate                         .    .       .       x    x        .    
+project.refresh_schema_snapshot          .    .       .       x    x        .    
 project.build_manager                    .    x       x       x    x        x    
 project.build_all                        .    .       .       .    .        .    
 project.publish_web                      .    x       x       x    x        x    

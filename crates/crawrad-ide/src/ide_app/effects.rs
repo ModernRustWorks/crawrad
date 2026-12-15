@@ -2,6 +2,7 @@
 //! Cut out of `ide_app.rs` as a pure move, as `chat.rs` and `build.rs` were.
 
 use super::*;
+use crawrad_actions::FileEffect;
 use crawrad_note::note;
 
 impl IdeApp {
@@ -168,19 +169,20 @@ impl IdeApp {
             None => {}
         }
         match efeito.file {
-            Some(crawrad_actions::FileEffect::Save) => self.salvar(cx),
-            Some(crawrad_actions::FileEffect::SaveAll) => _ = self.save_all(cx),
-            Some(crawrad_actions::FileEffect::Reload) => self.reload_form_from_disk(cx),
-            Some(crawrad_actions::FileEffect::Close) => self.fechar_documento(cx),
-            Some(crawrad_actions::FileEffect::Generate) => self.gerar_projeto(cx),
-            Some(crawrad_actions::FileEffect::NewProject) => {
-                self.after_saving(cx, AfterSaving::NewProject)
+            Some(FileEffect::Save) => self.salvar(cx),
+            Some(FileEffect::SaveAll) => _ = self.save_all(cx),
+            Some(FileEffect::Reload) => self.reload_form_from_disk(cx),
+            Some(FileEffect::Close) => self.fechar_documento(cx),
+            Some(FileEffect::Generate) => self.gerar_projeto(cx),
+            Some(FileEffect::RefreshSchemaSnapshot) => {
+                self.status = Some(self.host.refresh_schema_snapshot(self.membro().as_deref()))
             }
-            Some(crawrad_actions::FileEffect::OpenProject(p)) => {
+            Some(FileEffect::NewProject) => self.after_saving(cx, AfterSaving::NewProject),
+            Some(FileEffect::OpenProject(p)) => {
                 self.after_saving(cx, AfterSaving::OpenProject(p));
             }
-            Some(crawrad_actions::FileEffect::OpenForm(p)) => self.open_form_file(cx, p),
-            Some(crawrad_actions::FileEffect::OpenBaseForm) => {
+            Some(FileEffect::OpenForm(p)) => self.open_form_file(cx, p),
+            Some(FileEffect::OpenBaseForm) => {
                 let base = self
                     .host
                     .doc()
@@ -190,15 +192,12 @@ impl IdeApp {
                     self.open_form_file(cx, Some(path));
                 }
             }
-            Some(crawrad_actions::FileEffect::ForgetRecent(p)) => self.forget_recent(cx, &p),
-            Some(
-                c @ (crawrad_actions::FileEffect::AddProject { .. }
-                | crawrad_actions::FileEffect::AddExistingProject(_)),
-            ) => self.workspace_command(cx, c),
-            Some(crawrad_actions::FileEffect::SetActiveProject(member)) => {
-                self.set_active_project(cx, member)
+            Some(FileEffect::ForgetRecent(p)) => self.forget_recent(cx, &p),
+            Some(c @ (FileEffect::AddProject { .. } | FileEffect::AddExistingProject(_))) => {
+                self.workspace_command(cx, c)
             }
-            Some(crawrad_actions::FileEffect::Run { platform }) => {
+            Some(FileEffect::SetActiveProject(member)) => self.set_active_project(cx, member),
+            Some(FileEffect::Run { platform }) => {
                 // A platform asked for is REMEMBERED and then run, which is
                 // the Flutter shape the owner named: `-d chrome` both chooses
                 // and sticks. A refusal (a project that does not build for
@@ -224,29 +223,23 @@ impl IdeApp {
                     },
                 }
             }
-            Some(crawrad_actions::FileEffect::OpenInEditor(_)) => {
+            Some(FileEffect::OpenInEditor(_)) => {
                 self.status = Some(Self::SEM_ABRIR_NO_EDITOR.into())
             }
-            Some(crawrad_actions::FileEffect::NewInheritedForm) => self.open_inherit_form(cx),
-            Some(crawrad_actions::FileEffect::NewComponent) => self.open_new_component(cx),
-            Some(crawrad_actions::FileEffect::NewForm) => {
+            Some(FileEffect::NewInheritedForm) => self.open_inherit_form(cx),
+            Some(FileEffect::NewComponent) => self.open_new_component(cx),
+            Some(FileEffect::NewForm) => {
                 self.criar_novo_formulario(cx, None);
             }
-            Some(crawrad_actions::FileEffect::NewFile) => {
+            Some(FileEffect::NewFile) => {
                 self.create_new_file(cx, None);
             }
-            Some(crawrad_actions::FileEffect::Recover(f)) => self.answer_recovery(cx, f, false),
-            Some(crawrad_actions::FileEffect::DiscardRecovery(f)) => {
-                self.answer_recovery(cx, f, true)
-            }
-            Some(crawrad_actions::FileEffect::OpenInTab(rel)) => self.abrir_aba_relativa(cx, &rel),
-            Some(crawrad_actions::FileEffect::BuildAll) => {
-                self.execute_build_all(cx, BuildMode::Build)
-            }
-            Some(crawrad_actions::FileEffect::CleanAll) => {
-                self.execute_build_all(cx, BuildMode::Clean)
-            }
-            Some(crawrad_actions::FileEffect::PublishWeb) => self.publish_web(cx),
+            Some(FileEffect::Recover(f)) => self.answer_recovery(cx, f, false),
+            Some(FileEffect::DiscardRecovery(f)) => self.answer_recovery(cx, f, true),
+            Some(FileEffect::OpenInTab(rel)) => self.abrir_aba_relativa(cx, &rel),
+            Some(FileEffect::BuildAll) => self.execute_build_all(cx, BuildMode::Build),
+            Some(FileEffect::CleanAll) => self.execute_build_all(cx, BuildMode::Clean),
+            Some(FileEffect::PublishWeb) => self.publish_web(cx),
             None => {}
         }
         if let Some(comando) = efeito.layout {
@@ -433,10 +426,7 @@ impl IdeApp {
 
     /// One active project: the designer follows it (approved mockup, 13/11).
     pub(super) fn set_active_project(&mut self, cx: &mut Cx, member: std::path::PathBuf) {
-        self.workspace_command(
-            cx,
-            crawrad_actions::FileEffect::SetActiveProject(member.clone()),
-        );
+        self.workspace_command(cx, FileEffect::SetActiveProject(member.clone()));
         if let Some(form) = crawrad_project::workspace::member_documents(&member).first() {
             self.abrir_formulario(cx, form);
         }
