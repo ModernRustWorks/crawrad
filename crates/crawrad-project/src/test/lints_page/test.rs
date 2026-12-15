@@ -112,3 +112,51 @@ fn a_refusal_is_said_over_the_list_until_the_next_change() {
         "back to the page's own line: {note}"
     );
 }
+
+#[test]
+fn applying_strict_profile_merges_and_sets_pedantic_priority() {
+    let manifest = "[package]\nname = \"p\"\nversion = \"0.1.0\"\n\n\
+        [lints.clippy]\nunwrap_used = \"warn\"\nneedless_return = \"allow\"\n";
+    let p = project("profile-strict", manifest);
+    let mut page = LintsPage::open(&p.0, None);
+    page.profile(0).expect("apply Strict profile");
+
+    assert_eq!(
+        std::fs::read_to_string(p.0.join("Cargo.toml")).expect("read"),
+        manifest,
+        "nothing is written to disk before save"
+    );
+
+    let rows = page.rows();
+    assert!(
+        rows.iter()
+            .any(|(key, level, _)| key == "clippy::unwrap_used" && *level == 2),
+        "unwrap_used must be updated to deny: {rows:?}"
+    );
+    assert!(
+        rows.iter()
+            .any(|(key, level, _)| key == "clippy::needless_return" && *level == 0),
+        "needless_return must remain allow after merge: {rows:?}"
+    );
+
+    assert_eq!(page.save(), Ok(true));
+    let written = std::fs::read_to_string(p.0.join("Cargo.toml")).expect("read");
+    assert!(
+        written.contains("pedantic = { level = \"warn\", priority = -1 }"),
+        "pedantic must be written with priority -1: {written}"
+    );
+}
+
+#[test]
+fn profile_index_past_the_end_changes_nothing() {
+    let p = project("profile-oob", MANIFEST);
+    let mut page = LintsPage::open(&p.0, None);
+    let before = page.rows();
+    assert_eq!(page.profile(99), Ok(()));
+    assert_eq!(page.rows(), before);
+    assert_eq!(page.save(), Ok(false));
+    assert_eq!(
+        std::fs::read_to_string(p.0.join("Cargo.toml")).expect("read"),
+        MANIFEST
+    );
+}

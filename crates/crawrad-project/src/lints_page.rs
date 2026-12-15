@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::diagnostics_model::{Diagnostic, by_lint};
+use crate::lint_profiles::PROFILES;
 use crate::lints::{Level, Lints};
 
 /// One row: `(tool::name, level index, times the last build found it)`.
@@ -162,6 +163,26 @@ impl LintsPage {
         }
         self.lints_mut()?.set(&tool, &name, Level::Warn, None)?;
         self.changed = true;
+        Ok(())
+    }
+
+    /// Applies the profile at `index` in [`PROFILES`], merging its lints into
+    /// the table without removing existing ones.
+    ///
+    /// # Errors
+    ///
+    /// As [`Lints::set`]: the manifest inherits the workspace's lints.
+    pub fn profile(&mut self, index: usize) -> Result<(), String> {
+        let Some(profile) = PROFILES.get(index) else {
+            return Ok(());
+        };
+        for &(tool, name, level, priority) in profile.lints {
+            // Only a group carries its priority; a single lint's own priority,
+            // if the person set one, is left as it was.
+            let priority = (priority != 0).then_some(priority);
+            self.lints_mut()?.set(tool, name, level, priority)?;
+            self.changed = true;
+        }
         Ok(())
     }
 

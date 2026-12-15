@@ -52,6 +52,7 @@ members = [
     "components/portadb-derive",
     "components/portadb-memory",
     "components/portadb-postgres",
+    "components/portadb-mysql",
     "components/portadb-redis",
     "components/portadb-rusqlite",
     "components/portadb-sqlite",

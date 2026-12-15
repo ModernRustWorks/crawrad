@@ -25,6 +25,11 @@ pub use portadb_postgres as sqlx_postgres;
 #[cfg(feature = "sqlx-postgres")]
 pub use portadb_postgres::{Connection as SqlxPostgresConnection, Driver as SqlxPostgresDriver};
 
+#[cfg(feature = "sqlx-mysql")]
+pub use portadb_mysql as sqlx_mysql;
+#[cfg(feature = "sqlx-mysql")]
+pub use portadb_mysql::{Connection as SqlxMySqlConnection, Driver as SqlxMySqlDriver};
+
 pub use portadb_redis as redis;
 pub use portadb_redis::{Connection as RedisConnection, Driver as RedisDriver};
 
