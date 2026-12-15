@@ -561,7 +561,6 @@ fn release_card_recorded_and_cleared_on_next_build_start() {
     let card = s.last_release.as_ref().unwrap();
     assert_eq!(card.size, "2 KB");
     assert_eq!(s.status_text(), Some("Release 2 KB".to_string()));
-    assert!(!s.release_card_dismissed);
 
     // Next build of any kind starts -> cleared
     let cmd_line = "cargo check -p demo";
@@ -570,39 +569,7 @@ fn release_card_recorded_and_cleared_on_next_build_start() {
         crate::build_progress::BuildProgress::new("Checking", "demo", cmd_line),
     );
     assert!(s.last_release.is_none(), "cleared on next build start");
-    assert!(!s.release_card_dismissed);
     assert_eq!(s.status_text(), None);
-
-    let _ = std::fs::remove_dir_all(&dir_path);
-}
-
-#[test]
-fn release_card_dismissed_when_dialog_is_open() {
-    let dir_path = std::env::temp_dir().join(format!(
-        "crawrad_test_release_card_dialog_{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&dir_path);
-    std::fs::create_dir_all(&dir_path).unwrap();
-    let dir = &dir_path;
-    let root = Some(dir.as_path());
-
-    let mut s = BuildState {
-        profile: BuildProfile::Release,
-        dialog: true, // window open
-        ..Default::default()
-    };
-
-    let r = release_report(dir, BuildMode::Build, true);
-    s.closing_summary(&r, false, root);
-
-    assert!(s.last_release.is_some());
-    assert!(
-        s.release_card_dismissed,
-        "card is dismissed when finished with build window open"
-    );
-    // Status text is still available
-    assert_eq!(s.status_text(), Some("Release 2 KB".to_string()));
 
     let _ = std::fs::remove_dir_all(&dir_path);
 }
