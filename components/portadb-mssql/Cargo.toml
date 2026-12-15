@@ -1,0 +1,22 @@
+[package]
+name = "portadb-mssql"
+publish = false
+version = "0.1.0"
+edition = "2024"
+authors = ["PortaDB Contributors"]
+description = "PortaDB provider: SQL Server through tiberius"
+license = "MIT OR Apache-2.0"
+keywords = ["database", "sql", "portadb"]
+categories = ["database"]
+
+[dependencies]
+portadb-core = { path = "../portadb-core" }
+tiberius = { version = "0.13", default-features = false, features = ["tds73", "rustls", "chrono", "rust_decimal"] }
+chrono = "0.4"
+rust_decimal = "1"
+tokio = { version = "1.43", features = ["net", "sync", "rt", "time"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+futures-util = { version = "0.3", default-features = false }
+
+[dev-dependencies]
+tokio = { version = "1.43", features = ["full"] }

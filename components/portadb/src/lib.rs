@@ -117,6 +117,8 @@ pub use drivers::SqlxDriver;
 pub use drivers::SqlxMySqlDriver;
 #[cfg(feature = "sqlx-postgres")]
 pub use drivers::SqlxPostgresDriver;
+#[cfg(feature = "mssql")]
+pub use drivers::{MsSqlConnection, MsSqlDriver};
 
 /// Connects to a database using the provided configuration options.
 ///

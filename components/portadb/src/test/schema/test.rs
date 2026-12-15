@@ -18,3 +18,26 @@ fn map_mysql_type_maps_standard_mysql_types() {
     assert_eq!(map_mysql_type("datetime"), DataType::Text);
     assert_eq!(map_mysql_type("date"), DataType::Text);
 }
+
+#[test]
+fn map_sqlserver_type_maps_standard_sqlserver_types() {
+    assert_eq!(map_sqlserver_type("int"), DataType::Integer);
+    assert_eq!(map_sqlserver_type("bigint"), DataType::Integer);
+    assert_eq!(map_sqlserver_type("smallint"), DataType::Integer);
+    assert_eq!(map_sqlserver_type("tinyint"), DataType::Integer);
+    assert_eq!(map_sqlserver_type("nvarchar"), DataType::Text);
+    assert_eq!(map_sqlserver_type("varchar"), DataType::Text);
+    assert_eq!(map_sqlserver_type("ntext"), DataType::Text);
+    assert_eq!(map_sqlserver_type("uniqueidentifier"), DataType::Text);
+    assert_eq!(map_sqlserver_type("xml"), DataType::Text);
+    assert_eq!(map_sqlserver_type("float"), DataType::Real);
+    assert_eq!(map_sqlserver_type("real"), DataType::Real);
+    assert_eq!(map_sqlserver_type("decimal"), DataType::Real);
+    assert_eq!(map_sqlserver_type("numeric"), DataType::Real);
+    assert_eq!(map_sqlserver_type("money"), DataType::Real);
+    assert_eq!(map_sqlserver_type("varbinary"), DataType::Blob);
+    assert_eq!(map_sqlserver_type("image"), DataType::Blob);
+    assert_eq!(map_sqlserver_type("bit"), DataType::Boolean);
+    assert_eq!(map_sqlserver_type("datetime2"), DataType::Text);
+    assert_eq!(map_sqlserver_type("date"), DataType::Text);
+}

@@ -232,6 +232,44 @@ pub struct MySqlProvider {
     pub port: i64,
 }
 
+/// Microsoft SQL Server via `tiberius`.
+#[derive(Component, Debug, Clone, PartialEq, Eq)]
+#[crawrad(
+    display = "SQL Server Provider (tiberius)",
+    palette = "Data",
+    prefix = "ms",
+    size = (28.0, 28.0),
+    visual = false,
+    provides = ["DbProvider"]
+)]
+#[requires(crate = "portadb", version = "0.1", features = ["mssql"])]
+#[icon(
+    move_to(10.0, 1.0),
+    line_to(10.0, 8.0),
+    line_to(3.5, 9.5),
+    close_path(),
+    fill(),
+    move_to(6.0, 15.0),
+    line_to(6.0, 8.0),
+    line_to(12.5, 6.5),
+    close_path(),
+    fill()
+)]
+pub struct MsSqlProvider {
+    /// Where the server is located.
+    #[prop(display = "Host", category = "behavior", default = "localhost")]
+    pub host: String,
+    /// The server port.
+    #[prop(
+        display = "Port",
+        category = "behavior",
+        default = 1433,
+        min = 1,
+        max = 65535
+    )]
+    pub port: i64,
+}
+
 /// Redis.
 ///
 /// **Without `features`**, and not by omission: `redis` is the only one not
@@ -279,6 +317,15 @@ impl Default for MySqlProvider {
         Self {
             host: String::from("localhost"),
             port: 3306,
+        }
+    }
+}
+
+impl Default for MsSqlProvider {
+    fn default() -> Self {
+        Self {
+            host: String::from("localhost"),
+            port: 1433,
         }
     }
 }
@@ -465,6 +512,7 @@ crawrad_component::manifest!(
     SqliteSqlxProvider,
     PostgresProvider,
     MySqlProvider,
+    MsSqlProvider,
     RedisProvider,
     Connection,
     Dataset,
@@ -532,13 +580,14 @@ mod tests {
         }
     }
 
-    /// The six native providers, as each is written in the manifest.
+    /// The seven native providers, as each is written in the manifest.
     const ENGINES: &[&str] = &[
         MemoryProvider::CRAWRAD_COMPONENT_JSON,
         SqliteProvider::CRAWRAD_COMPONENT_JSON,
         SqliteSqlxProvider::CRAWRAD_COMPONENT_JSON,
         PostgresProvider::CRAWRAD_COMPONENT_JSON,
         MySqlProvider::CRAWRAD_COMPONENT_JSON,
+        MsSqlProvider::CRAWRAD_COMPONENT_JSON,
         RedisProvider::CRAWRAD_COMPONENT_JSON,
     ];
 
@@ -613,6 +662,7 @@ mod tests {
             (SqliteSqlxProvider::CRAWRAD_COMPONENT_JSON, "sqlx-sqlite"),
             (PostgresProvider::CRAWRAD_COMPONENT_JSON, "sqlx-postgres"),
             (MySqlProvider::CRAWRAD_COMPONENT_JSON, "sqlx-mysql"),
+            (MsSqlProvider::CRAWRAD_COMPONENT_JSON, "mssql"),
         ] {
             assert!(
                 bloco.contains(&format!("\"{feature}\"")),
