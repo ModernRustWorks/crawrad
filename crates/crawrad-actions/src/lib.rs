@@ -1128,6 +1128,10 @@ pub enum FileEffect {
     /// here — the action does not touch files, otherwise an agent could not execute it
     /// with `preview`.
     Generate,
+    /// Read the form's database schema through `crawrad-dbprobe` and write
+    /// `portadb-schema.json` into the project. The action declares the intent;
+    /// the shell runs the probe and writes the file.
+    RefreshSchemaSnapshot,
     /// Compile and run the generated project.
     ///
     /// Always generates beforehand: running what was on disk while the design on
@@ -3631,6 +3635,23 @@ fn base_catalogue() -> Vec<Action> {
         enabled: Need::FormInProject.only(),
         execute: |_| Effect {
             file: Some(FileEffect::Generate),
+            ..Effect::none()
+        },
+    });
+
+    v.push(Action {
+        id: "project.refresh_schema_snapshot",
+        label: "Refresh Schema Snapshot",
+        hint: "Read the database's tables and columns into portadb-schema.json, the snapshot query! checks SQL against",
+        group: "Project",
+        place: Place::TOP,
+        shortcut: None,
+        params: &[],
+        view: ViewAffinity::Any,
+        // It reads the FORM's Connection: no form, nothing to read.
+        enabled: Need::Form.only(),
+        execute: |_| Effect {
+            file: Some(FileEffect::RefreshSchemaSnapshot),
             ..Effect::none()
         },
     });

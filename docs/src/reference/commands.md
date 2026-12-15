@@ -176,6 +176,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Open code | — | — | Open the generated project in your editor | `project.open_editor` |
 | Open in editor | — | — | Open a file of the project in a tab, next to the design | `editor.open` |
 | Generate | — | `Ctrl+F9` | Generate the Cargo project — with the PROJECT's generator, not the surface selector | `project.generate` |
+| Refresh Schema Snapshot | — | — | Read the database's tables and columns into portadb-schema.json, the snapshot query! checks SQL against | `project.refresh_schema_snapshot` |
 | Build... | `Ctrl+Shift+B` | `Shift+F9` | Configure targets, profiles and build project | `project.build_manager` |
 | Build All | — | — | Build all workspace members with cargo build --workspace | `project.build_all` |
 | Publish as a Static Folder | — | — | Write the browser build into <project>/publish, ready for any static host | `project.publish_web` |

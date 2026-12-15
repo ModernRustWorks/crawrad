@@ -34,6 +34,7 @@ pub mod problems;
 pub mod quick_open;
 pub mod references;
 pub mod rename;
+pub mod schema_snapshot;
 pub mod source_control;
 pub mod source_control_tool;
 pub mod ui_scale;
@@ -541,6 +542,24 @@ impl HostModel {
             .map(|f| f.field_type.name().to_string())
             .collect();
         Some((fields.into_iter().map(|f| f.name).collect(), kinds))
+    }
+
+    /// Takes a snapshot of the open form's database schema through `crawrad-dbprobe`
+    /// and writes it into `member` as `portadb-schema.json`, returning a status message.
+    pub fn refresh_schema_snapshot(&self, member: Option<&Path>) -> String {
+        let Some(doc) = self.doc() else {
+            return "schema snapshot: no form open".to_string();
+        };
+        let Some(member) = member else {
+            return "schema snapshot: no project".to_string();
+        };
+        let Some(exe) = crate::dataset_columns::probe_next_to_the_ide() else {
+            return format!(
+                "schema snapshot: {}",
+                crate::dataset_columns::PROBE_NOT_FOUND
+            );
+        };
+        schema_snapshot::refresh(doc.ir(), member, &exe)
     }
 
     #[note("hostmodel-design-rows")]

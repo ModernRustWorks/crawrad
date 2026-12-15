@@ -176,14 +176,14 @@ fn undo_and_redo_reach_document() {
 
 /// **Wire 3** — `Save` saves.
 ///
-/// The mutation: `Some(crawrad_actions::FileEffect::Save) => {}`. The Save button starts
+/// The mutation: `Some(FileEffect::Save) => {}`. The Save button starts
 /// never saving, and the `saved` badge in the title keeps saying `saved` because
 /// the revision never changes. Nothing blinks.
 #[test]
 fn save_writes_form_to_disk() {
     let c = compacto();
     assert!(
-        c.contains("Some(crawrad_actions::FileEffect::Save)=>self.salvar(cx)"),
+        c.contains("Some(FileEffect::Save)=>self.salvar(cx)"),
         "the `FileEffect::Save` arm of `apply_effect` does not call `salvar()`.          The Save button goes back to never saving."
     );
     // Since Save All the form's half lives in `save_form`, and `salvar`
@@ -578,7 +578,7 @@ fn run_generates_compiles_and_launches() {
         "without a debug session, `Run` stopped falling through to `rodar_projeto`."
     );
     assert!(
-        c.contains("Some(crawrad_actions::FileEffect::Run{platform})=>"),
+        c.contains("Some(FileEffect::Run{platform})=>"),
         "the `FileEffect::Run` arm of `apply_effect` is gone. Issue #147 is          back: the button dispatches, the action returns the right effect,          and nothing happens."
     );
     assert!(
@@ -603,7 +603,7 @@ fn run_generates_compiles_and_launches() {
         "a refused platform no longer stops the Run: `project.run` would accept          `platform` and then run something else."
     );
     assert!(
-        c.contains("Some(crawrad_actions::FileEffect::Generate)=>self.gerar_projeto(cx)"),
+        c.contains("Some(FileEffect::Generate)=>self.gerar_projeto(cx)"),
         "the `FileEffect::Generate` arm does not call `gerar_projeto`."
     );
 
@@ -1179,9 +1179,7 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
     );
     // And clicking in Explorer arrives via the CATALOG, like every row in the panel.
     assert!(
-        c.contains(
-            "Some(crawrad_actions::FileEffect::OpenInTab(rel))=>self.abrir_aba_relativa(cx,&rel),"
-        ),
+        c.contains("Some(FileEffect::OpenInTab(rel))=>self.abrir_aba_relativa(cx,&rel),"),
         "the `OpenInTab` effect lost its arm in this shell. The Explorer row \
          goes back to being a click that only informs"
     );
