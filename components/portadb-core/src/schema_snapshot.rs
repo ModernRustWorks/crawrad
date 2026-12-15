@@ -23,7 +23,8 @@ use std::ops::ControlFlow;
 
 use serde::{Deserialize, Serialize};
 use sqlparser::ast::{
-    Expr, ObjectName, Query, SelectItem, SetExpr, Statement, TableFactor, Visit, Visitor,
+    AssignmentTarget, Expr, ObjectName, Query, SelectItem, SetExpr, Statement, TableFactor, Visit,
+    Visitor,
 };
 use sqlparser::dialect::{Dialect, GenericDialect, MySqlDialect, PostgreSqlDialect, SQLiteDialect};
 use sqlparser::parser::Parser;
@@ -139,14 +140,27 @@ impl SchemaSnapshot {
     fn check_statement(&self, statement: &Statement) -> Vec<String> {
         let mut seen = Seen::default();
         let _ = statement.visit(&mut seen);
-        if let Statement::Insert(insert) = statement {
-            seen.columns.extend(
+        // The columns a statement WRITES are names, not expressions, so the
+        // walk does not see them: an INSERT's column list, an UPDATE's SET.
+        match statement {
+            Statement::Insert(insert) => seen.columns.extend(
                 insert
                     .columns
                     .iter()
                     .filter_map(last_part)
                     .map(|c| (None, c)),
-            );
+            ),
+            Statement::Update(update) => {
+                for assignment in &update.assignments {
+                    let targets: Vec<&ObjectName> = match &assignment.target {
+                        AssignmentTarget::ColumnName(name) => vec![name],
+                        AssignmentTarget::Tuple(names) => names.iter().collect(),
+                    };
+                    seen.columns
+                        .extend(targets.into_iter().filter_map(last_part).map(|c| (None, c)));
+                }
+            }
+            _ => {}
         }
 
         let mut problems = Vec::new();

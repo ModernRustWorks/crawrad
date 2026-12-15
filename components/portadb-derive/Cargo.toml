@@ -20,6 +20,7 @@ proc-macro = true
 #
 # The same split `crawrad-component-derive` makes, for the same reason.
 [dependencies]
+portadb-core = { path = "../portadb-core", features = ["snapshot"] }
 proc-macro2 = "1.0"
 quote = "1.0"
 syn = { version = "2.0", features = ["full", "extra-traits"] }
