@@ -598,3 +598,62 @@ fn a_field_named_like_the_dataset_s_own_members_is_refused() {
         .to_string();
     assert!(why.contains("Inspector"), "{why}");
 }
+
+/// **A binding goes through the typed field** when the dataset keeps
+/// persistent fields (#126 stage 3): the read is the member, the write is
+/// checked by the field's type, and a binding to a field the dataset does
+/// not declare stops the generation, saying where to add it.
+#[test]
+fn makepad_binds_through_the_typed_field() {
+    let r = catalog();
+    let mut d = bound_form(&r);
+    let field = |id: &str, name: &str, column: &str, kind: &str| {
+        let mut n = r
+            .instantiate("Field", id.to_string(), Rect::new(0.0, 0.0, 28.0, 28.0))
+            .expect("Field instantiates");
+        n.set_name(name);
+        n.props.insert("field".into(), Value::Str(column.into()));
+        n.props.insert("data_type".into(), Value::Enum(kind.into()));
+        n
+    };
+    d.add_child("dst1", field("field1", "name", "name", "text"))
+        .unwrap();
+    d.add_child("dst1", field("field2", "active_field", "active", "boolean"))
+        .unwrap();
+
+    let out = generate_designer(&GeradorMakepad, &d, &r);
+    assert!(
+        out.contains("let val = self.form.dst1.name.text();"),
+        "{out}"
+    );
+    assert!(
+        out.contains("let val = self.form.dst1.active_field.text();"),
+        "{out}"
+    );
+    assert!(
+        out.contains("self.form.dst1.name.set_text(&current)"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("field_or_create(\"name\")"),
+        "no string lookup left for a typed field"
+    );
+
+    // The egui target keeps the string path: its dataset has no typed member.
+    let egui = generate_designer(&GeradorRxp, &d, &r);
+    assert!(egui.contains("field_or_create(\"name\")"), "{egui}");
+
+    // A binding to a field the dataset does not declare is refused.
+    let mut wrong = bound_form(&r);
+    wrong
+        .add_child("dst1", field("field1", "name", "name", "text"))
+        .unwrap();
+    let why = GeradorMakepad
+        .gerar(&wrong, "app", &r)
+        .expect_err("`active` is not declared")
+        .to_string();
+    assert!(
+        why.contains("not a field of `dst1`") && why.contains("dst1.Fields"),
+        "{why}"
+    );
+}

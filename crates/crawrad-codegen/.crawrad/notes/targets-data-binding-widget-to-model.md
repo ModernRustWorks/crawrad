@@ -7,7 +7,7 @@ author:
 created: 
 title: "widget_to_model"
 tags: []
-signature: "fn widget_to_model (c : & BoundControl , form : & str , indent : & str) -> String"
+signature: "fn widget_to_model (c : & BoundControl , form : & str , indent : & str , typed : bool) -> String"
 ---
 
 Generates widget to model writeback code for one control.
