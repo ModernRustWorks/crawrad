@@ -81,8 +81,10 @@ fn dialect_from_url(url: &str) -> &'static str {
         "sqlite"
     } else if scheme.eq_ignore_ascii_case("postgres") || scheme.eq_ignore_ascii_case("postgresql") {
         "postgres"
-    } else if scheme.eq_ignore_ascii_case("mysql") {
+    } else if scheme.eq_ignore_ascii_case("mysql") || scheme.eq_ignore_ascii_case("mariadb") {
         "mysql"
+    } else if scheme.eq_ignore_ascii_case("mssql") || scheme.eq_ignore_ascii_case("sqlserver") {
+        "mssql"
     } else {
         ""
     }
