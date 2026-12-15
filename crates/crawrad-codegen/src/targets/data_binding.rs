@@ -30,7 +30,21 @@ pub struct BoundControl {
     /// The dataset's typed member for `column`, when the dataset keeps
     /// persistent fields (#126 stage 3): the Makepad target then reads and
     /// writes through it, so a wrong name does not compile.
-    pub member: Option<String>,
+    pub member: Option<TypedMember>,
+}
+
+/// The typed field a binding goes through, and the handlers its `Field`
+/// wires (#126): each `None` when the event is not wired.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedMember {
+    /// The member of the dataset's type (`name` in `dst1.name`).
+    pub name: String,
+    /// `OnGetText`: the text the controls show for the value.
+    pub get_text: Option<String>,
+    /// `OnSetText`: the typed text, before it is read as a value.
+    pub set_text: Option<String>,
+    /// `OnValidate`: the value, before it is kept.
+    pub validate: Option<String>,
 }
 
 #[note("targets-data-binding-datasetaction")]
@@ -211,7 +225,7 @@ fn typed_member(
     dataset: &str,
     column: &str,
     control: &str,
-) -> Result<Option<String>, Erro> {
+) -> Result<Option<TypedMember>, Erro> {
     let Some(node) = doc.node(dataset) else {
         return Ok(None);
     };
@@ -220,7 +234,25 @@ fn typed_member(
         return Ok(None);
     }
     match fields.into_iter().find(|(_, f)| f.name == column) {
-        Some((member, _)) => Ok(Some(member)),
+        Some((member, _)) => {
+            let field = node
+                .children
+                .iter()
+                .filter_map(|id| doc.node(id))
+                .find(|n| crate::identificador(n.name()).is_ok_and(|m| m == member));
+            let handler = |event: &str| -> Result<Option<String>, Erro> {
+                match field.and_then(|n| n.events.get(event)) {
+                    Some(h) if !h.trim().is_empty() => Ok(Some(crate::identificador(h)?)),
+                    _ => Ok(None),
+                }
+            };
+            Ok(Some(TypedMember {
+                get_text: handler("on_field_get_text")?,
+                set_text: handler("on_field_set_text")?,
+                validate: handler("on_field_validate")?,
+                name: member,
+            }))
+        }
         None => Err(Erro::Message(format!(
             "`{control}` is bound to `{column}`, which is not a field of `{}`: add it in {}.Fields, or bind another field",
             node.name(),
@@ -410,7 +442,7 @@ fn model_to_widget(
         // Through the typed member when there is one: a field the dataset
         // does not declare is then a compile error, not an empty string.
         let (bind, read) = match (&c.member, typed) {
-            (Some(m), true) => ("_adapter", format!("{form}{ds}.{m}.text()")),
+            (Some(m), true) => ("_adapter", typed_read(m, form, ds)),
             _ => ("adapter", format!("adapter.field_or_create({col}).get()")),
         };
         code.push_str(&format!(
@@ -442,7 +474,13 @@ fn widget_to_model(c: &BoundControl, form: &str, indent: &str, typed: bool) -> S
     } else {
         format!("{form}{name}.checked.to_string()")
     };
+    if let (Some(m), true) = (&c.member, typed)
+        && (m.set_text.is_some() || m.validate.is_some())
+    {
+        return typed_write_with_events(m, &current, form, indent, ds, name, prop);
+    }
     if let (Some(m), true) = (&c.member, typed) {
+        let m = &m.name;
         // The field's type checks what was typed: a refusal is the dataset's
         // error to show, never a value kept in the wrong type.
         return format!(
@@ -462,6 +500,79 @@ fn widget_to_model(c: &BoundControl, form: &str, indent: &str, typed: bool) -> S
          {indent}if current != self.{name}_{prop}_bound {{\n\
          {indent}    if let Some(ref adapter) = self.{ds}_adapter {{\n\
          {indent}        adapter.field_or_create({col}).set(current.clone());\n\
+         {indent}    }}\n\
+         {indent}    self.{name}_{prop}_bound = current;\n\
+         {indent}}}\n"
+    )
+}
+
+/// The read of a typed field's text, through its `OnGetText` when wired:
+/// the handler gets the value and may change the text the control shows.
+fn typed_read(m: &TypedMember, form: &str, ds: &str) -> String {
+    let field = format!("{form}{ds}.{}", m.name);
+    match &m.get_text {
+        None => format!("{field}.text()"),
+        Some(h) => format!(
+            "{{\n\
+             \x20               let mut text = {field}.text();\n\
+             \x20               if let Ok(value) = {field}.value() {{\n\
+             \x20                   {form}{h}(&value, &mut text);\n\
+             \x20               }}\n\
+             \x20               text\n\
+             \x20           }}"
+        ),
+    }
+}
+
+/// The write of a typed field whose `Field` wires `OnSetText` or
+/// `OnValidate`: the text goes through `OnSetText`, is read by the field's
+/// type, and the value through `OnValidate` -- any refusal is the dataset's
+/// error, and nothing is kept.
+fn typed_write_with_events(
+    m: &TypedMember,
+    current: &str,
+    form: &str,
+    indent: &str,
+    ds: &str,
+    name: &str,
+    prop: &str,
+) -> String {
+    let field = format!("{form}{ds}.{}", m.name);
+    // `mut` only where a handler writes: the app's own build denies warnings
+    let (text_let, set) = match &m.set_text {
+        Some(h) => (
+            "let mut text",
+            format!("{indent}        {form}{h}(&mut text);\n"),
+        ),
+        None => ("let text", String::new()),
+    };
+    let check = match &m.validate {
+        Some(h) => format!(
+            "{indent}            Ok(value) => {{\n\
+             {indent}                let mut error = String::new();\n\
+             {indent}                {form}{h}(&value, &mut error);\n\
+             {indent}                if error.is_empty() {{\n\
+             {indent}                    {field}.set(&value)\n\
+             {indent}                }} else {{\n\
+             {indent}                    Err(error)\n\
+             {indent}                }}\n\
+             {indent}            }}\n"
+        ),
+        None => format!("{indent}            Ok(value) => {field}.set(&value),\n"),
+    };
+    format!(
+        "{indent}let current = {current};\n\
+         {indent}if current != self.{name}_{prop}_bound {{\n\
+         {indent}    if self.{ds}_adapter.is_some() {{\n\
+         {indent}        {text_let} = current.clone();\n\
+         {set}\
+         {indent}        let kept = match {field}.descriptor().parse(&text) {{\n\
+         {check}\
+         {indent}            Err(err) => Err(err),\n\
+         {indent}        }};\n\
+         {indent}        if let Err(err) = kept {{\n\
+         {indent}            self.{ds}_error = Some(err);\n\
+         {indent}        }}\n\
          {indent}    }}\n\
          {indent}    self.{name}_{prop}_bound = current;\n\
          {indent}}}\n"

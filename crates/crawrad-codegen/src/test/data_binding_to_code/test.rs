@@ -103,6 +103,16 @@ fn generate_designer(g: &dyn Gerador, d: &Document, r: &Registry) -> String {
         .conteudo
 }
 
+/// Every file the target writes, the user's included.
+fn generate_user(g: &dyn Gerador, d: &Document, r: &Registry) -> String {
+    g.gerar(d, "app", r)
+        .expect("target generates")
+        .into_iter()
+        .map(|a| a.conteudo)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[test]
 fn makepad_generates_adapter_and_sync_and_writeback() {
     let r = catalog();
@@ -655,5 +665,71 @@ fn makepad_binds_through_the_typed_field() {
     assert!(
         why.contains("not a field of `dst1`") && why.contains("dst1.Fields"),
         "{why}"
+    );
+}
+
+/// **A field's events run on the binding's way** (#126): `OnGetText` shapes
+/// the text the control shows, `OnSetText` the text it typed, and
+/// `OnValidate` may refuse the value before it is kept. The user's file
+/// gets each handler with the Field's own signature.
+#[test]
+fn makepad_runs_a_field_s_events_on_the_binding() {
+    let r = catalog();
+    let mut d = bound_form(&r);
+    let mut name = r
+        .instantiate(
+            "Field",
+            "field1".to_string(),
+            Rect::new(0.0, 0.0, 28.0, 28.0),
+        )
+        .expect("Field instantiates");
+    name.set_name("name");
+    name.props.insert("field".into(), Value::Str("name".into()));
+    name.events
+        .insert("on_field_get_text".into(), "name_get_text".into());
+    name.events
+        .insert("on_field_set_text".into(), "name_set_text".into());
+    name.events
+        .insert("on_field_validate".into(), "name_validate".into());
+    d.add_child("dst1", name).unwrap();
+    let mut active = r
+        .instantiate(
+            "Field",
+            "field2".to_string(),
+            Rect::new(0.0, 0.0, 28.0, 28.0),
+        )
+        .expect("Field instantiates");
+    active.set_name("active_field");
+    active
+        .props
+        .insert("field".into(), Value::Str("active".into()));
+    d.add_child("dst1", active).unwrap();
+
+    let out = generate_designer(&GeradorMakepad, &d, &r);
+    assert!(
+        out.contains("self.form.name_get_text(&value, &mut text);"),
+        "{out}"
+    );
+    assert!(out.contains("self.form.name_set_text(&mut text);"), "{out}");
+    assert!(
+        out.contains("self.form.name_validate(&value, &mut error);"),
+        "{out}"
+    );
+    // a field with no event keeps the short path
+    assert!(
+        out.contains("let val = self.form.dst1.active_field.text();"),
+        "{out}"
+    );
+
+    let user = generate_user(&GeradorMakepad, &d, &r);
+    assert!(
+        user.contains(
+            "pub fn name_validate(&mut self, _value: &crawrad_binding::FieldValue, _error: &mut String)"
+        ),
+        "{user}"
+    );
+    assert!(
+        user.contains("pub fn name_set_text(&mut self, _text: &mut String)"),
+        "{user}"
     );
 }
