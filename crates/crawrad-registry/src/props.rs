@@ -122,6 +122,22 @@ pub const SUMMARY_OPTIONS: &[&str] = &["smNone", "smSum", "smCount", "smAvg", "s
 
 pub const FILTER_KIND_OPTIONS: &[&str] = &["fkAuto", "fkText", "fkList", "fkRange", "fkDate"];
 
+/// A dataset field's type, in our own system (#126): the names of
+/// `crawrad_ir::field::FieldType::ALL`, in its order. A test holds the two
+/// equal, so a type added there cannot be missing here.
+pub const DATA_TYPE_OPTIONS: &[&str] = &[
+    "text",
+    "memo",
+    "integer",
+    "float",
+    "decimal",
+    "boolean",
+    "date",
+    "time",
+    "timestamp",
+    "bytes",
+];
+
 pub const COLUMN_EDITOR_OPTIONS: &[&str] = &[
     "edAuto", "edText", "edNumber", "edDate", "edList", "edCheck", "edLookup", "edButton",
 ];
@@ -2700,6 +2716,18 @@ impl Props {
             PropKind::Enum(FILTER_KIND_OPTIONS),
         )
         .with_options(FILTER_KIND_OPTIONS)
+    }
+
+    /// A dataset field's type (#126), one of [`DATA_TYPE_OPTIONS`].
+    pub fn data_type(default: &'static str) -> PropDesc {
+        PropDesc::new_typed(
+            "data_type",
+            "DataType",
+            Value::Enum(default.to_string()),
+            Category::Data,
+            PropKind::Enum(DATA_TYPE_OPTIONS),
+        )
+        .with_options(DATA_TYPE_OPTIONS)
     }
 
     /// Whether this column requires a non-empty value.

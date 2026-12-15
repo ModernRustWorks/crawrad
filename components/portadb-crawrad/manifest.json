@@ -395,6 +395,8 @@
       "prefix": "dst",
       "default_size": [28.0, 28.0],
       "visual": false,
+      "children": "collection",
+      "item_class": "Field",
       "private_state": false,
       "targets": ["*"],
       "provides": ["DbDataset", "DbRowSource"],

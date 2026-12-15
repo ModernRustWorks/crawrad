@@ -53,14 +53,11 @@ impl IdeApp {
         let Some(lista) = self.actions.clone() else {
             return;
         };
-        let grid = self
-            .host
-            .design_rows(self.membro().as_deref())
-            .remove(&lista);
+        let fields = (self.host.fields_to_add(self.membro().as_deref(), &lista)).map(|f| f.0);
         let (Some(reg), Some(d)) = (self.designer.registry.as_deref(), self.host.doc()) else {
             return;
         };
-        let columns = grid.as_ref().map(|g| g.columns());
+        let columns = fields.as_deref();
         let owners = action_list::owners_after_open(d.ir(), &self.actions_stack, &lista);
         let st =
             action_list::state_with_owners(d.ir(), reg, &owners, self.host.selection(), columns);
@@ -148,13 +145,12 @@ impl IdeApp {
         if subir || descer {
             self.mover_acao(cx, &lista, if subir { -1 } else { 1 });
         }
-        if dlg.button(id!(act_fields)).clicked(actions) {
-            let dt = self.host.design_rows(self.membro().as_deref());
-            if let Some(gr) = dt.get(&lista) {
-                let args = action_list::add_all_fields_args(&lista, gr.columns(), gr.kinds());
-                self.execute_with(cx, action_list::ACTION_ADD_ALL_FIELDS, args);
-                self.redraw_actions(cx);
-            }
+        if dlg.button(id!(act_fields)).clicked(actions)
+            && let Some((names, kinds)) = self.host.fields_to_add(self.membro().as_deref(), &lista)
+        {
+            let args = action_list::add_all_fields_args(&lista, &names, &kinds);
+            self.execute_with(cx, action_list::ACTION_ADD_ALL_FIELDS, args);
+            self.redraw_actions(cx);
         }
         if dlg.button(id!(act_back)).clicked(actions)
             && let Some((up, came_from)) = action_list::owners_after_back(&self.actions_stack)

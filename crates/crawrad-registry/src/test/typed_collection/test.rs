@@ -135,3 +135,25 @@ fn grid_column_has_on_draw_cell_event() {
         .expect("on_draw_cell event exists on GridColumn");
     assert_eq!(ev.display, "OnDrawCell");
 }
+
+/// **A dataset's fields are a collection of `Field`** (#126): the class is in
+/// the catalogue, and its `DataType` offers exactly our own field types, in
+/// their order -- a type added to `FieldType` cannot be missing from the
+/// Inspector.
+#[test]
+fn the_field_class_offers_exactly_our_field_types() {
+    let r = Registry::builtin();
+    let field = r.get("Field").expect("Field is in the catalogue");
+    assert!(!field.visual);
+    let names: Vec<&str> = crawrad_ir::field::FieldType::ALL
+        .iter()
+        .map(|t| t.name())
+        .collect();
+    assert_eq!(crate::props::DATA_TYPE_OPTIONS, names.as_slice());
+    let data_type = field
+        .props
+        .iter()
+        .find(|p| p.key == "data_type")
+        .expect("data_type");
+    assert_eq!(data_type.default, crawrad_ir::Value::Enum("text".into()));
+}

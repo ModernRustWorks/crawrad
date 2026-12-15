@@ -48,6 +48,9 @@ use crawrad_note::note;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+/// The class of a dataset's field items in the form (#126).
+pub const FIELD_CLASS: &str = "Field";
+
 #[note("field-fieldtype")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum FieldType {
@@ -106,6 +109,11 @@ impl FieldType {
             FieldType::Timestamp => "timestamp",
             FieldType::Bytes => "bytes",
         }
+    }
+
+    /// The type a [`FieldType::name`] names, as a form stores it.
+    pub fn from_name(name: &str) -> Option<FieldType> {
+        FieldType::ALL.into_iter().find(|t| t.name() == name)
     }
 
     #[note("field-fieldtype-has-portadb-source")]
@@ -335,6 +343,39 @@ impl FieldDescriptor {
             field_type,
             nullable: true,
         }
+    }
+
+    /// **A dataset's persistent fields** (#126): its `Field` items, in the
+    /// order the form keeps them -- what the generator types `dataset.name`
+    /// from, with no database to ask.
+    ///
+    /// An item with no field name is skipped (it names nothing), and an
+    /// unknown `data_type` reads as text, the type every value can be shown
+    /// as, rather than dropping a field the person declared.
+    pub fn of_dataset(doc: &crate::Document, dataset: &crate::Node) -> Vec<FieldDescriptor> {
+        dataset
+            .children
+            .iter()
+            .filter_map(|id| doc.node(id))
+            .filter(|n| n.class == FIELD_CLASS)
+            .filter_map(|n| {
+                let name = match n.props.get("field") {
+                    Some(crate::Value::Str(s)) if !s.trim().is_empty() => s.trim().to_string(),
+                    _ => return None,
+                };
+                let field_type = match n.props.get("data_type") {
+                    Some(crate::Value::Enum(t) | crate::Value::Str(t)) => FieldType::from_name(t),
+                    _ => None,
+                };
+                let required = matches!(n.props.get("required"), Some(crate::Value::Bool(true)));
+                let descriptor = FieldDescriptor::new(name, field_type.unwrap_or(FieldType::Text));
+                Some(if required {
+                    descriptor.not_null()
+                } else {
+                    descriptor
+                })
+            })
+            .collect()
     }
 
     #[note("field-fielddescriptor-not-null")]

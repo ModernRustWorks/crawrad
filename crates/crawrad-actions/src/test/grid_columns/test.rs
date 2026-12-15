@@ -155,3 +155,35 @@ fn open_collection_takes_a_grid_and_refuses_a_button() {
             .is_some_and(|s| s.contains("no item collection"))
     );
 }
+
+/// **A dataset's fields** (#126): one `Field` per field, typed in our own
+/// system whether the kind came as our name or the probe's spelling.
+#[test]
+fn a_dataset_gets_one_typed_field_per_field() {
+    let mut r = Registry::builtin();
+    let mut dataset = crawrad_registry::components::grid::grid();
+    dataset.class = "Dataset";
+    dataset.children = crawrad_registry::Children::Collection { item: "Field" };
+    r.register(dataset);
+    let mut doc = Document::new("form_main", "Form");
+    doc.add_child("form_main", Node::new("dst1", "Dataset"))
+        .unwrap();
+    let (mut d, a) = (Doc::new(doc), Clipboard::default());
+    let e = add_all_fields(
+        &ctx(&d, &r, &a),
+        "dst1",
+        &["id", "price"],
+        &["integer", "REAL"],
+    );
+    d.apply(e.transaction.expect("fields added")).unwrap();
+    let ir = d.ir();
+    let fields = crawrad_ir::field::FieldDescriptor::of_dataset(ir, ir.node("dst1").unwrap());
+    let types: Vec<_> = fields
+        .iter()
+        .map(|f| (f.name.as_str(), f.field_type))
+        .collect();
+    assert_eq!(
+        types,
+        vec![("id", FieldType::Integer), ("price", FieldType::Float)]
+    );
+}

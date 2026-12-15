@@ -4974,6 +4974,7 @@ fn e_visual_no_canvas(class: &str) -> bool {
             | "StatusPanel"
             | "ListColumn"
             | "GridColumn"
+            | "Field"
             | "StyleRule"
     )
 }

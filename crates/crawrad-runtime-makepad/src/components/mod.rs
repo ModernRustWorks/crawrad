@@ -47,6 +47,7 @@ pub mod declarado;
 pub mod drawer;
 pub mod drawing;
 pub mod edit;
+pub mod field;
 pub mod generic;
 pub mod grid;
 pub mod grid_column;
@@ -110,6 +111,7 @@ static DESENHOS: &[&'static dyn ComponentDrawing] = &[
     &mask_edit::Drawing,
     &grid::Desenho,
     &grid_column::Drawing,
+    &field::Drawing,
     &style_rule::Drawing,
     &group_box::Desenho,
     &image::Drawing,

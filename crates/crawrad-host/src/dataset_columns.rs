@@ -177,9 +177,15 @@ impl DatasetColumns {
                 _ => None,
             })
         });
+        // And every dataset that keeps persistent fields (#126): its Add all
+        // fields reads the table's from here.
+        let datasets = (doc.nodes.values())
+            .filter(|n| n.class == "Dataset")
+            .map(|n| n.id.as_str());
         // A key asked twice is skipped by the cache check below.
         let wanted: Vec<Key> = bound
             .chain(referenced)
+            .chain(datasets)
             .filter_map(|id| key_of(doc, project_dir, id))
             .collect();
         for key in wanted {
