@@ -36,6 +36,58 @@ pub struct Schema {
     pub nullable: Vec<bool>,
 }
 
+/// Reads every table and column of the database at `url` into a
+/// [`SchemaSnapshot`](portadb_core::schema_snapshot::SchemaSnapshot).
+#[note("snapshot")]
+pub fn snapshot(url: &str) -> Result<portadb_core::schema_snapshot::SchemaSnapshot, String> {
+    check_url(url)?;
+    let options = portadb::ConnectOptions::new(url);
+    let dialect = dialect_from_url(url);
+    block_on(async {
+        let engine = portadb::Engine::connect(&options)
+            .await
+            .map_err(|e| e.to_string())?;
+        let tables = portadb::SchemaInspector::inspect_tables(&engine)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut out = portadb_core::schema_snapshot::SchemaSnapshot::new(dialect);
+        for table in tables {
+            let schema = portadb::SchemaInspector::inspect_table_schema(&engine, &table)
+                .await
+                .map_err(|e| e.to_string())?;
+            let columns = schema
+                .columns()
+                .iter()
+                .map(|c| portadb_core::schema_snapshot::ColumnSnapshot {
+                    name: c.name.clone(),
+                    kind: kind_name(c.data_type).to_string(),
+                    nullable: c.nullable,
+                })
+                .collect();
+            out.tables.insert(
+                table,
+                portadb_core::schema_snapshot::TableSnapshot { columns },
+            );
+        }
+        Ok(out)
+    })
+}
+
+fn dialect_from_url(url: &str) -> &'static str {
+    let Some((scheme, _)) = url.trim().split_once(':') else {
+        return "";
+    };
+    if scheme.eq_ignore_ascii_case("sqlite") {
+        "sqlite"
+    } else if scheme.eq_ignore_ascii_case("postgres") || scheme.eq_ignore_ascii_case("postgresql") {
+        "postgres"
+    } else if scheme.eq_ignore_ascii_case("mysql") {
+        "mysql"
+    } else {
+        ""
+    }
+}
+
 #[note("columns")]
 pub fn columns(url: &str, table: &str) -> Result<Schema, String> {
     check_target(url, table)?;
@@ -209,6 +261,7 @@ pub fn answer(args: &[String]) -> (i32, String) {
     let mut table: Option<String> = None;
     let mut sql: Option<String> = None;
     let mut rows: Option<usize> = None;
+    let mut want_snapshot = false;
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--url" {
@@ -229,6 +282,10 @@ pub fn answer(args: &[String]) -> (i32, String) {
             }
         } else if let Some(val) = args[i].strip_prefix("--table=") {
             table = Some(val.to_string());
+            i += 1;
+            continue;
+        } else if args[i] == "--snapshot" {
+            want_snapshot = true;
             i += 1;
             continue;
         } else if args[i] == "--sql" {
@@ -276,6 +333,12 @@ pub fn answer(args: &[String]) -> (i32, String) {
         let err_json = serde_json::json!({ "error": "missing --url parameter" }).to_string();
         return (1, err_json);
     };
+    if want_snapshot {
+        return match snapshot(&url) {
+            Ok(s) => (0, s.to_json()),
+            Err(err) => (1, serde_json::json!({ "error": err }).to_string()),
+        };
+    }
     if let Some(sql) = sql {
         let answer = sample_sql(&url, &sql, rows.unwrap_or(MAX_SAMPLE_ROWS));
         return match answer {
@@ -333,17 +396,22 @@ pub fn answer(args: &[String]) -> (i32, String) {
     }
 }
 
-fn check_target(url: &str, table: &str) -> Result<(), String> {
+fn check_url(url: &str) -> Result<(), String> {
     if url.trim().is_empty() {
         return Err("URL cannot be empty".to_string());
-    }
-    if table.trim().is_empty() {
-        return Err("table name cannot be empty".to_string());
     }
     // Opening a SQLite file that is not there CREATES it: a probe run at design
     // time must never leave an empty database in the user's project.
     if let Some(path) = sqlite_file(url).filter(|p| !std::path::Path::new(p).exists()) {
         return Err(format!("database file not found: {path}"));
+    }
+    Ok(())
+}
+
+fn check_target(url: &str, table: &str) -> Result<(), String> {
+    check_url(url)?;
+    if table.trim().is_empty() {
+        return Err("table name cannot be empty".to_string());
     }
     Ok(())
 }
@@ -391,3 +459,7 @@ mod tests;
 #[cfg(test)]
 #[path = "test/vocabulary/test.rs"]
 mod vocabulary_tests;
+
+#[cfg(test)]
+#[path = "test/snapshot/test.rs"]
+mod snapshot_tests;
