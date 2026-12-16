@@ -38,6 +38,7 @@ pub mod schema_snapshot;
 pub mod source_control;
 pub mod source_control_tool;
 pub mod team_lints;
+pub mod templates_tool;
 pub mod ui_scale;
 pub mod word_motion;
 

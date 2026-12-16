@@ -27,6 +27,7 @@ pub mod scm_tool;
 pub mod skills;
 pub mod skills_tool;
 pub mod strings_tool;
+pub mod templates_tool;
 pub mod tools;
 pub mod toolset;
 pub mod view_tool;

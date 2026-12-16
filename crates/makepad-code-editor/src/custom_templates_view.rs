@@ -75,9 +75,15 @@ live_design! {
         width: Fill, height: Fit,
         flow: Down, spacing: 2.0,
         padding: { bottom: 6.0 },
-        prompt = <CheckText> { width: Fill, draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } } }
+        // The hint beside the prompt: under the answer it fell below the
+        // list's edge and was never seen.
+        heading = <View> {
+            width: Fill, height: Fit,
+            flow: Right, spacing: 8.0, align: { y: 0.5 },
+            prompt = <CheckText> { width: Fit, draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } } }
+            hint = <CheckMuted> { width: Fit, height: Fit, draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 7.5 } } }
+        }
         answer = <TextInput> { width: Fill, height: 24.0 }
-        hint = <CheckMuted> { width: Fill, draw_text: { text_style: { font_size: 7.5 } } }
     }
 
     pub CustomTemplatesView = {{CustomTemplatesView}} {
@@ -111,7 +117,7 @@ live_design! {
             text: "Template questions"
         }
         questions = <PortalList> {
-            width: Fill, height: 150.0,
+            width: Fill, height: Fill,
             scroll_bar: <ScrollBar> {}
             QuestionRow = <QuestionRow> {}
         }
@@ -169,12 +175,14 @@ impl Widget for CustomTemplatesView {
                         continue;
                     };
                     let item = list.item(cx, i, live_id!(QuestionRow));
-                    item.label(id!(prompt)).set_text(cx, prompt);
+                    item.label(id!(heading.prompt)).set_text(cx, prompt);
                     let inp = item.text_input(id!(answer));
                     if inp.text() != *ans {
                         inp.set_text(cx, ans);
                     }
-                    item.label(id!(hint)).set_text(cx, hint);
+                    item.label(id!(heading.hint)).set_text(cx, hint);
+                    item.widget(id!(heading.hint))
+                        .set_visible(cx, !hint.is_empty());
                     item.draw_all(cx, scope);
                 }
             }

@@ -173,6 +173,13 @@ impl McpServer {
             self.record_audit(name, args, outcome);
             return result;
         }
+        if let Some(store) = crawrad_project::installed_templates::default_store()
+            && let Some(answer) = crawrad_host::templates_tool::run(&store, name, args)
+        {
+            let (result, outcome) = crawrad_mcp::templates_tool::result(name, answer);
+            self.record_audit(name, args, outcome);
+            return result;
+        }
         // The tools that only read a part of the view: what each answers and
         // the line it says, audited and answered alike.
         let read = match name {
