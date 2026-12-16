@@ -4,14 +4,24 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
 use crate::cargo_template::{CargoTemplate, PlaceholderKind};
+use crate::gallery::{self, GalleryEntry};
 use crate::installed_templates::{self, Installed};
 
 /// One line of the list or of the questions: three texts.
 pub type Line = (String, String, String);
 
-/// What the view draws: `(rows, selected, questions, refusal)`, in the shape
-/// `CustomTemplatesView::set_view` takes.
-pub type Parts = (Vec<Line>, Option<usize>, Vec<Line>, Option<String>);
+/// One row of the public gallery: `(name, category, description, installed)`.
+pub type GalleryLine = (String, String, String, bool);
+
+/// What the view draws: `(rows, selected, questions, gallery_rows, refusal)`,
+/// in the shape `CustomTemplatesView::set_view` takes.
+pub type Parts = (
+    Vec<Line>,
+    Option<usize>,
+    Vec<Line>,
+    Vec<GalleryLine>,
+    Option<String>,
+);
 
 /// State and actions for browsing, installing, configuring, and creating
 /// projects from user-installed `cargo-generate` templates.
@@ -24,12 +34,25 @@ pub struct CustomTemplates {
     answers: BTreeMap<String, String>,
     pub install_text: String,
     refusal: Option<String>,
+    gallery_cache: Option<PathBuf>,
+    gallery_url: String,
+    gallery: Vec<GalleryEntry>,
 }
 
 impl CustomTemplates {
-    /// Opens `store`, lists installed templates, and selects the first if any.
+    /// Opens `store`, lists installed templates, reads cached gallery, and selects the first if any.
     pub fn open(store: PathBuf) -> Self {
+        let gallery_cache = gallery::default_cache();
+        Self::open_with(store, gallery_cache, gallery::GALLERY_URL.to_string())
+    }
+
+    /// Opens `store` with an explicit gallery cache path and URL.
+    pub fn open_with(store: PathBuf, gallery_cache: Option<PathBuf>, gallery_url: String) -> Self {
         let installed = installed_templates::list(&store);
+        let gallery = gallery_cache
+            .as_deref()
+            .and_then(|c| gallery::read_cached(c).ok())
+            .unwrap_or_default();
         let mut model = Self {
             store,
             installed,
@@ -38,6 +61,9 @@ impl CustomTemplates {
             answers: BTreeMap::new(),
             install_text: String::new(),
             refusal: None,
+            gallery_cache,
+            gallery_url,
+            gallery,
         };
         if !model.installed.is_empty() {
             model.select(0);
@@ -77,14 +103,31 @@ impl CustomTemplates {
         }
     }
 
-    /// Returns `(rows, selected, questions, refusal)` for `CustomTemplatesView::set_view`.
+    /// Returns `(rows, selected, questions, gallery_rows, refusal)` for `CustomTemplatesView::set_view`.
     pub fn parts(&self) -> Parts {
         (
             self.rows(),
             self.selected(),
             self.questions(),
+            self.gallery_rows(),
             self.refusal.clone(),
         )
+    }
+
+    /// Returns `(name, category, description, installed)` for each entry in the gallery.
+    pub fn gallery_rows(&self) -> Vec<GalleryLine> {
+        self.gallery
+            .iter()
+            .map(|e| {
+                let installed = self.installed.iter().any(|t| t.id == e.id);
+                (
+                    e.name.clone(),
+                    e.category.clone(),
+                    e.description.clone(),
+                    installed,
+                )
+            })
+            .collect()
     }
 
     /// Returns `(name, category, description)` for each visible installed template.
@@ -172,6 +215,23 @@ impl CustomTemplates {
         (inst.name.clone(), inst.description.clone(), tree)
     }
 
+    /// Runs `f` and keeps its refusal for the screen, as `note` does: every
+    /// action the screen forwards goes through here, so no error is dropped.
+    pub fn noting(&mut self, f: impl FnOnce(&mut Self) -> Result<(), String>) {
+        let r = f(self);
+        self.note(r);
+    }
+
+    /// Installs from `text` (a Git url or a folder), as the Install box does.
+    ///
+    /// # Errors
+    ///
+    /// As [`CustomTemplates::install`].
+    pub fn install_from(&mut self, text: String) -> Result<(), String> {
+        self.install_text = text;
+        self.install()
+    }
+
     /// Installs a template from `install_text` (Git URL or local folder path),
     /// refreshes the list, resets the category filter to All, selects the new
     /// template, and clears `install_text`.
@@ -189,17 +249,28 @@ impl CustomTemplates {
         };
         match result {
             Ok(item) => {
-                self.installed = installed_templates::list(&self.store);
-                self.category_filter = 0;
-                let idx = self
-                    .installed
-                    .iter()
-                    .position(|t| t.id == item.id)
-                    .unwrap_or(0);
-                if !self.installed.is_empty() {
-                    self.select(idx);
-                }
+                self.finish_install(&item.id);
                 self.install_text.clear();
+                Ok(())
+            }
+            Err(err) => {
+                self.refusal = Some(err.clone());
+                Err(err)
+            }
+        }
+    }
+
+    /// Clones the public gallery into the local cache and updates `gallery`.
+    pub fn refresh_gallery(&mut self) -> Result<(), String> {
+        self.refusal = Some("Refreshing the gallery…".to_string());
+        let Some(cache) = self.gallery_cache.as_deref() else {
+            let err = "Could not determine gallery cache folder.".to_string();
+            self.refusal = Some(err.clone());
+            return Err(err);
+        };
+        match gallery::refresh(cache, &self.gallery_url) {
+            Ok(entries) => {
+                self.gallery = entries;
                 self.refusal = None;
                 Ok(())
             }
@@ -208,6 +279,40 @@ impl CustomTemplates {
                 Err(err)
             }
         }
+    }
+
+    /// Installs the gallery template at index `i`, refreshes installed templates, and selects it.
+    pub fn install_from_gallery(&mut self, i: usize) -> Result<(), String> {
+        let Some(entry) = self.gallery.get(i).cloned() else {
+            let err = format!("No gallery template at index {i}.");
+            self.refusal = Some(err.clone());
+            return Err(err);
+        };
+        let Some(cache) = self.gallery_cache.as_deref() else {
+            let err = "Could not determine gallery cache folder.".to_string();
+            self.refusal = Some(err.clone());
+            return Err(err);
+        };
+        match gallery::install(&self.store, cache, &entry) {
+            Ok(item) => {
+                self.finish_install(&item.id);
+                Ok(())
+            }
+            Err(err) => {
+                self.refusal = Some(err.clone());
+                Err(err)
+            }
+        }
+    }
+
+    fn finish_install(&mut self, id: &str) {
+        self.installed = installed_templates::list(&self.store);
+        self.category_filter = 0;
+        let idx = self.installed.iter().position(|t| t.id == id).unwrap_or(0);
+        if !self.installed.is_empty() {
+            self.select(idx);
+        }
+        self.refusal = None;
     }
 
     /// Removes the installed template at filtered index `i` and refreshes the list.

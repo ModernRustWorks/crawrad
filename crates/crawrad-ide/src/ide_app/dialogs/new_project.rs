@@ -623,16 +623,13 @@ impl IdeApp {
             match act {
                 CustomTemplatesAction::None => {}
                 CustomTemplatesAction::Select(i) => custom.select(i),
-                CustomTemplatesAction::Remove(i) => {
-                    let r = custom.remove(i);
-                    custom.note(r);
-                }
-                CustomTemplatesAction::Install(s) => {
-                    custom.install_text = s;
-                    let r = custom.install();
-                    custom.note(r);
-                }
+                CustomTemplatesAction::Remove(i) => custom.noting(|c| c.remove(i)),
+                CustomTemplatesAction::Install(s) => custom.noting(|c| c.install_from(s)),
                 CustomTemplatesAction::Answer(i, t) => custom.answer(i, t),
+                CustomTemplatesAction::RefreshGallery => custom.noting(|c| c.refresh_gallery()),
+                CustomTemplatesAction::InstallFromGallery(i) => {
+                    custom.noting(|c| c.install_from_gallery(i))
+                }
             }
         }
 

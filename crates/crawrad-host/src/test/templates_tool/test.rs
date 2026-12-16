@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::json;
@@ -50,9 +51,12 @@ fn write_template(dir: &Path, toml: &str, files: &[(&str, &str)]) {
 fn every_listed_tool_is_answered_and_nothing_else_is() {
     let guard = TempGuard::new("dispatch");
     let store = guard.path().join("store");
+    let cache = guard.path().join("cache");
+    std::fs::create_dir_all(&cache).expect("create cache dir");
+    std::fs::write(cache.join("index.toml"), "version = 1\n").expect("write index.toml");
     for name in TOOLS {
         assert!(
-            run(&store, name, &json!({})).is_some(),
+            run_with_gallery(&store, &cache, "", name, &json!({})).is_some(),
             "{name} should be answered"
         );
     }
@@ -185,4 +189,115 @@ fn unknown_id_is_refused() {
         .expect("templates.remove handled")
         .expect_err("unknown id must be refused");
     assert!(remove_err.contains("missing-tpl"), "{remove_err}");
+}
+
+#[test]
+fn gallery_lists_and_installs_from_local_repo() {
+    if Command::new("git").arg("--version").output().is_err() {
+        eprintln!("skipping gallery_lists_and_installs_from_local_repo: git not on PATH");
+        return;
+    }
+
+    let guard = TempGuard::new("gallery");
+    let store = guard.path().join("store");
+    let cache = guard.path().join("cache");
+    let repo = guard.path().join("repo");
+    write_template(
+        &repo.join("templates/console-hello"),
+        "[crawrad]\ncategory = \"Console\"\ndescription = \"Hello\"\n",
+        &[("src/main.rs", "fn main() {}\n")],
+    );
+    std::fs::write(
+        repo.join("index.toml"),
+        "version = 1\n\n[[template]]\nid = \"console-hello\"\nname = \"Console hello\"\ncategory = \"Console\"\ndescription = \"Hello\"\npath = \"templates/console-hello\"\n",
+    )
+    .expect("write index.toml");
+
+    assert!(
+        Command::new("git")
+            .arg("init")
+            .current_dir(&repo)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert!(
+        Command::new("git")
+            .args(["add", "."])
+            .current_dir(&repo)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert!(
+        Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "-m",
+                "init",
+            ])
+            .current_dir(&repo)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+
+    let url_s = repo.to_string_lossy().replace('\\', "/");
+    let url = if url_s.starts_with('/') {
+        format!("file://{url_s}")
+    } else {
+        format!("file:///{url_s}")
+    };
+
+    // First call with no cache refreshes automatically.
+    let listed = run_with_gallery(&store, &cache, &url, "templates.gallery", &json!({}))
+        .expect("templates.gallery handled")
+        .expect("templates.gallery succeeds");
+    let entries = listed["templates"].as_array().expect("templates array");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0]["id"], "console-hello");
+    assert_eq!(entries[0]["installed"], false);
+
+    // Install from gallery.
+    let installed = run_with_gallery(
+        &store,
+        &cache,
+        &url,
+        "templates.install_from_gallery",
+        &json!({ "id": "console-hello" }),
+    )
+    .expect("templates.install_from_gallery handled")
+    .expect("templates.install_from_gallery succeeds");
+    assert_eq!(installed["id"], "console-hello");
+
+    // Gallery now reports installed = true.
+    let after = run_with_gallery(
+        &store,
+        &cache,
+        &url,
+        "templates.gallery",
+        &json!({ "refresh": true }),
+    )
+    .expect("templates.gallery handled")
+    .expect("templates.gallery succeeds");
+    assert_eq!(after["templates"][0]["installed"], true);
+
+    // Unknown id is refused.
+    let err = run_with_gallery(
+        &store,
+        &cache,
+        &url,
+        "templates.install_from_gallery",
+        &json!({ "id": "missing" }),
+    )
+    .expect("templates.install_from_gallery handled")
+    .expect_err("unknown gallery id must be refused");
+    assert!(err.contains("missing"), "{err}");
 }

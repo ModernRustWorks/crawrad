@@ -1,33 +1,62 @@
 //! MCP tools for user-installed `cargo-generate` templates (#160).
 //!
-//! All four tools (`templates.list`, `templates.install`, `templates.remove`,
-//! `templates.create`) operate against a template store path via
-//! `crawrad_project::installed_templates` and `CargoTemplate`.
+//! All six tools (`templates.list`, `templates.install`, `templates.remove`,
+//! `templates.create`, `templates.gallery`, `templates.install_from_gallery`)
+//! operate against a template store path via
+//! `crawrad_project::installed_templates`, `gallery`, and `CargoTemplate`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use crawrad_project::cargo_template::{CargoTemplate, PlaceholderKind};
+use crawrad_project::gallery::{self, GalleryEntry, GallerySource};
 use crawrad_project::installed_templates::{self, Installed};
 use serde_json::{Value, json};
 
 /// The tools this module answers, in the order the catalogue lists them.
-pub const TOOLS: [&str; 4] = [
+pub const TOOLS: [&str; 6] = [
     "templates.list",
     "templates.install",
     "templates.remove",
     "templates.create",
+    "templates.gallery",
+    "templates.install_from_gallery",
 ];
 
-/// Runs one `templates.*` tool against `store`.
+/// Runs one `templates.*` tool against `store` using the default gallery cache.
 ///
 /// Returns `None` when `name` is not one of [`TOOLS`].
 pub fn run(store: &Path, name: &str, args: &Value) -> Option<Result<Value, String>> {
+    match name {
+        "templates.gallery" | "templates.install_from_gallery" => {
+            let Some(cache) = gallery::default_cache() else {
+                return Some(Err(
+                    "Could not determine gallery cache directory.".to_string()
+                ));
+            };
+            run_with_gallery(store, &cache, gallery::GALLERY_URL, name, args)
+        }
+        _ => run_with_gallery(store, Path::new(""), "", name, args),
+    }
+}
+
+/// Runs one `templates.*` tool against `store` with an explicit gallery `cache` and `gallery_url`.
+///
+/// Returns `None` when `name` is not one of [`TOOLS`].
+pub fn run_with_gallery(
+    store: &Path,
+    cache: &Path,
+    gallery_url: &str,
+    name: &str,
+    args: &Value,
+) -> Option<Result<Value, String>> {
     let answer = match name {
         "templates.list" => list(store),
         "templates.install" => install(store, args),
         "templates.remove" => remove(store, args),
         "templates.create" => create(store, args),
+        "templates.gallery" => gallery_list(store, cache, gallery_url, args),
+        "templates.install_from_gallery" => install_from_gallery(store, cache, gallery_url, args),
         _ => return None,
     };
     Some(answer)
@@ -159,6 +188,74 @@ fn create(store: &Path, args: &Value) -> Result<Value, String> {
         "project": path_str,
         "said": format!("created {path_str}"),
     }))
+}
+
+fn load_gallery_entries(
+    cache: &Path,
+    gallery_url: &str,
+    force_refresh: bool,
+) -> Result<Vec<GalleryEntry>, String> {
+    if force_refresh {
+        gallery::refresh(cache, gallery_url)
+    } else {
+        match gallery::read_cached(cache) {
+            Ok(entries) => Ok(entries),
+            Err(_) => gallery::refresh(cache, gallery_url),
+        }
+    }
+}
+
+fn gallery_entry_json(entry: &GalleryEntry, installed: bool) -> Value {
+    let source = match &entry.source {
+        GallerySource::Path(p) => json!({ "path": p }),
+        GallerySource::Git { url, subfolder } => json!({ "git": url, "subfolder": subfolder }),
+    };
+    json!({
+        "id": entry.id,
+        "name": entry.name,
+        "category": entry.category,
+        "description": entry.description,
+        "source": source,
+        "installed": installed,
+    })
+}
+
+fn gallery_list(
+    store: &Path,
+    cache: &Path,
+    gallery_url: &str,
+    args: &Value,
+) -> Result<Value, String> {
+    let force_refresh = args["refresh"].as_bool().unwrap_or(false);
+    let entries = load_gallery_entries(cache, gallery_url, force_refresh)?;
+    let installed_ids: HashSet<String> = installed_templates::list(store)
+        .into_iter()
+        .map(|t| t.id)
+        .collect();
+    let templates: Vec<Value> = entries
+        .iter()
+        .map(|e| gallery_entry_json(e, installed_ids.contains(&e.id)))
+        .collect();
+    Ok(json!({ "templates": templates }))
+}
+
+fn install_from_gallery(
+    store: &Path,
+    cache: &Path,
+    gallery_url: &str,
+    args: &Value,
+) -> Result<Value, String> {
+    let Some(id) = text(args, "id") else {
+        return Err("`id` is required: the template id from templates.gallery".to_string());
+    };
+    let entries = load_gallery_entries(cache, gallery_url, false)?;
+    let Some(entry) = entries.into_iter().find(|e| e.id == id) else {
+        return Err(format!("Gallery template '{id}' was not found."));
+    };
+    let item = gallery::install(store, cache, &entry)?;
+    let mut value = entry_json(&item);
+    value["said"] = json!(format!("installed {}", item.id));
+    Ok(value)
 }
 
 #[cfg(test)]

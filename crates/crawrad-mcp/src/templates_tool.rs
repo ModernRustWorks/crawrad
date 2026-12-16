@@ -78,6 +78,33 @@ pub fn definitions() -> Vec<ToolDefinition> {
                 "required": ["id", "name", "folder"]
             }),
         ),
+        def(
+            "templates.gallery",
+            "[Operation: Read] Lists templates in the public CrawRAD gallery (#160). Reads the local cache when present, or clones the gallery over the network when `refresh` is true or nothing is cached",
+            json!({
+                "type": "object",
+                "properties": {
+                    "refresh": {
+                        "type": "boolean",
+                        "description": "When true, clones the gallery over the network to refresh the local cache"
+                    }
+                }
+            }),
+        ),
+        def(
+            "templates.install_from_gallery",
+            "[Operation: Write] Installs a template by `id` from the public CrawRAD gallery into the user's template store (#160). Refreshes the gallery cache over the network first if nothing is cached",
+            json!({
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "The template id from templates.gallery"
+                    }
+                },
+                "required": ["id"]
+            }),
+        ),
     ]
 }
 
@@ -92,7 +119,7 @@ pub fn result(
             ToolCallResult::error_text("templates-refused", why),
             "error",
         ),
-        Ok(data) if name == "templates.list" => {
+        Ok(data) if name == "templates.list" || name == "templates.gallery" => {
             (ToolCallResult::success_read_json(data), "applied")
         }
         Ok(data) => {
