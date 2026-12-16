@@ -124,11 +124,10 @@ my_app/
 ├── .gitignore
 └── my_app/
     ├── Cargo.toml
-    ├── src/
-    │   ├── main.rs
-    │   └── app.rs
-    └── res/
-        └── icon.png
+    └── src/
+        ├── app.rs
+        ├── lib.rs
+        └── main.rs
 ```
 
 ## Multi-window Desktop

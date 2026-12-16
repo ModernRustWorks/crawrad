@@ -102,7 +102,7 @@ pub fn with_default_ext(path: PathBuf, default_ext: &str) -> PathBuf {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
 #[note("file-dialog-build-rfd")]
 fn build_rfd(req: &FileDialogRequest) -> rfd::FileDialog {
     let mut dialog = rfd::FileDialog::new();
@@ -125,7 +125,7 @@ fn build_rfd(req: &FileDialogRequest) -> rfd::FileDialog {
 
 #[note("file-dialog-pick-open")]
 pub fn pick_open(req: &FileDialogRequest) -> Option<Vec<PathBuf>> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
     {
         if let Ok(answer) = std::env::var(CRAWRAD_FILE_DIALOG_ANSWER) {
             return open_answer(&answer, req);
@@ -138,7 +138,7 @@ pub fn pick_open(req: &FileDialogRequest) -> Option<Vec<PathBuf>> {
             dialog.pick_file().map(|p| vec![p])
         }
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
     {
         let _ = req;
         None
@@ -147,7 +147,7 @@ pub fn pick_open(req: &FileDialogRequest) -> Option<Vec<PathBuf>> {
 
 #[note("file-dialog-pick-save")]
 pub fn pick_save(req: &FileDialogRequest) -> Option<PathBuf> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
     {
         if let Ok(answer) = std::env::var(CRAWRAD_FILE_DIALOG_ANSWER) {
             return save_answer(&answer, req);
@@ -158,7 +158,7 @@ pub fn pick_save(req: &FileDialogRequest) -> Option<PathBuf> {
             .save_file()
             .map(|p| with_default_ext(p, &req.default_ext))
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
     {
         let _ = req;
         None

@@ -399,3 +399,27 @@ fn template_matches_and_framework_preview_work() {
     let tree = structure_preview_with_framework(&TEMPLATES[0], "demo", None, Some("slint"));
     assert!(tree.contains("Cargo.toml      slint"), "{tree}");
 }
+
+#[test]
+fn mobile_app_writes_lib_rs_platforms_and_no_fake_icon() {
+    let base = std::env::temp_dir().join(format!("crawrad-mobile-tpl-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let member = create_or_add(
+        None,
+        &base,
+        "my-mobile",
+        "mobile_app",
+        false,
+        crawrad_codegen::AlvoGerador::Makepad,
+    )
+    .unwrap();
+    let lib_rs = std::fs::read_to_string(member.join("src").join("lib.rs")).unwrap();
+    assert_eq!(lib_rs, "pub mod app;\n");
+    let main_rs = std::fs::read_to_string(member.join("src").join("main.rs")).unwrap();
+    assert!(main_rs.contains("my_mobile::app::app_main()"), "{main_rs}");
+    assert!(!member.join("res").join("icon.png").exists());
+    let toml = std::fs::read_to_string(member.join("Cargo.toml")).unwrap();
+    assert!(toml.contains("platforms = ["), "{toml}");
+    assert!(toml.contains("\"mobile\""), "{toml}");
+    let _ = std::fs::remove_dir_all(&base);
+}

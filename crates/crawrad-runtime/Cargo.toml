@@ -17,12 +17,13 @@ crawrad-component.workspace = true
 crawrad-ir.workspace = true
 thiserror.workspace = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))'.dependencies]
 # Native file dialogs via rfd. No default features; on Linux (and BSDs) rfd requires
-# an explicit backend feature (xdg-portal).
+# an explicit backend feature (xdg-portal). Not on a phone: rfd has no
+# Android or iOS backend, and a generated mobile app must still build (#157).
 rfd = { version = "0.17", default-features = false }
 
-[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android", target_os = "ios"))))'.dependencies]
 rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
 
 [lints]

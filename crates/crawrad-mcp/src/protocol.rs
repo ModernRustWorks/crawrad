@@ -197,6 +197,26 @@ pub struct ToolCallResult {
 }
 
 impl ToolCallResult {
+    /// The envelope every host-backed tool family answers with (`scm.*`,
+    /// `templates.*`, `android.*`): a refusal under `refused`, a read tool's
+    /// JSON as its text, and a write tool's `said` line as its text.
+    ///
+    /// Returns the result and the audit's word for it.
+    pub fn of_answer(
+        refused: &str,
+        read: bool,
+        answer: Result<Value, String>,
+    ) -> (Self, &'static str) {
+        match answer {
+            Err(why) => (Self::error_text(refused, why), "error"),
+            Ok(data) if read => (Self::success_read_json(data), "applied"),
+            Ok(data) => {
+                let said = data["said"].as_str().unwrap_or("done").to_string();
+                (Self::success_json(data, said), "applied")
+            }
+        }
+    }
+
     pub fn success_text(text: impl Into<String>) -> Self {
         Self {
             content: vec![ToolContent::Text { text: text.into() }],

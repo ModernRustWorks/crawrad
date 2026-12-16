@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod action_tool;
+pub mod android_tool;
 pub mod audit;
 pub mod capture_tool;
 pub mod cargo_tool;

@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+pub mod android_tool;
 pub mod bookmarks;
 pub mod breadcrumb;
 pub mod breakpoints;

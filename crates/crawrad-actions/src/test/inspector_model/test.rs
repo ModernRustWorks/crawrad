@@ -271,3 +271,19 @@ fn a_non_visual_component_shows_no_rect() {
     assert_eq!(shows("action_list1"), (false, false));
     assert_eq!(shows("button1"), (true, true));
 }
+
+#[test]
+fn align_pad_stays_inside_window_and_panel() {
+    let win = (0.0, 0.0, 800.0, 600.0);
+    let panel = (500.0, 40.0);
+    let size = (168.0, 154.0);
+    assert_eq!(
+        place_align_pad(win, panel, Some((520.0, 100.0)), size, 8.0),
+        (520.0, 102.0)
+    );
+    assert_eq!(
+        place_align_pad(win, panel, Some((750.0, 500.0)), size, 8.0),
+        (624.0, 322.0)
+    );
+    assert_eq!(place_align_pad(win, panel, None, size, 8.0), (508.0, 140.0));
+}

@@ -268,7 +268,9 @@ impl IdeApp {
             Some(crawrad_actions::DebugCommand::Pause) => {
                 self.debug_command(crawrad_dap::Command::Pause)
             }
-            Some(crawrad_actions::DebugCommand::Stop) if self.web_run.stop() => {
+            Some(crawrad_actions::DebugCommand::Stop)
+                if self.web_run.stop() || self.android_run.stop() =>
+            {
                 self.status = Some("stopped".into())
             }
             Some(crawrad_actions::DebugCommand::Stop) => {

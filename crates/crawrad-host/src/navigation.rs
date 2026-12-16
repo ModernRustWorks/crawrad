@@ -296,6 +296,24 @@ pub fn is_locked(file: &Path, generated_suffix: &str) -> bool {
     locked(file, &foreign_roots(), generated_suffix)
 }
 
+/// **The file the editor may edit right now** — `None` is a read-only view.
+///
+/// Only the code view accepts typing; `std`, downloaded crates and generated
+/// form source (`generated_suffix`) are locked.
+pub fn editable_file(
+    is_code: bool,
+    open: Option<&Path>,
+    exists: bool,
+    generated_suffix: &str,
+) -> Option<PathBuf> {
+    if !is_code {
+        return None;
+    }
+    let p = open?;
+    let locked = is_locked(p, generated_suffix);
+    (exists && !locked).then(|| p.to_path_buf())
+}
+
 #[note("navigation-pousocodigo")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PousoCodigo {

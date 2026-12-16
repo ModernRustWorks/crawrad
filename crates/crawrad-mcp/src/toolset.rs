@@ -44,6 +44,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
         "debug",
         &[
             "debug", "run", "build", "editor", "view", "ide", "dialog", "skills", "terminal",
+            "android",
         ],
     ),
     (
