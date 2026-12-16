@@ -10,6 +10,7 @@ pub mod code_editor;
 pub mod code_view;
 pub mod combo_view;
 pub mod current_line;
+pub mod custom_templates_view;
 pub mod data_grid_view;
 pub mod data_tree_view;
 pub mod decoration;
@@ -101,6 +102,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::notes_panel_view::live_design(cx);
     crate::history_lanes::live_design(cx);
     crate::lints_view::live_design(cx);
+    crate::custom_templates_view::live_design(cx);
     crate::source_control_view::live_design(cx);
     crate::tests_panel_view::live_design(cx);
     crate::data_tree_view::live_design(cx);

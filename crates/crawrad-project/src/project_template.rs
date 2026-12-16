@@ -639,6 +639,34 @@ pub fn name_or_default(typed: &str) -> String {
     }
 }
 
+/// Returns whether built-in template `def` at `idx` belongs to `category` (1..=8).
+pub fn template_in_category(category: usize, idx: usize, def: &TemplateDef) -> bool {
+    match category {
+        1 => def.category_idx == 1 || idx == 1 || idx == 6,
+        2 => def.category_idx == 2 || idx == 7,
+        3 => def.category_idx == 3 || idx == 0,
+        4 => def.category_idx == 4 || idx == 7,
+        5 => def.category_idx == 5,
+        6 => def.category_idx == 2,
+        7 => def.category_idx == 7 || (idx != 4 && idx != 3),
+        _ => idx >= 5,
+    }
+}
+
+/// Counts built-in templates for each category row in the New Project dialog.
+pub fn category_counts(favourites: usize) -> Vec<String> {
+    std::iter::once(favourites.to_string())
+        .chain((1..=8).map(|cat| {
+            TEMPLATES
+                .iter()
+                .enumerate()
+                .filter(|(idx, def)| template_in_category(cat, *idx, def))
+                .count()
+                .to_string()
+        }))
+        .collect()
+}
+
 #[note("project-template-write-file")]
 fn write_file(folder: &Path, name: &str, content: impl AsRef<[u8]>) -> Result<(), String> {
     std::fs::write(folder.join(name), content).map_err(|e| format!("Failed to write {name}: {e}"))

@@ -2,6 +2,7 @@
 
 use super::*;
 use crawrad_note::note;
+use crawrad_project::generator;
 
 #[note("ide-app-status-bar-slots")]
 pub(super) const SLOTS: &[&[LiveId]] = &[
@@ -52,7 +53,7 @@ impl IdeApp {
         let (erros, avisos) = self.conta_dos_problemas();
         let file = || documento::file_label(self.host.active_file(), self.falha.as_deref());
         let mensagem = self.status.clone().unwrap_or_else(file);
-        let target = crawrad_project::generator::target_label(self.project_kind.as_deref());
+        let target = generator::target_label(self.project_kind.as_deref());
         let project =
             crawrad_project::active_project::status_project_text_of(self.raiz().as_deref());
         documento::status_bar_cells(documento::StatusBarInputs {
@@ -72,16 +73,8 @@ impl IdeApp {
     #[note("ide-app-status-bar-ideapp-project-kind-now")]
     pub(super) fn project_kind_now(&self) -> (Option<&'static str>, bool) {
         let p = self.projeto_contexto();
-        let ui = self
-            .membro()
-            .as_deref()
-            .and_then(crawrad_project::generator::project_target);
-        crawrad_project::generator::project_kind_now(
-            p.open,
-            p.has_forms,
-            p.has_binary,
-            ui.is_some(),
-        )
+        let ui = self.membro().as_deref().and_then(generator::project_target);
+        generator::project_kind_now(p.open, p.has_forms, p.has_binary, ui.is_some())
     }
 
     #[note("ide-app-status-bar-ideapp-celula-do-zoom")]

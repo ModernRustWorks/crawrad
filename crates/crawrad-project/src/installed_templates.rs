@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SOURCE_FILE: &str = "crawrad-template-source.toml";
+use crate::cargo_template::SOURCE_FILE;
 const DEFAULT_CATEGORY: &str = "Other";
 const FALLBACK_ID: &str = "template";
 

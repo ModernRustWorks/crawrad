@@ -3,6 +3,7 @@
 use super::*;
 use crawrad_note::note;
 use crawrad_project::form_file::is_form;
+use crawrad_project::generator;
 
 impl IdeApp {
     // --- THE EXPLORER AND THE PACKAGE MANAGER — the two panels that the dock gained ---
@@ -52,11 +53,8 @@ impl IdeApp {
         if member == self.framework_of {
             return;
         }
-        if let Some(target) = member
-            .as_deref()
-            .and_then(crawrad_project::generator::project_target)
-        {
-            crawrad_project::generator::set_active_target(target);
+        if let Some(target) = member.as_deref().and_then(generator::project_target) {
+            generator::set_active_target(target);
         }
         self.framework_of = member;
     }
@@ -81,7 +79,7 @@ impl IdeApp {
     #[note("ide-app-explorer-actions-ideapp-alvo-do-cargo")]
     pub(crate) fn alvo_do_cargo(&self) -> Option<(std::path::PathBuf, String)> {
         let (root, membro) = self.cargo_root_and_member()?;
-        Some((root, crawrad_project::generator::package_name_in(&membro)))
+        Some((root, generator::package_name_in(&membro)))
     }
 
     /// The workspace the open file belongs to, and the member inside it.
@@ -112,11 +110,9 @@ impl IdeApp {
     ) -> Option<Result<Vec<crawrad_codegen::Arquivo>, crawrad_codegen::Erro>> {
         let doc = self.host.doc()?;
         let membro = self.membro();
-        Some(crawrad_project::generator::preview_plan(
-            membro.as_deref(),
-            doc.ir(),
-            &|p| self.host.edited_text(p),
-        ))
+        Some(generator::preview_plan(membro.as_deref(), doc.ir(), &|p| {
+            self.host.edited_text(p)
+        }))
     }
 
     #[note("ide-app-explorer-actions-ideapp-follow-unsaved")]
