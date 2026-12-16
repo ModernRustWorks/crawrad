@@ -3,9 +3,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crawrad_data_explorer::{Command, Filter, FilterOp, Probe, QueryPane, TreeRowKind};
+use crawrad_data_explorer::{Command, Filter, FilterOp, OutputLine, Probe, Tone, TreeRowKind};
 
-use crate::data_explorer::DataExplorer;
+use crate::data_explorer::{DataExplorer, build_query_messages};
 
 static WAKER_CALLS: AtomicUsize = AtomicUsize::new(0);
 
@@ -295,6 +295,7 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
     let q = grid.query.as_ref().expect("active query view");
     assert_eq!(q.sql, "SELECT * FROM contacts LIMIT 100");
     assert!(q.problems.is_empty());
+    assert!(q.messages.is_empty());
 
     // Query tab appears in the tree under Queries.
     let rows = explorer.tree_rows();
@@ -303,7 +304,8 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
             .any(|r| r.kind == TreeRowKind::Query && r.label == "Query 1" && r.selected)
     );
 
-    // SetSql re-checks against snapshot without calling probe, and Run is refused while problems exist.
+    // SetSql re-checks against snapshot without calling probe, shows CHECK in Messages,
+    // and Run is refused while problems exist.
     explorer.apply(Command::SetSql {
         sql: "SELECT c.phone FROM contacts c".to_string(),
     });
@@ -311,13 +313,31 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
     let q = grid.query.as_ref().unwrap();
     assert_eq!(q.problems.len(), 1);
     assert_eq!(&q.sql[q.problems[0].start..q.problems[0].end], "c.phone");
+    assert_eq!(q.messages.len(), 1);
+    assert_eq!(q.messages[0].at, "");
+    assert_eq!(q.messages[0].verb, "CHECK");
+    assert_eq!(q.messages[0].tone, Tone::Error);
+    assert!(
+        q.messages[0]
+            .text
+            .contains("checked against the schema snapshot, before running")
+    );
     explorer.apply(Command::RunQuery);
     assert!(!explorer.grid_view().query.as_ref().unwrap().running);
 
-    // Valid SELECT with parameter runs asynchronously on worker and selects Results.
+    // Fixing the SQL clears the CHECK message, and valid SELECT runs asynchronously on worker.
     explorer.apply(Command::SetSql {
         sql: "SELECT id, name FROM contacts WHERE city = :city".to_string(),
     });
+    assert!(
+        explorer
+            .grid_view()
+            .query
+            .as_ref()
+            .unwrap()
+            .messages
+            .is_empty()
+    );
     explorer.apply(Command::SetParam {
         name: "city".to_string(),
         value: "London".to_string(),
@@ -333,11 +353,10 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
     assert_eq!(grid.rows.len(), 2);
     assert_eq!(grid.last_error, None);
     let q = grid.query.as_ref().unwrap();
-    assert_eq!(q.pane, QueryPane::Results);
-    assert_eq!(q.output.len(), 1);
-    assert!(!q.output[0].error);
-    assert!(q.output[0].text.contains("SELECT"));
-    assert!(q.output[0].text.contains("2 rows · "));
+    assert_eq!(q.messages.len(), 1);
+    assert_eq!(q.messages[0].tone, Tone::Normal);
+    assert_eq!(q.messages[0].verb, "SELECT");
+    assert!(q.messages[0].text.contains("2 rows · "));
 
     // Editing SQL cancels pending confirmation.
     explorer.apply(Command::SetSql {
@@ -346,17 +365,26 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
     let q = explorer.grid_view().query.unwrap();
     assert_eq!(q.confirm_keyword, None);
 
-    // Confirmation needs two Runs, and a refused run logs nothing.
+    // Confirmation needs two Runs, shows CONFIRM in Messages, and a refused run logs nothing.
     explorer.apply(Command::RunQuery);
     let q = explorer.grid_view().query.unwrap();
     assert_eq!(q.confirm_keyword.as_deref(), Some("UPDATE"));
-    assert_eq!(q.output.len(), 1);
+    assert_eq!(q.messages.len(), 2);
+    assert_eq!(q.messages[1].at, "");
+    assert_eq!(q.messages[1].verb, "CONFIRM");
+    assert_eq!(q.messages[1].tone, Tone::Warning);
+    assert_eq!(
+        q.messages[1].text,
+        "This statement changes data. Press Run again to run it."
+    );
     explorer.apply(Command::SetSql {
         sql: "UPDATE contacts SET city = 'Rome' WHERE id = 1".to_string(),
     });
-    assert_eq!(explorer.grid_view().query.unwrap().confirm_keyword, None);
+    let q = explorer.grid_view().query.unwrap();
+    assert_eq!(q.confirm_keyword, None);
+    assert_eq!(q.messages.len(), 1);
 
-    // Arm confirmation, then press Run again to execute -> logs affected and selects Output.
+    // Arm confirmation, then press Run again to execute -> logs affected.
     explorer.apply(Command::RunQuery);
     assert_eq!(
         explorer
@@ -371,19 +399,12 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
     wait_pump(&mut explorer);
     let q = explorer.grid_view().query.unwrap();
     assert_eq!(q.confirm_keyword, None);
-    assert_eq!(q.pane, QueryPane::Output);
-    assert_eq!(q.output.len(), 2);
-    assert!(!q.output[1].error);
-    assert!(q.output[1].text.contains("UPDATE"));
-    assert!(q.output[1].text.contains("1 affected · "));
+    assert_eq!(q.messages.len(), 2);
+    assert_eq!(q.messages[1].tone, Tone::Normal);
+    assert_eq!(q.messages[1].verb, "UPDATE");
+    assert!(q.messages[1].text.contains("1 affected · "));
 
-    // ShowQueryPane switches manually between Results and Output.
-    explorer.apply(Command::ShowQueryPane {
-        pane: QueryPane::Results,
-    });
-    assert_eq!(explorer.grid_view().query.unwrap().pane, QueryPane::Results);
-
-    // Failing run logs the error, selects Output, and leaves GridView::last_error empty.
+    // Failing run logs the error and leaves GridView::last_error empty.
     explorer.apply(Command::SetSql {
         sql: "SELECT * FROM contacts".to_string(),
     });
@@ -392,12 +413,59 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
     let grid = explorer.grid_view();
     assert_eq!(grid.last_error, None);
     let q = grid.query.unwrap();
-    assert_eq!(q.pane, QueryPane::Output);
-    assert_eq!(q.output.len(), 3);
-    assert!(q.output[2].error);
-    assert!(q.output[2].text.contains("no such table: contactz"));
+    assert_eq!(q.messages.len(), 3);
+    assert_eq!(q.messages[2].tone, Tone::Error);
+    assert!(q.messages[2].text.contains("no such table: contactz"));
 
     // Closing a query tab needs no confirmation.
     explorer.apply(Command::CloseTab(0));
     assert!(explorer.grid_view().tabs.is_empty());
+}
+
+#[test]
+fn messages_composition_orders_log_problems_and_confirmation() {
+    assert!(build_query_messages(&[], &[], false).is_empty());
+
+    let log = vec![
+        OutputLine {
+            at: "10:00:01".to_string(),
+            verb: "SELECT".to_string(),
+            text: "8 rows · 47 ms".to_string(),
+            error: false,
+        },
+        OutputLine {
+            at: "10:00:05".to_string(),
+            verb: "SELECT".to_string(),
+            text: "no such table: missing".to_string(),
+            error: true,
+        },
+    ];
+    let log_only = build_query_messages(&log, &[], false);
+    assert_eq!(log_only.len(), 2);
+    assert_eq!(log_only[0].tone, Tone::Normal);
+    assert_eq!(
+        log_only[0].format_line(),
+        "10:00:01  SELECT   8 rows · 47 ms"
+    );
+    assert_eq!(log_only[1].tone, Tone::Error);
+
+    let with_problem = build_query_messages(&log, &["no column `x`".to_string()], false);
+    assert_eq!(with_problem.len(), 3);
+    assert_eq!(with_problem[2].at, "");
+    assert_eq!(with_problem[2].verb, "CHECK");
+    assert_eq!(with_problem[2].tone, Tone::Error);
+    assert_eq!(
+        with_problem[2].text,
+        "no column `x` — checked against the schema snapshot, before running"
+    );
+
+    let with_confirm = build_query_messages(&log, &[], true);
+    assert_eq!(with_confirm.len(), 3);
+    assert_eq!(with_confirm[2].at, "");
+    assert_eq!(with_confirm[2].verb, "CONFIRM");
+    assert_eq!(with_confirm[2].tone, Tone::Warning);
+    assert_eq!(
+        with_confirm[2].text,
+        "This statement changes data. Press Run again to run it."
+    );
 }

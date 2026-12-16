@@ -1,15 +1,12 @@
 //! The Data Explorer centre TABLE tab: toolbar, filter chips, custom-drawn grid, and footer.
 
-use crawrad_data_view::{Command, GridView, QueryPane, QueryView, SqlHighlightKind};
+use crawrad_data_view::{Command, GridView, MessageLine, QueryView, SqlHighlightKind, Tone};
 use makepad_widgets::*;
 
 use crate::code_view::CodeView;
 use crate::decoration::{Decoration, DecorationType};
 use crate::semantic::{SemanticKind, SemanticSpan};
 use crate::text::Position;
-
-/// Said after a schema problem: no query reached the database.
-const SNAPSHOT_NOTE: &str = "checked against the schema snapshot, before running";
 
 /// Filter operator labels in picker cycle order, matching `crawrad_data_view::FilterOp`.
 pub const FILTER_OPS: [&str; 8] = [
@@ -379,26 +376,7 @@ live_design! {
         }
     }
 
-    QueryPaneTab = <Button> {
-        width: Fit, height: Fill,
-        padding: { left: 12.0, right: 12.0 },
-        text: ""
-        draw_text: {
-            text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }
-            color: #x8d9095, color_hover: #ffffff, color_down: #ffffff
-        }
-        draw_bg: {
-            instance active: 0.0
-            fn pixel(self) -> vec4 {
-                if self.active > 0.5 && self.pos.y * self.rect_size.y < 2.0 {
-                    return #e8622c;
-                }
-                return mix(#x202124, #x1b1c1e, self.active);
-            }
-        }
-    }
-
-    QueryOutputItem = <View> {
+    QueryMessageItem = <View> {
         width: Fill, height: 22.0,
         flow: Right, align: { y: 0.5 },
         padding: { left: 12.0, right: 12.0 },
@@ -574,24 +552,6 @@ live_design! {
                     }
                 }
 
-                problem_wrap = <View> {
-                    visible: false,
-                    width: Fill, height: Fit,
-                    padding: { left: 10.0, right: 10.0, top: 6.0, bottom: 6.0 },
-                    show_bg: true,
-                    draw_bg: { color: #x1b1c1e }
-                    problem_chip = <RoundedView> {
-                        width: Fit, height: Fit,
-                        padding: { left: 10.0, right: 10.0, top: 4.0, bottom: 4.0 },
-                        draw_bg: { border_radius: 4.0, border_size: 1.0, color: #x3b2224, border_color: #x6b2f33 }
-                        problem_lbl = <Label> {
-                            width: Fit, height: Fit,
-                            draw_text: { wrap: Line, text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #ffb4b0 }
-                            text: ""
-                        }
-                    }
-                }
-
                 params_row = <View> {
                     visible: false,
                     width: Fill, height: 36.0,
@@ -619,16 +579,6 @@ live_design! {
                     }
                 }
                 <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
-
-                query_pane_bar = <View> {
-                    width: Fill, height: 26.0,
-                    flow: Right,
-                    show_bg: true,
-                    draw_bg: { color: #x202124 }
-                    results_tab = <QueryPaneTab> { text: "Results" }
-                    output_tab = <QueryPaneTab> { text: "Output" }
-                }
-                <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
             }
 
             grid_wrap = <View> {
@@ -636,15 +586,33 @@ live_design! {
                 grid_body = <GridBody> {}
             }
 
-            output_wrap = <View> {
+            messages_wrap = <View> {
                 visible: false,
-                width: Fill, height: Fill,
+                width: Fill, height: 120.0,
+                flow: Down,
                 show_bg: true,
                 draw_bg: { color: #x1b1c1e }
-                output_list = <PortalList> {
+                <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
+                messages_header = <View> {
+                    width: Fill, height: 22.0,
+                    flow: Right, align: { y: 0.5 },
+                    padding: { left: 12.0, right: 12.0 },
+                    show_bg: true,
+                    draw_bg: { color: #x202124 }
+                    <Label> {
+                        width: Fit, height: Fit,
+                        draw_text: {
+                            text_style: <THEME_FONT_BOLD> { font_size: 8.25 }
+                            color: #a5a8ad
+                        }
+                        text: "MESSAGES"
+                    }
+                }
+                <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
+                messages_list = <PortalList> {
                     width: Fill, height: Fill,
                     flow: Down,
-                    QueryOutputItem = <QueryOutputItem> {}
+                    QueryMessageItem = <QueryMessageItem> {}
                 }
             }
 
@@ -1084,9 +1052,9 @@ pub struct DataGridView {
     #[rust]
     filter_dirty: bool,
     #[rust]
-    last_output_len: usize,
+    last_messages: Vec<MessageLine>,
     #[rust]
-    scroll_output_to_end: bool,
+    scroll_messages_to_end: bool,
 }
 
 impl Widget for DataGridView {
@@ -1188,7 +1156,7 @@ impl Widget for DataGridView {
         let params_list =
             self.view
                 .portal_list(id!(main.query_panel.params_row.params_inputs.params_list));
-        let output_list = self.view.portal_list(id!(main.output_wrap.output_list));
+        let messages_list = self.view.portal_list(id!(main.messages_wrap.messages_list));
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = tabs_list.borrow_mut_if_eq(&step) {
                 list.set_item_range(cx, 0, self.data.tabs.len());
@@ -1237,37 +1205,58 @@ impl Widget for DataGridView {
                 }
                 continue;
             }
-            if step.widget_uid() == output_list.widget_uid()
-                && self.scroll_output_to_end
+            if step.widget_uid() == messages_list.widget_uid()
+                && self.scroll_messages_to_end
                 && let Some(q) = &self.data.query
-                && !q.output.is_empty()
+                && !q.messages.is_empty()
             {
-                let viewport_h = self.view.view(id!(main.output_wrap)).area().rect(cx).size.y;
+                let viewport_h = self
+                    .view
+                    .view(id!(main.messages_wrap.messages_list))
+                    .area()
+                    .rect(cx)
+                    .size
+                    .y;
                 if viewport_h > 0.0 {
-                    self.scroll_output_to_end = false;
+                    self.scroll_messages_to_end = false;
                     let visible = (viewport_h / 22.0).floor().max(1.0) as usize;
-                    let first = q.output.len().saturating_sub(visible);
-                    output_list.set_first_id_and_scroll(first, 0.0);
+                    let first = q.messages.len().saturating_sub(visible);
+                    messages_list.set_first_id_and_scroll(first, 0.0);
                 }
             }
-            if let Some(mut list) = output_list.borrow_mut_if_eq(&step)
+            if let Some(mut list) = messages_list.borrow_mut_if_eq(&step)
                 && let Some(q) = &self.data.query
             {
-                list.set_item_range(cx, 0, q.output.len());
-                while let Some(i) = list.next_visible_item(cx) {
-                    let Some(line) = q.output.get(i) else {
-                        continue;
-                    };
-                    let item = list.item(cx, i, live_id!(QueryOutputItem));
-                    let lbl = item.label(id!(line_lbl));
-                    lbl.set_text(cx, &line.text);
-                    let color = if line.error {
-                        vec4(1.0, 0.706, 0.690, 1.0) // #ffb4b0
-                    } else {
-                        vec4(0.831, 0.839, 0.851, 1.0) // #d4d6d9
-                    };
-                    lbl.apply_over(cx, live! { draw_text: { color: (color) } });
-                    item.draw_all(cx, scope);
+                if q.messages.is_empty() {
+                    list.set_item_range(cx, 0, 1);
+                    while let Some(i) = list.next_visible_item(cx) {
+                        if i != 0 {
+                            continue;
+                        }
+                        let item = list.item(cx, i, live_id!(QueryMessageItem));
+                        let lbl = item.label(id!(line_lbl));
+                        lbl.set_text(cx, "Messages from the database and the checks appear here.");
+                        let dim = vec4(0.435, 0.451, 0.471, 1.0); // #6f7378
+                        lbl.apply_over(cx, live! { draw_text: { color: (dim) } });
+                        item.draw_all(cx, scope);
+                    }
+                } else {
+                    list.set_item_range(cx, 0, q.messages.len());
+                    while let Some(i) = list.next_visible_item(cx) {
+                        let Some(line) = q.messages.get(i) else {
+                            continue;
+                        };
+                        let item = list.item(cx, i, live_id!(QueryMessageItem));
+                        let lbl = item.label(id!(line_lbl));
+                        lbl.set_text(cx, &line.format_line());
+                        let color = match line.tone {
+                            Tone::Normal => vec4(0.831, 0.839, 0.851, 1.0), // #d4d6d9
+                            Tone::Error => vec4(1.0, 0.706, 0.690, 1.0),    // #ffb4b0
+                            Tone::Warning => vec4(1.0, 0.702, 0.561, 1.0),  // #ffb38f
+                        };
+                        lbl.apply_over(cx, live! { draw_text: { color: (color) } });
+                        item.draw_all(cx, scope);
+                    }
                 }
             }
         }
@@ -1332,26 +1321,25 @@ impl DataGridView {
                 self.close_editor(cx);
             }
             self.filter_open = false;
-            if q.output.len() != self.last_output_len {
-                self.last_output_len = q.output.len();
-                self.scroll_output_to_end = !q.output.is_empty();
+            if q.messages != self.last_messages {
+                self.last_messages = q.messages.clone();
+                self.scroll_messages_to_end = !q.messages.is_empty();
             }
-            let show_output = q.pane == QueryPane::Output;
+            self.view.view(id!(main.grid_wrap)).set_visible(cx, true);
             self.view
-                .view(id!(main.grid_wrap))
-                .set_visible(cx, !show_output);
-            self.view
-                .view(id!(main.output_wrap))
-                .set_visible(cx, show_output);
+                .view(id!(main.messages_wrap))
+                .set_visible(cx, true);
             self.sync_query_panel(cx, &q);
             self.view
-                .portal_list(id!(main.output_wrap.output_list))
+                .portal_list(id!(main.messages_wrap.messages_list))
                 .redraw(cx);
         } else {
-            self.last_output_len = 0;
-            self.scroll_output_to_end = false;
+            self.last_messages.clear();
+            self.scroll_messages_to_end = false;
             self.view.view(id!(main.grid_wrap)).set_visible(cx, true);
-            self.view.view(id!(main.output_wrap)).set_visible(cx, false);
+            self.view
+                .view(id!(main.messages_wrap))
+                .set_visible(cx, false);
         }
         let err_wrap = self.view.view(id!(main.footer.error_wrap));
         if let Some(err) = &self.data.last_error {
@@ -1417,21 +1405,6 @@ impl DataGridView {
             cv.redraw(cx);
         }
 
-        let prob_wrap = qp.view(id!(problem_wrap));
-        if let Some(first) = q.problems.first() {
-            prob_wrap.set_visible(cx, true);
-            prob_wrap
-                .label(id!(problem_chip.problem_lbl))
-                .set_text(cx, &format!("{} — {SNAPSHOT_NOTE}", first.message));
-        } else if q.confirm_keyword.is_some() {
-            prob_wrap.set_visible(cx, true);
-            prob_wrap
-                .label(id!(problem_chip.problem_lbl))
-                .set_text(cx, "This statement changes data. Press again to run it.");
-        } else {
-            prob_wrap.set_visible(cx, false);
-        }
-
         let show_params_row = !q.params.is_empty();
         let params_row = qp.view(id!(params_row));
         params_row.set_visible(cx, show_params_row);
@@ -1444,42 +1417,6 @@ impl DataGridView {
                 .apply_over(cx, live! { width: (pw) });
             inputs.portal_list(id!(params_list)).redraw(cx);
         }
-
-        let res_active = if q.pane == QueryPane::Results {
-            1.0
-        } else {
-            0.0
-        };
-        let out_active = if q.pane == QueryPane::Output {
-            1.0
-        } else {
-            0.0
-        };
-        let res_color = if q.pane == QueryPane::Results {
-            vec4(0.831, 0.839, 0.851, 1.0) // #d4d6d9
-        } else {
-            vec4(0.553, 0.565, 0.584, 1.0) // #8d9095
-        };
-        let out_color = if q.pane == QueryPane::Output {
-            vec4(0.831, 0.839, 0.851, 1.0) // #d4d6d9
-        } else {
-            vec4(0.553, 0.565, 0.584, 1.0) // #8d9095
-        };
-        qp.button(id!(query_pane_bar.results_tab)).apply_over(
-            cx,
-            live! { draw_bg: { active: (res_active) }, draw_text: { color: (res_color) } },
-        );
-        let output_label = if q.output.is_empty() {
-            "Output".to_string()
-        } else {
-            format!("Output ({})", q.output.len())
-        };
-        let out_btn = qp.button(id!(query_pane_bar.output_tab));
-        out_btn.set_text(cx, &output_label);
-        out_btn.apply_over(
-            cx,
-            live! { draw_bg: { active: (out_active) }, draw_text: { color: (out_color) } },
-        );
     }
 
     fn sync_filter_row(&self, cx: &mut Cx) {
@@ -1663,24 +1600,6 @@ impl DataGridView {
             .clicked(actions)
         {
             return Some(Command::RunQuery);
-        }
-        if self
-            .view
-            .button(id!(main.query_panel.query_pane_bar.results_tab))
-            .clicked(actions)
-        {
-            return Some(Command::ShowQueryPane {
-                pane: QueryPane::Results,
-            });
-        }
-        if self
-            .view
-            .button(id!(main.query_panel.query_pane_bar.output_tab))
-            .clicked(actions)
-        {
-            return Some(Command::ShowQueryPane {
-                pane: QueryPane::Output,
-            });
         }
         let params_list =
             self.view

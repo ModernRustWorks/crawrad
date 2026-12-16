@@ -36,19 +36,29 @@ pub struct SqlHighlight {
     pub kind: SqlHighlightKind,
 }
 
-/// Which lower pane is shown on a query tab.
+/// Visual tone of a line in the query tab's Messages pane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum QueryPane {
+pub enum Tone {
     #[default]
-    Results,
-    Output,
+    Normal,
+    Error,
+    Warning,
 }
 
-/// One formatted run-log line in a query tab's Output pane.
+/// One line in a query tab's Messages pane.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OutputLineView {
+pub struct MessageLine {
+    pub at: String,
+    pub verb: String,
     pub text: String,
-    pub error: bool,
+    pub tone: Tone,
+}
+
+impl MessageLine {
+    /// Formats the line with aligned time, verb, and text columns.
+    pub fn format_line(&self) -> String {
+        format!("{:<8}  {:<8} {}", self.at, self.verb, self.text)
+    }
 }
 
 /// Plain snapshot of the active query tab for the Data Grid widget.
@@ -65,8 +75,7 @@ pub struct QueryView {
     /// Formatted `portadb_derive::query!(...)` string for Copy-as-macro.
     pub macro_text: String,
     pub running: bool,
-    pub output: Vec<OutputLineView>,
-    pub pane: QueryPane,
+    pub messages: Vec<MessageLine>,
 }
 
 /// One flattened row in the Data Explorer tree.

@@ -10,9 +10,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use crawrad_data_explorer::{
-    Change, Command, ConnectionEntry, Filter, FilterOp, GridView, OutputLine, OutputLineView, Page,
-    Probe, ProcessProbe, QueryPane, QueryProblemView, QueryResult, QueryTab, QueryView, SqlClass,
-    TableTab, Tree, TreeRow, TreeRowKind, connections, probe_next_to_the_ide, sql_highlights,
+    Change, Command, ConnectionEntry, Filter, FilterOp, GridView, MessageLine, OutputLine, Page,
+    Probe, ProcessProbe, QueryProblemView, QueryResult, QueryTab, QueryView, SqlClass, TableTab,
+    Tone, Tree, TreeRow, TreeRowKind, connections, probe_next_to_the_ide, sql_highlights,
 };
 use crawrad_data_explorer::{SqlHighlight, SqlHighlightKind};
 use crawrad_ir::Document;
@@ -66,7 +66,6 @@ struct QueryTabState {
     tab: QueryTab,
     confirm_pending: bool,
     running: bool,
-    pane: QueryPane,
 }
 
 enum ExplorerTab {
@@ -272,7 +271,6 @@ impl DataExplorer {
             Command::SetSql { sql } => self.set_sql(sql),
             Command::SetParam { name, value } => self.set_param(name, value),
             Command::RunQuery => self.run_active_query(),
-            Command::ShowQueryPane { pane } => self.show_query_pane(pane),
         }
         applied
     }
@@ -340,7 +338,6 @@ impl DataExplorer {
             tab,
             confirm_pending: false,
             running: false,
-            pane: QueryPane::Results,
         }));
         self.active = Some(self.tabs.len() - 1);
         self.last_error = None;
@@ -364,7 +361,7 @@ impl DataExplorer {
             .and_then(ExplorerTab::as_query_mut)
         {
             q.tab.params = params;
-            q.pane = record_query_run(&mut q.tab, result);
+            record_query_run(&mut q.tab, result);
             output = q
                 .tab
                 .output
@@ -373,16 +370,6 @@ impl DataExplorer {
                 .unwrap_or_default();
         }
         (name, output)
-    }
-
-    fn show_query_pane(&mut self, pane: QueryPane) {
-        if let Some(q) = self
-            .active
-            .and_then(|i| self.tabs.get_mut(i))
-            .and_then(ExplorerTab::as_query_mut)
-        {
-            q.pane = pane;
-        }
     }
 
     fn set_sql(&mut self, sql: String) {
@@ -576,7 +563,7 @@ impl DataExplorer {
                 elapsed_ms: 0.0,
             })
         });
-        let _ = record_query_run(&mut query, run.clone());
+        record_query_run(&mut query, run.clone());
         let output = query
             .output
             .last()
@@ -821,7 +808,7 @@ impl DataExplorer {
         {
             q.running = false;
             q.confirm_pending = false;
-            q.pane = record_query_run(&mut q.tab, result);
+            record_query_run(&mut q.tab, result);
         }
     }
 
@@ -1168,15 +1155,8 @@ impl DataExplorer {
                 } else {
                     None
                 };
-                let output = q
-                    .tab
-                    .output
-                    .iter()
-                    .map(|line| OutputLineView {
-                        text: line.format_line(),
-                        error: line.error,
-                    })
-                    .collect();
+                let messages =
+                    build_query_messages(&q.tab.output, &q.tab.problems, q.confirm_pending);
                 let connection_label = self.connection_label(&q.tab.connection);
                 return GridView {
                     columns,
@@ -1211,8 +1191,7 @@ impl DataExplorer {
                         confirm_keyword,
                         macro_text: q.tab.as_query_macro(),
                         running: q.running,
-                        output,
-                        pane: q.pane,
+                        messages,
                     }),
                 };
             }
@@ -1422,19 +1401,55 @@ pub fn rows_label(n: u64) -> String {
     }
 }
 
-fn record_query_run(tab: &mut QueryTab, result: Result<QueryResult, String>) -> QueryPane {
+/// Said after a schema problem: no query reached the database.
+const SNAPSHOT_NOTE: &str = "checked against the schema snapshot, before running";
+
+/// Composes the Messages pane lines for a query tab:
+/// 1. the run log (`output`),
+/// 2. current schema problems (`CHECK`),
+/// 3. pending non-SELECT confirmation (`CONFIRM`).
+pub fn build_query_messages(
+    output: &[OutputLine],
+    problems: &[String],
+    confirm_pending: bool,
+) -> Vec<MessageLine> {
+    let mut messages =
+        Vec::with_capacity(output.len() + problems.len() + usize::from(confirm_pending));
+    for line in output {
+        messages.push(MessageLine {
+            at: line.at.clone(),
+            verb: line.verb.clone(),
+            text: line.text.clone(),
+            tone: if line.error {
+                Tone::Error
+            } else {
+                Tone::Normal
+            },
+        });
+    }
+    for problem in problems {
+        messages.push(MessageLine {
+            at: String::new(),
+            verb: "CHECK".to_string(),
+            text: format!("{problem} — {SNAPSHOT_NOTE}"),
+            tone: Tone::Error,
+        });
+    }
+    if confirm_pending {
+        messages.push(MessageLine {
+            at: String::new(),
+            verb: "CONFIRM".to_string(),
+            text: "This statement changes data. Press Run again to run it.".to_string(),
+            tone: Tone::Warning,
+        });
+    }
+    messages
+}
+
+fn record_query_run(tab: &mut QueryTab, result: Result<QueryResult, String>) {
     let at = crawrad_os::clock::local_hh_mm_ss();
     tab.log_run(&at, &result);
-    match result {
-        Ok(res) => {
-            let show_results = !res.columns.is_empty() || res.affected.is_none();
-            tab.result = Some(res);
-            if show_results {
-                QueryPane::Results
-            } else {
-                QueryPane::Output
-            }
-        }
-        Err(_) => QueryPane::Output,
+    if let Ok(res) = result {
+        tab.result = Some(res);
     }
 }

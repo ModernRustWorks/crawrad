@@ -528,8 +528,8 @@ fn open_query_database_error_opens_the_tab_and_logs_it_in_output() {
     let view = explorer.grid_view();
     assert_eq!(view.tabs, ["Query 1"]);
     let q = view.query.expect("the query tab is active");
-    assert_eq!(q.output.len(), 1);
-    assert!(q.output[0].error);
+    assert_eq!(q.messages.len(), 1);
+    assert_eq!(q.messages[0].tone, crawrad_data_explorer::Tone::Error);
 }
 
 #[test]

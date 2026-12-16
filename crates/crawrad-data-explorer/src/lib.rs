@@ -12,8 +12,8 @@ pub mod tree;
 
 pub use connections::{ConnectionEntry, ConnectionOrigin, connections, make_url_absolute};
 pub use crawrad_data_view::{
-    Command, GridView, OutputLineView, QueryPane, QueryProblemView, QueryView, SqlHighlight,
-    SqlHighlightKind, TreeRow, TreeRowKind,
+    Command, GridView, MessageLine, QueryProblemView, QueryView, SqlHighlight, SqlHighlightKind,
+    Tone, TreeRow, TreeRowKind,
 };
 pub use probe::{PROBE_TIME_LIMIT, Probe, ProcessProbe, probe_next_to_the_ide};
 pub use query_tab::{
