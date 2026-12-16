@@ -174,6 +174,9 @@ impl McpServer {
         if let Some(answer) = app.data_tool(cx, name, args) {
             return self.audited(name, args, crawrad_mcp::data_tool::result(answer));
         }
+        if let Some(answer) = app.android_tool(name, args) {
+            return self.audited(name, args, crawrad_mcp::android_tool::result(name, answer));
+        }
         if let Some(answer) =
             crawrad_host::templates_tool::run_installed(name, args, app.raiz().as_deref())
         {

@@ -26,6 +26,10 @@ pub fn scaffold_main_rs(alvo: AlvoGerador, nome: &str, template_id: &str) -> Str
                     }}\n\
                 }}\n"
             ),
+            _ if template_id == "mobile_app" => {
+                let crate_ident = nome.replace('-', "_");
+                format!("fn main() {{\n    {crate_ident}::app::app_main();\n}}\n")
+            }
             _ => "mod app;\n\nfn main() {\n    app::app_main();\n}\n".to_string(),
         },
     }

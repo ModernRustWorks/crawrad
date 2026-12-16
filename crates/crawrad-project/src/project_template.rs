@@ -134,9 +134,9 @@ pub const TEMPLATES: &[TemplateDef] = &[
         platforms_detail: "🤖 Android    🍎 iOS",
         description: "Cross-platform mobile application targeting Android and iOS with native touch gestures, responsive layout, and mobile window management.",
         supports_framework: true,
-        tree_format: "{name}/\n├── Cargo.toml\n├── src/\n│   ├── main.rs\n│   └── app.rs\n└── res/\n    └── icon.png",
+        tree_format: "{name}/\n├── Cargo.toml\n└── src/\n    ├── app.rs\n    ├── lib.rs\n    └── main.rs",
         app_icon: false,
-        families: &[PlatformFamily::Mobile],
+        families: &[PlatformFamily::Mobile, PlatformFamily::Desktop],
     },
     TemplateDef {
         id: "multiwindow_app",
@@ -439,14 +439,12 @@ fn write_package(
             write_starter_form(folder, options.framework)?;
         }
         "mobile_app" => {
-            let toml = manifest(options.framework, true, options.use_binding);
+            let mut toml = manifest(options.framework, true, options.use_binding);
+            toml.push_str(&crate::platforms::manifest_block(families_of_template(
+                template_id,
+            )));
             write_file(folder, "Cargo.toml", toml)?;
-            let res_dir = folder.join("res");
-            let _ = std::fs::create_dir_all(&res_dir);
-            let _ = std::fs::write(
-                res_dir.join("icon.png"),
-                [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
-            );
+            write_file(folder, "src/lib.rs", "pub mod app;\n")?;
             let main_rs =
                 crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
             write_file(folder, "src/main.rs", main_rs)?;

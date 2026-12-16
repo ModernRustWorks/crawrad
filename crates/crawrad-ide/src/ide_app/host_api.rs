@@ -17,7 +17,9 @@ impl IdeApp {
             crawrad_host::debug::Phase::Starting | crawrad_host::debug::Phase::Running => {
                 crawrad_actions::DebugSession::Running
             }
-            _ if self.web_run.serving() => crawrad_actions::DebugSession::Running,
+            _ if self.web_run.serving() || self.android_run.running() => {
+                crawrad_actions::DebugSession::Running
+            }
             _ => crawrad_actions::DebugSession::None,
         };
         crawrad_actions::Project {

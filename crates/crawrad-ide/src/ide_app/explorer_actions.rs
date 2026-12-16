@@ -82,6 +82,21 @@ impl IdeApp {
         Some((root, generator::package_name_in(&membro)))
     }
 
+    /// One `android.*` MCP tool, on the open project (#157).
+    pub(super) fn android_tool(
+        &mut self,
+        name: &str,
+        args: &serde_json::Value,
+    ) -> Option<crawrad_host::android_tool::Answer> {
+        let place = self.cargo_root_and_member();
+        let package = place.as_ref().map(|(_, m)| generator::package_name_in(m));
+        let project = place
+            .as_ref()
+            .zip(package.as_deref())
+            .map(|((r, m), p)| (r.as_path(), m.as_path(), p));
+        crawrad_host::android_tool::run(&mut self.android_run, project, name, args)
+    }
+
     /// The workspace the open file belongs to, and the member inside it.
     fn cargo_root_and_member(&self) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
         let form = self.host.active_file().filter(|f| is_form(f));

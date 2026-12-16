@@ -2,6 +2,7 @@
 
 pub mod about;
 pub mod active_project;
+pub mod android_run;
 pub mod app_run;
 pub mod build_busy;
 pub mod build_dialog;
