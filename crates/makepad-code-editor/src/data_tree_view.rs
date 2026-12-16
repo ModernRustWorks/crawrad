@@ -216,8 +216,8 @@ live_design! {
                 width: Fit, height: 22.0,
                 padding: { left: 8.0, right: 8.0 },
                 text: "+ Connect"
-                draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #x8d9095 color_hover: #x8d9095 }
-                draw_bg: { border_radius: 3.0, border_size: 1.0, color: #x202124, color_hover: #x202124, color_down: #x202124, border_color_1: #x2e3034, border_color_2: #x2e3034 }
+                draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #d4d6d9 color_hover: #ffffff }
+                draw_bg: { border_radius: 3.0, border_size: 1.0, color: #x202124, color_hover: #x303338, color_down: #x383b40, border_color_1: #x2e3034, border_color_2: #x2e3034 }
             }
         }
         <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
@@ -256,8 +256,6 @@ pub struct DataTreeView {
     view: View,
     #[rust]
     rows: Vec<TreeRow>,
-    #[rust]
-    connect_enabled: bool,
 }
 
 impl Widget for DataTreeView {
@@ -335,9 +333,6 @@ impl DataTreeView {
     /// Updates the displayed tree rows.
     pub fn set_rows(&mut self, cx: &mut Cx, rows: Vec<TreeRow>) {
         self.rows = rows;
-        self.view
-            .button(id!(header.connect_btn))
-            .set_enabled(cx, self.connect_enabled);
         self.view.portal_list(id!(list)).redraw(cx);
         self.redraw(cx);
     }
@@ -353,7 +348,7 @@ impl DataTreeView {
                 return Some(cmd.clone());
             }
         }
-        if self.connect_enabled && self.view.button(id!(header.connect_btn)).clicked(actions) {
+        if self.view.button(id!(header.connect_btn)).clicked(actions) {
             return Some(Command::Connect);
         }
         let list = self.view.portal_list(id!(list));

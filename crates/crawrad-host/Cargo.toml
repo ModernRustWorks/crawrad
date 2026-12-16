@@ -21,5 +21,10 @@ portadb-core = { path = "../../components/portadb-core", features = ["snapshot"]
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 similar = { workspace = true }
+# The Browse… of the Connect dialog (#298); same pins as crawrad-ide.
+rfd = { version = "0.17", default-features = false }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
 
 [dev-dependencies]

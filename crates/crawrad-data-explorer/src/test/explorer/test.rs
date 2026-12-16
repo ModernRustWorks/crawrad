@@ -53,7 +53,7 @@ fn connections_collects_form_and_added_urls_with_absolute_sqlite_paths() {
         "sqlite://data/shop.db".to_string(), // duplicate of form URL
     ];
 
-    let list = connections(&doc, Some(project_dir), &added);
+    let list = connections(&doc, Some(project_dir), &added, &[]);
     assert_eq!(list.len(), 2);
     assert_eq!(list[0].name, "ShopDB");
     assert_eq!(list[0].url, "sqlite:///workspace/app/data/shop.db");

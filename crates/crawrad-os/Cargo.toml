@@ -35,6 +35,7 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphic
 crawrad-note = { workspace = true }
 arboard = { workspace = true, optional = true, features = ["image-data"] }
 notify = { workspace = true, optional = true }
+keyring = { workspace = true, optional = true }
 png = { workspace = true, optional = true }
 
 # **Two sizes of the adapter** (#667). The IDE takes it whole (`full`, the
@@ -49,6 +50,7 @@ png = { workspace = true, optional = true }
 default = ["full"]
 full = [
     "dep:arboard",
+    "dep:keyring",
     "dep:notify",
     "dep:png",
     "windows-sys/Win32_Graphics_Dwm",

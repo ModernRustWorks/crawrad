@@ -1,6 +1,8 @@
 //! Out-of-process database probe abstraction.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Maximum time the IDE waits for a single `crawrad-dbprobe` invocation.
@@ -59,6 +61,38 @@ impl Probe for ProcessProbe {
             .map_err(|_| "crawrad-dbprobe reader panicked".to_string())?
             .map_err(|e| e.to_string())?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+}
+
+/// Wraps a [`Probe`] and replaces any argument matching a plain connection URL
+/// in `secrets` with its credential-bearing dial URL before delegating.
+pub struct SecretProbe {
+    inner: Arc<dyn Probe>,
+    secrets: Arc<Mutex<BTreeMap<String, String>>>,
+}
+
+impl SecretProbe {
+    /// Creates a [`SecretProbe`] around `inner` using `secrets`.
+    pub fn new(inner: Arc<dyn Probe>, secrets: Arc<Mutex<BTreeMap<String, String>>>) -> Self {
+        Self { inner, secrets }
+    }
+}
+
+impl Probe for SecretProbe {
+    fn call(&self, args: &[&str]) -> Result<String, String> {
+        let replaced: Vec<String> = {
+            let guard = self.secrets.lock().expect("secrets lock poisoned");
+            args.iter()
+                .map(|arg| {
+                    guard
+                        .get(*arg)
+                        .cloned()
+                        .unwrap_or_else(|| (*arg).to_string())
+                })
+                .collect()
+        };
+        let refs: Vec<&str> = replaced.iter().map(String::as_str).collect();
+        self.inner.call(&refs)
     }
 }
 
