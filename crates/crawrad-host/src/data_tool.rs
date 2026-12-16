@@ -496,6 +496,7 @@ fn edit_table(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String
     let tab = explorer
         .tab_mut(&url, &table)
         .ok_or_else(|| format!("Tab for '{table}' is not open"))?;
+    tab.check_values(&set)?;
     tab.edit_by_key(key, set);
     Ok(json!({
         "pending_count": tab.pending_count(),
@@ -511,6 +512,7 @@ fn insert_table(explorer: &mut DataExplorer, args: &Value) -> Result<Value, Stri
     let tab = explorer
         .tab_mut(&url, &table)
         .ok_or_else(|| format!("Tab for '{table}' is not open"))?;
+    tab.check_values(&values)?;
     tab.insert(values);
     Ok(json!({
         "pending_count": tab.pending_count(),

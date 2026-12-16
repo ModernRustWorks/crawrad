@@ -363,3 +363,21 @@ fn log_run_formats_rows_affected_errors_and_caps_at_200_lines() {
     assert_eq!(q.output[0].text, "err 5");
     assert_eq!(q.output[199].text, "err 204");
 }
+
+#[test]
+fn check_value_follows_the_declared_type() {
+    use crate::table_tab::check_value;
+    assert!(check_value("age", "INTEGER", Some("42")).is_ok());
+    assert!(check_value("age", "INTEGER", Some(" -7 ")).is_ok());
+    let err = check_value("age", "INTEGER", Some("abc")).unwrap_err();
+    assert_eq!(err, "`age` is INTEGER: \"abc\" is not a whole number");
+    assert!(check_value("age", "bigint", Some("1.5")).is_err());
+    assert!(check_value("price", "REAL", Some("80.5")).is_ok());
+    assert!(check_value("price", "NUMERIC(10,2)", Some("1e3")).is_ok());
+    assert!(check_value("price", "DOUBLE PRECISION", Some("NaN")).is_err());
+    assert!(check_value("price", "DECIMAL", Some("ten")).is_err());
+    assert!(check_value("ok", "BOOLEAN", Some("TRUE")).is_ok());
+    assert!(check_value("ok", "BOOLEAN", Some("yes")).is_err());
+    assert!(check_value("name", "TEXT", Some("anything")).is_ok());
+    assert!(check_value("age", "INTEGER", None).is_ok());
+}

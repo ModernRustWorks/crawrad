@@ -656,6 +656,11 @@ impl DataExplorer {
             return;
         }
         let insert_idx = row - loaded_len;
+        let cell = BTreeMap::from([(column.to_string(), Some(text.to_string()))]);
+        if let Err(err) = tab.check_values(&cell) {
+            self.last_error = Some(err);
+            return;
+        }
         if let Some(Change::Insert { values }) = tab
             .pending
             .iter_mut()

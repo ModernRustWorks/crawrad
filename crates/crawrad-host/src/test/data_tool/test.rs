@@ -531,3 +531,39 @@ fn open_query_database_error_opens_the_tab_and_logs_it_in_output() {
     assert_eq!(q.output.len(), 1);
     assert!(q.output[0].error);
 }
+
+#[test]
+fn edit_and_insert_refuse_a_value_the_column_type_cannot_hold() {
+    let probe = Arc::new(FakeProbe::new(vec![Ok(page_json())]));
+    let mut explorer = DataExplorer::with_probe(probe);
+    explorer.add_connection("sqlite://contacts.db");
+    explorer.refresh_connections(None, None);
+
+    let (edit_res, _) = call(
+        &mut explorer,
+        "data.edit",
+        json!({
+            "connection": "sqlite://contacts.db",
+            "table": "contacts",
+            "key": { "id": "1" },
+            "set": { "id": "one" }
+        }),
+    );
+    let err = edit_res.unwrap_err();
+    assert!(err.contains("`id` is INTEGER"), "{err}");
+
+    let (insert_res, _) = call(
+        &mut explorer,
+        "data.insert",
+        json!({
+            "connection": "sqlite://contacts.db",
+            "table": "contacts",
+            "values": { "id": "3", "phone": "555" }
+        }),
+    );
+    let err = insert_res.unwrap_err();
+    assert!(err.contains("no column `phone`"), "{err}");
+
+    let tab = explorer.tab("sqlite://contacts.db", "contacts").unwrap();
+    assert_eq!(tab.pending_count(), 0);
+}
