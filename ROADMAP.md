@@ -24,7 +24,7 @@ timeline
     Aug 2026 : Core restart on a measured design
     Now      : Pre-Beta, every item below "Today" merged and running
     Beta     : Manual, examples, crash reports with file and line
-    After    : Git, PortaDB, Android, panic trace viewer, templates gallery
+    After    : Android, templates gallery, language packages, PyO3
 ```
 
 | Legend | |
@@ -108,6 +108,30 @@ timeline
   to disk first, and the box then says where it is
 
 </td></tr>
+<tr><td valign="top">
+
+### 🗄️ Data and quality
+- **PortaDB**: one database layer with a provider for SQLite, PostgreSQL,
+  MySQL / MariaDB, SQL Server and Redis; **SQL checked at compile time** against a
+  schema snapshot, the form's datasets included
+- A dataset keeps its **typed fields** in the form: `dst1.` completes them,
+  each with its label, format, mask and events
+- **Lint manager**: the `[lints]` table on a page, a Fix on a Problems row,
+  `crawrad lint` for CI with a baseline for old projects, profiles
+
+</td><td valign="top">
+
+### 🌿 Since the pre-Beta
+- **Git inside the IDE**: changes, gutter diff, branches, history graph,
+  line blame, conflict lenses
+- **Built-in terminal** panel
+- **Panic trace viewer**: your frames first, a click opens the line
+- Web: live reload, publish as a static folder; missing targets installed
+  in one click; build progress for web and mobile Run
+- Colour schemes for the editor
+- The `crawrad` crate on crates.io: the note command for any editor
+
+</td></tr>
 </table>
 
 ---
@@ -124,24 +148,14 @@ timeline
 
 | Area | Planned | Issue |
 |---|---|:--:|
-| 🐞 Debugging | Panic trace viewer for your running app: your frames first, a click opens the line | [#152](https://github.com/ModernRustWorks/crawrad/issues/152) |
-| 🌿 Source control | Git inside the IDE: changes, gutter diff, branches, history, conflicts | [#153](https://github.com/ModernRustWorks/crawrad/issues/153) |
-| 🗄️ Data | **PortaDB**: one database layer, a provider per engine, SQL checked at compile time | [#154](https://github.com/ModernRustWorks/crawrad/issues/154) |
-| 🌐 Web | Live reload | [#155](https://github.com/ModernRustWorks/crawrad/issues/155) |
-| 🌐 Web | Publish as a static folder | [#156](https://github.com/ModernRustWorks/crawrad/issues/156) |
 | 📱 Mobile | Run on an Android device or emulator | [#157](https://github.com/ModernRustWorks/crawrad/issues/157) |
-| 🧰 Toolchain | Missing targets (wasm32, Android) installed in one click | [#158](https://github.com/ModernRustWorks/crawrad/issues/158) |
-| ▶️ Run | Build progress for web and mobile Run | [#159](https://github.com/ModernRustWorks/crawrad/issues/159) |
 | 🗂️ Templates | Installable templates with wizards and a public gallery | [#160](https://github.com/ModernRustWorks/crawrad/issues/160) |
 | 🎮 Templates | Game projects: design the flow visually | [#161](https://github.com/ModernRustWorks/crawrad/issues/161) |
 | ⚡ Templates | GPU projects with CUDA | [#162](https://github.com/ModernRustWorks/crawrad/issues/162) |
 | ⛓️ Templates | Educational blockchain | [#163](https://github.com/ModernRustWorks/crawrad/issues/163) |
-| 🎨 Editor | Colour schemes | [#164](https://github.com/ModernRustWorks/crawrad/issues/164) |
 | 🌍 Editor | Any language through installable language packages | [#165](https://github.com/ModernRustWorks/crawrad/issues/165) |
 | 🐍 Editor | Python with Rust through PyO3 | [#166](https://github.com/ModernRustWorks/crawrad/issues/166) |
-| ✔️ Quality | Lint manager for rustc, Clippy and custom rules | [#167](https://github.com/ModernRustWorks/crawrad/issues/167) |
-| 💻 Terminal | Built-in terminal panel | [#168](https://github.com/ModernRustWorks/crawrad/issues/168) |
-| 📝 Notes | The note command for any editor, as the `crawrad` crate on crates.io | [#263](https://github.com/ModernRustWorks/crawrad/issues/263) |
+| ✔️ Quality | Team lint rules and SARIF analyzers, in `crawrad lint` and Problems | [#274](https://github.com/ModernRustWorks/crawrad/issues/274) |
 
 <div align="center">
 
