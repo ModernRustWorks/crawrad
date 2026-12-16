@@ -1,7 +1,12 @@
 //! The Data Explorer centre TABLE tab: toolbar, filter chips, custom-drawn grid, and footer.
 
-use crawrad_data_view::{Command, GridView};
+use crawrad_data_view::{Command, GridView, MessageLine, QueryView, SqlHighlightKind, Tone};
 use makepad_widgets::*;
+
+use crate::code_view::CodeView;
+use crate::decoration::{Decoration, DecorationType};
+use crate::semantic::{SemanticKind, SemanticSpan};
+use crate::text::Position;
 
 /// Filter operator labels in picker cycle order, matching `crawrad_data_view::FilterOp`.
 pub const FILTER_OPS: [&str; 8] = [
@@ -53,6 +58,36 @@ pub fn chip_text(column: &str, op_index: usize, value: &str) -> String {
     } else {
         format!("{column} {op} {value}")
     }
+}
+
+/// Converts a byte offset into `text` into a zero-based `(line_index, byte_index)` [`Position`].
+pub fn byte_offset_to_position(text: &str, offset: usize) -> Position {
+    let clamped = offset.min(text.len());
+    let mut line_index = 0;
+    let mut line_start = 0;
+    for (i, ch) in text.char_indices() {
+        if i >= clamped {
+            break;
+        }
+        if ch == '\n' {
+            line_index += 1;
+            line_start = i + 1;
+        }
+    }
+    Position {
+        line_index,
+        byte_index: clamped - line_start,
+    }
+}
+
+/// Width needed by the `params_list` `PortalList` for `(name, value)` pairs.
+pub fn params_width(params: &[(String, String)]) -> f64 {
+    const CHAR: f64 = 6.2;
+    const INPUT_AND_GAP: f64 = 100.0 + 18.0;
+    params
+        .iter()
+        .map(|(name, _)| (name.chars().count() + 1) as f64 * CHAR + INPUT_AND_GAP)
+        .sum()
 }
 
 /// Formats the pending-change status text and Save button label.
@@ -190,6 +225,7 @@ live_design! {
     use link::shaders::*;
     use link::widgets::*;
     use link::theme::*;
+    use crate::code_view::*;
     use crate::group_tabs::*;
 
     GridBtn = <Button> {
@@ -317,6 +353,44 @@ live_design! {
         chip_close = <GridCloseXBtn> {}
     }
 
+    QueryParamItem = <View> {
+        width: Fit, height: 26.0,
+        flow: Right, align: { y: 0.5 },
+        spacing: 4.0,
+        margin: { right: 8.0 },
+        param_lbl = <Label> {
+            width: Fit, height: Fit,
+            draw_text: { text_style: <THEME_FONT_CODE> { font_size: 8.5 } color: #x6a8759 }
+            text: ""
+        }
+        param_input = <TextInput> {
+            width: 100.0, height: 22.0,
+            empty_text: "value"
+            draw_bg: {
+                border_radius: 3.0, border_size: 1.0,
+                color: #x18191b, color_hover: #x1e2024, color_focus: #x18191b,
+                border_color_1: #x2e3034, border_color_2: #x2e3034,
+                border_color_1_focus: #e8622c, border_color_2_focus: #e8622c,
+            }
+            draw_text: { text_style: <THEME_FONT_CODE> { font_size: 8.5 } color: #d4d6d9, color_focus: #ffffff }
+        }
+    }
+
+    QueryMessageItem = <View> {
+        width: Fill, height: 22.0,
+        flow: Right, align: { y: 0.5 },
+        padding: { left: 12.0, right: 12.0 },
+        line_lbl = <Label> {
+            width: Fill, height: Fit,
+            draw_text: {
+                wrap: Line,
+                text_style: <THEME_FONT_CODE> { font_size: 9.0 }
+                color: #d4d6d9
+            }
+            text: ""
+        }
+    }
+
     pub GridBody = {{GridBody}} {
         width: Fill, height: Fill,
         draw_bg: { color: #x1b1c1e }
@@ -422,7 +496,125 @@ live_design! {
                 filter_cancel = <GridCloseXBtn> { width: 20.0, height: 20.0 }
             }
 
-            grid_body = <GridBody> {}
+            query_panel = <View> {
+                visible: false,
+                width: Fill, height: Fit,
+                flow: Down,
+
+                query_toolbar = <View> {
+                    width: Fill, height: 38.0,
+                    flow: Right, align: { y: 0.5 },
+                    padding: { left: 10.0, right: 10.0 },
+                    spacing: 8.0,
+                    show_bg: true,
+                    draw_bg: { color: #x202124 }
+
+                    run_btn = <GridSaveBtn> { text: "▶ Run (Ctrl+Enter)" }
+                    <Label> {
+                        width: Fit, height: Fit,
+                        draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #x8d9095 }
+                        text: "on"
+                    }
+                    conn_chip = <RoundedView> {
+                        width: Fit, height: 22.0,
+                        padding: { left: 8.0, right: 8.0 },
+                        align: { y: 0.5 },
+                        draw_bg: { border_radius: 4.0, border_size: 1.0, color: #x26282c, border_color: #x2e3034 }
+                        conn_lbl = <Label> {
+                            width: Fit, height: Fit,
+                            draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.0 } color: #d4d6d9 }
+                            text: ""
+                        }
+                    }
+                    <View> { width: Fill, height: 1.0 }
+                    copy_macro_btn = <GridBtn> { text: "Copy as query!(…)" }
+                }
+                <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
+
+                sql_wrap = <View> {
+                    width: Fill, height: 230.0,
+                    show_bg: true,
+                    draw_bg: { color: #x18191b }
+                    sql_editor = <CodeView> {
+                        editor: {
+                            width: Fill, height: Fill,
+                            read_only: false,
+                            show_gutter: true,
+                            plain_tokens: true,
+                            empty_page_at_end: false,
+                            glyph_margin: 0.0,
+                            draw_bg: { color: #x18191b }
+                            token_colors: {
+                                semantic_keyword: #cc7832,
+                                semantic_parameter: #x6a8759,
+                            }
+                        }
+                    }
+                }
+
+                params_row = <View> {
+                    visible: false,
+                    width: Fill, height: 36.0,
+                    flow: Right, align: { y: 0.5 },
+                    padding: { left: 10.0, right: 10.0 },
+                    spacing: 8.0,
+                    show_bg: true,
+                    draw_bg: { color: #x1f2023 }
+
+                    params_inputs = <View> {
+                        width: Fit, height: Fill,
+                        flow: Right, align: { y: 0.5 },
+                        spacing: 8.0,
+                        <Label> {
+                            width: Fit, height: Fit,
+                            draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 8.5 } color: #x8d9095 }
+                            text: "Parameters"
+                        }
+                        params_list = <PortalList> {
+                            width: 0.0, height: 26.0,
+                            flow: Right,
+                            scroll_bar: <ScrollBar> { bar_size: 0.0 }
+                            QueryParamItem = <QueryParamItem> {}
+                        }
+                    }
+                }
+                <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
+            }
+
+            grid_wrap = <View> {
+                width: Fill, height: Fill,
+                grid_body = <GridBody> {}
+            }
+
+            messages_wrap = <View> {
+                visible: false,
+                width: Fill, height: 120.0,
+                flow: Down,
+                show_bg: true,
+                draw_bg: { color: #x1b1c1e }
+                <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
+                messages_header = <View> {
+                    width: Fill, height: 22.0,
+                    flow: Right, align: { y: 0.5 },
+                    padding: { left: 12.0, right: 12.0 },
+                    show_bg: true,
+                    draw_bg: { color: #x202124 }
+                    <Label> {
+                        width: Fit, height: Fit,
+                        draw_text: {
+                            text_style: <THEME_FONT_BOLD> { font_size: 8.25 }
+                            color: #a5a8ad
+                        }
+                        text: "MESSAGES"
+                    }
+                }
+                <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
+                messages_list = <PortalList> {
+                    width: Fill, height: Fill,
+                    flow: Down,
+                    QueryMessageItem = <QueryMessageItem> {}
+                }
+            }
 
             <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
             footer = <View> {
@@ -438,6 +630,15 @@ live_design! {
                     text: ""
                 }
                 <View> { width: Fill, height: 1.0 }
+                query_hint_wrap = <View> {
+                    visible: false,
+                    width: Fit, height: Fit,
+                    query_hint_lbl = <Label> {
+                        width: Fit, height: Fit,
+                        draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #x8d9095 }
+                        text: "SELECTs run freely; UPDATE / DELETE / DDL ask for confirmation first"
+                    }
+                }
                 error_wrap = <View> {
                     visible: false,
                     width: Fit, height: Fit,
@@ -850,6 +1051,10 @@ pub struct DataGridView {
     filter_op_idx: usize,
     #[rust]
     filter_dirty: bool,
+    #[rust]
+    last_messages: Vec<MessageLine>,
+    #[rust]
+    scroll_messages_to_end: bool,
 }
 
 impl Widget for DataGridView {
@@ -861,8 +1066,27 @@ impl Widget for DataGridView {
             self.close_editor(cx);
             return;
         }
+        if let Event::KeyDown(ke) = event
+            && ke.key_code == KeyCode::ReturnKey
+            && (ke.modifiers.control || ke.modifiers.logo)
+            && self.data.query.is_some()
+        {
+            let sql_focused = self
+                .view
+                .widget(id!(main.query_panel.sql_wrap.sql_editor))
+                .borrow::<CodeView>()
+                .is_some_and(|cv| cx.has_key_focus(cv.editor.area()));
+            if sql_focused {
+                cx.widget_action(
+                    self.widget_uid(),
+                    &scope.path,
+                    GridWidgetAction::Cmd(Command::RunQuery),
+                );
+                return;
+            }
+        }
         let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
-        let body = self.view.widget(id!(main.grid_body));
+        let body = self.view.widget(id!(main.grid_wrap.grid_body));
         if let Some(gb) = body.borrow_mut::<GridBody>() {
             let body_uid = gb.widget_uid();
             for a in &actions {
@@ -878,8 +1102,9 @@ impl Widget for DataGridView {
                                 .set_enabled(cx, true);
                         }
                         GridBodyAction::EditCell { row, col, rect } => {
-                            let can_edit =
-                                !self.data.key.is_empty() || self.data.pending_rows.contains(row);
+                            let can_edit = self.data.query.is_none()
+                                && (!self.data.key.is_empty()
+                                    || self.data.pending_rows.contains(row));
                             if can_edit {
                                 drop(gb);
                                 self.open_editor(cx, *row, *col, *rect);
@@ -891,7 +1116,27 @@ impl Widget for DataGridView {
                 }
             }
         }
-        let cmd = self.command(&actions);
+        if self
+            .view
+            .button(id!(main.query_panel.query_toolbar.copy_macro_btn))
+            .clicked(&actions)
+            && let Some(q) = &self.data.query
+        {
+            cx.copy_to_clipboard(&q.macro_text);
+        }
+        let mut cmd = self.command(&actions);
+        if cmd.is_none()
+            && let Some(q) = &self.data.query
+            && let Some(mut cv) = self
+                .view
+                .widget(id!(main.query_panel.sql_wrap.sql_editor))
+                .borrow_mut::<CodeView>()
+            && cv.take_text_changed()
+            && let Some(live) = cv.live_text()
+            && live != q.sql
+        {
+            cmd = Some(Command::SetSql { sql: live });
+        }
         if matches!(cmd, Some(Command::Edit { .. })) {
             self.close_editor(cx);
         }
@@ -908,6 +1153,10 @@ impl Widget for DataGridView {
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
         let chips_list = self.view.portal_list(id!(main.toolbar.chips_list));
         let tabs_list = self.view.portal_list(id!(main.tabs_bar.tabs_list));
+        let params_list =
+            self.view
+                .portal_list(id!(main.query_panel.params_row.params_inputs.params_list));
+        let messages_list = self.view.portal_list(id!(main.messages_wrap.messages_list));
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = tabs_list.borrow_mut_if_eq(&step) {
                 list.set_item_range(cx, 0, self.data.tabs.len());
@@ -935,6 +1184,79 @@ impl Widget for DataGridView {
                     item.label(id!(chip_lbl))
                         .set_text(cx, &chip_text(col, *op, val));
                     item.draw_all(cx, scope);
+                }
+                continue;
+            }
+            if let Some(mut list) = params_list.borrow_mut_if_eq(&step)
+                && let Some(q) = &self.data.query
+            {
+                list.set_item_range(cx, 0, q.params.len());
+                while let Some(i) = list.next_visible_item(cx) {
+                    let Some((name, value)) = q.params.get(i) else {
+                        continue;
+                    };
+                    let item = list.item(cx, i, live_id!(QueryParamItem));
+                    item.label(id!(param_lbl)).set_text(cx, &format!(":{name}"));
+                    let input = item.text_input(id!(param_input));
+                    if input.text() != *value {
+                        input.set_text(cx, value);
+                    }
+                    item.draw_all(cx, scope);
+                }
+                continue;
+            }
+            if step.widget_uid() == messages_list.widget_uid()
+                && self.scroll_messages_to_end
+                && let Some(q) = &self.data.query
+                && !q.messages.is_empty()
+            {
+                let viewport_h = self
+                    .view
+                    .view(id!(main.messages_wrap.messages_list))
+                    .area()
+                    .rect(cx)
+                    .size
+                    .y;
+                if viewport_h > 0.0 {
+                    self.scroll_messages_to_end = false;
+                    let visible = (viewport_h / 22.0).floor().max(1.0) as usize;
+                    let first = q.messages.len().saturating_sub(visible);
+                    messages_list.set_first_id_and_scroll(first, 0.0);
+                }
+            }
+            if let Some(mut list) = messages_list.borrow_mut_if_eq(&step)
+                && let Some(q) = &self.data.query
+            {
+                if q.messages.is_empty() {
+                    list.set_item_range(cx, 0, 1);
+                    while let Some(i) = list.next_visible_item(cx) {
+                        if i != 0 {
+                            continue;
+                        }
+                        let item = list.item(cx, i, live_id!(QueryMessageItem));
+                        let lbl = item.label(id!(line_lbl));
+                        lbl.set_text(cx, "Messages from the database and the checks appear here.");
+                        let dim = vec4(0.435, 0.451, 0.471, 1.0); // #6f7378
+                        lbl.apply_over(cx, live! { draw_text: { color: (dim) } });
+                        item.draw_all(cx, scope);
+                    }
+                } else {
+                    list.set_item_range(cx, 0, q.messages.len());
+                    while let Some(i) = list.next_visible_item(cx) {
+                        let Some(line) = q.messages.get(i) else {
+                            continue;
+                        };
+                        let item = list.item(cx, i, live_id!(QueryMessageItem));
+                        let lbl = item.label(id!(line_lbl));
+                        lbl.set_text(cx, &line.format_line());
+                        let color = match line.tone {
+                            Tone::Normal => vec4(0.831, 0.839, 0.851, 1.0), // #d4d6d9
+                            Tone::Error => vec4(1.0, 0.706, 0.690, 1.0),    // #ffb4b0
+                            Tone::Warning => vec4(1.0, 0.702, 0.561, 1.0),  // #ffb38f
+                        };
+                        lbl.apply_over(cx, live! { draw_text: { color: (color) } });
+                        item.draw_all(cx, scope);
+                    }
                 }
             }
         }
@@ -986,6 +1308,39 @@ impl DataGridView {
         self.view
             .label(id!(main.footer.footer_lbl))
             .set_text(cx, &self.data.footer);
+        let is_query = self.data.query.is_some();
+        self.view.view(id!(main.toolbar)).set_visible(cx, !is_query);
+        self.view
+            .view(id!(main.query_panel))
+            .set_visible(cx, is_query);
+        self.view
+            .view(id!(main.footer.query_hint_wrap))
+            .set_visible(cx, is_query && self.data.last_error.is_none());
+        if let Some(q) = self.data.query.clone() {
+            if self.editing.is_some() {
+                self.close_editor(cx);
+            }
+            self.filter_open = false;
+            if q.messages != self.last_messages {
+                self.last_messages = q.messages.clone();
+                self.scroll_messages_to_end = !q.messages.is_empty();
+            }
+            self.view.view(id!(main.grid_wrap)).set_visible(cx, true);
+            self.view
+                .view(id!(main.messages_wrap))
+                .set_visible(cx, true);
+            self.sync_query_panel(cx, &q);
+            self.view
+                .portal_list(id!(main.messages_wrap.messages_list))
+                .redraw(cx);
+        } else {
+            self.last_messages.clear();
+            self.scroll_messages_to_end = false;
+            self.view.view(id!(main.grid_wrap)).set_visible(cx, true);
+            self.view
+                .view(id!(main.messages_wrap))
+                .set_visible(cx, false);
+        }
         let err_wrap = self.view.view(id!(main.footer.error_wrap));
         if let Some(err) = &self.data.last_error {
             err_wrap.set_visible(cx, true);
@@ -995,7 +1350,7 @@ impl DataGridView {
         }
         if let Some(mut gb) = self
             .view
-            .widget(id!(main.grid_body))
+            .widget(id!(main.grid_wrap.grid_body))
             .borrow_mut::<GridBody>()
         {
             gb.set_data(cx, data, self.selected_row);
@@ -1007,10 +1362,67 @@ impl DataGridView {
         self.redraw(cx);
     }
 
+    fn sync_query_panel(&self, cx: &mut Cx, q: &QueryView) {
+        let qp = self.view.view(id!(main.query_panel));
+        let run_label = match &q.confirm_keyword {
+            Some(kw) => format!("Confirm: run {kw}"),
+            None => "▶ Run (Ctrl+Enter)".to_string(),
+        };
+        qp.button(id!(query_toolbar.run_btn))
+            .set_text(cx, &run_label);
+        qp.label(id!(query_toolbar.conn_chip.conn_lbl))
+            .set_text(cx, &q.connection_label);
+
+        let sql_editor = qp.widget(id!(sql_wrap.sql_editor));
+        if let Some(mut cv) = sql_editor.borrow_mut::<CodeView>() {
+            if cv.live_text().as_deref() != Some(q.sql.as_str()) {
+                cv.replace_text(cx, &q.sql);
+            }
+            cv.lazy_init_session();
+            if let Some(session) = &cv.session {
+                let mut doc = session.document().clone();
+                doc.clear_decorations();
+                for (id, prob) in q.problems.iter().enumerate() {
+                    let start = byte_offset_to_position(&q.sql, prob.start);
+                    let end = byte_offset_to_position(&q.sql, prob.end);
+                    doc.add_decoration(Decoration::new(id, start, end, DecorationType::Error));
+                }
+                let spans: Vec<SemanticSpan> = q
+                    .highlights
+                    .iter()
+                    .map(|h| SemanticSpan {
+                        start: byte_offset_to_position(&q.sql, h.start),
+                        end: byte_offset_to_position(&q.sql, h.end),
+                        kind: Some(match h.kind {
+                            SqlHighlightKind::Keyword => SemanticKind::Keyword,
+                            SqlHighlightKind::Parameter => SemanticKind::Parameter,
+                        }),
+                        struck: false,
+                    })
+                    .collect();
+                doc.set_semantic(spans);
+            }
+            cv.redraw(cx);
+        }
+
+        let show_params_row = !q.params.is_empty();
+        let params_row = qp.view(id!(params_row));
+        params_row.set_visible(cx, show_params_row);
+        if show_params_row {
+            let inputs = params_row.view(id!(params_inputs));
+            inputs.set_visible(cx, true);
+            let pw = params_width(&q.params);
+            inputs
+                .portal_list(id!(params_list))
+                .apply_over(cx, live! { width: (pw) });
+            inputs.portal_list(id!(params_list)).redraw(cx);
+        }
+    }
+
     fn sync_filter_row(&self, cx: &mut Cx) {
         let row = self.view.view(id!(main.filter_row));
-        row.set_visible(cx, self.filter_open);
-        if !self.filter_open {
+        row.set_visible(cx, self.filter_open && self.data.query.is_none());
+        if !self.filter_open || self.data.query.is_some() {
             return;
         }
         let col = self
@@ -1180,6 +1592,27 @@ impl DataGridView {
         for (i, item) in chips.items_with_actions(actions) {
             if item.button(id!(chip_close)).clicked(actions) {
                 return Some(Command::RemoveFilter(i));
+            }
+        }
+        if self
+            .view
+            .button(id!(main.query_panel.query_toolbar.run_btn))
+            .clicked(actions)
+        {
+            return Some(Command::RunQuery);
+        }
+        let params_list =
+            self.view
+                .portal_list(id!(main.query_panel.params_row.params_inputs.params_list));
+        for (i, item) in params_list.items_with_actions(actions) {
+            if let Some(value) = item.text_input(id!(param_input)).changed(actions)
+                && let Some(q) = &self.data.query
+                && let Some((name, _)) = q.params.get(i)
+            {
+                return Some(Command::SetParam {
+                    name: name.clone(),
+                    value,
+                });
             }
         }
         None

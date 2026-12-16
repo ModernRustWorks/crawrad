@@ -239,3 +239,145 @@ fn params_json_sends_exact_integers_as_numbers_and_keeps_the_rest_as_text() {
     assert_eq!(json["city"], serde_json::json!("Lisbon"));
     assert_eq!(json["ratio"], serde_json::json!("1.5"));
 }
+
+#[test]
+fn problem_spans_locates_qualified_unqualified_case_insensitive_and_fallback() {
+    let mut q = QueryTab::new("sqlite://shop.db", "SELECT c.Phone, name\nFROM contacts c");
+    q.problems = vec![
+        "no column `phone` in table `contacts`".to_string(),
+        "no column `NAME` in table `contacts`".to_string(),
+        "syntax error near FROM".to_string(),
+        "missing `ghost` column".to_string(),
+    ];
+    let spans = q.problem_spans();
+    assert_eq!(spans.len(), 4);
+    assert_eq!(&q.sql[spans[0].start..spans[0].end], "c.Phone");
+    assert_eq!(&q.sql[spans[1].start..spans[1].end], "name");
+    assert_eq!(&q.sql[spans[2].start..spans[2].end], "SELECT c.Phone, name");
+    assert_eq!(&q.sql[spans[3].start..spans[3].end], "SELECT c.Phone, name");
+}
+
+#[test]
+fn sql_highlights_marks_keywords_and_parameters_outside_strings_comments_and_casts() {
+    use crate::{SqlClass, sql_highlights};
+    let sql = "select id, name::text FROM contacts -- select :ignored\nWHERE city = :city AND note = 'from :nope'";
+    let spans = sql_highlights(sql);
+    let pairs: Vec<(&str, SqlClass)> = spans.iter().map(|&(s, e, c)| (&sql[s..e], c)).collect();
+    assert_eq!(
+        pairs,
+        vec![
+            ("select", SqlClass::Keyword),
+            ("FROM", SqlClass::Keyword),
+            ("WHERE", SqlClass::Keyword),
+            (":city", SqlClass::Parameter),
+            ("AND", SqlClass::Keyword),
+        ]
+    );
+}
+
+#[test]
+fn run_records_elapsed_ms_and_format_elapsed_formats_under_and_over_ten() {
+    use crate::format_elapsed;
+    let probe = FakeProbe::new(|_| {
+        Ok(
+            r#"{"columns":["id"],"kinds":["INTEGER"],"rows":[["1"]],"total":1,"truncated":false}"#
+                .to_string(),
+        )
+    });
+    let mut q = QueryTab::new("sqlite://shop.db", "SELECT id FROM contacts");
+    q.run(&probe, false).unwrap();
+    let res = q.result.as_ref().unwrap();
+    assert!(res.elapsed_ms >= 0.0);
+    assert_eq!(format_elapsed(1.24), "1.2 ms");
+    assert_eq!(format_elapsed(9.94), "9.9 ms");
+    assert_eq!(format_elapsed(10.0), "10 ms");
+    assert_eq!(format_elapsed(42.7), "43 ms");
+}
+
+#[test]
+fn log_run_formats_rows_affected_errors_and_caps_at_200_lines() {
+    use crate::QueryResult;
+
+    let mut q = QueryTab::new("sqlite://shop.db", "SELECT id FROM contacts");
+    let one_row = QueryResult {
+        columns: vec!["id".into()],
+        kinds: vec!["INTEGER".into()],
+        rows: vec![vec![Some("1".into())]],
+        total: 1,
+        truncated: false,
+        affected: None,
+        elapsed_ms: 4.2,
+    };
+    q.log_run("16:42:10", &Ok(one_row));
+    assert_eq!(q.output.len(), 1);
+    assert!(!q.output[0].error);
+    assert_eq!(
+        q.output[0].format_line(),
+        "16:42:10  SELECT   1 row · 4.2 ms"
+    );
+
+    let eight_rows = QueryResult {
+        columns: vec!["id".into()],
+        kinds: vec!["INTEGER".into()],
+        rows: vec![],
+        total: 8,
+        truncated: false,
+        affected: None,
+        elapsed_ms: 47.0,
+    };
+    q.log_run("16:42:11", &Ok(eight_rows));
+    assert_eq!(
+        q.output[1].format_line(),
+        "16:42:11  SELECT   8 rows · 47 ms"
+    );
+
+    q.sql = "UPDATE contacts SET city = 'Paris' WHERE id = 1".to_string();
+    let affected = QueryResult {
+        columns: vec![],
+        kinds: vec![],
+        rows: vec![],
+        total: 0,
+        truncated: false,
+        affected: Some(1),
+        elapsed_ms: 46.0,
+    };
+    q.log_run("16:43:02", &Ok(affected));
+    assert_eq!(
+        q.output[2].format_line(),
+        "16:43:02  UPDATE   1 affected · 46 ms"
+    );
+
+    q.sql = "SELECT * FROM contactz".to_string();
+    q.log_run("16:44:15", &Err("no such table: contactz".to_string()));
+    assert!(q.output[3].error);
+    assert_eq!(
+        q.output[3].format_line(),
+        "16:44:15  SELECT   no such table: contactz"
+    );
+
+    // 200-line cap drops the oldest lines.
+    for i in 0..205 {
+        q.log_run("17:00:00", &Err(format!("err {i}")));
+    }
+    assert_eq!(q.output.len(), 200);
+    assert_eq!(q.output[0].text, "err 5");
+    assert_eq!(q.output[199].text, "err 204");
+}
+
+#[test]
+fn check_value_follows_the_declared_type() {
+    use crate::table_tab::check_value;
+    assert!(check_value("age", "INTEGER", Some("42")).is_ok());
+    assert!(check_value("age", "INTEGER", Some(" -7 ")).is_ok());
+    let err = check_value("age", "INTEGER", Some("abc")).unwrap_err();
+    assert_eq!(err, "`age` is INTEGER: \"abc\" is not a whole number");
+    assert!(check_value("age", "bigint", Some("1.5")).is_err());
+    assert!(check_value("price", "REAL", Some("80.5")).is_ok());
+    assert!(check_value("price", "NUMERIC(10,2)", Some("1e3")).is_ok());
+    assert!(check_value("price", "DOUBLE PRECISION", Some("NaN")).is_err());
+    assert!(check_value("price", "DECIMAL", Some("ten")).is_err());
+    assert!(check_value("ok", "BOOLEAN", Some("TRUE")).is_ok());
+    assert!(check_value("ok", "BOOLEAN", Some("yes")).is_err());
+    assert!(check_value("name", "TEXT", Some("anything")).is_ok());
+    assert!(check_value("age", "INTEGER", None).is_ok());
+}

@@ -10,6 +10,10 @@ pub fn hh_mm(hour: u32, minute: u32) -> String {
     format!("{hour:02}:{minute:02}")
 }
 
+pub fn hh_mm_ss(hour: u32, minute: u32, second: u32) -> String {
+    format!("{hour:02}:{minute:02}:{second:02}")
+}
+
 #[note("clock-local-hh-mm")]
 #[cfg(target_os = "windows")]
 pub fn local_hh_mm() -> String {
@@ -25,6 +29,20 @@ pub fn local_hh_mm() -> String {
     hh_mm(st.wHour as u32, st.wMinute as u32)
 }
 
+#[cfg(target_os = "windows")]
+pub fn local_hh_mm_ss() -> String {
+    use windows_sys::Win32::Foundation::SYSTEMTIME;
+    use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+
+    let mut st: SYSTEMTIME = unsafe { core::mem::zeroed() };
+    // SAFETY: `st` is a stack-allocated Win32 `SYSTEMTIME` struct. `GetLocalTime`
+    // writes the current local system date and time into the buffer.
+    unsafe {
+        GetLocalTime(&mut st);
+    }
+    hh_mm_ss(st.wHour as u32, st.wMinute as u32, st.wSecond as u32)
+}
+
 #[note("clock-local-hh-mm-2")]
 #[cfg(not(target_os = "windows"))]
 pub fn local_hh_mm() -> String {
@@ -37,6 +55,20 @@ pub fn local_hh_mm() -> String {
     let hour = (day_secs / 3600) as u32;
     let minute = ((day_secs % 3600) / 60) as u32;
     hh_mm(hour, minute)
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn local_hh_mm_ss() -> String {
+    let now = std::time::SystemTime::now();
+    let duration = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let secs = duration.as_secs();
+    let day_secs = secs % 86400;
+    let hour = (day_secs / 3600) as u32;
+    let minute = ((day_secs % 3600) / 60) as u32;
+    let second = (day_secs % 60) as u32;
+    hh_mm_ss(hour, minute, second)
 }
 
 #[note("clock-local-stamp")]

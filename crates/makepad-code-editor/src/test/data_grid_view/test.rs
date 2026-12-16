@@ -95,3 +95,38 @@ fn the_chips_row_grows_with_each_chip_and_is_empty_with_none() {
     assert!(one > 13.0 * 5.0, "the text alone is wider than {one}");
     assert!(two > one);
 }
+
+#[test]
+fn byte_offset_to_position_maps_multiline_offsets_and_clamps() {
+    use crate::data_grid_view::byte_offset_to_position;
+    use crate::text::Position;
+    let sql = "SELECT *\nFROM contacts\nWHERE id = :id";
+    assert_eq!(
+        byte_offset_to_position(sql, 0),
+        Position {
+            line_index: 0,
+            byte_index: 0
+        }
+    );
+    assert_eq!(
+        byte_offset_to_position(sql, 9),
+        Position {
+            line_index: 1,
+            byte_index: 0
+        }
+    );
+    assert_eq!(
+        byte_offset_to_position(sql, 14),
+        Position {
+            line_index: 1,
+            byte_index: 5
+        }
+    );
+    assert_eq!(
+        byte_offset_to_position(sql, 999),
+        Position {
+            line_index: 2,
+            byte_index: 14
+        }
+    );
+}

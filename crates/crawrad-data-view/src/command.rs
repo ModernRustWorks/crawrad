@@ -22,8 +22,27 @@ pub enum Command {
     },
     Save,
     Discard,
-    /// Show the table tab at this index.
+    /// Show the table or query tab at this index.
     SelectTab(usize),
-    /// Close the table tab at this index; refused while it holds unsaved changes.
+    /// Close the table or query tab at this index; refused while a table tab holds unsaved changes.
     CloseTab(usize),
+    /// Open a new query tab on `connection`.
+    NewQuery {
+        connection: String,
+    },
+    /// Open a new query tab for the connection at tree row `usize`.
+    NewQueryRow(usize),
+    /// Select the query tab at tree row `usize`.
+    SelectQueryRow(usize),
+    /// Update the active query tab's SQL text.
+    SetSql {
+        sql: String,
+    },
+    /// Update a parameter value on the active query tab.
+    SetParam {
+        name: String,
+        value: String,
+    },
+    /// Execute the active query tab's SQL (or arm/confirm non-SELECT confirmation).
+    RunQuery,
 }

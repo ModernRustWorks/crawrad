@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::{definitions, result};
 
-const EXPECTED_TOOLS: [&str; 11] = [
+const EXPECTED_TOOLS: [&str; 12] = [
     "data.connections",
     "data.tree",
     "data.open_table",
@@ -14,6 +14,7 @@ const EXPECTED_TOOLS: [&str; 11] = [
     "data.save",
     "data.discard",
     "data.query",
+    "data.open_query",
 ];
 
 #[test]

@@ -10,10 +10,11 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use crawrad_data_explorer::{
-    Change, Command, ConnectionEntry, Filter, FilterOp, GridView, Page, Probe, ProcessProbe,
-    QueryResult, QueryTab, TableTab, Tree, TreeRow, TreeRowKind, connections,
-    probe_next_to_the_ide,
+    Change, Command, ConnectionEntry, Filter, FilterOp, GridView, MessageLine, OutputLine, Page,
+    Probe, ProcessProbe, QueryProblemView, QueryResult, QueryTab, QueryView, SqlClass, TableTab,
+    Tone, Tree, TreeRow, TreeRowKind, connections, probe_next_to_the_ide, sql_highlights,
 };
+use crawrad_data_explorer::{SqlHighlight, SqlHighlightKind};
 use crawrad_ir::Document;
 
 struct MissingProbe;
@@ -39,12 +40,74 @@ enum WorkerResult {
         table: String,
         result: Result<(TableTab, usize), String>,
     },
+    Query {
+        id: usize,
+        result: Result<QueryResult, String>,
+    },
+}
+
+#[derive(Clone, Copy)]
+enum GroupKind {
+    Tables,
+    Queries,
 }
 
 struct RowTarget {
     kind: TreeRowKind,
     connection: String,
     table: Option<String>,
+    group: Option<GroupKind>,
+    tab_id: Option<usize>,
+}
+
+struct QueryTabState {
+    id: usize,
+    name: String,
+    tab: QueryTab,
+    confirm_pending: bool,
+    running: bool,
+}
+
+enum ExplorerTab {
+    Table(TableTab),
+    Query(QueryTabState),
+}
+
+impl ExplorerTab {
+    fn title(&self) -> &str {
+        match self {
+            Self::Table(t) => &t.table,
+            Self::Query(q) => &q.name,
+        }
+    }
+
+    fn as_table(&self) -> Option<&TableTab> {
+        match self {
+            Self::Table(t) => Some(t),
+            Self::Query(_) => None,
+        }
+    }
+
+    fn as_table_mut(&mut self) -> Option<&mut TableTab> {
+        match self {
+            Self::Table(t) => Some(t),
+            Self::Query(_) => None,
+        }
+    }
+
+    fn as_query(&self) -> Option<&QueryTabState> {
+        match self {
+            Self::Query(q) => Some(q),
+            Self::Table(_) => None,
+        }
+    }
+
+    fn as_query_mut(&mut self) -> Option<&mut QueryTabState> {
+        match self {
+            Self::Query(q) => Some(q),
+            Self::Table(_) => None,
+        }
+    }
 }
 
 /// Outcome of applying a [`Command`] to [`DataExplorer`].
@@ -62,11 +125,13 @@ pub struct DataExplorer {
     loading_trees: BTreeSet<String>,
     expanded_connections: BTreeSet<String>,
     expanded_groups: BTreeSet<String>,
+    expanded_query_groups: BTreeSet<String>,
     expanded_tables: BTreeSet<(String, String)>,
     /// Each table's row count, from its last load WITHOUT filters: the tree
     /// shows the table's size, never the size of a filtered page.
     table_rows: BTreeMap<(String, String), u64>,
-    tabs: Vec<TableTab>,
+    tabs: Vec<ExplorerTab>,
+    next_query_number: usize,
     active: Option<usize>,
     pub last_error: Option<String>,
     waker: Option<fn()>,
@@ -96,9 +161,11 @@ impl DataExplorer {
             loading_trees: BTreeSet::new(),
             expanded_connections: BTreeSet::new(),
             expanded_groups: BTreeSet::new(),
+            expanded_query_groups: BTreeSet::new(),
             expanded_tables: BTreeSet::new(),
             table_rows: BTreeMap::new(),
             tabs: Vec::new(),
+            next_query_number: 1,
             active: None,
             last_error: None,
             waker: None,
@@ -144,6 +211,7 @@ impl DataExplorer {
     pub fn tab(&self, connection: &str, table: &str) -> Option<&TableTab> {
         self.tabs
             .iter()
+            .filter_map(ExplorerTab::as_table)
             .find(|t| t.connection == connection && t.table == table)
     }
 
@@ -151,12 +219,21 @@ impl DataExplorer {
     pub fn tab_mut(&mut self, connection: &str, table: &str) -> Option<&mut TableTab> {
         self.tabs
             .iter_mut()
+            .filter_map(ExplorerTab::as_table_mut)
             .find(|t| t.connection == connection && t.table == table)
     }
 
-    /// Returns the active [`TableTab`], if any.
+    /// Returns the active [`TableTab`], if the active tab is a table tab.
+    fn active_table_mut(&mut self) -> Option<&mut TableTab> {
+        self.active
+            .and_then(|i| self.tabs.get_mut(i))
+            .and_then(ExplorerTab::as_table_mut)
+    }
+
     pub fn active_tab(&self) -> Option<&TableTab> {
-        self.active.and_then(|i| self.tabs.get(i))
+        self.active
+            .and_then(|i| self.tabs.get(i))
+            .and_then(ExplorerTab::as_table)
     }
 
     /// Returns the active table's name, if a table is open.
@@ -185,6 +262,15 @@ impl DataExplorer {
             Command::Discard => self.discard(),
             Command::SelectTab(i) => self.select_tab(i),
             Command::CloseTab(i) => self.close_tab(i),
+            Command::NewQuery { connection } => {
+                self.new_query(&connection, None);
+                applied.show_grid = true;
+            }
+            Command::NewQueryRow(i) => applied.show_grid = self.new_query_at(i),
+            Command::SelectQueryRow(i) => applied.show_grid = self.select_query_at(i),
+            Command::SetSql { sql } => self.set_sql(sql),
+            Command::SetParam { name, value } => self.set_param(name, value),
+            Command::RunQuery => self.run_active_query(),
         }
         applied
     }
@@ -193,6 +279,7 @@ impl DataExplorer {
     pub fn expand(&mut self, connection: &str) {
         self.expanded_connections.insert(connection.to_string());
         self.expanded_groups.insert(connection.to_string());
+        self.expanded_query_groups.insert(connection.to_string());
         if !self.loading_trees.insert(connection.to_string()) {
             return;
         }
@@ -214,19 +301,158 @@ impl DataExplorer {
     }
 
     fn focus_or_insert_tab(&mut self, connection: &str, table: &str) -> usize {
-        if let Some(idx) = self
-            .tabs
-            .iter()
-            .position(|t| t.connection == connection && t.table == table)
-        {
+        if let Some(idx) = self.tabs.iter().position(|t| {
+            t.as_table()
+                .is_some_and(|tt| tt.connection == connection && tt.table == table)
+        }) {
             self.active = Some(idx);
             return idx;
         }
         let tab = TableTab::new(connection, table);
-        self.tabs.push(tab);
+        self.tabs.push(ExplorerTab::Table(tab));
         let idx = self.tabs.len() - 1;
         self.active = Some(idx);
         idx
+    }
+
+    /// Opens a new query tab on `connection` (with `SELECT * FROM <first table> LIMIT 100`
+    /// when `initial_sql` is `None` and the schema has a table) and returns its tab name.
+    pub fn new_query(&mut self, connection: &str, initial_sql: Option<String>) -> String {
+        let sql = initial_sql.unwrap_or_else(|| {
+            self.trees
+                .get(connection)
+                .and_then(|t| t.tables.first())
+                .map(|t| format!("SELECT * FROM {} LIMIT 100", t.name))
+                .unwrap_or_default()
+        });
+        let id = self.next_query_number;
+        self.next_query_number += 1;
+        let name = format!("Query {id}");
+        let mut tab = QueryTab::new(connection, sql);
+        if let Some(tree) = self.trees.get(connection) {
+            tab.check(&tree.to_schema_snapshot());
+        }
+        self.tabs.push(ExplorerTab::Query(QueryTabState {
+            id,
+            name: name.clone(),
+            tab,
+            confirm_pending: false,
+            running: false,
+        }));
+        self.active = Some(self.tabs.len() - 1);
+        self.last_error = None;
+        name
+    }
+
+    /// Opens a new query tab with pre-populated `params` and `result` (used by `data.open_query`).
+    /// Returns `(tab_name, output_line)`.
+    pub fn open_query_with_result(
+        &mut self,
+        connection: &str,
+        sql: &str,
+        params: BTreeMap<String, String>,
+        result: Result<QueryResult, String>,
+    ) -> (String, String) {
+        let name = self.new_query(connection, Some(sql.to_string()));
+        let mut output = String::new();
+        if let Some(q) = self
+            .active
+            .and_then(|i| self.tabs.get_mut(i))
+            .and_then(ExplorerTab::as_query_mut)
+        {
+            q.tab.params = params;
+            record_query_run(&mut q.tab, result);
+            output = q
+                .tab
+                .output
+                .last()
+                .map(OutputLine::format_line)
+                .unwrap_or_default();
+        }
+        (name, output)
+    }
+
+    fn set_sql(&mut self, sql: String) {
+        let Some(q) = self
+            .active
+            .and_then(|i| self.tabs.get_mut(i))
+            .and_then(ExplorerTab::as_query_mut)
+        else {
+            return;
+        };
+        if q.tab.sql == sql {
+            return;
+        }
+        q.tab.sql = sql;
+        q.confirm_pending = false;
+        if let Some(tree) = self.trees.get(&q.tab.connection) {
+            q.tab.check(&tree.to_schema_snapshot());
+        } else {
+            q.tab.problems.clear();
+        }
+    }
+
+    fn set_param(&mut self, name: String, value: String) {
+        let Some(q) = self
+            .active
+            .and_then(|i| self.tabs.get_mut(i))
+            .and_then(ExplorerTab::as_query_mut)
+        else {
+            return;
+        };
+        q.tab.params.insert(name, value);
+    }
+
+    fn run_active_query(&mut self) {
+        let Some(idx) = self.active else {
+            return;
+        };
+        let Some(conn) = self
+            .tabs
+            .get(idx)
+            .and_then(ExplorerTab::as_query)
+            .map(|q| q.tab.connection.clone())
+        else {
+            return;
+        };
+        let snapshot = self.trees.get(&conn).map(Tree::to_schema_snapshot);
+        let Some(q) = self.tabs.get_mut(idx).and_then(ExplorerTab::as_query_mut) else {
+            return;
+        };
+        if let Some(snap) = &snapshot {
+            q.tab.check(snap);
+        }
+        if !q.tab.problems.is_empty() {
+            return;
+        }
+        if q.tab.needs_confirmation() && !q.confirm_pending {
+            q.confirm_pending = true;
+            return;
+        }
+        let confirm = q.confirm_pending;
+        q.confirm_pending = false;
+        q.running = true;
+        self.last_error = None;
+        let id = q.id;
+        let mut worker_tab = q.tab.clone();
+        let probe = Arc::clone(&self.probe);
+        let tx = self.tx.clone();
+        let waker = self.waker;
+        std::thread::spawn(move || {
+            let result = worker_tab.run(&*probe, confirm).map(|()| {
+                worker_tab.result.unwrap_or(QueryResult {
+                    columns: Vec::new(),
+                    kinds: Vec::new(),
+                    rows: Vec::new(),
+                    total: 0,
+                    truncated: false,
+                    affected: None,
+                    elapsed_ms: 0.0,
+                })
+            });
+            let _ = tx.send(WorkerResult::Query { id, result });
+            wake_ui(waker);
+        });
     }
 
     /// Loads `url`'s schema tree synchronously if not already cached, updating `self.trees`.
@@ -241,10 +467,17 @@ impl DataExplorer {
     /// Opens or focuses `(connection, table)` and loads page 1 synchronously through `apply_page`.
     pub fn open_table_blocking(&mut self, connection: &str, table: &str) -> Result<Page, String> {
         let idx = self.focus_or_insert_tab(connection, table);
-        let mut worker_tab = self.tabs[idx].clone();
+        let mut worker_tab = self.tabs[idx]
+            .as_table()
+            .expect("focus_or_insert_tab inserts a table tab")
+            .clone();
         let result = worker_tab.load(&*self.probe).map(|()| worker_tab);
         self.apply_page(connection, table, result)?;
-        Ok(self.tabs[idx].page.clone())
+        Ok(self.tabs[idx]
+            .as_table()
+            .expect("table tab remains a table tab")
+            .page
+            .clone())
     }
 
     /// Reads a page synchronously without touching open tabs or UI state.
@@ -291,13 +524,16 @@ impl DataExplorer {
     }
 
     /// Checks `sql` against `url`'s schema snapshot and executes it synchronously.
+    ///
+    /// `Err` is a refusal: nothing reached the database. Otherwise the
+    /// database's answer, an error of its own included, and its Output line.
     pub fn run_query_blocking(
         &mut self,
         url: &str,
         sql: &str,
         params: BTreeMap<String, String>,
         confirm: bool,
-    ) -> Result<QueryResult, String> {
+    ) -> Result<(Result<QueryResult, String>, String), String> {
         let snapshot = self.ensure_tree_blocking(url)?.to_schema_snapshot();
         let mut query = QueryTab::new(url, sql);
         query.params = params;
@@ -314,20 +550,31 @@ impl DataExplorer {
                     .to_string(),
             );
         }
-        query.run(&*self.probe, confirm)?;
-        Ok(query.result.unwrap_or(QueryResult {
-            columns: Vec::new(),
-            kinds: Vec::new(),
-            rows: Vec::new(),
-            total: 0,
-            truncated: false,
-            affected: None,
-        }))
+        // Refusals end above; from here on the database answered, and an
+        // error of its own is a result the Output shows, not a refusal.
+        let run = query.run(&*self.probe, confirm).map(|()| {
+            query.result.take().unwrap_or(QueryResult {
+                columns: Vec::new(),
+                kinds: Vec::new(),
+                rows: Vec::new(),
+                total: 0,
+                truncated: false,
+                affected: None,
+                elapsed_ms: 0.0,
+            })
+        });
+        record_query_run(&mut query, run.clone());
+        let output = query
+            .output
+            .last()
+            .map(OutputLine::format_line)
+            .unwrap_or_default();
+        Ok((run, output))
     }
 
     /// Reloads the active table tab on a worker thread.
     pub fn refresh(&mut self) {
-        let Some(tab) = self.active.and_then(|i| self.tabs.get(i)).cloned() else {
+        let Some(tab) = self.active_tab().cloned() else {
             return;
         };
         let probe = Arc::clone(&self.probe);
@@ -349,7 +596,7 @@ impl DataExplorer {
 
     /// Adds `filter` to the active table tab and reloads page 1.
     pub fn add_filter(&mut self, filter: Filter) {
-        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+        let Some(tab) = self.active_table_mut() else {
             return;
         };
         tab.add_filter(filter);
@@ -374,7 +621,7 @@ impl DataExplorer {
 
     /// Removes the filter at `index` from the active table tab and reloads page 1.
     pub fn remove_filter(&mut self, index: usize) {
-        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+        let Some(tab) = self.active_table_mut() else {
             return;
         };
         tab.remove_filter(index);
@@ -383,7 +630,7 @@ impl DataExplorer {
 
     /// Records a cell edit on `row` and `column` in the active table tab.
     pub fn edit(&mut self, row: usize, column: &str, text: &str) {
-        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+        let Some(tab) = self.active_table_mut() else {
             return;
         };
         let loaded_len = tab.page.rows.len();
@@ -396,6 +643,11 @@ impl DataExplorer {
             return;
         }
         let insert_idx = row - loaded_len;
+        let cell = BTreeMap::from([(column.to_string(), Some(text.to_string()))]);
+        if let Err(err) = tab.check_values(&cell) {
+            self.last_error = Some(err);
+            return;
+        }
         if let Some(Change::Insert { values }) = tab
             .pending
             .iter_mut()
@@ -409,7 +661,7 @@ impl DataExplorer {
 
     /// Appends an empty pending insert row to the active table tab.
     pub fn insert_row(&mut self) {
-        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+        let Some(tab) = self.active_table_mut() else {
             return;
         };
         tab.insert(BTreeMap::new());
@@ -418,7 +670,7 @@ impl DataExplorer {
 
     /// Marks `row` for deletion (or removes a pending insert row) in the active tab.
     pub fn delete_row(&mut self, row: usize) {
-        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+        let Some(tab) = self.active_table_mut() else {
             return;
         };
         let loaded_len = tab.page.rows.len();
@@ -445,7 +697,7 @@ impl DataExplorer {
 
     /// Saves all pending changes in the active tab on a worker thread.
     pub fn save(&mut self) {
-        let Some(tab) = self.active.and_then(|i| self.tabs.get(i)).cloned() else {
+        let Some(tab) = self.active_tab().cloned() else {
             return;
         };
         if tab.pending.is_empty() {
@@ -472,7 +724,11 @@ impl DataExplorer {
 
     /// Discards all pending changes in the active tab.
     pub fn discard(&mut self) {
-        if let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) {
+        if let Some(tab) = self
+            .active
+            .and_then(|i| self.tabs.get_mut(i))
+            .and_then(ExplorerTab::as_table_mut)
+        {
             tab.discard();
         }
         self.last_error = None;
@@ -501,18 +757,15 @@ impl DataExplorer {
     ) -> Result<(), String> {
         match result {
             Ok(loaded) => {
-                if let Some(tab) = self
-                    .tabs
-                    .iter_mut()
-                    .find(|t| t.connection == connection && t.table == table)
-                {
+                let unfiltered = loaded.filters.is_empty().then_some(loaded.page.total);
+                if let Some(tab) = self.tab_mut(connection, table) {
                     tab.page = loaded.page;
                     tab.filters = loaded.filters;
                     tab.offset = loaded.offset;
-                    if tab.filters.is_empty() {
-                        self.table_rows
-                            .insert((connection.to_string(), table.to_string()), tab.page.total);
-                    }
+                }
+                if let Some(total) = unfiltered {
+                    self.table_rows
+                        .insert((connection.to_string(), table.to_string()), total);
                 }
                 self.last_error = None;
                 Ok(())
@@ -532,11 +785,7 @@ impl DataExplorer {
     ) -> Result<usize, String> {
         match result {
             Ok((saved, applied)) => {
-                if let Some(tab) = self
-                    .tabs
-                    .iter_mut()
-                    .find(|t| t.connection == connection && t.table == table)
-                {
+                if let Some(tab) = self.tab_mut(connection, table) {
                     tab.page = saved.page;
                     tab.pending = saved.pending;
                 }
@@ -547,6 +796,19 @@ impl DataExplorer {
                 self.last_error = Some(err.clone());
                 Err(err)
             }
+        }
+    }
+
+    fn apply_query_result(&mut self, id: usize, result: Result<QueryResult, String>) {
+        if let Some(q) = self
+            .tabs
+            .iter_mut()
+            .filter_map(ExplorerTab::as_query_mut)
+            .find(|q| q.id == id)
+        {
+            q.running = false;
+            q.confirm_pending = false;
+            record_query_run(&mut q.tab, result);
         }
     }
 
@@ -573,6 +835,9 @@ impl DataExplorer {
                 } => {
                     let _ = self.apply_save(&connection, &table, result);
                 }
+                WorkerResult::Query { id, result } => {
+                    self.apply_query_result(id, result);
+                }
             }
         }
         changed
@@ -582,6 +847,11 @@ impl DataExplorer {
         let active_target = self
             .active_tab()
             .map(|t| (t.connection.as_str(), t.table.as_str()));
+        let active_query_id = self
+            .active
+            .and_then(|i| self.tabs.get(i))
+            .and_then(ExplorerTab::as_query)
+            .map(|q| q.id);
         let mut rows = Vec::new();
         let mut targets = Vec::new();
         for conn in &self.connections {
@@ -599,6 +869,8 @@ impl DataExplorer {
                 kind: TreeRowKind::Connection,
                 connection: conn.url.clone(),
                 table: None,
+                group: None,
+                tab_id: None,
             });
             if !conn_open {
                 continue;
@@ -619,62 +891,121 @@ impl DataExplorer {
                 kind: TreeRowKind::Group,
                 connection: conn.url.clone(),
                 table: None,
+                group: Some(GroupKind::Tables),
+                tab_id: None,
             });
-            if !group_open {
-                continue;
-            }
-            for table in &tree.tables {
-                let table_open = self
-                    .expanded_tables
-                    .contains(&(conn.url.clone(), table.name.clone()));
-                let selected = active_target == Some((conn.url.as_str(), table.name.as_str()));
-                let row_count = self
-                    .table_rows
-                    .get(&(conn.url.clone(), table.name.clone()))
-                    .map(|&n| rows_label(n))
-                    .unwrap_or_default();
-                rows.push(TreeRow {
-                    depth: 2,
-                    label: table.name.clone(),
-                    detail: row_count,
-                    kind: TreeRowKind::Table,
-                    expanded: table_open,
-                    selected,
-                });
-                targets.push(RowTarget {
-                    kind: TreeRowKind::Table,
-                    connection: conn.url.clone(),
-                    table: Some(table.name.clone()),
-                });
-                if !table_open {
-                    continue;
-                }
-                for col in &table.columns {
-                    let detail = if col.nullable {
-                        col.kind.clone()
-                    } else if col.kind.is_empty() {
-                        "NOT NULL".to_string()
-                    } else {
-                        format!("{} NOT NULL", col.kind)
-                    };
-                    let kind = TreeRowKind::Column {
-                        pk: col.pk,
-                        not_null: !col.nullable,
-                    };
+            if group_open {
+                for table in &tree.tables {
+                    let table_open = self
+                        .expanded_tables
+                        .contains(&(conn.url.clone(), table.name.clone()));
+                    let selected = active_target == Some((conn.url.as_str(), table.name.as_str()));
+                    let row_count = self
+                        .table_rows
+                        .get(&(conn.url.clone(), table.name.clone()))
+                        .map(|&n| rows_label(n))
+                        .unwrap_or_default();
                     rows.push(TreeRow {
-                        depth: 3,
-                        label: col.name.clone(),
-                        detail,
-                        kind,
-                        expanded: false,
-                        selected: false,
+                        depth: 2,
+                        label: table.name.clone(),
+                        detail: row_count,
+                        kind: TreeRowKind::Table,
+                        expanded: table_open,
+                        selected,
                     });
                     targets.push(RowTarget {
-                        kind,
+                        kind: TreeRowKind::Table,
                         connection: conn.url.clone(),
                         table: Some(table.name.clone()),
+                        group: None,
+                        tab_id: None,
+                    });
+                    if !table_open {
+                        continue;
+                    }
+                    for col in &table.columns {
+                        let detail = if col.nullable {
+                            col.kind.clone()
+                        } else if col.kind.is_empty() {
+                            "NOT NULL".to_string()
+                        } else {
+                            format!("{} NOT NULL", col.kind)
+                        };
+                        let kind = TreeRowKind::Column {
+                            pk: col.pk,
+                            not_null: !col.nullable,
+                        };
+                        rows.push(TreeRow {
+                            depth: 3,
+                            label: col.name.clone(),
+                            detail,
+                            kind,
+                            expanded: false,
+                            selected: false,
+                        });
+                        targets.push(RowTarget {
+                            kind,
+                            connection: conn.url.clone(),
+                            table: Some(table.name.clone()),
+                            group: None,
+                            tab_id: None,
+                        });
+                    }
+                }
+            }
+
+            let queries_open = self.expanded_query_groups.contains(&conn.url);
+            rows.push(TreeRow {
+                depth: 1,
+                label: "Queries".to_string(),
+                detail: String::new(),
+                kind: TreeRowKind::Group,
+                expanded: queries_open,
+                selected: false,
+            });
+            targets.push(RowTarget {
+                kind: TreeRowKind::Group,
+                connection: conn.url.clone(),
+                table: None,
+                group: Some(GroupKind::Queries),
+                tab_id: None,
+            });
+            if queries_open {
+                for q in self.tabs.iter().filter_map(ExplorerTab::as_query) {
+                    if q.tab.connection != conn.url {
+                        continue;
+                    }
+                    rows.push(TreeRow {
+                        depth: 2,
+                        label: q.name.clone(),
+                        detail: String::new(),
+                        kind: TreeRowKind::Query,
+                        expanded: false,
+                        selected: active_query_id == Some(q.id),
+                    });
+                    targets.push(RowTarget {
+                        kind: TreeRowKind::Query,
+                        connection: conn.url.clone(),
+                        table: None,
+                        group: None,
+                        tab_id: Some(q.id),
                     });
                 }
+                rows.push(TreeRow {
+                    depth: 2,
+                    label: "+ New query".to_string(),
+                    detail: String::new(),
+                    kind: TreeRowKind::NewQuery,
+                    expanded: false,
+                    selected: false,
+                });
+                targets.push(RowTarget {
+                    kind: TreeRowKind::NewQuery,
+                    connection: conn.url.clone(),
+                    table: None,
+                    group: None,
+                    tab_id: None,
+                });
             }
         }
         (rows, targets)
@@ -700,8 +1031,13 @@ impl DataExplorer {
                 }
             }
             TreeRowKind::Group => {
-                if !self.expanded_groups.remove(&row.connection) {
-                    self.expanded_groups.insert(row.connection.clone());
+                let set = match row.group {
+                    Some(GroupKind::Tables) => &mut self.expanded_groups,
+                    Some(GroupKind::Queries) => &mut self.expanded_query_groups,
+                    None => return,
+                };
+                if !set.remove(&row.connection) {
+                    set.insert(row.connection.clone());
                 }
             }
             TreeRowKind::Table => {
@@ -712,7 +1048,7 @@ impl DataExplorer {
                     }
                 }
             }
-            TreeRowKind::Column { .. } => {}
+            TreeRowKind::Column { .. } | TreeRowKind::Query | TreeRowKind::NewQuery => {}
         }
     }
 
@@ -731,10 +1067,134 @@ impl DataExplorer {
         false
     }
 
-    /// Builds the grid view data for the active table tab (empty default if none is open).
+    fn new_query_at(&mut self, index: usize) -> bool {
+        let (_, targets) = self.build_tree();
+        let Some(row) = targets.get(index) else {
+            return false;
+        };
+        if row.kind == TreeRowKind::NewQuery {
+            self.new_query(&row.connection, None);
+            return true;
+        }
+        false
+    }
+
+    fn select_query_at(&mut self, index: usize) -> bool {
+        let (_, targets) = self.build_tree();
+        let Some(tab_id) = targets.get(index).and_then(|r| r.tab_id) else {
+            return false;
+        };
+        if let Some(pos) = self
+            .tabs
+            .iter()
+            .position(|t| t.as_query().is_some_and(|q| q.id == tab_id))
+        {
+            self.select_tab(pos);
+            return true;
+        }
+        false
+    }
+
+    /// Builds the grid view data for the active tab (empty default if none is open).
     pub fn grid_view(&self) -> GridView {
-        let Some(tab) = self.active_tab() else {
+        let tabs: Vec<String> = self
+            .tabs
+            .iter()
+            .map(ExplorerTab::title)
+            .map(str::to_string)
+            .collect();
+        let active_tab = self.active.unwrap_or(0);
+        let dirty_tabs: BTreeSet<usize> = self
+            .tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.as_table().is_some_and(|tt| tt.pending_count() > 0))
+            .map(|(i, _)| i)
+            .collect();
+
+        let Some(active) = self.active.and_then(|i| self.tabs.get(i)) else {
             return GridView::default();
+        };
+
+        let tab = match active {
+            ExplorerTab::Table(t) => t,
+            ExplorerTab::Query(q) => {
+                let columns = q
+                    .tab
+                    .result
+                    .as_ref()
+                    .map(|r| r.columns.clone())
+                    .unwrap_or_default();
+                let rows = q
+                    .tab
+                    .result
+                    .as_ref()
+                    .map(|r| r.rows.clone())
+                    .unwrap_or_default();
+                let params = q
+                    .tab
+                    .parameters()
+                    .into_iter()
+                    .map(|name| {
+                        let val = q.tab.params.get(&name).cloned().unwrap_or_default();
+                        (name, val)
+                    })
+                    .collect();
+                let problems = q
+                    .tab
+                    .problem_spans()
+                    .into_iter()
+                    .map(|p| QueryProblemView {
+                        message: p.message,
+                        start: p.start,
+                        end: p.end,
+                    })
+                    .collect();
+                let confirm_keyword = if q.confirm_pending {
+                    q.tab.first_keyword().or_else(|| Some("SQL".to_string()))
+                } else {
+                    None
+                };
+                let messages =
+                    build_query_messages(&q.tab.output, &q.tab.problems, q.confirm_pending);
+                let connection_label = self.connection_label(&q.tab.connection);
+                return GridView {
+                    columns,
+                    key: Vec::new(),
+                    rows,
+                    pending_cells: BTreeSet::new(),
+                    pending_rows: BTreeSet::new(),
+                    deleted_rows: BTreeSet::new(),
+                    filters: Vec::new(),
+                    pending_count: 0,
+                    footer: "Read-only result: edit rows from a table tab".to_string(),
+                    last_error: None,
+                    tabs,
+                    active_tab,
+                    dirty_tabs,
+                    query: Some(QueryView {
+                        sql: q.tab.sql.clone(),
+                        connection_label,
+                        highlights: sql_highlights(&q.tab.sql)
+                            .into_iter()
+                            .map(|(start, end, cls)| SqlHighlight {
+                                start,
+                                end,
+                                kind: match cls {
+                                    SqlClass::Keyword => SqlHighlightKind::Keyword,
+                                    SqlClass::Parameter => SqlHighlightKind::Parameter,
+                                },
+                            })
+                            .collect(),
+                        problems,
+                        params,
+                        confirm_keyword,
+                        macro_text: q.tab.as_query_macro(),
+                        running: q.running,
+                        messages,
+                    }),
+                };
+            }
         };
         let cols = &tab.page.columns;
         let loaded_len = tab.page.rows.len();
@@ -809,16 +1269,25 @@ impl DataExplorer {
             pending_count: tab.pending_count(),
             footer: tab.footer(),
             last_error: self.last_error.clone(),
-            tabs: self.tabs.iter().map(|t| t.table.clone()).collect(),
-            active_tab: self.active.unwrap_or(0),
-            dirty_tabs: (self.tabs.iter().enumerate())
-                .filter(|(_, t)| t.pending_count() > 0)
-                .map(|(i, _)| i)
-                .collect(),
+            tabs,
+            active_tab,
+            dirty_tabs,
+            query: None,
         }
     }
 
-    /// Shows the table tab at `index`.
+    fn connection_label(&self, url: &str) -> String {
+        let name = self
+            .connections
+            .iter()
+            .find(|c| c.url == url)
+            .map(|c| c.name.as_str())
+            .unwrap_or(url);
+        let dialect = dialect_label(url, self.trees.get(url));
+        format!("{name} · {dialect}")
+    }
+
+    /// Shows the table or query tab at `index`.
     pub fn select_tab(&mut self, index: usize) {
         if index < self.tabs.len() {
             self.active = Some(index);
@@ -826,17 +1295,20 @@ impl DataExplorer {
         }
     }
 
-    /// Closes the table tab at `index`. A tab holding unsaved changes stays
+    /// Closes the tab at `index`. A table tab holding unsaved changes stays
     /// open and says why: closing it would lose them without a word.
+    /// Query tabs close without confirmation.
     pub fn close_tab(&mut self, index: usize) {
         let Some(tab) = self.tabs.get(index) else {
             return;
         };
-        if tab.pending_count() > 0 {
+        if let Some(table_tab) = tab.as_table()
+            && table_tab.pending_count() > 0
+        {
             self.active = Some(index);
             self.last_error = Some(format!(
                 "{} has unsaved changes: Save or Discard them before closing",
-                tab.table
+                table_tab.table
             ));
             return;
         }
@@ -885,8 +1357,8 @@ fn row_key_opt(tab: &TableTab, row: usize) -> Option<BTreeMap<String, String>> {
     Some(key)
 }
 
-fn connection_detail(url: &str, tree: Option<&Tree>) -> String {
-    let dialect = match tree.map(|t| t.dialect.as_str()).filter(|d| !d.is_empty()) {
+fn dialect_label<'a>(url: &str, tree: Option<&'a Tree>) -> &'a str {
+    match tree.map(|t| t.dialect.as_str()).filter(|d| !d.is_empty()) {
         Some("sqlite") => "SQLite",
         Some("postgres") | Some("postgresql") => "PostgreSQL",
         Some("mysql") => "MySQL",
@@ -905,7 +1377,11 @@ fn connection_detail(url: &str, tree: Option<&Tree>) -> String {
                 "DB"
             }
         }
-    };
+    }
+}
+
+fn connection_detail(url: &str, tree: Option<&Tree>) -> String {
+    let dialect = dialect_label(url, tree);
     let target = url
         .split("://")
         .nth(1)
@@ -922,5 +1398,58 @@ pub fn rows_label(n: u64) -> String {
         "1 row".to_string()
     } else {
         format!("{n} rows")
+    }
+}
+
+/// Said after a schema problem: no query reached the database.
+const SNAPSHOT_NOTE: &str = "checked against the schema snapshot, before running";
+
+/// Composes the Messages pane lines for a query tab:
+/// 1. the run log (`output`),
+/// 2. current schema problems (`CHECK`),
+/// 3. pending non-SELECT confirmation (`CONFIRM`).
+pub fn build_query_messages(
+    output: &[OutputLine],
+    problems: &[String],
+    confirm_pending: bool,
+) -> Vec<MessageLine> {
+    let mut messages =
+        Vec::with_capacity(output.len() + problems.len() + usize::from(confirm_pending));
+    for line in output {
+        messages.push(MessageLine {
+            at: line.at.clone(),
+            verb: line.verb.clone(),
+            text: line.text.clone(),
+            tone: if line.error {
+                Tone::Error
+            } else {
+                Tone::Normal
+            },
+        });
+    }
+    for problem in problems {
+        messages.push(MessageLine {
+            at: String::new(),
+            verb: "CHECK".to_string(),
+            text: format!("{problem} — {SNAPSHOT_NOTE}"),
+            tone: Tone::Error,
+        });
+    }
+    if confirm_pending {
+        messages.push(MessageLine {
+            at: String::new(),
+            verb: "CONFIRM".to_string(),
+            text: "This statement changes data. Press Run again to run it.".to_string(),
+            tone: Tone::Warning,
+        });
+    }
+    messages
+}
+
+fn record_query_run(tab: &mut QueryTab, result: Result<QueryResult, String>) {
+    let at = crawrad_os::clock::local_hh_mm_ss();
+    tab.log_run(&at, &result);
+    if let Ok(res) = result {
+        tab.result = Some(res);
     }
 }

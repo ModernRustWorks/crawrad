@@ -9,6 +9,73 @@ pub enum TreeRowKind {
     Group,
     Table,
     Column { pk: bool, not_null: bool },
+    Query,
+    NewQuery,
+}
+
+/// One schema-check problem on a query tab, with byte offsets into `sql`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueryProblemView {
+    pub message: String,
+    pub start: usize,
+    pub end: usize,
+}
+
+/// Token classification for SQL syntax highlighting in a query tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SqlHighlightKind {
+    Keyword,
+    Parameter,
+}
+
+/// One syntax-highlighted span in a query tab's SQL, by byte offsets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SqlHighlight {
+    pub start: usize,
+    pub end: usize,
+    pub kind: SqlHighlightKind,
+}
+
+/// Visual tone of a line in the query tab's Messages pane.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tone {
+    #[default]
+    Normal,
+    Error,
+    Warning,
+}
+
+/// One line in a query tab's Messages pane.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MessageLine {
+    pub at: String,
+    pub verb: String,
+    pub text: String,
+    pub tone: Tone,
+}
+
+impl MessageLine {
+    /// Formats the line with aligned time, verb, and text columns.
+    pub fn format_line(&self) -> String {
+        format!("{:<8}  {:<8} {}", self.at, self.verb, self.text)
+    }
+}
+
+/// Plain snapshot of the active query tab for the Data Grid widget.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QueryView {
+    pub sql: String,
+    pub connection_label: String,
+    pub highlights: Vec<SqlHighlight>,
+    pub problems: Vec<QueryProblemView>,
+    /// `(name, value)` in first-appearance order.
+    pub params: Vec<(String, String)>,
+    /// First keyword when confirmation is pending before execution.
+    pub confirm_keyword: Option<String>,
+    /// Formatted `portadb_derive::query!(...)` string for Copy-as-macro.
+    pub macro_text: String,
+    pub running: bool,
+    pub messages: Vec<MessageLine>,
 }
 
 /// One flattened row in the Data Explorer tree.
@@ -41,4 +108,6 @@ pub struct GridView {
     pub active_tab: usize,
     /// The tabs holding changes not saved yet.
     pub dirty_tabs: BTreeSet<usize>,
+    /// Present when the active tab is a query tab rather than a table tab.
+    pub query: Option<QueryView>,
 }

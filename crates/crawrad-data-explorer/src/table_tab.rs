@@ -204,6 +204,7 @@ impl TableTab {
         let key = self.row_key(row)?;
         let mut set = BTreeMap::new();
         set.insert(column.to_string(), Some(text.into()));
+        self.check_values(&set)?;
         self.edit_by_key(key, set);
         Ok(())
     }
@@ -342,6 +343,23 @@ impl TableTab {
             .unwrap_or_default()
     }
 
+    /// Refuses a value its column's declared type cannot hold, and a column
+    /// the table does not have, before anything is recorded.
+    pub fn check_values(&self, values: &BTreeMap<String, Option<String>>) -> Result<(), String> {
+        for (column, value) in values {
+            let Some(i) = self.page.columns.iter().position(|c| c == column) else {
+                let known = self.page.columns.join(", ");
+                return Err(format!(
+                    "no column `{column}` in `{}` (it has: {known})",
+                    self.table
+                ));
+            };
+            let kind = self.page.kinds.get(i).map(String::as_str).unwrap_or("");
+            check_value(column, kind, value.as_deref())?;
+        }
+        Ok(())
+    }
+
     fn row_key(&self, row: usize) -> Result<BTreeMap<String, String>, String> {
         if self.page.key.is_empty() {
             return Err("table has no primary key".to_string());
@@ -366,5 +384,40 @@ impl TableTab {
             key.insert(pk_col.clone(), val.clone());
         }
         Ok(key)
+    }
+}
+
+/// Checks `value` against the declared type `kind` of `column`, by the
+/// type's affinity: whole numbers for INT types, numbers for REAL, FLOAT,
+/// DOUBLE, NUMERIC and DECIMAL, true/false/1/0 for BOOL. Any other type,
+/// and NULL, is accepted: the database has the last word.
+pub fn check_value(column: &str, kind: &str, value: Option<&str>) -> Result<(), String> {
+    let Some(text) = value else {
+        return Ok(());
+    };
+    let upper = kind.to_ascii_uppercase();
+    let trimmed = text.trim();
+    let (ok, expected) = if upper.contains("INT") {
+        (trimmed.parse::<i64>().is_ok(), "a whole number")
+    } else if ["REAL", "FLOA", "DOUB", "NUMERIC", "DECIMAL"]
+        .iter()
+        .any(|k| upper.contains(k))
+    {
+        (trimmed.parse::<f64>().is_ok_and(f64::is_finite), "a number")
+    } else if upper.contains("BOOL") {
+        let word = trimmed.to_ascii_lowercase();
+        (
+            matches!(word.as_str(), "true" | "false" | "1" | "0"),
+            "true, false, 1 or 0",
+        )
+    } else {
+        (true, "")
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err(format!(
+            "`{column}` is {kind}: \"{text}\" is not {expected}"
+        ))
     }
 }

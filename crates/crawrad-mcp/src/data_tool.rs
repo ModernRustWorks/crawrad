@@ -173,6 +173,20 @@ pub fn definitions() -> Vec<ToolDefinition> {
                 "required": ["connection", "sql"]
             }),
         ),
+        def(
+            "data.open_query",
+            "[Operation: Write] Opens a QUERY tab in the IDE's Data Grid panel, checks SQL against the connection's schema snapshot, executes it, and returns `{tab, columns, kinds, rows, total, truncated, affected}`. Non-SELECT/WITH statements require `confirm: true`.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "connection": conn_prop(),
+                    "sql": { "type": "string", "description": "SQL statement to open, check, and run" },
+                    "params": { "type": "object", "description": "Optional named :param values" },
+                    "confirm": { "type": "boolean", "description": "Must be true to run non-SELECT/WITH statements" }
+                },
+                "required": ["connection", "sql"]
+            }),
+        ),
     ]
 }
 

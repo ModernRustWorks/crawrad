@@ -36,6 +36,7 @@ live_design! {
         semantic_field: #x8EC6E6,
         semantic_enum_member: #4FC1FF,
         semantic_unsafe: #f38ba8,
+        semantic_keyword: #cc7832,
 
         unknown: #C0C0C0,
         branch_keyword: #C485BE,
@@ -807,6 +808,10 @@ pub struct CodeEditor {
     review_button_rects: Vec<(usize, bool, Rect)>,
     #[live(true)]
     show_gutter: bool,
+    /// Not Rust: draw every token in one colour and let the semantic spans
+    /// alone colour the text (the Data Explorer's SQL editor).
+    #[live(false)]
+    plain_tokens: bool,
     #[live(true)]
     pub highlight_current_line: bool,
     #[live(28.0)]
@@ -2448,6 +2453,7 @@ impl CodeEditor {
                                     let (text_0, text_1) = text.split_at(token.len);
                                     text = text_1;
                                     self.draw_text.color = match token.kind {
+                                        _ if self.plain_tokens => self.token_colors.identifier,
                                         TokenKind::Unknown => self.token_colors.unknown,
                                         TokenKind::BranchKeyword => {
                                             self.token_colors.branch_keyword
@@ -4296,6 +4302,8 @@ struct TokenColors {
     semantic_enum_member: Vec4,
     #[live]
     semantic_unsafe: Vec4,
+    #[live]
+    semantic_keyword: Vec4,
 }
 
 impl TokenColors {
@@ -4310,6 +4318,7 @@ impl TokenColors {
             K::Field => self.semantic_field,
             K::EnumMember => self.semantic_enum_member,
             K::Unsafe => self.semantic_unsafe,
+            K::Keyword => self.semantic_keyword,
         }
     }
 }

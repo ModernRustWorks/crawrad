@@ -3,9 +3,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crawrad_data_explorer::{Command, Filter, FilterOp, Probe, TreeRowKind};
+use crawrad_data_explorer::{Command, Filter, FilterOp, OutputLine, Probe, Tone, TreeRowKind};
 
-use crate::data_explorer::DataExplorer;
+use crate::data_explorer::{DataExplorer, build_query_messages};
 
 static WAKER_CALLS: AtomicUsize = AtomicUsize::new(0);
 
@@ -236,4 +236,236 @@ fn one_tab_per_table_and_a_tab_with_unsaved_changes_refuses_to_close() {
 
     explorer.apply(Command::CloseTab(0));
     assert!(explorer.grid_view().tabs.is_empty());
+}
+
+#[test]
+fn query_tab_tree_recheck_run_confirmation_and_close() {
+    let snapshot_json = r#"{
+        "dialect": "sqlite",
+        "tables": {
+            "contacts": {
+                "columns": [
+                    {"name": "id", "type": "INTEGER", "nullable": false, "primary_key": true},
+                    {"name": "name", "type": "TEXT", "nullable": false, "primary_key": false},
+                    {"name": "city", "type": "TEXT", "nullable": true, "primary_key": false}
+                ]
+            }
+        }
+    }"#;
+    let select_json = r#"{
+        "columns": ["id", "name"],
+        "kinds": ["INTEGER", "TEXT"],
+        "rows": [["1", "Ada"], ["2", "Linus"]],
+        "total": 2,
+        "truncated": false
+    }"#;
+    let update_json = r#"{
+        "columns": [],
+        "kinds": [],
+        "rows": [],
+        "total": 0,
+        "truncated": false,
+        "affected": 1
+    }"#;
+
+    let probe = Arc::new(FakeProbe::new(vec![
+        Ok(snapshot_json.to_string()),
+        Ok(select_json.to_string()),
+        Ok(update_json.to_string()),
+        Err("no such table: contactz".to_string()),
+    ]));
+    let mut explorer = DataExplorer::with_probe(probe);
+    explorer.add_connection("sqlite://contacts.db");
+    explorer.refresh_connections(None, None);
+    explorer.expand("sqlite://contacts.db");
+    wait_pump(&mut explorer);
+
+    // Tree has Queries group with "+ New query" at the end.
+    let rows = explorer.tree_rows();
+    let new_query_idx = rows
+        .iter()
+        .position(|r| r.kind == TreeRowKind::NewQuery)
+        .expect("+ New query row");
+    assert_eq!(rows[new_query_idx].label, "+ New query");
+
+    let applied = explorer.apply(Command::NewQueryRow(new_query_idx));
+    assert!(applied.show_grid);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.tabs, ["Query 1"]);
+    let q = grid.query.as_ref().expect("active query view");
+    assert_eq!(q.sql, "SELECT * FROM contacts LIMIT 100");
+    assert!(q.problems.is_empty());
+    assert!(q.messages.is_empty());
+
+    // Query tab appears in the tree under Queries.
+    let rows = explorer.tree_rows();
+    assert!(
+        rows.iter()
+            .any(|r| r.kind == TreeRowKind::Query && r.label == "Query 1" && r.selected)
+    );
+
+    // SetSql re-checks against snapshot without calling probe, shows CHECK in Messages,
+    // and Run is refused while problems exist.
+    explorer.apply(Command::SetSql {
+        sql: "SELECT c.phone FROM contacts c".to_string(),
+    });
+    let grid = explorer.grid_view();
+    let q = grid.query.as_ref().unwrap();
+    assert_eq!(q.problems.len(), 1);
+    assert_eq!(&q.sql[q.problems[0].start..q.problems[0].end], "c.phone");
+    assert_eq!(q.messages.len(), 1);
+    assert_eq!(q.messages[0].at, "");
+    assert_eq!(q.messages[0].verb, "CHECK");
+    assert_eq!(q.messages[0].tone, Tone::Error);
+    assert!(
+        q.messages[0]
+            .text
+            .contains("checked against the schema snapshot, before running")
+    );
+    explorer.apply(Command::RunQuery);
+    assert!(!explorer.grid_view().query.as_ref().unwrap().running);
+
+    // Fixing the SQL clears the CHECK message, and valid SELECT runs asynchronously on worker.
+    explorer.apply(Command::SetSql {
+        sql: "SELECT id, name FROM contacts WHERE city = :city".to_string(),
+    });
+    assert!(
+        explorer
+            .grid_view()
+            .query
+            .as_ref()
+            .unwrap()
+            .messages
+            .is_empty()
+    );
+    explorer.apply(Command::SetParam {
+        name: "city".to_string(),
+        value: "London".to_string(),
+    });
+    assert_eq!(
+        explorer.grid_view().query.as_ref().unwrap().params,
+        vec![("city".to_string(), "London".to_string())]
+    );
+    explorer.apply(Command::RunQuery);
+    wait_pump(&mut explorer);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.columns, ["id", "name"]);
+    assert_eq!(grid.rows.len(), 2);
+    assert_eq!(grid.last_error, None);
+    let q = grid.query.as_ref().unwrap();
+    assert_eq!(q.messages.len(), 1);
+    assert_eq!(q.messages[0].tone, Tone::Normal);
+    assert_eq!(q.messages[0].verb, "SELECT");
+    assert!(q.messages[0].text.contains("2 rows · "));
+
+    // Editing SQL cancels pending confirmation.
+    explorer.apply(Command::SetSql {
+        sql: "UPDATE contacts SET city = 'Paris' WHERE id = 1".to_string(),
+    });
+    let q = explorer.grid_view().query.unwrap();
+    assert_eq!(q.confirm_keyword, None);
+
+    // Confirmation needs two Runs, shows CONFIRM in Messages, and a refused run logs nothing.
+    explorer.apply(Command::RunQuery);
+    let q = explorer.grid_view().query.unwrap();
+    assert_eq!(q.confirm_keyword.as_deref(), Some("UPDATE"));
+    assert_eq!(q.messages.len(), 2);
+    assert_eq!(q.messages[1].at, "");
+    assert_eq!(q.messages[1].verb, "CONFIRM");
+    assert_eq!(q.messages[1].tone, Tone::Warning);
+    assert_eq!(
+        q.messages[1].text,
+        "This statement changes data. Press Run again to run it."
+    );
+    explorer.apply(Command::SetSql {
+        sql: "UPDATE contacts SET city = 'Rome' WHERE id = 1".to_string(),
+    });
+    let q = explorer.grid_view().query.unwrap();
+    assert_eq!(q.confirm_keyword, None);
+    assert_eq!(q.messages.len(), 1);
+
+    // Arm confirmation, then press Run again to execute -> logs affected.
+    explorer.apply(Command::RunQuery);
+    assert_eq!(
+        explorer
+            .grid_view()
+            .query
+            .unwrap()
+            .confirm_keyword
+            .as_deref(),
+        Some("UPDATE")
+    );
+    explorer.apply(Command::RunQuery);
+    wait_pump(&mut explorer);
+    let q = explorer.grid_view().query.unwrap();
+    assert_eq!(q.confirm_keyword, None);
+    assert_eq!(q.messages.len(), 2);
+    assert_eq!(q.messages[1].tone, Tone::Normal);
+    assert_eq!(q.messages[1].verb, "UPDATE");
+    assert!(q.messages[1].text.contains("1 affected · "));
+
+    // Failing run logs the error and leaves GridView::last_error empty.
+    explorer.apply(Command::SetSql {
+        sql: "SELECT * FROM contacts".to_string(),
+    });
+    explorer.apply(Command::RunQuery);
+    wait_pump(&mut explorer);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.last_error, None);
+    let q = grid.query.unwrap();
+    assert_eq!(q.messages.len(), 3);
+    assert_eq!(q.messages[2].tone, Tone::Error);
+    assert!(q.messages[2].text.contains("no such table: contactz"));
+
+    // Closing a query tab needs no confirmation.
+    explorer.apply(Command::CloseTab(0));
+    assert!(explorer.grid_view().tabs.is_empty());
+}
+
+#[test]
+fn messages_composition_orders_log_problems_and_confirmation() {
+    assert!(build_query_messages(&[], &[], false).is_empty());
+
+    let log = vec![
+        OutputLine {
+            at: "10:00:01".to_string(),
+            verb: "SELECT".to_string(),
+            text: "8 rows · 47 ms".to_string(),
+            error: false,
+        },
+        OutputLine {
+            at: "10:00:05".to_string(),
+            verb: "SELECT".to_string(),
+            text: "no such table: missing".to_string(),
+            error: true,
+        },
+    ];
+    let log_only = build_query_messages(&log, &[], false);
+    assert_eq!(log_only.len(), 2);
+    assert_eq!(log_only[0].tone, Tone::Normal);
+    assert_eq!(
+        log_only[0].format_line(),
+        "10:00:01  SELECT   8 rows · 47 ms"
+    );
+    assert_eq!(log_only[1].tone, Tone::Error);
+
+    let with_problem = build_query_messages(&log, &["no column `x`".to_string()], false);
+    assert_eq!(with_problem.len(), 3);
+    assert_eq!(with_problem[2].at, "");
+    assert_eq!(with_problem[2].verb, "CHECK");
+    assert_eq!(with_problem[2].tone, Tone::Error);
+    assert_eq!(
+        with_problem[2].text,
+        "no column `x` — checked against the schema snapshot, before running"
+    );
+
+    let with_confirm = build_query_messages(&log, &[], true);
+    assert_eq!(with_confirm.len(), 3);
+    assert_eq!(with_confirm[2].at, "");
+    assert_eq!(with_confirm[2].verb, "CONFIRM");
+    assert_eq!(with_confirm[2].tone, Tone::Warning);
+    assert_eq!(
+        with_confirm[2].text,
+        "This statement changes data. Press Run again to run it."
+    );
 }
