@@ -131,6 +131,7 @@ impl IdeApp {
         self.follow_save_buttons(cx);
 
         self.sync_model_button(cx);
+        self.sync_run_on(cx);
         self.sincronizar_barra_do_designer(cx);
         self.sync_toolbox_empty_state(cx);
 
@@ -414,6 +415,22 @@ impl IdeApp {
         self.update_disk_change_bar(cx);
         self.escrever_rodape_do_editor(cx);
         self.ui.redraw(cx);
+    }
+
+    fn sync_run_on(&mut self, cx: &mut Cx) {
+        let member = self.active_member_folder();
+        let btn = self.ui.button(id!(top_titlebar.btn_run_on));
+        let label =
+            crawrad_project::android_run::run_on_label(member.as_deref(), &self.android_run);
+        btn.set_visible(cx, label.is_some());
+        if label.is_some() && member != self.android_targets_member {
+            self.android_targets_member = member;
+            self.android_run.refresh_targets();
+        }
+        btn.set_text(cx, &label.unwrap_or_default());
+        // Neither call redraws the bar: without this the button only shows
+        // when something else repaints the title bar.
+        self.ui.view(id!(top_titlebar)).redraw(cx);
     }
 
     fn set_bar_button_enabled(&self, cx: &mut Cx, cmd: toolbar::Command, enabled: bool) {

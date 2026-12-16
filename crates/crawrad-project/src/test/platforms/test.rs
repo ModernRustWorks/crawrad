@@ -362,15 +362,17 @@ fn only_an_unanswered_multi_platform_project_is_asked() {
         "the second Run must not ask again: the answer is written in the project"
     );
 
-    // The project stops building for the browser; the old answer no longer
-    // stands, so the question comes back -- and it comes back only because
-    // there is still more than one platform to choose between.
+    // A project that declares Mobile never opens the old platform dialog:
+    // the Run on button in the title bar is the choice now.
     std::fs::write(
         dois.join("Cargo.toml"),
         "[package]\nname = \"p\"\nversion = \"0.1.0\"\n[package.metadata.crawrad]\nplatforms = [\"desktop\", \"mobile\"]\n",
     )
     .expect("the project changes its platforms");
-    assert!(must_ask(&dois), "a stale answer is no answer");
+    assert!(
+        !must_ask(&dois),
+        "a project that declares Mobile uses Run on instead of the platform dialog"
+    );
     let _ = std::fs::remove_dir_all(&dois);
 }
 

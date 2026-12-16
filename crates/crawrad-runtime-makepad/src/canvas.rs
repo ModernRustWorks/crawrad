@@ -48,8 +48,8 @@ use atlas::PictureAtlas;
 use brush::Primitives;
 pub use brush::{
     Brush, Content, ContentLine, LAYERS, Layer, Mark, PROBE_CHAR_WIDTH, PROBE_FONT_POINTS,
-    PROBE_LINE_HEIGHT, Probe, is_double_tap, lines_that_fit, point_in_design, rect_on_screen, rgba,
-    shrink,
+    PROBE_LINE_HEIGHT, Probe, is_double_tap, lines_that_fit, on_center_divider, point_in_design,
+    rect_on_screen, rgba, shrink,
 };
 
 // The tab strip is `PageControl` geometry and lives in its file. The canvas

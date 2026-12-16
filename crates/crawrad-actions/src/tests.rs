@@ -1087,6 +1087,7 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     "project.publish_web",
     "project.run",
     "project.run_language",
+    "project.run_on",
     "view.toggle_problems",
     // THE INLAY HINTS are code, not form: a console project has them too.
     "editor.toggle_inlay_hints",

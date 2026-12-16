@@ -37,6 +37,9 @@ impl IdeApp {
     #[note("ide-app-dialogs-environment-ideapp-open-environment")]
     pub(in super::super) fn open_environment(&mut self, cx: &mut Cx) {
         self.environment_open = true;
+        self.ui
+            .environment_check_view(id!(environment_dialog.view))
+            .scroll_to_top(cx);
         self.trigger_environment_check(cx);
     }
 

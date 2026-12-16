@@ -154,16 +154,12 @@ impl IdeApp {
         p.button(id!(designer_options_bar.btn_designer_tab_order))
             .set_text(cx, tabs);
 
-        let banner_info = self.design_language.as_deref().and_then(|code| {
-            let ov = match (&self.design_locale, self.host.doc()) {
-                (Some(loc), Some(d)) => {
-                    let reg = self.designer.registry.clone().unwrap_or_default();
-                    crawrad_designer::translations::overflowing(d.ir(), code, &reg, loc)
-                }
-                _ => Vec::new(),
-            };
-            crawrad_designer::translations::banner_with_fit(code, &ov)
-        });
+        let banner_info = crawrad_designer::translations::banner_for(
+            self.design_language.as_deref(),
+            self.design_locale.as_ref(),
+            self.host.doc().map(|d| d.ir()),
+            self.designer.registry.as_deref(),
+        );
         let banner_view = p.view(id!(banner_language));
         let show_banner = banner_info.is_some() && self.host.center() == Center::Design;
         banner_view.set_visible(cx, show_banner);
@@ -382,28 +378,12 @@ impl IdeApp {
             .item(layout::tab_of(Panel::Design))
             .area()
             .rect(cx);
-        if center_rect.size.x <= 0.0 || center_rect.size.y <= 0.0 {
-            return false;
-        }
-        if pos.y < center_rect.pos.y || pos.y > center_rect.pos.y + center_rect.size.y {
-            return false;
-        }
         let arranjo = self.arranjo();
         let left_open = self.painel_a_vista(&arranjo, Panel::Components)
             || self.painel_a_vista(&arranjo, Panel::Explorer)
             || self.painel_a_vista(&arranjo, Panel::Inspector);
         let right_open = self.painel_a_vista(&arranjo, Panel::Chat)
             || self.painel_a_vista(&arranjo, Panel::Packages);
-
-        // 8 px OUT of the centre only: its scroll bar lives on the inner edge.
-        const THRESHOLD: f64 = 8.0;
-        let (left, right) = (center_rect.pos.x, center_rect.pos.x + center_rect.size.x);
-        if left_open && (left - THRESHOLD..=left).contains(&pos.x) {
-            return true;
-        }
-        if right_open && (right..=right + THRESHOLD).contains(&pos.x) {
-            return true;
-        }
-        false
+        crawrad_runtime_makepad::canvas::on_center_divider(center_rect, pos, left_open, right_open)
     }
 }

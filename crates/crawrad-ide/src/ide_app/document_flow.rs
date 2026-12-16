@@ -179,6 +179,7 @@ impl IdeApp {
                 self.show_center(cx, self.host.center());
             }
             self.redraw_panel_list(cx, Panel::Inspector, id!(inspector_panel.inspector_list));
+            self.sincronizar(cx);
         }
     }
 

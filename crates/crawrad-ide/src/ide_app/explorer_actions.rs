@@ -107,6 +107,7 @@ impl IdeApp {
             .or_else(|| self.desktop_root.clone())?;
         let membro = file
             .and_then(crawrad_project::workspace::document_member)
+            .or_else(|| crawrad_project::active_project::active_member_folder(&root))
             .unwrap_or(root.clone());
         Some((root, membro))
     }

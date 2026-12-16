@@ -9,6 +9,8 @@ struct FakeProbe {
     rust_analyzer_path: Option<PathBuf>,
     lldb_dap_path: Option<PathBuf>,
     msvc: bool,
+    android_sdk: bool,
+    android_emulator: bool,
     host_target: Option<Host>,
 }
 
@@ -16,6 +18,8 @@ impl FakeProbe {
     fn with_all_installed() -> Self {
         let mut probe = Self {
             msvc: true,
+            android_sdk: true,
+            android_emulator: true,
             host_target: Some(Host::WindowsX64),
             ..Self::default()
         };
@@ -39,7 +43,15 @@ impl FakeProbe {
         probe.set_output(
             "rustup",
             &["target", "list", "--installed"],
-            "wasm32-unknown-unknown\nx86_64-pc-windows-msvc\n",
+            "wasm32-unknown-unknown\naarch64-linux-android\nx86_64-linux-android\nx86_64-pc-windows-msvc\n",
+        );
+        probe.set_output(
+            "cargo",
+            &["install", "--list"],
+            &format!(
+                "cargo-makepad v1.0.0 (https://github.com/makepad/makepad?rev={}):\n    cargo-makepad\n",
+                crate::android_run::MAKEPAD_PACKAGER_REV
+            ),
         );
         probe
     }
@@ -73,6 +85,14 @@ impl Probe for FakeProbe {
         self.msvc
     }
 
+    fn android_sdk_installed(&self) -> bool {
+        self.android_sdk
+    }
+
+    fn android_emulator_installed(&self) -> bool {
+        self.android_emulator
+    }
+
     fn host(&self) -> Option<Host> {
         self.host_target
     }
@@ -89,7 +109,7 @@ fn status_of(statuses: &[ToolStatus], tool: Tool) -> &ToolStatus {
 fn everything_installed_no_dialog_empty_plan() {
     let probe = FakeProbe::with_all_installed();
     let statuses = check(&probe);
-    assert_eq!(statuses.len(), 5);
+    assert_eq!(statuses.len(), 9);
     assert_eq!(statuses[0].tool, Tool::BuildTools);
     assert_eq!(
         statuses[0].state,
@@ -243,7 +263,7 @@ fn only_optional_tools_missing_no_dialog() {
     probe.set_output(
         "rustup",
         &["target", "list", "--installed"],
-        "x86_64-pc-windows-msvc\n",
+        "aarch64-linux-android\nx86_64-linux-android\nx86_64-pc-windows-msvc\n",
     );
 
     let statuses = check(&probe);
@@ -552,4 +572,64 @@ fn unknown_host_none_build_tools_installed() {
             version: String::new(),
         }
     );
+}
+
+#[test]
+fn android_tools_are_optional_and_plan_installs_them() {
+    let mut probe = FakeProbe::with_all_installed();
+    probe.set_output(
+        "rustup",
+        &["target", "list", "--installed"],
+        "wasm32-unknown-unknown\naarch64-linux-android\n",
+    );
+    probe.outputs.remove(&(
+        "cargo".to_string(),
+        vec!["install".to_string(), "--list".to_string()],
+    ));
+    probe.android_sdk = false;
+    probe.android_emulator = false;
+
+    let statuses = check(&probe);
+    for tool in [
+        Tool::AndroidTargets,
+        Tool::AndroidPackager,
+        Tool::AndroidSdk,
+        Tool::AndroidEmulator,
+    ] {
+        assert!(!tool.required());
+        assert_eq!(status_of(&statuses, tool).state, ToolState::Missing);
+    }
+    assert!(!needs_dialog(&statuses));
+
+    let plan = install_plan(&statuses, Host::WindowsX64);
+    assert_eq!(plan.len(), 4);
+    assert_eq!(
+        plan[0],
+        InstallStep::Run {
+            program: "rustup",
+            args: vec![
+                "target",
+                "add",
+                "aarch64-linux-android",
+                "x86_64-linux-android",
+            ],
+        }
+    );
+    assert!(matches!(
+        &plan[1],
+        InstallStep::RunOwned { program, args }
+        if program == "cargo" && args.contains(&crate::android_run::MAKEPAD_PACKAGER_REV.to_string())
+    ));
+    assert!(matches!(
+        &plan[2],
+        InstallStep::RunOwned { program, args }
+        if program == "cargo" && args.contains(&"install-toolchain".to_string())
+    ));
+    assert!(matches!(
+        &plan[3],
+        InstallStep::Manual {
+            tool: Tool::AndroidEmulator,
+            ..
+        }
+    ));
 }

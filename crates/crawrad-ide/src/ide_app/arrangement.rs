@@ -173,6 +173,7 @@ impl IdeApp {
                 self.show_package_job_started(cx);
             }
             Panel::Problems => self.write_problems(cx),
+            Panel::DeviceLog => self.write_device_log(cx),
             Panel::SourceControl => self.refresh_source_control(cx),
             Panel::Tests => self.open_tests(cx),
             Panel::Data => self.open_data_explorer(cx),

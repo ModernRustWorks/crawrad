@@ -415,6 +415,20 @@ impl IdeApp {
                 self.ui.redraw(cx);
             }
         }
+        if let Some(target) = efeito.run_on {
+            let m = self.active_member_folder();
+            match crawrad_project::android_run::apply_run_on(
+                m.as_deref(),
+                &mut self.android_run,
+                target,
+            ) {
+                crawrad_project::android_run::RunOnOutcome::Said(said) => {
+                    self.status = said.or(self.status.take());
+                    self.sincronizar(cx);
+                }
+                crawrad_project::android_run::RunOnOutcome::OpenSetup => self.open_environment(cx),
+            }
+        }
         let depois = self
             .host
             .doc()

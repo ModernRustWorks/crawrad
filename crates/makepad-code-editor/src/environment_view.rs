@@ -167,11 +167,21 @@ live_design! {
                 width: Fill, height: Fit,
                 text = <EnvMuted> { width: Fill, height: Fit, text: "" }
             }
-            env_row_0 = <EnvToolRow> {}
-            env_row_1 = <EnvToolRow> {}
-            env_row_2 = <EnvToolRow> {}
-            env_row_3 = <EnvToolRow> {}
-            env_row_4 = <EnvToolRow> {}
+            // Nine tools since Android joined (#157): more than fit on a
+            // laptop screen, so the rows scroll and the footer stays put.
+            env_rows = <ScrollYView> {
+                width: Fill, height: 470.0,
+                flow: Down, spacing: 6.0,
+                env_row_0 = <EnvToolRow> {}
+                env_row_1 = <EnvToolRow> {}
+                env_row_2 = <EnvToolRow> {}
+                env_row_3 = <EnvToolRow> {}
+                env_row_4 = <EnvToolRow> {}
+                env_row_5 = <EnvToolRow> {}
+                env_row_6 = <EnvToolRow> {}
+                env_row_7 = <EnvToolRow> {}
+                env_row_8 = <EnvToolRow> {}
+            }
         }
 
         // Footer
@@ -190,12 +200,16 @@ live_design! {
     }
 }
 
-const ROW_IDS: [LiveId; 5] = [
+const ROW_IDS: [LiveId; 9] = [
     live_id!(env_row_0),
     live_id!(env_row_1),
     live_id!(env_row_2),
     live_id!(env_row_3),
     live_id!(env_row_4),
+    live_id!(env_row_5),
+    live_id!(env_row_6),
+    live_id!(env_row_7),
+    live_id!(env_row_8),
 ];
 
 /// The Environment Check dialog view.
@@ -336,6 +350,16 @@ impl EnvironmentCheckView {
 }
 
 impl EnvironmentCheckViewRef {
+    /// Shows the tool list from its first row: the dialog opens at the top.
+    pub fn scroll_to_top(&self, cx: &mut Cx) {
+        if let Some(inner) = self.borrow() {
+            inner
+                .view
+                .view(id!(env_rows))
+                .set_scroll_pos(cx, dvec2(0.0, 0.0));
+        }
+    }
+
     pub fn set_view(
         &self,
         cx: &mut Cx,

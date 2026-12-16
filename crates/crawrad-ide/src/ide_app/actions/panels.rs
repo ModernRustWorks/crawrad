@@ -188,25 +188,18 @@ impl IdeApp {
                     .flatten()
                     .map(|(p, _)| p)
             };
+            for (idx, wid) in [
+                (0, id!(btn_exp_new_file)),
+                (1, id!(btn_exp_new_form)),
+                (2, id!(btn_exp_new_folder)),
+                (3, id!(btn_exp_refresh)),
+                (4, id!(btn_exp_collapse)),
+            ] {
+                if item.widget(wid).button(id!(button)).clicked(actions) {
+                    create = Some((idx, (idx < 3).then(target).flatten()));
+                }
+            }
             if item
-                .widget(id!(btn_exp_new_file))
-                .button(id!(button))
-                .clicked(actions)
-            {
-                create = Some((0, target()));
-            } else if item
-                .widget(id!(btn_exp_new_form))
-                .button(id!(button))
-                .clicked(actions)
-            {
-                create = Some((1, target()));
-            } else if item
-                .widget(id!(btn_exp_new_folder))
-                .button(id!(button))
-                .clicked(actions)
-            {
-                create = Some((2, target()));
-            } else if item
                 .widget(id!(btn_ws_more))
                 .button(id!(button))
                 .clicked(actions)
@@ -218,18 +211,6 @@ impl IdeApp {
                     .rect(cx);
                 dots_at = r.pos + dvec2(0.0, r.size.y);
                 create = Some((5, target()));
-            } else if item
-                .widget(id!(btn_exp_refresh))
-                .button(id!(button))
-                .clicked(actions)
-            {
-                create = Some((3, None));
-            } else if item
-                .widget(id!(btn_exp_collapse))
-                .button(id!(button))
-                .clicked(actions)
-            {
-                create = Some((4, None));
             }
         }
         match create.clone() {

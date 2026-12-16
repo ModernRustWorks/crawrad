@@ -15,7 +15,7 @@ use crate::protocol::ToolDefinition;
 /// use crawrad_mcp::android_tool::definitions;
 ///
 /// let defs = definitions();
-/// assert_eq!(defs.len(), 7);
+/// assert_eq!(defs.len(), 8);
 /// assert_eq!(defs[0].name, "android.setup");
 /// ```
 pub fn definitions() -> Vec<ToolDefinition> {
@@ -30,6 +30,20 @@ pub fn definitions() -> Vec<ToolDefinition> {
             "android.devices",
             "[Operation: Read] Lists connected Android devices and running emulators (`devices`) along with configured AVD names (`avds`)",
             json!({ "type": "object", "properties": {} }),
+        ),
+        def(
+            "android.select",
+            "[Operation: Write] Remembers the Android device `serial` for subsequent runs in this session",
+            json!({
+                "type": "object",
+                "properties": {
+                    "serial": {
+                        "type": "string",
+                        "description": "adb device serial to select"
+                    }
+                },
+                "required": ["serial"]
+            }),
         ),
         def(
             "android.start_emulator",

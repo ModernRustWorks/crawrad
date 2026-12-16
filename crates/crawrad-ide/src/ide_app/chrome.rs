@@ -260,15 +260,11 @@ impl IdeApp {
                 &self.language_codes,
                 self.run_language.as_deref(),
             ),
-            Aberto::InspectorPicker => {
-                let doc = self.host.doc().map(|d| d.ir());
-                let current = self.host.doc().and_then(|d| match d.selection() {
-                    [one] => Some(one.clone()),
-                    _ => None,
-                });
-                let choices = crawrad_actions::inspector_model::component_choices(doc);
-                menu::inspector_target_rows(&choices, current.as_deref())
-            }
+            Aberto::RunOnMenu => crawrad_project::android_run::run_on_menu_rows(
+                self.active_member_folder().as_deref(),
+                &self.android_run,
+            ),
+            Aberto::InspectorPicker => menu::inspector_picker_rows(self.host.doc()),
             Aberto::LanguageMenu => {
                 menu::designer_language_rows(&self.language_codes, self.design_language.as_deref())
             }
@@ -396,6 +392,11 @@ impl IdeApp {
                 let bar = self.ui.widget(id!(top_titlebar)).area().rect(cx);
                 (play.pos.x, bar.pos.y + bar.size.y)
             }
+            Aberto::RunOnMenu => {
+                let btn = self.ui.widget(id!(top_titlebar.btn_run_on)).area().rect(cx);
+                let bar = self.ui.widget(id!(top_titlebar)).area().rect(cx);
+                (btn.pos.x, bar.pos.y + bar.size.y)
+            }
             Aberto::InspectorPicker => {
                 let rect = (self.painel(Panel::Inspector))
                     .widget(id!(inspector_picker))
@@ -521,6 +522,9 @@ impl IdeApp {
                     self.design_language = None;
                     self.design_locale = None;
                 }
+            }
+            if menu == Aberto::RunOnMenu {
+                self.android_run.refresh_targets();
             }
             self.open_menu = Some(menu);
             self.show_menu(cx);

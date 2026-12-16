@@ -184,6 +184,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Options... | — | — | Configure project title and icon | `project.options` |
 | Save as Template… | — | — | Save the open project as a reusable template in your custom templates store | `project.save_as_template` |
 | Run Language | — | — | Select language for project execution (empty for system language) | `project.run_language` |
+| Run On | — | — | Select the target device, emulator, or desktop for running a Mobile project | `project.run_on` |
 
 ## Help
 

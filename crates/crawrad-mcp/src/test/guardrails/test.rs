@@ -66,6 +66,10 @@ fn looking_is_always_allowed_or_the_caller_goes_blind() {
         "build.get_diagnostics",
         "designer.get_selection",
         "view.sizes",
+        "view.capture",
+        "android.setup",
+        "android.devices",
+        "android.log",
     ] {
         assert_eq!(
             check(tool, worst_case),
@@ -73,6 +77,13 @@ fn looking_is_always_allowed_or_the_caller_goes_blind() {
             "{tool} must still be allowed"
         );
     }
+}
+
+#[test]
+fn view_capture_is_allowed_while_dialog_is_open_but_android_run_is_refused() {
+    assert_eq!(check("view.capture", DIALOG_OPEN), None);
+    let refusal = check("android.run", DIALOG_OPEN).expect("android.run must be refused");
+    assert_eq!(refusal.code, "dialog-open");
 }
 
 #[test]

@@ -61,3 +61,23 @@ fn start_emulator_refuses_unknown_or_missing_avd() {
         "{err}"
     );
 }
+
+#[test]
+fn android_select_remembers_serial_and_rejects_empty() {
+    let mut runner = AndroidRun::default();
+    let err = run(&mut runner, None, "android.select", &json!({}))
+        .expect("tool should be handled")
+        .expect_err("empty serial should be refused");
+    assert!(err.contains("serial"), "{err}");
+
+    let ok = run(
+        &mut runner,
+        None,
+        "android.select",
+        &json!({ "serial": "emulator-5554" }),
+    )
+    .expect("tool should be handled")
+    .expect("valid serial should succeed");
+    assert_eq!(ok["selected"], "emulator-5554");
+    assert_eq!(runner.selected(), Some("emulator-5554"));
+}

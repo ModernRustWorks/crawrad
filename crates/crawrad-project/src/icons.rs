@@ -69,7 +69,8 @@ pub fn rail_role(panel: crawrad_actions::Panel) -> Option<Chrome> {
         | P::Notes
         | P::TestOutput
         | P::FormCheck
-        | P::Output => None,
+        | P::Output
+        | P::DeviceLog => None,
     }
 }
 

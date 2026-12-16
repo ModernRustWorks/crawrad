@@ -13,12 +13,16 @@ use crate::environment::{
 use crate::environment_install::{InstallError, InstallEvent, run_plan};
 
 /// Order in which tools appear in the environment dialog.
-pub const TOOL_ORDER: [Tool; 5] = [
+pub const TOOL_ORDER: [Tool; 9] = [
     Tool::BuildTools,
     Tool::RustToolchain,
     Tool::RustAnalyzer,
     Tool::Debugger,
     Tool::WebTarget,
+    Tool::AndroidTargets,
+    Tool::AndroidPackager,
+    Tool::AndroidSdk,
+    Tool::AndroidEmulator,
 ];
 
 /// The intro shown while a required tool is missing.
@@ -54,7 +58,7 @@ pub fn heading_text(required_missing: usize) -> String {
 pub fn button_label(step: &InstallStep) -> &'static str {
     match step {
         InstallStep::DownloadAndRun { .. } => "Download and install",
-        InstallStep::Run { .. } => "Install",
+        InstallStep::Run { .. } | InstallStep::RunOwned { .. } => "Install",
         InstallStep::OpenUrl { .. } => "Open download page",
         InstallStep::CopyCommand { .. } => "Copy command",
         InstallStep::Manual { .. } => "How to install",
@@ -68,7 +72,9 @@ pub fn install_all_count(plan: &[InstallStep]) -> usize {
         .filter(|s| {
             matches!(
                 s,
-                InstallStep::DownloadAndRun { .. } | InstallStep::Run { .. }
+                InstallStep::DownloadAndRun { .. }
+                    | InstallStep::Run { .. }
+                    | InstallStep::RunOwned { .. }
             )
         })
         .count()
@@ -77,11 +83,14 @@ pub fn install_all_count(plan: &[InstallStep]) -> usize {
 /// Returns the small mono tag for a given tool.
 pub fn tool_mono_tag(tool: Tool) -> &'static str {
     match tool {
-        Tool::BuildTools => "",
+        Tool::BuildTools | Tool::AndroidEmulator => "",
         Tool::RustToolchain => "rustc · cargo",
         Tool::RustAnalyzer => "rust-analyzer",
         Tool::Debugger => "lldb-dap",
         Tool::WebTarget => "wasm32-unknown-unknown",
+        Tool::AndroidTargets => "aarch64 · x86_64-linux-android",
+        Tool::AndroidPackager => "cargo-makepad",
+        Tool::AndroidSdk => "SDK 33 · NDK r25c · Java 17",
     }
 }
 
@@ -182,6 +191,47 @@ pub fn tool_install_step(tool: Tool, statuses: &[ToolStatus], host: Host) -> Opt
         Tool::Debugger => Some(InstallStep::Manual {
             tool: Tool::Debugger,
             how: "Install lldb-dap via your system package manager or LLVM distribution.",
+        }),
+        Tool::AndroidTargets => Some(InstallStep::Run {
+            program: "rustup",
+            args: vec![
+                "target",
+                "add",
+                "aarch64-linux-android",
+                "x86_64-linux-android",
+            ],
+        }),
+        Tool::AndroidPackager => Some(InstallStep::RunOwned {
+            program: "cargo".to_string(),
+            args: vec![
+                "install".to_string(),
+                "--git".to_string(),
+                "https://github.com/makepad/makepad".to_string(),
+                "--rev".to_string(),
+                crate::android_run::MAKEPAD_PACKAGER_REV.to_string(),
+                "cargo-makepad".to_string(),
+                "--force".to_string(),
+            ],
+        }),
+        Tool::AndroidSdk => {
+            let sdk_flag = format!(
+                "--sdk-path={}",
+                crate::android_run::android_sdk_dir().display()
+            );
+            Some(InstallStep::RunOwned {
+                program: "cargo".to_string(),
+                args: vec![
+                    "makepad".to_string(),
+                    "android".to_string(),
+                    "--abi=x86_64,aarch64".to_string(),
+                    sdk_flag,
+                    "install-toolchain".to_string(),
+                ],
+            })
+        }
+        Tool::AndroidEmulator => Some(InstallStep::Manual {
+            tool: Tool::AndroidEmulator,
+            how: "Create one in Android Studio's Device Manager, or plug in a phone with USB debugging on.",
         }),
     }
 }
@@ -353,7 +403,16 @@ impl EnvironmentSession {
             .map(|s| matches!(s.state, ToolState::Missing))
             .unwrap_or(true);
 
-        if rust_is_missing && (tool == Tool::RustAnalyzer || tool == Tool::WebTarget) {
+        if rust_is_missing
+            && matches!(
+                tool,
+                Tool::RustAnalyzer
+                    | Tool::WebTarget
+                    | Tool::AndroidTargets
+                    | Tool::AndroidPackager
+                    | Tool::AndroidSdk
+            )
+        {
             return None;
         }
 
@@ -366,7 +425,9 @@ impl EnvironmentSession {
                 self.toggle_how(tool);
                 None
             }
-            InstallStep::DownloadAndRun { .. } | InstallStep::Run { .. } => {
+            InstallStep::DownloadAndRun { .. }
+            | InstallStep::Run { .. }
+            | InstallStep::RunOwned { .. } => {
                 self.run_install_plan(vec![(tool, step)]);
                 None
             }
@@ -385,7 +446,9 @@ impl EnvironmentSession {
             if let Some(step) = tool_install_step(tool, &self.statuses, host)
                 && matches!(
                     step,
-                    InstallStep::DownloadAndRun { .. } | InstallStep::Run { .. }
+                    InstallStep::DownloadAndRun { .. }
+                        | InstallStep::Run { .. }
+                        | InstallStep::RunOwned { .. }
                 )
             {
                 plan_pairs.push((tool, step));
@@ -518,7 +581,10 @@ impl EnvironmentSession {
             let detail_text = if self.copied_tool == Some(tool) {
                 "Copied: run it in a terminal".to_string()
             } else if self.show_how_tool == Some(tool) {
-                "Install lldb-dap via your system package manager or LLVM distribution.".to_string()
+                match tool_install_step(tool, &self.statuses, host) {
+                    Some(InstallStep::Manual { how, .. }) => how.to_string(),
+                    _ => String::new(),
+                }
             } else if tool == Tool::BuildTools {
                 tool.detail(host).to_string()
             } else {
@@ -540,7 +606,16 @@ impl EnvironmentSession {
 
             let btn_label = if matches!(state, ToolState::Installed { .. }) {
                 None
-            } else if rust_is_missing && (tool == Tool::RustAnalyzer || tool == Tool::WebTarget) {
+            } else if rust_is_missing
+                && matches!(
+                    tool,
+                    Tool::RustAnalyzer
+                        | Tool::WebTarget
+                        | Tool::AndroidTargets
+                        | Tool::AndroidPackager
+                        | Tool::AndroidSdk
+                )
+            {
                 Some("After Rust".to_string())
             } else {
                 let step = tool_install_step(tool, &self.statuses, host);

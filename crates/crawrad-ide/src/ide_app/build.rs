@@ -417,6 +417,23 @@ impl IdeApp {
             self.status = Some(crawrad_project::app_run::already_running_message(pid));
             return;
         }
+        // Run on chose Android (#157): the APK, not the desktop build.
+        let member = self.active_member_folder();
+        if member
+            .as_deref()
+            .is_some_and(crawrad_project::android_run::runs_on_android)
+        {
+            let Some((raiz, pacote)) = self.alvo_do_cargo().filter(|_| self.prepare_build(cx))
+            else {
+                return;
+            };
+            let started = self.android_run.run_chosen(&raiz, &pacote);
+            if started.is_ok() {
+                self.show_panel(cx, Panel::DeviceLog);
+            }
+            self.status = Some(started.unwrap_or_else(|why| why));
+            return;
+        }
         self.build.mode = BuildMode::Run;
         if !self.prepare_build(cx) {
             return;
@@ -471,6 +488,10 @@ impl IdeApp {
             self.status = Some(status);
             self.refresh(cx);
         }
+        if self.android_run.log_version() != self.android_log_version {
+            self.write_device_log(cx);
+            self.sincronizar(cx);
+        }
         for end in self.app_run.pump() {
             self.report_panics(cx, end);
         }
@@ -515,41 +536,18 @@ impl IdeApp {
                         .map(|(r, p)| (Some(r), p))
                         .unwrap_or_else(|| (self.raiz(), "project".into()));
                     let artefatos = diagnostics_model::extract_artifacts(&outcome.stdout);
-                    let manifest = crawrad_project::build_report::manifest_path(
+                    let report = crawrad_project::build_report::from_outcome(
                         raiz_opt.as_deref(),
-                        &pacote,
-                        &artefatos,
-                    );
-                    let platform =
-                        crawrad_project::build_report::platform_label(&self.build.selected_targets);
-                    let configuration = self.build.profile.label().to_string();
-                    let raw_exes = crawrad_project::build_report::executables(
-                        raiz_opt.as_deref(),
-                        &pacote,
+                        pacote,
+                        mode,
                         self.build.profile,
                         &self.build.selected_targets,
                         &artefatos,
+                        &diags,
+                        is_success,
+                        self.build.errors_count,
+                        self.build.warnings_count,
                     );
-                    let executables = raw_exes
-                        .into_iter()
-                        .map(|exe| {
-                            let size = std::fs::metadata(&exe).ok().map(|m| m.len());
-                            (exe, size)
-                        })
-                        .collect();
-                    let error_lines = crawrad_project::build_report::error_lines(&diags);
-                    let report = crawrad_project::build_report::Report {
-                        manifest,
-                        platform,
-                        configuration,
-                        executables,
-                        mode,
-                        package: pacote,
-                        success: is_success,
-                        errors: self.build.errors_count,
-                        warnings: self.build.warnings_count,
-                        error_lines,
-                    };
                     let summary_lines =
                         self.build
                             .closing_summary(&report, outcome.cancelled, raiz_opt.as_deref());
@@ -617,12 +615,10 @@ impl IdeApp {
             return;
         };
         if self.build.mode != crate::ide_app::dialogos::build::BuildMode::Run {
-            let acao = match self.build.mode {
-                crate::ide_app::dialogos::build::BuildMode::Check => "checked",
-                crate::ide_app::dialogos::build::BuildMode::Clean => "cleaned",
-                _ => "built",
-            };
-            self.status = Some(format!("{acao} — {pacote} ready"));
+            self.status = Some(crawrad_project::build_report::non_run_status(
+                self.build.mode,
+                &pacote,
+            ));
             return;
         }
         // The browser or a window: the project's remembered answer (#182).

@@ -735,6 +735,17 @@ pub fn designer_language_rows(codes: &[String], current: Option<&str>) -> Vec<Ro
         .collect()
 }
 
+/// Builds the Object Inspector's component picker rows from an open document.
+pub fn inspector_picker_rows(doc: Option<&crawrad_doc::Doc>) -> Vec<Row> {
+    let ir = doc.map(|d| d.ir());
+    let current = doc.and_then(|d| match d.selection() {
+        [one] => Some(one.as_str()),
+        _ => None,
+    });
+    let choices = crate::inspector_model::component_choices(ir);
+    inspector_target_rows(&choices, current)
+}
+
 /// The Object Inspector's component picker: one row per component (`name  Class`), a check
 /// on the inspected one. Each row runs `component.select`.
 pub fn inspector_target_rows(
@@ -1049,3 +1060,180 @@ pub fn explorer_context_rows(
     ));
     out
 }
+
+/// One connected Android device entry for [`run_on_rows`] and [`run_on_button_label`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunOnDevice<'a> {
+    /// The `adb` device serial (e.g. `emulator-5554` or a USB serial).
+    pub serial: &'a str,
+    /// Connection state (`device`, `unauthorized`, etc.).
+    pub state: &'a str,
+    /// Human-readable model name (may be empty).
+    pub model: &'a str,
+    /// Whether this device is an emulator (`emulator-...`).
+    pub emulator: bool,
+}
+
+/// Returns the desktop target label for the current operating system.
+///
+/// # Examples
+///
+/// ```rust
+/// use crawrad_actions::menu::desktop_target_name;
+///
+/// assert!(desktop_target_name().ends_with("desktop"));
+/// ```
+pub const fn desktop_target_name() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "Windows desktop"
+    } else if cfg!(target_os = "macos") {
+        "macOS desktop"
+    } else {
+        "Linux desktop"
+    }
+}
+
+fn title_row(label: &'static str) -> Row {
+    Row {
+        enabled: false,
+        tone: Tone::Title,
+        ..Row::custom(label, None)
+    }
+}
+
+fn disabled_row(label: impl Into<Cow<'static, str>>) -> Row {
+    Row {
+        enabled: false,
+        ..Row::custom(label, None)
+    }
+}
+
+fn device_display_label(d: &RunOnDevice<'_>) -> String {
+    let name = if d.model.is_empty() {
+        d.serial
+    } else {
+        d.model
+    };
+    let kind = if d.emulator { "emulator" } else { "USB" };
+    format!("{name} · {kind}")
+}
+
+/// Returns the `Run on: <target>` button text for a Mobile-capable project.
+///
+/// # Examples
+///
+/// ```rust
+/// use crawrad_actions::menu::{RunOnDevice, run_on_button_label};
+///
+/// let devs = [RunOnDevice {
+///     serial: "emulator-5554",
+///     state: "device",
+///     model: "crawrad_pixel",
+///     emulator: true,
+/// }];
+/// assert_eq!(
+///     run_on_button_label(false, &devs, None),
+///     "Run on: crawrad_pixel · emulator"
+/// );
+/// ```
+pub fn run_on_button_label(
+    desktop_chosen: bool,
+    devices: &[RunOnDevice<'_>],
+    selected_serial: Option<&str>,
+) -> String {
+    if desktop_chosen {
+        return format!("Run on: {}", desktop_target_name());
+    }
+    let ready: Vec<&RunOnDevice<'_>> = devices.iter().filter(|d| d.state == "device").collect();
+    let picked = selected_serial
+        .and_then(|s| ready.iter().copied().find(|d| d.serial == s))
+        .or_else(|| (ready.len() == 1).then(|| ready[0]));
+    match picked {
+        Some(d) => format!("Run on: {}", device_display_label(d)),
+        None => "Run on: Android".to_string(),
+    }
+}
+
+/// Builds the rows of the title bar's `Run on` menu for a Mobile-capable project.
+///
+/// An emulator device's AVD name is not known from `adb devices -l`, so every AVD
+/// is listed as startable unless the running emulator list is non-empty and the
+/// AVD count is 1.
+///
+/// # Examples
+///
+/// ```rust
+/// use crawrad_actions::menu::run_on_rows;
+///
+/// let rows = run_on_rows(true, &[], &[], None);
+/// assert!(rows.iter().any(|r| r.label.contains("desktop")));
+/// assert!(rows.iter().any(|r| r.label == "Android setup…"));
+/// ```
+pub fn run_on_rows(
+    desktop_chosen: bool,
+    devices: &[RunOnDevice<'_>],
+    avds: &[String],
+    selected_serial: Option<&str>,
+) -> Vec<Row> {
+    let prefix = |checked: bool| if checked { "✓ " } else { "   " };
+    let mut rows = vec![
+        title_row("THIS COMPUTER"),
+        pick_row(
+            "project.run_on",
+            format!("{}{}", prefix(desktop_chosen), desktop_target_name()),
+            Args::text("target", "desktop"),
+        ),
+        title_row("ANDROID · CONNECTED"),
+    ];
+
+    let ready: Vec<&RunOnDevice<'_>> = devices.iter().filter(|d| d.state == "device").collect();
+    let unauthorized: Vec<&RunOnDevice<'_>> = devices
+        .iter()
+        .filter(|d| d.state == "unauthorized")
+        .collect();
+
+    if ready.is_empty() && unauthorized.is_empty() {
+        rows.push(disabled_row("no device connected"));
+    } else {
+        for d in &ready {
+            let checked = !desktop_chosen
+                && (selected_serial == Some(d.serial)
+                    || (selected_serial.is_none() && ready.len() == 1));
+            let label = format!("{}{}", prefix(checked), device_display_label(d));
+            rows.push(pick_row(
+                "project.run_on",
+                label,
+                Args::text("target", "device").and("serial", Value::Str(d.serial.to_string())),
+            ));
+        }
+        for d in &unauthorized {
+            rows.push(disabled_row(format!("{} · not allowed yet", d.serial)));
+        }
+    }
+
+    rows.push(title_row("ANDROID · EMULATORS"));
+    let any_emulator_running = ready.iter().any(|d| d.emulator);
+    // `adb devices` does not expose which AVD an `emulator-NNNN` serial booted from;
+    // only suppress the start row when there is a single AVD and an emulator is running.
+    if !(any_emulator_running && avds.len() == 1) {
+        for avd in avds {
+            rows.push(pick_row(
+                "project.run_on",
+                format!("Start {avd}"),
+                Args::text("target", "emulator").and("avd", Value::Str(avd.clone())),
+            ));
+        }
+    }
+
+    rows.push(Row::rule());
+    rows.push(pick_row(
+        "project.run_on",
+        "Android setup…".to_string(),
+        Args::text("target", "setup"),
+    ));
+    rows
+}
+
+#[cfg(test)]
+#[path = "test/menu/test.rs"]
+mod test;

@@ -6,9 +6,7 @@ use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
 use crawrad_runtime_makepad::chips::CrawradChipsWidgetRefExt;
 
 use crawrad_note::note;
-pub use crawrad_project::build_settings::{
-    BuildMode, BuildPage, BuildTab, CargoCommand, TargetPlatform,
-};
+pub use crawrad_project::build_settings::{BuildMode, BuildPage, CargoCommand, TargetPlatform};
 
 fn apply_rail_button_look(cx: &mut Cx, btn: &ButtonRef, active: bool) {
     // theme/tokens.rs: CRAWRAD_BOTAO_PRIMARIO(_HOVER/_BORDA) vs CRAWRAD_CONTROLE / CRAWRAD_BORDA_CONTROLE / CRAWRAD_TEXTO_PRIMARIO
@@ -179,23 +177,9 @@ impl IdeApp {
     #[note("ide-app-dialogs-build-ideapp-update-build-console")]
     pub(in super::super) fn update_build_console(&mut self, cx: &mut Cx) {
         let dlg = self.ui.view(id!(build_dialog.dlg));
-        let diags = || self.diagnosticos.as_deref().unwrap_or(&[]);
-        let texto = match self.build.tab {
-            BuildTab::Output => match self.build.page {
-                BuildPage::Command(m) => {
-                    self.build.run(m).map(|r| r.log_text()).unwrap_or_default()
-                }
-                _ => String::new(),
-            },
-            BuildTab::Warnings => crawrad_project::build_report::diagnostics_text(
-                diags(),
-                crawrad_project::diagnostics_model::Severity::Warning,
-            ),
-            BuildTab::Errors => crawrad_project::build_report::diagnostics_text(
-                diags(),
-                crawrad_project::diagnostics_model::Severity::Error,
-            ),
-        };
+        let texto = self
+            .build
+            .console_text(self.diagnosticos.as_deref().unwrap_or(&[]));
         let input = dlg.text_input(id!(bld_console_text));
         input.set_text(cx, &texto);
         input.set_is_read_only(cx, true);

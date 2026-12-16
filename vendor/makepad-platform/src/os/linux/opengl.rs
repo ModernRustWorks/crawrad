@@ -652,6 +652,9 @@ impl GlShader{
                                         (gl.glProgramBinary)(program, binary_format, binary.as_ptr() as *const _, binary.len() as i32);
                                         if let Some(error) = GlShader::opengl_has_shader_error(gl, false, program as usize, "") {
                                             crate::error!("ERROR::SHADER::CACHE::PROGRAM_BINARY_FAILED\n{}", error);
+                                            // A binary the driver rejects once is rejected every
+                                            // start: drop it so the next start compiles afresh.
+                                            let _ = remove_file(&filename);
                                             return None;
                                         }
                                         return Some(program);
@@ -829,9 +832,15 @@ impl GlShader{
             } else {
                 (gl.glGetProgramInfoLog)(shader as u32, length, ptr::null_mut(), log.as_mut_ptr());
             }
-            log.set_len(length as usize);
+            // An empty log has length 0: the Vec then has no buffer and its
+            // pointer is dangling (0x1), which CStr::from_ptr read as a C
+            // string and crashed on -- a rejected shader cache on the Android
+            // emulator reaches here with no log at all (#157).
+            log.set_len(length.max(0) as usize);
             let mut r = "".to_string();
-            r.push_str(CStr::from_ptr(log.as_ptr()).to_str().unwrap());
+            if length > 0 {
+                r.push_str(&CStr::from_ptr(log.as_ptr()).to_string_lossy());
+            }
             r.push_str("\n");
             let split = source.split("\n");
             for (line, chunk) in split.enumerate() {

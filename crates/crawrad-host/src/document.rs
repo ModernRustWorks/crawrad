@@ -312,6 +312,24 @@ pub fn status_bar_cells(i: StatusBarInputs<'_>) -> Vec<String> {
     ]
 }
 
+const STATUS_BAR_CELL_NAMES: &str =
+    "errors warnings lsp lsp_progress target project message selection nodes rev zoom framework";
+
+/// Serializes the status bar cells and LSP hit rectangle for `view.get_status_bar`.
+pub fn status_bar_json(
+    cells: &[String],
+    lsp_phase: &str,
+    lsp_rect: Option<[f64; 4]>,
+) -> serde_json::Value {
+    let pairs = STATUS_BAR_CELL_NAMES.split(' ').zip(cells);
+    let mut map: serde_json::Map<_, _> = pairs
+        .map(|(k, v)| (k.to_string(), serde_json::json!(v)))
+        .collect();
+    map.insert("lsp_phase".into(), lsp_phase.into());
+    map.insert("lsp_rect".into(), serde_json::json!(lsp_rect));
+    map.into()
+}
+
 #[cfg(test)]
 #[path = "test/document/test.rs"]
 mod document_test;
