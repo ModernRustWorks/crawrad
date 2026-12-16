@@ -1,0 +1,13 @@
+[package]
+name = "crawrad-data-view"
+publish = false
+version = "0.1.0"
+description = "The Data Explorer's view types: tree rows, the grid snapshot and the user commands"
+edition.workspace = true
+# Permissive, like the widgets that draw these types (`makepad-code-editor`):
+# plain data only, so the GPL model crate never reaches the runtime.
+license = "MIT OR Apache-2.0"
+authors.workspace = true
+
+[lints]
+workspace = true

@@ -63,6 +63,8 @@ pub use self::{
     action_bulb_view::{ActionBulb, ActionBulbAction, ActionBulbRef, ActionBulbWidgetRefExt},
     code_editor::{CodeEditor, CodeEditorAction, LandingIndicator},
     current_line::{highlighted_lines, highlighted_lines_from_selections},
+    data_grid_view::{DataGridView, DataGridViewRef, DataGridViewWidgetRefExt},
+    data_tree_view::{DataTreeView, DataTreeViewRef, DataTreeViewWidgetRefExt},
     document::CodeDocument,
     environment_view::{
         EnvironmentCheckView, EnvironmentCheckViewRef, EnvironmentCheckViewWidgetRefExt,

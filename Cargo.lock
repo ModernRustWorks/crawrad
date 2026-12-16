@@ -1150,12 +1150,17 @@ dependencies = [
 name = "crawrad-data-explorer"
 version = "0.1.0"
 dependencies = [
+ "crawrad-data-view",
  "crawrad-ir",
  "crawrad-os",
  "portadb-core",
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "crawrad-data-view"
+version = "0.1.0"
 
 [[package]]
 name = "crawrad-dbprobe"
@@ -3325,6 +3330,7 @@ dependencies = [
 name = "makepad-code-editor"
 version = "1.0.0"
 dependencies = [
+ "crawrad-data-view",
  "crawrad-term-screen",
  "makepad-widgets",
  "serde_json",

@@ -166,32 +166,19 @@ impl IdeApp {
             }
             self.paint_notes(cx);
         }
-        if p == Panel::Packages {
-            let membro = self.membro();
-            let alvo = self.nome_do_pacote();
-            self.packages.open(membro.as_deref(), alvo.as_deref());
-            self.show_package_job_started(cx);
-        }
-        if p == Panel::Problems {
-            self.write_problems(cx);
-        }
-        // A panel paints when it is SHOWN, not when the IDE started: its tab
-        // does not exist until then, so `set_view` at startup wrote into a
-        // widget that was not there and the panel opened blank.
-        if p == Panel::SourceControl {
-            self.refresh_source_control(cx);
-        }
-        if p == Panel::Tests {
-            self.open_tests(cx);
-        }
-        if p == Panel::Data {
-            self.open_data_explorer(cx);
-        }
-        if p == Panel::DataGrid {
-            self.paint_data_explorer(cx);
-        }
-        if p == Panel::FormCheck {
-            self.paint_form_check(cx);
+        match p {
+            Panel::Packages => {
+                let (membro, alvo) = (self.membro(), self.nome_do_pacote());
+                self.packages.open(membro.as_deref(), alvo.as_deref());
+                self.show_package_job_started(cx);
+            }
+            Panel::Problems => self.write_problems(cx),
+            Panel::SourceControl => self.refresh_source_control(cx),
+            Panel::Tests => self.open_tests(cx),
+            Panel::Data => self.open_data_explorer(cx),
+            Panel::DataGrid => self.paint_data_explorer(cx),
+            Panel::FormCheck => self.paint_form_check(cx),
+            _ => {}
         }
         self.ui.redraw(cx);
     }
@@ -496,11 +483,10 @@ impl IdeApp {
     }
 
     fn panel_tab_label(&self, p: Panel) -> String {
-        if p == Panel::DataGrid {
-            return self
-                .data_explorer
-                .active_tab()
-                .map_or_else(|| p.label().to_string(), |t| t.table.clone());
+        if p == Panel::DataGrid
+            && let Some(t) = self.data_explorer.active_table_name()
+        {
+            return t.to_string();
         }
         p.label().to_string()
     }

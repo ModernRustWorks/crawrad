@@ -1,10 +1,17 @@
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crawrad_data_explorer::{Filter, FilterOp, Probe};
+use crawrad_data_explorer::{Command, Filter, FilterOp, Probe, TreeRowKind};
 
-use crate::data_explorer::{DataExplorer, TreeRowKind};
+use crate::data_explorer::DataExplorer;
+
+static WAKER_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+fn test_waker() {
+    WAKER_CALLS.fetch_add(1, Ordering::SeqCst);
+}
 
 struct FakeProbe {
     answers: Mutex<VecDeque<Result<String, String>>>,
@@ -46,7 +53,7 @@ fn wait_pump(explorer: &mut DataExplorer) {
 }
 
 #[test]
-fn open_edit_save_reload_and_error_keeps_pending() {
+fn open_edit_save_reload_and_error_keeps_pending_and_wakes_ui() {
     let snapshot_json = r#"{
         "dialect": "sqlite",
         "tables": {
@@ -82,49 +89,58 @@ fn open_edit_save_reload_and_error_keeps_pending() {
         Ok(page1_after_save.to_string()),
     ]));
 
+    let wakes_before = WAKER_CALLS.load(Ordering::SeqCst);
     let mut explorer = DataExplorer::with_probe(probe);
+    explorer.set_waker(test_waker);
     explorer.add_connection("sqlite://contacts.db");
     explorer.refresh_connections(None, None);
     assert_eq!(explorer.connections().len(), 1);
 
     explorer.expand("sqlite://contacts.db");
     wait_pump(&mut explorer);
+    assert!(WAKER_CALLS.load(Ordering::SeqCst) > wakes_before);
     let rows = explorer.tree_rows();
     assert_eq!(rows[0].kind, TreeRowKind::Connection);
     assert_eq!(rows[1].kind, TreeRowKind::Group);
     assert_eq!(rows[2].kind, TreeRowKind::Table);
     assert_eq!(rows[2].label, "contacts");
 
-    explorer.open_table("sqlite://contacts.db", "contacts");
+    let applied = explorer.apply(Command::OpenTable(2));
+    assert!(applied.show_grid);
+    assert_eq!(explorer.active_table_name(), Some("contacts"));
     wait_pump(&mut explorer);
-    let grid = explorer.grid_view_data().unwrap();
+    let grid = explorer.grid_view();
     assert_eq!(grid.rows.len(), 2);
     assert_eq!(grid.pending_count, 0);
 
-    explorer.edit(0, "city", "Lisbon");
-    let grid = explorer.grid_view_data().unwrap();
+    explorer.apply(Command::Edit {
+        row: 0,
+        column: "city".into(),
+        text: "Lisbon".into(),
+    });
+    let grid = explorer.grid_view();
     assert_eq!(grid.pending_count, 1);
     assert_eq!(grid.rows[0][2].as_deref(), Some("Lisbon"));
     assert!(grid.pending_cells.contains(&(0, 2)));
     assert!(grid.pending_rows.contains(&0));
 
     // Failed save keeps last_error and preserves pending edits.
-    explorer.save();
+    explorer.apply(Command::Save);
     wait_pump(&mut explorer);
     assert_eq!(explorer.last_error.as_deref(), Some("disk full"));
     assert_eq!(explorer.active_tab().unwrap().pending_count(), 1);
 
     // Successful save clears pending edits and reloads the page.
-    explorer.save();
+    explorer.apply(Command::Save);
     wait_pump(&mut explorer);
     assert_eq!(explorer.last_error, None);
-    let grid = explorer.grid_view_data().unwrap();
+    let grid = explorer.grid_view();
     assert_eq!(grid.pending_count, 0);
     assert_eq!(grid.rows[0][2].as_deref(), Some("Lisbon"));
 }
 
 #[test]
-fn insert_row_and_filter_and_discard() {
+fn apply_insert_filter_and_discard() {
     let page1_json = r#"{
         "columns": ["id", "name"],
         "kinds": ["INTEGER", "TEXT"],
@@ -148,20 +164,24 @@ fn insert_row_and_filter_and_discard() {
     explorer.open_table("sqlite://contacts.db", "contacts");
     wait_pump(&mut explorer);
 
-    explorer.insert_row();
-    explorer.edit(1, "name", "Grace");
-    let grid = explorer.grid_view_data().unwrap();
+    explorer.apply(Command::InsertRow);
+    explorer.apply(Command::Edit {
+        row: 1,
+        column: "name".into(),
+        text: "Grace".into(),
+    });
+    let grid = explorer.grid_view();
     assert_eq!(grid.rows.len(), 2);
     assert_eq!(grid.rows[1][1].as_deref(), Some("Grace"));
     assert_eq!(grid.pending_count, 1);
 
-    explorer.discard();
-    let grid = explorer.grid_view_data().unwrap();
+    explorer.apply(Command::Discard);
+    let grid = explorer.grid_view();
     assert_eq!(grid.rows.len(), 1);
     assert_eq!(grid.pending_count, 0);
 
     explorer.add_filter(Filter::new("name", FilterOp::Eq, "Grace"));
     wait_pump(&mut explorer);
-    let grid = explorer.grid_view_data().unwrap();
+    let grid = explorer.grid_view();
     assert_eq!(grid.footer, "0 of 0 rows · filtered");
 }

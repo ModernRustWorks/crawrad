@@ -1,10 +1,9 @@
 //! The Data Explorer centre TABLE tab: toolbar, filter chips, custom-drawn grid, and footer.
 
-use std::collections::BTreeSet;
-
+use crawrad_data_view::{Command, GridView};
 use makepad_widgets::*;
 
-/// Filter operator labels in picker cycle order, matching `crawrad_data_explorer::FilterOp`.
+/// Filter operator labels in picker cycle order, matching `crawrad_data_view::FilterOp`.
 pub const FILTER_OPS: [&str; 8] = [
     "=", "!=", "contains", "starts", ">", "<", "is null", "not null",
 ];
@@ -20,49 +19,18 @@ pub const MAX_COL_WIDTH: f64 = 360.0;
 /// Monospace character advance estimate when font metrics are not yet measured.
 pub const DEFAULT_CHAR_WIDTH: f64 = 7.2;
 
-/// Plain data snapshot passed to [`DataGridView`].
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DataGridViewData {
-    pub columns: Vec<String>,
-    pub key: Vec<String>,
-    pub rows: Vec<Vec<Option<String>>>,
-    pub pending_cells: BTreeSet<(usize, usize)>,
-    pub pending_rows: BTreeSet<usize>,
-    pub deleted_rows: BTreeSet<usize>,
-    pub filters: Vec<(String, usize, String)>,
-    pub pending_count: usize,
-    pub footer: String,
-    pub last_error: Option<String>,
-}
-
-/// Actions emitted by [`DataGridView`].
-#[derive(Clone, Debug, DefaultNone, PartialEq)]
-pub enum DataGridAction {
-    None,
-    Refresh,
-    InsertRow,
-    DeleteRow(usize),
-    RemoveFilter(usize),
-    AddFilter {
-        column: String,
-        op_index: usize,
-        value: String,
-    },
-    Edit {
-        row: usize,
-        column: String,
-        text: String,
-    },
-    Save,
-    Discard,
-}
-
 /// Actions emitted internally by [`GridBody`].
 #[derive(Clone, Debug, DefaultNone, PartialEq)]
-pub enum GridBodyAction {
+enum GridBodyAction {
     None,
     SelectRow(usize),
     EditCell { row: usize, col: usize, rect: Rect },
+}
+
+#[derive(Clone, Debug, DefaultNone, PartialEq)]
+enum GridWidgetAction {
+    None,
+    Cmd(Command),
 }
 
 /// Pure helper formatting a filter chip label.
@@ -222,6 +190,7 @@ live_design! {
     use link::shaders::*;
     use link::widgets::*;
     use link::theme::*;
+    use crate::group_tabs::*;
 
     GridBtn = <Button> {
         width: Fit, height: 24.0,
@@ -384,9 +353,12 @@ live_design! {
 
                 filter_col = <GridBtn> { text: "" }
                 filter_op = <GridBtn> { text: "=" }
-                filter_val = <TextInput> {
-                    width: 160.0, height: 24.0,
-                    empty_text: "value"
+                filter_val_wrap = <View> {
+                    width: Fit, height: Fit,
+                    filter_val = <TextInput> {
+                        width: 160.0, height: 24.0,
+                        empty_text: "value"
+                    }
                 }
                 filter_add = <GridSaveBtn> { text: "Add" }
                 filter_cancel = <GridCloseXBtn> { width: 20.0, height: 20.0 }
@@ -408,11 +380,14 @@ live_design! {
                     text: ""
                 }
                 <View> { width: Fill, height: 1.0 }
-                error_lbl = <Label> {
+                error_wrap = <View> {
                     visible: false,
                     width: Fit, height: Fit,
-                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #e2726b }
-                    text: ""
+                    error_lbl = <Label> {
+                        width: Fit, height: Fit,
+                        draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #e2726b }
+                        text: ""
+                    }
                 }
             }
         }
@@ -440,6 +415,22 @@ live_design! {
             }
         }
     }
+
+    pub CenterDockBar = <View> {
+        width: Fill, height: 30.0,
+        flow: Right, align: { y: 0.5 },
+        padding: { left: 8.0, right: 8.0 },
+        show_bg: true,
+        draw_bg: { color: #x161819 }
+        group_tabs = <GroupTabs> {}
+    }
+
+    pub DataGridPanelBody = <View> {
+        width: Fill, height: Fill,
+        flow: Down,
+        center_dock_bar = <CenterDockBar> {}
+        data_grid = <DataGridView> {}
+    }
 }
 
 /// Custom-drawn scrollable table header and cell grid.
@@ -464,7 +455,7 @@ pub struct GridBody {
     #[rust]
     rect: Rect,
     #[rust]
-    data: DataGridViewData,
+    data: GridView,
     #[rust]
     selected_row: Option<usize>,
     #[rust]
@@ -476,7 +467,7 @@ pub struct GridBody {
 }
 
 impl GridBody {
-    fn set_data(&mut self, cx: &mut Cx, data: DataGridViewData, selected_row: Option<usize>) {
+    fn set_data(&mut self, cx: &mut Cx, data: GridView, selected_row: Option<usize>) {
         self.data = data;
         self.selected_row = selected_row;
         self.recompute_widths();
@@ -784,7 +775,7 @@ pub struct DataGridView {
     #[deref]
     view: View,
     #[rust]
-    data: DataGridViewData,
+    data: GridView,
     #[rust]
     selected_row: Option<usize>,
     #[rust]
@@ -842,8 +833,8 @@ impl Widget for DataGridView {
                 }
             }
         }
-        let act = self.action(&actions);
-        if matches!(act, DataGridAction::Edit { .. }) {
+        let cmd = self.command(&actions);
+        if matches!(cmd, Some(Command::Edit { .. })) {
             self.close_editor(cx);
         }
         if self.filter_dirty {
@@ -851,8 +842,8 @@ impl Widget for DataGridView {
             self.sync_filter_row(cx);
             self.redraw(cx);
         }
-        if act != DataGridAction::None {
-            cx.widget_action(self.widget_uid(), &scope.path, act);
+        if let Some(cmd) = cmd {
+            cx.widget_action(self.widget_uid(), &scope.path, GridWidgetAction::Cmd(cmd));
         }
     }
 
@@ -886,7 +877,7 @@ impl Widget for DataGridView {
 
 impl DataGridView {
     /// Updates the grid's data and redraws toolbar, grid body, and footer.
-    pub fn set_view(&mut self, cx: &mut Cx, data: DataGridViewData) {
+    pub fn set_view(&mut self, cx: &mut Cx, data: GridView) {
         self.data = data.clone();
         if self.selected_row.is_some_and(|r| r >= self.data.rows.len()) {
             self.selected_row = None;
@@ -920,12 +911,12 @@ impl DataGridView {
         self.view
             .label(id!(main.footer.footer_lbl))
             .set_text(cx, &self.data.footer);
-        let err_lbl = self.view.label(id!(main.footer.error_lbl));
+        let err_wrap = self.view.view(id!(main.footer.error_wrap));
         if let Some(err) = &self.data.last_error {
-            err_lbl.set_visible(cx, true);
-            err_lbl.set_text(cx, err);
+            err_wrap.set_visible(cx, true);
+            err_wrap.label(id!(error_lbl)).set_text(cx, err);
         } else {
-            err_lbl.set_visible(cx, false);
+            err_wrap.set_visible(cx, false);
         }
         if let Some(mut gb) = self
             .view
@@ -956,7 +947,7 @@ impl DataGridView {
         row.button(id!(filter_col)).set_text(cx, col);
         let op = FILTER_OPS.get(self.filter_op_idx).copied().unwrap_or("=");
         row.button(id!(filter_op)).set_text(cx, op);
-        row.text_input(id!(filter_val))
+        row.view(id!(filter_val_wrap))
             .set_visible(cx, self.filter_op_idx < 6);
     }
 
@@ -992,14 +983,15 @@ impl DataGridView {
         self.redraw(cx);
     }
 
-    /// Extracts the [`DataGridAction`] triggered in the current frame.
-    pub fn action(&mut self, actions: &Actions) -> DataGridAction {
+    /// Extracts the [`Command`] triggered in the current frame.
+    pub fn command(&mut self, actions: &Actions) -> Option<Command> {
         for a in actions {
             if let Some(w) = a.downcast_ref::<WidgetAction>()
                 && w.widget_uid == self.widget_uid()
-                && let Some(act) = w.action.downcast_ref::<DataGridAction>()
+                && let Some(GridWidgetAction::Cmd(cmd)) =
+                    w.action.downcast_ref::<GridWidgetAction>()
             {
-                return act.clone();
+                return Some(cmd.clone());
             }
         }
         if let Some((text, _)) = self
@@ -1009,21 +1001,21 @@ impl DataGridView {
             && let Some((row, col)) = self.editing
             && let Some(column) = self.data.columns.get(col).cloned()
         {
-            return DataGridAction::Edit { row, column, text };
+            return Some(Command::Edit { row, column, text });
         }
         if self
             .view
             .button(id!(main.toolbar.refresh_btn.btn))
             .clicked(actions)
         {
-            return DataGridAction::Refresh;
+            return Some(Command::Refresh);
         }
         if self
             .view
             .button(id!(main.toolbar.insert_btn))
             .clicked(actions)
         {
-            return DataGridAction::InsertRow;
+            return Some(Command::InsertRow);
         }
         if self
             .view
@@ -1031,21 +1023,21 @@ impl DataGridView {
             .clicked(actions)
             && let Some(row) = self.selected_row
         {
-            return DataGridAction::DeleteRow(row);
+            return Some(Command::DeleteRow(row));
         }
         if self
             .view
             .button(id!(main.toolbar.save_group.save_btn))
             .clicked(actions)
         {
-            return DataGridAction::Save;
+            return Some(Command::Save);
         }
         if self
             .view
             .button(id!(main.toolbar.save_group.discard_btn))
             .clicked(actions)
         {
-            return DataGridAction::Discard;
+            return Some(Command::Discard);
         }
         if self
             .view
@@ -1087,35 +1079,38 @@ impl DataGridView {
                 .clicked(actions)
                 && let Some(column) = self.data.columns.get(self.filter_col_idx).cloned()
             {
-                let value = self.view.text_input(id!(main.filter_row.filter_val)).text();
+                let value = self
+                    .view
+                    .text_input(id!(main.filter_row.filter_val_wrap.filter_val))
+                    .text();
                 self.filter_open = false;
                 self.filter_dirty = true;
-                return DataGridAction::AddFilter {
+                return Some(Command::AddFilter {
                     column,
                     op_index: self.filter_op_idx,
                     value,
-                };
+                });
             }
         }
         let chips = self.view.portal_list(id!(main.toolbar.chips_list));
         for (i, item) in chips.items_with_actions(actions) {
             if item.button(id!(chip_close)).clicked(actions) {
-                return DataGridAction::RemoveFilter(i);
+                return Some(Command::RemoveFilter(i));
             }
         }
-        DataGridAction::None
+        None
     }
 }
 
 impl DataGridViewRef {
-    pub fn set_view(&self, cx: &mut Cx, data: DataGridViewData) {
+    pub fn set_view(&self, cx: &mut Cx, data: GridView) {
         if let Some(mut inner) = self.borrow_mut() {
             inner.set_view(cx, data);
         }
     }
 
-    pub fn action(&self, actions: &Actions) -> DataGridAction {
+    pub fn command(&self, actions: &Actions) -> Option<Command> {
         self.borrow_mut()
-            .map_or(DataGridAction::None, |mut inner| inner.action(actions))
+            .and_then(|mut inner| inner.command(actions))
     }
 }

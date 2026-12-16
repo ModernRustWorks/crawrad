@@ -10,8 +10,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use crawrad_data_explorer::{
-    Change, ConnectionEntry, Filter, FilterOp, Probe, ProcessProbe, TableTab, Tree, connections,
-    probe_next_to_the_ide,
+    Change, Command, ConnectionEntry, Filter, FilterOp, GridView, Probe, ProcessProbe, TableTab,
+    Tree, TreeRow, TreeRowKind, connections, probe_next_to_the_ide,
 };
 use crawrad_ir::Document;
 
@@ -40,44 +40,16 @@ enum WorkerResult {
     },
 }
 
-/// Kind of a flattened row in the Data Explorer tree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TreeRowKind {
-    Connection,
-    Group,
-    Table,
-    Column { pk: bool, not_null: bool },
+struct RowTarget {
+    kind: TreeRowKind,
+    connection: String,
+    table: Option<String>,
 }
 
-/// Flattened tree row ready for the UI widget.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TreeRow {
-    pub depth: u8,
-    pub label: String,
-    pub detail: String,
-    pub kind: TreeRowKind,
-    pub expanded: bool,
-    pub selected: bool,
-    pub connection: String,
-    pub table: Option<String>,
-}
-
-/// Plain snapshot of the active table tab ready for the Data Grid widget.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GridViewData {
-    pub connection: String,
-    pub table: String,
-    pub columns: Vec<String>,
-    pub key: Vec<String>,
-    pub rows: Vec<Vec<Option<String>>>,
-    pub pending_cells: BTreeSet<(usize, usize)>,
-    pub pending_rows: BTreeSet<usize>,
-    pub deleted_rows: BTreeSet<usize>,
-    pub filters: Vec<Filter>,
-    pub filter_parts: Vec<(String, usize, String)>,
-    pub pending_count: usize,
-    pub footer: String,
-    pub last_error: Option<String>,
+/// Outcome of applying a [`Command`] to [`DataExplorer`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Applied {
+    pub show_grid: bool,
 }
 
 /// Host-side state for the Data Explorer side panel and centre table tab.
@@ -96,6 +68,7 @@ pub struct DataExplorer {
     tabs: Vec<TableTab>,
     active: Option<usize>,
     pub last_error: Option<String>,
+    waker: Option<fn()>,
     tx: Sender<WorkerResult>,
     rx: Receiver<WorkerResult>,
 }
@@ -127,9 +100,15 @@ impl DataExplorer {
             tabs: Vec::new(),
             active: None,
             last_error: None,
+            waker: None,
             tx,
             rx,
         }
+    }
+
+    /// Registers a UI wake callback invoked from worker threads when results arrive.
+    pub fn set_waker(&mut self, waker: fn()) {
+        self.waker = Some(waker);
     }
 
     /// Re-reads database connections from `doc` and `added` URLs.
@@ -165,6 +144,34 @@ impl DataExplorer {
         self.active.and_then(|i| self.tabs.get(i))
     }
 
+    /// Returns the active table's name, if a table is open.
+    pub fn active_table_name(&self) -> Option<&str> {
+        self.active_tab().map(|t| t.table.as_str())
+    }
+
+    /// Applies a widget [`Command`] to the host state.
+    pub fn apply(&mut self, cmd: Command) -> Applied {
+        let mut applied = Applied::default();
+        match cmd {
+            Command::ToggleRow(i) => self.toggle_tree_row(i),
+            Command::OpenTable(i) => applied.show_grid = self.open_table_at(i),
+            Command::Connect => {}
+            Command::Refresh => self.refresh(),
+            Command::InsertRow => self.insert_row(),
+            Command::DeleteRow(r) => self.delete_row(r),
+            Command::RemoveFilter(i) => self.remove_filter(i),
+            Command::AddFilter {
+                column,
+                op_index,
+                value,
+            } => self.add_filter_parts(column, op_index, value),
+            Command::Edit { row, column, text } => self.edit(row, &column, &text),
+            Command::Save => self.save(),
+            Command::Discard => self.discard(),
+        }
+        applied
+    }
+
     /// Expands `connection` and loads its schema tree on a worker thread.
     pub fn expand(&mut self, connection: &str) {
         self.expanded_connections.insert(connection.to_string());
@@ -175,10 +182,11 @@ impl DataExplorer {
         let probe = Arc::clone(&self.probe);
         let url = connection.to_string();
         let tx = self.tx.clone();
+        let waker = self.waker;
         std::thread::spawn(move || {
             let result = Tree::load(&*probe, &url);
             let _ = tx.send(WorkerResult::Snapshot { url, result });
-            crawrad_os::tasks::wake();
+            wake_ui(waker);
         });
     }
 
@@ -206,6 +214,7 @@ impl DataExplorer {
         };
         let probe = Arc::clone(&self.probe);
         let tx = self.tx.clone();
+        let waker = self.waker;
         let connection = tab.connection.clone();
         let table = tab.table.clone();
         std::thread::spawn(move || {
@@ -216,7 +225,7 @@ impl DataExplorer {
                 table,
                 result,
             });
-            crawrad_os::tasks::wake();
+            wake_ui(waker);
         });
     }
 
@@ -326,6 +335,7 @@ impl DataExplorer {
         }
         let probe = Arc::clone(&self.probe);
         let tx = self.tx.clone();
+        let waker = self.waker;
         let connection = tab.connection.clone();
         let table = tab.table.clone();
         std::thread::spawn(move || {
@@ -336,7 +346,7 @@ impl DataExplorer {
                 table,
                 result,
             });
-            crawrad_os::tasks::wake();
+            wake_ui(waker);
         });
     }
 
@@ -416,12 +426,12 @@ impl DataExplorer {
         changed
     }
 
-    /// Builds the flattened tree rows for the Data Explorer side panel.
-    pub fn tree_rows(&self) -> Vec<TreeRow> {
+    fn build_tree(&self) -> (Vec<TreeRow>, Vec<RowTarget>) {
         let active_target = self
             .active_tab()
             .map(|t| (t.connection.as_str(), t.table.as_str()));
         let mut rows = Vec::new();
+        let mut targets = Vec::new();
         for conn in &self.connections {
             let conn_open = self.expanded_connections.contains(&conn.url);
             let tree = self.trees.get(&conn.url);
@@ -432,6 +442,9 @@ impl DataExplorer {
                 kind: TreeRowKind::Connection,
                 expanded: conn_open,
                 selected: false,
+            });
+            targets.push(RowTarget {
+                kind: TreeRowKind::Connection,
                 connection: conn.url.clone(),
                 table: None,
             });
@@ -449,6 +462,9 @@ impl DataExplorer {
                 kind: TreeRowKind::Group,
                 expanded: group_open,
                 selected: false,
+            });
+            targets.push(RowTarget {
+                kind: TreeRowKind::Group,
                 connection: conn.url.clone(),
                 table: None,
             });
@@ -472,6 +488,9 @@ impl DataExplorer {
                     kind: TreeRowKind::Table,
                     expanded: table_open,
                     selected,
+                });
+                targets.push(RowTarget {
+                    kind: TreeRowKind::Table,
                     connection: conn.url.clone(),
                     table: Some(table.name.clone()),
                 });
@@ -486,29 +505,38 @@ impl DataExplorer {
                     } else {
                         format!("{} NOT NULL", col.kind)
                     };
+                    let kind = TreeRowKind::Column {
+                        pk: col.pk,
+                        not_null: !col.nullable,
+                    };
                     rows.push(TreeRow {
                         depth: 3,
                         label: col.name.clone(),
                         detail,
-                        kind: TreeRowKind::Column {
-                            pk: col.pk,
-                            not_null: !col.nullable,
-                        },
+                        kind,
                         expanded: false,
                         selected: false,
+                    });
+                    targets.push(RowTarget {
+                        kind,
                         connection: conn.url.clone(),
                         table: Some(table.name.clone()),
                     });
                 }
             }
         }
-        rows
+        (rows, targets)
+    }
+
+    /// Builds the flattened tree rows for the Data Explorer side panel.
+    pub fn tree_rows(&self) -> Vec<TreeRow> {
+        self.build_tree().0
     }
 
     /// Toggles expand/collapse for the tree row at `index`.
     pub fn toggle_tree_row(&mut self, index: usize) {
-        let rows = self.tree_rows();
-        let Some(row) = rows.get(index) else {
+        let (_, targets) = self.build_tree();
+        let Some(row) = targets.get(index) else {
             return;
         };
         match row.kind {
@@ -538,8 +566,8 @@ impl DataExplorer {
 
     /// Opens the table at tree row `index` if it is a table row; returns `true` if opened.
     pub fn open_table_at(&mut self, index: usize) -> bool {
-        let rows = self.tree_rows();
-        let Some(row) = rows.get(index) else {
+        let (_, targets) = self.build_tree();
+        let Some(row) = targets.get(index) else {
             return false;
         };
         if row.kind == TreeRowKind::Table
@@ -551,9 +579,11 @@ impl DataExplorer {
         false
     }
 
-    /// Builds the grid view data for the active table tab.
-    pub fn grid_view_data(&self) -> Option<GridViewData> {
-        let tab = self.active_tab()?;
+    /// Builds the grid view data for the active table tab (empty default if none is open).
+    pub fn grid_view(&self) -> GridView {
+        let Some(tab) = self.active_tab() else {
+            return GridView::default();
+        };
         let cols = &tab.page.columns;
         let loaded_len = tab.page.rows.len();
         let mut rows = Vec::with_capacity(loaded_len);
@@ -612,26 +642,30 @@ impl DataExplorer {
             rows.push(cells);
         }
 
-        Some(GridViewData {
-            connection: tab.connection.clone(),
-            table: tab.table.clone(),
+        GridView {
             columns: tab.page.columns.clone(),
             key: tab.page.key.clone(),
             rows,
             pending_cells,
             pending_rows,
             deleted_rows,
-            filter_parts: tab
+            filters: tab
                 .filters
                 .iter()
                 .map(|f| (f.column.clone(), filter_op_index(f.op), f.value.clone()))
                 .collect(),
-            filters: tab.filters.clone(),
             pending_count: tab.pending_count(),
             footer: tab.footer(),
             last_error: self.last_error.clone(),
-        })
+        }
     }
+}
+
+fn wake_ui(waker: Option<fn()>) {
+    if let Some(w) = waker {
+        w();
+    }
+    crawrad_os::tasks::wake();
 }
 
 fn filter_op_index(op: FilterOp) -> usize {

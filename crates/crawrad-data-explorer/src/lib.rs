@@ -15,6 +15,7 @@ pub use probe::{PROBE_TIME_LIMIT, Probe, ProcessProbe, probe_next_to_the_ide};
 pub use query_tab::{QueryResult, QueryTab};
 pub use table_tab::{Change, Filter, FilterOp, Page, TableTab};
 pub use tree::{ColumnInfo, TableInfo, Tree};
+pub use crawrad_data_view::{Command, GridView, TreeRow, TreeRowKind};
 
 #[cfg(test)]
 #[path = "test/explorer/test.rs"]
