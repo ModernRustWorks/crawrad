@@ -41,6 +41,19 @@ impl Probe for FakeProbe {
     }
 }
 
+/// The worker hands over its result and THEN wakes the window, so a fast
+/// reader can be between the two: wait for the call instead of racing it.
+fn wait_for_wake_after(before: usize) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while WAKER_CALLS.load(Ordering::SeqCst) <= before {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the window was never woken"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 fn wait_pump(explorer: &mut DataExplorer) {
     let deadline = Instant::now() + Duration::from_secs(2);
     while Instant::now() < deadline {
@@ -98,7 +111,7 @@ fn open_edit_save_reload_and_error_keeps_pending_and_wakes_ui() {
 
     explorer.expand("sqlite://contacts.db");
     wait_pump(&mut explorer);
-    assert!(WAKER_CALLS.load(Ordering::SeqCst) > wakes_before);
+    wait_for_wake_after(wakes_before);
     let rows = explorer.tree_rows();
     assert_eq!(rows[0].kind, TreeRowKind::Connection);
     assert_eq!(rows[1].kind, TreeRowKind::Group);
