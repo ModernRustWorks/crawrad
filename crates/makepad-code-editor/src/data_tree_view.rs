@@ -52,11 +52,15 @@ pub fn row_layout(row: &TreeRow) -> TreeRowLayout {
         2 => 32.0,
         _ => 52.0,
     };
-    let show_chevron = !matches!(row.kind, TreeRowKind::Column { .. });
+    let show_chevron = !matches!(
+        row.kind,
+        TreeRowKind::Column { .. } | TreeRowKind::Query | TreeRowKind::NewQuery
+    );
     let show_pk = matches!(row.kind, TreeRowKind::Column { pk: true, .. });
     let mono = matches!(row.kind, TreeRowKind::Column { .. });
     let bold = matches!(row.kind, TreeRowKind::Connection);
-    let selected_table = row.selected && matches!(row.kind, TreeRowKind::Table);
+    let selected_table =
+        row.selected && matches!(row.kind, TreeRowKind::Table | TreeRowKind::Query);
     let detail_text = match row.kind {
         TreeRowKind::Connection | TreeRowKind::Table if !row.detail.is_empty() => {
             format!("· {}", row.detail)
@@ -304,10 +308,13 @@ impl Widget for DataTreeView {
                     item.view(id!(face.indent_spacer))
                         .apply_over(cx, live! { width: (layout.indent) });
                     let open = if row.expanded { 1.0 } else { 0.0 };
+                    let shown = if layout.show_chevron { 1.0 } else { 0.0 };
                     item.view(id!(face.chevron.chevron_glyph))
-                        .apply_over(cx, live! { draw_bg: { open: (open), shown: 1.0 } });
+                        .apply_over(cx, live! { draw_bg: { open: (open), shown: (shown) } });
                     let text_color = if layout.selected_table {
                         vec4(1.0, 0.851, 0.780, 1.0) // #ffd9c7
+                    } else if matches!(row.kind, TreeRowKind::NewQuery) {
+                        vec4(0.910, 0.384, 0.173, 1.0) // #e8622c
                     } else if layout.bold {
                         vec4(0.902, 0.906, 0.914, 1.0) // #e6e7e9
                     } else {
@@ -360,6 +367,8 @@ impl DataTreeView {
             if let Some(row) = self.rows.get(i) {
                 return Some(match row.kind {
                     TreeRowKind::Table => Command::OpenTable(i),
+                    TreeRowKind::Query => Command::SelectQueryRow(i),
+                    TreeRowKind::NewQuery => Command::NewQueryRow(i),
                     _ => Command::ToggleRow(i),
                 });
             }

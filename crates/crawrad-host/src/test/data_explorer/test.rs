@@ -237,3 +237,146 @@ fn one_tab_per_table_and_a_tab_with_unsaved_changes_refuses_to_close() {
     explorer.apply(Command::CloseTab(0));
     assert!(explorer.grid_view().tabs.is_empty());
 }
+
+#[test]
+fn query_tab_tree_recheck_run_confirmation_and_close() {
+    let snapshot_json = r#"{
+        "dialect": "sqlite",
+        "tables": {
+            "contacts": {
+                "columns": [
+                    {"name": "id", "type": "INTEGER", "nullable": false, "primary_key": true},
+                    {"name": "name", "type": "TEXT", "nullable": false, "primary_key": false},
+                    {"name": "city", "type": "TEXT", "nullable": true, "primary_key": false}
+                ]
+            }
+        }
+    }"#;
+    let select_json = r#"{
+        "columns": ["id", "name"],
+        "kinds": ["INTEGER", "TEXT"],
+        "rows": [["1", "Ada"], ["2", "Linus"]],
+        "total": 2,
+        "truncated": false
+    }"#;
+    let update_json = r#"{
+        "columns": [],
+        "kinds": [],
+        "rows": [],
+        "total": 0,
+        "truncated": false,
+        "affected": 1
+    }"#;
+
+    let probe = Arc::new(FakeProbe::new(vec![
+        Ok(snapshot_json.to_string()),
+        Ok(select_json.to_string()),
+        Ok(update_json.to_string()),
+    ]));
+    let mut explorer = DataExplorer::with_probe(probe);
+    explorer.add_connection("sqlite://contacts.db");
+    explorer.refresh_connections(None, None);
+    explorer.expand("sqlite://contacts.db");
+    wait_pump(&mut explorer);
+
+    // Tree has Queries group with "+ New query" at the end.
+    let rows = explorer.tree_rows();
+    let new_query_idx = rows
+        .iter()
+        .position(|r| r.kind == TreeRowKind::NewQuery)
+        .expect("+ New query row");
+    assert_eq!(rows[new_query_idx].label, "+ New query");
+
+    let applied = explorer.apply(Command::NewQueryRow(new_query_idx));
+    assert!(applied.show_grid);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.tabs, ["Query 1"]);
+    let q = grid.query.as_ref().expect("active query view");
+    assert_eq!(q.sql, "SELECT * FROM contacts LIMIT 100");
+    assert!(q.problems.is_empty());
+
+    // Query tab appears in the tree under Queries.
+    let rows = explorer.tree_rows();
+    assert!(
+        rows.iter()
+            .any(|r| r.kind == TreeRowKind::Query && r.label == "Query 1" && r.selected)
+    );
+
+    // SetSql re-checks against snapshot without calling probe, and Run is refused while problems exist.
+    explorer.apply(Command::SetSql {
+        sql: "SELECT c.phone FROM contacts c".to_string(),
+    });
+    let grid = explorer.grid_view();
+    let q = grid.query.as_ref().unwrap();
+    assert_eq!(q.problems.len(), 1);
+    assert_eq!(&q.sql[q.problems[0].start..q.problems[0].end], "c.phone");
+    explorer.apply(Command::RunQuery);
+    assert!(!explorer.grid_view().query.as_ref().unwrap().running);
+
+    // Valid SELECT with parameter runs asynchronously on worker.
+    explorer.apply(Command::SetSql {
+        sql: "SELECT id, name FROM contacts WHERE city = :city".to_string(),
+    });
+    explorer.apply(Command::SetParam {
+        name: "city".to_string(),
+        value: "London".to_string(),
+    });
+    assert_eq!(
+        explorer.grid_view().query.as_ref().unwrap().params,
+        vec![("city".to_string(), "London".to_string())]
+    );
+    explorer.apply(Command::RunQuery);
+    wait_pump(&mut explorer);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.columns, ["id", "name"]);
+    assert_eq!(grid.rows.len(), 2);
+    let q = grid.query.as_ref().unwrap();
+    assert!(q.status.starts_with("Last run: 2 rows · "));
+    assert!(!q.stale);
+
+    // Editing SQL marks result stale.
+    explorer.apply(Command::SetSql {
+        sql: "UPDATE contacts SET city = 'Paris' WHERE id = 1".to_string(),
+    });
+    let q = explorer.grid_view().query.unwrap();
+    assert!(q.stale);
+    assert!(q.status.starts_with("Last run, before the edit: 2 rows · "));
+    assert_eq!(q.confirm_keyword, None);
+
+    // Confirmation needs two Runs, and an edit cancels it.
+    explorer.apply(Command::RunQuery);
+    assert_eq!(
+        explorer
+            .grid_view()
+            .query
+            .unwrap()
+            .confirm_keyword
+            .as_deref(),
+        Some("UPDATE")
+    );
+    explorer.apply(Command::SetSql {
+        sql: "UPDATE contacts SET city = 'Rome' WHERE id = 1".to_string(),
+    });
+    assert_eq!(explorer.grid_view().query.unwrap().confirm_keyword, None);
+
+    // Arm confirmation, then press Run again to execute.
+    explorer.apply(Command::RunQuery);
+    assert_eq!(
+        explorer
+            .grid_view()
+            .query
+            .unwrap()
+            .confirm_keyword
+            .as_deref(),
+        Some("UPDATE")
+    );
+    explorer.apply(Command::RunQuery);
+    wait_pump(&mut explorer);
+    let q = explorer.grid_view().query.unwrap();
+    assert_eq!(q.confirm_keyword, None);
+    assert!(q.status.starts_with("Last run: 1 affected · "));
+
+    // Closing a query tab needs no confirmation.
+    explorer.apply(Command::CloseTab(0));
+    assert!(explorer.grid_view().tabs.is_empty());
+}

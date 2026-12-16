@@ -9,6 +9,51 @@ pub enum TreeRowKind {
     Group,
     Table,
     Column { pk: bool, not_null: bool },
+    Query,
+    NewQuery,
+}
+
+/// One schema-check problem on a query tab, with byte offsets into `sql`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueryProblemView {
+    pub message: String,
+    pub start: usize,
+    pub end: usize,
+}
+
+/// Token classification for SQL syntax highlighting in a query tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SqlHighlightKind {
+    Keyword,
+    Parameter,
+}
+
+/// One syntax-highlighted span in a query tab's SQL, by byte offsets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SqlHighlight {
+    pub start: usize,
+    pub end: usize,
+    pub kind: SqlHighlightKind,
+}
+
+/// Plain snapshot of the active query tab for the Data Grid widget.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QueryView {
+    pub sql: String,
+    pub connection_label: String,
+    pub highlights: Vec<SqlHighlight>,
+    pub problems: Vec<QueryProblemView>,
+    /// `(name, value)` in first-appearance order.
+    pub params: Vec<(String, String)>,
+    /// First keyword when confirmation is pending before execution.
+    pub confirm_keyword: Option<String>,
+    /// Formatted `portadb_derive::query!(...)` string for Copy-as-macro.
+    pub macro_text: String,
+    /// Status text on the right of the Parameters row.
+    pub status: String,
+    /// `true` when the SQL changed since the last run's result.
+    pub stale: bool,
+    pub running: bool,
 }
 
 /// One flattened row in the Data Explorer tree.
@@ -41,4 +86,6 @@ pub struct GridView {
     pub active_tab: usize,
     /// The tabs holding changes not saved yet.
     pub dirty_tabs: BTreeSet<usize>,
+    /// Present when the active tab is a query tab rather than a table tab.
+    pub query: Option<QueryView>,
 }

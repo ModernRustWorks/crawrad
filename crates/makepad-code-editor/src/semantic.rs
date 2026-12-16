@@ -21,6 +21,8 @@ pub enum SemanticKind {
     /// The `unsafe` keyword, also inside an attribute, and what is unsafe to
     /// use.
     Unsafe,
+    /// A SQL or language keyword highlighted outside the language server's table.
+    Keyword,
 }
 
 impl SemanticKind {

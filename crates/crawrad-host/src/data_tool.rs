@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::data_explorer::DataExplorer;
 
 /// All `data.*` MCP tool names in catalogue order.
-pub const TOOLS: [&str; 11] = [
+pub const TOOLS: [&str; 12] = [
     "data.connections",
     "data.tree",
     "data.open_table",
@@ -24,6 +24,7 @@ pub const TOOLS: [&str; 11] = [
     "data.save",
     "data.discard",
     "data.query",
+    "data.open_query",
 ];
 
 /// What one `data.*` tool answers: its JSON, or the refusal it teaches.
@@ -73,6 +74,16 @@ pub fn run(
         "data.save" => mutate_tab(explorer, args, save_table),
         "data.discard" => mutate_tab(explorer, args, discard_table),
         "data.query" => (query(explorer, args), Effect::default()),
+        "data.open_query" => match open_query(explorer, args) {
+            Ok(v) => (
+                Ok(v),
+                Effect {
+                    show_grid: true,
+                    repaint: true,
+                },
+            ),
+            Err(e) => (Err(e), Effect::default()),
+        },
         _ => return None,
     };
     Some(outcome)
@@ -557,8 +568,7 @@ fn discard_table(explorer: &mut DataExplorer, args: &Value) -> Result<Value, Str
     }))
 }
 
-fn query(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String> {
-    let (_, url) = resolve_connection(explorer, args)?;
+fn parse_query_args(args: &Value) -> Result<(&str, BTreeMap<String, String>, bool), String> {
     let sql = args["sql"]
         .as_str()
         .map(str::trim)
@@ -571,13 +581,35 @@ fn query(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String> {
         }
     }
     let confirm = args["confirm"].as_bool().unwrap_or(false);
-    let res = explorer.run_query_blocking(&url, sql, params, confirm)?;
-    Ok(json!({
+    Ok((sql, params, confirm))
+}
+
+fn query_result_json(res: &crawrad_data_explorer::QueryResult) -> Value {
+    json!({
         "columns": res.columns,
         "kinds": res.kinds,
         "rows": res.rows,
         "total": res.total,
         "truncated": res.truncated,
         "affected": res.affected,
-    }))
+    })
+}
+
+fn query(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String> {
+    let (_, url) = resolve_connection(explorer, args)?;
+    let (sql, params, confirm) = parse_query_args(args)?;
+    let res = explorer.run_query_blocking(&url, sql, params, confirm)?;
+    Ok(query_result_json(&res))
+}
+
+fn open_query(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String> {
+    let (_, url) = resolve_connection(explorer, args)?;
+    let (sql, params, confirm) = parse_query_args(args)?;
+    let res = explorer.run_query_blocking(&url, sql, params.clone(), confirm)?;
+    let tab = explorer.open_query_with_result(&url, sql, params, res.clone());
+    let mut out = query_result_json(&res);
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("tab".to_string(), json!(tab));
+    }
+    Ok(out)
 }

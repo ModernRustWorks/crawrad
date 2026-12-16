@@ -72,6 +72,10 @@ pub struct CodeView {
     /// A per-change accept/reject click in a diff review: (change_index, accept).
     #[rust]
     review_choice: ReviewChoice,
+    /// The user edited the text since the owner last asked
+    /// ([`CodeView::take_text_changed`]).
+    #[rust]
+    text_changed: bool,
 }
 
 impl CodeView {
@@ -171,6 +175,20 @@ impl CodeView {
     /// The document as it is NOW, lines joined by `\n` — not `text()`, the
     /// text the view was given: an emptied file is empty, not the old text
     /// again. `None` before the session exists.
+    /// Did the user edit the text since the last call? Clears the flag.
+    pub fn take_text_changed(&mut self) -> bool {
+        std::mem::take(&mut self.text_changed)
+    }
+
+    /// Shows `text` in a fresh document, even when it equals the text this
+    /// view started with: the user may have typed something else since.
+    pub fn replace_text(&mut self, cx: &mut Cx, text: &str) {
+        self.text.as_mut_empty().push_str(text);
+        self.session = None;
+        self.text_changed = false;
+        self.redraw(cx);
+    }
+
     pub fn live_text(&self) -> Option<String> {
         let session = self.session.as_ref()?;
         Some(session.document().as_text().as_lines().join("\n"))
@@ -616,6 +634,9 @@ impl Widget for CodeView {
         {
             if let CodeEditorAction::LensClicked(line, segment) = action {
                 self.lens_clicked = Some((line, segment));
+            }
+            if let CodeEditorAction::TextDidChange = action {
+                self.text_changed = true;
             }
             if let CodeEditorAction::ReviewChoice { change, accept } = action {
                 self.review_choice.set(Some((change, accept)));
