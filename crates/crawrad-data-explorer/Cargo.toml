@@ -8,6 +8,7 @@ publish = false
 authors.workspace = true
 
 [dependencies]
+crawrad-data-view = { workspace = true }
 crawrad-ir = { workspace = true }
 crawrad-os = { workspace = true }
 portadb-core = { path = "../../components/portadb-core", features = ["snapshot"] }

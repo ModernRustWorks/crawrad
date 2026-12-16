@@ -11,10 +11,13 @@ live_design! {
     use link::crawrad::*;
     use makepad_code_editor::action_bulb_view::*;
     use makepad_code_editor::code_view::CodeView;
+    use makepad_code_editor::data_grid_view::CenterDockBar;
     // The central Form / Designer / Code Editor panel as an independent floating card.
     pub CrawradPanelDesign = <CrawradPanel> {
         width: Fill, height: Fill,
         flow: Down,
+
+        center_dock_bar = <CenterDockBar> { visible: false }
 
         // Rulers are drawn directly by the canvas; open file tabs placed on top.
         editor_tabs_bar = <View> {

@@ -204,43 +204,27 @@ impl AppMain for IdeApp {
             if popup.visible() && !list.contains(at) && !clock.area().rect(cx).contains(at) {
                 self.close_history(cx);
             }
-            let ctx_popup = self.painel(Panel::Chat).view(id!(ai_context_popup));
-            if ctx_popup.visible() {
-                let ctx_rect = ctx_popup.area().rect(cx);
-                let btn = self.chat_tool("btn_ai_attach");
-                let btn_rect = btn.area().rect(cx);
-                let outside_popup = if ctx_rect.size.x > 10.0 && ctx_rect.size.y > 10.0 {
-                    !ctx_rect.contains(md.abs)
-                } else {
-                    false
-                };
-                let outside_btn = if btn_rect.size.x > 0.0 && btn_rect.size.y > 0.0 {
-                    !btn_rect.contains(md.abs)
-                } else {
-                    true
-                };
-                if outside_popup && outside_btn {
-                    ctx_popup.set_visible(cx, false);
-                    self.painel(Panel::Chat).redraw(cx);
-                }
-            }
-            let slash_popup = self.painel(Panel::Chat).view(id!(ai_slash_popup));
-            if slash_popup.visible() {
-                let slash_rect = slash_popup.area().rect(cx);
-                let input = self.get_chat_prompt_input();
-                let input_rect = input.area().rect(cx);
-                let outside_popup = if slash_rect.size.x > 10.0 && slash_rect.size.y > 10.0 {
-                    !slash_rect.contains(md.abs)
-                } else {
-                    false
-                };
-                let outside_input = if input_rect.size.x > 0.0 && input_rect.size.y > 0.0 {
-                    !input_rect.contains(md.abs)
-                } else {
-                    true
-                };
-                if outside_popup && outside_input {
-                    slash_popup.set_visible(cx, false);
+            // Each chat popup closes on a press outside itself and its anchor;
+            // both are checked, so two open popups both close.
+            let anchors = [
+                (
+                    id!(ai_context_popup),
+                    self.chat_tool("btn_ai_attach").area().rect(cx),
+                ),
+                (
+                    id!(ai_slash_popup),
+                    self.get_chat_prompt_input().area().rect(cx),
+                ),
+            ];
+            for (popup_id, anchor) in anchors {
+                let popup = self.painel(Panel::Chat).view(popup_id);
+                let rect = popup.area().rect(cx);
+                let outside_popup =
+                    rect.size.x > 10.0 && rect.size.y > 10.0 && !rect.contains(md.abs);
+                let outside_anchor =
+                    !(anchor.size.x > 0.0 && anchor.size.y > 0.0 && anchor.contains(md.abs));
+                if popup.visible() && outside_popup && outside_anchor {
+                    popup.set_visible(cx, false);
                     self.painel(Panel::Chat).redraw(cx);
                 }
             }
@@ -303,6 +287,7 @@ impl AppMain for IdeApp {
             self.pump_doctest(cx);
             self.pump_dataset_columns(cx);
             self.pump_team_lints(cx);
+            self.pump_data_explorer(cx);
         }
         if self.chat.recording_clock.is_event(event).is_some() && self.chat.audio_gravando {
             self.bombear_audio(cx);

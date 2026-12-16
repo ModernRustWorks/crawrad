@@ -1,0 +1,239 @@
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use crawrad_data_explorer::{Command, Filter, FilterOp, Probe, TreeRowKind};
+
+use crate::data_explorer::DataExplorer;
+
+static WAKER_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+fn test_waker() {
+    WAKER_CALLS.fetch_add(1, Ordering::SeqCst);
+}
+
+struct FakeProbe {
+    answers: Mutex<VecDeque<Result<String, String>>>,
+    calls: Mutex<Vec<Vec<String>>>,
+}
+
+impl FakeProbe {
+    fn new(answers: Vec<Result<String, String>>) -> Self {
+        Self {
+            answers: Mutex::new(answers.into()),
+            calls: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl Probe for FakeProbe {
+    fn call(&self, args: &[&str]) -> Result<String, String> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(args.iter().map(|s| (*s).to_string()).collect());
+        self.answers
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_else(|| Err("no fake probe answer left".to_string()))
+    }
+}
+
+fn wait_pump(explorer: &mut DataExplorer) {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < deadline {
+        if explorer.pump() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    panic!("timed out waiting for DataExplorer worker result");
+}
+
+#[test]
+fn open_edit_save_reload_and_error_keeps_pending_and_wakes_ui() {
+    let snapshot_json = r#"{
+        "dialect": "sqlite",
+        "tables": {
+            "contacts": {
+                "columns": [
+                    {"name": "id", "type": "INTEGER", "nullable": false, "primary_key": true},
+                    {"name": "name", "type": "TEXT", "nullable": false, "primary_key": false},
+                    {"name": "city", "type": "TEXT", "nullable": true, "primary_key": false}
+                ]
+            }
+        }
+    }"#;
+    let page1_json = r#"{
+        "columns": ["id", "name", "city"],
+        "kinds": ["INTEGER", "TEXT", "TEXT"],
+        "key": ["id"],
+        "rows": [["1", "Ada", "London"], ["2", "Linus", "Helsinki"]],
+        "total": 2
+    }"#;
+    let page1_after_save = r#"{
+        "columns": ["id", "name", "city"],
+        "kinds": ["INTEGER", "TEXT", "TEXT"],
+        "key": ["id"],
+        "rows": [["1", "Ada", "Lisbon"], ["2", "Linus", "Helsinki"]],
+        "total": 2
+    }"#;
+
+    let probe = Arc::new(FakeProbe::new(vec![
+        Ok(snapshot_json.to_string()),
+        Ok(page1_json.to_string()),
+        Err("disk full".to_string()),
+        Ok(r#"{"applied": 1}"#.to_string()),
+        Ok(page1_after_save.to_string()),
+    ]));
+
+    let wakes_before = WAKER_CALLS.load(Ordering::SeqCst);
+    let mut explorer = DataExplorer::with_probe(probe);
+    explorer.set_waker(test_waker);
+    explorer.add_connection("sqlite://contacts.db");
+    explorer.refresh_connections(None, None);
+    assert_eq!(explorer.connections().len(), 1);
+
+    explorer.expand("sqlite://contacts.db");
+    wait_pump(&mut explorer);
+    assert!(WAKER_CALLS.load(Ordering::SeqCst) > wakes_before);
+    let rows = explorer.tree_rows();
+    assert_eq!(rows[0].kind, TreeRowKind::Connection);
+    assert_eq!(rows[1].kind, TreeRowKind::Group);
+    assert_eq!(rows[2].kind, TreeRowKind::Table);
+    assert_eq!(rows[2].label, "contacts");
+
+    let applied = explorer.apply(Command::OpenTable(2));
+    assert!(applied.show_grid);
+    assert_eq!(explorer.active_table_name(), Some("contacts"));
+    wait_pump(&mut explorer);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.rows.len(), 2);
+    assert_eq!(grid.pending_count, 0);
+
+    explorer.apply(Command::Edit {
+        row: 0,
+        column: "city".into(),
+        text: "Lisbon".into(),
+    });
+    let grid = explorer.grid_view();
+    assert_eq!(grid.pending_count, 1);
+    assert_eq!(grid.rows[0][2].as_deref(), Some("Lisbon"));
+    assert!(grid.pending_cells.contains(&(0, 2)));
+    assert!(grid.pending_rows.contains(&0));
+
+    // Failed save keeps last_error and preserves pending edits.
+    explorer.apply(Command::Save);
+    wait_pump(&mut explorer);
+    assert_eq!(explorer.last_error.as_deref(), Some("disk full"));
+    assert_eq!(explorer.active_tab().unwrap().pending_count(), 1);
+
+    // Successful save clears pending edits and reloads the page.
+    explorer.apply(Command::Save);
+    wait_pump(&mut explorer);
+    assert_eq!(explorer.last_error, None);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.pending_count, 0);
+    assert_eq!(grid.rows[0][2].as_deref(), Some("Lisbon"));
+}
+
+#[test]
+fn apply_insert_filter_and_discard() {
+    let page1_json = r#"{
+        "columns": ["id", "name"],
+        "kinds": ["INTEGER", "TEXT"],
+        "key": ["id"],
+        "rows": [["1", "Ada"]],
+        "total": 1
+    }"#;
+    let filtered_json = r#"{
+        "columns": ["id", "name"],
+        "kinds": ["INTEGER", "TEXT"],
+        "key": ["id"],
+        "rows": [],
+        "total": 0
+    }"#;
+
+    let probe = Arc::new(FakeProbe::new(vec![
+        Ok(page1_json.to_string()),
+        Ok(filtered_json.to_string()),
+    ]));
+    let mut explorer = DataExplorer::with_probe(probe);
+    explorer.open_table("sqlite://contacts.db", "contacts");
+    wait_pump(&mut explorer);
+
+    explorer.apply(Command::InsertRow);
+    explorer.apply(Command::Edit {
+        row: 1,
+        column: "name".into(),
+        text: "Grace".into(),
+    });
+    let grid = explorer.grid_view();
+    assert_eq!(grid.rows.len(), 2);
+    assert_eq!(grid.rows[1][1].as_deref(), Some("Grace"));
+    assert_eq!(grid.pending_count, 1);
+
+    explorer.apply(Command::Discard);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.rows.len(), 1);
+    assert_eq!(grid.pending_count, 0);
+
+    explorer.add_filter(Filter::new("name", FilterOp::Eq, "Grace"));
+    wait_pump(&mut explorer);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.footer, "0 of 0 rows · filtered");
+}
+
+#[test]
+fn one_tab_per_table_and_a_tab_with_unsaved_changes_refuses_to_close() {
+    let page = |table: &str| {
+        format!(
+            r#"{{"columns": ["id", "{table}_name"], "kinds": ["INTEGER", "TEXT"],
+                "key": ["id"], "rows": [["1", "x"]], "total": 1}}"#
+        )
+    };
+    let probe = Arc::new(FakeProbe::new(vec![
+        Ok(page("contacts")),
+        Ok(page("orders")),
+    ]));
+    let mut explorer = DataExplorer::with_probe(probe);
+    explorer.open_table("sqlite://c.db", "contacts");
+    wait_pump(&mut explorer);
+    explorer.open_table("sqlite://c.db", "orders");
+    wait_pump(&mut explorer);
+    // Opening an open table focuses its tab: no third tab, no reload.
+    explorer.open_table("sqlite://c.db", "contacts");
+    let grid = explorer.grid_view();
+    assert_eq!(grid.tabs, ["contacts", "orders"]);
+    assert_eq!(grid.active_tab, 0);
+
+    explorer.apply(Command::SelectTab(1));
+    assert_eq!(explorer.grid_view().columns, ["id", "orders_name"]);
+
+    explorer.apply(Command::SelectTab(0));
+    explorer.apply(Command::Edit {
+        row: 0,
+        column: "contacts_name".into(),
+        text: "y".into(),
+    });
+    explorer.apply(Command::SelectTab(1));
+    assert!(explorer.grid_view().dirty_tabs.contains(&0));
+
+    explorer.apply(Command::CloseTab(0));
+    let grid = explorer.grid_view();
+    assert_eq!(grid.tabs.len(), 2, "unsaved changes keep the tab open");
+    assert_eq!(grid.active_tab, 0, "and the refused tab comes to the front");
+    assert!(grid.last_error.unwrap().contains("unsaved changes"));
+
+    explorer.apply(Command::Discard);
+    explorer.apply(Command::CloseTab(0));
+    let grid = explorer.grid_view();
+    assert_eq!(grid.tabs, ["orders"]);
+    assert_eq!(grid.active_tab, 0);
+    assert_eq!(grid.last_error, None);
+
+    explorer.apply(Command::CloseTab(0));
+    assert!(explorer.grid_view().tabs.is_empty());
+}

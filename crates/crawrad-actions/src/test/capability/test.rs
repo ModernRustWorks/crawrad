@@ -524,3 +524,24 @@ fn search_commands_includes_extension_capabilities() {
     assert_eq!(results[0].label, "Git: Commit Changes");
     assert_eq!(results[0].shortcut.as_deref(), Some("Ctrl+Shift+G"));
 }
+
+#[test]
+fn a_palette_row_is_the_menu_path_or_group_and_label_then_the_shortcut() {
+    let item = |id: &str, group: &str, shortcut: Option<&str>| PaletteItem {
+        id: id.into(),
+        label: "Say hello".into(),
+        description: String::new(),
+        group: group.into(),
+        shortcut: shortcut.map(Into::into),
+    };
+    assert_eq!(palette_row(&item("ext.hello", "", None)), "Say hello");
+    assert_eq!(
+        palette_row(&item("ext.hello", "Hello", Some("Ctrl+H"))),
+        "Hello: Say hello  (Ctrl+H)"
+    );
+    let save = crate::by_id("file.save").expect("file.save is in the catalogue");
+    assert_eq!(
+        palette_row(&item("file.save", "File", None)),
+        crate::menu_path(&save)
+    );
+}

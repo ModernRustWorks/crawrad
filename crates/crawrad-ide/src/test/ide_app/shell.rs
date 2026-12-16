@@ -37,6 +37,7 @@ pub const CASCA: &str = concat!(
     include_str!("../../ide_app/actions/terminal.rs"),
     include_str!("../../ide_app/actions/dialogs.rs"),
     include_str!("../../ide_app/arrangement.rs"),
+    include_str!("../../ide_app/data_explorer.rs"),
     include_str!("../../ide_app/build.rs"),
     include_str!("../../ide_app/effects.rs"),
     include_str!("../../ide_app/events.rs"),

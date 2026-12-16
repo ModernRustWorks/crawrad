@@ -64,19 +64,11 @@ impl IdeApp {
         }
         let props = self.linhas_do_inspector();
 
-        let toolbox = self
-            .painel(Panel::Components)
-            .portal_list(id!(toolbox_palette.toolbox_list));
-        let arvore = self
-            .painel(Panel::Components)
-            .portal_list(id!(structure_tree.structure_list));
-        let inspetor = self
-            .painel(Panel::Inspector)
-            .portal_list(id!(inspector_panel.inspector_list));
+        let toolbox = self.dock_list(Panel::Components, id!(toolbox_palette.toolbox_list));
+        let arvore = self.dock_list(Panel::Components, id!(structure_tree.structure_list));
+        let inspetor = self.dock_list(Panel::Inspector, id!(inspector_panel.inspector_list));
         let trilho = self.ui.portal_list(id!(activity_rail.rail_list));
-        let abas_do_editor = self
-            .painel(Panel::Design)
-            .portal_list(id!(editor_tabs_bar.editor_tabs));
+        let abas_do_editor = self.dock_list(Panel::Design, id!(editor_tabs_bar.editor_tabs));
         let alheios = crawrad_host::navigation::foreign_roots();
         let gerado = crawrad_codegen::SUFIXO_GERADO;
         // The strip holds the forms and the loose files, and WHAT IT HOLDS IS A
@@ -107,22 +99,15 @@ impl IdeApp {
             .view(id!(editor_tabs_bar))
             .set_visible(cx, !faixa.is_empty());
         let aba_a_frente = self.host.strip_front(self.abas.active_index());
-        let items_lista = self
-            .ui
-            .view(id!(items_dialog.dlg))
-            .portal_list(id!(items_list));
+        let items_lista = self.dlg_list(id!(items_dialog.dlg), id!(items_list));
         let acoes_dlg = self.ui.view(id!(actions_dialog.dlg));
         let cat_lista = acoes_dlg.portal_list(id!(cat_list));
         let act_lista = acoes_dlg.portal_list(id!(act_list));
-        let std_lista = self
-            .ui
-            .view(id!(standard_dialog.dlg))
-            .portal_list(id!(std_list));
+        let std_lista = self.dlg_list(id!(standard_dialog.dlg), id!(std_list));
         let (cat_linhas, act_linhas) = self.linhas_das_acoes();
         let cat_atual = self.categoria_de_acao.clone();
         let act_sel = self.host.doc().and_then(|d| d.selection().first().cloned());
-        let iml_dlg = self.ui.view(id!(imagelist_dialog.dlg));
-        let iml_grade = iml_dlg.portal_list(id!(iml_grid));
+        let iml_grade = self.dlg_list(id!(imagelist_dialog.dlg), id!(iml_grid));
         let iml_fileiras = self.fileiras_das_imagens();
         let iml_imagens = self
             .imagelist
@@ -130,48 +115,27 @@ impl IdeApp {
             .map(|e| e.entries.clone())
             .unwrap_or_default();
         let iml_sel = self.imagelist.as_ref().and_then(|e| e.selected);
-        let add_lista = self
-            .ui
-            .view(id!(addicon_dialog.dlg))
-            .portal_list(id!(add_list));
+        let add_lista = self.dlg_list(id!(addicon_dialog.dlg), id!(add_list));
         let add_sel = self.imagelist.as_ref().and_then(|e| e.add_selected_preset);
         let galeria = self.galeria.clone();
-        let opt_arvore = self
-            .ui
-            .view(id!(options_dialog.dlg))
-            .portal_list(id!(opt_tree));
-        let opt_reg_lista = self
-            .ui
-            .view(id!(options_dialog.dlg))
-            .portal_list(id!(opt_reg_list));
-        let opt_keymap_lista = self
-            .ui
-            .view(id!(options_dialog.dlg))
-            .portal_list(id!(opt_keymap_list));
+        let opt_arvore = self.dlg_list(id!(options_dialog.dlg), id!(opt_tree));
+        let opt_reg_lista = self.dlg_list(id!(options_dialog.dlg), id!(opt_reg_list));
+        let opt_keymap_lista = self.dlg_list(id!(options_dialog.dlg), id!(opt_keymap_list));
         let opt_keymap_atalhos = self.esquema_teclado.shortcut_table();
         let opt_linhas = self.linhas_das_options();
         let opt_secao = self.secao;
         let reg_agents = crawrad_agent::search_registry(&self.chat.acp_registry_query);
-        let ic_lista = self
-            .ui
-            .view(id!(icons_dialog.dlg))
-            .portal_list(id!(ic_list));
-        let quick_open_dlg = self.ui.view(id!(quick_open_dialog.dlg));
-        let quick_open_lista = quick_open_dlg.portal_list(id!(quick_list));
-        let inherit_form_list =
-            (self.ui.view(id!(inherit_form_dialog.dlg))).portal_list(id!(inh_list));
-        let nc_props_list =
-            (self.ui.view(id!(new_component_dialog.dlg))).portal_list(id!(nc_props_list));
-        let tpl_list = (self.ui.view(id!(templates_dialog.dlg))).portal_list(id!(tpl_list));
+        let ic_lista = self.dlg_list(id!(icons_dialog.dlg), id!(ic_list));
+        let quick_open_lista = self.dlg_list(id!(quick_open_dialog.dlg), id!(quick_list));
+        let inherit_form_list = self.dlg_list(id!(inherit_form_dialog.dlg), id!(inh_list));
+        let nc_props_list = self.dlg_list(id!(new_component_dialog.dlg), id!(nc_props_list));
+        let tpl_list = self.dlg_list(id!(templates_dialog.dlg), id!(tpl_list));
         let quick_open_is_cmd = !self.nav.links.is_open()
             && crawrad_host::quick_open::is_command_mode(&self.quick_open_filtro);
         let quick_open_cmd_items = self.quick_open_comandos.clone();
         let quick_open_rows = self.nav.rows(&self.quick_open_filtrados);
         let std_linhas = self.linhas_padrao();
-        let rec_lista = self
-            .ui
-            .view(id!(recover_dialog.dlg))
-            .portal_list(id!(rec_list));
+        let rec_lista = self.dlg_list(id!(recover_dialog.dlg), id!(rec_list));
         let rec_rows = self.recover_offer.rows.clone();
         let items_linhas = self
             .items
@@ -185,34 +149,17 @@ impl IdeApp {
         let comandos = self.menu_rows();
         let sub_comandos = self.submenu_rows();
 
-        let explorador = self
-            .dock()
-            .item(layout::tab_of(Panel::Explorer))
-            .portal_list(id!(explorer_body.explorer_list));
-        let loja = self
-            .dock()
-            .item(layout::tab_of(Panel::Packages))
-            .portal_list(id!(packages_body.packages_list));
-        let depurador = self
-            .dock()
-            .item(layout::tab_of(Panel::Debug))
-            .portal_list(id!(debug_body.debug_list));
+        let explorador = self.dock_list(Panel::Explorer, id!(explorer_body.explorer_list));
+        let loja = self.dock_list(Panel::Packages, id!(packages_body.packages_list));
+        let depurador = self.dock_list(Panel::Debug, id!(debug_body.debug_list));
         let debug_rows =
             crawrad_host::debug_panel::rows(self.host.debug(), self.host.breakpoints());
-        let references_list = self
-            .dock()
-            .item(layout::tab_of(Panel::References))
-            .portal_list(id!(references_body.references_list));
+        let references_list =
+            self.dock_list(Panel::References, id!(references_body.references_list));
         let reference_rows = self.nav.references.rows();
-        let problems_list = self
-            .dock()
-            .item(layout::tab_of(Panel::Problems))
-            .portal_list(id!(problems_body.problems_list));
+        let problems_list = self.dock_list(Panel::Problems, id!(problems_body.problems_list));
         let problem_rows = self.problems.rows();
-        let views_list = self
-            .dock()
-            .item(layout::tab_of(Panel::Extensions))
-            .portal_list(id!(extensions_body.views_list));
+        let views_list = self.dock_list(Panel::Extensions, id!(extensions_body.views_list));
         let view_rows = self.ext_views.shown();
         let menu_highlight = self.menu_highlight();
         let submenu_highlight = self.open_submenu.as_ref().and_then(|s| s.2);
@@ -480,40 +427,14 @@ impl IdeApp {
                 self.draw_templates_list(cx, &mut lista);
                 continue;
             }
-            if let Some(mut lista) = quick_open_lista.borrow_mut_if_eq(&proximo) {
-                if quick_open_is_cmd {
-                    lista.set_item_range(cx, 0, quick_open_cmd_items.len());
-                    while let Some(i) = lista.next_visible_item(cx) {
-                        let Some(cmd) = quick_open_cmd_items.get(i) else {
-                            continue;
-                        };
-                        let item = lista.item(cx, i, live_id!(FileRow));
-                        let path = match crawrad_actions::by_id(&cmd.id) {
-                            Some(a) => crawrad_actions::menu_path(&a),
-                            None if cmd.group.is_empty() => cmd.label.clone(),
-                            None => format!("{}: {}", cmd.group, cmd.label),
-                        };
-                        let display = if let Some(ref sc) = cmd.shortcut {
-                            format!("{}  ({})", path, sc)
-                        } else {
-                            path
-                        };
-                        item.label(id!(rotulo)).set_text(cx, &display);
-                        item.draw_all(cx, &mut Scope::empty());
-                    }
-                } else {
-                    lista.set_item_range(cx, 0, quick_open_rows.len());
-                    while let Some(i) = lista.next_visible_item(cx) {
-                        let Some(row) = quick_open_rows.get(i) else {
-                            continue;
-                        };
-                        let item = lista.item(cx, i, live_id!(FileRow));
-                        item.label(id!(rotulo)).set_text(cx, row);
-                        item.draw_all(cx, &mut Scope::empty());
-                    }
-                }
-                continue;
+            if quick_open_is_cmd {
+                draw_rows! { cx, proximo, quick_open_lista, quick_open_cmd_items, live_id!(FileRow), |item, _i, cmd| {
+                    item.label(id!(rotulo)).set_text(cx, &crawrad_actions::capability::palette_row(cmd));
+                } }
             }
+            draw_rows! { cx, proximo, quick_open_lista, quick_open_rows, live_id!(FileRow), |item, _i, row| {
+                item.label(id!(rotulo)).set_text(cx, row);
+            } }
             draw_rows! { cx, proximo, add_lista, galeria, live_id!(PresetRow), |item, i, p| {
                 item.label(id!(rotulo))
                     .set_text(cx, &image_list_editor::gallery_label(p));
@@ -830,6 +751,14 @@ impl IdeApp {
             item.label(id!(face.atalho)).set_text(cx, keys);
             item.draw_all(cx, &mut Scope::empty());
         }
+    }
+
+    fn dlg_list(&self, dlg: &[LiveId], list: &[LiveId]) -> PortalListRef {
+        self.ui.view(dlg).portal_list(list)
+    }
+
+    fn dock_list(&self, p: Panel, list: &[LiveId]) -> PortalListRef {
+        self.dock().item(layout::tab_of(p)).portal_list(list)
     }
 
     /// The Explorer's actions, on the project's name line (owner, 13/11).

@@ -75,7 +75,8 @@ live_design! {
         }
     }
 
-    TestChevron = <View> {
+    // Shared: the Data Explorer tree draws the same chevron.
+    pub TestChevron = <View> {
         width: 10.0, height: 10.0,
         show_bg: true,
         draw_bg: {

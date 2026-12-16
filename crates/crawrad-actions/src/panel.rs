@@ -71,6 +71,10 @@ pub enum Panel {
     FormCheck,
     /// The last build's whole output: VS Code's OUTPUT, in the area (#257).
     Output,
+    /// The Data Explorer connection and schema tree.
+    Data,
+    /// The Data Explorer table browser grid in the centre.
+    DataGrid,
 }
 
 impl Panel {
@@ -93,6 +97,8 @@ impl Panel {
         Self::TestOutput,
         Self::FormCheck,
         Self::Output,
+        Self::Data,
+        Self::DataGrid,
     ];
 
     /// **The panels that live in the area under the editor**, as TABS of
@@ -116,6 +122,14 @@ impl Panel {
         Self::FormCheck,
         Self::Terminal,
     ];
+
+    #[note("panel-panel-draws-own-header")]
+    pub fn draws_own_header(self) -> bool {
+        matches!(
+            self,
+            Self::Components | Self::Chat | Self::Data | Self::DataGrid
+        ) || Self::BOTTOM.contains(&self)
+    }
 
     #[note("panel-panel-tab-name")]
     pub fn tab_name(self) -> String {
@@ -147,6 +161,8 @@ impl Panel {
             Self::TestOutput => "testoutput",
             Self::FormCheck => "formcheck",
             Self::Output => "output",
+            Self::Data => "data",
+            Self::DataGrid => "data_grid",
         }
     }
 
@@ -170,6 +186,8 @@ impl Panel {
             Self::TestOutput => "Test output",
             Self::FormCheck => "Form check",
             Self::Output => "Output",
+            Self::Data => "Data Explorer",
+            Self::DataGrid => "Data",
         }
     }
 

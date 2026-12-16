@@ -148,6 +148,8 @@ pub(crate) mod build;
 mod chat_bar;
 #[path = "ide_app/constants.rs"]
 mod constants;
+#[path = "ide_app/data_explorer.rs"]
+mod data_explorer;
 #[path = "ide_app/desktop.rs"]
 mod desktop;
 #[path = "ide_app/diff_review.rs"]
@@ -366,6 +368,7 @@ type BuildTasks = crawrad_os::tasks::TaskManager<crawrad_os::process::Outcome>;
 type WebRun = crawrad_project::web_run::WebRun;
 type AppRun = crawrad_project::app_run::AppRun;
 type TestPanel = crawrad_project::test_run::TestPanel;
+type DataExplorer = crawrad_host::data_explorer::DataExplorer;
 type CheckPanel = crawrad_designer::form_check_panel::CheckPanel;
 use crawrad_note::note;
 use crawrad_project::note_preview::DoctestRunner;
@@ -1066,6 +1069,9 @@ pub struct IdeApp {
     /// The Tests panel.
     #[rust]
     tests: TestPanel,
+    /// The Data Explorer panel and grid.
+    #[rust]
+    data_explorer: DataExplorer,
     /// The Form check panel.
     #[rust]
     form_check: CheckPanel,

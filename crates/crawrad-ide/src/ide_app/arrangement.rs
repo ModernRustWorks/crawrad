@@ -166,26 +166,19 @@ impl IdeApp {
             }
             self.paint_notes(cx);
         }
-        if p == Panel::Packages {
-            let membro = self.membro();
-            let alvo = self.nome_do_pacote();
-            self.packages.open(membro.as_deref(), alvo.as_deref());
-            self.show_package_job_started(cx);
-        }
-        if p == Panel::Problems {
-            self.write_problems(cx);
-        }
-        // A panel paints when it is SHOWN, not when the IDE started: its tab
-        // does not exist until then, so `set_view` at startup wrote into a
-        // widget that was not there and the panel opened blank.
-        if p == Panel::SourceControl {
-            self.refresh_source_control(cx);
-        }
-        if p == Panel::Tests {
-            self.open_tests(cx);
-        }
-        if p == Panel::FormCheck {
-            self.paint_form_check(cx);
+        match p {
+            Panel::Packages => {
+                let (membro, alvo) = (self.membro(), self.nome_do_pacote());
+                self.packages.open(membro.as_deref(), alvo.as_deref());
+                self.show_package_job_started(cx);
+            }
+            Panel::Problems => self.write_problems(cx),
+            Panel::SourceControl => self.refresh_source_control(cx),
+            Panel::Tests => self.open_tests(cx),
+            Panel::Data => self.open_data_explorer(cx),
+            Panel::DataGrid => self.paint_data_explorer(cx),
+            Panel::FormCheck => self.paint_form_check(cx),
+            _ => {}
         }
         self.ui.redraw(cx);
     }
@@ -298,7 +291,7 @@ impl IdeApp {
     #[note("ide-app-arrangement-ideapp-grupo-padrao")]
     pub(super) fn grupo_padrao(p: Panel) -> LiveId {
         match p {
-            Panel::Design => layout::CENTER_GROUP,
+            Panel::Design | Panel::DataGrid => layout::CENTER_GROUP,
             Panel::Chat => layout::RIGHT_GROUP,
             _ => layout::LEFT_GROUP,
         }
@@ -444,7 +437,7 @@ impl IdeApp {
     #[note("ide-app-arrangement-ideapp-escrever-titulos-dos-paineis")]
     pub(super) fn escrever_titulos_dos_paineis(&mut self, cx: &mut Cx) {
         for p in Panel::ALL {
-            if matches!(p, Panel::Components | Panel::Chat) || Panel::BOTTOM.contains(p) {
+            if p.draws_own_header() {
                 continue;
             }
             self.dock()
@@ -457,17 +450,32 @@ impl IdeApp {
     /// The area under the editor's tabs: its resources, the shown one marked.
     pub(super) fn paint_area_tabs(&mut self, cx: &mut Cx) {
         let arrangement = self.arranjo();
-        for p in Panel::BOTTOM {
-            let item = self.dock().item(layout::tab_of(*p));
-            if let Some((tabs, at)) = dock::group_of(&arrangement, layout::tab_of(*p)) {
-                let labels: Vec<&str> = tabs
-                    .iter()
-                    .filter_map(|t| layout::panel_of_tab(*t))
-                    .map(Panel::label)
-                    .collect();
-                item.group_tabs(id!(group_tabs)).set_tabs(cx, &labels, at);
+        for (p, bar) in Self::area_tab_bars() {
+            let Some((tabs, at)) = dock::group_of(&arrangement, layout::tab_of(p)) else {
+                continue;
+            };
+            let labels: Vec<&str> = tabs
+                .iter()
+                .filter_map(|t| layout::panel_of_tab(*t))
+                .map(Panel::label)
+                .collect();
+            let item = self.dock().item(layout::tab_of(p));
+            if !Panel::BOTTOM.contains(&p) {
+                // The centre's strip shows only when the centre holds two tabs.
+                item.view(id!(center_dock_bar))
+                    .set_visible(cx, tabs.len() > 1);
             }
+            item.group_tabs(bar).set_tabs(cx, &labels, at);
         }
+    }
+
+    /// Every strip of tabs that picks a resource of its area: one per panel
+    /// under the editor, and the centre's, in Design and in the Data grid.
+    pub(super) fn area_tab_bars() -> impl Iterator<Item = (Panel, &'static [LiveId])> {
+        let bottom = Panel::BOTTOM.iter().map(|p| (*p, &id!(group_tabs)[..]));
+        let centre =
+            [Panel::Design, Panel::DataGrid].map(|p| (p, &id!(center_dock_bar.group_tabs)[..]));
+        bottom.chain(centre)
     }
 
     #[note("ide-app-arrangement-ideapp-escrever-rotulos-das-abas")]

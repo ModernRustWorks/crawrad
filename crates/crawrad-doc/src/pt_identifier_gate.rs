@@ -40,7 +40,7 @@ use std::path::Path;
 /// LOWERED on 10/12/2026 from 2,053 to 2,051. The MCP Servers dialog went --
 /// nothing could open it -- and `draw_mcp` and `atender_mcp` left with it.
 /// The gate demands equality, so the count falls by the two names.
-pub const MAX_PT_IDENTIFIERS: usize = 2_049;
+pub const MAX_PT_IDENTIFIERS: usize = 2_048;
 
 /// Maximum allowed Portuguese directory and file paths across `crates/` and `components/`.
 pub const MAX_PT_PATHS: usize = 10;

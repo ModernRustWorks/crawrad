@@ -11,6 +11,7 @@ pub mod table_tab;
 pub mod tree;
 
 pub use connections::{ConnectionEntry, ConnectionOrigin, connections, make_url_absolute};
+pub use crawrad_data_view::{Command, GridView, TreeRow, TreeRowKind};
 pub use probe::{PROBE_TIME_LIMIT, Probe, ProcessProbe, probe_next_to_the_ide};
 pub use query_tab::{QueryResult, QueryTab};
 pub use table_tab::{Change, Filter, FilterOp, Page, TableTab};

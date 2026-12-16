@@ -124,19 +124,19 @@ impl IdeApp {
                 fechar = Some(*p);
             }
         }
-        // The area under the editor: a tab picks a resource, the maximize
-        // takes the editor column and gives it back, the X closes it all.
-        for p in Panel::BOTTOM {
-            let (item, tab) = (self.dock().item(layout::tab_of(*p)), layout::tab_of(*p));
+        // The area under the editor (and centre tabs): a tab picks a resource,
+        // maximize takes the editor column and gives it back, X closes it all.
+        for (p, gt) in Self::area_tab_bars() {
+            let (item, tab) = (self.dock().item(layout::tab_of(p)), layout::tab_of(p));
             if let (Some(i), Some((tabs, _))) = (
-                item.group_tabs(id!(group_tabs)).clicked(actions),
+                item.group_tabs(gt).clicked(actions),
                 dock::group_of(&self.arranjo(), tab),
             ) {
                 self.dock().select_tab(cx, tabs[i]);
                 self.paint_area_tabs(cx);
             }
-            let max = item.button(id!(btn_area_max.button)).clicked(actions);
-            if max
+            if Panel::BOTTOM.contains(&p)
+                && item.button(id!(btn_area_max.button)).clicked(actions)
                 && let Some((arr, was)) =
                     dock::toggled_max(self.arranjo(), tab, self.area_was.take())
             {
@@ -170,6 +170,7 @@ impl IdeApp {
         self.notes_actions(cx, actions);
         self.source_control_actions(cx, actions);
         self.tests_actions(cx, actions);
+        self.data_explorer_actions(cx, actions);
         self.form_check_actions(cx, actions);
         self.extension_views_actions(cx, actions);
 
