@@ -382,6 +382,22 @@ impl CustomTemplates {
         self.refusal = r.err();
     }
 
+    /// Records a refusal message for display in the view.
+    pub fn set_refusal(&mut self, msg: impl Into<String>) {
+        self.refusal = Some(msg.into());
+    }
+
+    /// Creates a project from `custom` if selected, or returns a refusal.
+    pub fn create_from(
+        custom: Option<&Self>,
+        parent: &Path,
+        name: &str,
+    ) -> Result<PathBuf, String> {
+        custom
+            .ok_or_else(|| "No custom template selected.".to_string())?
+            .create(parent, name)
+    }
+
     fn visible_indices(&self) -> Vec<usize> {
         if self.category_filter == 0 {
             return (0..self.installed.len()).collect();
@@ -511,5 +527,14 @@ pub fn pick_category(
             true
         }
         None => false,
+    }
+}
+
+/// Label for the template-source toggle button in the New Project dialog.
+pub fn source_button_label(source: usize) -> &'static str {
+    if source == 1 {
+        "Custom Templates ▾"
+    } else {
+        "Built-in Templates ▾"
     }
 }

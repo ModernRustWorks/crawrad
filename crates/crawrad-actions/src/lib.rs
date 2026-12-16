@@ -1075,6 +1075,8 @@ pub enum ViewEffect {
     Build,
     /// Code templates manager dialog — `Tools ▸ Manage Code Templates…`.
     ManageTemplates,
+    /// Save open project as a reusable template — `Project ▸ Save as Template…`.
+    SaveAsTemplate,
 }
 
 #[note("notekindchoice")]
@@ -3688,21 +3690,15 @@ fn base_catalogue() -> Vec<Action> {
         },
     });
 
-    v.push(Action {
-        id: "project.publish_web",
-        label: "Publish as a Static Folder",
-        hint: "Write the browser build into <project>/publish, ready for any static host",
-        group: "Project",
-        place: Place::TOP,
-        shortcut: None,
-        params: &[],
-        view: ViewAffinity::Any,
-        enabled: Need::Project.only(),
-        execute: |_| Effect {
+    v.push(project_item(
+        "project.publish_web",
+        "Publish as a Static Folder",
+        "Write the browser build into <project>/publish, ready for any static host",
+        |_| Effect {
             file: Some(FileEffect::PublishWeb),
             ..Default::default()
         },
-    });
+    ));
 
     v.push(Action {
         id: "project.clean_all",
@@ -3720,21 +3716,25 @@ fn base_catalogue() -> Vec<Action> {
         },
     });
 
-    v.push(Action {
-        id: "project.options",
-        label: "Options...",
-        hint: "Configure project title and icon",
-        group: "Project",
-        place: Place::TOP,
-        shortcut: None,
-        params: &[],
-        view: ViewAffinity::Any,
-        enabled: Need::Project.only(),
-        execute: |_| Effect {
+    v.push(project_item(
+        "project.options",
+        "Options...",
+        "Configure project title and icon",
+        |_| Effect {
             view: Some(ViewEffect::ProjectOptions),
             ..Effect::none()
         },
-    });
+    ));
+
+    v.push(project_item(
+        "project.save_as_template",
+        "Save as Template…",
+        "Save the open project as a reusable template in your custom templates store",
+        |_| Effect {
+            view: Some(ViewEffect::SaveAsTemplate),
+            ..Effect::none()
+        },
+    ));
 
     v.push(Action {
         id: "project.run_language",
@@ -6957,3 +6957,17 @@ mod editor_text_test;
 #[cfg(test)]
 #[path = "test/key_routing/test.rs"]
 mod key_routing_test;
+
+/// A plain Project-menu item: [`plain_action`]'s shape, enabled whenever a
+/// project is open.
+fn project_item(
+    id: &'static str,
+    label: &'static str,
+    hint: &'static str,
+    execute: fn(&Context) -> Effect,
+) -> Action {
+    Action {
+        enabled: Need::Project.only(),
+        ..plain_action([id, label, hint, "Project"], &[], execute)
+    }
+}

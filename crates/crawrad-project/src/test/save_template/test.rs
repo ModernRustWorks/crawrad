@@ -280,3 +280,96 @@ fn the_saved_name_is_the_name_the_store_lists() {
     assert_eq!(listed[0].id, "orders-gui");
     assert_eq!(listed[0].name, "Orders GUI");
 }
+
+#[test]
+fn save_dialog_open_edit_add_request_and_save() {
+    let guard = TempGuard::new("save-tpl-dialog");
+    let proj = guard.path().join("billing");
+    let store = guard.path().join("store");
+    std::fs::create_dir_all(proj.join("src")).unwrap();
+    std::fs::write(
+        proj.join("Cargo.toml"),
+        "[package]\nname = \"billing\"\nauthors = [\"Grace Hopper\"]\n",
+    )
+    .unwrap();
+    std::fs::write(proj.join("src/main.rs"), "fn main() {}\n").unwrap();
+    write_form(&proj.join("src/form_main.crawform"), "Billing", None);
+
+    let mut dlg = SaveDialog::open(&proj, &store);
+    assert_eq!(dlg.name, "billing");
+    assert_eq!(dlg.rows.len(), 3);
+    assert!(dlg.rows[0].candidate.always);
+    assert!(dlg.rows[0].ticked);
+    assert!(!dlg.rows[1].ticked);
+    assert!(!dlg.rows[2].ticked);
+    assert!(!dlg.saved);
+
+    // Project-name row stays ticked and locked.
+    dlg.set_ticked(0, false);
+    dlg.set_placeholder(0, "renamed".to_string());
+    dlg.set_prompt(0, "changed".to_string());
+    assert!(dlg.rows[0].ticked);
+    assert_eq!(dlg.rows[0].placeholder, "project-name");
+
+    // Tick and edit the form title row.
+    dlg.set_ticked(1, true);
+    dlg.set_placeholder(1, "app_title".to_string());
+    dlg.set_prompt(1, "App title?".to_string());
+    dlg.set_name("Billing Starter".to_string());
+    dlg.set_category("Desktop".to_string());
+    dlg.set_description("Starter app".to_string());
+    assert!(dlg.destination_display().ends_with("/billing-starter/"));
+
+    // add_value: empty -> CHECK error.
+    dlg.set_extra("   ".to_string());
+    assert!(!dlg.add_value());
+    assert_eq!(dlg.messages.last().unwrap().verb, "CHECK");
+    assert!(dlg.messages.last().unwrap().error);
+
+    // add_value: duplicate -> CHECK error.
+    dlg.set_extra("Billing".to_string());
+    assert!(!dlg.add_value());
+    assert_eq!(dlg.messages.last().unwrap().verb, "CHECK");
+    assert!(dlg.messages.last().unwrap().error);
+
+    // add_value: new value -> ticked row with value_1.
+    dlg.set_extra("Acme Corp".to_string());
+    assert!(dlg.add_value());
+    assert!(dlg.extra.is_empty());
+    assert_eq!(dlg.rows.len(), 4);
+    assert!(dlg.rows[3].ticked);
+    assert_eq!(dlg.rows[3].placeholder, "value_1");
+    assert_eq!(dlg.rows[3].prompt, "Acme Corp?");
+
+    let req = dlg.request();
+    assert_eq!(req.name, "Billing Starter");
+    assert_eq!(req.category, "Desktop");
+    assert_eq!(req.description, "Starter app");
+    assert_eq!(req.values.len(), 3);
+    assert_eq!(req.values[0].0, "billing");
+    assert_eq!(req.values[1].1, "app_title");
+    assert_eq!(req.values[2].0, "Acme Corp");
+
+    // First save succeeds and logs SAVE.
+    let report = dlg.save().unwrap();
+    assert!(dlg.saved);
+    let last = dlg.messages.last().unwrap();
+    assert_eq!(last.verb, "SAVE");
+    assert!(!last.error);
+    let questions = match report.questions {
+        1 => "1 question".to_string(),
+        n => format!("{n} questions"),
+    };
+    assert_eq!(
+        last.text,
+        format!("{} files · {questions} · {}", report.files, report.id)
+    );
+
+    // Second save is refused as already installed and logs CHECK.
+    let err = dlg.save().unwrap_err();
+    assert!(err.contains("already installed"), "{err}");
+    let last = dlg.messages.last().unwrap();
+    assert_eq!(last.verb, "CHECK");
+    assert!(last.error);
+    assert_eq!(last.text, err);
+}

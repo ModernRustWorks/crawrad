@@ -121,6 +121,22 @@ pub fn resolve_framework(name: Option<&str>) -> Result<AlvoGerador, String> {
     ))
 }
 
+/// Display labels for the framework list in the New Project dialog.
+pub fn list_names() -> Vec<String> {
+    CATALOGUE
+        .iter()
+        .map(|f| match badge(f) {
+            "" => f.name.to_string(),
+            b => format!("{}  · {b}", f.name),
+        })
+        .collect()
+}
+
+/// Index of `target` in [`CATALOGUE`].
+pub fn index_of(target: AlvoGerador) -> Option<usize> {
+    CATALOGUE.iter().position(|f| f.target == Some(target))
+}
+
 #[cfg(test)]
 #[path = "test/frameworks/test.rs"]
 mod tests;

@@ -495,3 +495,22 @@ fn test_chip_click_decision_only_opens_when_agent_failing() {
         "Clicking chip when live status reports failure must open diagnostic"
     );
 }
+
+#[test]
+fn report_status_text_and_detected_agents_text() {
+    let mut report = run_diagnostic(&make_test_config("stdio:ok"), &make_base_hooks());
+    assert_eq!(
+        report.status_text(true),
+        "Retrying diagnostic in background\u{2026}"
+    );
+    assert_eq!(report.status_text(false), "✓ All diagnostic checks passed");
+    assert_eq!(
+        report.detected_agents_text(),
+        "Detected agents: Claude Agent, Gemini (Antigravity)"
+    );
+    report.detected_agents.clear();
+    assert_eq!(
+        report.detected_agents_text(),
+        "Detected agents: None detected"
+    );
+}

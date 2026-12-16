@@ -228,7 +228,7 @@ live_design! {
     use crate::code_view::*;
     use crate::group_tabs::*;
 
-    GridBtn = <Button> {
+    pub GridBtn = <Button> {
         width: Fit, height: 24.0,
         padding: { left: 9.0, right: 9.0 },
         draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #d4d6d9 color_hover: #ffffff }
@@ -264,7 +264,7 @@ live_design! {
         }
     }
 
-    GridSaveBtn = <GridBtn> {
+    pub GridSaveBtn = <GridBtn> {
         draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 8.5 } color: #ffffff color_hover: #ffffff }
         draw_bg: { color: #e8622c, color_hover: #f07340, color_down: #c94e22, border_color_1: #e8622c, border_color_2: #e8622c }
     }
@@ -277,7 +277,7 @@ live_design! {
         draw_bg: { border_size: 0.0, color: #x00000000, color_hover: #x2b2420, color_down: #x3a2a22 }
     }
 
-    GridCloseXBtn = <Button> {
+    pub GridCloseXBtn = <Button> {
         width: 14.0, height: 14.0, padding: 0.0, margin: 0.0, text: ""
         draw_bg: {
             fn pixel(self) -> vec4 {

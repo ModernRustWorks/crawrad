@@ -497,6 +497,15 @@ impl NewComponentWizard {
             .unwrap_or(target.join("src").join("lib.rs"));
         Ok(lib_rs)
     }
+
+    /// Step header label for the current wizard step.
+    pub fn step_label(&self) -> &'static str {
+        if self.step == 1 {
+            "Step 1 of 2 · Base"
+        } else {
+            "Step 2 of 2 · Properties"
+        }
+    }
 }
 
 fn validate_step_one(draft: &ComponentDraft, existing_classes: &[String]) -> Result<(), String> {

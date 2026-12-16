@@ -53,6 +53,8 @@ mod permission;
 pub mod project_options;
 #[path = "dialogs/quick_open.rs"]
 pub mod quick_open;
+#[path = "dialogs/save_template.rs"]
+pub mod save_template;
 #[path = "dialogs/shrink.rs"]
 pub mod shrink;
 #[path = "dialogs/templates.rs"]

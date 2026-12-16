@@ -26,9 +26,7 @@ impl IdeApp {
             return;
         }
 
-        let chars = self.memoria_texto.chars().count();
-        let tokens = chars.div_ceil(4);
-        let contador = format!("{chars} characters · {tokens} tokens");
+        let contador = crawrad_agent::AefosMemory::counter_label(&self.memoria_texto);
 
         let dlg = self.ui.view(id!(memory_dialog.dlg));
         let input = dlg.text_input(id!(mem_input));

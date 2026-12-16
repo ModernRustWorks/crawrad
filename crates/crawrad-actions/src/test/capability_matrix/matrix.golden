@@ -86,6 +86,7 @@ project.build_all                        .    .       .       .    .        .
 project.publish_web                      .    x       x       x    x        x    
 project.clean_all                        .    .       .       .    .        .    
 project.options                          .    x       x       x    x        x    
+project.save_as_template                 .    x       x       x    x        x    
 project.run_language                     .    x       .       x    x        x    
 help.welcome                             x    x       x       x    x        x    
 help.environment                         x    x       x       x    x        x    

@@ -450,6 +450,277 @@ fn build_cargo_generate_toml(req: &SaveRequest) -> (String, usize) {
     (doc.to_string(), questions)
 }
 
+/// A single timestamped status line shown in the Save template dialog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SaveLine {
+    /// Local wall-clock time formatted as `HH:MM:SS`.
+    pub at: String,
+    /// Short uppercase verb such as `CHECK` or `SAVE`.
+    pub verb: &'static str,
+    /// Human-readable message body.
+    pub text: String,
+    /// Whether this line reports a check refusal or error.
+    pub error: bool,
+}
+
+/// One candidate row in [`SaveDialog`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SaveRow {
+    /// Scanned or user-added value candidate.
+    pub candidate: ValueCandidate,
+    /// Whether this value is turned into a template placeholder.
+    pub ticked: bool,
+    /// Editable placeholder name (ignored for `always` rows).
+    pub placeholder: String,
+    /// Editable question prompt (ignored for `always` rows).
+    pub prompt: String,
+}
+
+/// Pure state model for the "Save project as template" dialog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SaveDialog {
+    /// Template display name.
+    pub name: String,
+    /// Template category (existing or new).
+    pub category: String,
+    /// Short template description.
+    pub description: String,
+    /// Candidate value rows, project-name row first when found.
+    pub rows: Vec<SaveRow>,
+    /// Text currently typed in the "Another value" input.
+    pub extra: String,
+    /// Status and check log lines shown in the MESSAGES strip.
+    pub messages: Vec<SaveLine>,
+    /// True after a template has been saved successfully.
+    pub saved: bool,
+    /// Root directory of the project being saved.
+    pub project_dir: PathBuf,
+    /// Target template store directory.
+    pub store: PathBuf,
+}
+
+impl SaveDialog {
+    /// Builds a [`SaveDialog`] by scanning `project_dir` for placeholder candidates.
+    pub fn open(project_dir: &Path, store: &Path) -> Self {
+        let found = candidates(project_dir);
+        let default_name = found
+            .iter()
+            .find(|c| c.always)
+            .map(|c| c.value.clone())
+            .or_else(|| {
+                project_dir
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+            })
+            .unwrap_or_default();
+        let rows = found
+            .into_iter()
+            .map(|candidate| {
+                let ticked = candidate.always;
+                let placeholder = candidate.placeholder.clone();
+                let prompt = candidate.prompt.clone();
+                SaveRow {
+                    candidate,
+                    ticked,
+                    placeholder,
+                    prompt,
+                }
+            })
+            .collect();
+        Self {
+            name: default_name,
+            category: String::new(),
+            description: String::new(),
+            rows,
+            extra: String::new(),
+            messages: Vec::new(),
+            saved: false,
+            project_dir: project_dir.to_path_buf(),
+            store: store.to_path_buf(),
+        }
+    }
+
+    /// Updates the template display name.
+    pub fn set_name(&mut self, name: String) {
+        self.name = name;
+    }
+
+    /// Updates the template category.
+    pub fn set_category(&mut self, category: String) {
+        self.category = category;
+    }
+
+    /// Updates the template description.
+    pub fn set_description(&mut self, description: String) {
+        self.description = description;
+    }
+
+    /// Updates the extra-value input text.
+    pub fn set_extra(&mut self, extra: String) {
+        self.extra = extra;
+    }
+
+    /// Toggles row `index` if it is not locked (`always`).
+    pub fn set_ticked(&mut self, index: usize, ticked: bool) {
+        if let Some(row) = self.rows.get_mut(index)
+            && !row.candidate.always
+        {
+            row.ticked = ticked;
+        }
+    }
+
+    /// Updates the placeholder name of row `index` if it is not locked (`always`).
+    pub fn set_placeholder(&mut self, index: usize, placeholder: String) {
+        if let Some(row) = self.rows.get_mut(index)
+            && !row.candidate.always
+        {
+            row.placeholder = placeholder;
+        }
+    }
+
+    /// Updates the question prompt of row `index` if it is not locked (`always`).
+    pub fn set_prompt(&mut self, index: usize, prompt: String) {
+        if let Some(row) = self.rows.get_mut(index)
+            && !row.candidate.always
+        {
+            row.prompt = prompt;
+        }
+    }
+
+    /// Appends `self.extra` as a ticked custom row, or logs a `CHECK` error when empty or duplicate.
+    pub fn add_value(&mut self) -> bool {
+        let trimmed = self.extra.trim().to_string();
+        if trimmed.is_empty() {
+            self.push_line("CHECK", "Enter a value to turn into a question.", true);
+            return false;
+        }
+        if self.rows.iter().any(|r| r.candidate.value == trimmed) {
+            self.push_line("CHECK", format!("\"{trimmed}\" is already listed."), true);
+            return false;
+        }
+        let mut n = 1usize;
+        while self
+            .rows
+            .iter()
+            .any(|r| r.placeholder == format!("value_{n}"))
+        {
+            n += 1;
+        }
+        let placeholder = format!("value_{n}");
+        let prompt = format!("{trimmed}?");
+        self.rows.push(SaveRow {
+            candidate: ValueCandidate {
+                value: trimmed,
+                found_in: "custom".to_string(),
+                placeholder: placeholder.clone(),
+                prompt: prompt.clone(),
+                always: false,
+            },
+            ticked: true,
+            placeholder,
+            prompt,
+        });
+        self.extra.clear();
+        true
+    }
+
+    /// Formats the destination folder preview `<store>/<id>/`.
+    /// The dialog as plain values for the widget, which knows no
+    /// `crawrad-project` type: see [`SaveDialogTuple`].
+    pub fn parts(&self) -> SaveDialogTuple {
+        let rows = self.rows.iter().map(|r| {
+            let c = &r.candidate;
+            let (ph, q) = (r.placeholder.clone(), r.prompt.clone());
+            (
+                c.value.clone(),
+                c.found_in.clone(),
+                ph,
+                q,
+                r.ticked,
+                c.always,
+            )
+        });
+        let lines = self.messages.iter();
+        let messages = lines.map(|l| (l.at.clone(), l.verb.to_string(), l.text.clone(), l.error));
+        let (name, category) = (self.name.clone(), self.category.clone());
+        let (description, extra) = (self.description.clone(), self.extra.clone());
+        let destination = self.destination_display();
+        let (rows, messages) = (rows.collect(), messages.collect());
+        (
+            name,
+            category,
+            description,
+            extra,
+            destination,
+            rows,
+            messages,
+            self.saved,
+        )
+    }
+
+    pub fn destination_display(&self) -> String {
+        let id = slug(self.name.trim());
+        let id_part = if id.is_empty() { "<name>" } else { &id };
+        format!("{}/{id_part}/", self.store.display())
+    }
+
+    /// Builds a [`SaveRequest`] containing the project-name row and all ticked rows.
+    pub fn request(&self) -> SaveRequest {
+        let values = self
+            .rows
+            .iter()
+            .filter(|r| r.candidate.always || r.ticked)
+            .map(|r| {
+                (
+                    r.candidate.value.clone(),
+                    r.placeholder.clone(),
+                    r.prompt.clone(),
+                )
+            })
+            .collect();
+        SaveRequest {
+            name: self.name.clone(),
+            category: self.category.clone(),
+            description: self.description.clone(),
+            values,
+        }
+    }
+
+    /// Saves the project as a template and logs either `SAVE` or `CHECK` in `messages`.
+    pub fn save(&mut self) -> Result<SaveReport, String> {
+        let req = self.request();
+        match save_as_template(&self.project_dir, &self.store, &req) {
+            Ok(report) => {
+                self.saved = true;
+                self.push_line(
+                    "SAVE",
+                    format!(
+                        "{} · {} · {}",
+                        count(report.files, "file"),
+                        count(report.questions, "question"),
+                        report.id
+                    ),
+                    false,
+                );
+                Ok(report)
+            }
+            Err(err) => {
+                self.push_line("CHECK", err.clone(), true);
+                Err(err)
+            }
+        }
+    }
+
+    fn push_line(&mut self, verb: &'static str, text: impl Into<String>, error: bool) {
+        self.messages.push(SaveLine {
+            at: crawrad_os::clock::local_hh_mm_ss(),
+            verb,
+            text: text.into(),
+            error,
+        });
+    }
+}
+
 #[cfg(test)]
 #[path = "test/save_template/test.rs"]
 mod tests;
@@ -531,4 +802,27 @@ fn lexical_normalize(path: &Path) -> PathBuf {
         }
     }
     out
+}
+
+/// [`SaveDialog::parts`]: name, category, description, extra value,
+/// destination, rows `(value, found_in, placeholder, prompt, ticked, always)`,
+/// messages `(at, verb, text, error)`, saved.
+pub type SaveDialogTuple = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    Vec<(String, String, String, String, bool, bool)>,
+    Vec<(String, String, String, bool)>,
+    bool,
+);
+
+/// `1 file`, `2 files`.
+fn count(n: usize, noun: &str) -> String {
+    if n == 1 {
+        format!("1 {noun}")
+    } else {
+        format!("{n} {noun}s")
+    }
 }

@@ -182,6 +182,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Publish as a Static Folder | — | — | Write the browser build into <project>/publish, ready for any static host | `project.publish_web` |
 | Clean All | — | — | Remove what every workspace member built, with cargo clean | `project.clean_all` |
 | Options... | — | — | Configure project title and icon | `project.options` |
+| Save as Template… | — | — | Save the open project as a reusable template in your custom templates store | `project.save_as_template` |
 | Run Language | — | — | Select language for project execution (empty for system language) | `project.run_language` |
 
 ## Help

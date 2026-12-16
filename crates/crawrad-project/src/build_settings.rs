@@ -140,6 +140,15 @@ impl CargoCommand {
             Self::Clean => "clean",
         }
     }
+
+    /// Corresponding [`BuildMode`] and present-participle progress verb.
+    pub fn mode_and_verb(self) -> (BuildMode, &'static str) {
+        match self {
+            Self::Build => (BuildMode::Build, "Building"),
+            Self::Check => (BuildMode::Check, "Checking"),
+            Self::Clean => (BuildMode::Clean, "Cleaning"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -789,6 +798,15 @@ impl BuildState {
             {
                 self.selected_targets = vec![];
             }
+        }
+    }
+
+    /// Label for the Size rail button in the Build dialog.
+    pub fn size_button_label(&self) -> &'static str {
+        if self.size_unseen {
+            "📏 Size •"
+        } else {
+            "📏 Size"
         }
     }
 }

@@ -1138,6 +1138,15 @@ pub fn release_card(history: &[Release], current: &Release, elapsed: Duration) -
     }
 }
 
+/// Platform-appropriate executable filename for `package`.
+pub fn exe_filename(package: &str) -> String {
+    if cfg!(windows) {
+        format!("{package}.exe")
+    } else {
+        package.to_string()
+    }
+}
+
 #[cfg(test)]
 #[path = "test/release_size/test.rs"]
 mod tests;
