@@ -210,6 +210,7 @@ fn a_assinatura_gerada_e_a_declarada_no_catalogo_nos_dois_alvos() {
 /// that fails to compile.
 #[test]
 fn todo_tipo_citado_na_assinatura_e_definido_pelo_designer() {
+    let r = Registry::builtin();
     let mut cobrados = 0usize;
     for (classe, evento) in todo_evento_do_catalogo() {
         let esperado = declarada(classe, evento);
@@ -217,8 +218,14 @@ fn todo_tipo_citado_na_assinatura_e_definido_pelo_designer() {
         if tipos.is_empty() {
             continue;
         }
+        let ev_desc = r
+            .get(classe)
+            .and_then(|d| d.events.iter().find(|e| e.name == evento));
         let (doc, _) = com_o_evento_ligado(classe, evento);
         for (alvo, g) in geradores() {
+            if ev_desc.is_some_and(|e| !e.applies_to(alvo)) {
+                continue;
+            }
             let (_, designer) = arquivos(g.as_ref(), &doc);
             for t in &tipos {
                 assert!(
@@ -517,10 +524,18 @@ fn wired_where_it_happens(class: &str, event: &str) -> (Document, String) {
 /// handler the generated app never calls is a lie in the Object Inspector.
 #[test]
 fn every_declared_event_is_called_in_both_targets() {
+    let r = Registry::builtin();
     let mut mute = Vec::new();
     for (class, event) in todo_evento_do_catalogo() {
         let (doc, handler) = wired_where_it_happens(class, event);
+        let ev_desc = r
+            .get(class)
+            .and_then(|d| d.events.iter().find(|e| e.name == event));
         for (target, g) in geradores() {
+            // Events scoped to another target (e.g. Makepad-only touch/phone events) are not offered here.
+            if ev_desc.is_some_and(|e| !e.applies_to(target)) {
+                continue;
+            }
             let (_, designer) = arquivos(g.as_ref(), &doc);
             if !designer.contains(&format!("{handler}(")) {
                 mute.push((target, class, event));

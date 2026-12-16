@@ -22,6 +22,7 @@ use crawrad_codegen::targets::makepad::components::codegen::AppState;
 use crawrad_codegen::targets::makepad::control_events::ControlEvents;
 
 let events = ControlEvents {
+    needs_swipe: false,
     app: AppState::default(),
     needs_button: false,
     needs_modifiers: false,

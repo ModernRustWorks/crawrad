@@ -23,6 +23,29 @@ impl Texture {
 pub struct CxTexturePool(pub (crate) IdPool<CxTexture>);
 
 impl CxTexturePool {
+    /// Marks every texture that keeps its pixels on the CPU for a full upload.
+    ///
+    /// An upload made while Android holds no surface is lost, and the texture
+    /// was already marked as uploaded: the glyphs rasterised while the app
+    /// came back from the background never showed (CrawRAD #311).
+    #[allow(unused)]
+    pub(crate) fn upload_again(&mut self) {
+        for slot in self.0.pool.iter_mut() {
+            let has_pixels = match &slot.item.format {
+                TextureFormat::VecBGRAu8_32 { data, .. } => data.is_some(),
+                TextureFormat::VecMipBGRAu8_32 { data, .. } => data.is_some(),
+                TextureFormat::VecRGBAf32 { data, .. } => data.is_some(),
+                TextureFormat::VecRu8 { data, .. } => data.is_some(),
+                TextureFormat::VecRGu8 { data, .. } => data.is_some(),
+                TextureFormat::VecRf32 { data, .. } => data.is_some(),
+                _ => false,
+            };
+            if has_pixels {
+                slot.item.set_updated(TextureUpdated::Full);
+            }
+        }
+    }
+
     // Allocates a new texture in the pool, potentially reusing an existing texture slot.
     ///
     /// This method attempts to find a compatible texture slot for reuse. If found, it preserves

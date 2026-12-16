@@ -235,7 +235,12 @@ fn form_designer_rs_inner(
     // THE FORM'S OWN EVENTS — 21 of the 22 the `Form` class offers, including
     // all eight that carry a parameter. The why, and the one that stays out,
     // are written at length in `form_events`.
-    let eventos = super::form_events::form_events(root)?;
+    let control_fields: Vec<String> = emitted
+        .iter()
+        .filter(|n| has_widget(reg, &n.class))
+        .map(|n| identificador(n.name()))
+        .collect::<Result<_, _>>()?;
+    let eventos = super::form_events::form_events_for(root, &control_fields)?;
     // Tab first, so the text box rule never sees a Tab it moved
     let text_box_enter =
         super::tab_order::tab_key_call(reg, doc, emitted)? + &text_box_enter_call(emitted)?;
@@ -477,6 +482,7 @@ fn form_designer_rs_inner(
         for (needed, item) in [
             (ctl.needs_button, super::form_events::BUTTON),
             (ctl.needs_modifiers, super::form_events::MODIFIERS),
+            (ctl.needs_swipe, super::form_events::SWIPE_DIR),
         ] {
             if needed && !event_items.contains(item) {
                 event_items.push_str(item);
@@ -531,15 +537,16 @@ fn form_designer_rs_inner(
     if pecas_set.contains("shortcut") {
         excl.push("Key");
     }
+    let wired_handlers = crate::events::wired_handlers(root, emitted)?;
+    let mut excl = Vec::new();
+    if pecas_set.contains("shortcut") {
+        excl.push("Key");
+    }
     // The same text the egui designer gets, byte for byte: the handler
     // signature is the catalogue's, so the types it names cannot be one
     // target's private business. Only what this form's handlers name comes
     // out — the why is written at length in `crate::events`.
-    let event_types = crate::events::payload_types_excluding(
-        reg,
-        &crate::events::wired_handlers(root, emitted)?,
-        &excl,
-    );
+    let event_types = crate::events::payload_types_excluding(reg, &wired_handlers, &excl);
 
     let (base_type, base_init) = match doc.inherits() {
         Some(base) => {

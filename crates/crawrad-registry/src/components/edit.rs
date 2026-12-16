@@ -16,6 +16,7 @@ pub fn edit() -> ComponentDesc {
             Props::text_hint(""),
             Props::makepad_text_label(""),
             Props::numbers_only(false),
+            Props::keyboard(),
             Props::max_length(0),
             Props::alignment("taLeftJustify"),
             Props::char_case("ecNormal"),

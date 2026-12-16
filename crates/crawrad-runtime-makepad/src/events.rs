@@ -26,6 +26,8 @@
 //!   click.
 
 use crawrad_note::note;
+use crawrad_runtime::{Gesture, SwipeDirection, TouchInput, TouchRecogniser};
+use makepad_widgets::makepad_platform::event::TouchState;
 use makepad_widgets::*;
 
 #[note("events-pointer")]
@@ -42,6 +44,10 @@ pub enum Pointer {
     DblClick,
     /// The wheel turned with the pointer over the control.
     Wheel,
+    /// A touch held in place for at least 0.5 s.
+    LongPress,
+    /// A directional touch swipe within 0.6 s.
+    Swipe(SwipeDirection),
 }
 
 #[note("events-double-click-seconds")]
@@ -83,13 +89,145 @@ pub struct PointerHit {
     pub modifiers: KeyModifiers,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TouchStepKind {
+    Down,
+    Move,
+    Up,
+    LongPress,
+}
+
+struct TouchStep {
+    kind: TouchStepKind,
+    at: DVec2,
+    modifiers: KeyModifiers,
+    gesture: Option<Gesture>,
+}
+
+/// Tracks the active finger on the form and recognises tap, long press, and swipe.
+#[derive(Clone, Debug, Default, PartialEq, Copy)]
+pub struct FormTouch {
+    recogniser: TouchRecogniser,
+    uid: Option<u64>,
+}
+
+impl FormTouch {
+    /// Feeds a Makepad event and returns the recognised gesture and position in logical px, if any.
+    pub fn handle(&mut self, event: &Event) -> Option<(Gesture, DVec2)> {
+        self.step_touch(event)
+            .and_then(|step| step.gesture.map(|g| (g, step.at)))
+    }
+
+    fn step_touch(&mut self, event: &Event) -> Option<TouchStep> {
+        match event {
+            Event::TouchUpdate(e) => {
+                if let Some(uid) = self.uid {
+                    let t = e.touches.iter().find(|t| t.uid == uid)?;
+                    match t.state {
+                        TouchState::Move => {
+                            let gesture = self.recogniser.feed(TouchInput::Move {
+                                x: t.abs.x as f32,
+                                y: t.abs.y as f32,
+                                time: e.time,
+                            });
+                            Some(TouchStep {
+                                kind: TouchStepKind::Move,
+                                at: t.abs,
+                                modifiers: e.modifiers,
+                                gesture,
+                            })
+                        }
+                        TouchState::Stop => {
+                            self.uid = None;
+                            let gesture = self.recogniser.feed(TouchInput::Up {
+                                x: t.abs.x as f32,
+                                y: t.abs.y as f32,
+                                time: e.time,
+                            });
+                            Some(TouchStep {
+                                kind: TouchStepKind::Up,
+                                at: t.abs,
+                                modifiers: e.modifiers,
+                                gesture,
+                            })
+                        }
+                        TouchState::Start | TouchState::Stable => None,
+                    }
+                } else {
+                    let t = e
+                        .touches
+                        .iter()
+                        .find(|t| matches!(t.state, TouchState::Start))?;
+                    self.uid = Some(t.uid);
+                    let gesture = self.recogniser.feed(TouchInput::Down {
+                        x: t.abs.x as f32,
+                        y: t.abs.y as f32,
+                        time: e.time,
+                    });
+                    Some(TouchStep {
+                        kind: TouchStepKind::Down,
+                        at: t.abs,
+                        modifiers: e.modifiers,
+                        gesture,
+                    })
+                }
+            }
+            Event::LongPress(e) => {
+                if self.uid == Some(e.uid)
+                    && self
+                        .recogniser
+                        .trigger_long_press(e.abs.x as f32, e.abs.y as f32)
+                {
+                    Some(TouchStep {
+                        kind: TouchStepKind::LongPress,
+                        at: e.abs,
+                        modifiers: KeyModifiers::default(),
+                        gesture: Some(Gesture::LongPress),
+                    })
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+}
+
 #[note("events-pointerrouter")]
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PointerRouter {
     hovered: Option<usize>,
     pressed: Option<usize>,
     /// The last click: the control and when, for the double click.
     last_click: Option<(usize, u64)>,
+    touch: FormTouch,
+    touch_control: Option<usize>,
+    suppress_click: bool,
+}
+
+fn pointer_hit(
+    rects: &[(usize, Rect)],
+    control: usize,
+    kind: Pointer,
+    at: DVec2,
+    button: Option<MouseButton>,
+    modifiers: KeyModifiers,
+) -> PointerHit {
+    let origin = rects
+        .iter()
+        .find(|(c, _)| *c == control)
+        .map(|(_, r)| r.pos)
+        .unwrap_or_default();
+    let p = at - origin;
+    PointerHit {
+        control,
+        kind,
+        x: p.x as f32,
+        y: p.y as f32,
+        at,
+        button,
+        modifiers,
+    }
 }
 
 #[note("events-topmost")]
@@ -173,8 +311,96 @@ impl PointerRouter {
         out
     }
 
+    /// Whether a touch gesture (long press or swipe) suppressed the trailing click.
+    pub fn click_suppressed(&self) -> bool {
+        self.suppress_click
+    }
+
     #[note("events-pointerrouter-route")]
     pub fn route(&mut self, event: &Event, rects: &[(usize, Rect)]) -> Vec<PointerHit> {
+        if let Some(step) = self.touch.step_touch(event) {
+            let mut out = Vec::new();
+            match step.kind {
+                TouchStepKind::Down => {
+                    self.suppress_click = false;
+                    let under = topmost(step.at, rects).map(|(i, _)| i);
+                    self.touch_control = under;
+                    self.pressed = under;
+                    if let Some(i) = under {
+                        out.push(pointer_hit(
+                            rects,
+                            i,
+                            Pointer::Down,
+                            step.at,
+                            Some(MouseButton::PRIMARY),
+                            step.modifiers,
+                        ));
+                    }
+                }
+                TouchStepKind::Move | TouchStepKind::LongPress => {
+                    if step.gesture == Some(Gesture::LongPress)
+                        && let Some(i) = self.touch_control
+                    {
+                        self.suppress_click = true;
+                        out.push(pointer_hit(
+                            rects,
+                            i,
+                            Pointer::LongPress,
+                            step.at,
+                            None,
+                            step.modifiers,
+                        ));
+                    }
+                }
+                TouchStepKind::Up => {
+                    self.pressed = None;
+                    if let Some(i) = self.touch_control.take() {
+                        out.push(pointer_hit(
+                            rects,
+                            i,
+                            Pointer::Up,
+                            step.at,
+                            Some(MouseButton::PRIMARY),
+                            step.modifiers,
+                        ));
+                        match step.gesture {
+                            Some(Gesture::LongPress) | Some(Gesture::Swipe(_)) => {
+                                let kind = match step.gesture {
+                                    Some(Gesture::Swipe(dir)) => Pointer::Swipe(dir),
+                                    _ => Pointer::LongPress,
+                                };
+                                self.suppress_click = true;
+                                out.push(pointer_hit(
+                                    rects,
+                                    i,
+                                    kind,
+                                    step.at,
+                                    None,
+                                    step.modifiers,
+                                ));
+                            }
+                            Some(Gesture::Tap)
+                                if topmost(step.at, rects).map(|(c, _)| c) == Some(i) =>
+                            {
+                                out.push(pointer_hit(
+                                    rects,
+                                    i,
+                                    Pointer::Click,
+                                    step.at,
+                                    Some(MouseButton::PRIMARY),
+                                    step.modifiers,
+                                ));
+                            }
+                            Some(Gesture::Tap) | None => {}
+                        }
+                    }
+                }
+            }
+            return out;
+        }
+        if matches!(event, Event::MouseDown(_)) {
+            self.suppress_click = false;
+        }
         let (raw, at, time, button, modifiers) = match event {
             Event::MouseDown(e) => (Raw::Down, e.abs, e.time, Some(e.button), e.modifiers),
             Event::MouseUp(e) => (Raw::Up, e.abs, e.time, Some(e.button), e.modifiers),

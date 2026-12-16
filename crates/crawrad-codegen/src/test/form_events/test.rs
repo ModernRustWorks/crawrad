@@ -56,7 +56,8 @@ fn every_form_event_becomes_a_call_in_the_application() {
     let form = r.get("Form").expect("the `Form` class of the catalogue");
     let mut missing = Vec::new();
     for ev in &form.events {
-        if NOT_DISPATCHED.contains(&ev.name) {
+        // Events scoped to another target (such as Makepad-only touch/phone events) are not offered on egui.
+        if !ev.applies_to("egui") || NOT_DISPATCHED.contains(&ev.name) {
             continue;
         }
         // `.my_handler(` and not `self.my_handler(`: `OnCreate` runs inside

@@ -63,6 +63,11 @@ impl FormEvents {
 
 #[note("targets-makepad-form-events-form-events")]
 pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
+    form_events_for(root, &[])
+}
+
+/// Generates the form's own event handlers, excluding taps over `control_fields` from `OnClick`.
+pub fn form_events_for(root: &Node, control_fields: &[String]) -> Result<FormEvents, Erro> {
     let h = |e: &str| -> Result<Option<String>, Erro> {
         match handler(root, e) {
             Some(alvo) => Ok(Some(identificador(&alvo)?)),
@@ -95,6 +100,11 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
     let close_query = h("on_close_query")?;
     let close = h("on_close")?;
     let destroy = h("on_destroy")?;
+    let long_press = h("on_long_press")?;
+    let swipe = h("on_swipe")?;
+    let back = h("on_back")?;
+    let pause = h("on_pause")?;
+    let resume = h("on_resume")?;
 
     // `OnCreate` — the design-time values first, the user's handler last. Same
     // contract as the other target, and classic RAD's: runs once in `handle_event`
@@ -117,6 +127,7 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
     // a warning aimed at someone who cannot fix it. Measured on a form with
     // only `OnShow` wired: three warnings, all of them this.
     let clicks = click.is_some() || dbl_click.is_some();
+    let touch = click.is_some() || long_press.is_some() || swipe.is_some();
     let state: String = [
         (show.is_some(), "    shown: bool,\n"),
         (mouse_enter.is_some(), "    mouse_inside: bool,\n"),
@@ -124,6 +135,10 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
         (
             dbl_click.is_some(),
             "    last_click: Option<(DVec2, f64)>,\n",
+        ),
+        (
+            touch,
+            "    touch: crawrad_runtime_makepad::events::FormTouch,\n",
         ),
     ]
     .iter()
@@ -432,17 +447,95 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
         ));
     }
 
-    if !arms.is_empty() {
-        out.handle = format!(
+    // --------------------------------------------------------- touch & phone
+    let touch_block = if touch {
+        let lp_arm = match &long_press {
+            Some(f) => {
+                format!("                crawrad_runtime::Gesture::LongPress => self.form.{f}(),\n")
+            }
+            None => String::new(),
+        };
+        let sw_arm = match &swipe {
+            Some(f) => format!(
+                "                crawrad_runtime::Gesture::Swipe(dir) => self.form.{f}(crawrad_swipe_dir(dir)),\n"
+            ),
+            None => String::new(),
+        };
+        let tap_arm = match &click {
+            Some(f) if control_fields.is_empty() => {
+                format!("                crawrad_runtime::Gesture::Tap => self.form.{f}(),\n")
+            }
+            Some(f) => {
+                let ids: Vec<String> = control_fields.iter().map(|c| format!("id!({c})")).collect();
+                format!(
+                    "                crawrad_runtime::Gesture::Tap => {{\n\
+                     \x20                   if ![{}].iter().any(|id| self.ui.widget(*id).area().rect(cx).contains(at)) {{\n\
+                     \x20                       self.form.{f}();\n\
+                     \x20                   }}\n\
+                     \x20               }}\n",
+                    ids.join(", ")
+                )
+            }
+            None => String::new(),
+        };
+        let fallback = if long_press.is_none() || swipe.is_none() || click.is_none() {
+            "                _ => {}\n"
+        } else {
+            ""
+        };
+        format!(
+            "        if let Some((gesture, at)) = self.crawrad_form.touch.handle(event) {{\n\
+             \x20           match gesture {{\n\
+             {lp_arm}{sw_arm}{tap_arm}{fallback}\
+             \x20           }}\n\
+             \x20           self.sync_ui(cx);\n\
+             \x20       }}\n"
+        )
+    } else {
+        String::new()
+    };
+    if let Some(f) = &pause {
+        arms.push_str(&format!(
+            "            Event::Pause => {{\n\
+             \x20               self.form.{f}();\n\
+             \x20               self.sync_ui(cx);\n\
+             \x20           }}\n"
+        ));
+    }
+    if let Some(f) = &resume {
+        arms.push_str(&format!(
+            "            Event::Resume => {{\n\
+             \x20               self.form.{f}();\n\
+             \x20               self.sync_ui(cx);\n\
+             \x20           }}\n"
+        ));
+    }
+
+    if !arms.is_empty() || !touch_block.is_empty() || back.is_some() {
+        let mut handle = String::from(
             "        // ---- THE FORM'S OWN EVENTS --------------------------------\n\
              \x20       //\n\
              \x20       // Before `self.ui.handle_event`, and that is the classic\n\
              \x20       // `KeyPreview`: the form sees the keyboard and the mouse before\n\
-             \x20       // its components do.\n\
-             \x20       match event {{\n\
-             {arms}\x20           _ => {{}}\n\
-             \x20       }}\n"
+             \x20       // its components do.\n",
         );
+        if !arms.is_empty() {
+            handle.push_str(&format!(
+                "        match event {{\n\
+                 {arms}\x20           _ => {{}}\n\
+                 \x20       }}\n"
+            ));
+        }
+        handle.push_str(&touch_block);
+        if let Some(f) = &back {
+            handle.push_str(&format!(
+                "        if event.back_pressed() {{\n\
+                 \x20           self.form.{f}();\n\
+                 \x20           self.sync_ui(cx);\n\
+                 \x20       }}\n"
+            ));
+        }
+        out.handle = handle;
     }
 
     // ---------------------------------------------------------- conversions
@@ -460,6 +553,9 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
         || mouse_activate.is_some()
     {
         out.items.push_str(MODIFIERS);
+    }
+    if swipe.is_some() {
+        out.items.push_str(SWIPE_DIR);
     }
 
     Ok(out)
@@ -644,6 +740,18 @@ fn crawrad_shift(m: &KeyModifiers) -> ShiftState {
         shift: m.shift,
         ctrl: m.control,
         alt: m.alt,
+    }
+}
+"#;
+
+pub(super) const SWIPE_DIR: &str = r#"
+/// Converts the runtime's swipe direction into the form's `SwipeDirection`.
+fn crawrad_swipe_dir(d: crawrad_runtime::SwipeDirection) -> SwipeDirection {
+    match d {
+        crawrad_runtime::SwipeDirection::Left => SwipeDirection::Left,
+        crawrad_runtime::SwipeDirection::Right => SwipeDirection::Right,
+        crawrad_runtime::SwipeDirection::Up => SwipeDirection::Up,
+        crawrad_runtime::SwipeDirection::Down => SwipeDirection::Down,
     }
 }
 "#;

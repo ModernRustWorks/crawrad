@@ -258,3 +258,178 @@ fn a_second_click_on_the_same_row_in_time_is_a_double_click() {
     );
     assert!(!second_click(&mut last, 4, 11.3), "too late");
 }
+
+#[test]
+fn touch_swipe_and_long_press_suppress_click() {
+    use makepad_widgets::WindowId;
+    use makepad_widgets::makepad_platform::event::{TouchPoint, TouchState, TouchUpdateEvent};
+
+    let touch_ev = |state: TouchState, abs: DVec2, time: f64| {
+        Event::TouchUpdate(TouchUpdateEvent {
+            time,
+            window_id: WindowId(0, 0),
+            modifiers: KeyModifiers::default(),
+            touches: vec![TouchPoint {
+                state,
+                abs,
+                time,
+                uid: 0,
+                rotation_angle: 0.0,
+                force: 1.0,
+                radius: dvec2(1.0, 1.0),
+                handled: Default::default(),
+                sweep_lock: Default::default(),
+            }],
+        })
+    };
+
+    let mut r = PointerRouter::default();
+    let rects = form();
+    r.route(&touch_ev(TouchState::Start, dvec2(30.0, 25.0), 0.0), &rects);
+    let swipe_hits = r.route(&touch_ev(TouchState::Stop, dvec2(90.0, 25.0), 0.2), &rects);
+    assert!(swipe_hits.iter().any(
+        |h| h.control == 1 && h.kind == Pointer::Swipe(crawrad_runtime::SwipeDirection::Right)
+    ));
+    assert!(!swipe_hits.iter().any(|h| h.kind == Pointer::Click));
+    assert!(r.click_suppressed());
+
+    // A normal tap clears suppression and fires Click.
+    r.route(&touch_ev(TouchState::Start, dvec2(30.0, 25.0), 1.0), &rects);
+    assert!(!r.click_suppressed());
+    let tap_hits = r.route(&touch_ev(TouchState::Stop, dvec2(31.0, 25.0), 1.1), &rects);
+    assert!(
+        tap_hits
+            .iter()
+            .any(|h| h.control == 1 && h.kind == Pointer::Click)
+    );
+}
+
+#[test]
+fn second_finger_is_ignored_while_first_is_active() {
+    use makepad_widgets::WindowId;
+    use makepad_widgets::makepad_platform::event::{TouchPoint, TouchState, TouchUpdateEvent};
+
+    let point = |uid: u64, state: TouchState, abs: DVec2, time: f64| TouchPoint {
+        state,
+        abs,
+        time,
+        uid,
+        rotation_angle: 0.0,
+        force: 1.0,
+        radius: dvec2(1.0, 1.0),
+        handled: Default::default(),
+        sweep_lock: Default::default(),
+    };
+    let ev = |touches: Vec<TouchPoint>, time: f64| {
+        Event::TouchUpdate(TouchUpdateEvent {
+            time,
+            window_id: WindowId(0, 0),
+            modifiers: KeyModifiers::default(),
+            touches,
+        })
+    };
+
+    let mut r = PointerRouter::default();
+    let rects = form();
+    // Finger 0 goes down on button (1).
+    let down = r.route(
+        &ev(
+            vec![point(0, TouchState::Start, dvec2(30.0, 25.0), 0.0)],
+            0.0,
+        ),
+        &rects,
+    );
+    assert_eq!(down.len(), 1);
+    assert_eq!(down[0].control, 1);
+
+    // Finger 1 goes down and swipes while finger 0 is still down: ignored.
+    let second_start = r.route(
+        &ev(
+            vec![point(1, TouchState::Start, dvec2(300.0, 15.0), 0.1)],
+            0.1,
+        ),
+        &rects,
+    );
+    assert!(second_start.is_empty());
+    let second_stop = r.route(
+        &ev(
+            vec![point(1, TouchState::Stop, dvec2(400.0, 15.0), 0.2)],
+            0.2,
+        ),
+        &rects,
+    );
+    assert!(second_stop.is_empty());
+
+    // Finger 0 lifts on button (1): still fires Click for finger 0.
+    let up = r.route(
+        &ev(
+            vec![point(0, TouchState::Stop, dvec2(31.0, 25.0), 0.25)],
+            0.25,
+        ),
+        &rects,
+    );
+    assert!(
+        up.iter()
+            .any(|h| h.control == 1 && h.kind == Pointer::Click)
+    );
+}
+
+#[test]
+fn form_touch_recognises_gestures_and_ignores_second_finger() {
+    use super::FormTouch;
+    use crawrad_runtime::{Gesture, SwipeDirection};
+    use makepad_widgets::WindowId;
+    use makepad_widgets::makepad_platform::event::{TouchPoint, TouchState, TouchUpdateEvent};
+
+    let point = |uid: u64, state: TouchState, abs: DVec2, time: f64| TouchPoint {
+        state,
+        abs,
+        time,
+        uid,
+        rotation_angle: 0.0,
+        force: 1.0,
+        radius: dvec2(1.0, 1.0),
+        handled: Default::default(),
+        sweep_lock: Default::default(),
+    };
+    let ev = |touches: Vec<TouchPoint>, time: f64| {
+        Event::TouchUpdate(TouchUpdateEvent {
+            time,
+            window_id: WindowId(0, 0),
+            modifiers: KeyModifiers::default(),
+            touches,
+        })
+    };
+
+    let mut ft = FormTouch::default();
+    assert_eq!(
+        ft.handle(&ev(
+            vec![point(0, TouchState::Start, dvec2(10.0, 10.0), 0.0)],
+            0.0
+        )),
+        None
+    );
+    // Second finger ignored.
+    assert_eq!(
+        ft.handle(&ev(
+            vec![point(1, TouchState::Start, dvec2(50.0, 50.0), 0.05)],
+            0.05
+        )),
+        None
+    );
+    assert_eq!(
+        ft.handle(&ev(
+            vec![point(1, TouchState::Stop, dvec2(150.0, 50.0), 0.1)],
+            0.1
+        )),
+        None
+    );
+    // First finger swipes right.
+    assert_eq!(
+        ft.handle(&ev(
+            vec![point(0, TouchState::Stop, dvec2(80.0, 12.0), 0.2)],
+            0.2
+        )),
+        Some((Gesture::Swipe(SwipeDirection::Right), dvec2(80.0, 12.0)))
+    );
+}

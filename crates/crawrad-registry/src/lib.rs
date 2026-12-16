@@ -288,6 +288,8 @@ pub struct EventDesc {
     pub signature: &'static str,
     /// Platform families this event applies to (empty = all platforms).
     pub platforms: &'static [PlatformFamily],
+    /// Target frameworks this event applies to (empty = all frameworks).
+    pub targets: &'static [&'static str],
 }
 
 impl EventDesc {
@@ -297,6 +299,7 @@ impl EventDesc {
             display,
             signature,
             platforms: &[],
+            targets: &[],
         }
     }
 
@@ -306,9 +309,20 @@ impl EventDesc {
         self
     }
 
+    /// Restricts this event to the given target frameworks (empty = all).
+    pub const fn with_targets(mut self, targets: &'static [&'static str]) -> Self {
+        self.targets = targets;
+        self
+    }
+
     /// Whether this event is available on `family`.
     pub fn available_on(&self, family: PlatformFamily) -> bool {
         self.platforms.is_empty() || self.platforms.contains(&family)
+    }
+
+    /// Whether this event applies to `target`.
+    pub fn applies_to(&self, target: &str) -> bool {
+        self.targets.is_empty() || self.targets.contains(&target)
     }
 
     #[note("eventdesc-method-params")]
@@ -380,11 +394,15 @@ impl From<(&'static str, &'static str, &'static str)> for EventDesc {
             display,
             signature,
             platforms: &[],
+            targets: &[],
         }
     }
 }
 
 const DESKTOP_WEB: &[PlatformFamily] = &[PlatformFamily::Desktop, PlatformFamily::Web];
+const MOBILE_WEB: &[PlatformFamily] = &[PlatformFamily::Mobile, PlatformFamily::Web];
+const MOBILE_ONLY: &[PlatformFamily] = &[PlatformFamily::Mobile];
+const MAKEPAD_ONLY: &[&str] = &["makepad"];
 
 #[note("events")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -535,6 +553,39 @@ impl Events {
         "OnDrawCell",
         "fn(&mut self, row: &crawrad_runtime::grid::RowValues, style: &mut crawrad_runtime::grid::CellStyle)",
     );
+    pub const LONG_PRESS: EventDesc =
+        EventDesc::new("on_long_press", "OnLongPress", "fn(&mut self)")
+            .with_platforms(MOBILE_WEB)
+            .with_targets(MAKEPAD_ONLY);
+    pub const SWIPE: EventDesc = EventDesc::new(
+        "on_swipe",
+        "OnSwipe",
+        "fn(&mut self, direction: SwipeDirection)",
+    )
+    .with_platforms(MOBILE_WEB)
+    .with_targets(MAKEPAD_ONLY);
+    pub const BACK: EventDesc = EventDesc::new("on_back", "OnBack", "fn(&mut self)")
+        .with_platforms(MOBILE_ONLY)
+        .with_targets(MAKEPAD_ONLY);
+    pub const PAUSE: EventDesc = EventDesc::new("on_pause", "OnPause", "fn(&mut self)")
+        .with_platforms(MOBILE_ONLY)
+        .with_targets(MAKEPAD_ONLY);
+    pub const RESUME: EventDesc = EventDesc::new("on_resume", "OnResume", "fn(&mut self)")
+        .with_platforms(MOBILE_ONLY)
+        .with_targets(MAKEPAD_ONLY);
+
+    /// Pointer events (Desktop + Web).
+    pub const POINTER: &'static [EventDesc] = &[
+        Self::MOUSE_ENTER,
+        Self::MOUSE_LEAVE,
+        Self::MOUSE_MOVE,
+        Self::MOUSE_WHEEL,
+        Self::MOUSE_DOUBLE_CLICK,
+    ];
+    /// Touch events (Mobile + Web).
+    pub const TOUCH: &'static [EventDesc] = &[Self::LONG_PRESS, Self::SWIPE];
+    /// Phone lifecycle and navigation events (Mobile only).
+    pub const PHONE: &'static [EventDesc] = &[Self::BACK, Self::PAUSE, Self::RESUME];
 }
 
 #[note("children")]

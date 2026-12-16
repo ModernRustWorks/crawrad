@@ -146,6 +146,7 @@ impl Cx {
             }
             FromJavaMessage::SurfaceCreated {window} => unsafe {
                 self.os.display.as_mut().unwrap().update_surface(window);
+                self.textures.upload_again();
             },
             FromJavaMessage::SurfaceDestroyed => unsafe {
                 self.os.display.as_mut().unwrap().destroy_surface();

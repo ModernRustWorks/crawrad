@@ -29,11 +29,13 @@ pub mod pieces;
 pub mod shell;
 pub mod startup;
 pub mod string_grid;
+pub mod touch;
 pub mod tree;
 pub use base::{ComponentBase, VisualControlBase, WindowControlBase};
 pub use dialogs::*;
 pub use form::{Form, FormBase};
 pub use startup::report_startup_failure;
+pub use touch::{Gesture, SwipeDirection, TouchInput, TouchRecogniser};
 
 /// Idiomatic `crawrad::...` alias for runtime routine calls.
 pub mod crawrad {

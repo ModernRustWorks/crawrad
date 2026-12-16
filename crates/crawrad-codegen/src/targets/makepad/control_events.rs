@@ -42,6 +42,7 @@ const RESIZE: &str = "on_resize";
 #[note("targets-makepad-control-events-click")]
 pub const CLICK: (&str, &str) = ("on_click", "Click");
 pub const DBL_CLICK: (&str, &str) = ("on_dbl_click", "DblClick");
+pub const TOUCH_EVENTS: [(&str, &str); 2] = [("on_long_press", "LongPress"), ("on_swipe", "Swipe")];
 
 #[note("targets-makepad-control-events-focus-events")]
 pub const FOCUS_EVENTS: [(&str, &str); 5] = [
@@ -62,6 +63,8 @@ pub struct ControlEvents {
     pub needs_modifiers: bool,
     /// `crawrad_key`, Makepad's key code onto ours.
     pub needs_key: bool,
+    /// `crawrad_swipe_dir`, runtime `SwipeDirection` onto ours.
+    pub needs_swipe: bool,
     /// The App's own widgets this needs in the form's DSL (the tooltip).
     pub dsl: String,
 }
@@ -217,6 +220,7 @@ pub fn control_events(
         // click is the declared `view.finger_up`: a PaintBox, a Shape) is the
         // router's press-and-release
         let mut pointer_events = POINTER_EVENTS.to_vec();
+        pointer_events.extend_from_slice(&TOUCH_EVENTS);
         for ev in [CLICK, DBL_CLICK] {
             let own = match handler(n, ev.0) {
                 Some(h) => {
@@ -291,7 +295,8 @@ pub fn control_events(
         return Ok(None);
     }
 
-    let (mut needs_button, mut needs_modifiers, mut needs_key) = (false, false, false);
+    let (mut needs_button, mut needs_modifiers, mut needs_key, mut needs_swipe) =
+        (false, false, false, false);
     // no hint while a menu is open — it would show over the menu
     let no_menu_open = match super::menus::none_open(doc, emitted)? {
         Some(c) => format!(" && {c}"),
@@ -389,15 +394,20 @@ pub fn control_events(
                         "self.form.{h}(MouseMoveEvent {{ x: hit.x, y: hit.y, shift: crawrad_shift(&hit.modifiers) }})"
                     )
                 }
+                "Swipe" => {
+                    needs_swipe = true;
+                    format!("self.form.{h}(crawrad_swipe_dir(dir))")
+                }
                 _ => format!("self.form.{h}()"),
             };
             // `Activate` is the press too: one arm, both calls
             let kind = if *kind == "Activate" { "Down" } else { kind };
-            push_arm(
-                &mut pointer_arms,
-                format!("({index}, CrawradPointer::{kind})"),
-                call,
-            );
+            let pattern = if kind == "Swipe" {
+                format!("({index}, CrawradPointer::Swipe(dir))")
+            } else {
+                format!("({index}, CrawradPointer::{kind})")
+            };
+            push_arm(&mut pointer_arms, pattern, call);
         }
         for (kind, h) in &c.focus {
             let h = identificador(h)?;
@@ -501,6 +511,7 @@ pub fn control_events(
         needs_button,
         needs_modifiers,
         needs_key,
+        needs_swipe,
         dsl: if controls.iter().any(|c| c.hint)
             || components::grid::any_bound_grid_has_hint(doc, emitted)
         {
