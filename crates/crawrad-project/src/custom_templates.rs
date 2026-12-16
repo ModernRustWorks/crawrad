@@ -13,7 +13,10 @@ pub type Line = (String, String, String);
 /// One row of the public gallery: `(name, category, description, installed)`.
 pub type GalleryLine = (String, String, String, bool);
 
-/// What the view draws: `(rows, selected, questions, gallery_rows, refusal)`,
+/// Detail of the selected template: `(title, category, description, tree)`.
+pub type Detail = (String, String, String, String);
+
+/// What the view draws: `(rows, selected, questions, gallery_rows, refusal, detail)`,
 /// in the shape `CustomTemplatesView::set_view` takes.
 pub type Parts = (
     Vec<Line>,
@@ -21,6 +24,7 @@ pub type Parts = (
     Vec<Line>,
     Vec<GalleryLine>,
     Option<String>,
+    Detail,
 );
 
 /// State and actions for browsing, installing, configuring, and creating
@@ -103,14 +107,17 @@ impl CustomTemplates {
         }
     }
 
-    /// Returns `(rows, selected, questions, gallery_rows, refusal)` for `CustomTemplatesView::set_view`.
-    pub fn parts(&self) -> Parts {
+    /// Returns `(rows, selected, questions, gallery_rows, refusal, detail)` for `CustomTemplatesView::set_view`.
+    pub fn parts(&self, project_name: &str) -> Parts {
+        let (title, description, tree) = self.detail(project_name);
+        let detail = (title, self.category(), description, tree);
         (
             self.rows(),
             self.selected(),
             self.questions(),
             self.gallery_rows(),
             self.refusal.clone(),
+            detail,
         )
     }
 

@@ -59,6 +59,7 @@ pub mod recover;
 pub mod reference;
 pub mod release_size;
 pub mod rust_target;
+pub mod save_template;
 pub mod scheme_preview;
 pub mod sidecar_notes;
 pub mod source;

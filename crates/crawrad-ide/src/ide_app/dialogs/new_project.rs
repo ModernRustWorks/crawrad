@@ -345,23 +345,15 @@ impl IdeApp {
 
         // Column 3: Details Panel
         let nome_exibicao = project_template::name_or_default(&dados.nome);
-        dlg.view(id!(np_plat_block)).set_visible(cx, !is_custom);
-        dlg.view(id!(np_opts_block)).set_visible(cx, !is_custom);
+        dlg.view(id!(np_det_scroll)).set_visible(cx, !is_custom);
         if is_custom {
-            dlg.view(id!(np_fw_section)).set_visible(cx, false);
-            dlg.view(id!(np_fw_none)).set_visible(cx, false);
             if let Some(custom) = &dados.custom {
                 dlg.custom_templates_view(id!(np_custom))
-                    .set_view(cx, custom.parts());
-                let (t, d, tree) = custom.detail(&nome_exibicao);
-                dlg.label(id!(np_det_title)).set_text(cx, &t);
-                dlg.label(id!(np_det_desc)).set_text(cx, &d);
-                dlg.label(id!(np_det_tree)).set_text(cx, &tree);
-                dlg.label(id!(np_det_sub)).set_text(cx, &custom.category());
+                    .set_view(cx, custom.parts(&nome_exibicao));
             }
-            dlg.label(id!(np_det_icon)).set_text(cx, "📦");
-            dlg.label(id!(np_det_star)).set_text(cx, "");
         } else {
+            dlg.view(id!(np_plat_block)).set_visible(cx, true);
+            dlg.view(id!(np_opts_block)).set_visible(cx, true);
             let tpl = &TEMPLATES[dados.template_selecionado.min(TEMPLATES.len() - 1)];
             dlg.label(id!(np_det_icon)).set_text(cx, tpl.icon);
             dlg.label(id!(np_det_title)).set_text(cx, tpl.name);
@@ -630,6 +622,7 @@ impl IdeApp {
                 CustomTemplatesAction::InstallFromGallery(i) => {
                     custom.noting(|c| c.install_from_gallery(i))
                 }
+                CustomTemplatesAction::SaveFromProject => {}
             }
         }
 

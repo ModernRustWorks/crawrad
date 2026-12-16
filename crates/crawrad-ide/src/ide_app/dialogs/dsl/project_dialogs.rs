@@ -264,7 +264,7 @@ live_design! {
                                     np_c7_plat = <NpCardPlat> { text: "⚙" }
                                 }
                             }
-                            np_custom = <CustomTemplatesView> { width: 460.0, height: Fill, visible: false }
+                            np_custom = <CustomTemplatesView> { width: Fill, height: Fill, visible: false }
 
                             // COLUMN 3: Details panel (Fill with scroll)
                             np_det_scroll = <ScrollYView> {
