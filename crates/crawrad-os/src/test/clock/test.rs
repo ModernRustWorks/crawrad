@@ -14,6 +14,14 @@ fn local_hh_mm_shape() {
 }
 
 #[test]
+fn local_hh_mm_ss_shape() {
+    let now = local_hh_mm_ss();
+    assert_eq!(now.len(), 8, "local_hh_mm_ss must have length 8");
+    assert_eq!(&now[2..3], ":", "local_hh_mm_ss must have ':' at index 2");
+    assert_eq!(&now[5..6], ":", "local_hh_mm_ss must have ':' at index 5");
+}
+
+#[test]
 fn local_stamp_shape() {
     let s = local_stamp();
     assert_eq!(s.len(), 16, "{s}");

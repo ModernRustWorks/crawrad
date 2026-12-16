@@ -43,6 +43,29 @@ pub enum SqlClass {
     Parameter,
 }
 
+/// Maximum number of run-log lines retained per query tab.
+const MAX_OUTPUT_LINES: usize = 200;
+
+/// One entry in a query tab's Output log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputLine {
+    /// Local wall-clock time formatted as `HH:MM:SS`.
+    pub at: String,
+    /// Statement's first SQL keyword (e.g. `SELECT`, `UPDATE`).
+    pub verb: String,
+    /// Summary (`8 rows · 47 ms`, `1 affected · 46 ms`) or raw database error.
+    pub text: String,
+    /// `true` when the run failed with a database error.
+    pub error: bool,
+}
+
+impl OutputLine {
+    /// Formats the line as `<HH:MM:SS>  <VERB    > <text>` with the third column aligned.
+    pub fn format_line(&self) -> String {
+        format!("{}  {:<8} {}", self.at, self.verb, self.text)
+    }
+}
+
 /// Model for a Data Explorer QUERY tab.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QueryTab {
@@ -56,6 +79,8 @@ pub struct QueryTab {
     pub result: Option<QueryResult>,
     /// Schema check problems from [`QueryTab::check`].
     pub problems: Vec<String>,
+    /// Run log lines, oldest first, capped at 200.
+    pub output: Vec<OutputLine>,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +110,7 @@ impl QueryTab {
             params: BTreeMap::new(),
             result: None,
             problems: Vec::new(),
+            output: Vec::new(),
         }
     }
 
@@ -279,6 +305,40 @@ impl QueryTab {
             elapsed_ms,
         });
         Ok(())
+    }
+
+    /// Appends one run-log line to `self.output`, keeping at most 200 lines.
+    pub fn log_run(&mut self, at: &str, result: &Result<QueryResult, String>) {
+        let verb = self.first_keyword().unwrap_or_else(|| "SQL".to_string());
+        let (text, error) = match result {
+            Ok(res) => {
+                let summary = if let Some(affected) = res.affected {
+                    format!("{affected} affected")
+                } else {
+                    let count = res.total.max(res.rows.len() as u64);
+                    if count == 1 {
+                        "1 row".to_string()
+                    } else {
+                        format!("{count} rows")
+                    }
+                };
+                (
+                    format!("{summary} · {}", format_elapsed(res.elapsed_ms)),
+                    false,
+                )
+            }
+            Err(err) => (err.clone(), true),
+        };
+        if self.output.len() >= MAX_OUTPUT_LINES {
+            let drop_count = self.output.len() + 1 - MAX_OUTPUT_LINES;
+            self.output.drain(..drop_count);
+        }
+        self.output.push(OutputLine {
+            at: at.to_string(),
+            verb,
+            text,
+            error,
+        });
     }
 
     /// Formats `self.sql` as a `portadb_derive::query!("...")` Rust macro invocation.

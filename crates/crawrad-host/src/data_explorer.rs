@@ -10,9 +10,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use crawrad_data_explorer::{
-    Change, Command, ConnectionEntry, Filter, FilterOp, GridView, Page, Probe, ProcessProbe,
-    QueryProblemView, QueryResult, QueryTab, QueryView, SqlClass, TableTab, Tree, TreeRow,
-    TreeRowKind, connections, format_elapsed, probe_next_to_the_ide, sql_highlights,
+    Change, Command, ConnectionEntry, Filter, FilterOp, GridView, OutputLine, OutputLineView, Page,
+    Probe, ProcessProbe, QueryPane, QueryProblemView, QueryResult, QueryTab, QueryView, SqlClass,
+    TableTab, Tree, TreeRow, TreeRowKind, connections, probe_next_to_the_ide, sql_highlights,
 };
 use crawrad_data_explorer::{SqlHighlight, SqlHighlightKind};
 use crawrad_ir::Document;
@@ -65,8 +65,8 @@ struct QueryTabState {
     name: String,
     tab: QueryTab,
     confirm_pending: bool,
-    stale: bool,
     running: bool,
+    pane: QueryPane,
 }
 
 enum ExplorerTab {
@@ -272,6 +272,7 @@ impl DataExplorer {
             Command::SetSql { sql } => self.set_sql(sql),
             Command::SetParam { name, value } => self.set_param(name, value),
             Command::RunQuery => self.run_active_query(),
+            Command::ShowQueryPane { pane } => self.show_query_pane(pane),
         }
         applied
     }
@@ -338,8 +339,8 @@ impl DataExplorer {
             name: name.clone(),
             tab,
             confirm_pending: false,
-            stale: false,
             running: false,
+            pane: QueryPane::Results,
         }));
         self.active = Some(self.tabs.len() - 1);
         self.last_error = None;
@@ -347,24 +348,41 @@ impl DataExplorer {
     }
 
     /// Opens a new query tab with pre-populated `params` and `result` (used by `data.open_query`).
+    /// Returns `(tab_name, output_line)`.
     pub fn open_query_with_result(
         &mut self,
         connection: &str,
         sql: &str,
         params: BTreeMap<String, String>,
-        result: QueryResult,
-    ) -> String {
+        result: Result<QueryResult, String>,
+    ) -> (String, String) {
         let name = self.new_query(connection, Some(sql.to_string()));
+        let mut output = String::new();
         if let Some(q) = self
             .active
             .and_then(|i| self.tabs.get_mut(i))
             .and_then(ExplorerTab::as_query_mut)
         {
             q.tab.params = params;
-            q.tab.result = Some(result);
-            q.stale = false;
+            q.pane = record_query_run(&mut q.tab, result);
+            output = q
+                .tab
+                .output
+                .last()
+                .map(OutputLine::format_line)
+                .unwrap_or_default();
         }
-        name
+        (name, output)
+    }
+
+    fn show_query_pane(&mut self, pane: QueryPane) {
+        if let Some(q) = self
+            .active
+            .and_then(|i| self.tabs.get_mut(i))
+            .and_then(ExplorerTab::as_query_mut)
+        {
+            q.pane = pane;
+        }
     }
 
     fn set_sql(&mut self, sql: String) {
@@ -380,9 +398,6 @@ impl DataExplorer {
         }
         q.tab.sql = sql;
         q.confirm_pending = false;
-        if q.tab.result.is_some() {
-            q.stale = true;
-        }
         if let Some(tree) = self.trees.get(&q.tab.connection) {
             q.tab.check(&tree.to_schema_snapshot());
         } else {
@@ -522,13 +537,16 @@ impl DataExplorer {
     }
 
     /// Checks `sql` against `url`'s schema snapshot and executes it synchronously.
+    ///
+    /// `Err` is a refusal: nothing reached the database. Otherwise the
+    /// database's answer, an error of its own included, and its Output line.
     pub fn run_query_blocking(
         &mut self,
         url: &str,
         sql: &str,
         params: BTreeMap<String, String>,
         confirm: bool,
-    ) -> Result<QueryResult, String> {
+    ) -> Result<(Result<QueryResult, String>, String), String> {
         let snapshot = self.ensure_tree_blocking(url)?.to_schema_snapshot();
         let mut query = QueryTab::new(url, sql);
         query.params = params;
@@ -545,16 +563,26 @@ impl DataExplorer {
                     .to_string(),
             );
         }
-        query.run(&*self.probe, confirm)?;
-        Ok(query.result.unwrap_or(QueryResult {
-            columns: Vec::new(),
-            kinds: Vec::new(),
-            rows: Vec::new(),
-            total: 0,
-            truncated: false,
-            affected: None,
-            elapsed_ms: 0.0,
-        }))
+        // Refusals end above; from here on the database answered, and an
+        // error of its own is a result the Output shows, not a refusal.
+        let run = query.run(&*self.probe, confirm).map(|()| {
+            query.result.take().unwrap_or(QueryResult {
+                columns: Vec::new(),
+                kinds: Vec::new(),
+                rows: Vec::new(),
+                total: 0,
+                truncated: false,
+                affected: None,
+                elapsed_ms: 0.0,
+            })
+        });
+        let _ = record_query_run(&mut query, run.clone());
+        let output = query
+            .output
+            .last()
+            .map(OutputLine::format_line)
+            .unwrap_or_default();
+        Ok((run, output))
     }
 
     /// Reloads the active table tab on a worker thread.
@@ -788,16 +816,7 @@ impl DataExplorer {
         {
             q.running = false;
             q.confirm_pending = false;
-            match result {
-                Ok(res) => {
-                    q.tab.result = Some(res);
-                    q.stale = false;
-                    self.last_error = None;
-                }
-                Err(err) => {
-                    self.last_error = Some(err);
-                }
-            }
+            q.pane = record_query_run(&mut q.tab, result);
         }
     }
 
@@ -1144,23 +1163,15 @@ impl DataExplorer {
                 } else {
                     None
                 };
-                let status = if q.running {
-                    "Running…".to_string()
-                } else if let Some(res) = &q.tab.result {
-                    let prefix = if q.stale {
-                        "Last run, before the edit"
-                    } else {
-                        "Last run"
-                    };
-                    let count = if let Some(affected) = res.affected {
-                        format!("{affected} affected")
-                    } else {
-                        rows_label(res.total.max(res.rows.len() as u64))
-                    };
-                    format!("{prefix}: {count} · {}", format_elapsed(res.elapsed_ms))
-                } else {
-                    String::new()
-                };
+                let output = q
+                    .tab
+                    .output
+                    .iter()
+                    .map(|line| OutputLineView {
+                        text: line.format_line(),
+                        error: line.error,
+                    })
+                    .collect();
                 let connection_label = self.connection_label(&q.tab.connection);
                 return GridView {
                     columns,
@@ -1172,7 +1183,7 @@ impl DataExplorer {
                     filters: Vec::new(),
                     pending_count: 0,
                     footer: "Read-only result: edit rows from a table tab".to_string(),
-                    last_error: self.last_error.clone(),
+                    last_error: None,
                     tabs,
                     active_tab,
                     dirty_tabs,
@@ -1194,9 +1205,9 @@ impl DataExplorer {
                         params,
                         confirm_keyword,
                         macro_text: q.tab.as_query_macro(),
-                        status,
-                        stale: q.stale,
                         running: q.running,
+                        output,
+                        pane: q.pane,
                     }),
                 };
             }
@@ -1403,5 +1414,22 @@ pub fn rows_label(n: u64) -> String {
         "1 row".to_string()
     } else {
         format!("{n} rows")
+    }
+}
+
+fn record_query_run(tab: &mut QueryTab, result: Result<QueryResult, String>) -> QueryPane {
+    let at = crawrad_os::clock::local_hh_mm_ss();
+    tab.log_run(&at, &result);
+    match result {
+        Ok(res) => {
+            let show_results = !res.columns.is_empty() || res.affected.is_none();
+            tab.result = Some(res);
+            if show_results {
+                QueryPane::Results
+            } else {
+                QueryPane::Output
+            }
+        }
+        Err(_) => QueryPane::Output,
     }
 }

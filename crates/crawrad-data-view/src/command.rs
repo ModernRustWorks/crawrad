@@ -1,5 +1,7 @@
 //! User commands emitted by the Data Explorer widgets and handled by `crawrad-host`.
 
+use crate::view::QueryPane;
+
 /// A user gesture from either the connection tree or the table grid.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -45,4 +47,8 @@ pub enum Command {
     },
     /// Execute the active query tab's SQL (or arm/confirm non-SELECT confirmation).
     RunQuery,
+    /// Switch the active query tab's lower pane between Results and Output.
+    ShowQueryPane {
+        pane: QueryPane,
+    },
 }

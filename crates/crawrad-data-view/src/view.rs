@@ -36,6 +36,21 @@ pub struct SqlHighlight {
     pub kind: SqlHighlightKind,
 }
 
+/// Which lower pane is shown on a query tab.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum QueryPane {
+    #[default]
+    Results,
+    Output,
+}
+
+/// One formatted run-log line in a query tab's Output pane.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutputLineView {
+    pub text: String,
+    pub error: bool,
+}
+
 /// Plain snapshot of the active query tab for the Data Grid widget.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct QueryView {
@@ -49,11 +64,9 @@ pub struct QueryView {
     pub confirm_keyword: Option<String>,
     /// Formatted `portadb_derive::query!(...)` string for Copy-as-macro.
     pub macro_text: String,
-    /// Status text on the right of the Parameters row.
-    pub status: String,
-    /// `true` when the SQL changed since the last run's result.
-    pub stale: bool,
     pub running: bool,
+    pub output: Vec<OutputLineView>,
+    pub pane: QueryPane,
 }
 
 /// One flattened row in the Data Explorer tree.

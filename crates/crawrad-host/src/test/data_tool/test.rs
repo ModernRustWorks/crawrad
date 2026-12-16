@@ -471,6 +471,7 @@ fn open_query_opens_tab_shows_grid_and_enforces_checks_and_confirmation() {
     let val = ok_sel.expect("open_query select");
     assert_eq!(val["tab"], "Query 1");
     assert_eq!(val["rows"][0][1], "Ada");
+    assert!(val["output"].as_str().unwrap().contains("1 row · "));
     assert_eq!(explorer.grid_view().tabs, ["Query 1"]);
 
     // Non-SELECT without confirm: true is refused.
@@ -500,4 +501,33 @@ fn open_query_opens_tab_shows_grid_and_enforces_checks_and_confirmation() {
     assert_eq!(val["tab"], "Query 2");
     assert_eq!(val["affected"], 1);
     assert_eq!(explorer.grid_view().tabs, ["Query 1", "Query 2"]);
+}
+
+#[test]
+fn open_query_database_error_opens_the_tab_and_logs_it_in_output() {
+    let probe = Arc::new(FakeProbe::new(vec![
+        Ok(snapshot_json()),
+        Ok(r#"{"error": "no such function: nosuchfn"}"#.to_string()),
+    ]));
+    let mut explorer = DataExplorer::with_probe(probe);
+    explorer.add_connection("sqlite://contacts.db");
+    explorer.refresh_connections(None, None);
+
+    let (answer, fx) = call(
+        &mut explorer,
+        "data.open_query",
+        json!({
+            "connection": "sqlite://contacts.db",
+            "sql": "SELECT name FROM contacts"
+        }),
+    );
+    let err = answer.unwrap_err();
+    assert!(err.contains("no such function: nosuchfn"), "{err}");
+    assert!(err.contains("Query 1's Output"), "{err}");
+    assert!(fx.show_grid);
+    let view = explorer.grid_view();
+    assert_eq!(view.tabs, ["Query 1"]);
+    let q = view.query.expect("the query tab is active");
+    assert_eq!(q.output.len(), 1);
+    assert!(q.output[0].error);
 }

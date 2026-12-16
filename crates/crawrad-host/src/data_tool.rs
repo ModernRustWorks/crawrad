@@ -74,16 +74,14 @@ pub fn run(
         "data.save" => mutate_tab(explorer, args, save_table),
         "data.discard" => mutate_tab(explorer, args, discard_table),
         "data.query" => (query(explorer, args), Effect::default()),
-        "data.open_query" => match open_query(explorer, args) {
-            Ok(v) => (
-                Ok(v),
-                Effect {
-                    show_grid: true,
-                    repaint: true,
-                },
-            ),
-            Err(e) => (Err(e), Effect::default()),
-        },
+        "data.open_query" => {
+            let (answer, opened) = open_query(explorer, args);
+            let fx = Effect {
+                show_grid: opened,
+                repaint: opened,
+            };
+            (answer, fx)
+        }
         _ => return None,
     };
     Some(outcome)
@@ -584,7 +582,7 @@ fn parse_query_args(args: &Value) -> Result<(&str, BTreeMap<String, String>, boo
     Ok((sql, params, confirm))
 }
 
-fn query_result_json(res: &crawrad_data_explorer::QueryResult) -> Value {
+fn query_result_json(res: &crawrad_data_explorer::QueryResult, output: &str) -> Value {
     json!({
         "columns": res.columns,
         "kinds": res.kinds,
@@ -592,24 +590,43 @@ fn query_result_json(res: &crawrad_data_explorer::QueryResult) -> Value {
         "total": res.total,
         "truncated": res.truncated,
         "affected": res.affected,
+        "output": output,
     })
 }
 
 fn query(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String> {
     let (_, url) = resolve_connection(explorer, args)?;
     let (sql, params, confirm) = parse_query_args(args)?;
-    let res = explorer.run_query_blocking(&url, sql, params, confirm)?;
-    Ok(query_result_json(&res))
+    let (run, output) = explorer.run_query_blocking(&url, sql, params, confirm)?;
+    let res = run?;
+    Ok(query_result_json(&res, &output))
 }
 
-fn open_query(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String> {
-    let (_, url) = resolve_connection(explorer, args)?;
-    let (sql, params, confirm) = parse_query_args(args)?;
-    let res = explorer.run_query_blocking(&url, sql, params.clone(), confirm)?;
-    let tab = explorer.open_query_with_result(&url, sql, params, res.clone());
-    let mut out = query_result_json(&res);
-    if let Some(obj) = out.as_object_mut() {
-        obj.insert("tab".to_string(), json!(tab));
-    }
-    Ok(out)
+/// The answer, and whether a query tab was opened: a database error opens
+/// one too, its message in the tab's Output; a refusal opens none.
+fn open_query(explorer: &mut DataExplorer, args: &Value) -> (Result<Value, String>, bool) {
+    let refused = |err| (Err(err), false);
+    let url = match resolve_connection(explorer, args) {
+        Ok((_, url)) => url,
+        Err(err) => return refused(err),
+    };
+    let (sql, params, confirm) = match parse_query_args(args) {
+        Ok(found) => found,
+        Err(err) => return refused(err),
+    };
+    let run = match explorer.run_query_blocking(&url, sql, params.clone(), confirm) {
+        Ok((run, _)) => run,
+        Err(err) => return refused(err),
+    };
+    let (tab, output) = explorer.open_query_with_result(&url, sql, params, run.clone());
+    let answer = run
+        .map_err(|err| format!("{err} (shown in {tab}'s Output)"))
+        .map(|res| {
+            let mut out = query_result_json(&res, &output);
+            if let Some(obj) = out.as_object_mut() {
+                obj.insert("tab".to_string(), json!(tab));
+            }
+            out
+        });
+    (answer, true)
 }

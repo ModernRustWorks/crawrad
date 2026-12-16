@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crawrad_data_explorer::{Command, Filter, FilterOp, Probe, TreeRowKind};
+use crawrad_data_explorer::{Command, Filter, FilterOp, Probe, QueryPane, TreeRowKind};
 
 use crate::data_explorer::DataExplorer;
 
@@ -272,6 +272,7 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
         Ok(snapshot_json.to_string()),
         Ok(select_json.to_string()),
         Ok(update_json.to_string()),
+        Err("no such table: contactz".to_string()),
     ]));
     let mut explorer = DataExplorer::with_probe(probe);
     explorer.add_connection("sqlite://contacts.db");
@@ -313,7 +314,7 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
     explorer.apply(Command::RunQuery);
     assert!(!explorer.grid_view().query.as_ref().unwrap().running);
 
-    // Valid SELECT with parameter runs asynchronously on worker.
+    // Valid SELECT with parameter runs asynchronously on worker and selects Results.
     explorer.apply(Command::SetSql {
         sql: "SELECT id, name FROM contacts WHERE city = :city".to_string(),
     });
@@ -330,36 +331,32 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
     let grid = explorer.grid_view();
     assert_eq!(grid.columns, ["id", "name"]);
     assert_eq!(grid.rows.len(), 2);
+    assert_eq!(grid.last_error, None);
     let q = grid.query.as_ref().unwrap();
-    assert!(q.status.starts_with("Last run: 2 rows · "));
-    assert!(!q.stale);
+    assert_eq!(q.pane, QueryPane::Results);
+    assert_eq!(q.output.len(), 1);
+    assert!(!q.output[0].error);
+    assert!(q.output[0].text.contains("SELECT"));
+    assert!(q.output[0].text.contains("2 rows · "));
 
-    // Editing SQL marks result stale.
+    // Editing SQL cancels pending confirmation.
     explorer.apply(Command::SetSql {
         sql: "UPDATE contacts SET city = 'Paris' WHERE id = 1".to_string(),
     });
     let q = explorer.grid_view().query.unwrap();
-    assert!(q.stale);
-    assert!(q.status.starts_with("Last run, before the edit: 2 rows · "));
     assert_eq!(q.confirm_keyword, None);
 
-    // Confirmation needs two Runs, and an edit cancels it.
+    // Confirmation needs two Runs, and a refused run logs nothing.
     explorer.apply(Command::RunQuery);
-    assert_eq!(
-        explorer
-            .grid_view()
-            .query
-            .unwrap()
-            .confirm_keyword
-            .as_deref(),
-        Some("UPDATE")
-    );
+    let q = explorer.grid_view().query.unwrap();
+    assert_eq!(q.confirm_keyword.as_deref(), Some("UPDATE"));
+    assert_eq!(q.output.len(), 1);
     explorer.apply(Command::SetSql {
         sql: "UPDATE contacts SET city = 'Rome' WHERE id = 1".to_string(),
     });
     assert_eq!(explorer.grid_view().query.unwrap().confirm_keyword, None);
 
-    // Arm confirmation, then press Run again to execute.
+    // Arm confirmation, then press Run again to execute -> logs affected and selects Output.
     explorer.apply(Command::RunQuery);
     assert_eq!(
         explorer
@@ -374,7 +371,31 @@ fn query_tab_tree_recheck_run_confirmation_and_close() {
     wait_pump(&mut explorer);
     let q = explorer.grid_view().query.unwrap();
     assert_eq!(q.confirm_keyword, None);
-    assert!(q.status.starts_with("Last run: 1 affected · "));
+    assert_eq!(q.pane, QueryPane::Output);
+    assert_eq!(q.output.len(), 2);
+    assert!(!q.output[1].error);
+    assert!(q.output[1].text.contains("UPDATE"));
+    assert!(q.output[1].text.contains("1 affected · "));
+
+    // ShowQueryPane switches manually between Results and Output.
+    explorer.apply(Command::ShowQueryPane {
+        pane: QueryPane::Results,
+    });
+    assert_eq!(explorer.grid_view().query.unwrap().pane, QueryPane::Results);
+
+    // Failing run logs the error, selects Output, and leaves GridView::last_error empty.
+    explorer.apply(Command::SetSql {
+        sql: "SELECT * FROM contacts".to_string(),
+    });
+    explorer.apply(Command::RunQuery);
+    wait_pump(&mut explorer);
+    let grid = explorer.grid_view();
+    assert_eq!(grid.last_error, None);
+    let q = grid.query.unwrap();
+    assert_eq!(q.pane, QueryPane::Output);
+    assert_eq!(q.output.len(), 3);
+    assert!(q.output[2].error);
+    assert!(q.output[2].text.contains("no such table: contactz"));
 
     // Closing a query tab needs no confirmation.
     explorer.apply(Command::CloseTab(0));

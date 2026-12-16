@@ -12,5 +12,6 @@ pub mod view;
 
 pub use command::Command;
 pub use view::{
-    GridView, QueryProblemView, QueryView, SqlHighlight, SqlHighlightKind, TreeRow, TreeRowKind,
+    GridView, OutputLineView, QueryPane, QueryProblemView, QueryView, SqlHighlight,
+    SqlHighlightKind, TreeRow, TreeRowKind,
 };
