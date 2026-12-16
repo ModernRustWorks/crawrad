@@ -13,9 +13,11 @@
 //! rewritten by hand would pass the behavioral tests and bring the defect
 //! back.
 
-use crawrad_registry::Registry;
+use crawrad_registry::{PlatformFamily, Registry};
 
 use super::palette::{self, Row};
+
+const DESKTOP: &[PlatformFamily] = &[PlatformFamily::Desktop];
 
 /// The Makepad shell, as text.
 use super::casca::CASCA;
@@ -49,7 +51,7 @@ fn palette_rows_are_flattened_catalog() {
         "the catalog returned no groups for target `{ALVO}`"
     );
 
-    let mut linhas = palette::rows(&reg, ALVO, "", false).into_iter();
+    let mut linhas = palette::rows(&reg, ALVO, "", DESKTOP).into_iter();
     for (grupo, itens) in &esperado {
         assert_eq!(
             linhas.next(),
@@ -84,7 +86,7 @@ fn palette_rows_are_flattened_catalog() {
 #[test]
 fn only_item_stores_a_class() {
     let reg = Registry::builtin();
-    for linha in palette::rows(&reg, ALVO, "", false) {
+    for linha in palette::rows(&reg, ALVO, "", DESKTOP) {
         match linha {
             Row::Section(_) => {
                 assert_eq!(linha.class(), None, "a section label started arming a tool")
@@ -111,7 +113,7 @@ fn only_item_stores_a_class() {
 #[test]
 fn rows_forgotten_by_manual_table_now_arm() {
     let reg = Registry::builtin();
-    let armaveis: Vec<&'static str> = palette::rows(&reg, ALVO, "", false)
+    let armaveis: Vec<&'static str> = palette::rows(&reg, ALVO, "", DESKTOP)
         .iter()
         .filter_map(Row::class)
         .collect();
@@ -168,7 +170,7 @@ fn toolbox_dsl_does_not_hardcode_component_names() {
 /// The classes that the palette offers with a given filter.
 fn classes_com(filtro: &str) -> Vec<&'static str> {
     let reg = Registry::builtin();
-    palette::rows(&reg, ALVO, filtro, false)
+    palette::rows(&reg, ALVO, filtro, DESKTOP)
         .iter()
         .filter_map(Row::class)
         .collect()
@@ -182,10 +184,10 @@ fn classes_com(filtro: &str) -> Vec<&'static str> {
 #[test]
 fn blank_filter_returns_full_catalog() {
     let reg = Registry::builtin();
-    let tudo = palette::rows(&reg, ALVO, "", false);
+    let tudo = palette::rows(&reg, ALVO, "", DESKTOP);
     for branco in ["", "   ", "\t", "\n "] {
         assert_eq!(
-            palette::rows(&reg, ALVO, branco, false),
+            palette::rows(&reg, ALVO, branco, DESKTOP),
             tudo,
             "filter {branco:?} stopped counting as a blank filter"
         );
@@ -240,7 +242,7 @@ fn search_ignores_letter_case() {
 fn search_matches_label_or_class() {
     let reg = Registry::builtin();
     let busca = "list";
-    for linha in palette::rows(&reg, ALVO, busca, false) {
+    for linha in palette::rows(&reg, ALVO, busca, DESKTOP) {
         let Row::Item { class, label, .. } = linha else {
             continue;
         };
@@ -261,7 +263,7 @@ fn search_matches_label_or_class() {
 fn empty_filtered_section_does_not_appear() {
     let reg = Registry::builtin();
     // `treeview` only exists in one group; the others must disappear entirely.
-    let linhas = palette::rows(&reg, ALVO, "treeview", false);
+    let linhas = palette::rows(&reg, ALVO, "treeview", DESKTOP);
     assert!(
         linhas.iter().any(|l| l.class() == Some("TreeView")),
         "`treeview` filter did not find `TreeView`"
@@ -289,7 +291,7 @@ fn empty_filtered_section_does_not_appear() {
 #[test]
 fn filter_with_no_results_shows_empty_list_row() {
     let reg = Registry::builtin();
-    let linhas = palette::rows(&reg, ALVO, "zzqq", false);
+    let linhas = palette::rows(&reg, ALVO, "zzqq", DESKTOP);
     assert_eq!(
         linhas,
         vec![Row::Empty],
@@ -332,7 +334,7 @@ fn toolbox_filter_field_is_not_dead_ui() {
     );
     assert!(
         compacto.contains(
-            "palette::rows(r,crawrad_project::generator::target_key(),&self.filtro,web,)"
+            "palette::rows(r,crawrad_project::generator::target_key(),&self.filtro,&families,)"
         ),
         "Toolbox list stopped being built with the stored filter"
     );

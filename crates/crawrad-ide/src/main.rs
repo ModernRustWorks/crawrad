@@ -113,7 +113,8 @@ fn main() {
     let _ = crawrad_project::installed::ide_catalog();
     crawrad_splash::opening_step(2);
     let reg = crawrad_registry::Registry::builtin();
-    let _ = crate::ide_app::palette::rows(&reg, crawrad_runtime_makepad::ALVO, "", false);
+    let all = crawrad_registry::PlatformFamily::ALL;
+    let _ = crate::ide_app::palette::rows(&reg, crawrad_runtime_makepad::ALVO, "", all);
     // The long one. Everything above takes under 3 ms together, measured;
     // what follows is the UI framework reading and applying the whole
     // shell's DSL, making the window and loading the fonts, and it reports

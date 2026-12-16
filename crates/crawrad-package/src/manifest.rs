@@ -45,7 +45,7 @@
 //! And `Value` was born for this: its doc says, since the first day, that
 //! `Box<dyn Any>` from the old core *"prevented plugin boundary crossing"*.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crawrad_ir::Value;
 use crawrad_ir::drawing::{Area, Axis, Ink, Limit, Stroke, TextSource, Verb};
@@ -55,7 +55,7 @@ use crawrad_registry::external::{
     ExternalChildren, ExternalComponent, ExternalEvent, ExternalKind, ExternalProp,
     ExternalRequirement,
 };
-use crawrad_registry::{Category, TextLine};
+use crawrad_registry::{Category, PlatformFamily, TextLine};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 
@@ -649,6 +649,12 @@ pub struct ComponentEntry {
     /// component.
     #[serde(default, rename = "requires", skip_serializing_if = "Vec::is_empty")]
     pub requires: Vec<RequirementEntry>,
+    /// Platform families this component is available on (empty = all platforms).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<String>,
+    /// Short human-readable reasons why this component is unavailable on specific families.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub platform_reasons: BTreeMap<String, String>,
 }
 
 #[note("manifest-requiremententry")]
@@ -756,6 +762,9 @@ pub struct PropEntry {
     /// that sibling reference points at a component answering to it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_when: Option<(String, String)>,
+    /// Platform families this property applies to (empty = all platforms).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<String>,
 }
 
 #[note("manifest-evententry")]
@@ -766,6 +775,9 @@ pub struct EventEntry {
     /// The handler signature, as the generator writes it.
     #[serde(default = "default_event_signature")]
     pub signature: String,
+    /// Platform families this event applies to (empty = all platforms).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<String>,
 }
 
 fn default_event_signature() -> String {
@@ -955,6 +967,16 @@ impl ComponentEntry {
             text_line: self.text_line.map(TextPlacement::model),
             requires: self.requires.iter().map(RequirementEntry::model).collect(),
             inherits: self.inherits.clone(),
+            platforms: self
+                .platforms
+                .iter()
+                .filter_map(|k| PlatformFamily::from_key(k))
+                .collect(),
+            platform_reasons: self
+                .platform_reasons
+                .iter()
+                .filter_map(|(k, v)| PlatformFamily::from_key(k).map(|f| (f, v.clone())))
+                .collect(),
         })
     }
 
@@ -994,6 +1016,12 @@ impl ComponentEntry {
                 .requires
                 .iter()
                 .map(RequirementEntry::from_model)
+                .collect(),
+            platforms: c.platforms.iter().map(|f| f.key().to_string()).collect(),
+            platform_reasons: c
+                .platform_reasons
+                .iter()
+                .map(|(f, r)| (f.key().to_string(), r.clone()))
                 .collect(),
         }
     }
@@ -1209,6 +1237,11 @@ impl PropEntry {
             item_class: self.item_class.clone(),
             multiline: self.multiline,
             hidden_when: self.hidden_when.clone(),
+            platforms: self
+                .platforms
+                .iter()
+                .filter_map(|k| PlatformFamily::from_key(k))
+                .collect(),
         })
     }
 
@@ -1248,6 +1281,7 @@ impl PropEntry {
             step: step_value(&p.kind),
             multiline: p.multiline,
             hidden_when: p.hidden_when.clone(),
+            platforms: p.platforms.iter().map(|f| f.key().to_string()).collect(),
         }
     }
 }
@@ -1258,6 +1292,11 @@ impl EventEntry {
             name: self.name.clone(),
             display: self.display.clone(),
             signature: self.signature.clone(),
+            platforms: self
+                .platforms
+                .iter()
+                .filter_map(|k| PlatformFamily::from_key(k))
+                .collect(),
         }
     }
 
@@ -1266,6 +1305,7 @@ impl EventEntry {
             name: e.name.clone(),
             display: e.display.clone(),
             signature: e.signature.clone(),
+            platforms: e.platforms.iter().map(|f| f.key().to_string()).collect(),
         }
     }
 }

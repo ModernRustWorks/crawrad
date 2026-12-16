@@ -819,6 +819,7 @@ fn typed_collection_roundtrips_through_file() {
         item_class: Some("GridColumn".to_string()),
         multiline: false,
         hidden_when: None,
+        platforms: Vec::new(),
     };
 
     let comp = ExternalComponent {
@@ -843,6 +844,8 @@ fn typed_collection_roundtrips_through_file() {
         provides: Vec::new(),
         text_line: None,
         requires: Vec::new(),
+        platforms: Vec::new(),
+        platform_reasons: Vec::new(),
     };
 
     let entry = ComponentEntry::from_model(&comp);
@@ -954,6 +957,8 @@ fn icon_roundtrips_through_from_model_serialize_and_parse() {
         provides: Vec::new(),
         text_line: None,
         requires: Vec::new(),
+        platforms: Vec::new(),
+        platform_reasons: Vec::new(),
     };
 
     let entry = ComponentEntry::from_model(&comp);

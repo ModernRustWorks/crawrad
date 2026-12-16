@@ -54,6 +54,8 @@ pub fn action() -> ComponentDesc {
         // form — this is what the classic RAD IDE does in the ActionList editor.
         palette: "",
         display: "Action",
+        platforms: &[],
+        platform_reasons: &[],
         base_name: "action",
         prefix: "act",
         default_size: ICON_SIZE,

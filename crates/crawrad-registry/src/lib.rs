@@ -17,6 +17,7 @@ pub mod actions;
 pub mod class_property;
 pub mod components;
 pub mod external;
+pub mod platform;
 pub mod props;
 mod reference;
 pub mod registration;
@@ -25,6 +26,7 @@ pub use actions::{StandardAction, standard_actions, standard_actions_by_category
 pub use components::*;
 #[cfg(any(test, feature = "test-support"))]
 pub use external::sample_price_edit;
+pub use platform::{PlatformFamily, missing_family};
 pub use props::*;
 
 use crawrad_ir::{Node, Rect, Value};
@@ -86,6 +88,8 @@ pub struct PropDesc {
     /// that sibling reference points at a component answering to the
     /// capability — decided by TYPE, never per component.
     pub hidden_when: Option<(&'static str, &'static str)>,
+    /// Platform families this property applies to (empty = all platforms).
+    pub platforms: &'static [PlatformFamily],
 }
 
 impl PropDesc {
@@ -133,6 +137,7 @@ impl PropDesc {
             item_class: None,
             multiline: false,
             hidden_when: None,
+            platforms: &[],
         }
     }
 
@@ -226,6 +231,17 @@ impl PropDesc {
         self
     }
 
+    /// Restricts this property to the given platform families (empty = all).
+    pub const fn with_platforms(mut self, platforms: &'static [PlatformFamily]) -> Self {
+        self.platforms = platforms;
+        self
+    }
+
+    /// Whether this property is available on `family`.
+    pub fn available_on(&self, family: PlatformFamily) -> bool {
+        self.platforms.is_empty() || self.platforms.contains(&family)
+    }
+
     pub fn kind(&self) -> &'static str {
         self.default.kind()
     }
@@ -270,6 +286,8 @@ pub struct EventDesc {
     pub name: &'static str,
     pub display: &'static str,
     pub signature: &'static str,
+    /// Platform families this event applies to (empty = all platforms).
+    pub platforms: &'static [PlatformFamily],
 }
 
 impl EventDesc {
@@ -278,7 +296,19 @@ impl EventDesc {
             name,
             display,
             signature,
+            platforms: &[],
         }
+    }
+
+    /// Restricts this event to the given platform families (empty = all).
+    pub const fn with_platforms(mut self, platforms: &'static [PlatformFamily]) -> Self {
+        self.platforms = platforms;
+        self
+    }
+
+    /// Whether this event is available on `family`.
+    pub fn available_on(&self, family: PlatformFamily) -> bool {
+        self.platforms.is_empty() || self.platforms.contains(&family)
     }
 
     #[note("eventdesc-method-params")]
@@ -349,9 +379,12 @@ impl From<(&'static str, &'static str, &'static str)> for EventDesc {
             name,
             display,
             signature,
+            platforms: &[],
         }
     }
 }
+
+const DESKTOP_WEB: &[PlatformFamily] = &[PlatformFamily::Desktop, PlatformFamily::Web];
 
 #[note("events")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -361,13 +394,16 @@ impl Events {
     #[note("events-mouse-click")]
     pub const MOUSE_CLICK: EventDesc = EventDesc::new("on_click", "OnClick", "fn(&mut self)");
     pub const MOUSE_DOUBLE_CLICK: EventDesc =
-        EventDesc::new("on_dbl_click", "OnDblClick", "fn(&mut self)");
+        EventDesc::new("on_dbl_click", "OnDblClick", "fn(&mut self)").with_platforms(DESKTOP_WEB);
     pub const MOUSE_ENTER: EventDesc =
-        EventDesc::new("on_mouse_enter", "OnMouseEnter", "fn(&mut self)");
+        EventDesc::new("on_mouse_enter", "OnMouseEnter", "fn(&mut self)")
+            .with_platforms(DESKTOP_WEB);
     pub const MOUSE_LEAVE: EventDesc =
-        EventDesc::new("on_mouse_leave", "OnMouseLeave", "fn(&mut self)");
+        EventDesc::new("on_mouse_leave", "OnMouseLeave", "fn(&mut self)")
+            .with_platforms(DESKTOP_WEB);
     pub const MOUSE_WHEEL: EventDesc =
-        EventDesc::new("on_mouse_wheel", "OnMouseWheel", "fn(&mut self)");
+        EventDesc::new("on_mouse_wheel", "OnMouseWheel", "fn(&mut self)")
+            .with_platforms(DESKTOP_WEB);
     pub const ACTIVATE: EventDesc = EventDesc::new("on_activate", "OnActivate", "fn(&mut self)");
     pub const DEACTIVATE: EventDesc =
         EventDesc::new("on_deactivate", "OnDeactivate", "fn(&mut self)");
@@ -387,7 +423,8 @@ impl Events {
         "on_mouse_move",
         "OnMouseMove",
         "fn(&mut self, e: MouseMoveEvent)",
-    );
+    )
+    .with_platforms(DESKTOP_WEB);
     pub const CHANGE: EventDesc = EventDesc::new("on_change", "OnChange", "fn(&mut self)");
     #[note("events-moved")]
     pub const MOVED: EventDesc = EventDesc::new("on_moved", "OnMoved", "fn(&mut self)");
@@ -682,6 +719,10 @@ pub struct ComponentDesc {
     pub icon: Vec<crawrad_ir::icon::IconStep>,
     /// The base native component this component inherits from, if any.
     pub inherits: Option<&'static str>,
+    /// Platform families this component is available on (empty = all platforms).
+    pub platforms: &'static [PlatformFamily],
+    /// Short human-readable reasons why this component is unavailable on specific families.
+    pub platform_reasons: &'static [(PlatformFamily, &'static str)],
 }
 
 #[note("universal-target")]
@@ -793,6 +834,23 @@ impl ComponentDesc {
         self.targets.is_empty()
             || self.targets.contains(&UNIVERSAL_TARGET)
             || self.targets.contains(&target)
+    }
+
+    /// Whether this component is available on `family`.
+    pub fn available_on(&self, family: PlatformFamily) -> bool {
+        self.platforms.is_empty() || self.platforms.contains(&family)
+    }
+
+    /// Why this component is unavailable on `family`, or `None` if it is available.
+    pub fn unavailable_reason(&self, family: PlatformFamily) -> Option<&'static str> {
+        if self.available_on(family) {
+            return None;
+        }
+        self.platform_reasons
+            .iter()
+            .find(|(f, _)| *f == family)
+            .map(|(_, reason)| *reason)
+            .or(Some("not available on this platform"))
     }
 }
 
@@ -907,6 +965,8 @@ macro_rules! component {
         prefix: $prefix:literal,
         size: ($w:expr, $h:expr),
         $(targets: [$($target:literal),* $(,)?],)?
+        $(platforms: [$($platform:ident),* $(,)?],)?
+        $(platform_reasons: [$(($rf:ident, $rw:literal)),* $(,)?],)?
         $(visual: $visual:expr,)?
         $(emits_code: $emits:expr,)?
         $(children: $children:expr,)?
@@ -948,6 +1008,8 @@ macro_rules! component {
             // Native's icon lives in ClassIcon, not here.
             icon: Vec::new(),
             inherits: None,
+            platforms: $crate::component!(@platforms $([$($platform),*])?),
+            platform_reasons: $crate::component!(@platform_reasons $([$(($rf, $rw)),*])?),
         }
     }};
 
@@ -955,6 +1017,10 @@ macro_rules! component {
     (@base $b:expr) => { $b };
     (@targets) => { $crate::UNIVERSAL_TARGETS };
     (@targets [$($target:expr),*]) => { &[$($target),*] };
+    (@platforms) => { &[] };
+    (@platforms [$($platform:ident),*]) => { &[$($crate::PlatformFamily::$platform),*] };
+    (@platform_reasons) => { &[] };
+    (@platform_reasons [$(($rf:ident, $rw:literal)),*]) => { &[$(($crate::PlatformFamily::$rf, $rw)),*] };
     (@or_no_children) => { $crate::Children::NoChildren };
     (@or_no_children $v:expr) => { $v };
     (@or_false) => { false };

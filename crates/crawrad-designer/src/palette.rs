@@ -44,7 +44,7 @@
 //! opening any window.
 
 use crawrad_note::note;
-use crawrad_registry::{ComponentDesc, Registry};
+use crawrad_registry::{ComponentDesc, PlatformFamily, Registry, missing_family};
 
 #[note("palette-no-match")]
 pub const NO_MATCH: &str = "no component matches";
@@ -89,7 +89,7 @@ impl Row {
                 label,
                 blocked: Some(why),
                 ..
-            } => Some(format!("{label} needs a desktop project: {why}")),
+            } => Some(format!("{label} is unavailable: {why}")),
             _ => None,
         }
     }
@@ -105,7 +105,17 @@ impl Row {
 }
 
 #[note("palette-rows")]
-pub fn rows(registry: &Registry, target: &str, filter: &str, web: bool) -> Vec<Row> {
+pub fn rows(
+    registry: &Registry,
+    target: &str,
+    filter: &str,
+    families: &[PlatformFamily],
+) -> Vec<Row> {
+    let families = if families.is_empty() {
+        &[PlatformFamily::Desktop][..]
+    } else {
+        families
+    };
     let query = filter.trim().to_lowercase();
     let mut out = Vec::new();
     for (group, items) in registry.palette(target) {
@@ -118,10 +128,12 @@ pub fn rows(registry: &Registry, target: &str, filter: &str, web: bool) -> Vec<R
         }
         out.push(Row::Section(group));
         for d in items {
+            let blocked = missing_family(|f| d.available_on(f), families)
+                .map(|f| d.unavailable_reason(f).unwrap_or(f.absence()));
             out.push(Row::Item {
                 class: d.class,
                 label: d.display,
-                blocked: web.then(|| web_block(d.class)).flatten(),
+                blocked,
             });
         }
     }
@@ -129,21 +141,6 @@ pub fn rows(registry: &Registry, target: &str, filter: &str, web: bool) -> Vec<R
         out.push(Row::Empty);
     }
     out
-}
-
-/// Why a component cannot work in a web page (WebAssembly in the browser), if it cannot.
-#[note("palette-web-block")]
-pub fn web_block(class: &str) -> Option<&'static str> {
-    match class {
-        "SqliteProvider" | "SqliteSqlxProvider" => {
-            Some("a web page cannot open a database file on the user's disk")
-        }
-        "PostgresProvider" | "MySqlProvider" | "MsSqlProvider" | "RedisProvider" => {
-            Some("a web page cannot open a network socket to a database server")
-        }
-        "OpenDialog" | "SaveDialog" => Some("a web page has no native file dialog"),
-        _ => None,
-    }
 }
 
 #[note("palette-matches-filter")]
@@ -177,10 +174,19 @@ pub fn to_json_with_rects(
                     class,
                     label,
                     blocked,
-                } => serde_json::json!({ "class": class, "label": label, "disabled": blocked, "rect": rect }),
+                } => serde_json::json!({
+                    "class": class,
+                    "label": label,
+                    "disabled": blocked,
+                    "rect": rect,
+                }),
                 Row::Empty => serde_json::json!({ "empty": NO_MATCH, "rect": rect }),
             }
         })
         .collect();
     serde_json::json!({ "empty_state": null, "filter": filter, "rows": rows })
 }
+
+#[cfg(test)]
+#[path = "test/palette/test.rs"]
+mod tests;

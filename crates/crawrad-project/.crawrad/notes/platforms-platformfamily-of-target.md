@@ -7,7 +7,7 @@ author:
 created: 
 title: "PlatformFamily::of_target"
 tags: []
-signature: "pub fn of_target (target : TargetPlatform) -> Self"
+signature: "pub fn of_target (target : TargetPlatform) -> PlatformFamily"
 ---
 
 The family a build target belongs to. Every target belongs to exactly one.
@@ -16,10 +16,10 @@ The family a build target belongs to. Every target belongs to exactly one.
 
 ```rust
 use crawrad_project::build_settings::TargetPlatform;
-use crawrad_project::platforms::PlatformFamily;
+use crawrad_project::platforms::{PlatformFamily, of_target};
 
 assert_eq!(
-    PlatformFamily::of_target(TargetPlatform::Wasm32),
+    of_target(TargetPlatform::Wasm32),
     PlatformFamily::Web
 );
 ```

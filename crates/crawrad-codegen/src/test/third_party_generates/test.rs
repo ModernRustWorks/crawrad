@@ -49,6 +49,7 @@ fn prop_nome() -> ExternalProp {
         item_class: None,
         multiline: false,
         hidden_when: None,
+        platforms: Vec::new(),
     }
 }
 
@@ -110,6 +111,8 @@ fn catalogo_com_grade_de_terceiro() -> Registry {
         provides: Vec::new(),
         text_line: None,
         requires: Vec::new(),
+        platform_reasons: Vec::new(),
+        platforms: Vec::new(),
     };
     r.register_external(grade)
         .expect("`GradeExterna` passes the seven gate checks");

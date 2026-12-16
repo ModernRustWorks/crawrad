@@ -38,6 +38,7 @@ let prop = PropEntry {
     // run time instead of baking as a design-time literal. `text` is not one.
     runtime_state: false,
     hidden_when: None,
+    platforms: Vec::new(),
 };
 assert_eq!(prop.key, "text");
 ```

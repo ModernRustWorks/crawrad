@@ -402,6 +402,8 @@ fn a_native_class_keeps_its_native_icon() {
         provides: Vec::new(),
         text_line: None,
         requires: Vec::new(),
+        platform_reasons: Vec::new(),
+        platforms: Vec::new(),
     };
     reg.register(comp.into_catalogue());
     let extras = crawrad_project::icon_strip::extra_icons(&reg);

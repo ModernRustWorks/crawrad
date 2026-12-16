@@ -4,7 +4,8 @@ use std::path::Path;
 
 use crate::build_settings::TargetPlatform;
 use crate::platforms::{
-    PlatformFamily, families_of_member, is_multi_platform_member, manifest_block,
+    PlatformFamily, PlatformFamilyTargets as _, families_of_member, is_multi_platform_member,
+    manifest_block, of_target,
 };
 
 /// Writes a `Cargo.toml` carrying `block` and answers what the reader makes of it.
@@ -162,7 +163,7 @@ fn every_build_target_belongs_to_exactly_one_family() {
             owners.len()
         );
         assert_eq!(
-            PlatformFamily::of_target(*target),
+            of_target(*target),
             *owners[0],
             "{target:?}: `of_target` disagrees with `targets()`"
         );

@@ -1,6 +1,9 @@
 //! Tests for `crawrad note` scanning, anchor discovery, and report generation.
 
-use crate::{broken_links_from_cargo_json, extract_notes, inline_notes, missing_docs, scan_notes};
+use crate::{
+    broken_links_from_cargo_json, extract_notes, inline_notes, missing_docs, resign_notes,
+    scan_notes,
+};
 use crawrad_note_format::{NoteFile, NoteKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -2047,4 +2050,27 @@ fn extracting_twice_leaves_one_import_and_changes_nothing_the_second_time() {
 
     assert_eq!(after_first, after_second, "the second run rewrote the file");
     assert_eq!(after_second.matches("use crawrad_note::note;").count(), 1);
+}
+
+#[test]
+fn resign_rewrites_only_the_signature_line_and_clears_the_stale_report() {
+    let tc = create_temp_crate("resign");
+    let note = "---\nid: compute\nkind: doc\ntitle: \"Compute\"\nsignature: \"fn f(a: i32)\"\n---\n\nCompute body.\n";
+    std::fs::write(tc.0.join(".crawrad/notes/compute.md"), note).expect("write note");
+    std::fs::write(
+        tc.0.join("src/lib.rs"),
+        "#[crawrad_note::note(\"compute\")]\nfn f(a: i64) {}\n",
+    )
+    .expect("write lib.rs");
+
+    let report = scan_notes(&tc.0).expect("scan succeeds");
+    assert_eq!(resign_notes(&tc.0, &report.stale).expect("resign"), 1);
+
+    let after = std::fs::read_to_string(tc.0.join(".crawrad/notes/compute.md")).expect("read");
+    assert!(after.contains("Compute body."), "the body is kept: {after}");
+    assert!(
+        !after.contains("a: i32"),
+        "the old signature is gone: {after}"
+    );
+    assert!(scan_notes(&tc.0).expect("rescan").stale.is_empty());
 }

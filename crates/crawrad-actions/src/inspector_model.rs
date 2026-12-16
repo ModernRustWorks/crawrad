@@ -69,7 +69,9 @@
 use std::collections::BTreeSet;
 
 use crawrad_ir::{Document, NodeId, Value};
-use crawrad_registry::{Category, ComponentDesc, PropDesc, Registry};
+use crawrad_registry::{
+    Category, ComponentDesc, PlatformFamily, PropDesc, Registry, missing_family,
+};
 
 /// The editor contract — `#[path]` for the same reason as in `ide_app.rs`:
 /// a module loaded by `#[path]` looks for children in the file's own
@@ -438,13 +440,22 @@ pub fn rows(
     doc: Option<&Document>,
     selection: &[NodeId],
     target: &str,
+    families: &[PlatformFamily],
     tab: Tab,
     open: &BTreeSet<String>,
     folded: &BTreeSet<String>,
 ) -> Vec<Row> {
-    rows_with_columns(registry, doc, selection, target, tab, open, folded, &|_| {
-        None
-    })
+    rows_with_columns(
+        registry,
+        doc,
+        selection,
+        target,
+        families,
+        tab,
+        open,
+        folded,
+        &|_| None,
+    )
 }
 
 #[note("inspector-model-rows-with-columns")]
@@ -453,6 +464,7 @@ pub fn rows_with_columns(
     doc: Option<&Document>,
     selection: &[NodeId],
     target: &str,
+    families: &[PlatformFamily],
     tab: Tab,
     open: &BTreeSet<String>,
     folded: &BTreeSet<String>,
@@ -471,18 +483,28 @@ pub fn rows_with_columns(
         return vec![Row::Notice(NO_DESCRIPTOR)];
     };
 
+    let families = if families.is_empty() {
+        &[PlatformFamily::Desktop][..]
+    } else {
+        families
+    };
     let multi = selection.len() > 1;
 
     if let Tab::Events = tab {
         if multi {
             return vec![Row::Notice(EVENTS_SINGLE_ONLY)];
         }
-        if desc.events.is_empty() {
-            return vec![Row::Notice(NO_EVENTS)];
-        }
-        return desc
+        let events: Vec<_> = desc
             .events
             .iter()
+            // Only what every platform of the project fires (#310).
+            .filter(|e| missing_family(|f| e.available_on(f), families).is_none())
+            .collect();
+        if events.is_empty() {
+            return vec![Row::Notice(NO_EVENTS)];
+        }
+        return events
+            .into_iter()
             .map(|e| {
                 Row::Event(EventRow {
                     event: e.name,
@@ -514,7 +536,10 @@ pub fn rows_with_columns(
         let aberta = !folded.contains(category.label());
         let mut opened = false;
         let mut na_categoria = 0usize;
-        for p in desc.props_for(target).filter(|p| p.category == category) {
+        for p in desc
+            .props_for(target)
+            .filter(|p| p.category == category && families.iter().any(|f| p.available_on(*f)))
+        {
             if shared.as_ref().is_some_and(|c| !c.contains(&p.key)) {
                 continue;
             }
@@ -574,6 +599,14 @@ pub fn rows_with_columns(
             // The sub-rows of a property that folded open come from the editor
             // itself, which is what keeps the assembler from knowing that
             // `Margins` has four sides.
+            // Not on every platform of the project: locked, with the reason (#310).
+            let editor: editor::Editor = match missing_family(|f| p.available_on(f), families) {
+                Some(f) => {
+                    let now = shared_value(doc, selection, p).map(|v| v.describe());
+                    Box::new(Mute::new(now.unwrap_or_default(), f.absence()))
+                }
+                None => editor,
+            };
             let children = editor.children();
             out.push(Row::Prop(PropRow {
                 key: p.key,

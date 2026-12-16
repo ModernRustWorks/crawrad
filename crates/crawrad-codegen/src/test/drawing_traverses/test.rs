@@ -412,6 +412,7 @@ fn catalogo_com_os_cinco_verbos() -> Registry {
         item_class: None,
         multiline: false,
         hidden_when: None,
+        platforms: Vec::new(),
     };
     use crawrad_registry::external::ExternalKind;
     let c = ExternalComponent {
@@ -501,6 +502,8 @@ fn catalogo_com_os_cinco_verbos() -> Registry {
             }),
         ],
         icon: Vec::new(),
+        platform_reasons: Vec::new(),
+        platforms: Vec::new(),
     };
     let mut r = Registry::builtin();
     r.register_external(c).expect("the port accepts");

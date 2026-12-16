@@ -232,17 +232,13 @@ impl IdeApp {
 
     #[note("ide-app-view-state-ideapp-linhas-da-arvore")]
     pub(super) fn linhas_da_arvore(&self) -> Vec<documento::Linha> {
-        self.host
-            .doc()
-            .map(|d| documento::linhas_da_arvore(d.ir()))
-            .unwrap_or_default()
+        let doc = self.host.doc();
+        doc.map_or_else(Vec::new, |d| documento::linhas_da_arvore(d.ir()))
     }
 
     #[note("ide-app-view-state-ideapp-linhas-da-paleta")]
     pub(super) fn linhas_da_paleta(&self) -> Vec<palette::Row> {
-        let web = self
-            .membro()
-            .is_some_and(|m| crawrad_project::web_run::is_web_member(&m));
+        let families = crawrad_project::platforms::active_families();
         self.designer
             .registry
             .as_deref()
@@ -251,7 +247,7 @@ impl IdeApp {
                     r,
                     crawrad_project::generator::target_key(),
                     &self.filtro,
-                    web,
+                    &families,
                 )
             })
             .unwrap_or_default()
@@ -287,6 +283,7 @@ impl IdeApp {
                     self.host.doc().map(|d| d.ir()),
                     &sel,
                     crawrad_project::generator::target_key(),
+                    &crawrad_project::platforms::active_families(),
                     self.aba,
                     &self.grupos_abertos,
                     &self.categorias_fechadas,

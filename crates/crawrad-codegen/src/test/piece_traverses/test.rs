@@ -43,6 +43,7 @@ fn prop(key: &str, kind: ExternalKind, default: Value) -> ExternalProp {
         item_class: None,
         multiline: false,
         hidden_when: None,
+        platforms: Vec::new(),
     }
 }
 
@@ -94,6 +95,8 @@ fn catalogo() -> Registry {
         crate_module: "medidor_de_terceiro".to_string(),
         desenho: Vec::new(),
         icon: Vec::new(),
+        platform_reasons: Vec::new(),
+        platforms: Vec::new(),
     })
     .expect("`Medidor` passes the gate rejections");
     r

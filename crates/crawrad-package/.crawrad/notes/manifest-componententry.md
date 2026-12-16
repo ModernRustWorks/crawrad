@@ -39,6 +39,8 @@ let comp = ComponentEntry {
     icon: Vec::new(),
     requires: Vec::new(),
     inherits: None,
+    platforms: Vec::new(),
+    platform_reasons: Default::default(),
 };
 assert_eq!(comp.class, "Btn");
 ```

@@ -44,6 +44,7 @@ fn acceptable() -> ExternalComponent {
             item_class: None,
             multiline: false,
             hidden_when: None,
+            platforms: Vec::new(),
         }],
         events: Vec::new(),
         targets: vec!["egui".to_string()],
@@ -56,6 +57,8 @@ fn acceptable() -> ExternalComponent {
         text_line: None,
         requires: Vec::new(),
         inherits: None,
+        platforms: Vec::new(),
+        platform_reasons: Vec::new(),
     }
 }
 
@@ -244,6 +247,7 @@ fn duplicate_event_is_refused() {
         name: "on_connect".to_string(),
         display: "OnConnect".to_string(),
         signature: "fn(&mut self)".to_string(),
+        platforms: Vec::new(),
     };
     c.events.push(ev.clone());
     c.events.push(ev);
@@ -418,6 +422,7 @@ fn inheriting_clashing_key_is_refused() {
         item_class: None,
         multiline: false,
         hidden_when: None,
+        platforms: Vec::new(),
     });
     let err = reg.register_external(pe).unwrap_err();
     assert_eq!(

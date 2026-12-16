@@ -11,6 +11,8 @@ pub fn splitter() -> ComponentDesc {
         palette: "Additional",
         prefix: "spl",
         size: (5.0, 100.0),
+        platforms: [Desktop, Web],
+        platform_reasons: [(Mobile, "a phone screen is not split by dragging")],
         // a graphic control, as in the classic RAD IDE: it takes no focus, so
         // it has no TabOrder
         base: control_props(),

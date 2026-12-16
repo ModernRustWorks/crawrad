@@ -11,6 +11,8 @@ pub fn main_menu() -> ComponentDesc {
         palette: "Standard",
         prefix: "mnu",
         size: (ICON_SIZE.0, ICON_SIZE.1),
+        platforms: [Desktop, Web],
+        platform_reasons: [(Mobile, "a phone app has no menu bar")],
         visual: false,
         children: Children::Collection { item: "MenuItem" },
         base: non_visual_props(),
@@ -38,6 +40,8 @@ pub fn menu_item() -> ComponentDesc {
         // form.
         palette: "",
         display: "MenuItem",
+        platforms: &[],
+        platform_reasons: &[],
         base_name: "menu_item",
         prefix: "mni",
         default_size: ICON_SIZE,

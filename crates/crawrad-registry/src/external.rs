@@ -43,7 +43,9 @@
 use crawrad_ir::Value;
 use crawrad_ir::icon::IconStep;
 
-use crate::{Category, Children, ComponentDesc, EventDesc, PropDesc, PropKind, TextLine};
+use crate::{
+    Category, Children, ComponentDesc, EventDesc, PlatformFamily, PropDesc, PropKind, TextLine,
+};
 use crawrad_note::note;
 
 #[note("external-forever")]
@@ -54,6 +56,22 @@ fn forever(s: String) -> &'static str {
 #[note("external-forever-all")]
 fn forever_all(v: Vec<String>) -> &'static [&'static str] {
     let refs: Vec<&'static str> = v.into_iter().map(forever).collect();
+    Box::leak(refs.into_boxed_slice())
+}
+
+fn forever_platforms(v: Vec<PlatformFamily>) -> &'static [PlatformFamily] {
+    if v.is_empty() {
+        return &[];
+    }
+    Box::leak(v.into_boxed_slice())
+}
+
+fn forever_reasons(v: Vec<(PlatformFamily, String)>) -> &'static [(PlatformFamily, &'static str)] {
+    if v.is_empty() {
+        return &[];
+    }
+    let refs: Vec<(PlatformFamily, &'static str)> =
+        v.into_iter().map(|(f, s)| (f, forever(s))).collect();
     Box::leak(refs.into_boxed_slice())
 }
 
@@ -230,6 +248,7 @@ pub struct ExternalProp {
     pub multiline: bool,
     /// `(reference key, capability)`: see `PropDesc::hidden_when`.
     pub hidden_when: Option<(String, String)>,
+    pub platforms: Vec<PlatformFamily>,
 }
 
 impl From<&PropDesc> for ExternalProp {
@@ -249,6 +268,7 @@ impl From<&PropDesc> for ExternalProp {
             item_class: p.item_class.map(|s| s.to_string()),
             multiline: p.multiline,
             hidden_when: p.hidden_when.map(|(k, c)| (k.to_string(), c.to_string())),
+            platforms: p.platforms.to_vec(),
         }
     }
 }
@@ -270,6 +290,7 @@ impl ExternalProp {
             item_class: self.item_class.map(forever),
             multiline: self.multiline,
             hidden_when: self.hidden_when.map(|(k, c)| (forever(k), forever(c))),
+            platforms: forever_platforms(self.platforms),
         }
     }
 }
@@ -282,6 +303,7 @@ pub struct ExternalEvent {
     /// The Rust signature of the handler, as the generator writes it —
     /// `fn(&mut self)`.
     pub signature: String,
+    pub platforms: Vec<PlatformFamily>,
 }
 
 impl From<&EventDesc> for ExternalEvent {
@@ -290,6 +312,7 @@ impl From<&EventDesc> for ExternalEvent {
             name: e.name.to_string(),
             display: e.display.to_string(),
             signature: e.signature.to_string(),
+            platforms: e.platforms.to_vec(),
         }
     }
 }
@@ -300,6 +323,7 @@ impl ExternalEvent {
             name: forever(self.name),
             display: forever(self.display),
             signature: forever(self.signature),
+            platforms: forever_platforms(self.platforms),
         }
     }
 }
@@ -345,6 +369,8 @@ pub struct ExternalComponent {
     pub icon: Vec<IconStep>,
     /// The base native component this component inherits from, if any.
     pub inherits: Option<String>,
+    pub platforms: Vec<PlatformFamily>,
+    pub platform_reasons: Vec<(PlatformFamily, String)>,
 }
 
 #[note("external-externalrequirement")]
@@ -402,6 +428,12 @@ impl From<&ComponentDesc> for ExternalComponent {
             desenho: d.desenho.clone(),
             icon: d.icon.clone(),
             inherits: d.inherits.map(|s| s.to_string()),
+            platforms: d.platforms.to_vec(),
+            platform_reasons: d
+                .platform_reasons
+                .iter()
+                .map(|(f, r)| (*f, (*r).to_string()))
+                .collect(),
         }
     }
 }
@@ -443,6 +475,8 @@ impl ExternalComponent {
             desenho: self.desenho,
             icon: self.icon,
             inherits: self.inherits.map(forever),
+            platforms: forever_platforms(self.platforms),
+            platform_reasons: forever_reasons(self.platform_reasons),
         }
     }
 }
@@ -478,6 +512,7 @@ pub fn sample_price_edit() -> ExternalComponent {
                 item_class: None,
                 multiline: false,
                 hidden_when: None,
+                platforms: Vec::new(),
             },
             ExternalProp {
                 key: "decimals".to_string(),
@@ -494,6 +529,7 @@ pub fn sample_price_edit() -> ExternalComponent {
                 item_class: None,
                 multiline: false,
                 hidden_when: None,
+                platforms: Vec::new(),
             },
         ],
         events: Vec::new(),
@@ -506,6 +542,8 @@ pub fn sample_price_edit() -> ExternalComponent {
         provides: Vec::new(),
         text_line: None,
         requires: Vec::new(),
+        platforms: Vec::new(),
+        platform_reasons: Vec::new(),
     }
 }
 

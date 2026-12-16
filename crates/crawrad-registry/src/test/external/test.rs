@@ -66,6 +66,7 @@ fn the_kind_keeps_its_own_payload() {
         item_class: None,
         multiline: false,
         hidden_when: None,
+        platforms: Vec::new(),
     };
     let back = ExternalComponent {
         class: "X".to_string(),
@@ -89,6 +90,8 @@ fn the_kind_keeps_its_own_payload() {
         text_line: None,
         requires: Vec::new(),
         inherits: None,
+        platforms: Vec::new(),
+        platform_reasons: Vec::new(),
     }
     .into_catalogue();
 

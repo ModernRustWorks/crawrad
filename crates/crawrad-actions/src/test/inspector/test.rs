@@ -439,6 +439,7 @@ fn the_window_an_opening_shows_comes_from_the_row_editor() {
         Some(d.ir()),
         &["Memo1".to_string()],
         "",
+        &[crawrad_registry::PlatformFamily::Desktop],
         Tab::Properties,
         &none,
         &none,
@@ -451,6 +452,7 @@ fn the_window_an_opening_shows_comes_from_the_row_editor() {
         Some(d.ir()),
         &["form_main".to_string()],
         "",
+        &[crawrad_registry::PlatformFamily::Desktop],
         Tab::Properties,
         &none,
         &none,
@@ -472,6 +474,7 @@ fn the_window_an_opening_shows_comes_from_the_row_editor() {
         Some(&ir),
         &["ListBox1".to_string()],
         "",
+        &[crawrad_registry::PlatformFamily::Desktop],
         Tab::Properties,
         &none,
         &none,
@@ -863,6 +866,7 @@ fn rows_json_reports_what_the_panel_shows() {
         Some(d.ir()),
         &["Memo1".to_string()],
         "",
+        &[crawrad_registry::PlatformFamily::Desktop],
         Tab::Properties,
         &open,
         &none,
@@ -898,6 +902,15 @@ fn rows_json_reports_what_the_panel_shows() {
         serde_json::json!([10.0, 20.0, 100.0, 24.0])
     );
 
-    let empty = rows_json(&rows(&r, None, &[], "", Tab::Properties, &none, &none));
+    let empty = rows_json(&rows(
+        &r,
+        None,
+        &[],
+        "",
+        &[crawrad_registry::PlatformFamily::Desktop],
+        Tab::Properties,
+        &none,
+        &none,
+    ));
     assert!(empty["rows"][0]["notice"].is_string());
 }

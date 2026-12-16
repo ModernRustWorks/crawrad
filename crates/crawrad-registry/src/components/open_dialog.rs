@@ -11,6 +11,11 @@ pub fn open_dialog() -> ComponentDesc {
         palette: "Dialogs",
         prefix: "dlg_open",
         size: (ICON_SIZE.0, ICON_SIZE.1),
+        platforms: [Desktop],
+        platform_reasons: [
+            (Mobile, "a phone app has no native file dialog"),
+            (Web, "a web page has no native file dialog"),
+        ],
         visual: false,
         base: non_visual_props(),
         props: [

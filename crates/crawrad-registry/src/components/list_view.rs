@@ -47,6 +47,8 @@ pub fn list_column() -> ComponentDesc {
         class: "ListColumn",
         palette: "",
         display: "ListColumn",
+        platforms: &[],
+        platform_reasons: &[],
         base_name: "list_column",
         prefix: "lvc",
         default_size: ICON_SIZE,

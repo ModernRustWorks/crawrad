@@ -18,6 +18,6 @@ The tooltip of a greyed Toolbox row, worded as a greyed menu row's.
 use crawrad_designer::palette::Row;
 
 let row = Row::Item { class: "SqliteProvider", label: "SQLite", blocked: Some("no disk") };
-assert_eq!(row.hint().as_deref(), Some("SQLite needs a desktop project: no disk"));
+assert_eq!(row.hint().as_deref(), Some("SQLite is unavailable: no disk"));
 assert_eq!(row.class(), None);
 ```

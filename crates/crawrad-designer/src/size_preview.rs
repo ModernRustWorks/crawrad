@@ -3,15 +3,8 @@
 use crate::layout;
 use crawrad_doc::Doc;
 use crawrad_ir::{Document, NodeId, Rect, Value};
+pub use crawrad_registry::PlatformFamily as SizePlatform;
 use crawrad_registry::Registry;
-
-/// Target platform presets for the sizes tab.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SizePlatform {
-    Desktop,
-    Mobile,
-    Web,
-}
 
 /// A size preset with a display name and viewport dimensions.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,9 +56,9 @@ pub fn presets(platform: SizePlatform) -> Vec<SizePreset> {
                 height: 1180,
             },
             SizePreset {
-                name: "Desktop".to_string(),
-                width: 1280,
-                height: 800,
+                name: "Phone landscape".to_string(),
+                width: 844,
+                height: 390,
             },
             SizePreset {
                 name: "Large phone".to_string(),
@@ -110,6 +103,26 @@ pub fn presets_shown(platform: SizePlatform) -> Vec<bool> {
         SizePlatform::Mobile => vec![true, true, false, false, false],
         SizePlatform::Web => vec![true, true, true, false],
     }
+}
+
+/// Union of presets and initial visibility across `families`, deduplicated by dimensions.
+pub fn presets_for(families: &[SizePlatform]) -> Vec<(SizePreset, bool)> {
+    let families = if families.is_empty() {
+        &[SizePlatform::Desktop][..]
+    } else {
+        families
+    };
+    let mut out: Vec<(SizePreset, bool)> = Vec::new();
+    for &f in families {
+        for (preset, shown) in presets(f).into_iter().zip(presets_shown(f)) {
+            if !out.iter().any(|(existing, _)| {
+                existing.width == preset.width && existing.height == preset.height
+            }) {
+                out.push((preset, shown));
+            }
+        }
+    }
+    out
 }
 
 /// Lays out a form at a specific viewport size.
@@ -261,13 +274,20 @@ pub struct SizePreview {
 
 impl SizePreview {
     pub fn new(platform: SizePlatform) -> Self {
-        let presets = presets(platform);
-        let shown = presets_shown(platform);
-        let sizes = presets.into_iter().zip(shown).collect();
+        Self::for_families(&[platform])
+    }
+
+    /// Creates a `SizePreview` initialized with the union of presets for `families`.
+    pub fn for_families(families: &[SizePlatform]) -> Self {
         Self {
-            sizes,
+            sizes: presets_for(families),
             custom: Vec::new(),
         }
+    }
+
+    /// Refreshes preset sizes for `families` while keeping custom sizes intact.
+    pub fn set_families(&mut self, families: &[SizePlatform]) {
+        self.sizes = presets_for(families);
     }
 
     pub fn toggle(&mut self, i: usize) {

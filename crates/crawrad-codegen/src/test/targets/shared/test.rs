@@ -46,6 +46,8 @@ fn shortcut_piece_is_derived_for_third_party_class_and_collection() {
         crate_module: "",
         desenho: Vec::new(),
         icon: Vec::new(),
+        platform_reasons: &[],
+        platforms: &[],
     };
     reg.register(custom_action);
 
@@ -73,6 +75,8 @@ fn shortcut_piece_is_derived_for_third_party_class_and_collection() {
         crate_module: "",
         desenho: Vec::new(),
         icon: Vec::new(),
+        platform_reasons: &[],
+        platforms: &[],
     };
     reg.register(custom_action_list);
 

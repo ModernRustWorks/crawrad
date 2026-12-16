@@ -846,6 +846,8 @@ fn egui_state_struct_of_derives_custom_component_and_timer_valves() {
         crate_module: "",
         desenho: Vec::new(),
         icon: Vec::new(),
+        platform_reasons: &[],
+        platforms: &[],
     };
     reg.register(custom_desc);
 
@@ -930,6 +932,8 @@ fn egui_state_init_of_derives_custom_component_and_timer() {
         crate_module: "",
         desenho: Vec::new(),
         icon: Vec::new(),
+        platform_reasons: &[],
+        platforms: &[],
     };
     reg.register(custom_desc);
 
@@ -2221,6 +2225,7 @@ fn external_event_with_signature_produces_typed_stub_egui() {
             name: "on_limit".to_string(),
             display: "OnLimit".to_string(),
             signature: "value: i64".to_string(),
+            platforms: Vec::new(),
         });
     reg.register_external(price).expect("PriceEdit registers");
 

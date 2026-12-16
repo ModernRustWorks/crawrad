@@ -11,6 +11,8 @@ pub fn popup_menu() -> ComponentDesc {
         palette: "Standard",
         prefix: "pop",
         size: (ICON_SIZE.0, ICON_SIZE.1),
+        platforms: [Desktop, Web],
+        platform_reasons: [(Mobile, "there is no right click on a phone")],
         visual: false,
         children: Children::Collection { item: "MenuItem" },
         base: non_visual_props(),

@@ -7,7 +7,7 @@ author:
 created: 
 title: "rows"
 tags: []
-signature: "pub fn rows (registry : & Registry , target : & str , filter : & str , web : bool) -> Vec < Row >"
+signature: "pub fn rows (registry : & Registry , target : & str , filter : & str , families : & [PlatformFamily] ,) -> Vec < Row >"
 ---
 
 Returns the filtered Toolbox rows in display order.
@@ -36,9 +36,9 @@ listed but greyed: its row carries the reason from [`web_block`].
 
 ```rust
 use crawrad_designer::palette::rows;
-use crawrad_registry::Registry;
+use crawrad_registry::{PlatformFamily, Registry};
 
 let reg = Registry::builtin();
-let list = rows(&reg, "makepad", "", false);
+let list = rows(&reg, "makepad", "", &[PlatformFamily::Desktop]);
 assert!(!list.is_empty());
 ```
