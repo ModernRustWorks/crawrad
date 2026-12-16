@@ -484,11 +484,6 @@ impl GridBody {
         self.redraw(cx);
     }
 
-    fn set_selected_row(&mut self, cx: &mut Cx, selected_row: Option<usize>) {
-        self.selected_row = selected_row;
-        self.redraw(cx);
-    }
-
     fn recompute_widths(&mut self) {
         let cw = if self.char_width > 0.0 {
             self.char_width
@@ -531,45 +526,42 @@ impl Widget for GridBody {
             self.redraw(cx);
             return;
         }
-        match event.hits(cx, self.area) {
-            Hit::FingerDown(fe) => {
-                if let Some((row, col)) = cell_at_point(
-                    fe.abs,
+        if let Hit::FingerDown(fe) = event.hits(cx, self.area)
+            && let Some((row, col)) = cell_at_point(
+                fe.abs,
+                &self.widths,
+                self.data.rows.len(),
+                HEADER_HEIGHT,
+                ROW_HEIGHT,
+                self.rect.pos,
+                self.scroll,
+            )
+        {
+            if fe.tap_count >= 2 {
+                if let Some(rect) = cell_rect(
+                    row,
+                    col,
                     &self.widths,
-                    self.data.rows.len(),
                     HEADER_HEIGHT,
                     ROW_HEIGHT,
                     self.rect.pos,
                     self.scroll,
                 ) {
-                    if fe.tap_count >= 2 {
-                        if let Some(rect) = cell_rect(
-                            row,
-                            col,
-                            &self.widths,
-                            HEADER_HEIGHT,
-                            ROW_HEIGHT,
-                            self.rect.pos,
-                            self.scroll,
-                        ) {
-                            cx.widget_action(
-                                self.widget_uid(),
-                                &scope.path,
-                                GridBodyAction::EditCell { row, col, rect },
-                            );
-                        }
-                    } else {
-                        self.selected_row = Some(row);
-                        self.redraw(cx);
-                        cx.widget_action(
-                            self.widget_uid(),
-                            &scope.path,
-                            GridBodyAction::SelectRow(row),
-                        );
-                    }
+                    cx.widget_action(
+                        self.widget_uid(),
+                        &scope.path,
+                        GridBodyAction::EditCell { row, col, rect },
+                    );
                 }
+            } else {
+                self.selected_row = Some(row);
+                self.redraw(cx);
+                cx.widget_action(
+                    self.widget_uid(),
+                    &scope.path,
+                    GridBodyAction::SelectRow(row),
+                );
             }
-            _ => {}
         }
     }
 
@@ -822,7 +814,7 @@ impl Widget for DataGridView {
         }
         let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
         let body = self.view.widget(id!(main.grid_body));
-        if let Some(mut gb) = body.borrow_mut::<GridBody>() {
+        if let Some(gb) = body.borrow_mut::<GridBody>() {
             let body_uid = gb.widget_uid();
             for a in &actions {
                 if let Some(w) = a.downcast_ref::<WidgetAction>()
