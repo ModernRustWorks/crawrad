@@ -61,7 +61,7 @@ pub const MIN_COPIES: usize = 3;
 /// caller anywhere in the workspace: each was a duplicated signature block
 /// standing for nothing, and they are gone.
 /// Measured by the gate itself: it refused 319 and printed 317.
-pub const MAX_DUPLICATED_WINDOWS: usize = 317;
+pub const MAX_DUPLICATED_WINDOWS: usize = 316;
 
 /// A code window duplicated at multiple locations within a crate.
 #[derive(Debug, PartialEq, Eq, Clone)]

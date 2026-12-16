@@ -17,5 +17,5 @@ Every panel, in the order a fresh layout lays them out left to right.
 ```rust
 use crawrad_actions::Panel;
 
-assert_eq!(Panel::ALL.len(), 17);
+assert_eq!(Panel::ALL.len(), 19);
 ```

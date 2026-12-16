@@ -257,6 +257,51 @@ live_design! {
         }
     }
 
+    // One tab per open table, as the editor's file tabs sit inside Design.
+    // One tab per open table, as the editor's file tabs sit inside Design.
+    // The name IS the button: a `Fill` button inside a `Fit` tab measures 0.
+    GridTab = <View> {
+        width: Fit, height: Fill,
+        flow: Right, align: { y: 0.5 },
+        padding: { right: 8.0 },
+        spacing: 4.0,
+        show_bg: true,
+        draw_bg: {
+            instance active: 0.0
+            fn pixel(self) -> vec4 {
+                if self.active > 0.5 && self.pos.y * self.rect_size.y < 2.0 {
+                    return #e8622c;
+                }
+                return mix(#x202124, #x1b1c1e, self.active);
+            }
+        }
+        tab_btn = <Button> {
+            width: Fit, height: Fill,
+            padding: { left: 14.0, right: 4.0 },
+            text: ""
+            draw_text: {
+                text_style: <THEME_FONT_REGULAR> { font_size: 8.5 }
+                color: #d4d6d9, color_hover: #ffffff, color_down: #ffffff
+            }
+            draw_bg: { border_size: 0.0, color: #x00000000, color_hover: #x00000000, color_down: #x00000000 }
+        }
+        // Unsaved changes: an orange dot, drawn, never a glyph.
+        dirty = <View> {
+            visible: false,
+            width: 6.0, height: 6.0,
+            show_bg: true,
+            draw_bg: {
+                fn pixel(self) -> vec4 {
+                    let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                    sdf.circle(3.0, 3.0, 3.0);
+                    sdf.fill(#e8622c);
+                    return sdf.result;
+                }
+            }
+        }
+        tab_close = <GridCloseXBtn> {}
+    }
+
     GridChip = <RoundedView> {
         width: Fit, height: 22.0,
         padding: { left: 8.0, right: 6.0 },
@@ -302,6 +347,19 @@ live_design! {
         main = <View> {
             width: Fill, height: Fill,
             flow: Down,
+
+            // A `PortalList` draws no background: its frame does.
+            tabs_bar = <View> {
+                width: Fill, height: 30.0,
+                show_bg: true,
+                draw_bg: { color: #x202124 }
+                tabs_list = <PortalList> {
+                    width: Fill, height: Fill,
+                    flow: Right,
+                    scroll_bar: <ScrollBar> { bar_size: 0.0 }
+                    GridTab = <GridTab> {}
+                }
+            }
 
             toolbar = <View> {
                 width: Fill, height: 38.0,
@@ -849,7 +907,24 @@ impl Widget for DataGridView {
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
         let chips_list = self.view.portal_list(id!(main.toolbar.chips_list));
+        let tabs_list = self.view.portal_list(id!(main.tabs_bar.tabs_list));
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
+            if let Some(mut list) = tabs_list.borrow_mut_if_eq(&step) {
+                list.set_item_range(cx, 0, self.data.tabs.len());
+                while let Some(i) = list.next_visible_item(cx) {
+                    let Some(name) = self.data.tabs.get(i) else {
+                        continue;
+                    };
+                    let item = list.item(cx, i, live_id!(GridTab));
+                    let active = if i == self.data.active_tab { 1.0 } else { 0.0 };
+                    item.apply_over(cx, live! { draw_bg: { active: (active) } });
+                    item.button(id!(tab_btn)).set_text(cx, name);
+                    item.view(id!(dirty))
+                        .set_visible(cx, self.data.dirty_tabs.contains(&i));
+                    item.draw_all(cx, scope);
+                }
+                continue;
+            }
             if let Some(mut list) = chips_list.borrow_mut_if_eq(&step) {
                 list.set_item_range(cx, 0, self.data.filters.len());
                 while let Some(i) = list.next_visible_item(cx) {
@@ -1090,6 +1165,15 @@ impl DataGridView {
                     op_index: self.filter_op_idx,
                     value,
                 });
+            }
+        }
+        let tabs = self.view.portal_list(id!(main.tabs_bar.tabs_list));
+        for (i, item) in tabs.items_with_actions(actions) {
+            if item.button(id!(tab_close)).clicked(actions) {
+                return Some(Command::CloseTab(i));
+            }
+            if item.button(id!(tab_btn)).clicked(actions) {
+                return Some(Command::SelectTab(i));
             }
         }
         let chips = self.view.portal_list(id!(main.toolbar.chips_list));

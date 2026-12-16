@@ -22,4 +22,8 @@ pub enum Command {
     },
     Save,
     Discard,
+    /// Show the table tab at this index.
+    SelectTab(usize),
+    /// Close the table tab at this index; refused while it holds unsaved changes.
+    CloseTab(usize),
 }

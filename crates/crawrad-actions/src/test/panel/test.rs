@@ -331,6 +331,8 @@ fn tab_and_template_names_never_change() {
         ("tab_testoutput", "PanelTestoutput"),
         ("tab_formcheck", "PanelFormcheck"),
         ("tab_output", "PanelOutput"),
+        ("tab_data", "PanelData"),
+        ("tab_data_grid", "PanelData_grid"),
     ];
     for (tab, template) in expected {
         assert!(

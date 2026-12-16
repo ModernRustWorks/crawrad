@@ -466,12 +466,11 @@ impl IdeApp {
             }
         }
         if let Some((tabs, at)) = dock::group_of(&arrangement, layout::tab_of(Panel::Design)) {
-            let labels: Vec<String> = tabs
+            let refs: Vec<&str> = tabs
                 .iter()
                 .filter_map(|t| layout::panel_of_tab(*t))
-                .map(|p| self.panel_tab_label(p))
+                .map(|p| p.label())
                 .collect();
-            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
             let show = tabs.len() > 1;
             for p in [Panel::Design, Panel::DataGrid] {
                 let item = self.dock().item(layout::tab_of(p));
@@ -482,22 +481,13 @@ impl IdeApp {
         }
     }
 
-    fn panel_tab_label(&self, p: Panel) -> String {
-        if p == Panel::DataGrid
-            && let Some(t) = self.data_explorer.active_table_name()
-        {
-            return t.to_string();
-        }
-        p.label().to_string()
-    }
-
     #[note("ide-app-arrangement-ideapp-escrever-rotulos-das-abas")]
     pub(super) fn escrever_rotulos_das_abas(&mut self, cx: &mut Cx) {
         let arranjo = self.arranjo();
         for p in Panel::ALL {
             let aba = layout::tab_of(*p);
             if arranjo.contains_key(&aba) {
-                self.dock().set_tab_title(cx, aba, self.panel_tab_label(*p));
+                self.dock().set_tab_title(cx, aba, p.label().to_string());
             }
         }
         self.paint_area_tabs(cx);

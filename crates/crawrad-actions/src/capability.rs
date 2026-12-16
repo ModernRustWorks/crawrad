@@ -931,6 +931,19 @@ pub struct PaletteItem {
     pub shortcut: Option<String>,
 }
 
+#[note("capability-palette-row")]
+pub fn palette_row(item: &PaletteItem) -> String {
+    let path = match crate::by_id(&item.id) {
+        Some(a) => crate::menu_path(&a),
+        None if item.group.is_empty() => item.label.clone(),
+        None => format!("{}: {}", item.group, item.label),
+    };
+    match &item.shortcut {
+        Some(sc) => format!("{path}  ({sc})"),
+        None => path,
+    }
+}
+
 #[note("capability-search-commands")]
 pub fn search_commands(registry: &CapabilityRegistry, filter: &str) -> Vec<PaletteItem> {
     let term = filter

@@ -204,30 +204,29 @@ impl AppMain for IdeApp {
             if popup.visible() && !list.contains(at) && !clock.area().rect(cx).contains(at) {
                 self.close_history(cx);
             }
-            let chat = self.painel(Panel::Chat);
-            if let Some(p) = [
+            // Each chat popup closes on a press outside itself and its anchor;
+            // both are checked, so two open popups both close.
+            let anchors = [
                 (
                     id!(ai_context_popup),
-                    chat.widget(id!(ai_tools_bar.btn_ai_attach)).area().rect(cx),
+                    self.chat_tool("btn_ai_attach").area().rect(cx),
                 ),
                 (
                     id!(ai_slash_popup),
                     self.get_chat_prompt_input().area().rect(cx),
                 ),
-            ]
-            .into_iter()
-            .find_map(|(id, anchor)| {
-                let popup = chat.view(id);
-                let pr = popup.area().rect(cx);
-                (popup.visible()
-                    && pr.size.x > 10.0
-                    && pr.size.y > 10.0
-                    && !pr.contains(at)
-                    && !(anchor.size.x > 0.0 && anchor.size.y > 0.0 && anchor.contains(at)))
-                .then_some(popup)
-            }) {
-                p.set_visible(cx, false);
-                chat.redraw(cx);
+            ];
+            for (popup_id, anchor) in anchors {
+                let popup = self.painel(Panel::Chat).view(popup_id);
+                let rect = popup.area().rect(cx);
+                let outside_popup =
+                    rect.size.x > 10.0 && rect.size.y > 10.0 && !rect.contains(md.abs);
+                let outside_anchor =
+                    !(anchor.size.x > 0.0 && anchor.size.y > 0.0 && anchor.contains(md.abs));
+                if popup.visible() && outside_popup && outside_anchor {
+                    popup.set_visible(cx, false);
+                    self.painel(Panel::Chat).redraw(cx);
+                }
             }
             if md.button.is_primary() {
                 let duplo = crawrad_runtime_makepad::canvas::is_double_tap(

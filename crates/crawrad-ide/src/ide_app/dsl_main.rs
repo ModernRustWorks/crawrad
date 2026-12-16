@@ -253,7 +253,9 @@ pub CrawradMainUi = <Window> {
                             PanelData = <CrawradPanelLeft> {
                                 data_tree = <DataTreeView> {}
                             }
-                            PanelData_grid = <CrawradPanel> { <DataGridPanelBody> {} }
+                            PanelData_grid = <CrawradPanel> {
+                                data_body = <DataGridPanelBody> {}
+                            }
                             PanelTestoutput = <CrawradPanel> {
                                 flow: Down,
                                 to_header = <CrawradAreaHeader> {}

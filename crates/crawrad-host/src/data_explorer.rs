@@ -168,6 +168,8 @@ impl DataExplorer {
             Command::Edit { row, column, text } => self.edit(row, &column, &text),
             Command::Save => self.save(),
             Command::Discard => self.discard(),
+            Command::SelectTab(i) => self.select_tab(i),
+            Command::CloseTab(i) => self.close_tab(i),
         }
         applied
     }
@@ -657,7 +659,45 @@ impl DataExplorer {
             pending_count: tab.pending_count(),
             footer: tab.footer(),
             last_error: self.last_error.clone(),
+            tabs: self.tabs.iter().map(|t| t.table.clone()).collect(),
+            active_tab: self.active.unwrap_or(0),
+            dirty_tabs: (self.tabs.iter().enumerate())
+                .filter(|(_, t)| t.pending_count() > 0)
+                .map(|(i, _)| i)
+                .collect(),
         }
+    }
+
+    /// Shows the table tab at `index`.
+    pub fn select_tab(&mut self, index: usize) {
+        if index < self.tabs.len() {
+            self.active = Some(index);
+            self.last_error = None;
+        }
+    }
+
+    /// Closes the table tab at `index`. A tab holding unsaved changes stays
+    /// open and says why: closing it would lose them without a word.
+    pub fn close_tab(&mut self, index: usize) {
+        let Some(tab) = self.tabs.get(index) else {
+            return;
+        };
+        if tab.pending_count() > 0 {
+            self.active = Some(index);
+            self.last_error = Some(format!(
+                "{} has unsaved changes: Save or Discard them before closing",
+                tab.table
+            ));
+            return;
+        }
+        self.tabs.remove(index);
+        self.last_error = None;
+        self.active = match self.active {
+            _ if self.tabs.is_empty() => None,
+            Some(a) if a > index => Some(a - 1),
+            Some(a) => Some(a.min(self.tabs.len() - 1)),
+            None => None,
+        };
     }
 }
 

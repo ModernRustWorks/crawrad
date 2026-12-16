@@ -26,11 +26,9 @@ impl IdeApp {
         dock.item(layout::tab_of(Panel::Data))
             .data_tree_view(id!(data_tree))
             .set_rows(cx, self.data_explorer.tree_rows());
-        if self.data_explorer.active_table_name().is_some() {
-            dock.item(layout::tab_of(Panel::DataGrid))
-                .data_grid_view(id!(data_grid))
-                .set_view(cx, self.data_explorer.grid_view());
-        }
+        dock.item(layout::tab_of(Panel::DataGrid))
+            .data_grid_view(id!(data_grid))
+            .set_view(cx, self.data_explorer.grid_view());
     }
 
     pub(super) fn data_explorer_actions(&mut self, cx: &mut Cx, actions: &Actions) {
@@ -48,7 +46,6 @@ impl IdeApp {
             any = true;
             if self.data_explorer.apply(cmd).show_grid {
                 self.show_panel(cx, Panel::DataGrid);
-                self.escrever_rotulos_das_abas(cx);
             }
         }
         if any {

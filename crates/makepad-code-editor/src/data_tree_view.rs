@@ -84,33 +84,12 @@ live_design! {
     use link::shaders::*;
     use link::widgets::*;
     use link::theme::*;
+    use crate::tests_panel_view::TestChevron;
 
     DataTreeChevron = <View> {
         width: 14.0, height: 14.0,
         flow: Overlay,
-        chevron_glyph = <View> {
-            width: 14.0, height: 14.0,
-            show_bg: true,
-            draw_bg: {
-                instance open: 1.0
-                instance shown: 1.0
-                fn pixel(self) -> vec4 {
-                    let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                    let c = self.rect_size * 0.5;
-                    if self.open > 0.5 {
-                        sdf.move_to(c.x - 3.0, c.y - 1.5);
-                        sdf.line_to(c.x, c.y + 1.5);
-                        sdf.line_to(c.x + 3.0, c.y - 1.5);
-                    } else {
-                        sdf.move_to(c.x - 1.5, c.y - 3.0);
-                        sdf.line_to(c.x + 1.5, c.y);
-                        sdf.line_to(c.x - 1.5, c.y + 3.0);
-                    }
-                    sdf.stroke(#x8d9095 * self.shown, 1.2);
-                    return sdf.result;
-                }
-            }
-        }
+        chevron_glyph = <TestChevron> { width: 14.0, height: 14.0 }
         chevron_btn = <Button> {
             width: Fill, height: Fill, margin: 0.0, padding: 0.0, text: ""
             draw_bg: { border_size: 0.0, color: #x00000000, color_hover: #x00000000, color_down: #x00000000 }

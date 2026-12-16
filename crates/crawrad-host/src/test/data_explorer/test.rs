@@ -185,3 +185,55 @@ fn apply_insert_filter_and_discard() {
     let grid = explorer.grid_view();
     assert_eq!(grid.footer, "0 of 0 rows · filtered");
 }
+
+#[test]
+fn one_tab_per_table_and_a_tab_with_unsaved_changes_refuses_to_close() {
+    let page = |table: &str| {
+        format!(
+            r#"{{"columns": ["id", "{table}_name"], "kinds": ["INTEGER", "TEXT"],
+                "key": ["id"], "rows": [["1", "x"]], "total": 1}}"#
+        )
+    };
+    let probe = Arc::new(FakeProbe::new(vec![
+        Ok(page("contacts")),
+        Ok(page("orders")),
+    ]));
+    let mut explorer = DataExplorer::with_probe(probe);
+    explorer.open_table("sqlite://c.db", "contacts");
+    wait_pump(&mut explorer);
+    explorer.open_table("sqlite://c.db", "orders");
+    wait_pump(&mut explorer);
+    // Opening an open table focuses its tab: no third tab, no reload.
+    explorer.open_table("sqlite://c.db", "contacts");
+    let grid = explorer.grid_view();
+    assert_eq!(grid.tabs, ["contacts", "orders"]);
+    assert_eq!(grid.active_tab, 0);
+
+    explorer.apply(Command::SelectTab(1));
+    assert_eq!(explorer.grid_view().columns, ["id", "orders_name"]);
+
+    explorer.apply(Command::SelectTab(0));
+    explorer.apply(Command::Edit {
+        row: 0,
+        column: "contacts_name".into(),
+        text: "y".into(),
+    });
+    explorer.apply(Command::SelectTab(1));
+    assert!(explorer.grid_view().dirty_tabs.contains(&0));
+
+    explorer.apply(Command::CloseTab(0));
+    let grid = explorer.grid_view();
+    assert_eq!(grid.tabs.len(), 2, "unsaved changes keep the tab open");
+    assert_eq!(grid.active_tab, 0, "and the refused tab comes to the front");
+    assert!(grid.last_error.unwrap().contains("unsaved changes"));
+
+    explorer.apply(Command::Discard);
+    explorer.apply(Command::CloseTab(0));
+    let grid = explorer.grid_view();
+    assert_eq!(grid.tabs, ["orders"]);
+    assert_eq!(grid.active_tab, 0);
+    assert_eq!(grid.last_error, None);
+
+    explorer.apply(Command::CloseTab(0));
+    assert!(explorer.grid_view().tabs.is_empty());
+}

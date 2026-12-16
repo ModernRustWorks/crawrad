@@ -35,4 +35,10 @@ pub struct GridView {
     pub pending_count: usize,
     pub footer: String,
     pub last_error: Option<String>,
+    /// One tab per open table, by name, in the order they were opened.
+    pub tabs: Vec<String>,
+    /// The tab shown.
+    pub active_tab: usize,
+    /// The tabs holding changes not saved yet.
+    pub dirty_tabs: BTreeSet<usize>,
 }

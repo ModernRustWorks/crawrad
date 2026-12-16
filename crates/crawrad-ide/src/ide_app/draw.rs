@@ -130,26 +130,10 @@ impl IdeApp {
         let inherit_form_list = self.dlg_list(id!(inherit_form_dialog.dlg), id!(inh_list));
         let nc_props_list = self.dlg_list(id!(new_component_dialog.dlg), id!(nc_props_list));
         let tpl_list = self.dlg_list(id!(templates_dialog.dlg), id!(tpl_list));
-        let quick_open_rows: Vec<String> = if !self.nav.links.is_open()
-            && crawrad_host::quick_open::is_command_mode(&self.quick_open_filtro)
-        {
-            self.quick_open_comandos
-                .iter()
-                .map(|cmd| {
-                    let path = match crawrad_actions::by_id(&cmd.id) {
-                        Some(a) => crawrad_actions::menu_path(&a),
-                        None if cmd.group.is_empty() => cmd.label.clone(),
-                        None => format!("{}: {}", cmd.group, cmd.label),
-                    };
-                    match cmd.shortcut {
-                        Some(ref sc) => format!("{path}  ({sc})"),
-                        None => path,
-                    }
-                })
-                .collect()
-        } else {
-            self.nav.rows(&self.quick_open_filtrados)
-        };
+        let quick_open_is_cmd = !self.nav.links.is_open()
+            && crawrad_host::quick_open::is_command_mode(&self.quick_open_filtro);
+        let quick_open_cmd_items = self.quick_open_comandos.clone();
+        let quick_open_rows = self.nav.rows(&self.quick_open_filtrados);
         let std_linhas = self.linhas_padrao();
         let rec_lista = self.dlg_list(id!(recover_dialog.dlg), id!(rec_list));
         let rec_rows = self.recover_offer.rows.clone();
@@ -442,6 +426,11 @@ impl IdeApp {
             if let Some(mut lista) = tpl_list.borrow_mut_if_eq(&proximo) {
                 self.draw_templates_list(cx, &mut lista);
                 continue;
+            }
+            if quick_open_is_cmd {
+                draw_rows! { cx, proximo, quick_open_lista, quick_open_cmd_items, live_id!(FileRow), |item, _i, cmd| {
+                    item.label(id!(rotulo)).set_text(cx, &crawrad_actions::capability::palette_row(cmd));
+                } }
             }
             draw_rows! { cx, proximo, quick_open_lista, quick_open_rows, live_id!(FileRow), |item, _i, row| {
                 item.label(id!(rotulo)).set_text(cx, row);
