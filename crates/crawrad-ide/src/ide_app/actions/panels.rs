@@ -144,6 +144,17 @@ impl IdeApp {
                 self.load_state(cx, arr);
             }
         }
+        for p in [Panel::Design, Panel::DataGrid] {
+            let (item, tab) = (self.dock().item(layout::tab_of(p)), layout::tab_of(p));
+            if let (Some(i), Some((tabs, _))) = (
+                item.group_tabs(id!(center_dock_bar.group_tabs))
+                    .clicked(actions),
+                dock::group_of(&self.arranjo(), tab),
+            ) {
+                self.dock().select_tab(cx, tabs[i]);
+                self.paint_area_tabs(cx);
+            }
+        }
         if fechar.is_some_and(|p| Panel::BOTTOM.contains(&p)) {
             Panel::BOTTOM
                 .iter()
@@ -170,6 +181,7 @@ impl IdeApp {
         self.notes_actions(cx, actions);
         self.source_control_actions(cx, actions);
         self.tests_actions(cx, actions);
+        self.data_explorer_actions(cx, actions);
         self.form_check_actions(cx, actions);
         self.extension_views_actions(cx, actions);
 

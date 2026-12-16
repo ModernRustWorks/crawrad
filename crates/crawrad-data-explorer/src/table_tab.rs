@@ -291,14 +291,15 @@ impl TableTab {
     pub fn footer(&self) -> String {
         let shown = self.page.rows.len();
         let total = self.page.total;
+        let noun = if total == 1 { "row" } else { "rows" };
         if self.filters.is_empty() {
             if shown as u64 == total {
-                format!("{total} rows")
+                format!("{total} {noun}")
             } else {
-                format!("{shown} of {total} rows")
+                format!("{shown} of {total} {noun}")
             }
         } else {
-            format!("{shown} of {total} rows · filtered")
+            format!("{shown} of {total} {noun} · filtered")
         }
     }
 

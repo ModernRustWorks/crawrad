@@ -59,7 +59,9 @@ pub fn rail_role(panel: crawrad_actions::Panel) -> Option<Chrome> {
         P::Extensions => Some(Chrome::ExtensionViews),
         P::Tests => Some(Chrome::Tests),
         P::SourceControl => Some(Chrome::SourceControl),
+        P::Data => Some(Chrome::Data),
         P::Design
+        | P::DataGrid
         | P::Chat
         | P::Terminal
         | P::References
@@ -226,6 +228,8 @@ pub enum Chrome {
     DebugStop,
     /// Run under the debugger: the filled triangle of the Run button and menu.
     Start,
+    /// The rail: the Data Explorer database cylinder.
+    Data,
 }
 
 impl Chrome {
@@ -282,6 +286,7 @@ impl Chrome {
         Self::StepOut,
         Self::DebugStop,
         Self::Start,
+        Self::Data,
     ];
 
     #[note("icons-chrome-for-action")]
@@ -347,6 +352,7 @@ impl Chrome {
             Self::StepOut => "debug-step-out",
             Self::DebugStop => "debug-stop",
             Self::Start => "triangle-right",
+            Self::Data => "database",
         }
     }
 }

@@ -1,0 +1,1129 @@
+//! The Data Explorer centre TABLE tab: toolbar, filter chips, custom-drawn grid, and footer.
+
+use std::collections::BTreeSet;
+
+use makepad_widgets::*;
+
+/// Filter operator labels in picker cycle order, matching `crawrad_data_explorer::FilterOp`.
+pub const FILTER_OPS: [&str; 8] = [
+    "=", "!=", "contains", "starts", ">", "<", "is null", "not null",
+];
+
+/// Header height in logical pixels.
+pub const HEADER_HEIGHT: f64 = 28.0;
+/// Data row height in logical pixels.
+pub const ROW_HEIGHT: f64 = 26.0;
+/// Minimum column width in logical pixels.
+pub const MIN_COL_WIDTH: f64 = 56.0;
+/// Maximum column width in logical pixels.
+pub const MAX_COL_WIDTH: f64 = 360.0;
+/// Monospace character advance estimate when font metrics are not yet measured.
+pub const DEFAULT_CHAR_WIDTH: f64 = 7.2;
+
+/// Plain data snapshot passed to [`DataGridView`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DataGridViewData {
+    pub columns: Vec<String>,
+    pub key: Vec<String>,
+    pub rows: Vec<Vec<Option<String>>>,
+    pub pending_cells: BTreeSet<(usize, usize)>,
+    pub pending_rows: BTreeSet<usize>,
+    pub deleted_rows: BTreeSet<usize>,
+    pub filters: Vec<(String, usize, String)>,
+    pub pending_count: usize,
+    pub footer: String,
+    pub last_error: Option<String>,
+}
+
+/// Actions emitted by [`DataGridView`].
+#[derive(Clone, Debug, DefaultNone, PartialEq)]
+pub enum DataGridAction {
+    None,
+    Refresh,
+    InsertRow,
+    DeleteRow(usize),
+    RemoveFilter(usize),
+    AddFilter {
+        column: String,
+        op_index: usize,
+        value: String,
+    },
+    Edit {
+        row: usize,
+        column: String,
+        text: String,
+    },
+    Save,
+    Discard,
+}
+
+/// Actions emitted internally by [`GridBody`].
+#[derive(Clone, Debug, DefaultNone, PartialEq)]
+pub enum GridBodyAction {
+    None,
+    SelectRow(usize),
+    EditCell { row: usize, col: usize, rect: Rect },
+}
+
+/// Pure helper formatting a filter chip label.
+/// The width the chips' row needs: a `PortalList` cannot size itself to its
+/// items (`Fit` draws nothing), so it is measured from the chip texts. Each
+/// chip is its text at the 8 pt face, padding, the ✕ button and a margin.
+pub fn chips_width(texts: &[String]) -> f64 {
+    const CHAR: f64 = 5.6;
+    const CHROME: f64 = 8.0 + 6.0 + 5.0 + 14.0 + 4.0;
+    texts
+        .iter()
+        .map(|t| t.chars().count() as f64 * CHAR + CHROME)
+        .sum()
+}
+
+pub fn chip_text(column: &str, op_index: usize, value: &str) -> String {
+    let op = FILTER_OPS.get(op_index).copied().unwrap_or("=");
+    if op_index >= 6 {
+        format!("{column} {op}")
+    } else {
+        format!("{column} {op} {value}")
+    }
+}
+
+/// Formats the pending-change status text and Save button label.
+pub fn pending_labels(count: usize) -> (String, String) {
+    if count == 1 {
+        ("1 change not saved".into(), "Save 1 change".into())
+    } else {
+        (
+            format!("{count} changes not saved"),
+            format!("Save {count} changes"),
+        )
+    }
+}
+
+/// Pure helper computing column widths from headers and cell contents, clamped to 56..=360 px.
+/// The last column stretches to fill `total_width` when the sum is narrower.
+pub fn compute_column_widths(
+    columns: &[String],
+    key: &[String],
+    rows: &[Vec<Option<String>>],
+    char_width: f64,
+    total_width: f64,
+) -> Vec<f64> {
+    if columns.is_empty() {
+        return Vec::new();
+    }
+    let mut widths: Vec<f64> = columns
+        .iter()
+        .enumerate()
+        .map(|(c, header)| {
+            let pk_extra = if key.iter().any(|k| k == header) {
+                4
+            } else {
+                0
+            };
+            let mut max_chars = header.chars().count() + pk_extra;
+            for row in rows {
+                let len = match row.get(c).and_then(|v| v.as_deref()) {
+                    Some(s) => s.chars().count(),
+                    None => 4, // "NULL"
+                };
+                if len > max_chars {
+                    max_chars = len;
+                }
+            }
+            (max_chars as f64 * char_width + 20.0).clamp(MIN_COL_WIDTH, MAX_COL_WIDTH)
+        })
+        .collect();
+    let sum: f64 = widths.iter().sum();
+    if sum < total_width
+        && let Some(last) = widths.last_mut()
+    {
+        *last += total_width - sum;
+    }
+    widths
+}
+
+/// Clips `text` to at most `max_chars` characters, appending `"…"` when cut.
+pub fn clip_text(text: &str, max_chars: usize) -> String {
+    let count = text.chars().count();
+    if count <= max_chars {
+        return text.to_string();
+    }
+    if max_chars == 0 {
+        return String::new();
+    }
+    if max_chars == 1 {
+        return "…".to_string();
+    }
+    let mut out: String = text.chars().take(max_chars - 1).collect();
+    out.push('…');
+    out
+}
+
+/// Pure helper returning the screen-space rectangle of cell `(row, col)`.
+pub fn cell_rect(
+    row: usize,
+    col: usize,
+    widths: &[f64],
+    header_h: f64,
+    row_h: f64,
+    origin: DVec2,
+    scroll: DVec2,
+) -> Option<Rect> {
+    let w = *widths.get(col)?;
+    let x_off: f64 = widths[..col].iter().sum();
+    Some(Rect {
+        pos: dvec2(
+            origin.x + x_off - scroll.x,
+            origin.y + header_h + row as f64 * row_h - scroll.y,
+        ),
+        size: dvec2(w, row_h),
+    })
+}
+
+/// Pure hit-test returning `(row, col)` at `point` given column widths, origin, and scroll.
+pub fn cell_at_point(
+    point: DVec2,
+    widths: &[f64],
+    row_count: usize,
+    header_h: f64,
+    row_h: f64,
+    origin: DVec2,
+    scroll: DVec2,
+) -> Option<(usize, usize)> {
+    if widths.is_empty() || row_count == 0 {
+        return None;
+    }
+    if point.x < origin.x || point.y < origin.y + header_h {
+        return None;
+    }
+    let local_y = point.y - origin.y - header_h + scroll.y;
+    if local_y < 0.0 {
+        return None;
+    }
+    let row = (local_y / row_h).floor() as usize;
+    if row >= row_count {
+        return None;
+    }
+    let local_x = point.x - origin.x + scroll.x;
+    if local_x < 0.0 {
+        return None;
+    }
+    let mut acc = 0.0;
+    for (col, &w) in widths.iter().enumerate() {
+        if local_x < acc + w {
+            return Some((row, col));
+        }
+        acc += w;
+    }
+    None
+}
+
+live_design! {
+    use link::shaders::*;
+    use link::widgets::*;
+    use link::theme::*;
+
+    GridBtn = <Button> {
+        width: Fit, height: 24.0,
+        padding: { left: 9.0, right: 9.0 },
+        draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #d4d6d9 color_hover: #ffffff }
+        draw_bg: { border_radius: 3.0, border_size: 1.0, color: #x26282c, color_hover: #x303338, color_down: #x383b40, border_color_1: #x2e3034, border_color_2: #x2e3034 }
+    }
+
+    GridRefreshBtn = <View> {
+        width: Fit, height: 24.0,
+        flow: Overlay,
+        btn = <GridBtn> {
+            padding: { left: 24.0, right: 9.0 },
+            text: "Refresh"
+        }
+        icon = <View> {
+            width: 22.0, height: 24.0,
+            show_bg: true,
+            draw_bg: {
+                fn pixel(self) -> vec4 {
+                    let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                    let c = vec2(12.0, self.rect_size.y * 0.5);
+                    // A ring, opened at the top right, with its arrow head there.
+                    sdf.circle(c.x, c.y, 4.5);
+                    sdf.rect(c.x + 0.5, c.y - 6.0, 6.0, 4.5);
+                    sdf.subtract();
+                    sdf.stroke(#d4d6d9, 1.3);
+                    sdf.move_to(c.x + 1.0, c.y - 6.2);
+                    sdf.line_to(c.x + 4.6, c.y - 4.4);
+                    sdf.line_to(c.x + 1.6, c.y - 2.0);
+                    sdf.stroke(#d4d6d9, 1.3);
+                    return sdf.result;
+                }
+            }
+        }
+    }
+
+    GridSaveBtn = <GridBtn> {
+        draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 8.5 } color: #ffffff color_hover: #ffffff }
+        draw_bg: { color: #e8622c, color_hover: #f07340, color_down: #c94e22, border_color_1: #e8622c, border_color_2: #e8622c }
+    }
+
+    GridFilterAddTextBtn = <Button> {
+        width: Fit, height: 22.0,
+        padding: { left: 6.0, right: 6.0 },
+        text: "+ Filter"
+        draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 8.5 } color: #e8622c color_hover: #ff9c6a }
+        draw_bg: { border_size: 0.0, color: #x00000000, color_hover: #x2b2420, color_down: #x3a2a22 }
+    }
+
+    GridCloseXBtn = <Button> {
+        width: 14.0, height: 14.0, padding: 0.0, margin: 0.0, text: ""
+        draw_bg: {
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let c = self.rect_size * 0.5;
+                sdf.move_to(c.x - 3.0, c.y - 3.0);
+                sdf.line_to(c.x + 3.0, c.y + 3.0);
+                sdf.move_to(c.x + 3.0, c.y - 3.0);
+                sdf.line_to(c.x - 3.0, c.y + 3.0);
+                sdf.stroke(mix(#x8d9095, #ffffff, self.hover), 1.3);
+                return sdf.result;
+            }
+        }
+    }
+
+    GridChip = <RoundedView> {
+        width: Fit, height: 22.0,
+        padding: { left: 8.0, right: 6.0 },
+        spacing: 5.0,
+        flow: Right, align: { y: 0.5 },
+        margin: { right: 4.0 },
+        draw_bg: { border_radius: 10.0, border_size: 1.0, color: #x26282c, border_color: #x2e3034 }
+        chip_lbl = <Label> {
+            width: Fit, height: Fit,
+            draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.0 } color: #d4d6d9 }
+            text: ""
+        }
+        chip_close = <GridCloseXBtn> {}
+    }
+
+    pub GridBody = {{GridBody}} {
+        width: Fill, height: Fill,
+        draw_bg: { color: #x1b1c1e }
+        draw_header_text: {
+            text_style: <THEME_FONT_BOLD> { font_size: 8.5 }
+            color: #x8d9095
+        }
+        draw_pk_text: {
+            text_style: <THEME_FONT_BOLD> { font_size: 7.0 }
+            color: #e8622c
+        }
+        draw_cell_text: {
+            text_style: <THEME_FONT_CODE> { font_size: 8.5 }
+            color: #d4d6d9
+        }
+        draw_null_text: {
+            text_style: <THEME_FONT_CODE> { font_size: 8.5 }
+            color: #x8d9095
+        }
+    }
+
+    pub DataGridView = {{DataGridView}} {
+        width: Fill, height: Fill,
+        flow: Overlay,
+        show_bg: true,
+        draw_bg: { color: #x1b1c1e }
+
+        main = <View> {
+            width: Fill, height: Fill,
+            flow: Down,
+
+            toolbar = <View> {
+                width: Fill, height: 38.0,
+                flow: Right, align: { y: 0.5 },
+                padding: { left: 10.0, right: 10.0 },
+                spacing: 6.0,
+                show_bg: true,
+                draw_bg: { color: #x202124 }
+
+                refresh_btn = <GridRefreshBtn> {}
+                insert_btn = <GridBtn> { text: "+ Insert row" }
+                delete_btn = <GridBtn> { text: "Delete row" }
+                <View> { width: 1.0, height: 18.0, show_bg: true, draw_bg: { color: #x2e3034 } }
+
+                chips_list = <PortalList> {
+                    width: Fit, height: 24.0,
+                    flow: Right,
+                    scroll_bar: <ScrollBar> { bar_size: 0.0 }
+                    GridChip = <GridChip> {}
+                }
+                add_filter_btn = <GridFilterAddTextBtn> {}
+
+                <View> { width: Fill, height: 1.0 }
+
+                save_group = <View> {
+                    visible: false,
+                    width: Fit, height: Fit,
+                    flow: Right, align: { y: 0.5 },
+                    spacing: 6.0,
+                    pending_lbl = <Label> {
+                        width: Fit, height: Fit,
+                        draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #e8622c }
+                        text: ""
+                    }
+                    discard_btn = <GridBtn> { text: "Discard" }
+                    save_btn = <GridSaveBtn> { text: "Save 1 change" }
+                }
+            }
+            <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
+
+            filter_row = <View> {
+                visible: false,
+                width: Fill, height: 32.0,
+                flow: Right, align: { y: 0.5 },
+                padding: { left: 10.0, right: 10.0 },
+                spacing: 6.0,
+                show_bg: true,
+                draw_bg: { color: #x1f2023 }
+
+                filter_col = <GridBtn> { text: "" }
+                filter_op = <GridBtn> { text: "=" }
+                filter_val = <TextInput> {
+                    width: 160.0, height: 24.0,
+                    empty_text: "value"
+                }
+                filter_add = <GridSaveBtn> { text: "Add" }
+                filter_cancel = <GridCloseXBtn> { width: 20.0, height: 20.0 }
+            }
+
+            grid_body = <GridBody> {}
+
+            <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #x2e3034 } }
+            footer = <View> {
+                width: Fill, height: 26.0,
+                flow: Right, align: { y: 0.5 },
+                padding: { left: 12.0, right: 12.0 },
+                spacing: 12.0,
+                show_bg: true,
+                draw_bg: { color: #x202124 }
+                footer_lbl = <Label> {
+                    width: Fit, height: Fit,
+                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #x8d9095 }
+                    text: ""
+                }
+                <View> { width: Fill, height: 1.0 }
+                error_lbl = <Label> {
+                    visible: false,
+                    width: Fit, height: Fit,
+                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #e2726b }
+                    text: ""
+                }
+            }
+        }
+
+        // `TextInput` has no `visible`: the frame around it carries the
+        // visibility and the position.
+        cell_frame = <View> {
+            visible: false,
+            abs_pos: vec2(0.0, 0.0),
+            width: 120.0, height: 24.0,
+            // Opaque, so the cell's own text never shows through it.
+            cell_editor = <TextInput> {
+                width: Fill, height: Fill,
+                empty_text: ""
+                draw_bg: {
+                    border_radius: 0.0,
+                    color: #x3a2a22, color_hover: #x3a2a22, color_focus: #x3a2a22,
+                    color_down: #x3a2a22, color_empty: #x3a2a22,
+                    border_color_1: #e8622c, border_color_2: #e8622c,
+                    border_color_1_hover: #e8622c, border_color_2_hover: #e8622c,
+                    border_color_1_focus: #e8622c, border_color_2_focus: #e8622c,
+                    border_color_1_empty: #e8622c, border_color_2_empty: #e8622c,
+                }
+                draw_text: { color: #fff, color_focus: #fff, text_style: <THEME_FONT_CODE> { font_size: 8.5 } }
+            }
+        }
+    }
+}
+
+/// Custom-drawn scrollable table header and cell grid.
+#[derive(Live, LiveHook, Widget)]
+pub struct GridBody {
+    #[walk]
+    walk: Walk,
+    #[redraw]
+    #[live]
+    draw_bg: DrawColor,
+    #[live]
+    draw_header_text: DrawText,
+    #[live]
+    draw_pk_text: DrawText,
+    #[live]
+    draw_cell_text: DrawText,
+    #[live]
+    draw_null_text: DrawText,
+    #[area]
+    #[rust]
+    area: Area,
+    #[rust]
+    rect: Rect,
+    #[rust]
+    data: DataGridViewData,
+    #[rust]
+    selected_row: Option<usize>,
+    #[rust]
+    widths: Vec<f64>,
+    #[rust]
+    scroll: DVec2,
+    #[rust]
+    char_width: f64,
+}
+
+impl GridBody {
+    fn set_data(&mut self, cx: &mut Cx, data: DataGridViewData, selected_row: Option<usize>) {
+        self.data = data;
+        self.selected_row = selected_row;
+        self.recompute_widths();
+        self.clamp_scroll();
+        self.redraw(cx);
+    }
+
+    fn set_selected_row(&mut self, cx: &mut Cx, selected_row: Option<usize>) {
+        self.selected_row = selected_row;
+        self.redraw(cx);
+    }
+
+    fn recompute_widths(&mut self) {
+        let cw = if self.char_width > 0.0 {
+            self.char_width
+        } else {
+            DEFAULT_CHAR_WIDTH
+        };
+        let total_w = self.rect.size.x.max(400.0);
+        self.widths = compute_column_widths(
+            &self.data.columns,
+            &self.data.key,
+            &self.data.rows,
+            cw,
+            total_w,
+        );
+    }
+
+    fn clamp_scroll(&mut self) {
+        let total_w: f64 = self.widths.iter().sum();
+        let max_x = (total_w - self.rect.size.x).max(0.0);
+        let total_h = self.data.rows.len() as f64 * ROW_HEIGHT;
+        let body_h = (self.rect.size.y - HEADER_HEIGHT).max(0.0);
+        let max_y = (total_h - body_h).max(0.0);
+        self.scroll.x = self.scroll.x.clamp(0.0, max_x);
+        self.scroll.y = self.scroll.y.clamp(0.0, max_y);
+    }
+}
+
+impl Widget for GridBody {
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if let Event::Scroll(se) = event
+            && self.rect.contains(se.abs)
+        {
+            if se.modifiers.shift {
+                self.scroll.x += se.scroll.y + se.scroll.x;
+            } else {
+                self.scroll.x += se.scroll.x;
+                self.scroll.y += se.scroll.y;
+            }
+            self.clamp_scroll();
+            self.redraw(cx);
+            return;
+        }
+        match event.hits(cx, self.area) {
+            Hit::FingerDown(fe) => {
+                if let Some((row, col)) = cell_at_point(
+                    fe.abs,
+                    &self.widths,
+                    self.data.rows.len(),
+                    HEADER_HEIGHT,
+                    ROW_HEIGHT,
+                    self.rect.pos,
+                    self.scroll,
+                ) {
+                    if fe.tap_count >= 2 {
+                        if let Some(rect) = cell_rect(
+                            row,
+                            col,
+                            &self.widths,
+                            HEADER_HEIGHT,
+                            ROW_HEIGHT,
+                            self.rect.pos,
+                            self.scroll,
+                        ) {
+                            cx.widget_action(
+                                self.widget_uid(),
+                                &scope.path,
+                                GridBodyAction::EditCell { row, col, rect },
+                            );
+                        }
+                    } else {
+                        self.selected_row = Some(row);
+                        self.redraw(cx);
+                        cx.widget_action(
+                            self.widget_uid(),
+                            &scope.path,
+                            GridBodyAction::SelectRow(row),
+                        );
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        cx.begin_turtle(walk, Layout::default());
+        let rect = cx.turtle().rect();
+        self.rect = rect;
+
+        if rect.size.x <= 0.0 || rect.size.y <= 0.0 {
+            cx.end_turtle_with_area(&mut self.area);
+            return DrawStep::done();
+        }
+
+        if self.char_width <= 0.0 {
+            self.char_width = DEFAULT_CHAR_WIDTH;
+        }
+        self.recompute_widths();
+        self.clamp_scroll();
+
+        let bg_color = vec4(0.106, 0.110, 0.118, 1.0); // #1b1c1e
+        let bar_color = vec4(0.125, 0.129, 0.141, 1.0); // #202124
+        let border_color = vec4(0.180, 0.188, 0.204, 1.0); // #2e3034
+        let pending_row_color = vec4(0.169, 0.141, 0.125, 1.0); // #2b2420
+        let selected_row_color = vec4(0.149, 0.161, 0.180, 1.0);
+        let accent_color = vec4(0.910, 0.384, 0.173, 1.0); // #e8622c
+        let pk_bg_color = vec4(0.227, 0.165, 0.133, 1.0); // #3a2a22
+        let strike_color = vec4(0.553, 0.565, 0.584, 1.0); // #8d9095
+
+        self.draw_bg.color = bg_color;
+        self.draw_bg.draw_abs(cx, rect);
+
+        let body_top = rect.pos.y + HEADER_HEIGHT;
+        let body_bottom = rect.pos.y + rect.size.y;
+        let start_row = (self.scroll.y / ROW_HEIGHT).floor().max(0.0) as usize;
+        let visible_rows = ((body_bottom - body_top) / ROW_HEIGHT).ceil().max(0.0) as usize + 1;
+        let end_row = (start_row + visible_rows).min(self.data.rows.len());
+
+        // Draw visible body rows.
+        for r in start_row..end_row {
+            let y = body_top + r as f64 * ROW_HEIGHT - self.scroll.y;
+            if y + ROW_HEIGHT <= body_top || y >= body_bottom {
+                continue;
+            }
+            let row_rect = Rect {
+                pos: dvec2(rect.pos.x, y),
+                size: dvec2(rect.size.x, ROW_HEIGHT),
+            };
+            let is_pending_row = self.data.pending_rows.contains(&r);
+            let is_deleted = self.data.deleted_rows.contains(&r);
+            let is_selected = self.selected_row == Some(r);
+
+            if is_pending_row {
+                self.draw_bg.color = pending_row_color;
+                self.draw_bg.draw_abs(cx, row_rect);
+            } else if is_selected {
+                self.draw_bg.color = selected_row_color;
+                self.draw_bg.draw_abs(cx, row_rect);
+            }
+
+            let Some(row) = self.data.rows.get(r) else {
+                continue;
+            };
+            let mut x = rect.pos.x - self.scroll.x;
+            for (c, &w) in self.widths.iter().enumerate() {
+                if x + w > rect.pos.x && x < rect.pos.x + rect.size.x {
+                    let max_chars = ((w - 16.0) / self.char_width).floor().max(1.0) as usize;
+                    let text_y = y + (ROW_HEIGHT - 12.0) * 0.5;
+                    match row.get(c).and_then(|v| v.as_deref()) {
+                        Some(val) => {
+                            let clipped = clip_text(val, max_chars);
+                            self.draw_cell_text
+                                .draw_abs(cx, dvec2(x + 8.0, text_y), &clipped);
+                        }
+                        None => {
+                            let clipped = clip_text("NULL", max_chars);
+                            self.draw_null_text
+                                .draw_abs(cx, dvec2(x + 8.0, text_y), &clipped);
+                        }
+                    }
+
+                    // Column separator.
+                    self.draw_bg.color = border_color;
+                    self.draw_bg.draw_abs(
+                        cx,
+                        Rect {
+                            pos: dvec2(x + w - 1.0, y),
+                            size: dvec2(1.0, ROW_HEIGHT),
+                        },
+                    );
+
+                    // Pending cell orange outline.
+                    if self.data.pending_cells.contains(&(r, c)) {
+                        self.draw_bg.color = accent_color;
+                        let b = 1.5;
+                        self.draw_bg.draw_abs(
+                            cx,
+                            Rect {
+                                pos: dvec2(x + 1.0, y + 1.0),
+                                size: dvec2(w - 2.0, b),
+                            },
+                        );
+                        self.draw_bg.draw_abs(
+                            cx,
+                            Rect {
+                                pos: dvec2(x + 1.0, y + ROW_HEIGHT - b - 1.0),
+                                size: dvec2(w - 2.0, b),
+                            },
+                        );
+                        self.draw_bg.draw_abs(
+                            cx,
+                            Rect {
+                                pos: dvec2(x + 1.0, y + 1.0),
+                                size: dvec2(b, ROW_HEIGHT - 2.0),
+                            },
+                        );
+                        self.draw_bg.draw_abs(
+                            cx,
+                            Rect {
+                                pos: dvec2(x + w - b - 1.0, y + 1.0),
+                                size: dvec2(b, ROW_HEIGHT - 2.0),
+                            },
+                        );
+                    }
+                }
+                x += w;
+            }
+
+            if is_deleted {
+                self.draw_bg.color = strike_color;
+                self.draw_bg.draw_abs(
+                    cx,
+                    Rect {
+                        pos: dvec2(rect.pos.x + 4.0, y + ROW_HEIGHT * 0.5),
+                        size: dvec2(rect.size.x - 8.0, 1.0),
+                    },
+                );
+            }
+
+            // Row bottom separator.
+            self.draw_bg.color = border_color;
+            self.draw_bg.draw_abs(
+                cx,
+                Rect {
+                    pos: dvec2(rect.pos.x, y + ROW_HEIGHT - 1.0),
+                    size: dvec2(rect.size.x, 1.0),
+                },
+            );
+        }
+
+        // Draw header row on top (scrolls horizontally, never vertically).
+        self.draw_bg.color = bar_color;
+        self.draw_bg.draw_abs(
+            cx,
+            Rect {
+                pos: rect.pos,
+                size: dvec2(rect.size.x, HEADER_HEIGHT),
+            },
+        );
+        let mut hx = rect.pos.x - self.scroll.x;
+        for (c, &w) in self.widths.iter().enumerate() {
+            if hx + w > rect.pos.x && hx < rect.pos.x + rect.size.x {
+                if let Some(col_name) = self.data.columns.get(c) {
+                    let is_pk = self.data.key.iter().any(|k| k == col_name);
+                    let pk_reserve = if is_pk { 28.0 } else { 0.0 };
+                    let max_chars =
+                        ((w - 16.0 - pk_reserve) / self.char_width).floor().max(1.0) as usize;
+                    let clipped = clip_text(col_name, max_chars);
+                    let text_y = rect.pos.y + (HEADER_HEIGHT - 12.0) * 0.5;
+                    self.draw_header_text
+                        .draw_abs(cx, dvec2(hx + 8.0, text_y), &clipped);
+                    if is_pk {
+                        let badge_x =
+                            hx + 8.0 + clipped.chars().count() as f64 * self.char_width + 6.0;
+                        let badge_y = rect.pos.y + (HEADER_HEIGHT - 14.0) * 0.5;
+                        if badge_x + 22.0 < hx + w {
+                            self.draw_bg.color = pk_bg_color;
+                            self.draw_bg.draw_abs(
+                                cx,
+                                Rect {
+                                    pos: dvec2(badge_x, badge_y),
+                                    size: dvec2(20.0, 14.0),
+                                },
+                            );
+                            self.draw_pk_text.draw_abs(
+                                cx,
+                                dvec2(badge_x + 3.5, badge_y + 1.5),
+                                "PK",
+                            );
+                        }
+                    }
+                }
+                self.draw_bg.color = border_color;
+                self.draw_bg.draw_abs(
+                    cx,
+                    Rect {
+                        pos: dvec2(hx + w - 1.0, rect.pos.y + 4.0),
+                        size: dvec2(1.0, HEADER_HEIGHT - 8.0),
+                    },
+                );
+            }
+            hx += w;
+        }
+        self.draw_bg.color = border_color;
+        self.draw_bg.draw_abs(
+            cx,
+            Rect {
+                pos: dvec2(rect.pos.x, rect.pos.y + HEADER_HEIGHT - 1.0),
+                size: dvec2(rect.size.x, 1.0),
+            },
+        );
+
+        cx.end_turtle_with_area(&mut self.area);
+        DrawStep::done()
+    }
+}
+
+/// Centre TABLE tab widget with toolbar, filter chips, custom-drawn grid, and footer.
+#[derive(Live, LiveHook, Widget)]
+pub struct DataGridView {
+    #[deref]
+    view: View,
+    #[rust]
+    data: DataGridViewData,
+    #[rust]
+    selected_row: Option<usize>,
+    #[rust]
+    editing: Option<(usize, usize)>,
+    /// The editor was just shown: it takes the keyboard after its first draw,
+    /// when it has an area to focus.
+    #[rust]
+    focus_editor: bool,
+    #[rust]
+    filter_open: bool,
+    #[rust]
+    filter_col_idx: usize,
+    #[rust]
+    filter_op_idx: usize,
+    #[rust]
+    filter_dirty: bool,
+}
+
+impl Widget for DataGridView {
+    fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if let Event::KeyDown(ke) = event
+            && ke.key_code == KeyCode::Escape
+            && self.editing.is_some()
+        {
+            self.close_editor(cx);
+            return;
+        }
+        let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
+        let body = self.view.widget(id!(main.grid_body));
+        if let Some(mut gb) = body.borrow_mut::<GridBody>() {
+            let body_uid = gb.widget_uid();
+            for a in &actions {
+                if let Some(w) = a.downcast_ref::<WidgetAction>()
+                    && w.widget_uid == body_uid
+                    && let Some(ga) = w.action.downcast_ref::<GridBodyAction>()
+                {
+                    match ga {
+                        GridBodyAction::SelectRow(r) => {
+                            self.selected_row = Some(*r);
+                            self.view
+                                .button(id!(main.toolbar.delete_btn))
+                                .set_enabled(cx, true);
+                        }
+                        GridBodyAction::EditCell { row, col, rect } => {
+                            let can_edit =
+                                !self.data.key.is_empty() || self.data.pending_rows.contains(row);
+                            if can_edit {
+                                drop(gb);
+                                self.open_editor(cx, *row, *col, *rect);
+                                break;
+                            }
+                        }
+                        GridBodyAction::None => {}
+                    }
+                }
+            }
+        }
+        let act = self.action(&actions);
+        if matches!(act, DataGridAction::Edit { .. }) {
+            self.close_editor(cx);
+        }
+        if self.filter_dirty {
+            self.filter_dirty = false;
+            self.sync_filter_row(cx);
+            self.redraw(cx);
+        }
+        if act != DataGridAction::None {
+            cx.widget_action(self.widget_uid(), &scope.path, act);
+        }
+    }
+
+    fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        let chips_list = self.view.portal_list(id!(main.toolbar.chips_list));
+        while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
+            if let Some(mut list) = chips_list.borrow_mut_if_eq(&step) {
+                list.set_item_range(cx, 0, self.data.filters.len());
+                while let Some(i) = list.next_visible_item(cx) {
+                    let Some((col, op, val)) = self.data.filters.get(i) else {
+                        continue;
+                    };
+                    let item = list.item(cx, i, live_id!(GridChip));
+                    item.label(id!(chip_lbl))
+                        .set_text(cx, &chip_text(col, *op, val));
+                    item.draw_all(cx, scope);
+                }
+            }
+        }
+        if std::mem::take(&mut self.focus_editor) {
+            let editor = self.view.text_input(id!(cell_frame.cell_editor));
+            editor.set_key_focus(cx);
+            // As in a spreadsheet: typing replaces the value, arrows keep it.
+            if let Some(mut input) = editor.borrow_mut() {
+                input.select_all(cx);
+            }
+        }
+        DrawStep::done()
+    }
+}
+
+impl DataGridView {
+    /// Updates the grid's data and redraws toolbar, grid body, and footer.
+    pub fn set_view(&mut self, cx: &mut Cx, data: DataGridViewData) {
+        self.data = data.clone();
+        if self.selected_row.is_some_and(|r| r >= self.data.rows.len()) {
+            self.selected_row = None;
+        }
+        if self.filter_col_idx >= self.data.columns.len() {
+            self.filter_col_idx = 0;
+        }
+        self.view
+            .button(id!(main.toolbar.delete_btn))
+            .set_enabled(cx, self.selected_row.is_some());
+        let chips: Vec<String> = self
+            .data
+            .filters
+            .iter()
+            .map(|(col, op, val)| chip_text(col, *op, val))
+            .collect();
+        let width = chips_width(&chips);
+        self.view
+            .portal_list(id!(main.toolbar.chips_list))
+            .apply_over(cx, live! { width: (width) });
+
+        let has_pending = self.data.pending_count > 0;
+        let save_group = self.view.view(id!(main.toolbar.save_group));
+        save_group.set_visible(cx, has_pending);
+        if has_pending {
+            let (status_txt, btn_txt) = pending_labels(self.data.pending_count);
+            save_group.label(id!(pending_lbl)).set_text(cx, &status_txt);
+            save_group.button(id!(save_btn)).set_text(cx, &btn_txt);
+        }
+
+        self.view
+            .label(id!(main.footer.footer_lbl))
+            .set_text(cx, &self.data.footer);
+        let err_lbl = self.view.label(id!(main.footer.error_lbl));
+        if let Some(err) = &self.data.last_error {
+            err_lbl.set_visible(cx, true);
+            err_lbl.set_text(cx, err);
+        } else {
+            err_lbl.set_visible(cx, false);
+        }
+        if let Some(mut gb) = self
+            .view
+            .widget(id!(main.grid_body))
+            .borrow_mut::<GridBody>()
+        {
+            gb.set_data(cx, data, self.selected_row);
+        }
+        self.sync_filter_row(cx);
+        self.view
+            .portal_list(id!(main.toolbar.chips_list))
+            .redraw(cx);
+        self.redraw(cx);
+    }
+
+    fn sync_filter_row(&self, cx: &mut Cx) {
+        let row = self.view.view(id!(main.filter_row));
+        row.set_visible(cx, self.filter_open);
+        if !self.filter_open {
+            return;
+        }
+        let col = self
+            .data
+            .columns
+            .get(self.filter_col_idx)
+            .map(String::as_str)
+            .unwrap_or("");
+        row.button(id!(filter_col)).set_text(cx, col);
+        let op = FILTER_OPS.get(self.filter_op_idx).copied().unwrap_or("=");
+        row.button(id!(filter_op)).set_text(cx, op);
+        row.text_input(id!(filter_val))
+            .set_visible(cx, self.filter_op_idx < 6);
+    }
+
+    fn open_editor(&mut self, cx: &mut Cx, row: usize, col: usize, rect: Rect) {
+        let current = self
+            .data
+            .rows
+            .get(row)
+            .and_then(|r| r.get(col))
+            .and_then(|v| v.as_deref())
+            .unwrap_or("");
+        self.editing = Some((row, col));
+        let editor = self.view.text_input(id!(cell_frame.cell_editor));
+        editor.set_text(cx, current);
+        let frame = self.view.view(id!(cell_frame));
+        frame.apply_over(
+            cx,
+            live! {
+                // `abs_pos` is in window coordinates, like the hit rect.
+                abs_pos: (vec2(rect.pos.x as f32, rect.pos.y as f32)),
+                width: (rect.size.x),
+                height: (rect.size.y)
+            },
+        );
+        frame.set_visible(cx, true);
+        self.focus_editor = true;
+        self.redraw(cx);
+    }
+
+    fn close_editor(&mut self, cx: &mut Cx) {
+        self.editing = None;
+        self.view.view(id!(cell_frame)).set_visible(cx, false);
+        self.redraw(cx);
+    }
+
+    /// Extracts the [`DataGridAction`] triggered in the current frame.
+    pub fn action(&mut self, actions: &Actions) -> DataGridAction {
+        for a in actions {
+            if let Some(w) = a.downcast_ref::<WidgetAction>()
+                && w.widget_uid == self.widget_uid()
+                && let Some(act) = w.action.downcast_ref::<DataGridAction>()
+            {
+                return act.clone();
+            }
+        }
+        if let Some((text, _)) = self
+            .view
+            .text_input(id!(cell_frame.cell_editor))
+            .returned(actions)
+            && let Some((row, col)) = self.editing
+            && let Some(column) = self.data.columns.get(col).cloned()
+        {
+            return DataGridAction::Edit { row, column, text };
+        }
+        if self
+            .view
+            .button(id!(main.toolbar.refresh_btn.btn))
+            .clicked(actions)
+        {
+            return DataGridAction::Refresh;
+        }
+        if self
+            .view
+            .button(id!(main.toolbar.insert_btn))
+            .clicked(actions)
+        {
+            return DataGridAction::InsertRow;
+        }
+        if self
+            .view
+            .button(id!(main.toolbar.delete_btn))
+            .clicked(actions)
+            && let Some(row) = self.selected_row
+        {
+            return DataGridAction::DeleteRow(row);
+        }
+        if self
+            .view
+            .button(id!(main.toolbar.save_group.save_btn))
+            .clicked(actions)
+        {
+            return DataGridAction::Save;
+        }
+        if self
+            .view
+            .button(id!(main.toolbar.save_group.discard_btn))
+            .clicked(actions)
+        {
+            return DataGridAction::Discard;
+        }
+        if self
+            .view
+            .button(id!(main.toolbar.add_filter_btn))
+            .clicked(actions)
+        {
+            self.filter_open = !self.filter_open;
+            self.filter_dirty = true;
+        }
+        if self.filter_open {
+            if self
+                .view
+                .button(id!(main.filter_row.filter_col))
+                .clicked(actions)
+                && !self.data.columns.is_empty()
+            {
+                self.filter_col_idx = (self.filter_col_idx + 1) % self.data.columns.len();
+                self.filter_dirty = true;
+            }
+            if self
+                .view
+                .button(id!(main.filter_row.filter_op))
+                .clicked(actions)
+            {
+                self.filter_op_idx = (self.filter_op_idx + 1) % FILTER_OPS.len();
+                self.filter_dirty = true;
+            }
+            if self
+                .view
+                .button(id!(main.filter_row.filter_cancel))
+                .clicked(actions)
+            {
+                self.filter_open = false;
+                self.filter_dirty = true;
+            }
+            if self
+                .view
+                .button(id!(main.filter_row.filter_add))
+                .clicked(actions)
+                && let Some(column) = self.data.columns.get(self.filter_col_idx).cloned()
+            {
+                let value = self.view.text_input(id!(main.filter_row.filter_val)).text();
+                self.filter_open = false;
+                self.filter_dirty = true;
+                return DataGridAction::AddFilter {
+                    column,
+                    op_index: self.filter_op_idx,
+                    value,
+                };
+            }
+        }
+        let chips = self.view.portal_list(id!(main.toolbar.chips_list));
+        for (i, item) in chips.items_with_actions(actions) {
+            if item.button(id!(chip_close)).clicked(actions) {
+                return DataGridAction::RemoveFilter(i);
+            }
+        }
+        DataGridAction::None
+    }
+}
+
+impl DataGridViewRef {
+    pub fn set_view(&self, cx: &mut Cx, data: DataGridViewData) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.set_view(cx, data);
+        }
+    }
+
+    pub fn action(&self, actions: &Actions) -> DataGridAction {
+        self.borrow_mut()
+            .map_or(DataGridAction::None, |mut inner| inner.action(actions))
+    }
+}

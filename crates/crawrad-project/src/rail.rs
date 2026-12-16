@@ -63,6 +63,7 @@ pub const RAIL: &[Panel] = &[
     // four the owner numbered looking at the screen: where it sits is his to
     // say, and nothing above it moves for it.
     Panel::SourceControl,
+    Panel::Data,
 ];
 
 #[note("rail-visible")]

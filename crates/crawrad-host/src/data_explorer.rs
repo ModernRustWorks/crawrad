@@ -1,0 +1,702 @@
+//! Host state and background worker orchestration for the Data Explorer.
+//!
+//! Owns discovered connections, schema trees, open table tabs, and pending
+//! mutations. All `crawrad-dbprobe` calls run on background worker threads and
+//! report back via [`DataExplorer::pump`].
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+use crawrad_data_explorer::{
+    Change, ConnectionEntry, Filter, FilterOp, Probe, ProcessProbe, TableTab, Tree, connections,
+    probe_next_to_the_ide,
+};
+use crawrad_ir::Document;
+
+struct MissingProbe;
+
+impl Probe for MissingProbe {
+    fn call(&self, _args: &[&str]) -> Result<String, String> {
+        Err(crate::dataset_columns::PROBE_NOT_FOUND.to_string())
+    }
+}
+
+enum WorkerResult {
+    Snapshot {
+        url: String,
+        result: Result<Tree, String>,
+    },
+    Page {
+        connection: String,
+        table: String,
+        result: Result<TableTab, String>,
+    },
+    Save {
+        connection: String,
+        table: String,
+        result: Result<TableTab, String>,
+    },
+}
+
+/// Kind of a flattened row in the Data Explorer tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TreeRowKind {
+    Connection,
+    Group,
+    Table,
+    Column { pk: bool, not_null: bool },
+}
+
+/// Flattened tree row ready for the UI widget.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TreeRow {
+    pub depth: u8,
+    pub label: String,
+    pub detail: String,
+    pub kind: TreeRowKind,
+    pub expanded: bool,
+    pub selected: bool,
+    pub connection: String,
+    pub table: Option<String>,
+}
+
+/// Plain snapshot of the active table tab ready for the Data Grid widget.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GridViewData {
+    pub connection: String,
+    pub table: String,
+    pub columns: Vec<String>,
+    pub key: Vec<String>,
+    pub rows: Vec<Vec<Option<String>>>,
+    pub pending_cells: BTreeSet<(usize, usize)>,
+    pub pending_rows: BTreeSet<usize>,
+    pub deleted_rows: BTreeSet<usize>,
+    pub filters: Vec<Filter>,
+    pub filter_parts: Vec<(String, usize, String)>,
+    pub pending_count: usize,
+    pub footer: String,
+    pub last_error: Option<String>,
+}
+
+/// Host-side state for the Data Explorer side panel and centre table tab.
+pub struct DataExplorer {
+    probe: Arc<dyn Probe>,
+    added: Vec<String>,
+    connections: Vec<ConnectionEntry>,
+    trees: BTreeMap<String, Tree>,
+    loading_trees: BTreeSet<String>,
+    expanded_connections: BTreeSet<String>,
+    expanded_groups: BTreeSet<String>,
+    expanded_tables: BTreeSet<(String, String)>,
+    /// Each table's row count, from its last load WITHOUT filters: the tree
+    /// shows the table's size, never the size of a filtered page.
+    table_rows: BTreeMap<(String, String), u64>,
+    tabs: Vec<TableTab>,
+    active: Option<usize>,
+    pub last_error: Option<String>,
+    tx: Sender<WorkerResult>,
+    rx: Receiver<WorkerResult>,
+}
+
+impl Default for DataExplorer {
+    fn default() -> Self {
+        let probe: Arc<dyn Probe> = match probe_next_to_the_ide() {
+            Some(exe) => Arc::new(ProcessProbe::new(exe)),
+            None => Arc::new(MissingProbe),
+        };
+        Self::with_probe(probe)
+    }
+}
+
+impl DataExplorer {
+    /// Creates a [`DataExplorer`] using an injectable [`Probe`].
+    pub fn with_probe(probe: Arc<dyn Probe>) -> Self {
+        let (tx, rx) = channel();
+        Self {
+            probe,
+            added: Vec::new(),
+            connections: Vec::new(),
+            trees: BTreeMap::new(),
+            loading_trees: BTreeSet::new(),
+            expanded_connections: BTreeSet::new(),
+            expanded_groups: BTreeSet::new(),
+            expanded_tables: BTreeSet::new(),
+            table_rows: BTreeMap::new(),
+            tabs: Vec::new(),
+            active: None,
+            last_error: None,
+            tx,
+            rx,
+        }
+    }
+
+    /// Re-reads database connections from `doc` and `added` URLs.
+    pub fn refresh_connections(&mut self, doc: Option<&Document>, dir: Option<&Path>) {
+        let empty = Document::new("form_main", "Form");
+        let doc = doc.unwrap_or(&empty);
+        self.connections = connections(doc, dir, &self.added);
+    }
+
+    /// Adds a manually entered connection URL.
+    pub fn add_connection(&mut self, url: &str) {
+        let trimmed = url.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        if !self.added.iter().any(|u| u == trimmed) {
+            self.added.push(trimmed.to_string());
+        }
+    }
+
+    /// Returns the discovered connections.
+    pub fn connections(&self) -> &[ConnectionEntry] {
+        &self.connections
+    }
+
+    /// Returns the loaded schema tree for `connection`, if any.
+    pub fn tree(&self, connection: &str) -> Option<&Tree> {
+        self.trees.get(connection)
+    }
+
+    /// Returns the active [`TableTab`], if any.
+    pub fn active_tab(&self) -> Option<&TableTab> {
+        self.active.and_then(|i| self.tabs.get(i))
+    }
+
+    /// Expands `connection` and loads its schema tree on a worker thread.
+    pub fn expand(&mut self, connection: &str) {
+        self.expanded_connections.insert(connection.to_string());
+        self.expanded_groups.insert(connection.to_string());
+        if !self.loading_trees.insert(connection.to_string()) {
+            return;
+        }
+        let probe = Arc::clone(&self.probe);
+        let url = connection.to_string();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let result = Tree::load(&*probe, &url);
+            let _ = tx.send(WorkerResult::Snapshot { url, result });
+            crawrad_os::tasks::wake();
+        });
+    }
+
+    /// Opens `(connection, table)` or focuses its existing tab, and loads page 1.
+    pub fn open_table(&mut self, connection: &str, table: &str) {
+        if let Some(idx) = self
+            .tabs
+            .iter()
+            .position(|t| t.connection == connection && t.table == table)
+        {
+            self.active = Some(idx);
+            self.refresh();
+            return;
+        }
+        let tab = TableTab::new(connection, table);
+        self.tabs.push(tab);
+        self.active = Some(self.tabs.len() - 1);
+        self.refresh();
+    }
+
+    /// Reloads the active table tab on a worker thread.
+    pub fn refresh(&mut self) {
+        let Some(tab) = self.active.and_then(|i| self.tabs.get(i)).cloned() else {
+            return;
+        };
+        let probe = Arc::clone(&self.probe);
+        let tx = self.tx.clone();
+        let connection = tab.connection.clone();
+        let table = tab.table.clone();
+        std::thread::spawn(move || {
+            let mut worker_tab = tab;
+            let result = worker_tab.load(&*probe).map(|()| worker_tab);
+            let _ = tx.send(WorkerResult::Page {
+                connection,
+                table,
+                result,
+            });
+            crawrad_os::tasks::wake();
+        });
+    }
+
+    /// Adds `filter` to the active table tab and reloads page 1.
+    pub fn add_filter(&mut self, filter: Filter) {
+        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+            return;
+        };
+        tab.add_filter(filter);
+        self.refresh();
+    }
+
+    /// Adds a filter by operator index (`0..8`) and reloads page 1.
+    pub fn add_filter_parts(&mut self, column: String, op_index: usize, value: String) {
+        let op = match op_index {
+            0 => FilterOp::Eq,
+            1 => FilterOp::Ne,
+            2 => FilterOp::Contains,
+            3 => FilterOp::Starts,
+            4 => FilterOp::Gt,
+            5 => FilterOp::Lt,
+            6 => FilterOp::IsNull,
+            7 => FilterOp::NotNull,
+            _ => FilterOp::Eq,
+        };
+        self.add_filter(Filter::new(column, op, value));
+    }
+
+    /// Removes the filter at `index` from the active table tab and reloads page 1.
+    pub fn remove_filter(&mut self, index: usize) {
+        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+            return;
+        };
+        tab.remove_filter(index);
+        self.refresh();
+    }
+
+    /// Records a cell edit on `row` and `column` in the active table tab.
+    pub fn edit(&mut self, row: usize, column: &str, text: &str) {
+        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+            return;
+        };
+        let loaded_len = tab.page.rows.len();
+        if row < loaded_len {
+            if let Err(err) = tab.edit(row, column, text) {
+                self.last_error = Some(err);
+            } else {
+                self.last_error = None;
+            }
+            return;
+        }
+        let insert_idx = row - loaded_len;
+        if let Some(Change::Insert { values }) = tab
+            .pending
+            .iter_mut()
+            .filter(|c| matches!(c, Change::Insert { .. }))
+            .nth(insert_idx)
+        {
+            values.insert(column.to_string(), Some(text.to_string()));
+            self.last_error = None;
+        }
+    }
+
+    /// Appends an empty pending insert row to the active table tab.
+    pub fn insert_row(&mut self) {
+        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+            return;
+        };
+        tab.insert(BTreeMap::new());
+        self.last_error = None;
+    }
+
+    /// Marks `row` for deletion (or removes a pending insert row) in the active tab.
+    pub fn delete_row(&mut self, row: usize) {
+        let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) else {
+            return;
+        };
+        let loaded_len = tab.page.rows.len();
+        if row < loaded_len {
+            if let Err(err) = tab.delete(row) {
+                self.last_error = Some(err);
+            } else {
+                self.last_error = None;
+            }
+            return;
+        }
+        let insert_idx = row - loaded_len;
+        if let Some((pos, _)) = tab
+            .pending
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| matches!(c, Change::Insert { .. }))
+            .nth(insert_idx)
+        {
+            tab.pending.remove(pos);
+            self.last_error = None;
+        }
+    }
+
+    /// Saves all pending changes in the active tab on a worker thread.
+    pub fn save(&mut self) {
+        let Some(tab) = self.active.and_then(|i| self.tabs.get(i)).cloned() else {
+            return;
+        };
+        if tab.pending.is_empty() {
+            return;
+        }
+        let probe = Arc::clone(&self.probe);
+        let tx = self.tx.clone();
+        let connection = tab.connection.clone();
+        let table = tab.table.clone();
+        std::thread::spawn(move || {
+            let mut worker_tab = tab;
+            let result = worker_tab.save(&*probe).map(|_| worker_tab);
+            let _ = tx.send(WorkerResult::Save {
+                connection,
+                table,
+                result,
+            });
+            crawrad_os::tasks::wake();
+        });
+    }
+
+    /// Discards all pending changes in the active tab.
+    pub fn discard(&mut self) {
+        if let Some(tab) = self.active.and_then(|i| self.tabs.get_mut(i)) {
+            tab.discard();
+        }
+        self.last_error = None;
+    }
+
+    /// Collects completed background probe results; returns `true` if state changed.
+    pub fn pump(&mut self) -> bool {
+        let mut changed = false;
+        while let Ok(msg) = self.rx.try_recv() {
+            changed = true;
+            match msg {
+                WorkerResult::Snapshot { url, result } => {
+                    self.loading_trees.remove(&url);
+                    match result {
+                        Ok(tree) => {
+                            self.trees.insert(url, tree);
+                            self.last_error = None;
+                        }
+                        Err(err) => {
+                            self.last_error = Some(err);
+                        }
+                    }
+                }
+                WorkerResult::Page {
+                    connection,
+                    table,
+                    result,
+                } => match result {
+                    Ok(loaded) => {
+                        if let Some(tab) = self
+                            .tabs
+                            .iter_mut()
+                            .find(|t| t.connection == connection && t.table == table)
+                        {
+                            tab.page = loaded.page;
+                            tab.filters = loaded.filters;
+                            tab.offset = loaded.offset;
+                            if tab.filters.is_empty() {
+                                self.table_rows
+                                    .insert((connection.clone(), table.clone()), tab.page.total);
+                            }
+                        }
+                        self.last_error = None;
+                    }
+                    Err(err) => {
+                        self.last_error = Some(err);
+                    }
+                },
+                WorkerResult::Save {
+                    connection,
+                    table,
+                    result,
+                } => match result {
+                    Ok(saved) => {
+                        if let Some(tab) = self
+                            .tabs
+                            .iter_mut()
+                            .find(|t| t.connection == connection && t.table == table)
+                        {
+                            tab.page = saved.page;
+                            tab.pending = saved.pending;
+                        }
+                        self.last_error = None;
+                    }
+                    Err(err) => {
+                        self.last_error = Some(err);
+                    }
+                },
+            }
+        }
+        changed
+    }
+
+    /// Builds the flattened tree rows for the Data Explorer side panel.
+    pub fn tree_rows(&self) -> Vec<TreeRow> {
+        let active_target = self
+            .active_tab()
+            .map(|t| (t.connection.as_str(), t.table.as_str()));
+        let mut rows = Vec::new();
+        for conn in &self.connections {
+            let conn_open = self.expanded_connections.contains(&conn.url);
+            let tree = self.trees.get(&conn.url);
+            rows.push(TreeRow {
+                depth: 0,
+                label: conn.name.clone(),
+                detail: connection_detail(&conn.url, tree),
+                kind: TreeRowKind::Connection,
+                expanded: conn_open,
+                selected: false,
+                connection: conn.url.clone(),
+                table: None,
+            });
+            if !conn_open {
+                continue;
+            }
+            let Some(tree) = tree else {
+                continue;
+            };
+            let group_open = self.expanded_groups.contains(&conn.url);
+            rows.push(TreeRow {
+                depth: 1,
+                label: format!("Tables ({})", tree.tables.len()),
+                detail: String::new(),
+                kind: TreeRowKind::Group,
+                expanded: group_open,
+                selected: false,
+                connection: conn.url.clone(),
+                table: None,
+            });
+            if !group_open {
+                continue;
+            }
+            for table in &tree.tables {
+                let table_open = self
+                    .expanded_tables
+                    .contains(&(conn.url.clone(), table.name.clone()));
+                let selected = active_target == Some((conn.url.as_str(), table.name.as_str()));
+                let row_count = self
+                    .table_rows
+                    .get(&(conn.url.clone(), table.name.clone()))
+                    .map(|&n| rows_label(n))
+                    .unwrap_or_default();
+                rows.push(TreeRow {
+                    depth: 2,
+                    label: table.name.clone(),
+                    detail: row_count,
+                    kind: TreeRowKind::Table,
+                    expanded: table_open,
+                    selected,
+                    connection: conn.url.clone(),
+                    table: Some(table.name.clone()),
+                });
+                if !table_open {
+                    continue;
+                }
+                for col in &table.columns {
+                    let detail = if col.nullable {
+                        col.kind.clone()
+                    } else if col.kind.is_empty() {
+                        "NOT NULL".to_string()
+                    } else {
+                        format!("{} NOT NULL", col.kind)
+                    };
+                    rows.push(TreeRow {
+                        depth: 3,
+                        label: col.name.clone(),
+                        detail,
+                        kind: TreeRowKind::Column {
+                            pk: col.pk,
+                            not_null: !col.nullable,
+                        },
+                        expanded: false,
+                        selected: false,
+                        connection: conn.url.clone(),
+                        table: Some(table.name.clone()),
+                    });
+                }
+            }
+        }
+        rows
+    }
+
+    /// Toggles expand/collapse for the tree row at `index`.
+    pub fn toggle_tree_row(&mut self, index: usize) {
+        let rows = self.tree_rows();
+        let Some(row) = rows.get(index) else {
+            return;
+        };
+        match row.kind {
+            TreeRowKind::Connection => {
+                if self.expanded_connections.contains(&row.connection) {
+                    self.expanded_connections.remove(&row.connection);
+                } else {
+                    self.expand(&row.connection);
+                }
+            }
+            TreeRowKind::Group => {
+                if !self.expanded_groups.remove(&row.connection) {
+                    self.expanded_groups.insert(row.connection.clone());
+                }
+            }
+            TreeRowKind::Table => {
+                if let Some(table) = &row.table {
+                    let key = (row.connection.clone(), table.clone());
+                    if !self.expanded_tables.remove(&key) {
+                        self.expanded_tables.insert(key);
+                    }
+                }
+            }
+            TreeRowKind::Column { .. } => {}
+        }
+    }
+
+    /// Opens the table at tree row `index` if it is a table row; returns `true` if opened.
+    pub fn open_table_at(&mut self, index: usize) -> bool {
+        let rows = self.tree_rows();
+        let Some(row) = rows.get(index) else {
+            return false;
+        };
+        if row.kind == TreeRowKind::Table
+            && let Some(table) = &row.table
+        {
+            self.open_table(&row.connection, table);
+            return true;
+        }
+        false
+    }
+
+    /// Builds the grid view data for the active table tab.
+    pub fn grid_view_data(&self) -> Option<GridViewData> {
+        let tab = self.active_tab()?;
+        let cols = &tab.page.columns;
+        let loaded_len = tab.page.rows.len();
+        let mut rows = Vec::with_capacity(loaded_len);
+        let mut pending_cells = BTreeSet::new();
+        let mut pending_rows = BTreeSet::new();
+        let mut deleted_rows = BTreeSet::new();
+
+        for (r, raw_row) in tab.page.rows.iter().enumerate() {
+            let row_key = row_key_opt(tab, r);
+            if let Some(key) = &row_key
+                && tab
+                    .pending
+                    .iter()
+                    .any(|c| matches!(c, Change::Delete { key: k } if k == key))
+            {
+                deleted_rows.insert(r);
+            }
+            let pending_set = row_key.as_ref().and_then(|key| {
+                tab.pending.iter().rev().find_map(|c| match c {
+                    Change::Update { key: k, set } if k == key => Some(set),
+                    _ => None,
+                })
+            });
+            if pending_set.is_some() {
+                pending_rows.insert(r);
+            }
+            let mut cells = Vec::with_capacity(cols.len());
+            for (c, col_name) in cols.iter().enumerate() {
+                if let Some(set) = pending_set
+                    && let Some(val) = set.get(col_name)
+                {
+                    pending_cells.insert((r, c));
+                    cells.push(val.clone());
+                } else {
+                    cells.push(raw_row.get(c).cloned().flatten());
+                }
+            }
+            rows.push(cells);
+        }
+
+        for change in &tab.pending {
+            let Change::Insert { values } = change else {
+                continue;
+            };
+            let r = rows.len();
+            pending_rows.insert(r);
+            let mut cells = Vec::with_capacity(cols.len());
+            for (c, col_name) in cols.iter().enumerate() {
+                if let Some(val) = values.get(col_name) {
+                    pending_cells.insert((r, c));
+                    cells.push(val.clone());
+                } else {
+                    cells.push(None);
+                }
+            }
+            rows.push(cells);
+        }
+
+        Some(GridViewData {
+            connection: tab.connection.clone(),
+            table: tab.table.clone(),
+            columns: tab.page.columns.clone(),
+            key: tab.page.key.clone(),
+            rows,
+            pending_cells,
+            pending_rows,
+            deleted_rows,
+            filter_parts: tab
+                .filters
+                .iter()
+                .map(|f| (f.column.clone(), filter_op_index(f.op), f.value.clone()))
+                .collect(),
+            filters: tab.filters.clone(),
+            pending_count: tab.pending_count(),
+            footer: tab.footer(),
+            last_error: self.last_error.clone(),
+        })
+    }
+}
+
+fn filter_op_index(op: FilterOp) -> usize {
+    match op {
+        FilterOp::Eq => 0,
+        FilterOp::Ne => 1,
+        FilterOp::Contains => 2,
+        FilterOp::Starts => 3,
+        FilterOp::Gt => 4,
+        FilterOp::Lt => 5,
+        FilterOp::IsNull => 6,
+        FilterOp::NotNull => 7,
+    }
+}
+
+fn row_key_opt(tab: &TableTab, row: usize) -> Option<BTreeMap<String, String>> {
+    if tab.page.key.is_empty() {
+        return None;
+    }
+    let row_cells = tab.page.rows.get(row)?;
+    let mut key = BTreeMap::new();
+    for pk_col in &tab.page.key {
+        let col_idx = tab.page.columns.iter().position(|c| c == pk_col)?;
+        let val = row_cells.get(col_idx)?.as_ref()?;
+        key.insert(pk_col.clone(), val.clone());
+    }
+    Some(key)
+}
+
+fn connection_detail(url: &str, tree: Option<&Tree>) -> String {
+    let dialect = match tree.map(|t| t.dialect.as_str()).filter(|d| !d.is_empty()) {
+        Some("sqlite") => "SQLite",
+        Some("postgres") | Some("postgresql") => "PostgreSQL",
+        Some("mysql") => "MySQL",
+        Some("mssql") => "SQL Server",
+        Some(other) => other,
+        None => {
+            if url.starts_with("sqlite") {
+                "SQLite"
+            } else if url.starts_with("postgres") {
+                "PostgreSQL"
+            } else if url.starts_with("mysql") {
+                "MySQL"
+            } else if url.starts_with("mssql") || url.starts_with("sqlserver") {
+                "SQL Server"
+            } else {
+                "DB"
+            }
+        }
+    };
+    let target = url
+        .split("://")
+        .nth(1)
+        .unwrap_or(url)
+        .rsplit('/')
+        .next()
+        .unwrap_or(url);
+    format!("{dialect} · {target}")
+}
+
+/// "1 row", "8 rows".
+pub fn rows_label(n: u64) -> String {
+    if n == 1 {
+        "1 row".to_string()
+    } else {
+        format!("{n} rows")
+    }
+}

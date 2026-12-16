@@ -1239,6 +1239,7 @@ name = "crawrad-host"
 version = "0.1.0"
 dependencies = [
  "crawrad-dap",
+ "crawrad-data-explorer",
  "crawrad-doc",
  "crawrad-ir",
  "crawrad-note",

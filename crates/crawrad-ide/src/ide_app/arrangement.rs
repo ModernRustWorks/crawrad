@@ -184,6 +184,12 @@ impl IdeApp {
         if p == Panel::Tests {
             self.open_tests(cx);
         }
+        if p == Panel::Data {
+            self.open_data_explorer(cx);
+        }
+        if p == Panel::DataGrid {
+            self.paint_data_explorer(cx);
+        }
         if p == Panel::FormCheck {
             self.paint_form_check(cx);
         }
@@ -298,7 +304,7 @@ impl IdeApp {
     #[note("ide-app-arrangement-ideapp-grupo-padrao")]
     pub(super) fn grupo_padrao(p: Panel) -> LiveId {
         match p {
-            Panel::Design => layout::CENTER_GROUP,
+            Panel::Design | Panel::DataGrid => layout::CENTER_GROUP,
             Panel::Chat => layout::RIGHT_GROUP,
             _ => layout::LEFT_GROUP,
         }
@@ -444,7 +450,11 @@ impl IdeApp {
     #[note("ide-app-arrangement-ideapp-escrever-titulos-dos-paineis")]
     pub(super) fn escrever_titulos_dos_paineis(&mut self, cx: &mut Cx) {
         for p in Panel::ALL {
-            if matches!(p, Panel::Components | Panel::Chat) || Panel::BOTTOM.contains(p) {
+            if matches!(
+                p,
+                Panel::Components | Panel::Chat | Panel::Data | Panel::DataGrid
+            ) || Panel::BOTTOM.contains(p)
+            {
                 continue;
             }
             self.dock()
@@ -468,6 +478,31 @@ impl IdeApp {
                 item.group_tabs(id!(group_tabs)).set_tabs(cx, &labels, at);
             }
         }
+        if let Some((tabs, at)) = dock::group_of(&arrangement, layout::tab_of(Panel::Design)) {
+            let labels: Vec<String> = tabs
+                .iter()
+                .filter_map(|t| layout::panel_of_tab(*t))
+                .map(|p| self.panel_tab_label(p))
+                .collect();
+            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+            let show = tabs.len() > 1;
+            for p in [Panel::Design, Panel::DataGrid] {
+                let item = self.dock().item(layout::tab_of(p));
+                item.view(id!(center_dock_bar)).set_visible(cx, show);
+                item.group_tabs(id!(center_dock_bar.group_tabs))
+                    .set_tabs(cx, &refs, at);
+            }
+        }
+    }
+
+    fn panel_tab_label(&self, p: Panel) -> String {
+        if p == Panel::DataGrid {
+            return self
+                .data_explorer
+                .active_tab()
+                .map_or_else(|| p.label().to_string(), |t| t.table.clone());
+        }
+        p.label().to_string()
     }
 
     #[note("ide-app-arrangement-ideapp-escrever-rotulos-das-abas")]
@@ -476,7 +511,7 @@ impl IdeApp {
         for p in Panel::ALL {
             let aba = layout::tab_of(*p);
             if arranjo.contains_key(&aba) {
-                self.dock().set_tab_title(cx, aba, p.label().to_string());
+                self.dock().set_tab_title(cx, aba, self.panel_tab_label(*p));
             }
         }
         self.paint_area_tabs(cx);

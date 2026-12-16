@@ -1045,6 +1045,40 @@ impl Chrome {
                 LineTo(13.0, 8.0),
                 Stroke,
             ],
+            Self::Data => &[
+                // Top ellipse (full closed oval).
+                MoveTo(3.4, 4.4),
+                LineTo(5.0, 3.0),
+                LineTo(8.0, 2.6),
+                LineTo(11.0, 3.0),
+                LineTo(12.6, 4.4),
+                LineTo(11.0, 5.8),
+                LineTo(8.0, 6.2),
+                LineTo(5.0, 5.8),
+                ClosePath,
+                Stroke,
+                // Left and right cylinder walls.
+                MoveTo(3.4, 4.4),
+                LineTo(3.4, 11.6),
+                Stroke,
+                MoveTo(12.6, 4.4),
+                LineTo(12.6, 11.6),
+                Stroke,
+                // Middle ellipse arc.
+                MoveTo(3.4, 8.0),
+                LineTo(5.0, 9.2),
+                LineTo(8.0, 9.6),
+                LineTo(11.0, 9.2),
+                LineTo(12.6, 8.0),
+                Stroke,
+                // Bottom ellipse arc.
+                MoveTo(3.4, 11.6),
+                LineTo(5.0, 12.8),
+                LineTo(8.0, 13.2),
+                LineTo(11.0, 12.8),
+                LineTo(12.6, 11.6),
+                Stroke,
+            ],
         }
     }
 }

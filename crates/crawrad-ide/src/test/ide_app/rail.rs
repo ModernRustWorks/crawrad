@@ -66,7 +66,8 @@ fn rail_opens_in_owner_numbered_order() {
             Panel::Tests,
             Panel::Debug,
             Panel::Extensions,
-            Panel::SourceControl
+            Panel::SourceControl,
+            Panel::Data
         ],
         "rail order changed. It was specified by the owner looking at the screen in \
          08/09/2026 — Explorer, Components, Inspector (`main.rs:313`) —, and the \

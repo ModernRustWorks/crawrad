@@ -10,6 +10,8 @@ pub mod code_editor;
 pub mod code_view;
 pub mod combo_view;
 pub mod current_line;
+pub mod data_grid_view;
+pub mod data_tree_view;
 pub mod decoration;
 pub mod document;
 pub mod environment_view;
@@ -101,6 +103,8 @@ pub fn live_design(cx: &mut Cx) {
     crate::lints_view::live_design(cx);
     crate::source_control_view::live_design(cx);
     crate::tests_panel_view::live_design(cx);
+    crate::data_tree_view::live_design(cx);
+    crate::data_grid_view::live_design(cx);
     crate::environment_view::live_design(cx);
     crate::about_view::live_design(cx);
     crate::form_check_view::live_design(cx);
@@ -177,3 +181,11 @@ mod terminal_keys_test;
 #[cfg(test)]
 #[path = "test/terminal_view/test.rs"]
 mod terminal_view_test;
+
+#[cfg(test)]
+#[path = "test/data_tree_view/test.rs"]
+mod data_tree_view_test;
+
+#[cfg(test)]
+#[path = "test/data_grid_view/test.rs"]
+mod data_grid_view_test;
