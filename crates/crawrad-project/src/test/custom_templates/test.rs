@@ -365,7 +365,11 @@ fn gallery_refresh_and_install_selects_template() {
     reopened.install_from_gallery(0).unwrap();
     assert_eq!(reopened.rows().len(), 1);
     assert_eq!(reopened.selected(), Some(0));
-    let (_, _, _, gallery_rows, refusal) = reopened.parts();
+    let (_, _, _, gallery_rows, refusal, detail) = reopened.parts("demo");
     assert_eq!(refusal, None);
     assert!(gallery_rows[0].3);
+    assert_eq!(detail.0, "Console hello");
+    assert_eq!(detail.1, "Console");
+    assert_eq!(detail.2, "Hello");
+    assert!(detail.3.contains("demo/"), "{}", detail.3);
 }

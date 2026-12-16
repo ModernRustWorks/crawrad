@@ -11,14 +11,17 @@ use std::path::Path;
 use crawrad_project::cargo_template::{CargoTemplate, PlaceholderKind};
 use crawrad_project::gallery::{self, GalleryEntry, GallerySource};
 use crawrad_project::installed_templates::{self, Installed};
+use crawrad_project::save_template::{self, SaveRequest};
 use serde_json::{Value, json};
 
 /// The tools this module answers, in the order the catalogue lists them.
-pub const TOOLS: [&str; 6] = [
+pub const TOOLS: [&str; 8] = [
     "templates.list",
     "templates.install",
     "templates.remove",
     "templates.create",
+    "templates.project_values",
+    "templates.save_project",
     "templates.gallery",
     "templates.install_from_gallery",
 ];
@@ -26,14 +29,30 @@ pub const TOOLS: [&str; 6] = [
 /// Runs one `templates.*` tool against the user's installed-template store.
 ///
 /// Returns `None` when `name` is not one of [`TOOLS`] or there is no store.
-pub fn run_installed(name: &str, args: &Value) -> Option<Result<Value, String>> {
-    run(&installed_templates::default_store()?, name, args)
+pub fn run_installed(
+    name: &str,
+    args: &Value,
+    project: Option<&Path>,
+) -> Option<Result<Value, String>> {
+    run_with_project(&installed_templates::default_store()?, project, name, args)
 }
 
 /// Runs one `templates.*` tool against `store` using the default gallery cache.
 ///
 /// Returns `None` when `name` is not one of [`TOOLS`].
 pub fn run(store: &Path, name: &str, args: &Value) -> Option<Result<Value, String>> {
+    run_with_project(store, None, name, args)
+}
+
+/// Runs one `templates.*` tool against `store` for an optional open `project` folder.
+///
+/// Returns `None` when `name` is not one of [`TOOLS`].
+pub fn run_with_project(
+    store: &Path,
+    project: Option<&Path>,
+    name: &str,
+    args: &Value,
+) -> Option<Result<Value, String>> {
     match name {
         "templates.gallery" | "templates.install_from_gallery" => {
             let Some(cache) = gallery::default_cache() else {
@@ -41,9 +60,9 @@ pub fn run(store: &Path, name: &str, args: &Value) -> Option<Result<Value, Strin
                     "Could not determine gallery cache directory.".to_string()
                 ));
             };
-            run_with_gallery(store, &cache, gallery::GALLERY_URL, name, args)
+            run_with_gallery_and_project(store, &cache, gallery::GALLERY_URL, project, name, args)
         }
-        _ => run_with_gallery(store, Path::new(""), "", name, args),
+        _ => run_with_gallery_and_project(store, Path::new(""), "", project, name, args),
     }
 }
 
@@ -57,11 +76,24 @@ pub fn run_with_gallery(
     name: &str,
     args: &Value,
 ) -> Option<Result<Value, String>> {
+    run_with_gallery_and_project(store, cache, gallery_url, None, name, args)
+}
+
+fn run_with_gallery_and_project(
+    store: &Path,
+    cache: &Path,
+    gallery_url: &str,
+    project: Option<&Path>,
+    name: &str,
+    args: &Value,
+) -> Option<Result<Value, String>> {
     let answer = match name {
         "templates.list" => list(store),
         "templates.install" => install(store, args),
         "templates.remove" => remove(store, args),
         "templates.create" => create(store, args),
+        "templates.project_values" => project_values(project),
+        "templates.save_project" => save_project(store, project, args),
         "templates.gallery" => gallery_list(store, cache, gallery_url, args),
         "templates.install_from_gallery" => install_from_gallery(store, cache, gallery_url, args),
         _ => return None,
@@ -194,6 +226,70 @@ fn create(store: &Path, args: &Value) -> Result<Value, String> {
     Ok(json!({
         "project": path_str,
         "said": format!("created {path_str}"),
+    }))
+}
+
+fn project_values(project: Option<&Path>) -> Result<Value, String> {
+    let Some(project_dir) = project else {
+        return Err("No project is open.".to_string());
+    };
+    let values: Vec<Value> = save_template::candidates(project_dir)
+        .into_iter()
+        .map(|c| {
+            json!({
+                "value": c.value,
+                "found_in": c.found_in,
+                "placeholder": c.placeholder,
+                "prompt": c.prompt,
+                "always": c.always,
+            })
+        })
+        .collect();
+    Ok(json!({ "values": values }))
+}
+
+fn save_project(store: &Path, project: Option<&Path>, args: &Value) -> Result<Value, String> {
+    let Some(project_dir) = project else {
+        return Err("No project is open.".to_string());
+    };
+    let name = args["name"].as_str().unwrap_or("").to_string();
+    let category = args["category"].as_str().unwrap_or("Other").to_string();
+    let description = args["description"].as_str().unwrap_or("").to_string();
+
+    let mut values = Vec::new();
+    if let Some(raw_values) = args.get("values").filter(|v| !v.is_null()) {
+        let Some(arr) = raw_values.as_array() else {
+            return Err("`values` must be an array of {value, placeholder, prompt}.".to_string());
+        };
+        for item in arr {
+            let value = item["value"].as_str().unwrap_or("").to_string();
+            let placeholder = item["placeholder"].as_str().unwrap_or("").to_string();
+            let prompt = item["prompt"].as_str().unwrap_or("").to_string();
+            values.push((value, placeholder, prompt));
+        }
+    }
+
+    if !values.iter().any(|(_, ph, _)| ph == "project-name")
+        && let Some(proj_val) = save_template::candidates(project_dir)
+            .into_iter()
+            .find(|c| c.placeholder == "project-name")
+    {
+        values.insert(0, (proj_val.value, proj_val.placeholder, proj_val.prompt));
+    }
+
+    let req = SaveRequest {
+        name,
+        category,
+        description,
+        values,
+    };
+    let report = save_template::save_as_template(project_dir, store, &req)?;
+    Ok(json!({
+        "id": report.id,
+        "folder": report.folder.display().to_string(),
+        "files": report.files,
+        "questions": report.questions,
+        "said": format!("saved template {}", report.id),
     }))
 }
 

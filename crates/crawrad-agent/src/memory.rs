@@ -30,6 +30,13 @@ impl AefosMemory {
         self.character_count().div_ceil(4)
     }
 
+    /// Character and token counter label for the memory dialog.
+    pub fn counter_label(text: &str) -> String {
+        let chars = text.chars().count();
+        let tokens = chars.div_ceil(4);
+        format!("{chars} characters · {tokens} tokens")
+    }
+
     #[note("memory-aefosmemory-default-path")]
     pub fn default_path() -> PathBuf {
         if let Some(app_data) = std::env::var_os("APPDATA") {

@@ -75,6 +75,46 @@ pub fn definitions() -> Vec<ToolDefinition> {
             }),
         ),
         def(
+            "templates.project_values",
+            "[Operation: Read] Lists placeholder candidate values extracted from the open project (project name, form titles, authors, SQLite files)",
+            json!({ "type": "object", "properties": {} }),
+        ),
+        def(
+            "templates.save_project",
+            "[Operation: Write] Saves the open project as a reusable cargo-generate template in the user's template store",
+            json!({
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Display name of the new template"
+                    },
+                    "category": {
+                        "type": "string",
+                        "description": "Template category (e.g. Desktop, Console)"
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "Short template description"
+                    },
+                    "values": {
+                        "type": "array",
+                        "description": "Values to parameterize as placeholders",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "value": { "type": "string" },
+                                "placeholder": { "type": "string" },
+                                "prompt": { "type": "string" }
+                            },
+                            "required": ["value", "placeholder", "prompt"]
+                        }
+                    }
+                },
+                "required": ["name"]
+            }),
+        ),
+        def(
             "templates.gallery",
             "[Operation: Read] Lists templates in the public CrawRAD gallery (#160). Reads the local cache when present, or clones the gallery over the network when `refresh` is true or nothing is cached",
             json!({
@@ -115,7 +155,12 @@ pub fn result(
             ToolCallResult::error_text("templates-refused", why),
             "error",
         ),
-        Ok(data) if name == "templates.list" || name == "templates.gallery" => {
+        Ok(data)
+            if matches!(
+                name,
+                "templates.list" | "templates.gallery" | "templates.project_values"
+            ) =>
+        {
             (ToolCallResult::success_read_json(data), "applied")
         }
         Ok(data) => {

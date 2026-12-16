@@ -397,6 +397,7 @@ type Problems = crawrad_host::Problems;
 type ProjectOptionsState = crawrad_actions::project_options_dialog::ProjectOptionsState;
 type TemplateManager = crawrad_insight::templates::TemplateManager;
 type TemplateSelected = crawrad_insight::templates::Selected;
+type SaveTemplateDialog = crawrad_project::save_template::SaveDialog;
 
 #[derive(Live)]
 pub struct IdeApp {
@@ -549,6 +550,8 @@ pub struct IdeApp {
     /// The "Shrink the Release build" dialog.
     #[rust]
     pub shrink_dialog: Option<ShrinkDialog>,
+    #[rust]
+    save_template: Option<SaveTemplateDialog>,
     #[rust]
     component_rename: Option<crawrad_host::rename::ComponentRename>,
     #[rust]

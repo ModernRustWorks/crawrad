@@ -55,16 +55,11 @@ impl IdeApp {
 
     /// Spawns the diagnostic execution on a background thread so the window never freezes.
     pub fn start_acp_diagnostic_task(&mut self) {
-        let cfg = self.acp_config.clone();
-        let (tx, rx) = std::sync::mpsc::channel();
-        self.acp_diagnostic_rx = Some(rx);
+        self.acp_diagnostic_rx = Some(crawrad_agent::acp_diagnostic::spawn_diagnostic(
+            self.acp_config.clone(),
+            crawrad_os::tasks::wake,
+        ));
         self.acp_diagnostic_running = true;
-        std::thread::spawn(move || {
-            let hooks = crawrad_agent::DiagnosticHooks::live();
-            let report = crawrad_agent::run_diagnostic(&cfg, &hooks);
-            let _ = tx.send(report);
-            crawrad_os::tasks::wake();
-        });
     }
 
     /// Draws the ACP diagnostic dialog and checks for background results.
@@ -117,21 +112,8 @@ impl IdeApp {
             return;
         };
 
-        if self.acp_diagnostic_running {
-            dlg.label(id!(diag_status))
-                .set_text(cx, "Retrying diagnostic in background\u{2026}");
-        } else if report.is_success() {
-            dlg.label(id!(diag_status))
-                .set_text(cx, "✓ All diagnostic checks passed");
-        } else if let Some(failed) = report.failed_step() {
-            dlg.label(id!(diag_status)).set_text(
-                cx,
-                &format!("✕ Diagnostic failed at step: {}", failed.step.label()),
-            );
-        } else {
-            dlg.label(id!(diag_status))
-                .set_text(cx, "✕ Diagnostic found issues");
-        }
+        dlg.label(id!(diag_status))
+            .set_text(cx, &report.status_text(self.acp_diagnostic_running));
 
         // 1. The checks, in order
         let check_lines = report.check_lines();
@@ -145,13 +127,8 @@ impl IdeApp {
             &format!("Config file: {}", report.config_path.display()),
         );
 
-        let detected_str = if report.detected_agents.is_empty() {
-            "None detected".to_string()
-        } else {
-            report.detected_agents.join(", ")
-        };
         dlg.label(id!(diag_detected_agents))
-            .set_text(cx, &format!("Detected agents: {detected_str}"));
+            .set_text(cx, &report.detected_agents_text());
 
         // 3. The buttons, one per DiagnosticAction
         let button_labels = report.action_labels();

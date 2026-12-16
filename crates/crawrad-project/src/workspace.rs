@@ -2359,3 +2359,30 @@ pub fn install_folder() -> Option<PathBuf> {
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
 }
+
+/// Resolves the initial parent directory for the New Project dialog.
+pub fn initial_project_parent(welcome_first: Option<&Path>) -> Option<PathBuf> {
+    let chosen = read_preferences().default_projects_dir;
+    let home = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .ok()
+        .map(PathBuf::from);
+    let cwd = std::env::current_dir().ok();
+    default_project_parent(
+        chosen.as_deref(),
+        welcome_first,
+        home.as_deref(),
+        cwd.as_deref(),
+        install_folder().as_deref(),
+    )
+}
+
+/// Returns `src/main.rs` or `src/lib.rs` under `root` when one exists.
+pub fn fallback_entry_file(root: &Path) -> Option<PathBuf> {
+    let main_rs = root.join("src").join("main.rs");
+    if main_rs.exists() {
+        return Some(main_rs);
+    }
+    let lib_rs = root.join("src").join("lib.rs");
+    lib_rs.exists().then_some(lib_rs)
+}

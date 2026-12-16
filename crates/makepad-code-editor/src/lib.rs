@@ -42,6 +42,7 @@ pub mod output_view;
 pub mod portal_rows;
 pub mod release_size_view;
 pub mod review;
+pub mod save_template_view;
 pub mod scope_guides;
 pub mod selection;
 pub mod semantic;
@@ -113,6 +114,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::data_grid_view::live_design(cx);
     crate::environment_view::live_design(cx);
     crate::about_view::live_design(cx);
+    crate::save_template_view::live_design(cx);
     crate::form_check_view::live_design(cx);
     crate::release_size_view::live_design(cx);
     crate::code_editor::live_design(cx);

@@ -1039,6 +1039,8 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     // CREATING A PROJECT does not depend on having an open one — it is precisely what is done
     // when there is none.
     "project.new",
+    // Saving the project as a template copies the PROJECT, form or no form (#303).
+    "project.save_as_template",
     // Creating a component is about the project (or the user folder), not the form
     "file.new_component",
     // Adding a project or choosing the active one is about the workspace

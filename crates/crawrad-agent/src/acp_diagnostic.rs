@@ -122,6 +122,29 @@ impl DiagnosticReport {
     pub fn failed_step(&self) -> Option<&DiagnosticCheck> {
         self.checks.iter().find(|c| c.status == CheckStatus::Failed)
     }
+
+    /// Headline status text for the diagnostic dialog.
+    pub fn status_text(&self, retrying: bool) -> String {
+        if retrying {
+            "Retrying diagnostic in background\u{2026}".to_string()
+        } else if self.is_success() {
+            "✓ All diagnostic checks passed".to_string()
+        } else if let Some(failed) = self.failed_step() {
+            format!("✕ Diagnostic failed at step: {}", failed.step.label())
+        } else {
+            "✕ Diagnostic found issues".to_string()
+        }
+    }
+
+    /// Formatted detected-agents summary line for the diagnostic dialog.
+    pub fn detected_agents_text(&self) -> String {
+        let list = if self.detected_agents.is_empty() {
+            "None detected".to_string()
+        } else {
+            self.detected_agents.join(", ")
+        };
+        format!("Detected agents: {list}")
+    }
 }
 
 pub type ResolveProgramFn = Box<dyn Fn(&str) -> Result<PathBuf, String> + Send + Sync>;
@@ -393,6 +416,16 @@ pub fn run_diagnostic(cfg: &AcpConfig, hooks: &DiagnosticHooks) -> DiagnosticRep
         detected_agents,
         actions,
     }
+}
+
+/// Runs [`run_diagnostic`] on a background thread and calls `wake` when done.
+pub fn spawn_diagnostic(cfg: AcpConfig, wake: fn()) -> std::sync::mpsc::Receiver<DiagnosticReport> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(run_diagnostic(&cfg, &DiagnosticHooks::live()));
+        wake();
+    });
+    rx
 }
 
 #[cfg(test)]

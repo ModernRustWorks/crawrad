@@ -301,3 +301,62 @@ fn gallery_lists_and_installs_from_local_repo() {
     .expect_err("unknown gallery id must be refused");
     assert!(err.contains("missing"), "{err}");
 }
+
+#[test]
+fn project_values_and_save_project_require_open_project_and_save_template() {
+    let guard = TempGuard::new("save-project");
+    let store = guard.path().join("store");
+    let proj = guard.path().join("demo_app");
+    std::fs::create_dir_all(proj.join("src")).unwrap();
+    std::fs::write(
+        proj.join("Cargo.toml"),
+        "[package]\nname = \"demo_app\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        proj.join("src/main.rs"),
+        "fn main() { println!(\"demo_app\"); }\n",
+    )
+    .unwrap();
+
+    let err = run_with_project(&store, None, "templates.project_values", &json!({}))
+        .unwrap()
+        .unwrap_err();
+    assert_eq!(err, "No project is open.");
+
+    let err = run_with_project(
+        &store,
+        None,
+        "templates.save_project",
+        &json!({ "name": "x" }),
+    )
+    .unwrap()
+    .unwrap_err();
+    assert_eq!(err, "No project is open.");
+
+    let vals = run_with_project(&store, Some(&proj), "templates.project_values", &json!({}))
+        .unwrap()
+        .unwrap();
+    let arr = vals["values"].as_array().unwrap();
+    assert_eq!(arr.len(), 1);
+    assert_eq!(arr[0]["value"], "demo_app");
+    assert_eq!(arr[0]["placeholder"], "project-name");
+    assert_eq!(arr[0]["always"], true);
+
+    let saved = run_with_project(
+        &store,
+        Some(&proj),
+        "templates.save_project",
+        &json!({
+            "name": "Demo Starter",
+            "category": "Console",
+            "description": "Saved demo",
+            "values": []
+        }),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(saved["id"], "demo-starter");
+    assert_eq!(saved["files"], 2);
+    assert_eq!(saved["questions"], 0);
+}

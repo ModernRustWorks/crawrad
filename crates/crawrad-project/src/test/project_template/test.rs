@@ -386,3 +386,16 @@ fn a_wasm_project_is_born_with_the_chosen_frameworks_form() {
     );
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn template_matches_and_framework_preview_work() {
+    let mut favs = std::collections::HashSet::new();
+    favs.insert(0);
+    assert!(template_matches(0, &TEMPLATES[0], 0, &favs, ""));
+    assert!(!template_matches(1, &TEMPLATES[1], 0, &favs, ""));
+    assert!(template_matches(0, &TEMPLATES[0], 1, &favs, "desktop"));
+    assert!(!template_matches(0, &TEMPLATES[0], 1, &favs, "zzz-missing"));
+
+    let tree = structure_preview_with_framework(&TEMPLATES[0], "demo", None, Some("slint"));
+    assert!(tree.contains("Cargo.toml      slint"), "{tree}");
+}

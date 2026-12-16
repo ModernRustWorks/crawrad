@@ -6,13 +6,16 @@
 
 use makepad_widgets::*;
 
-/// `(installed_rows, selected_index, question_rows, gallery_rows, refusal)`.
+/// `(installed_rows, selected_index, question_rows, gallery_rows, refusal, detail)`.
+///
+/// `detail` is `(title, category, description, tree)`.
 pub type CustomTemplatesParts = (
     Vec<(String, String, String)>,
     Option<usize>,
     Vec<(String, String, String)>,
     Vec<(String, String, String, bool)>,
     Option<String>,
+    (String, String, String, String),
 );
 
 /// User interaction emitted by [`CustomTemplatesView`].
@@ -25,6 +28,7 @@ pub enum CustomTemplatesAction {
     Answer(usize, String),
     RefreshGallery,
     InstallFromGallery(usize),
+    SaveFromProject,
 }
 
 live_design! {
@@ -116,57 +120,152 @@ live_design! {
 
     pub CustomTemplatesView = {{CustomTemplatesView}} {
         width: Fill, height: Fill,
-        flow: Down, spacing: 6.0,
-        list = <PortalList> {
+        flow: Right, spacing: 14.0,
+        <View> {
             width: Fill, height: Fill,
-            scroll_bar: <ScrollBar> {}
-            CustomRow = <CustomRow> {}
+            flow: Down, spacing: 6.0,
+            installed_header = <View> {
+                width: Fill, height: Fit,
+                flow: Right, align: { y: 0.5 }, spacing: 8.0,
+                <CheckText> {
+                    width: Fill, height: Fit,
+                    draw_text: { color: #a5a8ad, text_style: <THEME_FONT_BOLD> { font_size: 11.0 } }
+                    text: "INSTALLED"
+                }
+                save_from_project = <Button> {
+                    width: Fit, height: 22.0, padding: { left: 4.0, right: 4.0 },
+                    text: "+ From the open project…"
+                    draw_text: {
+                        text_style: <THEME_FONT_REGULAR> { font_size: 8.5 }
+                        color: #e8622c
+                        color_hover: #ff7e47
+                        color_down: #c94e1f
+                    }
+                    draw_bg: {
+                        color: #00000000
+                        color_hover: #ffffff0a
+                        color_down: #ffffff14
+                        border_size: 0.0
+                    }
+                }
+            }
+            list = <PortalList> {
+                width: Fill, height: Fill,
+                scroll_bar: <ScrollBar> {}
+                CustomRow = <CustomRow> {}
+            }
+            <View> {
+                width: Fill, height: 1.0,
+                show_bg: true,
+                draw_bg: { color: #232f42 }
+            }
+            gallery_header = <View> {
+                width: Fill, height: Fit,
+                flow: Right, align: { y: 0.5 }, spacing: 8.0,
+                <CheckText> {
+                    width: Fill, height: Fit,
+                    draw_text: { color: #a5a8ad, text_style: <THEME_FONT_BOLD> { font_size: 11.0 } }
+                    text: "GALLERY"
+                }
+                refresh = <Button> {
+                    width: Fit, height: 22.0, padding: { left: 8.0, right: 8.0 },
+                    text: "Refresh",
+                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }
+                }
+            }
+            gallery = <PortalList> {
+                width: Fill, height: 140.0,
+                scroll_bar: <ScrollBar> {}
+                GalleryRow = <GalleryRow> {}
+            }
+            install_row = <View> {
+                width: Fill, height: Fit,
+                flow: Right, align: { y: 0.5 }, spacing: 6.0,
+                install_box = <TextInput> {
+                    width: Fill, height: 26.0,
+                    empty_text: "Git url or folder of a cargo-generate template"
+                }
+                install = <Button> {
+                    width: Fit, height: 26.0, padding: { left: 10.0, right: 10.0 },
+                    text: "Install"
+                }
+            }
+            refusal = <CheckText> {
+                width: Fill, height: Fit,
+                draw_text: { color: #f0a39c, text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }
+                text: ""
+            }
         }
-        gallery_header = <View> {
-            width: Fill, height: Fit,
-            flow: Right, align: { y: 0.5 }, spacing: 8.0,
+        <View> {
+            width: 330.0, height: Fill,
+            flow: Down, spacing: 6.0,
+            padding: { right: 6.0 },
+            <RoundedView> {
+                width: Fill, height: Fit,
+                flow: Right, align: { y: 0.5 },
+                padding: { left: 10.0, right: 10.0, top: 6.0, bottom: 6.0 },
+                spacing: 10.0,
+                draw_bg: {
+                    color: #182232
+                    border_radius: 4.0
+                    border_size: 1.0
+                    border_color: #232f42
+                }
+                <RoundedView> {
+                    width: 38.0, height: 38.0,
+                    align: { x: 0.5, y: 0.5 },
+                    draw_bg: { color: #1e2a3c, border_radius: 4.0 }
+                    <CheckText> {
+                        draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 14.0 } }
+                        text: "📦"
+                    }
+                }
+                <View> {
+                    width: Fill, height: Fit,
+                    flow: Down, spacing: 2.0,
+                    det_title = <CheckText> {
+                        width: Fill,
+                        draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 11.5 } }
+                    }
+                    det_category = <CheckMuted> {
+                        width: Fill,
+                        draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }
+                    }
+                }
+            }
+            det_desc = <CheckMuted> {
+                width: Fill, height: Fit,
+                draw_text: { wrap: Word, color: #c4c7cc, text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }
+            }
             <CheckText> {
                 width: Fill, height: Fit,
                 draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 9.5 } }
-                text: "Gallery"
+                text: "Project structure"
             }
-            refresh = <Button> {
-                width: Fit, height: 22.0, padding: { left: 8.0, right: 8.0 },
-                text: "Refresh",
-                draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }
+            <RoundedView> {
+                width: Fill, height: Fit,
+                padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },
+                draw_bg: {
+                    color: #101722
+                    border_radius: 4.0
+                    border_size: 1.0
+                    border_color: #232f42
+                }
+                det_tree = <CheckMuted> {
+                    width: Fill, height: Fit,
+                    draw_text: { color: #c4c7cc, text_style: <THEME_FONT_CODE> { font_size: 8.0 } }
+                }
             }
-        }
-        gallery = <PortalList> {
-            width: Fill, height: Fill,
-            scroll_bar: <ScrollBar> {}
-            GalleryRow = <GalleryRow> {}
-        }
-        install_row = <View> {
-            width: Fill, height: Fit,
-            flow: Right, align: { y: 0.5 }, spacing: 6.0,
-            install_box = <TextInput> {
-                width: Fill, height: 26.0,
-                empty_text: "Git url or folder of a cargo-generate template"
+            <CheckText> {
+                width: Fill, height: Fit,
+                draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 9.5 } }
+                text: "Template questions"
             }
-            install = <Button> {
-                width: Fit, height: 26.0, padding: { left: 10.0, right: 10.0 },
-                text: "Install"
+            questions = <PortalList> {
+                width: Fill, height: Fill,
+                scroll_bar: <ScrollBar> {}
+                QuestionRow = <QuestionRow> {}
             }
-        }
-        refusal = <CheckText> {
-            width: Fill, height: Fit,
-            draw_text: { color: #f0a39c, text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } }
-            text: ""
-        }
-        <CheckText> {
-            width: Fill, height: Fit,
-            draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 9.5 } }
-            text: "Template questions"
-        }
-        questions = <PortalList> {
-            width: Fill, height: Fill,
-            scroll_bar: <ScrollBar> {}
-            QuestionRow = <QuestionRow> {}
         }
     }
 }
@@ -257,16 +356,20 @@ impl Widget for CustomTemplatesView {
 }
 
 impl CustomTemplatesView {
-    /// Updates the view from `(rows, selected, questions, gallery, refusal)`.
+    /// Updates the view from `(rows, selected, questions, gallery, refusal, detail)`.
     pub fn set_view(
         &mut self,
         cx: &mut Cx,
-        (rows, selected, questions, gallery, refusal): CustomTemplatesParts,
+        (rows, selected, questions, gallery, refusal, (title, category, desc, tree)): CustomTemplatesParts,
     ) {
         self.rows = rows;
         self.selected = selected;
         self.questions = questions;
         self.gallery = gallery;
+        self.view.label(id!(det_title)).set_text(cx, &title);
+        self.view.label(id!(det_category)).set_text(cx, &category);
+        self.view.label(id!(det_desc)).set_text(cx, &desc);
+        self.view.label(id!(det_tree)).set_text(cx, &tree);
         self.view
             .label(id!(refusal))
             .set_text(cx, refusal.as_deref().unwrap_or(""));
@@ -278,6 +381,13 @@ impl CustomTemplatesView {
 
     /// Reads the user action emitted this frame, if any.
     pub fn action(&mut self, actions: &Actions) -> CustomTemplatesAction {
+        if self
+            .view
+            .button(id!(installed_header.save_from_project))
+            .clicked(actions)
+        {
+            return CustomTemplatesAction::SaveFromProject;
+        }
         let typed = self.view.text_input(id!(install_row.install_box));
         let returned = typed.returned(actions).is_some();
         if self.view.button(id!(install_row.install)).clicked(actions) || returned {

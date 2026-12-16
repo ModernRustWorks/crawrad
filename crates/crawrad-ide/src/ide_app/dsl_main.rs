@@ -444,6 +444,7 @@ pub CrawradMainUi = <Window> {
             }
             permission_dialog = <CrawradPermissionDialog> {}
             templates_dialog = <CrawradTemplatesDialog> {}
+            save_template_dialog = <CrawradSaveTemplateDialog> {}
         }
     }
 }

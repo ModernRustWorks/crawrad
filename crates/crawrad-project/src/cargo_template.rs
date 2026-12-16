@@ -33,6 +33,8 @@ pub struct Placeholder {
 /// Optional CrawRAD-specific metadata defined under `[crawrad]` in `cargo-generate.toml`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CrawradMeta {
+    /// The display name; without it the store folder's id is shown.
+    pub name: Option<String>,
     pub category: Option<String>,
     pub description: Option<String>,
     pub icon: Option<String>,
@@ -269,10 +271,14 @@ impl CargoTemplate {
             "crate_name".into(),
             liquid::model::Value::scalar(crate_name),
         );
-        globals.insert(
-            "authors".into(),
-            liquid::model::Value::scalar(String::new()),
-        );
+        // cargo-generate's built-in `authors` is empty here, unless the
+        // template asks it as a question: then the answer stands (#303).
+        if !globals.contains_key("authors") {
+            globals.insert(
+                "authors".into(),
+                liquid::model::Value::scalar(String::new()),
+            );
+        }
         globals.insert("crate_type".into(), liquid::model::Value::scalar("bin"));
         globals.insert("os-arch".into(), liquid::model::Value::scalar(os_arch));
 
@@ -371,6 +377,7 @@ fn parse_crawrad_meta(doc: &toml_edit::DocumentMut) -> CrawradMeta {
     };
 
     CrawradMeta {
+        name: table.get("name").and_then(|v| v.as_str()).map(String::from),
         category: table
             .get("category")
             .and_then(|v| v.as_str())

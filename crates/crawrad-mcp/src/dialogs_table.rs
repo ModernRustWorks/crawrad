@@ -528,8 +528,26 @@ pub const TEMPLATES: DialogSpec = DialogSpec {
     ],
 };
 
+#[note("dialogs-table-save-template")]
+pub const SAVE_TEMPLATE: DialogSpec = DialogSpec {
+    name: "save_template",
+    root: ["save_template_dialog", "dlg"],
+    controls: &[
+        one("title", ControlKind::Label),
+        one("btn_close", ControlKind::Button),
+        one("inp_name", ControlKind::Text),
+        one("inp_category", ControlKind::Text),
+        one("inp_description", ControlKind::Text),
+        one("inp_extra", ControlKind::Text),
+        one("btn_add", ControlKind::Button),
+        one("lbl_dest", ControlKind::Label),
+        one("btn_cancel", ControlKind::Button),
+        one("btn_save", ControlKind::Button),
+    ],
+};
+
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 28] = [
+pub const GENERATED: [DialogSpec; 29] = [
     ITEMS,
     LINES,
     RENAME,
@@ -558,4 +576,5 @@ pub const GENERATED: [DialogSpec; 28] = [
     BUILD_RUN,
     PERMISSION,
     TEMPLATES,
+    SAVE_TEMPLATE,
 ];

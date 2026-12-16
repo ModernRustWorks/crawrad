@@ -108,12 +108,7 @@ impl IdeApp {
         let size_btn = dlg.button(id!(bld_btn_size));
         size_btn.set_visible(cx, true);
         apply_rail_button_look(cx, &size_btn, is_size);
-        let size_label = if self.build.size_unseen {
-            "📏 Size •"
-        } else {
-            "📏 Size"
-        };
-        size_btn.set_text(cx, size_label);
+        size_btn.set_text(cx, self.build.size_button_label());
 
         dlg.view(id!(bld_page_options)).set_visible(cx, is_opts);
         dlg.view(id!(bld_page_command))
@@ -144,11 +139,7 @@ impl IdeApp {
             dlg.view(id!(bld_env_row_0))
                 .set_visible(cx, !self.build.env_vars.is_empty());
         } else if is_size {
-            let exe_name = if cfg!(windows) {
-                format!("{package}.exe")
-            } else {
-                package.to_string()
-            };
+            let exe_name = crawrad_project::release_size::exe_filename(&package);
             if let Some(page) = crawrad_project::release_size::size_page(
                 &history,
                 &package,
@@ -335,11 +326,7 @@ impl IdeApp {
             return;
         }
 
-        let (mode, verb) = match cmd {
-            CargoCommand::Build => (BuildMode::Build, "Building"),
-            CargoCommand::Check => (BuildMode::Check, "Checking"),
-            CargoCommand::Clean => (BuildMode::Clean, "Cleaning"),
-        };
+        let (mode, verb) = cmd.mode_and_verb();
         self.build.mode = mode;
         self.build.start_run(
             mode,

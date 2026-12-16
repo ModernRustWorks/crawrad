@@ -5,7 +5,9 @@ use super::super::*;
 use crawrad_project::workspace::{folder_refusal, install_folder, location_phrase};
 use crawrad_project::workspace_edit::WorkspaceStep as Step;
 use crawrad_project::{
-    creation, custom_templates, frameworks, installed_templates, project_template, workspace,
+    creation,
+    custom_templates::{self, CustomTemplates},
+    frameworks, installed_templates, project_template, workspace,
 };
 use crawrad_runtime_makepad::card::CrawradFormCardWidgetRefExt;
 use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
@@ -50,7 +52,6 @@ pub struct NovoProjetoDados {
 }
 
 pub use crawrad_project::project_template::TEMPLATES;
-use crawrad_project::project_template::structure_preview;
 
 #[note("ide-app-dialogs-new-project-np-id")]
 fn np_id(name: String) -> [LiveId; 1] {
@@ -66,23 +67,8 @@ impl IdeApp {
             return;
         }
 
-        // The dialog must open pointing somewhere a project can be written. Taking
-        // the working directory unconditionally was right for an installer build and
-        // wrong for the Store one, where that directory IS the package's read-only
-        // install folder. `default_project_parent` decides; this only reads the
-        // environment for it.
-        let escolhida = workspace::read_preferences().default_projects_dir;
-        let pasta_padrao = workspace::default_project_parent(
-            escolhida.as_deref(),
-            self.welcome.first().map(PathBuf::as_path),
-            std::env::var("USERPROFILE")
-                .or_else(|_| std::env::var("HOME"))
-                .ok()
-                .map(PathBuf::from)
-                .as_deref(),
-            std::env::current_dir().ok().as_deref(),
-            install_folder().as_deref(),
-        );
+        let pasta_padrao =
+            workspace::initial_project_parent(self.welcome.first().map(PathBuf::as_path));
         let mut favs = HashSet::new();
         favs.insert(0); // GUI Application favorited
         favs.insert(5); // Multi-window Desktop
@@ -304,31 +290,27 @@ impl IdeApp {
             let card_id = np_id(format!("np_card_{idx}"));
             let (icon_id, title_id, fav_id) = (part("icon"), part("title"), part("fav"));
             let (desc_id, plat_id) = (part("desc"), part("plat"));
-            let match_cat = if dados.categoria_filtro == 0 {
-                dados.favoritos.contains(&idx)
-            } else {
-                project_template::template_in_category(dados.categoria_filtro, idx, def)
-            };
-            let match_busca = q.is_empty()
-                || def.name.to_lowercase().contains(&q)
-                || def.subtitle.to_lowercase().contains(&q)
-                || def.description.to_lowercase().contains(&q)
-                || def.platforms_badge.to_lowercase().contains(&q);
-
-            let visivel = match_cat && match_busca;
+            let visivel = project_template::template_matches(
+                idx,
+                def,
+                dados.categoria_filtro,
+                &dados.favoritos,
+                &q,
+            );
             dlg.widget(&card_id).set_visible(cx, visivel);
 
             if visivel {
                 let is_sel = idx == dados.template_selecionado;
-                let cor_card = if is_sel {
-                    vec4(0.125, 0.173, 0.259, 1.0)
+                let (cor_card, cor_borda) = if is_sel {
+                    (
+                        vec4(0.125, 0.173, 0.259, 1.0),
+                        vec4(0.871, 0.353, 0.169, 1.0),
+                    )
                 } else {
-                    vec4(0.094, 0.133, 0.196, 1.0)
-                };
-                let cor_borda = if is_sel {
-                    vec4(0.871, 0.353, 0.169, 1.0)
-                } else {
-                    vec4(0.137, 0.184, 0.259, 1.0)
+                    (
+                        vec4(0.094, 0.133, 0.196, 1.0),
+                        vec4(0.137, 0.184, 0.259, 1.0),
+                    )
                 };
                 let card = dlg.widget(&card_id).as_crawrad_form_card();
                 card.set_colors(cx, cor_card, cor_borda);
@@ -345,23 +327,15 @@ impl IdeApp {
 
         // Column 3: Details Panel
         let nome_exibicao = project_template::name_or_default(&dados.nome);
-        dlg.view(id!(np_plat_block)).set_visible(cx, !is_custom);
-        dlg.view(id!(np_opts_block)).set_visible(cx, !is_custom);
+        dlg.view(id!(np_det_scroll)).set_visible(cx, !is_custom);
         if is_custom {
-            dlg.view(id!(np_fw_section)).set_visible(cx, false);
-            dlg.view(id!(np_fw_none)).set_visible(cx, false);
             if let Some(custom) = &dados.custom {
                 dlg.custom_templates_view(id!(np_custom))
-                    .set_view(cx, custom.parts());
-                let (t, d, tree) = custom.detail(&nome_exibicao);
-                dlg.label(id!(np_det_title)).set_text(cx, &t);
-                dlg.label(id!(np_det_desc)).set_text(cx, &d);
-                dlg.label(id!(np_det_tree)).set_text(cx, &tree);
-                dlg.label(id!(np_det_sub)).set_text(cx, &custom.category());
+                    .set_view(cx, custom.parts(&nome_exibicao));
             }
-            dlg.label(id!(np_det_icon)).set_text(cx, "📦");
-            dlg.label(id!(np_det_star)).set_text(cx, "");
         } else {
+            dlg.view(id!(np_plat_block)).set_visible(cx, true);
+            dlg.view(id!(np_opts_block)).set_visible(cx, true);
             let tpl = &TEMPLATES[dados.template_selecionado.min(TEMPLATES.len() - 1)];
             dlg.label(id!(np_det_icon)).set_text(cx, tpl.icon);
             dlg.label(id!(np_det_title)).set_text(cx, tpl.name);
@@ -379,20 +353,11 @@ impl IdeApp {
             dlg.view(id!(np_fw_section)).set_visible(cx, with_fw);
             dlg.view(id!(np_fw_none)).set_visible(cx, !with_fw);
             // The palette's own ListBox lists the catalogue
-            let list = frameworks::CATALOGUE;
-            let names: Vec<String> = list
-                .iter()
-                .map(|f| match frameworks::badge(f) {
-                    "" => f.name.to_string(),
-                    b => format!("{}  · {b}", f.name),
-                })
-                .collect();
             let lb = dlg.widget(id!(np_fw_list)).as_crawrad_list_box();
             dlg.widget(id!(np_fw_list)).set_visible(cx, with_fw);
-            lb.set_items(cx, &names);
-            let at = list.iter().position(|f| f.target == Some(dados.framework));
-            lb.set_selected(cx, at);
-            let h = 26.0 * list.len() as f64;
+            lb.set_items(cx, &frameworks::list_names());
+            lb.set_selected(cx, frameworks::index_of(dados.framework));
+            let h = 26.0 * frameworks::CATALOGUE.len() as f64;
             dlg.widget(id!(np_fw_list))
                 .apply_over(cx, live! { height: (h) });
             dlg.label(id!(np_fw_det_summary))
@@ -415,13 +380,12 @@ impl IdeApp {
                 with_fw && dados.framework == crawrad_codegen::AlvoGerador::Makepad,
             );
 
-            let mut tree = structure_preview(tpl, &nome_exibicao, dados.add_to.as_deref());
-            if with_fw {
-                // on the project's own manifest, the last one (the first is the workspace's)
-                if let Some(at) = tree.rfind("Cargo.toml") {
-                    tree.insert_str(at + "Cargo.toml".len(), &format!("      {fw_dep}"));
-                }
-            }
+            let tree = project_template::structure_preview_with_framework(
+                tpl,
+                &nome_exibicao,
+                dados.add_to.as_deref(),
+                with_fw.then_some(fw_dep),
+            );
             dlg.label(id!(np_det_tree)).set_text(cx, &tree);
 
             dlg.check_box(id!(np_opt_example))
@@ -454,12 +418,10 @@ impl IdeApp {
         dlg.check_box(id!(np_git_init))
             .set_active(cx, dados.git_init);
 
-        let tpl_source_lbl = if dados.fonte_templates == 1 {
-            "Custom Templates ▾"
-        } else {
-            "Built-in Templates ▾"
-        };
-        dlg.button(id!(np_tpl_source)).set_text(cx, tpl_source_lbl);
+        dlg.button(id!(np_tpl_source)).set_text(
+            cx,
+            custom_templates::source_button_label(dados.fonte_templates),
+        );
 
         // Validation and refusal
         let recusa = workspace::refusal_typed_name(&nome_exibicao);
@@ -630,6 +592,13 @@ impl IdeApp {
                 CustomTemplatesAction::InstallFromGallery(i) => {
                     custom.noting(|c| c.install_from_gallery(i))
                 }
+                CustomTemplatesAction::SaveFromProject => {
+                    if self.raiz().is_some() {
+                        self.novo_projeto = None;
+                        return self.open_save_template(cx);
+                    }
+                    custom.set_refusal("Open a project first.");
+                }
             }
         }
 
@@ -682,12 +651,7 @@ impl IdeApp {
         }
 
         if dados.fonte_templates == 1 {
-            let res = dados
-                .custom
-                .as_ref()
-                .ok_or_else(|| "No custom template selected.".to_string())
-                .and_then(|c| c.create(&pasta, &nome));
-            match res {
+            match CustomTemplates::create_from(dados.custom.as_ref(), &pasta, &nome) {
                 Ok(root) => {
                     self.novo_projeto = None;
                     self.open_created_project(cx, &root);
@@ -813,16 +777,12 @@ impl IdeApp {
             None => {
                 // No form in it: the form open before must not stay the document.
                 self.host.set_doc(None);
-                let main_rs = raiz.join("src").join("main.rs");
-                let lib_rs = raiz.join("src").join("lib.rs");
-                if main_rs.exists() {
-                    self.host.set_active_file(Some(main_rs.clone()));
-                    self.abrir_no_editor(cx, main_rs);
-                } else if lib_rs.exists() {
-                    self.host.set_active_file(Some(lib_rs.clone()));
-                    self.abrir_no_editor(cx, lib_rs);
-                } else {
-                    self.host.set_active_file(Some(raiz.to_path_buf()));
+                match workspace::fallback_entry_file(raiz) {
+                    Some(entry) => {
+                        self.host.set_active_file(Some(entry.clone()));
+                        self.abrir_no_editor(cx, entry);
+                    }
+                    None => self.host.set_active_file(Some(raiz.to_path_buf())),
                 }
                 self.status = Some(format!("{} is ready", raiz.display()));
             }

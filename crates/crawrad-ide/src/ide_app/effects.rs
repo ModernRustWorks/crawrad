@@ -316,6 +316,7 @@ impl IdeApp {
             Some(crawrad_actions::ViewEffect::CommandPalette) => self.open_command_palette(cx),
             Some(crawrad_actions::ViewEffect::Build) => self.open_build(cx),
             Some(crawrad_actions::ViewEffect::ManageTemplates) => self.open_manage_templates(cx),
+            Some(crawrad_actions::ViewEffect::SaveAsTemplate) => self.open_save_template(cx),
             None => {}
         }
         self.editor_command(cx, efeito.editor);

@@ -70,3 +70,12 @@ fn slint_is_offered_by_the_dialog_and_claims_only_what_it_reaches() {
     assert!(!slint.platforms.contains("Web"), "{}", slint.platforms);
     assert!(!slint.platforms.contains("Mobile"), "{}", slint.platforms);
 }
+
+#[test]
+fn list_names_and_index_of_match_catalogue() {
+    let names = super::list_names();
+    assert_eq!(names.len(), CATALOGUE.len());
+    assert_eq!(super::index_of(AlvoGerador::Makepad), Some(0));
+    assert_eq!(super::index_of(AlvoGerador::Egui), Some(1));
+    assert_eq!(super::index_of(AlvoGerador::Slint), Some(2));
+}

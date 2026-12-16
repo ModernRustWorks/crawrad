@@ -228,7 +228,12 @@ fn build_installed(
     path: PathBuf,
 ) -> Installed {
     let meta = template.meta();
-    let name = display_name_from_id(&id);
+    let name = meta
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map_or_else(|| display_name_from_id(&id), String::from);
     let category = meta
         .category
         .as_deref()

@@ -642,6 +642,43 @@ pub fn structure_preview(
     head + &nested.join("\n")
 }
 
+/// Formats [`structure_preview`] and annotates the project's `Cargo.toml` with `fw_dep` when present.
+pub fn structure_preview_with_framework(
+    tpl: &TemplateDef,
+    project_name: &str,
+    add_to: Option<&Path>,
+    fw_dep: Option<&str>,
+) -> String {
+    let mut tree = structure_preview(tpl, project_name, add_to);
+    if let Some(dep) = fw_dep
+        && let Some(at) = tree.rfind("Cargo.toml")
+    {
+        tree.insert_str(at + "Cargo.toml".len(), &format!("      {dep}"));
+    }
+    tree
+}
+
+/// Whether built-in template `def` at `idx` matches the active category filter and search query.
+pub fn template_matches(
+    idx: usize,
+    def: &TemplateDef,
+    category_filter: usize,
+    favorites: &std::collections::HashSet<usize>,
+    query: &str,
+) -> bool {
+    let match_cat = if category_filter == 0 {
+        favorites.contains(&idx)
+    } else {
+        template_in_category(category_filter, idx, def)
+    };
+    let match_busca = query.is_empty()
+        || def.name.to_lowercase().contains(query)
+        || def.subtitle.to_lowercase().contains(query)
+        || def.description.to_lowercase().contains(query)
+        || def.platforms_badge.to_lowercase().contains(query);
+    match_cat && match_busca
+}
+
 #[note("project-template-default-project-name")]
 pub const DEFAULT_PROJECT_NAME: &str = "my_app";
 

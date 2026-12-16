@@ -40,6 +40,7 @@ impl IdeApp {
                 || self.about_open
                 || self.nota_dialog_aberta
                 || self.shrink_dialog.is_some()
+                || self.save_template.is_some()
                 || self.component_rename.is_some()
             {
                 return false;
@@ -85,6 +86,9 @@ impl IdeApp {
             if self.shrink_dialog.is_some() {
                 self.close_shrink(cx);
                 return;
+            }
+            if self.save_template.is_some() {
+                return self.close_save_template(cx);
             }
             if self.environment_open {
                 self.close_environment(cx);

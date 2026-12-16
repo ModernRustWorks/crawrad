@@ -30,12 +30,7 @@ impl IdeApp {
         dlg.button(id!(nc_next)).set_visible(cx, is_step1);
         dlg.button(id!(nc_create)).set_visible(cx, !is_step1);
 
-        let step_text = if is_step1 {
-            "Step 1 of 2 · Base"
-        } else {
-            "Step 2 of 2 · Properties"
-        };
-        dlg.label(id!(nc_step_label)).set_text(cx, step_text);
+        dlg.label(id!(nc_step_label)).set_text(cx, m.step_label());
 
         let err_text = m.error.as_deref().unwrap_or("");
         dlg.label(id!(nc_error)).set_text(cx, err_text);
