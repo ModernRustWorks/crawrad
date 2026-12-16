@@ -194,7 +194,7 @@ impl IdeApp {
                 // button's worth of empty text.
                 let face = item.view(id!(icone.glyph));
                 let role = crawrad_project::icons::rail_role(painel);
-                super::class_icon_strip::chrome_or_hide(cx, &face, role, &rail_brush);
+                strip::chrome_or_hide(cx, &face, role, &rail_brush);
                 let marca = f64::from(u8::from(self.painel_a_vista(&arranjo, painel)));
                 item.button(id!(button))
                     .apply_over(cx, live! { draw_bg: { active: (marca) } });
@@ -228,7 +228,7 @@ impl IdeApp {
                     .button(id!(button))
                     .apply_over(cx, live! { draw_bg: { dirty: (dirty) } });
                 let face = close.view(id!(icone));
-                super::class_icon_strip::chrome_into(cx, &face, icon::Chrome::Close, &tab_brush);
+                strip::chrome_into(cx, &face, icon::Chrome::Close, &tab_brush);
                 let hovered = f64::from(u8::from(self.tab_close_hover == Some(i)));
                 face.apply_over(
                     cx,
@@ -333,7 +333,7 @@ impl IdeApp {
                 // the dialog was always for: seeing the set as a set (#181).
                 for caminho in [id!(g16), id!(g24), id!(g32)] {
                     let face = item.view(caminho);
-                    crate::ide_app::class_icon_strip::chrome_into(cx, &face, *papel, &brush);
+                    strip::chrome_into(cx, &face, *papel, &brush);
                 }
                 item.label(id!(nome)).set_text(cx, papel.codicon_name());
             } }
@@ -532,7 +532,7 @@ impl IdeApp {
                 Self::escrever_linha_do_explorer(cx, &item, linha);
                 match linha.template() {
                     "GroupName" => {
-                        crate::ide_app::class_icon_strip::chrome_on_button(cx, &item, id!(btn_ws_more), icon::Chrome::More, &brush);
+                        strip::chrome_on_button(cx, &item, id!(btn_ws_more), icon::Chrome::More, &brush);
                     }
                     t if t.starts_with("Member") => {
                         Self::write_project_actions(cx, &item, &brush);
@@ -634,12 +634,7 @@ impl IdeApp {
                 let ticked = sel.contains(&linha.id);
                 visto.set_visible(cx, ticked);
                 if ticked {
-                    crate::ide_app::class_icon_strip::chrome_into(
-                        cx,
-                        &visto,
-                        icon::Chrome::Check,
-                        &tick_brush,
-                    );
+                    strip::chrome_into(cx, &visto, icon::Chrome::Check, &tick_brush);
                 }
                 let recuo = RECUO_BASE + RECUO_POR_NIVEL * linha.nivel as f64;
                 item.widget(id!(face))
@@ -746,7 +741,7 @@ impl IdeApp {
                 false => linha.shortcut.as_deref().unwrap_or(""),
             };
             let face = item.view(id!(face.marca));
-            super::class_icon_strip::chrome_or_hide(cx, &face, mark, brush);
+            strip::chrome_or_hide(cx, &face, mark, brush);
             let chevron = item.view(id!(face.atalho_icone));
             chevron.set_visible(cx, submenu);
             if submenu {

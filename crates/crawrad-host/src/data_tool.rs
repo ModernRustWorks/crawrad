@@ -26,6 +26,9 @@ pub const TOOLS: [&str; 11] = [
     "data.query",
 ];
 
+/// What one `data.*` tool answers: its JSON, or the refusal it teaches.
+pub type Answer = Result<Value, String>;
+
 /// UI side effects requested after a `data.*` tool finishes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Effect {
@@ -41,7 +44,7 @@ pub fn run(
     project: Option<(Option<&crawrad_ir::Document>, Option<&std::path::Path>)>,
     name: &str,
     args: &Value,
-) -> Option<(Result<Value, String>, Effect)> {
+) -> Option<(Answer, Effect)> {
     if !TOOLS.contains(&name) {
         return None;
     }

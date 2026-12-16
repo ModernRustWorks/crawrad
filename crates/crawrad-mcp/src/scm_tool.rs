@@ -19,11 +19,7 @@ fn paths() -> serde_json::Value {
 
 /// The catalogue entries, in the order the host lists its tools.
 pub fn definitions() -> Vec<ToolDefinition> {
-    let def = |name: &str, description: &str, input_schema: serde_json::Value| ToolDefinition {
-        name: name.to_string(),
-        description: description.to_string(),
-        input_schema,
-    };
+    let def = ToolDefinition::new;
     vec![
         def(
             "scm.stage",

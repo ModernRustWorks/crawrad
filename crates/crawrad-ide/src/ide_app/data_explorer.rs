@@ -1,7 +1,7 @@
 //! Data Explorer glue: state in `crawrad_host::data_explorer`, drawing in `makepad_code_editor`.
 
 use crawrad_actions::Panel;
-use crawrad_host::data_tool;
+use crawrad_host::data_tool::{self, Answer};
 use makepad_code_editor::data_grid_view::DataGridViewRef;
 use makepad_code_editor::data_tree_view::DataTreeViewRef;
 use makepad_code_editor::{DataGridViewWidgetRefExt as _, DataTreeViewWidgetRefExt as _};
@@ -63,5 +63,3 @@ impl IdeApp {
         self.paint_data_explorer(cx);
     }
 }
-
-type Answer = Result<Value, String>;

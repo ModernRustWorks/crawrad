@@ -174,6 +174,13 @@ impl McpServer {
         if let Some(answer) = app.data_tool(cx, name, args) {
             return self.audited(name, args, crawrad_mcp::data_tool::result(answer));
         }
+        if let Some(answer) = crawrad_host::templates_tool::run_installed(name, args) {
+            return self.audited(
+                name,
+                args,
+                crawrad_mcp::templates_tool::result(name, answer),
+            );
+        }
         // The tools that only read a part of the view: what each answers and
         // the line it says, audited and answered alike.
         let read = match name {

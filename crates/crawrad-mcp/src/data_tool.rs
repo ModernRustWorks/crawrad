@@ -32,11 +32,7 @@ fn table_prop() -> Value {
 
 /// The catalogue entries for all `data.*` tools.
 pub fn definitions() -> Vec<ToolDefinition> {
-    let def = |name: &str, description: &str, input_schema: Value| ToolDefinition {
-        name: name.to_string(),
-        description: description.to_string(),
-        input_schema,
-    };
+    let def = ToolDefinition::new;
     vec![
         def(
             "data.connections",

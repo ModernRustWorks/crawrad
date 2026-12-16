@@ -52,19 +52,6 @@ pub struct NovoProjetoDados {
 pub use crawrad_project::project_template::TEMPLATES;
 use crawrad_project::project_template::structure_preview;
 
-#[note("ide-app-dialogs-new-project-np-categories")]
-const NP_CATEGORIES: [&str; 9] = [
-    "⭐  Favorites",
-    "💻  Desktop",
-    ">_  Console",
-    "🌐  WebAssembly",
-    "📱  Mobile",
-    "📦  Library",
-    "⚙  Embedded",
-    "📖  Examples",
-    "•••  More Templates",
-];
-
 #[note("ide-app-dialogs-new-project-np-id")]
 fn np_id(name: String) -> [LiveId; 1] {
     [LiveId::from_str(&name)]
@@ -293,15 +280,19 @@ impl IdeApp {
         }
 
         // Column 1: the categories, the palette ListBox with each count
-        let cat_counts = project_template::category_counts(dados.favoritos.len());
-        let names: Vec<String> = NP_CATEGORIES.iter().map(|n| n.to_string()).collect();
+        let is_custom = dados.fonte_templates == 1;
         let cats = dlg.widget(id!(np_cat_list)).as_crawrad_list_box();
+        let custom_now = dados.custom.as_ref().filter(|_| is_custom);
+        let (names, counts, at) = custom_templates::category_column(
+            custom_now,
+            dados.favoritos.len(),
+            dados.categoria_filtro,
+        );
         cats.set_items(cx, &names);
-        cats.set_details(cx, &cat_counts);
-        cats.set_selected(cx, Some(dados.categoria_filtro));
+        cats.set_details(cx, &counts);
+        cats.set_selected(cx, Some(at));
 
         // Column 2: Template Cards (Scrollable gallery) or Custom Templates
-        let is_custom = dados.fonte_templates == 1;
         dlg.view(id!(np_templates_scroll))
             .set_visible(cx, !is_custom);
         dlg.widget(id!(np_custom)).set_visible(cx, is_custom);
@@ -509,9 +500,9 @@ impl IdeApp {
             .widget(id!(np_cat_list))
             .as_crawrad_list_box()
             .selected(actions);
-        if let Some(i) = picked.filter(|&i| i != dados.categoria_filtro) {
-            dados.categoria_filtro = i;
-            mudou = true;
+        if let Some(i) = picked {
+            let custom = dados.custom.as_mut().filter(|_| dados.fonte_templates == 1);
+            mudou |= custom_templates::pick_category(custom, &mut dados.categoria_filtro, i);
         }
 
         // Favorite stars on cards
@@ -632,16 +623,13 @@ impl IdeApp {
             match act {
                 CustomTemplatesAction::None => {}
                 CustomTemplatesAction::Select(i) => custom.select(i),
-                CustomTemplatesAction::Remove(i) => {
-                    let r = custom.remove(i);
-                    custom.note(r);
-                }
-                CustomTemplatesAction::Install(s) => {
-                    custom.install_text = s;
-                    let r = custom.install();
-                    custom.note(r);
-                }
+                CustomTemplatesAction::Remove(i) => custom.noting(|c| c.remove(i)),
+                CustomTemplatesAction::Install(s) => custom.noting(|c| c.install_from(s)),
                 CustomTemplatesAction::Answer(i, t) => custom.answer(i, t),
+                CustomTemplatesAction::RefreshGallery => custom.noting(|c| c.refresh_gallery()),
+                CustomTemplatesAction::InstallFromGallery(i) => {
+                    custom.noting(|c| c.install_from_gallery(i))
+                }
             }
         }
 

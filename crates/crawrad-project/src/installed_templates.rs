@@ -46,6 +46,14 @@ pub fn default_store() -> Option<PathBuf> {
     Some(crate::workspace::config_folder()?.join("templates"))
 }
 
+/// Whether `source` looks like a Git URL rather than a local folder path.
+pub fn is_git_source(source: &str) -> bool {
+    let trimmed = source.trim();
+    ["http://", "https://", "git@", "ssh://", "file://"]
+        .iter()
+        .any(|prefix| trimmed.starts_with(prefix))
+}
+
 /// Lists all valid templates in `store`, sorted by category then name.
 ///
 /// Sub-folders that fail to open as a template are skipped.

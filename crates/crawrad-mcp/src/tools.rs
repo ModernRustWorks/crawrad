@@ -1265,6 +1265,8 @@ pub fn build_tools_list_with_registry(
 
     // Data Explorer: connections, schema, table pages, pending edits, and SQL (#298).
     list.extend(crate::data_tool::definitions());
+    // Custom templates: user-installed cargo-generate templates (#160).
+    list.extend(crate::templates_tool::definitions());
 
     // Skills catalogue: progressive disclosure delivered as universal MCP tools
     // with per-file SHA-256 verification, origin tagging, and untrusted-input framing.

@@ -29,6 +29,7 @@ pub mod explorer_model;
 pub mod explorer_rows;
 pub mod form_file;
 pub mod frameworks;
+pub mod gallery;
 pub mod generator;
 pub mod icon_strip;
 pub mod icons;
