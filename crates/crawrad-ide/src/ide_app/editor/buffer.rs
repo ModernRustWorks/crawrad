@@ -9,28 +9,15 @@ use std::path::{Path, PathBuf};
 use super::*;
 use {super::source::Center, crate::ide_app::tema::rgba_to_vec4};
 
-/// **The file the editor may edit right now** — `None` is a read-only view.
-///
-/// Pure on purpose: the rule is the module header's table, worth a test; the
-/// one fact asked of the world is whether the path is a file.
-pub(super) fn pode_editar(centro: Center, aberto: Option<&Path>, existe: bool) -> Option<PathBuf> {
-    if centro != Center::Code {
-        return None;
-    }
-    let p = aberto?;
-    // std, downloaded crates and the generated form source are not typed into.
-    let locked = crawrad_host::navigation::is_locked(p, crawrad_codegen::SUFIXO_GERADO);
-    (existe && !locked).then(|| p.to_path_buf())
-}
-
 impl IdeApp {
-    /// [`pode_editar`], asking the disk.
+    /// [`crawrad_host::navigation::editable_file`], asking the disk.
     pub(crate) fn editable_file(&self) -> Option<PathBuf> {
         let aberto = self.abas.active_file();
-        pode_editar(
-            self.host.center(),
+        crawrad_host::navigation::editable_file(
+            self.host.center() == Center::Code,
             aberto,
             aberto.is_some_and(Path::is_file),
+            crawrad_codegen::SUFIXO_GERADO,
         )
     }
 

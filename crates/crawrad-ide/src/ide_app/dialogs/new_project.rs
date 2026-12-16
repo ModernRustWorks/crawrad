@@ -5,9 +5,7 @@ use super::super::*;
 use crawrad_project::workspace::{folder_refusal, install_folder, location_phrase};
 use crawrad_project::workspace_edit::WorkspaceStep as Step;
 use crawrad_project::{
-    creation,
-    custom_templates::{self, CustomTemplates},
-    frameworks, installed_templates, project_template, workspace,
+    creation, custom_templates, frameworks, installed_templates, project_template, workspace,
 };
 use crawrad_runtime_makepad::card::CrawradFormCardWidgetRefExt;
 use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
@@ -25,31 +23,7 @@ pub const NP_TITULO: &str = "New Project";
 pub const NP_ESCOLHER: &str = "Create Project";
 pub const ITEMS_CANCEL: &str = "Cancel";
 
-#[derive(Debug, Clone)]
-pub struct NovoProjetoDados {
-    pub categoria_filtro: usize, // 0: Favorites, 1: Desktop, 2: Console, 3: WASM, 4: Mobile, 5: Library, 6: Embedded, 7: Examples, 8: More
-    pub template_selecionado: usize, // 0..=7
-    pub busca: String,
-    pub framework: crawrad_codegen::AlvoGerador,
-    pub nome: String,
-    pub pasta: Option<PathBuf>,
-    pub git_init: bool,
-    pub favoritos: HashSet<usize>,
-    pub opt_example: bool,
-    pub opt_livereload: bool,
-    pub opt_menu: bool,
-    pub opt_tracing: bool,
-    pub fonte_templates: usize, // 0: Built-in Templates, 1: Custom Templates
-    /// Add Project: the workspace the new project joins; `None` = New Project.
-    pub add_to: Option<PathBuf>,
-    /// Why `pasta` cannot take a project, asked when `pasta` last changed.
-    ///
-    /// It lives here and not in `np_recusa` because that one is cleared by the
-    /// next keystroke in the name field, and a letter of the name does not make
-    /// a protected folder writable.
-    pub folder_refusal: Option<String>,
-    pub custom: Option<custom_templates::CustomTemplates>,
-}
+pub use crawrad_project::project_template::NewProjectDraft as NovoProjetoDados;
 
 pub use crawrad_project::project_template::TEMPLATES;
 
@@ -651,7 +625,11 @@ impl IdeApp {
         }
 
         if dados.fonte_templates == 1 {
-            match CustomTemplates::create_from(dados.custom.as_ref(), &pasta, &nome) {
+            match custom_templates::CustomTemplates::create_from(
+                dados.custom.as_ref(),
+                &pasta,
+                &nome,
+            ) {
                 Ok(root) => {
                     self.novo_projeto = None;
                     self.open_created_project(cx, &root);

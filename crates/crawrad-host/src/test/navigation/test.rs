@@ -1,9 +1,10 @@
 //! The jump history and which files are not the user's.
 
 use super::{
-    Choices, DEPTH, History, Pending, Place, is_foreign, locked, place_label, tab_icon, word_at,
+    Choices, DEPTH, History, Pending, Place, editable_file, is_foreign, locked, place_label,
+    tab_icon, word_at,
 };
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn at(file: &str, line: usize) -> Place {
     Place {
@@ -205,4 +206,64 @@ fn a_format_answer_counts_for_the_newest_request() {
     assert_eq!(p.ticket(), Some(new));
     assert_eq!(p.answered(new), Some((PathBuf::from("a.rs"), 2)));
     assert_eq!(p.answered(new), None);
+}
+
+fn editable_unit() -> PathBuf {
+    PathBuf::from("E:/projeto/src/form_main.rs")
+}
+
+/// **A `.rs` from disk, with its tab in front, IS EDITABLE.**
+///
+/// This is the case reported by the owner: *"where is the Editor working?"* regarding
+/// `form_main.rs`.
+#[test]
+fn a_file_from_disk_is_editable() {
+    let p = editable_unit();
+    assert_eq!(
+        editable_file(true, Some(&p), true, ".designer.rs"),
+        Some(p.clone()),
+        "the user's file must accept keystrokes"
+    );
+}
+
+/// **Form source is NOT editable, and that is not an oversight.**
+///
+/// `Alt+F12` shows the `.designer.rs` PLANNED at this instant from the
+/// document (see `source`). Typing in it would mean typing into something
+/// that the next drag regenerates — work would disappear without anyone deleting anything.
+#[test]
+fn a_fonte_do_formulario_nao_e_editavel() {
+    let p = editable_unit();
+    assert_eq!(editable_file(false, Some(&p), true, ".designer.rs"), None);
+}
+
+/// **A unit that was never generated is NOT editable.**
+///
+/// What is on screen is the SKELETON that `source::user_unit` draws, not a
+/// file. Allowing save would create the file through a path other than
+/// `Generate` — and two creators for the same file is the race condition that ADR 0025
+/// exists to prevent.
+#[test]
+fn uma_unidade_que_nao_existe_nao_e_editavel() {
+    let p = editable_unit();
+    assert_eq!(editable_file(true, Some(&p), false, ".designer.rs"), None);
+}
+
+/// **Without a file tab in front there is nothing to edit.**
+#[test]
+fn sem_aba_nao_ha_o_que_editar() {
+    assert_eq!(editable_file(true, None, true, ".designer.rs"), None);
+}
+
+/// **A relative path behaves the same.**
+///
+/// Explorer provides a path relative to the project folder, and the rule must not
+/// depend on it being absolute.
+#[test]
+fn um_caminho_relativo_responde_igual() {
+    let p = Path::new("src/main.rs");
+    assert_eq!(
+        editable_file(true, Some(p), true, ".designer.rs"),
+        Some(p.to_path_buf())
+    );
 }

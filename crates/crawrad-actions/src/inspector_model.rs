@@ -895,6 +895,31 @@ pub fn window_for(rows: &[Row], key: &str) -> Window {
     }
 }
 
+/// Computes the clamped `(x, y)` position for the Align pad inside the window.
+pub fn place_align_pad(
+    (wx, wy, ww, wh): (f64, f64, f64, f64),
+    (px, py): (f64, f64),
+    anchor: Option<(f64, f64)>,
+    (w, h): (f64, f64),
+    margin: f64,
+) -> (f64, f64) {
+    let (mut x, mut y) = match anchor {
+        Some((ax, ay)) => (ax, ay + 2.0),
+        None => (px + margin, py + 100.0),
+    };
+    if x + w > wx + ww - margin {
+        x = (wx + ww - w - margin).max(wx);
+    }
+    if y + h > wy + wh - margin {
+        if let Some((_, ay)) = anchor {
+            y = (ay - h - 24.0).max(wy + margin);
+        } else {
+            y = (wy + wh - h - margin).max(wy);
+        }
+    }
+    (x.max(px + margin), y.max(wy + margin))
+}
+
 #[cfg(test)]
 #[path = "test/inspector_model/test.rs"]
 mod tests;

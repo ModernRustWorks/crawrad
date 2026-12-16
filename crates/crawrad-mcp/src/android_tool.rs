@@ -100,15 +100,6 @@ pub fn result(
     name: &str,
     answer: Result<serde_json::Value, String>,
 ) -> (crate::protocol::ToolCallResult, &'static str) {
-    use crate::protocol::ToolCallResult;
-    match answer {
-        Err(why) => (ToolCallResult::error_text("android-refused", why), "error"),
-        Ok(data) if matches!(name, "android.setup" | "android.devices" | "android.log") => {
-            (ToolCallResult::success_read_json(data), "applied")
-        }
-        Ok(data) => {
-            let said = data["said"].as_str().unwrap_or("done").to_string();
-            (ToolCallResult::success_json(data, said), "applied")
-        }
-    }
+    let read = matches!(name, "android.setup" | "android.devices" | "android.log");
+    crate::protocol::ToolCallResult::of_answer("android-refused", read, answer)
 }

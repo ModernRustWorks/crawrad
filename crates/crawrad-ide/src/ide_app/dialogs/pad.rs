@@ -14,25 +14,13 @@ impl IdeApp {
         };
         let janela = self.ui.area().rect(cx);
         let painel = self.painel(Panel::Inspector).area().rect(cx);
-        let w = ALIGN_LARGURA;
-        let h = ALIGN_ALTURA + 34.0;
-        let (mut x, mut y) = if let Some(pos) = self.pad_pos {
-            (pos.x, pos.y + 2.0)
-        } else {
-            (painel.pos.x + PAD_MARGEM, painel.pos.y + 100.0)
-        };
-        if x + w > janela.pos.x + janela.size.x - PAD_MARGEM {
-            x = (janela.pos.x + janela.size.x - w - PAD_MARGEM).max(janela.pos.x);
-        }
-        if y + h > janela.pos.y + janela.size.y - PAD_MARGEM {
-            if let Some(pos) = self.pad_pos {
-                y = (pos.y - h - 24.0).max(janela.pos.y + PAD_MARGEM);
-            } else {
-                y = (janela.pos.y + janela.size.y - h - PAD_MARGEM).max(janela.pos.y);
-            }
-        }
-        x = x.max(painel.pos.x + PAD_MARGEM);
-        y = y.max(janela.pos.y + PAD_MARGEM);
+        let (x, y) = inspector::place_align_pad(
+            (janela.pos.x, janela.pos.y, janela.size.x, janela.size.y),
+            (painel.pos.x, painel.pos.y),
+            self.pad_pos.map(|p| (p.x, p.y)),
+            (ALIGN_LARGURA, ALIGN_ALTURA + 34.0),
+            PAD_MARGEM,
+        );
         let alvo = dvec2(x, y);
         self.ui
             .view(id!(align_pad))

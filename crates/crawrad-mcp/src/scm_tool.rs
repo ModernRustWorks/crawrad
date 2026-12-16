@@ -115,15 +115,6 @@ pub fn result(
     name: &str,
     answer: Result<serde_json::Value, String>,
 ) -> (crate::protocol::ToolCallResult, &'static str) {
-    use crate::protocol::ToolCallResult;
-    match answer {
-        Err(why) => (ToolCallResult::error_text("scm-refused", why), "error"),
-        Ok(data) if matches!(name, "scm.blame" | "scm.conflicts") => {
-            (ToolCallResult::success_read_json(data), "applied")
-        }
-        Ok(data) => {
-            let said = data["said"].as_str().unwrap_or("done").to_string();
-            (ToolCallResult::success_json(data, said), "applied")
-        }
-    }
+    let read = matches!(name, "scm.blame" | "scm.conflicts");
+    crate::protocol::ToolCallResult::of_answer("scm-refused", read, answer)
 }

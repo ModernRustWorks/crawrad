@@ -2,6 +2,7 @@
 //! (gui, console, library, wasm, mobile, multi-window, IDE extension,
 //! custom). Pure: no window — the dialog in the shell asks, this writes.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::platforms::PlatformFamily;
@@ -719,6 +720,35 @@ pub fn category_counts(favourites: usize) -> Vec<String> {
 #[note("project-template-write-file")]
 fn write_file(folder: &Path, name: &str, content: impl AsRef<[u8]>) -> Result<(), String> {
     std::fs::write(folder.join(name), content).map_err(|e| format!("Failed to write {name}: {e}"))
+}
+
+/// Draft state for the New Project dialog.
+#[derive(Debug, Clone)]
+pub struct NewProjectDraft {
+    /// 0: Favorites, 1: Desktop, 2: Console, 3: WASM, 4: Mobile, 5: Library, 6: Embedded, 7: Examples, 8: More.
+    pub categoria_filtro: usize,
+    pub template_selecionado: usize,
+    pub busca: String,
+    pub framework: crawrad_codegen::AlvoGerador,
+    pub nome: String,
+    pub pasta: Option<PathBuf>,
+    pub git_init: bool,
+    pub favoritos: HashSet<usize>,
+    pub opt_example: bool,
+    pub opt_livereload: bool,
+    pub opt_menu: bool,
+    pub opt_tracing: bool,
+    /// 0: Built-in Templates, 1: Custom Templates.
+    pub fonte_templates: usize,
+    /// Add Project: the workspace the new project joins; `None` = New Project.
+    pub add_to: Option<PathBuf>,
+    /// Why `pasta` cannot take a project, asked when `pasta` last changed.
+    ///
+    /// It lives here and not in `np_recusa` because that one is cleared by the
+    /// next keystroke in the name field, and a letter of the name does not make
+    /// a protected folder writable.
+    pub folder_refusal: Option<String>,
+    pub custom: Option<crate::custom_templates::CustomTemplates>,
 }
 
 #[cfg(test)]
