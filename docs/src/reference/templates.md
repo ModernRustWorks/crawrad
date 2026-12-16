@@ -125,7 +125,9 @@ my_app/
 └── my_app/
     ├── Cargo.toml
     └── src/
-        ├── app.rs
+        ├── form_main.designer.rs
+        ├── form_main.crawform
+        ├── form_main.rs
         ├── lib.rs
         └── main.rs
 ```

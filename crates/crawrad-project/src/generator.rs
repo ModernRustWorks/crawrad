@@ -196,6 +196,13 @@ pub fn package_name_in(member: &Path) -> String {
         .unwrap_or_else(|| "app".into())
 }
 
+fn mobile_crate_ident(member: &Path) -> Option<String> {
+    use crate::platforms::{PlatformFamily, families_of_member};
+    families_of_member(member)
+        .contains(&PlatformFamily::Mobile)
+        .then(|| package_name_in(member).replace('-', "_"))
+}
+
 #[note("generator-preview-plan")]
 pub fn preview_plan(
     member: Option<&Path>,
@@ -315,6 +322,7 @@ pub fn plan_with_prepass(
         .unwrap_or_default();
     let has_locales = destination.is_some_and(|d| !crate::locales::read_all(d).is_empty());
     let _scope = crawrad_codegen::LocalesScope::new(has_locales);
+    let _mobile = crawrad_codegen::MobileScope::new(destination.and_then(mobile_crate_ident));
     let _schema = crawrad_codegen::SchemaCheckScope::new(
         destination.is_some_and(|d| d.join(crawrad_codegen::SCHEMA_SNAPSHOT_FILE).is_file()),
     );
@@ -627,6 +635,7 @@ pub fn generate_for_new_project_with(
     use crawrad_codegen::Gerador as _;
     let has_locales = !crate::locales::read_all(member).is_empty();
     let _scope = crawrad_codegen::LocalesScope::new(has_locales);
+    let _mobile = crawrad_codegen::MobileScope::new(mobile_crate_ident(member));
     let _schema = crawrad_codegen::SchemaCheckScope::new(
         member.join(crawrad_codegen::SCHEMA_SNAPSHOT_FILE).is_file(),
     );

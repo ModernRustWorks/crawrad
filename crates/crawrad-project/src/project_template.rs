@@ -135,7 +135,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         platforms_detail: "🤖 Android    🍎 iOS",
         description: "Cross-platform mobile application targeting Android and iOS with native touch gestures, responsive layout, and mobile window management.",
         supports_framework: true,
-        tree_format: "{name}/\n├── Cargo.toml\n└── src/\n    ├── app.rs\n    ├── lib.rs\n    └── main.rs",
+        tree_format: "{name}/\n├── Cargo.toml\n└── src/\n    ├── form_main.designer.rs\n    ├── form_main.crawform\n    ├── form_main.rs\n    ├── lib.rs\n    └── main.rs",
         app_icon: false,
         families: &[PlatformFamily::Mobile, PlatformFamily::Desktop],
     },
@@ -445,15 +445,7 @@ fn write_package(
                 template_id,
             )));
             write_file(folder, "Cargo.toml", toml)?;
-            write_file(folder, "src/lib.rs", "pub mod app;\n")?;
-            let main_rs =
-                crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
-            write_file(folder, "src/main.rs", main_rs)?;
-            if let Some(app_rs) =
-                crawrad_codegen::scaffold::scaffold_app_rs(options.framework, name, template_id)
-            {
-                write_file(folder, "src/app.rs", app_rs)?;
-            }
+            write_starter_form_sized(folder, options.framework, Some((390.0, 844.0)))?;
         }
         "multiwindow_app" => {
             let toml = manifest(options.framework, true, options.use_binding);
@@ -565,9 +557,22 @@ fn write_starter_form(
     member: &std::path::Path,
     framework: crawrad_codegen::AlvoGerador,
 ) -> Result<(), String> {
-    let doc = crate::templates::Template::default_template()
+    write_starter_form_sized(member, framework, None)
+}
+
+fn write_starter_form_sized(
+    member: &std::path::Path,
+    framework: crawrad_codegen::AlvoGerador,
+    size: Option<(f32, f32)>,
+) -> Result<(), String> {
+    let mut doc = crate::templates::Template::default_template()
         .document(&crawrad_registry::Registry::builtin())
         .ok_or("the blank form template is not in the catalogue")?;
+    if let Some((w, h)) = size
+        && let Some(root) = doc.node_mut(&doc.root.clone())
+    {
+        root.set_rect(crawrad_ir::Rect::new(0.0, 0.0, w, h));
+    }
     doc.save(member.join("src").join("form_main.crawform"))
         .map_err(|e| format!("Failed to write src/form_main.crawform: {e}"))?;
     crate::generator::generate_for_new_project_with(member, &doc, framework)

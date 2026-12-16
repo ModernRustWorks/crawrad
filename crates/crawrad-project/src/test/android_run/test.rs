@@ -64,8 +64,20 @@ fn formats_app_id_with_dashes_and_apk_path() {
     assert_eq!(app_id_for("my-mobile-app"), "dev.crawrad.my_mobile_app");
     let root = Path::new("/ws");
     assert_eq!(
+        apk_path(root, "GuiPhone"),
+        PathBuf::from("/ws/target/makepad-android-apk/gui_phone/apk/gui_phone.apk")
+    );
+    assert_eq!(
+        apk_path(root, "phone_demo"),
+        PathBuf::from("/ws/target/makepad-android-apk/phone_demo/apk/phone_demo.apk")
+    );
+    assert_eq!(
+        apk_path(root, "My App"),
+        PathBuf::from("/ws/target/makepad-android-apk/my_app/apk/my_app.apk")
+    );
+    assert_eq!(
         apk_path(root, "my-mobile-app"),
-        PathBuf::from("/ws/target/makepad-android-apk/my-mobile-app/apk/my-mobile-app.apk")
+        PathBuf::from("/ws/target/makepad-android-apk/my_mobile_app/apk/my_mobile_app.apk")
     );
 }
 
