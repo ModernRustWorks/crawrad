@@ -492,6 +492,7 @@ impl IdeApp {
                     diagnostics_model::append_diagnostics(&mut diags, &outcome.stderr);
                     self.build.update_diagnostics(&diags);
                     self.diagnosticos = Some(diags.clone());
+                    self.host.start_team_lints(self.membro().as_deref(), &diags);
 
                     let is_success = outcome.success && self.build.errors_count == 0;
                     let (errors, warnings) = (self.build.errors_count, self.build.warnings_count);

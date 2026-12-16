@@ -123,6 +123,14 @@ impl Panel {
         Self::Terminal,
     ];
 
+    #[note("panel-panel-draws-own-header")]
+    pub fn draws_own_header(self) -> bool {
+        matches!(
+            self,
+            Self::Components | Self::Chat | Self::Data | Self::DataGrid
+        ) || Self::BOTTOM.contains(&self)
+    }
+
     #[note("panel-panel-tab-name")]
     pub fn tab_name(self) -> String {
         format!("tab_{}", self.id())

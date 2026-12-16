@@ -92,6 +92,7 @@ pub fn family_purpose(family: &str) -> &'static str {
             "Procedural skills catalogue with integrity verification, origin tagging, and untrusted-input framing."
         }
         "strings" => "String list and text collection property editing.",
+        "templates" => "User-installed cargo-generate project templates.",
         "tools" => "IDE external tools and utility execution.",
         "view" => "View toggling, layout switching, and panel visibility.",
         _ => "Tools and operations for this family.",

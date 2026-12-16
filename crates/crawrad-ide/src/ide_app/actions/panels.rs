@@ -126,13 +126,7 @@ impl IdeApp {
         }
         // The area under the editor (and centre tabs): a tab picks a resource,
         // maximize takes the editor column and gives it back, X closes it all.
-        let area_tabs = Panel::BOTTOM
-            .iter()
-            .map(|p| (*p, &id!(group_tabs)[..]))
-            .chain(
-                [Panel::Design, Panel::DataGrid].map(|p| (p, &id!(center_dock_bar.group_tabs)[..])),
-            );
-        for (p, gt) in area_tabs {
+        for (p, gt) in Self::area_tab_bars() {
             let (item, tab) = (self.dock().item(layout::tab_of(p)), layout::tab_of(p));
             if let (Some(i), Some((tabs, _))) = (
                 item.group_tabs(gt).clicked(actions),

@@ -374,3 +374,21 @@ fn profile_actions_carry_the_name_or_refuse() {
         }
     }
 }
+
+#[test]
+fn the_panels_that_draw_their_own_header() {
+    for p in [Panel::Components, Panel::Chat, Panel::Data, Panel::DataGrid] {
+        assert!(p.draws_own_header(), "{p:?}");
+    }
+    for p in Panel::BOTTOM {
+        assert!(p.draws_own_header(), "{p:?}");
+    }
+    for p in [
+        Panel::Explorer,
+        Panel::Inspector,
+        Panel::Design,
+        Panel::Tests,
+    ] {
+        assert!(!p.draws_own_header(), "{p:?}");
+    }
+}

@@ -38,6 +38,8 @@ pub mod rename;
 pub mod schema_snapshot;
 pub mod source_control;
 pub mod source_control_tool;
+pub mod team_lints;
+pub mod templates_tool;
 pub mod ui_scale;
 pub mod word_motion;
 
@@ -249,6 +251,8 @@ pub struct HostModel {
     dataset_columns: dataset_columns::DatasetColumns,
     /// The first rows of the open form's bound grids.
     design_rows: design_rows::DesignRows,
+    /// Background runner for team rules, SARIF analyzers, and baseline filtering.
+    team_lints: team_lints::TeamLints,
 }
 
 impl HostModel {
@@ -581,6 +585,25 @@ impl HostModel {
     pub fn pump_dataset_columns(&mut self) -> bool {
         let columns = self.dataset_columns.pump();
         self.design_rows.pump() || columns
+    }
+
+    /// Starts running team lints, SARIF analyzers, and baseline filtering for
+    /// `member` in the background.
+    pub fn start_team_lints(&mut self, member: Option<&Path>, cargo: &[problems::Diagnostic]) {
+        // Code that does not compile has nothing to add: the rules and the
+        // analyzers wait for a build without errors.
+        let failed = cargo
+            .iter()
+            .any(|d| d.severity == crawrad_project::diagnostics_model::Severity::Error);
+        if !failed {
+            self.team_lints.start(member, cargo);
+        }
+    }
+
+    /// Returns the completed team lint diagnostics once when the background task
+    /// finishes.
+    pub fn pump_team_lints(&mut self) -> Option<Vec<problems::Diagnostic>> {
+        self.team_lints.pump()
     }
 
     #[note("hostmodel-has-doc")]
