@@ -187,6 +187,37 @@ pub fn definitions() -> Vec<ToolDefinition> {
                 "required": ["connection", "sql"]
             }),
         ),
+        def(
+            "data.connect",
+            "[Operation: Write] Adds a database connection to the project, as the Data Explorer's + Connect dialog does: checks the fields, tests the connection, then saves it in `.crawrad/connections.json` WITHOUT the password (with `remember: true` the password goes to the OS keychain). `test_only: true` tests and saves nothing. Returns `{name, url, saved, messages}`; the password is never returned.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "kind": { "type": "string", "enum": ["sqlite", "postgres", "mysql", "sqlserver"] },
+                    "name": { "type": "string", "description": "Connection name, unique in the project" },
+                    "file": { "type": "string", "description": "SQLite only: database file, relative to the project or absolute" },
+                    "host": { "type": "string", "description": "Server host (default localhost)" },
+                    "port": { "type": "string", "description": "Server port (default per kind: 5432, 3306, 1433)" },
+                    "database": { "type": "string" },
+                    "user": { "type": "string" },
+                    "password": { "type": "string", "description": "Used to connect; never saved in the project nor returned" },
+                    "remember": { "type": "boolean", "description": "Keep the password in the OS keychain" },
+                    "test_only": { "type": "boolean", "description": "Only test the connection" }
+                },
+                "required": ["kind", "name"]
+            }),
+        ),
+        def(
+            "data.remove_connection",
+            "[Operation: Write] Removes a connection saved in the project (and its keychain password). A form's Connection component is refused: delete the component instead.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string", "description": "Connection name as `data.connections` lists it" }
+                },
+                "required": ["name"]
+            }),
+        ),
     ]
 }
 

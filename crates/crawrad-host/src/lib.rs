@@ -1332,3 +1332,7 @@ mod data_explorer_test;
 #[cfg(test)]
 #[path = "test/data_tool/test.rs"]
 mod data_tool_test;
+
+#[cfg(test)]
+#[path = "test/data_connect/test.rs"]
+mod data_connect_test;

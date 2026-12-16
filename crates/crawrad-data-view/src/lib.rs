@@ -10,8 +10,8 @@
 pub mod command;
 pub mod view;
 
-pub use command::Command;
+pub use command::{Command, ConnectField, ConnectKindView};
 pub use view::{
-    GridView, MessageLine, QueryProblemView, QueryView, SqlHighlight, SqlHighlightKind, Tone,
-    TreeRow, TreeRowKind,
+    ConnectView, GridView, MessageLine, QueryProblemView, QueryView, SqlHighlight,
+    SqlHighlightKind, Tone, TreeRow, TreeRowKind,
 };
