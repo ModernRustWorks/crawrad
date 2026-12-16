@@ -12,6 +12,7 @@ crawrad-note = { workspace = true }
 portadb = { path = "../../components/portadb", features = ["rusqlite", "sqlx-postgres", "sqlx-mysql", "mssql"] }
 portadb-core = { path = "../../components/portadb-core", features = ["snapshot"] }
 tokio = { version = "1.43", features = ["rt", "time"] }
+serde.workspace = true
 serde_json.workspace = true
 
 # The IR is a DEV dependency only. The probe's job is to answer with names, and

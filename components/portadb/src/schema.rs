@@ -106,8 +106,23 @@ impl SchemaInspector {
                 Ok(schema)
             }
             Database::Postgres => {
-                // Primary keys for non-SQLite databases leave `primary_key` as false (no guessing).
-                let sql = "SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = :table ORDER BY ordinal_position";
+                let pk_sql = "SELECT kcu.column_name::text AS column_name \
+                    FROM information_schema.table_constraints tc \
+                    INNER JOIN information_schema.key_column_usage kcu \
+                      ON tc.constraint_name = kcu.constraint_name \
+                      AND tc.table_schema = kcu.table_schema \
+                      AND tc.table_name = kcu.table_name \
+                    WHERE tc.table_schema = current_schema() \
+                      AND tc.table_name = :table \
+                      AND tc.constraint_type = 'PRIMARY KEY'";
+                let pk_rows = engine.query(pk_sql, &params![("table", table)]).await?;
+                let pk_columns: Vec<String> = pk_rows
+                    .into_iter()
+                    .filter_map(|r| r.get::<String>("column_name").ok())
+                    .collect();
+
+                // Only the search-path schema: a same-named table elsewhere must not add columns.
+                let sql = "SELECT column_name::text AS column_name, data_type::text AS data_type, is_nullable::text AS is_nullable FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :table ORDER BY ordinal_position";
                 let rows = engine.query(sql, &params![("table", table)]).await?;
                 let mut schema = TableSchema::new();
                 for r in rows {
@@ -117,7 +132,11 @@ impl SchemaInspector {
                     let nullable = is_null_str.eq_ignore_ascii_case("YES");
 
                     let data_type = map_postgres_type(&type_str);
-                    schema = schema.with_column(ColumnDef::new(name, data_type, nullable));
+                    let mut col = ColumnDef::new(name.clone(), data_type, nullable);
+                    if pk_columns.iter().any(|pk| pk == &name) {
+                        col = col.primary_key();
+                    }
+                    schema = schema.with_column(col);
                 }
                 Ok(schema)
             }
