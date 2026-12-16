@@ -599,6 +599,31 @@ pub fn banner_with_fit(code: &str, overflowing: &[String]) -> Option<(String, bo
     }
 }
 
+/// Returns the Designer banner message and fit flag for optional code, locale, doc, and registry.
+pub fn banner_for(
+    code: Option<&str>,
+    locale: Option<&Locale>,
+    ir: Option<&Document>,
+    reg: Option<&Registry>,
+) -> Option<(String, bool)> {
+    let code = code?;
+    let ov = match (locale, ir) {
+        (Some(loc), Some(doc)) => {
+            let owned;
+            let r = match reg {
+                Some(r) => r,
+                None => {
+                    owned = Registry::default();
+                    &owned
+                }
+            };
+            overflowing(doc, code, r, loc)
+        }
+        _ => Vec::new(),
+    };
+    banner_with_fit(code, &ov)
+}
+
 /// Returns the caption for the Designer bar language button.
 pub fn language_button_text(code: Option<&str>) -> String {
     match code {

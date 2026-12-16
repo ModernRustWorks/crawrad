@@ -1071,6 +1071,10 @@ pub struct IdeApp {
     #[rust]
     android_run: AndroidRun,
     #[rust]
+    android_log_version: u64,
+    #[rust]
+    android_targets_member: Option<PathBuf>,
+    #[rust]
     app_run: AppRun,
     /// The Tests panel.
     #[rust]
@@ -1231,6 +1235,8 @@ enum Aberto {
     EditorMore,
     /// The Run split button popup menu on the top toolbar.
     RunMenu,
+    /// The Run on target picker popup menu on the top toolbar (#157).
+    RunOnMenu,
     /// The Designer language popup menu on the Designer bar.
     LanguageMenu,
     /// The Object Inspector's component picker.

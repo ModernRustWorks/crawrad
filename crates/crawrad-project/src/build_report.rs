@@ -122,6 +122,54 @@ pub struct Report {
     pub error_lines: Vec<String>,
 }
 
+/// Builds a [`Report`] from a completed build outcome and diagnostics.
+pub fn from_outcome(
+    root: Option<&Path>,
+    package: String,
+    mode: BuildMode,
+    profile: BuildProfile,
+    selected_targets: &[TargetPlatform],
+    artifacts: &[CompiledArtifact],
+    diags: &[Diagnostic],
+    success: bool,
+    errors: usize,
+    warnings: usize,
+) -> Report {
+    let manifest = manifest_path(root, &package, artifacts);
+    let platform = platform_label(selected_targets);
+    let configuration = profile.label().to_string();
+    let executables = executables(root, &package, profile, selected_targets, artifacts)
+        .into_iter()
+        .map(|exe| {
+            let size = std::fs::metadata(&exe).ok().map(|m| m.len());
+            (exe, size)
+        })
+        .collect();
+    let error_lines = error_lines(diags);
+    Report {
+        manifest,
+        platform,
+        configuration,
+        executables,
+        mode,
+        package,
+        success,
+        errors,
+        warnings,
+        error_lines,
+    }
+}
+
+/// Formats the status bar message for a completed non-Run build mode (`Check`, `Clean`, `Build`).
+pub fn non_run_status(mode: BuildMode, package: &str) -> String {
+    let action = match mode {
+        BuildMode::Check => "checked",
+        BuildMode::Clean => "cleaned",
+        _ => "built",
+    };
+    format!("{action} — {package} ready")
+}
+
 #[note("build-report-summary")]
 pub fn summary(r: &Report) -> Vec<String> {
     let mut lines = Vec::new();

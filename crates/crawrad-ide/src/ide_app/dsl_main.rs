@@ -116,6 +116,14 @@ pub CrawradMainUi = <Window> {
                             }
                         }
                     }
+                    // A picker, not a command: neutral, beside the orange Run.
+                    btn_run_on = <CrawradButton> {
+                        width: Fit, height: (CRAWRAD_ALVO_ICONE),
+                        margin: { left: (CRAWRAD_ESPACO_S) },
+                        padding: { left: 10., right: 10., top: 0., bottom: 0. },
+                        visible: false,
+                        text: ""
+                    }
                     sep_debug = <CrawradBarSeparator> {}
                     tb_debug_pause = <CrawradDebugBarButton> { margin: 0. }
                     tb_debug_stop = <CrawradDebugBarButton> {
@@ -265,6 +273,11 @@ pub CrawradMainUi = <Window> {
                                 flow: Down,
                                 out_header = <CrawradAreaHeader> {}
                                 out_view = <OutputView> {}
+                            }
+                            PanelDevicelog = <CrawradPanel> {
+                                flow: Down,
+                                dl_header = <CrawradAreaHeader> {}
+                                dl_view = <OutputView> {}
                             }
                             PanelFormcheck = <CrawradPanel> {
                                 flow: Down,

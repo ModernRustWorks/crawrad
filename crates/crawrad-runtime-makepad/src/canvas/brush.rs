@@ -1223,3 +1223,17 @@ pub fn prefix_that_fits(text: &str, max: f64, mut width_of: impl FnMut(&str) -> 
     }
     &text[..end]
 }
+
+/// Returns whether `pos` is on the left or right divider edge of `center_rect`.
+pub fn on_center_divider(center_rect: Rect, pos: DVec2, left_open: bool, right_open: bool) -> bool {
+    if center_rect.size.x <= 0.0 || center_rect.size.y <= 0.0 {
+        return false;
+    }
+    if pos.y < center_rect.pos.y || pos.y > center_rect.pos.y + center_rect.size.y {
+        return false;
+    }
+    const THRESHOLD: f64 = 8.0;
+    let (left, right) = (center_rect.pos.x, center_rect.pos.x + center_rect.size.x);
+    (left_open && (left - THRESHOLD..=left).contains(&pos.x))
+        || (right_open && (right..=right + THRESHOLD).contains(&pos.x))
+}

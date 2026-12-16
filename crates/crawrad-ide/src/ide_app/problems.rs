@@ -39,6 +39,18 @@ impl IdeApp {
             .set_lines(cx, &self.problems.log);
     }
 
+    /// The Device log tab: live `adb logcat` lines and `<app id> · <device>` header.
+    pub(super) fn write_device_log(&mut self, cx: &mut Cx) {
+        let panel = self.painel(Panel::DeviceLog);
+        let header = self.android_run.running_header().unwrap_or_default();
+        panel.label(id!(dl_header.title)).set_text(cx, &header);
+        let view = panel.widget(id!(dl_view));
+        let lines = self.android_run.log_tail(2000);
+        makepad_code_editor::output_view::OutputViewWidgetRefExt::as_output_view(&view)
+            .set_lines(cx, &lines);
+        self.android_log_version = self.android_run.log_version();
+    }
+
     pub(super) fn write_problems(&mut self, cx: &mut Cx) {
         let panel = self.painel(Panel::Problems);
         let reason = panel.label(id!(problems_header.reason));

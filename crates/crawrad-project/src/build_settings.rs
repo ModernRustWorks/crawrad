@@ -809,6 +809,24 @@ impl BuildState {
             "📏 Size"
         }
     }
+
+    /// Console text for the active Build dialog tab (`Output`, `Warnings`, or `Errors`).
+    pub fn console_text(&self, diags: &[crate::diagnostics_model::Diagnostic]) -> String {
+        match self.tab {
+            BuildTab::Output => match self.page {
+                BuildPage::Command(m) => self.run(m).map(|r| r.log_text()).unwrap_or_default(),
+                _ => String::new(),
+            },
+            BuildTab::Warnings => crate::build_report::diagnostics_text(
+                diags,
+                crate::diagnostics_model::Severity::Warning,
+            ),
+            BuildTab::Errors => crate::build_report::diagnostics_text(
+                diags,
+                crate::diagnostics_model::Severity::Error,
+            ),
+        }
+    }
 }
 
 #[cfg(test)]

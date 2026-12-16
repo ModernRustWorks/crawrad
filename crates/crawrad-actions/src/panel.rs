@@ -71,6 +71,8 @@ pub enum Panel {
     FormCheck,
     /// The last build's whole output: VS Code's OUTPUT, in the area (#257).
     Output,
+    /// The live Android device log (`adb logcat`), under the editor (#157).
+    DeviceLog,
     /// The Data Explorer connection and schema tree.
     Data,
     /// The Data Explorer table browser grid in the centre.
@@ -97,6 +99,7 @@ impl Panel {
         Self::TestOutput,
         Self::FormCheck,
         Self::Output,
+        Self::DeviceLog,
         Self::Data,
         Self::DataGrid,
     ];
@@ -118,6 +121,7 @@ impl Panel {
     pub const BOTTOM: &'static [Self] = &[
         Self::Problems,
         Self::Output,
+        Self::DeviceLog,
         Self::TestOutput,
         Self::FormCheck,
         Self::Terminal,
@@ -161,6 +165,7 @@ impl Panel {
             Self::TestOutput => "testoutput",
             Self::FormCheck => "formcheck",
             Self::Output => "output",
+            Self::DeviceLog => "devicelog",
             Self::Data => "data",
             Self::DataGrid => "data_grid",
         }
@@ -186,6 +191,7 @@ impl Panel {
             Self::TestOutput => "Test output",
             Self::FormCheck => "Form check",
             Self::Output => "Output",
+            Self::DeviceLog => "Device log",
             Self::Data => "Data Explorer",
             Self::DataGrid => "Data",
         }

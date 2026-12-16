@@ -40,9 +40,10 @@ impl IdeApp {
         }
 
         // The rail's gear opens Settings/Manage; the Run chevron, the Run menu.
-        let buttons: [(&[LiveId], Aberto); 3] = [
+        let buttons: [(&[LiveId], Aberto); 4] = [
             (id!(rail_settings.button), Aberto::SettingsRail),
             (id!(top_titlebar.btn_play_menu.button), Aberto::RunMenu),
+            (id!(top_titlebar.btn_run_on), Aberto::RunOnMenu),
             (
                 id!(top_titlebar.btn_preview_menu.button),
                 Aberto::LanguageMenu,

@@ -813,6 +813,21 @@ pub struct Effect {
     pub language: Option<String>,
     /// Language code for project execution (empty for system language).
     pub run_language: Option<String>,
+    /// Run-on target selection for a Mobile project (#157).
+    pub run_on: Option<RunOnTarget>,
+}
+
+/// Target selected from the title bar's Run on menu (#157).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunOnTarget {
+    /// Run on this computer's desktop OS.
+    Desktop,
+    /// Run on an attached Android device or running emulator with `serial`.
+    Device { serial: String },
+    /// Start an Android emulator AVD in the background.
+    Emulator { avd: String },
+    /// Open the Environment Check dialog for Android setup.
+    Setup,
 }
 
 #[note("handlerjump")]
@@ -1279,6 +1294,7 @@ impl Effect {
             && self.editor.is_none()
             && self.language.is_none()
             && self.run_language.is_none()
+            && self.run_on.is_none()
             // `ui_zoom` entered alongside, on 18/09/2026: it was the only
             // field of `Effect` that this function did not examine, and an effect that only
             // changed IDE zoom declared itself empty. It cost nothing until
@@ -3758,6 +3774,72 @@ fn base_catalogue() -> Vec<Action> {
             Effect {
                 run_language: Some(code),
                 ..Effect::none()
+            }
+        },
+    });
+
+    v.push(Action {
+        id: "project.run_on",
+        label: "Run On",
+        hint: "Select the target device, emulator, or desktop for running a Mobile project",
+        group: "Project",
+        place: Place::TOP,
+        shortcut: None,
+        params: &[
+            Param {
+                name: "target",
+                kind: ParamKind::Enum(&["desktop", "device", "emulator", "setup"]),
+                description: "Target kind: desktop, device, emulator, or setup",
+                list: false,
+                required: true,
+                domain: None,
+            },
+            Param {
+                name: "serial",
+                kind: ParamKind::String,
+                description: "Connected Android device serial when target is `device`",
+                list: false,
+                required: false,
+                domain: None,
+            },
+            Param {
+                name: "avd",
+                kind: ParamKind::String,
+                description: "Android Virtual Device name when target is `emulator`",
+                list: false,
+                required: false,
+                domain: None,
+            },
+        ],
+        view: ViewAffinity::Any,
+        enabled: Need::Project.only(),
+        execute: |c| {
+            let target = c.args.as_text("target").unwrap_or_default();
+            let run_on = match target {
+                "desktop" => Some(RunOnTarget::Desktop),
+                "device" => c
+                    .args
+                    .as_text("serial")
+                    .filter(|s| !s.is_empty())
+                    .map(|s| RunOnTarget::Device {
+                        serial: s.to_string(),
+                    }),
+                "emulator" => c
+                    .args
+                    .as_text("avd")
+                    .filter(|s| !s.is_empty())
+                    .map(|s| RunOnTarget::Emulator { avd: s.to_string() }),
+                "setup" => Some(RunOnTarget::Setup),
+                _ => None,
+            };
+            match run_on {
+                Some(t) => Effect {
+                    run_on: Some(t),
+                    ..Effect::none()
+                },
+                None => Effect::none().with_status(
+                    "refused: `target` must be desktop, device (with serial), emulator (with avd), or setup",
+                ),
             }
         },
     });

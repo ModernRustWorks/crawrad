@@ -118,6 +118,14 @@ impl Probe for SystemProbe {
         }
     }
 
+    fn android_sdk_installed(&self) -> bool {
+        crate::android_run::android_sdk_installed()
+    }
+
+    fn android_emulator_installed(&self) -> bool {
+        crate::android_run::android_emulator_installed()
+    }
+
     fn host(&self) -> Option<Host> {
         Host::current()
     }
@@ -514,8 +522,8 @@ fn run_download_and_run(
 
 fn run_command_step(
     step: usize,
-    program: &'static str,
-    args: &[&'static str],
+    program: &str,
+    args: &[&str],
     cancel: &AtomicBool,
     on_event: &mut dyn FnMut(InstallEvent),
 ) -> Result<(), InstallError> {
@@ -560,6 +568,10 @@ pub fn run_plan(
             }
             InstallStep::Run { program, args } => {
                 run_command_step(step, program, args, cancel, on_event)?;
+            }
+            InstallStep::RunOwned { program, args } => {
+                let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+                run_command_step(step, program, &arg_refs, cancel, on_event)?;
             }
             InstallStep::OpenUrl { url } => {
                 let title = format!("Open URL: {url}");

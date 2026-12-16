@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use crawrad_project::android_run::{
-    self, AndroidRun, Device, app_id_for, explain_failure, setup_status,
+    self, AndroidRun, Device, app_id_for, explain_failure, pick_target, setup_status,
 };
 use crawrad_project::platforms::{PlatformFamily, families_of_member};
 use serde_json::{Value, json};
@@ -15,12 +15,14 @@ use serde_json::{Value, json};
 /// ```rust
 /// use crawrad_host::android_tool::TOOLS;
 ///
-/// assert_eq!(TOOLS.len(), 7);
+/// assert_eq!(TOOLS.len(), 8);
 /// assert!(TOOLS.contains(&"android.run"));
+/// assert!(TOOLS.contains(&"android.select"));
 /// ```
-pub const TOOLS: [&str; 7] = [
+pub const TOOLS: [&str; 8] = [
     "android.setup",
     "android.devices",
+    "android.select",
     "android.start_emulator",
     "android.run",
     "android.stop",
@@ -70,6 +72,7 @@ pub fn run(
     let answer = match name {
         "android.setup" => setup(),
         "android.devices" => list_devices(),
+        "android.select" => select_device(run, args),
         "android.start_emulator" => start_emulator(args),
         "android.run" => run_project(run, project, args),
         "android.stop" => stop(run),
@@ -145,7 +148,26 @@ fn start_emulator(args: &Value) -> Result<Value, String> {
     }))
 }
 
-fn pick_device(devs: Vec<Device>, serial: Option<&str>) -> Result<Device, String> {
+fn select_device(run: &mut AndroidRun, args: &Value) -> Result<Value, String> {
+    let serial = args["serial"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            "`serial` is required — call `android.devices` to list connected serials".to_string()
+        })?;
+    run.select(serial);
+    Ok(json!({
+        "selected": serial,
+        "said": format!("selected Android device {serial}"),
+    }))
+}
+
+fn pick_device(
+    devs: &[Device],
+    serial: Option<&str>,
+    remembered: Option<&str>,
+) -> Result<Device, String> {
     if let Some(wanted) = serial {
         let Some(dev) = devs.iter().find(|d| d.serial == wanted).cloned() else {
             if devs.is_empty() {
@@ -171,41 +193,7 @@ fn pick_device(devs: Vec<Device>, serial: Option<&str>) -> Result<Device, String
         }
         return Ok(dev);
     }
-
-    let ready: Vec<Device> = devs
-        .iter()
-        .filter(|d| d.state == "device")
-        .cloned()
-        .collect();
-    match ready.len() {
-        1 => ready
-            .into_iter()
-            .next()
-            .ok_or_else(|| explain_failure("no devices/emulators found")),
-        0 => {
-            if devs.iter().any(|d| d.state == "unauthorized") {
-                Err(explain_failure("unauthorized"))
-            } else {
-                Err(explain_failure("no devices/emulators found"))
-            }
-        }
-        _ => {
-            let listed: Vec<String> = ready
-                .iter()
-                .map(|d| {
-                    if d.model.is_empty() {
-                        d.serial.clone()
-                    } else {
-                        format!("{} ({})", d.serial, d.model)
-                    }
-                })
-                .collect();
-            Err(format!(
-                "several Android devices are connected ({}); pass `serial` to choose one",
-                listed.join(", ")
-            ))
-        }
-    }
+    pick_target(devs, remembered)
 }
 
 fn run_project(
@@ -233,7 +221,7 @@ fn run_project(
         .as_str()
         .map(str::trim)
         .filter(|s| !s.is_empty());
-    let device = pick_device(devs, serial)?;
+    let device = pick_device(&devs, serial, run.selected())?;
     let status = run.start(root, package, &device);
     let app_id = app_id_for(package);
     Ok(json!({

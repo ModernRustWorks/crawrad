@@ -667,9 +667,12 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 /// an "Agent in use" card, a portal link, the MCP Servers dialog nothing
 /// could open, and a popup with a SLOT PER MODEL that ran out at sixteen.
 /// The shell is 276 lines lighter WITH a dialog added.
-// One line fewer on 10/12/2026: the popup's frame got a type name,
-// `PopupFrame`, after clippy called the tuple too complex to read.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_332;
+// Lowered on 16/12/2026 (-9): #157 part 2 (Run on button/menu, Mobile Run, Device log
+// panel, and Android in Environment Check) paid for by moving `build_report::from_outcome`,
+// `build_report::non_run_status`, `BuildState::console_text`, `document::status_bar_json`,
+// `menu::inspector_picker_rows`, `translations::banner_for`, `canvas::on_center_divider`, and
+// table-driven Explorer row clicks out of the shell.
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_331;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

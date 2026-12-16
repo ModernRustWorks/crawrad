@@ -274,6 +274,14 @@ impl Probe for FakeProbe {
         false
     }
 
+    fn android_sdk_installed(&self) -> bool {
+        false
+    }
+
+    fn android_emulator_installed(&self) -> bool {
+        false
+    }
+
     fn host(&self) -> Option<Host> {
         Some(Host::WindowsX64)
     }
@@ -298,7 +306,7 @@ fn poll_after_fake_probe_delivers() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert!(delivered);
-    assert_eq!(session.statuses.len(), 5);
+    assert_eq!(session.statuses.len(), 9);
     assert!(!session.is_busy());
 }
 
@@ -306,7 +314,7 @@ fn poll_after_fake_probe_delivers() {
 fn view_row_count_and_heading() {
     let session = EnvironmentSession::default();
     let (head, rows) = session.view(Host::WindowsX64);
-    assert_eq!(rows.len(), 5);
+    assert_eq!(rows.len(), 9);
     assert_eq!(head.0, "Checking your tools\u{2026}");
 }
 

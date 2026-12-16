@@ -139,3 +139,59 @@ fn explains_known_failures_and_falls_back_to_last_line() {
     assert!(install_err.contains("refused by the device"));
     assert_eq!(explain_failure("line one\nline two\n\n"), "line two");
 }
+
+fn dev(serial: &str, state: &str, model: &str) -> Device {
+    Device {
+        serial: serial.to_string(),
+        state: state.to_string(),
+        model: model.to_string(),
+        emulator: serial.starts_with("emulator-"),
+    }
+}
+
+#[test]
+fn pick_target_prefers_remembered_ready_device() {
+    let devs = vec![
+        dev("emulator-5554", "device", "Pixel 7"),
+        dev("R58N12", "device", "Galaxy A54"),
+    ];
+    let picked = pick_target(&devs, Some("R58N12")).unwrap();
+    assert_eq!(picked.serial, "R58N12");
+}
+
+#[test]
+fn pick_target_falls_back_to_single_ready_device_when_remembered_is_gone() {
+    let devs = vec![dev("emulator-5554", "device", "Pixel 7")];
+    let picked = pick_target(&devs, Some("R58N12")).unwrap();
+    assert_eq!(picked.serial, "emulator-5554");
+}
+
+#[test]
+fn pick_target_refuses_when_none_or_ambiguous_or_unauthorized() {
+    let empty: Vec<Device> = Vec::new();
+    let err = pick_target(&empty, None).unwrap_err();
+    assert!(err.contains("no Android device"), "{err}");
+
+    let unauth = vec![dev("R58N12", "unauthorized", "")];
+    let err = pick_target(&unauth, None).unwrap_err();
+    assert!(err.contains("USB debugging"), "{err}");
+
+    let two = vec![
+        dev("emulator-5554", "device", "Pixel 7"),
+        dev("R58N12", "device", "Galaxy A54"),
+    ];
+    let err = pick_target(&two, None).unwrap_err();
+    assert!(err.contains("several Android devices"), "{err}");
+}
+
+#[test]
+fn android_run_select_and_log_version() {
+    let mut run = AndroidRun::default();
+    assert_eq!(run.selected(), None);
+    run.select("emulator-5554");
+    assert_eq!(run.selected(), Some("emulator-5554"));
+
+    let v0 = run.log_version();
+    run.clear_log();
+    assert!(run.log_version() > v0);
+}

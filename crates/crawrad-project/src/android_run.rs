@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{JoinHandle, spawn};
 use std::time::{Duration, Instant};
@@ -466,6 +466,97 @@ pub fn packager_installed(cargo_install_list: &str) -> bool {
         .any(|line| line.starts_with("cargo-makepad v") && line.contains(short_rev))
 }
 
+/// Returns whether the CrawRAD-managed Android SDK, NDK r25c, and OpenJDK 17 are present on disk.
+///
+/// # Examples
+///
+/// ```no_run
+/// use crawrad_project::android_run::android_sdk_installed;
+///
+/// let _ok = android_sdk_installed();
+/// ```
+pub fn android_sdk_installed() -> bool {
+    let sdk = android_sdk_dir();
+    sdk.join("NDK").join("25.2.9519653").exists()
+        && sdk.join("openjdk").exists()
+        && sdk.join("android-33-ext4").exists()
+}
+
+/// Returns whether an Android emulator binary and at least one AVD are available on this machine.
+///
+/// # Examples
+///
+/// ```no_run
+/// use crawrad_project::android_run::android_emulator_installed;
+///
+/// let _ok = android_emulator_installed();
+/// ```
+pub fn android_emulator_installed() -> bool {
+    emulator_bin().is_some() && !avds().is_empty()
+}
+
+/// Selects the Android device to run on from connected `devices` and an optional `remembered` serial.
+///
+/// Prefers `remembered` when it is still connected in the `device` state; otherwise picks the
+/// sole ready device, or returns an actionable refusal.
+///
+/// # Errors
+///
+/// Returns an error if no ready device is available or if multiple ready devices are connected
+/// and `remembered` is not among them.
+///
+/// # Examples
+///
+/// ```rust
+/// use crawrad_project::android_run::{Device, pick_target};
+///
+/// let devs = vec![Device {
+///     serial: "emulator-5554".to_string(),
+///     state: "device".to_string(),
+///     model: "Pixel 7".to_string(),
+///     emulator: true,
+/// }];
+/// let picked = pick_target(&devs, None).unwrap();
+/// assert_eq!(picked.serial, "emulator-5554");
+/// ```
+pub fn pick_target(devices: &[Device], remembered: Option<&str>) -> Result<Device, String> {
+    if let Some(serial) = remembered
+        && let Some(dev) = devices
+            .iter()
+            .find(|d| d.serial == serial && d.state == "device")
+    {
+        return Ok(dev.clone());
+    }
+
+    let ready: Vec<&Device> = devices.iter().filter(|d| d.state == "device").collect();
+    match ready.len() {
+        1 => Ok(ready[0].clone()),
+        0 => {
+            if devices.iter().any(|d| d.state == "unauthorized") {
+                Err(explain_failure("unauthorized"))
+            } else {
+                Err("no Android device — pick one in Run on, or start an emulator".to_string())
+            }
+        }
+        _ => {
+            let listed: Vec<String> = ready
+                .iter()
+                .map(|d| {
+                    if d.model.is_empty() {
+                        d.serial.clone()
+                    } else {
+                        format!("{} ({})", d.serial, d.model)
+                    }
+                })
+                .collect();
+            Err(format!(
+                "several Android devices are connected ({}); pick one in Run on or pass `serial`",
+                listed.join(", ")
+            ))
+        }
+    }
+}
+
 /// Inspects the local machine for Android Rust targets, `cargo-makepad`, SDK/NDK, and emulator.
 ///
 /// # Examples
@@ -477,62 +568,42 @@ pub fn packager_installed(cargo_install_list: &str) -> bool {
 /// assert_eq!(items.len(), 4);
 /// ```
 pub fn setup_status() -> Vec<SetupItem> {
-    let rust_targets_ok = {
-        let mut cmd = crawrad_os::process::no_console("rustup");
-        cmd.args(["target", "list", "--installed"]);
-        crawrad_os::process::wait(&mut cmd)
-            .ok()
-            .filter(|o| o.success)
-            .is_some_and(|o| {
-                let text = o.merged();
-                crate::rust_target::has(&text, "aarch64-linux-android")
-                    || crate::rust_target::has(&text, "x86_64-linux-android")
-            })
+    use crate::environment::{Tool, ToolState};
+
+    let statuses = crate::environment::check(&crate::environment_install::SystemProbe::default());
+    let is_ok = |tool: Tool| {
+        statuses
+            .iter()
+            .any(|s| s.tool == tool && matches!(s.state, ToolState::Installed { .. }))
     };
-
-    let packager_ok = {
-        let mut cmd = crawrad_os::process::no_console("cargo");
-        cmd.args(["install", "--list"]);
-        crawrad_os::process::wait(&mut cmd)
-            .ok()
-            .filter(|o| o.success)
-            .is_some_and(|o| packager_installed(&o.stdout))
-    };
-
-    let sdk = android_sdk_dir();
-    let sdk_ok = sdk.join("NDK").join("25.2.9519653").exists()
-        && sdk.join("openjdk").exists()
-        && sdk.join("android-33-ext4").exists();
-
-    let emulator_ok = emulator_bin().is_some() && !avds().is_empty();
 
     vec![
         SetupItem {
             key: "rust_targets",
             label: "Android Rust targets",
             size: "90 MB",
-            installed: rust_targets_ok,
+            installed: is_ok(Tool::AndroidTargets),
             optional: false,
         },
         SetupItem {
             key: "packager",
             label: "cargo-makepad (Makepad 1.0)",
             size: "12 MB",
-            installed: packager_ok,
+            installed: is_ok(Tool::AndroidPackager),
             optional: false,
         },
         SetupItem {
             key: "sdk",
             label: "Android SDK, NDK and Java 17",
             size: "1.3 GB",
-            installed: sdk_ok,
+            installed: is_ok(Tool::AndroidSdk),
             optional: false,
         },
         SetupItem {
             key: "emulator",
             label: "Android Emulator",
             size: "2.1 GB",
-            installed: emulator_ok,
+            installed: is_ok(Tool::AndroidEmulator),
             optional: true,
         },
     ]
@@ -597,7 +668,26 @@ pub fn devices() -> Result<Vec<Device>, String> {
                 .unwrap_or_else(|| "adb devices failed".to_string()),
         ));
     }
-    Ok(parse_devices(&out.stdout))
+    let mut found = parse_devices(&out.stdout);
+    // `adb devices` names an emulator by its system image ("sdk gphone64 x86
+    // 64"); the person knows it by the AVD they created (`crawrad_pixel`).
+    for dev in found
+        .iter_mut()
+        .filter(|d| d.emulator && d.state == "device")
+    {
+        let mut cmd = crawrad_os::process::no_console(adb_bin());
+        cmd.args(["-s", &dev.serial, "emu", "avd", "name"]);
+        if let Ok(named) = crawrad_os::process::wait(&mut cmd)
+            && let Some(avd) = named
+                .stdout
+                .lines()
+                .map(str::trim)
+                .find(|l| !l.is_empty() && *l != "OK")
+        {
+            dev.model = avd.to_string();
+        }
+    }
+    Ok(found)
 }
 
 /// Lists available Android Virtual Devices (AVDs) from `emulator -list-avds`.
@@ -666,12 +756,13 @@ fn read_card(card: &Card) -> crate::build_progress::BuildProgress {
     card.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-fn push_log_line(buf: &Arc<Mutex<VecDeque<String>>>, line: String) {
+fn push_log_line(buf: &Arc<Mutex<VecDeque<String>>>, version: &AtomicU64, line: String) {
     let mut guard = buf.lock().unwrap_or_else(|e| e.into_inner());
     if guard.len() >= LOG_CAPACITY {
         guard.pop_front();
     }
     guard.push_back(line);
+    version.fetch_add(1, Ordering::Relaxed);
 }
 
 fn query_device_abi(serial: &str, emulator: bool) -> Result<&'static str, String> {
@@ -714,14 +805,14 @@ fn poll_pid(serial: &str, app_id: &str) -> Option<String> {
     None
 }
 
-fn read_crash_buffer(serial: &str, log: &Arc<Mutex<VecDeque<String>>>) {
+fn read_crash_buffer(serial: &str, log: &Arc<Mutex<VecDeque<String>>>, version: &AtomicU64) {
     let mut cmd = crawrad_os::process::no_console(adb_bin());
     cmd.args(["-s", serial, "logcat", "-d", "-b", "crash"]);
     if let Ok(out) = crawrad_os::process::wait(&mut cmd) {
         for line in out.stdout.lines() {
             let trimmed = line.trim_end();
             if !trimmed.is_empty() {
-                push_log_line(log, trimmed.to_string());
+                push_log_line(log, version, trimmed.to_string());
             }
         }
     }
@@ -741,12 +832,17 @@ fn read_crash_buffer(serial: &str, log: &Arc<Mutex<VecDeque<String>>>) {
 #[derive(Default)]
 pub struct AndroidRun {
     tasks: crawrad_os::tasks::TaskManager<RunOutcome>,
+    targets_tasks: crawrad_os::tasks::TaskManager<(Vec<Device>, Vec<String>)>,
     /// Injectable Rust target check/install gate for testing without `rustup`.
     pub target: TargetGate,
     card: Option<Card>,
     started: Option<Instant>,
     running_app: Option<RunningApp>,
+    selected: Option<String>,
+    cached_devices: Vec<Device>,
+    cached_avds: Vec<String>,
     log: Arc<Mutex<VecDeque<String>>>,
+    log_version: Arc<AtomicU64>,
     log_stop: Option<Arc<AtomicBool>>,
     /// The `adb logcat` child, so Stop can kill it: the reader thread is
     /// blocked in `read_line` and a flag alone never wakes it while the app
@@ -756,6 +852,100 @@ pub struct AndroidRun {
 }
 
 impl AndroidRun {
+    /// Remembers the chosen Android device serial for this session.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use crawrad_project::android_run::AndroidRun;
+    ///
+    /// let mut run = AndroidRun::default();
+    /// run.select("emulator-5554");
+    /// assert_eq!(run.selected(), Some("emulator-5554"));
+    /// ```
+    pub fn select(&mut self, serial: impl Into<String>) {
+        self.selected = Some(serial.into());
+    }
+
+    /// Returns the remembered Android device serial for this session, if any.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use crawrad_project::android_run::AndroidRun;
+    ///
+    /// let run = AndroidRun::default();
+    /// assert_eq!(run.selected(), None);
+    /// ```
+    pub fn selected(&self) -> Option<&str> {
+        self.selected.as_deref()
+    }
+
+    /// Refreshes connected Android devices and AVDs in a background task without blocking the UI thread.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use crawrad_project::android_run::AndroidRun;
+    ///
+    /// let mut run = AndroidRun::default();
+    /// run.refresh_targets();
+    /// ```
+    pub fn refresh_targets(&mut self) {
+        if self.targets_tasks.is_running("android-targets") {
+            return;
+        }
+        self.targets_tasks.spawn("android-targets", |reporter| {
+            let devs = devices().unwrap_or_default();
+            let avd_list = avds();
+            reporter.done((devs, avd_list));
+        });
+    }
+
+    /// Returns the last cached `(devices, avds)` pair from [`Self::refresh_targets`].
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use crawrad_project::android_run::AndroidRun;
+    ///
+    /// let run = AndroidRun::default();
+    /// assert_eq!(run.targets(), (&[][..], &[][..]));
+    /// ```
+    pub fn targets(&self) -> (&[Device], &[String]) {
+        (&self.cached_devices, &self.cached_avds)
+    }
+
+    /// Returns `<app_id> · <device>` while an Android app is running.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use crawrad_project::android_run::AndroidRun;
+    ///
+    /// let run = AndroidRun::default();
+    /// assert_eq!(run.running_header(), None);
+    /// ```
+    pub fn running_header(&self) -> Option<String> {
+        self.running_app
+            .as_ref()
+            .map(|app| format!("{} · {}", app.app_id, app.serial))
+    }
+
+    /// Returns a monotonic counter incremented whenever what the window shows
+    /// about Android changes: a device log line, a clear, or a new device list.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use crawrad_project::android_run::AndroidRun;
+    ///
+    /// let run = AndroidRun::default();
+    /// assert_eq!(run.log_version(), 0);
+    /// ```
+    pub fn log_version(&self) -> u64 {
+        self.log_version.load(Ordering::Relaxed)
+    }
     /// Whether a Run is still packaging, installing or launching.
     ///
     /// # Examples
@@ -789,6 +979,11 @@ impl AndroidRun {
     /// assert!(status.contains("demo"));
     /// ```
     pub fn start(&mut self, root: &Path, package: &str, device: &Device) -> String {
+        // A new Run starts a clean log, as an IDE's Output does: the lines of
+        // the run before would otherwise sit on top of this one's.
+        self.stop_log_reader();
+        self.running_app = None;
+        self.clear_log();
         let root = root.to_path_buf();
         let package = package.to_string();
         let device = device.clone();
@@ -809,6 +1004,7 @@ impl AndroidRun {
         self.card = Some(Arc::clone(&card));
         self.started = Some(Instant::now());
         let log = Arc::clone(&self.log);
+        let log_version = Arc::clone(&self.log_version);
         let said = format!("building {package} for {model_label}…");
 
         self.tasks.spawn("android-run", move |reporter| {
@@ -911,7 +1107,7 @@ impl AndroidRun {
             }
 
             let Some(pid) = poll_pid(&device.serial, &app_id) else {
-                read_crash_buffer(&device.serial, &log);
+                read_crash_buffer(&device.serial, &log, &log_version);
                 let why = "the app closed at launch — see the device log".to_string();
                 write_card(&card, |c| c.append_log_line(why.clone()));
                 reporter.done(Err(why));
@@ -939,6 +1135,14 @@ impl AndroidRun {
     /// assert!(run.pump().is_none());
     /// ```
     pub fn pump(&mut self) -> Option<String> {
+        for (_, event) in self.targets_tasks.drain() {
+            if let crawrad_os::tasks::TaskEvent::Done((devs, avd_list)) = event {
+                self.cached_devices = devs;
+                self.cached_avds = avd_list;
+                // The Run on button names the device: it must be redrawn.
+                self.log_version.fetch_add(1, Ordering::Relaxed);
+            }
+        }
         let mut answer = None;
         for (_, event) in self.tasks.drain() {
             match event {
@@ -1042,12 +1246,14 @@ impl AndroidRun {
     /// ```
     pub fn clear_log(&mut self) {
         self.log.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.log_version.fetch_add(1, Ordering::Relaxed);
     }
 
     fn start_log_reader(&mut self, serial: &str, pid: &str) {
         let stop = Arc::new(AtomicBool::new(false));
         let stop_flag = Arc::clone(&stop);
         let log = Arc::clone(&self.log);
+        let log_version = Arc::clone(&self.log_version);
         let mut cmd = crawrad_os::process::no_console(adb_bin());
         cmd.args(["-s", serial, "logcat", "-v", "time", "--pid", pid])
             .stdin(Stdio::null())
@@ -1071,7 +1277,7 @@ impl AndroidRun {
                 let Ok(line) = line else {
                     break;
                 };
-                push_log_line(&log, line);
+                push_log_line(&log, &log_version, line);
             }
         });
 
@@ -1115,6 +1321,109 @@ impl AndroidRun {
             });
         });
     }
+}
+
+fn to_run_on_devices(devs: &[Device]) -> Vec<crawrad_actions::menu::RunOnDevice<'_>> {
+    devs.iter()
+        .map(|d| crawrad_actions::menu::RunOnDevice {
+            serial: &d.serial,
+            state: &d.state,
+            model: &d.model,
+            emulator: d.emulator,
+        })
+        .collect()
+}
+
+/// Builds the title bar `Run on` menu rows for `member` and the cached targets in `run`.
+pub fn run_on_menu_rows(
+    member: Option<&Path>,
+    run: &AndroidRun,
+) -> Vec<crawrad_actions::menu::Row> {
+    let desktop = member.is_some_and(|m| {
+        crate::platforms::chosen_family(m) == crate::platforms::PlatformFamily::Desktop
+    });
+    let (devs, avds) = run.targets();
+    let list = to_run_on_devices(devs);
+    crawrad_actions::menu::run_on_rows(desktop, &list, avds, run.selected())
+}
+
+/// Returns the `Run on: <target>` title bar button text for `member` and `run`.
+pub fn run_on_button_label(member: Option<&Path>, run: &AndroidRun) -> String {
+    let desktop = member.is_some_and(|m| {
+        crate::platforms::chosen_family(m) == crate::platforms::PlatformFamily::Desktop
+    });
+    let (devs, _) = run.targets();
+    let list = to_run_on_devices(devs);
+    crawrad_actions::menu::run_on_button_label(desktop, &list, run.selected())
+}
+
+/// The `Run on` button's text, or `None` when the project does not build
+/// for Mobile and the button is not shown at all (#157).
+pub fn run_on_label(member: Option<&Path>, run: &AndroidRun) -> Option<String> {
+    use crate::platforms::{PlatformFamily, families_of_member};
+    let mobile = member.is_some_and(|m| families_of_member(m).contains(&PlatformFamily::Mobile));
+    mobile.then(|| run_on_button_label(member, run))
+}
+
+/// Whether Run goes to Android: the project chose the Mobile family (#157).
+pub fn runs_on_android(member: &Path) -> bool {
+    crate::platforms::chosen_family(member) == crate::platforms::PlatformFamily::Mobile
+}
+
+impl AndroidRun {
+    /// Starts a Run on the device Run on chose, or on the only one connected.
+    ///
+    /// # Errors
+    ///
+    /// The status line when no Run can start: one is already in progress, or
+    /// no device can be picked (the device list is refreshed for the next try).
+    pub fn run_chosen(&mut self, root: &Path, package: &str) -> Result<String, String> {
+        if self.busy() {
+            return Err("an Android run is already in progress".into());
+        }
+        match pick_target(self.targets().0, self.selected()) {
+            Ok(device) => Ok(self.start(root, package, &device)),
+            Err(why) => {
+                self.refresh_targets();
+                Err(why)
+            }
+        }
+    }
+}
+
+/// What a `project.run_on` pick asks the window to do next.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunOnOutcome {
+    /// Done; the status line to show, when there is one.
+    Said(Option<String>),
+    /// The pick was "Android setup…": open the Environment Check.
+    OpenSetup,
+}
+
+/// Applies a `project.run_on` pick: the platform is remembered in the
+/// project, the device in `run` (session only), an emulator is started.
+pub fn apply_run_on(
+    member: Option<&Path>,
+    run: &mut AndroidRun,
+    target: crawrad_actions::RunOnTarget,
+) -> RunOnOutcome {
+    use crate::platforms::{PlatformFamily, remember_family};
+    use crawrad_actions::RunOnTarget;
+    let remember = |family| member.map(|m| remember_family(m, family)).transpose();
+    let said = match target {
+        RunOnTarget::Desktop => remember(PlatformFamily::Desktop).err(),
+        RunOnTarget::Device { serial } => {
+            let failed = remember(PlatformFamily::Mobile).err();
+            run.select(serial);
+            failed
+        }
+        RunOnTarget::Emulator { avd } => Some(match start_emulator(&avd) {
+            Ok(()) => format!("starting {avd} — it appears under CONNECTED when it has booted"),
+            Err(why) => why,
+        }),
+        RunOnTarget::Setup => return RunOnOutcome::OpenSetup,
+    };
+    RunOnOutcome::Said(said)
 }
 
 impl Drop for AndroidRun {

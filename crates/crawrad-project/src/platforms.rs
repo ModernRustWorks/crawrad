@@ -215,7 +215,7 @@ pub fn chosen_family(member: &Path) -> PlatformFamily {
 #[note("platforms-must-ask")]
 pub fn must_ask(member: &Path) -> bool {
     let declared = families_of_member(member);
-    if declared.len() < 2 {
+    if declared.len() < 2 || declared.contains(&PlatformFamily::Mobile) {
         return false;
     }
     let answered = std::fs::read_to_string(choice_file(member))

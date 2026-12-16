@@ -23,6 +23,14 @@ pub enum Tool {
     Debugger,
     /// WebAssembly target for browser applications (`wasm32-unknown-unknown`).
     WebTarget,
+    /// Android Rust targets (`aarch64-linux-android` and `x86_64-linux-android`).
+    AndroidTargets,
+    /// `cargo-makepad` packager for building and signing Android APKs.
+    AndroidPackager,
+    /// Android SDK, NDK r25c, and OpenJDK 17 in the CrawRAD folder.
+    AndroidSdk,
+    /// Android emulator binary and at least one configured AVD.
+    AndroidEmulator,
 }
 
 impl Tool {
@@ -42,6 +50,10 @@ impl Tool {
             Tool::RustAnalyzer => "rust-analyzer",
             Tool::Debugger => "Debugger",
             Tool::WebTarget => "Web target",
+            Tool::AndroidTargets => "Android targets",
+            Tool::AndroidPackager => "Android packager",
+            Tool::AndroidSdk => "Android SDK",
+            Tool::AndroidEmulator => "Android emulator",
         }
     }
 
@@ -55,6 +67,10 @@ impl Tool {
             Tool::RustAnalyzer => "Completion, hover, go to definition and errors as you type.",
             Tool::Debugger => "Breakpoints and stepping. Run works without it.",
             Tool::WebTarget => "For projects that build for the browser.",
+            Tool::AndroidTargets => "For projects that run on an Android phone or emulator.",
+            Tool::AndroidPackager => "Builds and signs the APK.",
+            Tool::AndroidSdk => "What the packager needs; about 1.3 GB, into the CrawRAD folder.",
+            Tool::AndroidEmulator => "Optional: a phone plugged in by USB works without it.",
         }
     }
 
@@ -104,6 +120,10 @@ pub trait Probe {
     fn lldb_dap(&self) -> Option<PathBuf>;
     /// Whether Microsoft Visual C++ Build Tools (MSVC linker and Windows SDK) are installed.
     fn msvc_installed(&self) -> bool;
+    /// Whether the CrawRAD-managed Android SDK, NDK r25c, and OpenJDK 17 are installed.
+    fn android_sdk_installed(&self) -> bool;
+    /// Whether an Android emulator binary and at least one AVD are available.
+    fn android_emulator_installed(&self) -> bool;
     /// The host operating system and architecture target, if known.
     fn host(&self) -> Option<Host>;
 }
@@ -183,6 +203,8 @@ pub enum InstallStep {
         program: &'static str,
         args: Vec<&'static str>,
     },
+    /// Run a command whose program or arguments are built at runtime.
+    RunOwned { program: String, args: Vec<String> },
     /// Open a web page in the default browser for user-driven installation.
     OpenUrl { url: &'static str },
     /// Copy a command to the clipboard for the user to run manually (e.g. requires sudo).
@@ -191,7 +213,7 @@ pub enum InstallStep {
     Manual { tool: Tool, how: &'static str },
 }
 
-/// Inspects the host machine through `probe` and returns the status of all 5 tools in enum order.
+/// Inspects the host machine through `probe` and returns the status of all 9 tools in enum order.
 pub fn check(probe: &dyn Probe) -> Vec<ToolStatus> {
     vec![
         ToolStatus {
@@ -213,6 +235,22 @@ pub fn check(probe: &dyn Probe) -> Vec<ToolStatus> {
         ToolStatus {
             tool: Tool::WebTarget,
             state: check_web_target(probe),
+        },
+        ToolStatus {
+            tool: Tool::AndroidTargets,
+            state: check_android_targets(probe),
+        },
+        ToolStatus {
+            tool: Tool::AndroidPackager,
+            state: check_android_packager(probe),
+        },
+        ToolStatus {
+            tool: Tool::AndroidSdk,
+            state: check_android_sdk(probe),
+        },
+        ToolStatus {
+            tool: Tool::AndroidEmulator,
+            state: check_android_emulator(probe),
         },
     ]
 }
@@ -293,6 +331,61 @@ pub fn install_plan(statuses: &[ToolStatus], host: Host) -> Vec<InstallStep> {
         plan.push(InstallStep::Manual {
             tool: Tool::Debugger,
             how: "Install lldb-dap via your system package manager or LLVM distribution.",
+        });
+    }
+
+    // 5. Android targets
+    if is_missing(statuses, Tool::AndroidTargets) {
+        plan.push(InstallStep::Run {
+            program: "rustup",
+            args: vec![
+                "target",
+                "add",
+                "aarch64-linux-android",
+                "x86_64-linux-android",
+            ],
+        });
+    }
+
+    // 6. Android packager
+    if is_missing(statuses, Tool::AndroidPackager) {
+        plan.push(InstallStep::RunOwned {
+            program: "cargo".to_string(),
+            args: vec![
+                "install".to_string(),
+                "--git".to_string(),
+                "https://github.com/makepad/makepad".to_string(),
+                "--rev".to_string(),
+                crate::android_run::MAKEPAD_PACKAGER_REV.to_string(),
+                "cargo-makepad".to_string(),
+                "--force".to_string(),
+            ],
+        });
+    }
+
+    // 7. Android SDK
+    if is_missing(statuses, Tool::AndroidSdk) {
+        let sdk_flag = format!(
+            "--sdk-path={}",
+            crate::android_run::android_sdk_dir().display()
+        );
+        plan.push(InstallStep::RunOwned {
+            program: "cargo".to_string(),
+            args: vec![
+                "makepad".to_string(),
+                "android".to_string(),
+                "--abi=x86_64,aarch64".to_string(),
+                sdk_flag,
+                "install-toolchain".to_string(),
+            ],
+        });
+    }
+
+    // 8. Android emulator
+    if is_missing(statuses, Tool::AndroidEmulator) {
+        plan.push(InstallStep::Manual {
+            tool: Tool::AndroidEmulator,
+            how: "Create one in Android Studio's Device Manager, or plug in a phone with USB debugging on.",
         });
     }
 
@@ -440,6 +533,54 @@ fn check_web_target(probe: &dyn Probe) -> ToolState {
         return ToolState::Missing;
     };
     if crate::rust_target::has(&out, "wasm32-unknown-unknown") {
+        ToolState::Installed {
+            version: String::new(),
+        }
+    } else {
+        ToolState::Missing
+    }
+}
+
+fn check_android_targets(probe: &dyn Probe) -> ToolState {
+    let Some(out) = probe.output("rustup", &["target", "list", "--installed"]) else {
+        return ToolState::Missing;
+    };
+    if crate::rust_target::has(&out, "aarch64-linux-android")
+        && crate::rust_target::has(&out, "x86_64-linux-android")
+    {
+        ToolState::Installed {
+            version: String::new(),
+        }
+    } else {
+        ToolState::Missing
+    }
+}
+
+fn check_android_packager(probe: &dyn Probe) -> ToolState {
+    let Some(out) = probe.output("cargo", &["install", "--list"]) else {
+        return ToolState::Missing;
+    };
+    if crate::android_run::packager_installed(&out) {
+        ToolState::Installed {
+            version: String::new(),
+        }
+    } else {
+        ToolState::Missing
+    }
+}
+
+fn check_android_sdk(probe: &dyn Probe) -> ToolState {
+    if probe.android_sdk_installed() {
+        ToolState::Installed {
+            version: String::new(),
+        }
+    } else {
+        ToolState::Missing
+    }
+}
+
+fn check_android_emulator(probe: &dyn Probe) -> ToolState {
+    if probe.android_emulator_installed() {
         ToolState::Installed {
             version: String::new(),
         }
