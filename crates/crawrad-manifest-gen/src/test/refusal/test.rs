@@ -164,3 +164,25 @@ fn multiple_icon_attributes_are_refused() {
     );
     assert!(said.contains("only be declared once"), "{said}");
 }
+
+/// Unknown platform names in `platforms` or `platform_reason` are refused, listing valid ones.
+#[test]
+fn unknown_platform_name_is_refused() {
+    for src in [
+        r#"
+        #[crawrad(palette = "P", prefix = "p", size = (10.0, 10.0), platforms("desktop", "tv"))]
+        struct Sample { }
+        "#,
+        r#"
+        #[crawrad(palette = "P", prefix = "p", size = (10.0, 10.0), platform_reason(tv = "no tv"))]
+        struct Sample { }
+        "#,
+    ] {
+        let said = refusal(src);
+        assert!(said.contains("tv"), "{said}");
+        assert!(
+            said.contains("desktop") && said.contains("web") && said.contains("mobile"),
+            "{said}"
+        );
+    }
+}

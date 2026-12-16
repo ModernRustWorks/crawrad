@@ -399,3 +399,40 @@ fn struct_without_inherits_renders_no_inherits_key() {
     assert!(v.get("inherits").is_none());
     assert!(!rendered.contains("\"inherits\""));
 }
+
+/// `platforms` and `platform_reason` render after `targets` and before `provides`,
+/// and are omitted when not given.
+#[test]
+fn platforms_and_platform_reason_render_and_omit_when_absent() {
+    let without = gauge();
+    assert!(!without.contains("\"platforms\""));
+    assert!(!without.contains("\"platform_reasons\""));
+
+    let with = render(
+        r#"
+        #[crawrad(
+            palette = "Data",
+            prefix = "sqlite",
+            size = (28.0, 28.0),
+            visual = false,
+            platforms("desktop", "mobile"),
+            platform_reason(web = "a web page cannot open a database file on the user's disk"),
+            provides = ["DbProvider"]
+        )]
+        pub struct SqliteProvider {}
+        "#,
+    );
+    let v: serde_json::Value = serde_json::from_str(&with).unwrap();
+    assert_eq!(v["platforms"], serde_json::json!(["desktop", "mobile"]));
+    assert_eq!(
+        v["platform_reasons"]["web"],
+        "a web page cannot open a database file on the user's disk"
+    );
+    let targets_pos = with.find("\"targets\":").unwrap();
+    let platforms_pos = with.find("\"platforms\":").unwrap();
+    let reasons_pos = with.find("\"platform_reasons\":").unwrap();
+    let provides_pos = with.find("\"provides\":").unwrap();
+    assert!(targets_pos < platforms_pos);
+    assert!(platforms_pos < reasons_pos);
+    assert!(reasons_pos < provides_pos);
+}

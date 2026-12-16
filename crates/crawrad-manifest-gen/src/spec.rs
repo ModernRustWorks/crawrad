@@ -196,6 +196,8 @@ pub struct ComponentSpec {
     pub prefix: String,
     pub size: Size,
     pub targets: Vec<String>,
+    pub platforms: Vec<String>,
+    pub platform_reasons: Vec<(String, String)>,
     pub visual: bool,
     pub children: Option<String>,
     pub item_class: Option<String>,
@@ -293,6 +295,8 @@ impl ComponentSpec {
         let mut prefix = None;
         let mut size = None;
         let mut targets = vec![String::from("*")];
+        let mut platforms = Vec::new();
+        let mut platform_reasons = Vec::new();
         let mut visual = true;
         let mut children = None;
         let mut item_class = None;
@@ -309,6 +313,8 @@ impl ComponentSpec {
                 "prefix" => prefix = Some(string_value(&meta)?),
                 "size" => size = Some(size_value(&meta)?),
                 "targets" => targets = string_list(&meta)?,
+                "platforms" => platforms = platforms_list(&meta)?,
+                "platform_reason" => platform_reasons.extend(platform_reason_map(&meta)?),
                 "visual" => visual = bool_value(&meta)?,
                 "children" => children = Some(string_value(&meta)?),
                 "item_class" => item_class = Some(string_value(&meta)?),
@@ -328,6 +334,8 @@ impl ComponentSpec {
             prefix: required(prefix, span, "prefix")?,
             size: required(size, span, "size")?,
             targets,
+            platforms,
+            platform_reasons,
             visual,
             children,
             item_class,
@@ -1046,6 +1054,60 @@ fn string_list(meta: &Meta) -> Result<Vec<String>> {
             "crawrad-component: this one needs a list, like `[\"a\", \"b\"]`",
         )),
     }
+}
+
+const VALID_PLATFORMS: &[&str] = &["desktop", "web", "mobile"];
+
+fn validate_platform(name: &str, span: Span) -> Result<String> {
+    if VALID_PLATFORMS.contains(&name) {
+        Ok(name.to_string())
+    } else {
+        Err(syn::Error::new(
+            span,
+            format!(
+                "crawrad-component: unknown platform `{name}` (expected: desktop, web, mobile)"
+            ),
+        ))
+    }
+}
+
+fn platforms_list(meta: &Meta) -> Result<Vec<String>> {
+    let Meta::List(list) = meta else {
+        return Err(syn::Error::new(
+            meta.span(),
+            "crawrad-component: `platforms` needs a list, like `platforms(\"desktop\", \"mobile\")`",
+        ));
+    };
+    let inner = list.parse_args_with(Punctuated::<Lit, Token![,]>::parse_terminated)?;
+    let mut out = Vec::with_capacity(inner.len());
+    for lit in inner {
+        let Lit::Str(s) = lit else {
+            return Err(syn::Error::new(
+                lit.span(),
+                "crawrad-component: `platforms` holds strings in quotes",
+            ));
+        };
+        out.push(validate_platform(&s.value(), s.span())?);
+    }
+    Ok(out)
+}
+
+fn platform_reason_map(meta: &Meta) -> Result<Vec<(String, String)>> {
+    let Meta::List(list) = meta else {
+        return Err(syn::Error::new(
+            meta.span(),
+            "crawrad-component: `platform_reason` needs key-value pairs, like `platform_reason(web = \"reason\")`",
+        ));
+    };
+    let inner = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+    let mut out = Vec::with_capacity(inner.len());
+    for item in inner {
+        let key = meta_name(&item);
+        let platform = validate_platform(&key, item.span())?;
+        let reason = string_value(&item)?;
+        out.push((platform, reason));
+    }
+    Ok(out)
 }
 
 fn size_value(meta: &Meta) -> Result<Size> {

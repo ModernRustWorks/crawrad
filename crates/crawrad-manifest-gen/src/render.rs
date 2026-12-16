@@ -90,6 +90,21 @@ impl ComponentSpec {
         if !self.targets.is_empty() {
             fields.push(("targets".into(), string_array(&self.targets)));
         }
+        if !self.platforms.is_empty() {
+            fields.push(("platforms".into(), string_array(&self.platforms)));
+        }
+        if !self.platform_reasons.is_empty() {
+            let reason_pad = " ".repeat(indent + STEP * 2);
+            let reason_fields: Vec<(String, String)> = self
+                .platform_reasons
+                .iter()
+                .map(|(k, v)| (k.clone(), json_string(v)))
+                .collect();
+            fields.push((
+                "platform_reasons".into(),
+                object(&reason_fields, indent + STEP, &reason_pad),
+            ));
+        }
         if !self.provides.is_empty() {
             fields.push(("provides".into(), string_array(&self.provides)));
         }
