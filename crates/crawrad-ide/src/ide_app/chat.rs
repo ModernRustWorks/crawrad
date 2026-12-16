@@ -5,6 +5,8 @@
 
 use super::*;
 use crawrad_agent::chat_attachment::{MAX_ATTACHMENTS, SelectionAttachment};
+use crawrad_agent::chat_layout;
+use crawrad_audio::prompt as audio_prompt;
 use crawrad_note::note;
 use crawrad_os::tasks::wake;
 
@@ -242,10 +244,7 @@ impl IdeApp {
             .set_visible(cx, !has_messages);
 
         let default_sender = self.get_active_agent_name();
-        let turns = crawrad_agent::chat_layout::group_chat_turns(
-            &self.chat.session.messages,
-            &default_sender,
-        );
+        let turns = chat_layout::group_chat_turns(&self.chat.session.messages, &default_sender);
 
         let visible_turns = if turns.len() > chat_bar::CHAT_CARDS {
             &turns[turns.len() - chat_bar::CHAT_CARDS..]
@@ -273,19 +272,16 @@ impl IdeApp {
             );
             if let Some(turn) = visible_turns.get(i) {
                 if let Some(user_text) = &turn.user_text {
-                    let meta = crawrad_agent::chat_layout::user_meta_text(turn);
-                    let recuo_esq = crawrad_agent::chat_layout::user_bubble_indent(
-                        user_text,
-                        &meta,
-                        largura_vista,
-                    );
+                    let meta = chat_layout::user_meta_text(turn);
+                    let recuo_esq =
+                        chat_layout::user_bubble_indent(user_text, &meta, largura_vista);
                     u.apply_over(
                         cx,
                         live! {
                             margin: { left: (recuo_esq) }
                         },
                     );
-                    if recuo_esq <= crawrad_agent::chat_layout::USER_BUBBLE_MIN_INDENT {
+                    if recuo_esq <= chat_layout::USER_BUBBLE_MIN_INDENT {
                         u.view(id!(u_row)).apply_over(
                             cx,
                             live! {
@@ -368,7 +364,7 @@ impl IdeApp {
             }
         }
 
-        let chip = crawrad_agent::chat_layout::agent_chip(
+        let chip = chat_layout::agent_chip(
             &self.chat.session.messages,
             &default_sender,
             self.chat.live.status(),
@@ -377,7 +373,7 @@ impl IdeApp {
             .set_text(cx, &chip.text);
         chat.view(id!(ai_agent_chip_row))
             .set_visible(cx, !chip.text.is_empty());
-        for dot in crawrad_agent::chat_layout::CHIP_DOTS {
+        for dot in chat_layout::CHIP_DOTS {
             chat.view(&[LiveId::from_str(dot)])
                 .set_visible(cx, dot == chip.link.dot());
         }
@@ -393,18 +389,15 @@ impl IdeApp {
         let connected = self.chat.live.client().is_some();
         let agent = crawrad_agent::acp_registry::agent_card(&self.acp_config, why, connected).state;
         let msgs = &self.chat.session.messages;
-        for (label, text) in crawrad_agent::chat_layout::hero_labels(msgs, agent, connected) {
+        for (label, text) in chat_layout::hero_labels(msgs, agent, connected) {
             hero.label(&[LiveId::from_str(label)]).set_text(cx, &text);
         }
 
         self.sync_model_button(cx);
         let offs = [self.chat.form_off, self.chat.selection_off];
-        for ((id, name), off) in crawrad_agent::chat_layout::CONTEXT_SWITCHES
-            .into_iter()
-            .zip(offs)
-        {
+        for ((id, name), off) in chat_layout::CONTEXT_SWITCHES.into_iter().zip(offs) {
             self.chat_tool(id)
-                .set_text(cx, &crawrad_agent::chat_layout::switch_label(name, !off));
+                .set_text(cx, &chat_layout::switch_label(name, !off));
         }
         self.chat.scroll_to_bottom_frames = 2;
         chat.view(id!(ai_messages_view))
@@ -418,7 +411,7 @@ impl IdeApp {
     pub fn chat_messages_json(&self, cx: &Cx) -> serde_json::Value {
         let name = self.get_active_agent_name();
         let watch = self.chat.status.as_ref().filter(|_| self.chat.busy);
-        let mut out = crawrad_agent::chat_layout::turns_json(
+        let mut out = chat_layout::turns_json(
             &self.chat.session.messages,
             &name,
             self.chat.live.status(),
@@ -446,18 +439,13 @@ impl IdeApp {
                 let list = card(i).crawrad_segment_list(id!(r_blocks));
                 let (text_rect, selection) = list.first_text_state(cx);
                 let copy = rect(card(i).button(id!(r_meta_row.r_copy)).area().rect(cx));
-                crawrad_agent::chat_layout::card_json(
-                    text_rect,
-                    copy,
-                    &selection,
-                    &list.block_rects(cx),
-                )
+                chat_layout::card_json(text_rect, copy, &selection, &list.block_rects(cx))
             })
             .collect();
         out["cards"] = cards.into();
         // What a script needs to drive the chat — busy, the switches, every control's rect
         let mut controls = serde_json::Map::new();
-        for n in crawrad_agent::chat_layout::CHAT_CONTROLS {
+        for n in chat_layout::CHAT_CONTROLS {
             let b = self.chat_tool(n);
             controls.insert(
                 n.into(),
@@ -469,8 +457,7 @@ impl IdeApp {
         out["conversation"] = self.chat.conversation.clone().into();
         out["history_list"] = self.history_json(cx);
         out["prompt"] = self.get_chat_prompt_input().text().into();
-        out["permission"] =
-            crawrad_agent::chat_layout::permission_json(&self.chat.permission_queue);
+        out["permission"] = chat_layout::permission_json(&self.chat.permission_queue);
         let queue = self.chat.queue.iter().map(|m| m.text.as_str());
         out["queue"] = queue.collect::<Vec<_>>().into();
         out["context"] =
@@ -603,17 +590,13 @@ impl IdeApp {
         match item {
             "media" | "mentions" => {
                 let (active, root) = (self.caminho_ativo_para_contexto(), self.raiz());
-                let token =
-                    crawrad_agent::chat_layout::mention_token(active.as_deref(), root.as_deref());
+                let token = chat_layout::mention_token(active.as_deref(), root.as_deref());
                 let token = if item == "media" {
                     "@media:assets/".to_string()
                 } else {
                     token
                 };
-                let text = crawrad_agent::chat_layout::append_token(
-                    &self.get_chat_prompt_input().text(),
-                    &token,
-                );
+                let text = chat_layout::append_token(&self.get_chat_prompt_input().text(), &token);
                 self.get_chat_prompt_input().set_text(cx, &text);
                 self.sincronizar(cx);
             }
@@ -883,12 +866,8 @@ impl IdeApp {
                 .with_tool_calls(tool_records)
                 .with_status_line(status_line);
                 match via {
-                    Some(crawrad_agent::chat_layout::Via::Acp { session }) => {
-                        msg.acp_session = session
-                    }
-                    Some(crawrad_agent::chat_layout::Via::Cli { notice }) => {
-                        msg.notice = Some(notice)
-                    }
+                    Some(chat_layout::Via::Acp { session }) => msg.acp_session = session,
+                    Some(chat_layout::Via::Cli { notice }) => msg.notice = Some(notice),
                     None => msg.status = crawrad_agent::MessageStatus::Error,
                 }
 
@@ -1044,7 +1023,7 @@ impl IdeApp {
     ) {
         let prompt_input = self.get_chat_prompt_input();
         let btn_send = self.chat_tool("btn_prompt_send");
-        let look = crawrad_audio::prompt::look(recording);
+        let look = audio_prompt::look(recording);
         let v = |c: [f32; 4]| vec4(c[0], c[1], c[2], c[3]);
         let (text, focus, cursor) = (v(look.text), v(look.text_focus), v(look.cursor));
         let (bg, bg_hover, label) = (v(look.button), v(look.button_hover), v(look.button_text));
@@ -1089,10 +1068,9 @@ impl IdeApp {
                 self.chat.recording_clock = cx.start_timeout(1.0);
                 // what was typed stays, the listening note after it
                 self.chat.audio_prompt_anterior = self.get_chat_prompt_input().text();
-                let shown =
-                    crawrad_audio::prompt::recording_started(&self.chat.audio_prompt_anterior);
+                let shown = audio_prompt::recording_started(&self.chat.audio_prompt_anterior);
                 self.set_prompt_input_recording_state(cx, true, Some(&shown));
-                self.say_on_status(cx, crawrad_audio::prompt::MIC_ON.to_string());
+                self.say_on_status(cx, audio_prompt::MIC_ON.to_string());
             }
             Err(err) => {
                 self.chat.audio_gravando = false;
@@ -1121,7 +1099,7 @@ impl IdeApp {
             let transcriber = crawrad_audio::DefaultTranscriber;
             match sessao.stop_and_transcribe(transcriber, config) {
                 Ok(()) => {
-                    self.say_on_status(cx, crawrad_audio::prompt::TRANSCRIBING.to_string());
+                    self.say_on_status(cx, audio_prompt::TRANSCRIBING.to_string());
                 }
                 Err(err) => {
                     self.set_prompt_input_recording_state(cx, false, None);
@@ -1151,24 +1129,24 @@ impl IdeApp {
         match status {
             crawrad_audio::AudioSessionStatus::Recording { elapsed_secs, .. } => {
                 if self.chat.audio_gravando {
-                    self.status = Some(crawrad_audio::prompt::recording_status(elapsed_secs));
+                    self.status = Some(audio_prompt::recording_status(elapsed_secs));
                     self.sincronizar(cx);
                     let previous = &self.chat.audio_prompt_anterior;
-                    let shown = crawrad_audio::prompt::recording_prompt(previous, elapsed_secs);
+                    let shown = audio_prompt::recording_prompt(previous, elapsed_secs);
                     self.set_prompt_input_recording_state(cx, true, Some(&shown));
                 }
             }
             crawrad_audio::AudioSessionStatus::Transcribing => {
-                self.status = Some(crawrad_audio::prompt::TRANSCRIBING.into());
+                self.status = Some(audio_prompt::TRANSCRIBING.into());
                 self.sincronizar(cx);
             }
             crawrad_audio::AudioSessionStatus::Finished(result) => {
                 let previous = std::mem::take(&mut self.chat.audio_prompt_anterior);
-                let joined = crawrad_audio::prompt::after_transcription(&previous, &result.text);
+                let joined = audio_prompt::after_transcription(&previous, &result.text);
                 // the prompt and Send come back, so the user can send it
                 self.set_prompt_input_recording_state(cx, false, Some(&joined));
                 self.set_mic_recording_visual(cx, 0.0);
-                self.say_on_status(cx, crawrad_audio::prompt::transcribed_status(&result));
+                self.say_on_status(cx, audio_prompt::transcribed_status(&result));
             }
             crawrad_audio::AudioSessionStatus::Error(err) => {
                 self.set_mic_recording_visual(cx, 0.0);

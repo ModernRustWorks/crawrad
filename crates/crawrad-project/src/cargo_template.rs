@@ -5,6 +5,10 @@ use std::path::{Component, Path, PathBuf};
 
 const CONFIG_FILE: &str = "cargo-generate.toml";
 
+/// Where an installed template records its origin
+/// (`crate::installed_templates`): the store's own file, never the project's.
+pub(crate) const SOURCE_FILE: &str = "crawrad-template-source.toml";
+
 /// Kind of input expected for a template placeholder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlaceholderKind {
@@ -298,7 +302,7 @@ impl CargoTemplate {
 
     fn is_excluded(&self, rel_path: &Path) -> bool {
         let normalized = normalize_rel_path(rel_path);
-        if normalized == CONFIG_FILE {
+        if normalized == CONFIG_FILE || normalized == SOURCE_FILE {
             return true;
         }
         if self
