@@ -69,6 +69,7 @@ pub fn family_purpose(family: &str) -> &'static str {
         "code" => "Safe source code reading with content hash and verified atomic editing.",
         "collection" => "Component collection item editing and management.",
         "component" => "Form component manipulation, palette insertion, and deletion.",
+        "data" => "Data Explorer connections, schema trees, table pages, pending edits, and SQL.",
         "debug" => "Debugging sessions, breakpoints, stepping, and execution inspection.",
         "designer" => "Visual form designer operations, selection, and widget manipulation.",
         "dialog" => "System dialogs and modal prompt interactions.",

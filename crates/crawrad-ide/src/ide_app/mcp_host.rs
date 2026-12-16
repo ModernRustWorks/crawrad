@@ -169,9 +169,10 @@ impl McpServer {
         };
         let args = &args_val;
         if let Some(answer) = app.scm_tool(cx, name, args) {
-            let (result, outcome) = crawrad_mcp::scm_tool::result(name, answer);
-            self.record_audit(name, args, outcome);
-            return result;
+            return self.audited(name, args, crawrad_mcp::scm_tool::result(name, answer));
+        }
+        if let Some(answer) = app.data_tool(cx, name, args) {
+            return self.audited(name, args, crawrad_mcp::data_tool::result(answer));
         }
         // The tools that only read a part of the view: what each answers and
         // the line it says, audited and answered alike.

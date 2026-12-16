@@ -315,3 +315,13 @@ pub fn status_bar_cells(i: StatusBarInputs<'_>) -> Vec<String> {
 #[cfg(test)]
 #[path = "test/document/test.rs"]
 mod document_test;
+
+#[note("document-save-all-status")]
+pub fn save_all_status(saved: usize, with_form: bool, failed: &[String], form_ok: bool) -> String {
+    match (failed.is_empty() && form_ok, with_form) {
+        (true, false) => format!("Saved {saved} file(s)"),
+        (true, true) => format!("Saved {saved} file(s) and the form"),
+        (false, _) if failed.is_empty() => "The form could not be saved".into(),
+        (false, _) => format!("Save failed: {}", failed.join("; ")),
+    }
+}

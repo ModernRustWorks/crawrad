@@ -437,11 +437,7 @@ impl IdeApp {
     #[note("ide-app-arrangement-ideapp-escrever-titulos-dos-paineis")]
     pub(super) fn escrever_titulos_dos_paineis(&mut self, cx: &mut Cx) {
         for p in Panel::ALL {
-            if matches!(
-                p,
-                Panel::Components | Panel::Chat | Panel::Data | Panel::DataGrid
-            ) || Panel::BOTTOM.contains(p)
-            {
+            if p.draws_own_header() {
                 continue;
             }
             self.dock()
@@ -454,31 +450,32 @@ impl IdeApp {
     /// The area under the editor's tabs: its resources, the shown one marked.
     pub(super) fn paint_area_tabs(&mut self, cx: &mut Cx) {
         let arrangement = self.arranjo();
-        for p in Panel::BOTTOM {
-            let item = self.dock().item(layout::tab_of(*p));
-            if let Some((tabs, at)) = dock::group_of(&arrangement, layout::tab_of(*p)) {
-                let labels: Vec<&str> = tabs
-                    .iter()
-                    .filter_map(|t| layout::panel_of_tab(*t))
-                    .map(Panel::label)
-                    .collect();
-                item.group_tabs(id!(group_tabs)).set_tabs(cx, &labels, at);
-            }
-        }
-        if let Some((tabs, at)) = dock::group_of(&arrangement, layout::tab_of(Panel::Design)) {
-            let refs: Vec<&str> = tabs
+        for (p, bar) in Self::area_tab_bars() {
+            let Some((tabs, at)) = dock::group_of(&arrangement, layout::tab_of(p)) else {
+                continue;
+            };
+            let labels: Vec<&str> = tabs
                 .iter()
                 .filter_map(|t| layout::panel_of_tab(*t))
-                .map(|p| p.label())
+                .map(Panel::label)
                 .collect();
-            let show = tabs.len() > 1;
-            for p in [Panel::Design, Panel::DataGrid] {
-                let item = self.dock().item(layout::tab_of(p));
-                item.view(id!(center_dock_bar)).set_visible(cx, show);
-                item.group_tabs(id!(center_dock_bar.group_tabs))
-                    .set_tabs(cx, &refs, at);
+            let item = self.dock().item(layout::tab_of(p));
+            if !Panel::BOTTOM.contains(&p) {
+                // The centre's strip shows only when the centre holds two tabs.
+                item.view(id!(center_dock_bar))
+                    .set_visible(cx, tabs.len() > 1);
             }
+            item.group_tabs(bar).set_tabs(cx, &labels, at);
         }
+    }
+
+    /// Every strip of tabs that picks a resource of its area: one per panel
+    /// under the editor, and the centre's, in Design and in the Data grid.
+    pub(super) fn area_tab_bars() -> impl Iterator<Item = (Panel, &'static [LiveId])> {
+        let bottom = Panel::BOTTOM.iter().map(|p| (*p, &id!(group_tabs)[..]));
+        let centre =
+            [Panel::Design, Panel::DataGrid].map(|p| (p, &id!(center_dock_bar.group_tabs)[..]));
+        bottom.chain(centre)
     }
 
     #[note("ide-app-arrangement-ideapp-escrever-rotulos-das-abas")]

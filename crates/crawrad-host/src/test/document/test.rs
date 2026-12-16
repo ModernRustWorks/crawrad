@@ -39,3 +39,22 @@ fn status_bar_cells_structure() {
     assert_eq!(cells[10], "100%");
     assert_eq!(cells[11], "Makepad");
 }
+
+#[test]
+fn save_all_says_what_was_written_or_every_failure() {
+    use crate::document::save_all_status;
+    assert_eq!(save_all_status(3, false, &[], true), "Saved 3 file(s)");
+    assert_eq!(
+        save_all_status(3, true, &[], true),
+        "Saved 3 file(s) and the form"
+    );
+    assert_eq!(
+        save_all_status(0, true, &[], false),
+        "The form could not be saved"
+    );
+    let failed = ["a.rs: denied".to_string(), "b.rs: gone".to_string()];
+    assert_eq!(
+        save_all_status(1, true, &failed, true),
+        "Save failed: a.rs: denied; b.rs: gone"
+    );
+}

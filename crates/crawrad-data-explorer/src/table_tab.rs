@@ -202,19 +202,29 @@ impl TableTab {
         text: impl Into<String>,
     ) -> Result<(), String> {
         let key = self.row_key(row)?;
-        let value = Some(text.into());
-        if let Some(Change::Update { set, .. }) = self
+        let mut set = BTreeMap::new();
+        set.insert(column.to_string(), Some(text.into()));
+        self.edit_by_key(key, set);
+        Ok(())
+    }
+
+    /// Records pending column updates on the row identified by `key`, coalescing repeated edits.
+    pub fn edit_by_key(
+        &mut self,
+        key: BTreeMap<String, String>,
+        set: BTreeMap<String, Option<String>>,
+    ) {
+        if let Some(Change::Update { set: existing, .. }) = self
             .pending
             .iter_mut()
             .find(|c| matches!(c, Change::Update { key: k, .. } if k == &key))
         {
-            set.insert(column.to_string(), value);
+            for (col, val) in set {
+                existing.insert(col, val);
+            }
         } else {
-            let mut set = BTreeMap::new();
-            set.insert(column.to_string(), value);
             self.pending.push(Change::Update { key, set });
         }
-        Ok(())
     }
 
     /// Records a pending row insertion.
@@ -225,6 +235,12 @@ impl TableTab {
     /// Records a pending row deletion for `row`.
     pub fn delete(&mut self, row: usize) -> Result<(), String> {
         let key = self.row_key(row)?;
+        self.delete_by_key(key);
+        Ok(())
+    }
+
+    /// Records a pending row deletion for the row identified by `key`.
+    pub fn delete_by_key(&mut self, key: BTreeMap<String, String>) {
         let already_deleted = self
             .pending
             .iter()
@@ -232,7 +248,6 @@ impl TableTab {
         if !already_deleted {
             self.pending.push(Change::Delete { key });
         }
-        Ok(())
     }
 
     /// Returns the number of pending changes.

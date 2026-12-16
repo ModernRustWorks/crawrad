@@ -213,12 +213,8 @@ impl IdeApp {
             failed.push(format!("the form: {}", super::diff_review::REVIEW_PENDING));
         }
         let form_ok = !form || (!review && self.save_form(cx));
-        self.status = Some(match (failed.is_empty() && form_ok, form) {
-            (true, false) => format!("Saved {saved} file(s)"),
-            (true, true) => format!("Saved {saved} file(s) and the form"),
-            (false, _) if failed.is_empty() => "The form could not be saved".into(),
-            (false, _) => format!("Save failed: {}", failed.join("; ")),
-        });
+        let said = crawrad_host::document::save_all_status(saved, form, &failed, form_ok);
+        self.status = Some(said);
         self.redraw_editor_tabs(cx);
         self.sincronizar(cx);
         failed.is_empty() && form_ok

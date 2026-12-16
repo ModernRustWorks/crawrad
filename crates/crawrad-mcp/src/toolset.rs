@@ -50,7 +50,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
         "project",
         &[
             "project", "explorer", "file", "build", "tools", "help", "view", "ide", "dialog",
-            "skills", "scm",
+            "skills", "scm", "data",
         ],
     ),
     // The AI chat and its agents: one slice an agent loads alone to

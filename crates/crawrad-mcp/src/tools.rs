@@ -1263,6 +1263,9 @@ pub fn build_tools_list_with_registry(
     // Source Control: what the panel does, for an agent (#153).
     list.extend(crate::scm_tool::definitions());
 
+    // Data Explorer: connections, schema, table pages, pending edits, and SQL (#298).
+    list.extend(crate::data_tool::definitions());
+
     // Skills catalogue: progressive disclosure delivered as universal MCP tools
     // with per-file SHA-256 verification, origin tagging, and untrusted-input framing.
     list.push(ToolDefinition {
