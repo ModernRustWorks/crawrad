@@ -4,6 +4,7 @@ use crawrad_data_view::{Command, GridView, MessageLine, QueryView, SqlHighlightK
 use makepad_widgets::*;
 
 use crate::code_view::CodeView;
+use crate::data_connect_view::DataConnectView;
 use crate::decoration::{Decoration, DecorationType};
 use crate::semantic::{SemanticKind, SemanticSpan};
 use crate::text::Position;
@@ -227,6 +228,7 @@ live_design! {
     use link::theme::*;
     use crate::code_view::*;
     use crate::group_tabs::*;
+    use crate::data_connect_view::*;
 
     pub GridBtn = <Button> {
         width: Fit, height: 24.0,
@@ -275,22 +277,6 @@ live_design! {
         text: "+ Filter"
         draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 8.5 } color: #e8622c color_hover: #ff9c6a }
         draw_bg: { border_size: 0.0, color: #x00000000, color_hover: #x2b2420, color_down: #x3a2a22 }
-    }
-
-    pub GridCloseXBtn = <Button> {
-        width: 14.0, height: 14.0, padding: 0.0, margin: 0.0, text: ""
-        draw_bg: {
-            fn pixel(self) -> vec4 {
-                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                let c = self.rect_size * 0.5;
-                sdf.move_to(c.x - 3.0, c.y - 3.0);
-                sdf.line_to(c.x + 3.0, c.y + 3.0);
-                sdf.move_to(c.x + 3.0, c.y - 3.0);
-                sdf.line_to(c.x - 3.0, c.y + 3.0);
-                sdf.stroke(mix(#x8d9095, #ffffff, self.hover), 1.3);
-                return sdf.result;
-            }
-        }
     }
 
     // One tab per open table, as the editor's file tabs sit inside Design.
@@ -673,6 +659,10 @@ live_design! {
                 draw_text: { color: #fff, color_focus: #fff, text_style: <THEME_FONT_CODE> { font_size: 8.5 } }
             }
         }
+
+        // Drawn last, so it lies over everything; while it is open it alone
+        // receives the events.
+        connect = <DataConnectView> {}
     }
 
     pub CenterDockBar = <View> {
@@ -1059,6 +1049,17 @@ pub struct DataGridView {
 
 impl Widget for DataGridView {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
+        if self.data.connect.is_some() {
+            let dialog = self.view.widget(id!(connect));
+            let actions = cx.capture_actions(|cx| dialog.handle_event(cx, event, scope));
+            let cmd = dialog
+                .borrow::<DataConnectView>()
+                .and_then(|d| d.command(&actions));
+            if let Some(cmd) = cmd {
+                cx.widget_action(self.widget_uid(), &scope.path, GridWidgetAction::Cmd(cmd));
+            }
+            return;
+        }
         if let Event::KeyDown(ke) = event
             && ke.key_code == KeyCode::Escape
             && self.editing.is_some()
@@ -1275,6 +1276,13 @@ impl Widget for DataGridView {
 impl DataGridView {
     /// Updates the grid's data and redraws toolbar, grid body, and footer.
     pub fn set_view(&mut self, cx: &mut Cx, data: GridView) {
+        if let Some(mut dialog) = self
+            .view
+            .widget(id!(connect))
+            .borrow_mut::<DataConnectView>()
+        {
+            dialog.set_view(cx, data.connect.clone());
+        }
         self.data = data.clone();
         if self.selected_row.is_some_and(|r| r >= self.data.rows.len()) {
             self.selected_row = None;

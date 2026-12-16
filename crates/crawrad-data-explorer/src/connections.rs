@@ -4,11 +4,15 @@ use std::path::Path;
 
 use crawrad_ir::{Document, Value};
 
+use crate::connect::SavedConnection;
+
 /// Where a connection entry came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnectionOrigin {
     /// Defined by a `Connection` node in the form document.
     Form,
+    /// Saved in `<project>/.crawrad/connections.json`.
+    Saved,
     /// Added manually by the user in the Data Explorer.
     Added,
 }
@@ -41,11 +45,13 @@ pub fn make_url_absolute(url: &str, project_dir: Option<&Path>) -> String {
     }
 }
 
-/// Collects connections from `doc`'s `Connection` nodes plus user-`added` URLs.
+/// Collects connections from `doc`'s `Connection` nodes, `saved` project
+/// connections, and user-`added` URLs, deduplicating by normalized URL.
 pub fn connections(
     doc: &Document,
     project_dir: Option<&Path>,
     added: &[String],
+    saved: &[SavedConnection],
 ) -> Vec<ConnectionEntry> {
     let mut entries = Vec::new();
     let str_prop =
@@ -72,6 +78,28 @@ pub fn connections(
             name,
             url,
             origin: ConnectionOrigin::Form,
+        });
+    }
+
+    for entry in saved {
+        let trimmed_url = entry.url.trim();
+        if trimmed_url.is_empty() {
+            continue;
+        }
+        let url = make_url_absolute(trimmed_url, project_dir);
+        if entries.iter().any(|e| e.url == url) {
+            continue;
+        }
+        let name = entry.name.trim();
+        let display = if name.is_empty() {
+            trimmed_url.to_string()
+        } else {
+            name.to_string()
+        };
+        entries.push(ConnectionEntry {
+            name: display,
+            url,
+            origin: ConnectionOrigin::Saved,
         });
     }
 

@@ -2,6 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use crate::command::ConnectKindView;
+
 /// Kind of row in the Data Explorer connection tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TreeRowKind {
@@ -89,6 +91,26 @@ pub struct TreeRow {
     pub selected: bool,
 }
 
+/// Plain snapshot of the Connect-to-database modal dialog.
+///
+/// Never carries the password itself — only whether one has been entered.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ConnectView {
+    pub kind: ConnectKindView,
+    pub name: String,
+    pub file: String,
+    pub host: String,
+    pub port: String,
+    pub database: String,
+    pub user: String,
+    pub password_set: bool,
+    pub remember: bool,
+    pub url_preview: String,
+    pub note: String,
+    pub messages: Vec<MessageLine>,
+    pub busy: bool,
+}
+
 /// Plain snapshot of the active table tab for the Data Grid widget.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GridView {
@@ -110,4 +132,6 @@ pub struct GridView {
     pub dirty_tabs: BTreeSet<usize>,
     /// Present when the active tab is a query tab rather than a table tab.
     pub query: Option<QueryView>,
+    /// Present when the Connect-to-database modal is open.
+    pub connect: Option<ConnectView>,
 }

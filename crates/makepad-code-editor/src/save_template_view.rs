@@ -133,6 +133,7 @@ live_design! {
     use link::widgets::*;
     use link::theme::*;
     use crate::data_grid_view::*;
+    use crate::data_connect_view::*;
 
     SaveLabel = <Label> {
         width: Fit, height: Fit,

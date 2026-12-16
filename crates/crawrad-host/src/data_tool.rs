@@ -6,13 +6,16 @@
 
 use std::collections::BTreeMap;
 
-use crawrad_data_explorer::{Change, ConnectionEntry, ConnectionOrigin, Filter, FilterOp, Page};
+use crawrad_data_explorer::{
+    Change, ConnectForm, ConnectKind, ConnectionEntry, ConnectionOrigin, Filter, FilterOp,
+    MessageLine, Page,
+};
 use serde_json::{Value, json};
 
 use crate::data_explorer::DataExplorer;
 
 /// All `data.*` MCP tool names in catalogue order.
-pub const TOOLS: [&str; 12] = [
+pub const TOOLS: [&str; 14] = [
     "data.connections",
     "data.tree",
     "data.open_table",
@@ -25,6 +28,8 @@ pub const TOOLS: [&str; 12] = [
     "data.discard",
     "data.query",
     "data.open_query",
+    "data.connect",
+    "data.remove_connection",
 ];
 
 /// What one `data.*` tool answers: its JSON, or the refusal it teaches.
@@ -74,6 +79,8 @@ pub fn run(
         "data.save" => mutate_tab(explorer, args, save_table),
         "data.discard" => mutate_tab(explorer, args, discard_table),
         "data.query" => (query(explorer, args), Effect::default()),
+        "data.connect" => (connect(explorer, args), Effect::default()),
+        "data.remove_connection" => (remove_connection(explorer, args), Effect::default()),
         "data.open_query" => {
             let (answer, opened) = open_query(explorer, args);
             let fx = Effect {
@@ -180,6 +187,7 @@ fn list_connections(explorer: &DataExplorer) -> Value {
         .map(|c| {
             let origin = match c.origin {
                 ConnectionOrigin::Form => "form",
+                ConnectionOrigin::Saved => "saved",
                 ConnectionOrigin::Added => "added",
             };
             json!({
@@ -631,4 +639,66 @@ fn open_query(explorer: &mut DataExplorer, args: &Value) -> (Result<Value, Strin
             out
         });
     (answer, true)
+}
+
+fn optional_text(args: &Value, field: &str) -> Result<String, String> {
+    match args.get(field) {
+        None | Some(Value::Null) => Ok(String::new()),
+        Some(v) => scalar_to_string(v, field),
+    }
+}
+
+fn message_lines(lines: &[MessageLine]) -> Vec<String> {
+    lines.iter().map(MessageLine::format_line).collect()
+}
+
+/// `data.connect`: the Connect dialog without the dialog. The password is
+/// read from `args` and never appears in the answer.
+fn connect(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String> {
+    let kind = args
+        .get("kind")
+        .and_then(Value::as_str)
+        .ok_or("data.connect needs `kind`: sqlite, postgres, mysql or sqlserver")?;
+    let mut form = ConnectForm::default();
+    form.set_kind(ConnectKind::parse(kind)?);
+    form.name = optional_text(args, "name")?;
+    form.file = optional_text(args, "file")?;
+    let host = optional_text(args, "host")?;
+    if !host.is_empty() {
+        form.host = host;
+    }
+    let port = optional_text(args, "port")?;
+    if !port.is_empty() {
+        form.port = port;
+    }
+    form.database = optional_text(args, "database")?;
+    form.user = optional_text(args, "user")?;
+    form.password = optional_text(args, "password")?;
+    form.remember = args
+        .get("remember")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let test_only = args
+        .get("test_only")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    match explorer.connect_blocking(&form, test_only) {
+        Ok((url, lines)) => Ok(json!({
+            "name": form.name.trim(),
+            "url": url,
+            "saved": !test_only,
+            "messages": message_lines(&lines),
+        })),
+        Err(lines) => Err(message_lines(&lines).join("\n")),
+    }
+}
+
+/// `data.remove_connection`: forgets a saved connection by name.
+fn remove_connection(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String> {
+    let name = args
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or("data.remove_connection needs `name`")?;
+    let message = explorer.remove_connection(name)?;
+    Ok(json!({ "removed": name.trim(), "message": message }))
 }

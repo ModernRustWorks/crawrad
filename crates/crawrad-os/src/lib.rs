@@ -637,6 +637,8 @@ pub mod font;
 #[cfg(feature = "full")]
 pub mod ipc;
 #[cfg(feature = "full")]
+pub mod keychain;
+#[cfg(feature = "full")]
 pub mod process;
 pub mod progress;
 #[cfg(feature = "full")]

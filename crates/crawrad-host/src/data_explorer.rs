@@ -5,17 +5,22 @@
 //! report back via [`DataExplorer::pump`].
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
 
 use crawrad_data_explorer::{
     Change, Command, ConnectionEntry, Filter, FilterOp, GridView, MessageLine, OutputLine, Page,
-    Probe, ProcessProbe, QueryProblemView, QueryResult, QueryTab, QueryView, SqlClass, TableTab,
-    Tone, Tree, TreeRow, TreeRowKind, connections, probe_next_to_the_ide, sql_highlights,
+    Probe, ProcessProbe, QueryProblemView, QueryResult, QueryTab, QueryView, SavedConnection,
+    SecretProbe, SqlClass, TableTab, Tone, Tree, TreeRow, TreeRowKind, connections, load_saved,
+    probe_next_to_the_ide, sql_highlights,
 };
 use crawrad_data_explorer::{SqlHighlight, SqlHighlightKind};
 use crawrad_ir::Document;
+
+mod connect;
+
+use connect::{ConnectState, default_file_picker};
 
 struct MissingProbe;
 
@@ -44,7 +49,16 @@ enum WorkerResult {
         id: usize,
         result: Result<QueryResult, String>,
     },
+    ConnectTest {
+        result: Result<usize, String>,
+        elapsed_ms: u128,
+    },
 }
+
+type KeychainStoreFn = Arc<dyn Fn(&str, &str) -> Result<(), String> + Send + Sync>;
+type KeychainLoadFn = Arc<dyn Fn(&str) -> Result<Option<String>, String> + Send + Sync>;
+type KeychainForgetFn = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+type FilePickerFn = Arc<dyn Fn(Option<&Path>) -> Option<PathBuf> + Send + Sync>;
 
 #[derive(Clone, Copy)]
 enum GroupKind {
@@ -119,6 +133,10 @@ pub struct Applied {
 /// Host-side state for the Data Explorer side panel and centre table tab.
 pub struct DataExplorer {
     probe: Arc<dyn Probe>,
+    secrets: Arc<Mutex<BTreeMap<String, String>>>,
+    project_dir: Option<PathBuf>,
+    last_doc: Document,
+    saved: Vec<SavedConnection>,
     added: Vec<String>,
     connections: Vec<ConnectionEntry>,
     trees: BTreeMap<String, Tree>,
@@ -133,6 +151,11 @@ pub struct DataExplorer {
     tabs: Vec<ExplorerTab>,
     next_query_number: usize,
     active: Option<usize>,
+    connect: Option<ConnectState>,
+    keychain_store: KeychainStoreFn,
+    keychain_load: KeychainLoadFn,
+    keychain_forget: KeychainForgetFn,
+    file_picker: FilePickerFn,
     pub last_error: Option<String>,
     waker: Option<fn()>,
     tx: Sender<WorkerResult>,
@@ -153,8 +176,14 @@ impl DataExplorer {
     /// Creates a [`DataExplorer`] using an injectable [`Probe`].
     pub fn with_probe(probe: Arc<dyn Probe>) -> Self {
         let (tx, rx) = channel();
+        let secrets = Arc::new(Mutex::new(BTreeMap::new()));
+        let secret_probe: Arc<dyn Probe> = Arc::new(SecretProbe::new(probe, Arc::clone(&secrets)));
         Self {
-            probe,
+            probe: secret_probe,
+            secrets,
+            project_dir: None,
+            last_doc: Document::new("form_main", "Form"),
+            saved: Vec::new(),
             added: Vec::new(),
             connections: Vec::new(),
             trees: BTreeMap::new(),
@@ -167,6 +196,11 @@ impl DataExplorer {
             tabs: Vec::new(),
             next_query_number: 1,
             active: None,
+            connect: None,
+            keychain_store: Arc::new(crawrad_os::keychain::store),
+            keychain_load: Arc::new(crawrad_os::keychain::load),
+            keychain_forget: Arc::new(crawrad_os::keychain::forget),
+            file_picker: Arc::new(default_file_picker),
             last_error: None,
             waker: None,
             tx,
@@ -174,16 +208,46 @@ impl DataExplorer {
         }
     }
 
+    /// Replaces the OS keychain callbacks (used by tests to avoid touching the real keychain).
+    pub fn set_keychain(
+        &mut self,
+        store: KeychainStoreFn,
+        load: KeychainLoadFn,
+        forget: KeychainForgetFn,
+    ) {
+        self.keychain_store = store;
+        self.keychain_load = load;
+        self.keychain_forget = forget;
+    }
+
+    /// Replaces the native file picker callback (used by tests).
+    pub fn set_file_picker(&mut self, picker: FilePickerFn) {
+        self.file_picker = picker;
+    }
+
     /// Registers a UI wake callback invoked from worker threads when results arrive.
     pub fn set_waker(&mut self, waker: fn()) {
         self.waker = Some(waker);
     }
 
-    /// Re-reads database connections from `doc` and `added` URLs.
+    /// Re-reads database connections from `doc`, saved project connections, and `added` URLs.
     pub fn refresh_connections(&mut self, doc: Option<&Document>, dir: Option<&Path>) {
-        let empty = Document::new("form_main", "Form");
-        let doc = doc.unwrap_or(&empty);
-        self.connections = connections(doc, dir, &self.added);
+        self.last_doc = doc
+            .cloned()
+            .unwrap_or_else(|| Document::new("form_main", "Form"));
+        self.project_dir = dir.map(Path::to_path_buf);
+        self.saved = dir.map(load_saved).unwrap_or_default();
+        self.load_remembered_secrets();
+        self.rebuild_connections();
+    }
+
+    fn rebuild_connections(&mut self) {
+        self.connections = connections(
+            &self.last_doc,
+            self.project_dir.as_deref(),
+            &self.added,
+            &self.saved,
+        );
     }
 
     /// Adds a manually entered connection URL.
@@ -247,7 +311,10 @@ impl DataExplorer {
         match cmd {
             Command::ToggleRow(i) => self.toggle_tree_row(i),
             Command::OpenTable(i) => applied.show_grid = self.open_table_at(i),
-            Command::Connect => {}
+            Command::Connect => {
+                self.open_connect();
+                applied.show_grid = true;
+            }
             Command::Refresh => self.refresh(),
             Command::InsertRow => self.insert_row(),
             Command::DeleteRow(r) => self.delete_row(r),
@@ -271,6 +338,13 @@ impl DataExplorer {
             Command::SetSql { sql } => self.set_sql(sql),
             Command::SetParam { name, value } => self.set_param(name, value),
             Command::RunQuery => self.run_active_query(),
+            cmd @ (Command::ConnectSetKind(_)
+            | Command::ConnectSetField { .. }
+            | Command::ConnectSetRemember(_)
+            | Command::ConnectBrowse
+            | Command::ConnectTest
+            | Command::ConnectCancel
+            | Command::ConnectSubmit) => self.apply_connect(cmd),
         }
         applied
     }
@@ -838,6 +912,9 @@ impl DataExplorer {
                 WorkerResult::Query { id, result } => {
                     self.apply_query_result(id, result);
                 }
+                WorkerResult::ConnectTest { result, elapsed_ms } => {
+                    self.apply_connect_test(result, elapsed_ms);
+                }
             }
         }
         changed
@@ -1097,6 +1174,13 @@ impl DataExplorer {
 
     /// Builds the grid view data for the active tab (empty default if none is open).
     pub fn grid_view(&self) -> GridView {
+        GridView {
+            connect: self.connect_view(),
+            ..self.tabs_grid_view()
+        }
+    }
+
+    fn tabs_grid_view(&self) -> GridView {
         let tabs: Vec<String> = self
             .tabs
             .iter()
@@ -1193,6 +1277,7 @@ impl DataExplorer {
                         running: q.running,
                         messages,
                     }),
+                    connect: None,
                 };
             }
         };
@@ -1273,6 +1358,7 @@ impl DataExplorer {
             active_tab,
             dirty_tabs,
             query: None,
+            connect: None,
         }
     }
 
