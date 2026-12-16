@@ -23,6 +23,9 @@ pub fn report_startup_failure(app: &str, error: &dyn Display) {
         let log = write_startup_log(&startup_log_path(), app, error);
         let text = startup_failure_text(app, error, log.as_deref());
         eprintln!("{text}");
+        // A phone has no native message box to borrow: the log and stderr
+        // (which `adb logcat` shows) are what is left there.
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
         let _ = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Error)
             .set_title(app)

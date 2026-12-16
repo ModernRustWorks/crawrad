@@ -39,6 +39,16 @@ pub struct fd_set {
 
 pub const RTLD_LAZY: c_int = 1;
 pub const RTLD_LOCAL: c_int = 0;
+// The syscall number is per architecture: 178 is gettid on aarch64 and an
+// unrelated, seccomp-blocked call on x86_64 (the emulator), which killed the
+// app at launch (#157).
+#[cfg(target_arch = "x86_64")]
+pub const SYS_GETTID: c_long = 186;
+#[cfg(target_arch = "x86")]
+pub const SYS_GETTID: c_long = 224;
+#[cfg(target_arch = "arm")]
+pub const SYS_GETTID: c_long = 224;
+#[cfg(not(any(target_arch = "x86_64", target_arch = "x86", target_arch = "arm")))]
 pub const SYS_GETTID: c_long = 178;
     
 extern "C"{
