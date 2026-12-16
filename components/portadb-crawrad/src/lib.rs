@@ -110,6 +110,8 @@ pub struct MemoryProvider {
     prefix = "sqlite",
     size = (28.0, 28.0),
     visual = false,
+    platforms("desktop", "mobile"),
+    platform_reason(web = "a web page cannot open a database file on the user's disk"),
     provides = ["DbProvider"]
 )]
 #[requires(crate = "portadb", version = "0.1", features = ["rusqlite"])]
@@ -139,6 +141,8 @@ pub struct SqliteProvider {}
     prefix = "sxlt",
     size = (28.0, 28.0),
     visual = false,
+    platforms("desktop", "mobile"),
+    platform_reason(web = "a web page cannot open a database file on the user's disk"),
     provides = ["DbProvider"]
 )]
 #[requires(crate = "portadb", version = "0.1", features = ["sqlx-sqlite"])]
@@ -164,6 +168,8 @@ pub struct SqliteSqlxProvider {}
     prefix = "pg",
     size = (28.0, 28.0),
     visual = false,
+    platforms("desktop", "mobile"),
+    platform_reason(web = "a web page cannot open a network socket to a database server"),
     provides = ["DbProvider"]
 )]
 #[requires(crate = "portadb", version = "0.1", features = ["sqlx-postgres"])]
@@ -202,6 +208,8 @@ pub struct PostgresProvider {
     prefix = "my",
     size = (28.0, 28.0),
     visual = false,
+    platforms("desktop", "mobile"),
+    platform_reason(web = "a web page cannot open a network socket to a database server"),
     provides = ["DbProvider"]
 )]
 #[requires(crate = "portadb", version = "0.1", features = ["sqlx-mysql"])]
@@ -240,6 +248,8 @@ pub struct MySqlProvider {
     prefix = "ms",
     size = (28.0, 28.0),
     visual = false,
+    platforms("desktop", "mobile"),
+    platform_reason(web = "a web page cannot open a network socket to a database server"),
     provides = ["DbProvider"]
 )]
 #[requires(crate = "portadb", version = "0.1", features = ["mssql"])]
@@ -282,6 +292,8 @@ pub struct MsSqlProvider {
     prefix = "rds",
     size = (28.0, 28.0),
     visual = false,
+    platforms("desktop", "mobile"),
+    platform_reason(web = "a web page cannot open a network socket to a database server"),
     provides = ["DbProvider"]
 )]
 #[requires(crate = "portadb", version = "0.1")]

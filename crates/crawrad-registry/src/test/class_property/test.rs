@@ -200,6 +200,7 @@ fn third_party_component_has_its_properties_accepted() {
         item_class: None,
         multiline: false,
         hidden_when: None,
+        platforms: Vec::new(),
     };
     reg.register_external(ExternalComponent {
         inherits: None,
@@ -223,6 +224,8 @@ fn third_party_component_has_its_properties_accepted() {
         provides: Vec::new(),
         text_line: None,
         requires: Vec::new(),
+        platform_reasons: Vec::new(),
+        platforms: Vec::new(),
     })
     .expect("`Gadget` enters through the third-party door");
 

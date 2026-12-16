@@ -248,6 +248,8 @@ fn props_for_separates_what_belongs_to_each_runtime() {
         crate_module: "",
         desenho: Vec::new(),
         icon: Vec::new(),
+        platform_reasons: &[],
+        platforms: &[],
     };
     d.props.push(PropDesc::new(
         "win32.Legacy",

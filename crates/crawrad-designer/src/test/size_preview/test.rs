@@ -276,7 +276,7 @@ fn presets_order_per_platform_and_shown_flags() {
         vec![true, true, true, false, false]
     );
 
-    // Mobile: Phone 390x844, Tablet 820x1180, Desktop 1280x800, Large phone 430x932, Tablet landscape 1180x820.
+    // Mobile: Phone 390x844, Tablet 820x1180, Phone landscape 844x390, Large phone 430x932, Tablet landscape 1180x820.
     let mobile = presets(SizePlatform::Mobile);
     assert_eq!(
         mobile,
@@ -292,9 +292,9 @@ fn presets_order_per_platform_and_shown_flags() {
                 height: 1180,
             },
             SizePreset {
-                name: "Desktop".to_string(),
-                width: 1280,
-                height: 800,
+                name: "Phone landscape".to_string(),
+                width: 844,
+                height: 390,
             },
             SizePreset {
                 name: "Large phone".to_string(),
@@ -307,6 +307,10 @@ fn presets_order_per_platform_and_shown_flags() {
                 height: 820,
             },
         ]
+    );
+    assert!(
+        !mobile.iter().any(|p| p.name == "Desktop"),
+        "Mobile presets must not include Desktop"
     );
     assert_eq!(
         presets_shown(SizePlatform::Mobile),
@@ -469,4 +473,28 @@ fn a_control_whose_class_is_not_installed_is_no_overflow() {
         Rect::new(500.0, 10.0, 100.0, 32.0),
     );
     assert!(overflows(&doc, &Registry::builtin()).is_empty());
+}
+
+#[test]
+fn multi_family_presets_are_deduplicated_and_set_families_keeps_custom() {
+    let union = presets_for(&[SizePlatform::Desktop, SizePlatform::Mobile]);
+    let dims: Vec<(u32, u32)> = union.iter().map(|(p, _)| (p.width, p.height)).collect();
+    let unique: std::collections::HashSet<(u32, u32)> = dims.iter().copied().collect();
+    assert_eq!(
+        dims.len(),
+        unique.len(),
+        "union must not contain duplicates"
+    );
+    assert!(dims.contains(&(1280, 800)));
+    assert!(dims.contains(&(844, 390)));
+
+    let mut sp = SizePreview::for_families(&[SizePlatform::Desktop]);
+    sp.add_custom("Kiosk", 1080, 1920).expect("add custom");
+    sp.set_families(&[SizePlatform::Mobile]);
+    assert!(
+        !sp.sizes.iter().any(|(p, _)| p.name == "Desktop"),
+        "Desktop preset should be gone after switching to Mobile"
+    );
+    assert_eq!(sp.custom.len(), 1);
+    assert_eq!(sp.custom[0].0.name, "Kiosk");
 }

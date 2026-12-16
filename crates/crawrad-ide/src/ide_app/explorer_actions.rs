@@ -56,6 +56,8 @@ impl IdeApp {
         if let Some(target) = member.as_deref().and_then(generator::project_target) {
             generator::set_active_target(target);
         }
+        let families = crawrad_project::platforms::sync_active_member(member.as_deref());
+        self.size_preview.set_families(&families);
         self.framework_of = member;
     }
 

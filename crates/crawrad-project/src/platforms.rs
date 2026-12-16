@@ -18,83 +18,81 @@
 //! ```
 
 use std::path::Path;
+use std::sync::Mutex;
 
 use crawrad_note::note;
+pub use crawrad_registry::PlatformFamily;
 
 use crate::build_settings::TargetPlatform;
 
-/// A family of platforms a project's code can be built for.
-///
-/// Not a target triple: `Desktop` is Windows, Linux and macOS together, which
-/// is how the owner names it ("desktop using Linux, Windows and Mac") and how
-/// the Run question has to read -- nobody picks `x86_64-pc-windows-msvc` from
-/// a Run menu.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum PlatformFamily {
-    /// Windows, Linux and macOS: a window on a desktop.
-    Desktop,
-    /// WebAssembly in a browser.
-    Web,
-    /// Android and iOS.
-    Mobile,
+/// Extension trait providing the build targets for a [`PlatformFamily`].
+pub trait PlatformFamilyTargets {
+    /// The build targets this family covers.
+    fn targets(self) -> &'static [TargetPlatform];
 }
 
-impl PlatformFamily {
-    #[note("platforms-platformfamily-all")]
-    pub const ALL: &'static [Self] = &[Self::Desktop, Self::Web, Self::Mobile];
-
-    /// The word written in the manifest. Stable: it is persisted data.
-    #[note("platforms-platformfamily-key")]
-    pub const fn key(self) -> &'static str {
-        match self {
-            Self::Desktop => "desktop",
-            Self::Web => "web",
-            Self::Mobile => "mobile",
-        }
+impl PlatformFamilyTargets for PlatformFamily {
+    fn targets(self) -> &'static [TargetPlatform] {
+        targets(self)
     }
+}
 
-    /// What the IDE calls it on screen.
-    #[note("platforms-platformfamily-label")]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Desktop => "Desktop",
-            Self::Web => "WebAssembly",
-            Self::Mobile => "Mobile",
-        }
+/// The build targets a platform family covers.
+#[note("platforms-platformfamily-targets")]
+pub const fn targets(family: PlatformFamily) -> &'static [TargetPlatform] {
+    match family {
+        PlatformFamily::Desktop => &[
+            TargetPlatform::Win64,
+            TargetPlatform::Win32,
+            TargetPlatform::Linux64,
+            TargetPlatform::MacIntel,
+            TargetPlatform::MacSilicon,
+        ],
+        PlatformFamily::Web => &[TargetPlatform::Wasm32],
+        PlatformFamily::Mobile => &[TargetPlatform::AndroidArm64, TargetPlatform::IosArm64],
     }
+}
 
-    /// The manifest word back into a family. An unknown word is `None`, never
-    /// a guess: a project written by a newer IDE must not be read as desktop.
-    #[note("platforms-platformfamily-from-key")]
-    pub fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.iter().copied().find(|f| f.key() == key)
+/// The family a build target belongs to.
+#[note("platforms-platformfamily-of-target")]
+pub fn of_target(target: TargetPlatform) -> PlatformFamily {
+    match target {
+        TargetPlatform::AndroidArm64 | TargetPlatform::IosArm64 => PlatformFamily::Mobile,
+        TargetPlatform::Wasm32 => PlatformFamily::Web,
+        _ => PlatformFamily::Desktop,
     }
+}
 
-    /// The build targets this family covers.
-    #[note("platforms-platformfamily-targets")]
-    pub const fn targets(self) -> &'static [TargetPlatform] {
-        match self {
-            Self::Desktop => &[
-                TargetPlatform::Win64,
-                TargetPlatform::Win32,
-                TargetPlatform::Linux64,
-                TargetPlatform::MacIntel,
-                TargetPlatform::MacSilicon,
-            ],
-            Self::Web => &[TargetPlatform::Wasm32],
-            Self::Mobile => &[TargetPlatform::AndroidArm64, TargetPlatform::IosArm64],
-        }
-    }
+static ACTIVE_FAMILIES: Mutex<Vec<PlatformFamily>> = Mutex::new(Vec::new());
 
-    /// The family a build target belongs to.
-    #[note("platforms-platformfamily-of-target")]
-    pub fn of_target(target: TargetPlatform) -> Self {
-        match target {
-            TargetPlatform::AndroidArm64 | TargetPlatform::IosArm64 => Self::Mobile,
-            TargetPlatform::Wasm32 => Self::Web,
-            _ => Self::Desktop,
-        }
+/// The active project's platform families, defaulting to `[Desktop]`.
+pub fn active_families() -> Vec<PlatformFamily> {
+    let guard = ACTIVE_FAMILIES.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.is_empty() {
+        vec![PlatformFamily::Desktop]
+    } else {
+        guard.clone()
     }
+}
+
+/// Updates the active project's platform families.
+pub fn set_active_families(families: &[PlatformFamily]) {
+    let mut guard = ACTIVE_FAMILIES.lock().unwrap_or_else(|e| e.into_inner());
+    *guard = if families.is_empty() {
+        vec![PlatformFamily::Desktop]
+    } else {
+        families.to_vec()
+    };
+}
+
+/// Reads `member`'s declared platform families (or `[Desktop]` if none) and
+/// stores them as the active families, returning the resolved list.
+pub fn sync_active_member(member: Option<&Path>) -> Vec<PlatformFamily> {
+    let families = member
+        .map(families_of_member)
+        .unwrap_or_else(|| vec![PlatformFamily::Desktop]);
+    set_active_families(&families);
+    families
 }
 
 /// **The families the package at `member` declares.**

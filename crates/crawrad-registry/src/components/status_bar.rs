@@ -13,6 +13,8 @@ pub fn status_bar() -> ComponentDesc {
         palette: "Win32",
         prefix: "stb",
         size: (320.0, 20.0),
+        platforms: [Desktop, Web],
+        platform_reasons: [(Mobile, "a phone has no status bar for the app; use a Label")],
         children: Children::Collection { item: "StatusPanel" },
         props: [
             Props::simple_text(""),
@@ -42,6 +44,8 @@ pub fn status_panel() -> ComponentDesc {
         // the form.
         palette: "",
         display: "StatusPanel",
+        platforms: &[],
+        platform_reasons: &[],
         base_name: "status_panel",
         prefix: "stp",
         default_size: ICON_SIZE,

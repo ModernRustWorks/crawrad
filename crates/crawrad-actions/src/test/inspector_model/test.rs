@@ -31,11 +31,21 @@ fn a_target_prefixed_row_shows_only_for_its_target() {
         Some(&d),
         &sel,
         "makepad",
+        &[PlatformFamily::Desktop],
         Tab::Properties,
         &none,
         &none,
     );
-    let rows_egui = rows(&reg, Some(&d), &sel, "egui", Tab::Properties, &none, &none);
+    let rows_egui = rows(
+        &reg,
+        Some(&d),
+        &sel,
+        "egui",
+        &[PlatformFamily::Desktop],
+        Tab::Properties,
+        &none,
+        &none,
+    );
 
     let has_prop = |rows: &[Row], key: &str| {
         rows.iter()
@@ -79,6 +89,7 @@ fn a_grid_shows_its_columns_row_and_the_dots_open_the_dialog() {
         Some(&d),
         &sel,
         "makepad",
+        &[PlatformFamily::Desktop],
         Tab::Properties,
         &none,
         &none,
@@ -116,6 +127,7 @@ fn a_menu_has_no_flat_collection_row() {
         Some(&d),
         &sel,
         "makepad",
+        &[PlatformFamily::Desktop],
         Tab::Properties,
         &none,
         &none,
@@ -158,6 +170,7 @@ fn table_name_hides_while_the_grid_points_at_a_dataset() {
             Some(d),
             &sel,
             "makepad",
+            &[PlatformFamily::Desktop],
             Tab::Properties,
             &none,
             &none,
@@ -213,6 +226,7 @@ fn a_button_with_an_action_shows_the_action_caption() {
         Some(&d),
         &["Button1".to_string()],
         "makepad",
+        &[PlatformFamily::Desktop],
         Tab::Properties,
         &none,
         &none,
@@ -256,6 +270,7 @@ fn a_non_visual_component_shows_no_rect() {
             Some(&d),
             &sel,
             "makepad",
+            &[PlatformFamily::Desktop],
             Tab::Properties,
             &none,
             &none,
@@ -286,4 +301,110 @@ fn align_pad_stays_inside_window_and_panel() {
         (624.0, 322.0)
     );
     assert_eq!(place_align_pad(win, panel, None, size, 8.0), (508.0, 140.0));
+}
+
+#[test]
+fn button_events_filter_and_badge_by_platform_family() {
+    let reg = Registry::builtin();
+    let mut d = Document::new("form_main", "Form");
+    d.add_child("form_main", Node::new("btn1", "Button"))
+        .unwrap();
+    let none = std::collections::BTreeSet::new();
+    let sel = ["btn1".to_string()];
+
+    let mobile_rows = rows(
+        &reg,
+        Some(&d),
+        &sel,
+        "makepad",
+        &[PlatformFamily::Mobile],
+        Tab::Events,
+        &none,
+        &none,
+    );
+    assert!(
+        !mobile_rows
+            .iter()
+            .any(|r| matches!(r, Row::Event(e) if e.event == "on_mouse_enter")),
+        "OnMouseEnter must be absent on Mobile"
+    );
+    assert!(
+        mobile_rows
+            .iter()
+            .any(|r| matches!(r, Row::Event(e) if e.event == "on_click")),
+        "OnClick must be present on Mobile"
+    );
+
+    let both_rows = rows(
+        &reg,
+        Some(&d),
+        &sel,
+        "makepad",
+        &[PlatformFamily::Desktop, PlatformFamily::Mobile],
+        Tab::Events,
+        &none,
+        &none,
+    );
+    // A Desktop + Mobile app uses only what both fire (owner, 16/12/2026).
+    assert!(
+        !both_rows
+            .iter()
+            .any(|r| matches!(r, Row::Event(e) if e.event == "on_mouse_enter")),
+        "OnMouseEnter must be absent for [Desktop, Mobile]"
+    );
+    assert!(
+        both_rows
+            .iter()
+            .any(|r| matches!(r, Row::Event(e) if e.event == "on_click")),
+        "OnClick must appear for [Desktop, Mobile]"
+    );
+}
+
+#[test]
+fn button_props_filter_and_lock_by_platform_family() {
+    let reg = Registry::builtin();
+    let mut d = Document::new("form_main", "Form");
+    d.add_child("form_main", Node::new("btn1", "Button"))
+        .unwrap();
+    let none = std::collections::BTreeSet::new();
+    let sel = ["btn1".to_string()];
+
+    let mobile_rows = rows(
+        &reg,
+        Some(&d),
+        &sel,
+        "makepad",
+        &[PlatformFamily::Mobile],
+        Tab::Properties,
+        &none,
+        &none,
+    );
+    assert!(
+        !mobile_rows
+            .iter()
+            .any(|r| matches!(r, Row::Prop(p) if p.key == "cursor" || p.key == "hint")),
+        "cursor and hint must be absent on Mobile"
+    );
+
+    let both_rows = rows(
+        &reg,
+        Some(&d),
+        &sel,
+        "makepad",
+        &[PlatformFamily::Desktop, PlatformFamily::Mobile],
+        Tab::Properties,
+        &none,
+        &none,
+    );
+    for key in ["cursor", "hint"] {
+        let prop = both_rows
+            .iter()
+            .find_map(|r| match r {
+                Row::Prop(p) if p.key == key => Some(p),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{key} must appear for [Desktop, Mobile]"));
+        // Locked, not editable: the read-only editor with the phone's reason.
+        assert_eq!(prop.editor.template(), "RowMute", "{key} must be locked");
+    }
 }

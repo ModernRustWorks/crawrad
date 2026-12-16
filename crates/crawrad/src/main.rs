@@ -15,7 +15,7 @@ use std::process::ExitCode;
 
 use crawrad::{
     broken_links, create_note, extract_notes, inline_notes, lint_baseline,
-    lint_with_rules_reporting, missing_docs, scan_notes,
+    lint_with_rules_reporting, missing_docs, resign_notes, scan_notes,
 };
 use crawrad_note_format::NoteKind;
 
@@ -24,7 +24,7 @@ crawrad — the notes behind #[crawrad_note::note], from the command line
 
 USAGE:
     crawrad note new <ID> [--internal] [--title TITLE] [PATH]
-    crawrad note [--check] [--missing] [--links] [PATH]
+    crawrad note [--check] [--missing] [--links] [--resign] [PATH]
     crawrad note inline [--check] [PATH]
     crawrad note extract [--dry-run] [--all] [PATH]
     crawrad lint [--check] [--update-baseline] [PATH]
@@ -40,7 +40,8 @@ COMMANDS:
     note         Scans PATH/.crawrad/notes/*.md and the .rs files under PATH/src,
                  tests, examples and benches, reporting anchors, orphan notes,
                  dangling anchors, kind mismatches and stale signatures without
-                 compiling anything.
+                 compiling anything. --resign writes each stale note's
+                 signature line again from the item as it is now.
 
     note inline  Inlines doc notes back into the Rust source as `///` doc
                  comments and removes their #[note] anchors.
@@ -108,12 +109,14 @@ fn note(args: &[&str]) -> ExitCode {
     let mut check = false;
     let mut missing = false;
     let mut links = false;
+    let mut resign = false;
     let mut path: Option<&str> = None;
     for a in args {
         match *a {
             "--check" => check = true,
             "--missing" => missing = true,
             "--links" => links = true,
+            "--resign" => resign = true,
             other if other.starts_with('-') => {
                 eprintln!("crawrad note: unknown option `{other}`\n\n{USAGE}");
                 return ExitCode::FAILURE;
@@ -167,6 +170,15 @@ fn note(args: &[&str]) -> ExitCode {
         };
 
         print!("{report}");
+        if resign {
+            match resign_notes(&root, &report.stale) {
+                Ok(n) => println!("\nre-signed {n} note(s)"),
+                Err(e) => {
+                    eprintln!("crawrad note: {e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
 
         let note_links_failed = if links {
             let broken = match broken_links(&root) {

@@ -22,6 +22,7 @@ let stale = StaleSignature {
     file: "src/calc.rs".to_string(),
     line: 10,
     message: "signature changed".to_string(),
+    now: "fn calc(a: i64)".to_string(),
 };
 assert_eq!(stale.id, "calc");
 ```

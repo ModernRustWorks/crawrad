@@ -7,7 +7,7 @@ author:
 created: 
 title: "AgentInstall"
 tags: []
-signature: "type AgentInstall = std :: sync :: mpsc :: Receiver < Result < String , String > >"
+signature: "type AgentInstall = std :: sync :: mpsc :: Receiver < acp_registry :: InstallEnding >"
 ---
 
 The result of a background agent install: its name, or the error.

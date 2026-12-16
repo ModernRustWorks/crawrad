@@ -24,6 +24,8 @@ pub fn form() -> ComponentDesc {
         inherits: None,
         class: "Form",
         display: "Form",
+        platforms: &[],
+        platform_reasons: &[],
         base_name: "form",
         palette: "", // does not appear on the palette: already exists in the document
         prefix: "form",

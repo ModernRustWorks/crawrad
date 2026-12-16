@@ -1786,6 +1786,8 @@ fn component_structs_derives_items_and_strings_for_third_party_classes() {
         crate_module: "",
         desenho: Vec::new(),
         icon: Vec::new(),
+        platform_reasons: &[],
+        platforms: &[],
     };
     reg.register(third_party_picker);
 
@@ -1814,6 +1816,8 @@ fn component_structs_derives_items_and_strings_for_third_party_classes() {
         crate_module: "",
         desenho: Vec::new(),
         icon: Vec::new(),
+        platform_reasons: &[],
+        platforms: &[],
     };
     reg.register(third_party_container);
 
@@ -3277,6 +3281,7 @@ fn external_event_with_signature_produces_typed_stub_makepad() {
             name: "on_limit".to_string(),
             display: "OnLimit".to_string(),
             signature: "value: i64".to_string(),
+            platforms: Vec::new(),
         });
     reg.register_external(price).expect("PriceEdit registers");
 

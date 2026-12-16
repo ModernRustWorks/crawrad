@@ -70,6 +70,8 @@ pub struct StaleSignature {
     pub file: String,
     pub line: usize,
     pub message: String,
+    /// The item's signature as it is now: what `--resign` writes into the note.
+    pub now: String,
 }
 
 #[note("note-docproblem")]
@@ -309,6 +311,7 @@ pub fn scan(root: &Path) -> Result<NoteReport, String> {
                         file: a.file.clone(),
                         line: a.line,
                         message: msg,
+                        now: a.signature.clone(),
                     });
                 }
                 if note.kind == NoteKind::Doc {
@@ -2027,4 +2030,47 @@ fn item_line(attrs: &[syn::Attribute], item: &impl ToTokens) -> usize {
             .next()
             .map_or(1, |t| t.span().start().line),
     }
+}
+
+/// Writes each stale note's `signature:` line again from the item as it is
+/// now, and answers how many notes changed.
+///
+/// A signature goes stale whenever an item's parameters change, and fixing
+/// each `.md` by hand is a chore that only ever copies the new tokens. The
+/// note's body is not touched: whether its words still hold is the reader's
+/// call, which is why the scan reports the stale list first.
+///
+/// # Errors
+///
+/// A note that cannot be read or written, by path.
+pub fn resign(root: &Path, stale: &[StaleSignature]) -> Result<usize, String> {
+    let mut changed = 0;
+    for s in stale {
+        let path = crawrad_note_format::note_path(root, &s.id);
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let quoted = serde_json::to_string(&s.now).map_err(|e| e.to_string())?;
+        let mut done = false;
+        let lines: Vec<String> = text
+            .lines()
+            .map(|l| {
+                if !done && l.starts_with("signature:") {
+                    done = true;
+                    format!("signature: {quoted}")
+                } else {
+                    l.to_string()
+                }
+            })
+            .collect();
+        if !done {
+            continue;
+        }
+        let mut out = lines.join("\n");
+        if text.ends_with('\n') {
+            out.push('\n');
+        }
+        std::fs::write(&path, out).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+        changed += 1;
+    }
+    Ok(changed)
 }

@@ -279,6 +279,7 @@ impl Props {
             Category::Behavior,
             PropKind::String,
         )
+        .with_platforms(&[crate::PlatformFamily::Desktop, crate::PlatformFamily::Web])
     }
 
     #[note("props-props-checked")]
@@ -619,6 +620,7 @@ impl Props {
             Category::Appearance,
             PropKind::Cursor,
         )
+        .with_platforms(&[crate::PlatformFamily::Desktop, crate::PlatformFamily::Web])
     }
 
     #[note("props-props-modal-result")]

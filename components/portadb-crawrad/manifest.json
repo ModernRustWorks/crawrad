@@ -73,6 +73,10 @@
       "visual": false,
       "private_state": false,
       "targets": ["*"],
+      "platforms": ["desktop", "mobile"],
+      "platform_reasons": {
+        "web": "a web page cannot open a database file on the user's disk"
+      },
       "provides": ["DbProvider"],
       "doc": "SQLite via `rusqlite` — embedded driver, serverless.",
       "props": [
@@ -122,6 +126,10 @@
       "visual": false,
       "private_state": false,
       "targets": ["*"],
+      "platforms": ["desktop", "mobile"],
+      "platform_reasons": {
+        "web": "a web page cannot open a database file on the user's disk"
+      },
       "provides": ["DbProvider"],
       "doc": "SQLite via `sqlx` — the same database, the alternative client.\n\nBoth exist on purpose: the **database** and the **provider** are independent\naxes, and switching clients without switching databases is a choice the user\nmust be able to make.",
       "props": [
@@ -171,6 +179,10 @@
       "visual": false,
       "private_state": false,
       "targets": ["*"],
+      "platforms": ["desktop", "mobile"],
+      "platform_reasons": {
+        "web": "a web page cannot open a network socket to a database server"
+      },
       "provides": ["DbProvider"],
       "doc": "PostgreSQL via `sqlx`.",
       "props": [
@@ -238,6 +250,10 @@
       "visual": false,
       "private_state": false,
       "targets": ["*"],
+      "platforms": ["desktop", "mobile"],
+      "platform_reasons": {
+        "web": "a web page cannot open a network socket to a database server"
+      },
       "provides": ["DbProvider"],
       "doc": "MySQL and MariaDB via `sqlx`.",
       "props": [
@@ -305,6 +321,10 @@
       "visual": false,
       "private_state": false,
       "targets": ["*"],
+      "platforms": ["desktop", "mobile"],
+      "platform_reasons": {
+        "web": "a web page cannot open a network socket to a database server"
+      },
       "provides": ["DbProvider"],
       "doc": "Microsoft SQL Server via `tiberius`.",
       "props": [
@@ -372,6 +392,10 @@
       "visual": false,
       "private_state": false,
       "targets": ["*"],
+      "platforms": ["desktop", "mobile"],
+      "platform_reasons": {
+        "web": "a web page cannot open a network socket to a database server"
+      },
       "provides": ["DbProvider"],
       "doc": "Redis.\n\n**Without `features`**, and not by omission: `redis` is the only one not\ngated in today's `portadb` crate. The manifest reflects the truth about the\ncrate, rather than what would be symmetrical.",
       "props": [

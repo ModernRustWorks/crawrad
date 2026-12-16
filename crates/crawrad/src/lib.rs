@@ -35,7 +35,7 @@ pub use note::{
     BrokenLink, DanglingAnchor, ExtractReport, ExtractedNote, InlineReport, InlinedNote,
     KindMismatch, MissingDoc, NoteEntry, NoteReport, SkippedDoc, SkippedNote, StaleSignature,
     broken_links, broken_links_from_cargo_json, extract_notes, inline_notes, missing_docs,
-    scan as scan_notes,
+    resign as resign_notes, scan as scan_notes,
 };
 
 #[cfg(test)]

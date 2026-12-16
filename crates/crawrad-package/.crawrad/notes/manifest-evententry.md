@@ -21,6 +21,7 @@ let ev = EventEntry {
     name: "click".into(),
     display: "OnClick".into(),
     signature: "fn()".into(),
+    platforms: Vec::new(),
 };
 assert_eq!(ev.name, "click");
 ```

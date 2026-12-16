@@ -27,9 +27,11 @@ use crawrad_designer::clipboard::Clipboard;
 use crawrad_doc::Doc;
 use crawrad_ir::{Document, Rect, Value};
 use crawrad_package::manifest::Manifest;
-use crawrad_registry::Registry;
+use crawrad_registry::{PlatformFamily, Registry};
 
 use crate::ide_app::palette::{self, Row};
+
+const DESKTOP: &[PlatformFamily] = &[PlatformFamily::Desktop];
 
 /// The target of the Makepad shell — the same one the Toolbox uses.
 const ALVO: &str = crawrad_runtime_makepad::ALVO;
@@ -79,7 +81,7 @@ fn documento() -> Document {
 #[test]
 fn o_terceiro_aparece_na_paleta_no_grupo_dele() {
     let r = catalogo();
-    let linhas = palette::rows(&r, ALVO, "", false);
+    let linhas = palette::rows(&r, ALVO, "", DESKTOP);
     let mut grupo_atual = None;
     let mut onde = None;
     for l in &linhas {
@@ -100,7 +102,7 @@ fn o_terceiro_aparece_na_paleta_no_grupo_dele() {
 #[test]
 fn o_filtro_acha_o_terceiro() {
     let r = catalogo();
-    let classes: Vec<&str> = palette::rows(&r, ALVO, "gau", false)
+    let classes: Vec<&str> = palette::rows(&r, ALVO, "gau", DESKTOP)
         .iter()
         .filter_map(Row::class)
         .collect();
@@ -140,6 +142,7 @@ fn o_terceiro_de_outro_alvo_nao_aparece() {
             item_class: None,
             multiline: false,
             hidden_when: None,
+            platforms: Vec::new(),
         }],
         events: Vec::new(),
         targets: vec!["makepad".to_string()],
@@ -154,10 +157,12 @@ fn o_terceiro_de_outro_alvo_nao_aparece() {
         crate_module: String::new(),
         desenho: Vec::new(),
         icon: Vec::new(),
+        platforms: Vec::new(),
+        platform_reasons: Vec::new(),
     })
     .expect("port accepts");
 
-    let no_makepad: Vec<&str> = palette::rows(&r, "makepad", "", false)
+    let no_makepad: Vec<&str> = palette::rows(&r, "makepad", "", DESKTOP)
         .iter()
         .filter_map(Row::class)
         .collect();
@@ -165,7 +170,7 @@ fn o_terceiro_de_outro_alvo_nao_aparece() {
         no_makepad.contains(&"SoMakepad"),
         "it declares makepad and did not appear in the Makepad palette"
     );
-    let no_egui: Vec<&str> = palette::rows(&r, "egui", "", false)
+    let no_egui: Vec<&str> = palette::rows(&r, "egui", "", DESKTOP)
         .iter()
         .filter_map(Row::class)
         .collect();
@@ -249,10 +254,11 @@ fn soltar_o_terceiro_dentro_de_um_painel_o_poe_dentro() {
 #[test]
 fn o_nao_visual_de_terceiro_tambem_sai_da_paleta() {
     let r = catalogo();
-    let classes: Vec<&str> = palette::rows(&r, ALVO, "", false)
-        .iter()
-        .filter_map(Row::class)
-        .collect();
+    let classes: Vec<&str> =
+        palette::rows(&r, ALVO, "", &[crawrad_registry::PlatformFamily::Desktop])
+            .iter()
+            .filter_map(Row::class)
+            .collect();
     assert!(
         classes.contains(&"Connection"),
         "Connection is not in the palette: {classes:?}"
@@ -340,16 +346,24 @@ fn soltar(
 #[test]
 fn web_project_greys_sqlite_providers_with_reason() {
     let r = catalogo();
-    let web = palette::rows(&r, ALVO, "", true);
-    for class in ["SqliteProvider", "SqliteSqlxProvider"] {
+    let web = palette::rows(&r, ALVO, "", &[PlatformFamily::Web]);
+    for (class, needle) in [
+        ("SqliteProvider", "database file on the user's disk"),
+        ("SqliteSqlxProvider", "database file on the user's disk"),
+        ("PostgresProvider", "network socket to a database server"),
+        ("MySqlProvider", "network socket to a database server"),
+        ("MsSqlProvider", "network socket to a database server"),
+        ("RedisProvider", "network socket to a database server"),
+    ] {
         let row = web
             .iter()
             .find(|l| matches!(l, Row::Item { class: c, .. } if *c == class))
             .expect("listed, not hidden");
         assert_eq!(row.class(), None, "{class} must not arm in a web project");
         assert!(
+            row.hint().is_some_and(|h| h.contains(needle)),
+            "unexpected hint for {class}: {:?}",
             row.hint()
-                .is_some_and(|h| h.contains("needs a desktop project"))
         );
     }
     let memory = web
@@ -365,6 +379,6 @@ fn web_project_greys_sqlite_providers_with_reason() {
         })
         .expect("memory provider");
     assert_eq!(memory.class(), Some("MemoryProvider"));
-    let desktop = palette::rows(&r, ALVO, "", false);
+    let desktop = palette::rows(&r, ALVO, "", DESKTOP);
     assert!(desktop.iter().all(|l| l.hint().is_none()));
 }

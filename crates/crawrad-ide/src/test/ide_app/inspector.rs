@@ -66,7 +66,16 @@ fn linhas(doc: Option<&Document>, sel: &[String], aba: Tab) -> Vec<Row> {
     // catalog produces, and a closed category would hide rows for a reason
     // other than what they are asking. The fold is tested by
     // `a_categoria_dobra_e_o_cabecalho_fica`, with its own set.
-    inspector::rows(&registro(), doc, sel, ALVO, aba, &fechado(), &fechado())
+    inspector::rows(
+        &registro(),
+        doc,
+        sel,
+        ALVO,
+        &[crawrad_registry::PlatformFamily::Desktop],
+        aba,
+        &fechado(),
+        &fechado(),
+    )
 }
 
 fn props_de(doc: &Document, sel: &[String]) -> Vec<inspector::PropRow> {
@@ -566,6 +575,7 @@ fn rect_quarters(d: &Document, sel: &[String]) -> Vec<inspector::PropRow> {
         Some(d),
         sel,
         ALVO,
+        &[crawrad_registry::PlatformFamily::Desktop],
         Tab::Properties,
         &BTreeSet::from(["rect".to_string()]),
         &fechado(),
@@ -669,6 +679,7 @@ fn o_margins_dobra_em_quatro_e_cada_lado_grava_os_quatro() {
         Some(&d),
         &sel,
         ALVO,
+        &[crawrad_registry::PlatformFamily::Desktop],
         Tab::Properties,
         &BTreeSet::from(["margins".to_string()]),
         &fechado(),
@@ -720,6 +731,7 @@ fn o_anchors_dobra_em_quatro_caixas_e_nao_em_quatro_numeros() {
         Some(&d),
         &sel,
         ALVO,
+        &[crawrad_registry::PlatformFamily::Desktop],
         Tab::Properties,
         &BTreeSet::from(["anchors".to_string()]),
         &fechado(),
@@ -1735,6 +1747,7 @@ fn a_categoria_dobra_e_o_cabecalho_fica() {
         Some(&d),
         &sel,
         ALVO,
+        &[crawrad_registry::PlatformFamily::Desktop],
         Tab::Properties,
         &fechado(),
         &fechado(),
@@ -1757,6 +1770,7 @@ fn a_categoria_dobra_e_o_cabecalho_fica() {
         Some(&d),
         &sel,
         ALVO,
+        &[crawrad_registry::PlatformFamily::Desktop],
         Tab::Properties,
         &fechado(),
         &BTreeSet::from(["Layout".to_string()]),

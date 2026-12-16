@@ -755,6 +755,7 @@ impl BuildState {
     /// ticking `Linux64` on a desktop project is an answer, not an accident.
     #[note("build-settings-buildstate-ensure-default-targets-for")]
     pub fn ensure_default_targets_for(&mut self, member: Option<&std::path::Path>) {
+        use crate::platforms::PlatformFamilyTargets as _;
         let family = member.map_or(crate::platforms::PlatformFamily::Desktop, |m| {
             crate::platforms::chosen_family(m)
         });

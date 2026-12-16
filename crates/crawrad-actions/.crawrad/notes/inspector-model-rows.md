@@ -7,7 +7,7 @@ author:
 created: 
 title: "rows"
 tags: []
-signature: "pub fn rows (registry : & Registry , doc : Option < & Document > , selection : & [NodeId] , target : & str , tab : Tab , open : & BTreeSet < String > , folded : & BTreeSet < String > ,) -> Vec < Row >"
+signature: "pub fn rows (registry : & Registry , doc : Option < & Document > , selection : & [NodeId] , target : & str , families : & [PlatformFamily] , tab : Tab , open : & BTreeSet < String > , folded : & BTreeSet < String > ,) -> Vec < Row >"
 ---
 
 The rows of the Object Inspector, in the order the screen shows them.
@@ -37,12 +37,12 @@ component stays open on the next, which is what a classic RAD IDE does.
 
 ```rust
 use crawrad_actions::inspector_model::{rows, Tab};
-use crawrad_registry::Registry;
+use crawrad_registry::{PlatformFamily, Registry};
 use std::collections::BTreeSet;
 
 let reg = Registry::builtin();
 let open = BTreeSet::new();
 let folded = BTreeSet::new();
-let result = rows(&reg, None, &[], "", Tab::Properties, &open, &folded);
+let result = rows(&reg, None, &[], "", &[PlatformFamily::Desktop], Tab::Properties, &open, &folded);
 assert_eq!(result.len(), 1);
 ```
