@@ -1,10 +1,12 @@
 //! Data Explorer glue: state in `crawrad_host::data_explorer`, drawing in `makepad_code_editor`.
 
 use crawrad_actions::Panel;
+use crawrad_host::data_tool::{self, Answer};
 use makepad_code_editor::data_grid_view::DataGridViewRef;
 use makepad_code_editor::data_tree_view::DataTreeViewRef;
 use makepad_code_editor::{DataGridViewWidgetRefExt as _, DataTreeViewWidgetRefExt as _};
 use makepad_widgets::*;
+use serde_json::Value;
 
 use super::{IdeApp, layout};
 
@@ -43,6 +45,15 @@ impl IdeApp {
             let show_grid = self.data_explorer.apply(cmd).show_grid;
             self.after_data_change(cx, show_grid);
         }
+    }
+
+    /// An MCP `data.*` tool, on the same state the panel shows.
+    pub(super) fn data_tool(&mut self, cx: &mut Cx, name: &str, args: &Value) -> Option<Answer> {
+        let (doc, dir) = (self.host.doc().map(|d| d.ir()), self.membro());
+        let project = Some((doc, dir.as_deref()));
+        let (answer, fx) = data_tool::run(&mut self.data_explorer, project, name, args)?;
+        self.after_data_change(cx, fx.show_grid);
+        Some(answer)
     }
 
     fn after_data_change(&mut self, cx: &mut Cx, show_grid: bool) {

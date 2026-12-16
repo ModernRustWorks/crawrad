@@ -13,6 +13,7 @@ pub mod breadcrumb;
 pub mod breakpoints;
 pub mod conflict_lens;
 pub mod data_explorer;
+pub mod data_tool;
 pub mod dataset_columns;
 pub mod debug;
 pub mod debug_panel;
@@ -1327,3 +1328,7 @@ mod fields_to_add_test;
 #[cfg(test)]
 #[path = "test/data_explorer/test.rs"]
 mod data_explorer_test;
+
+#[cfg(test)]
+#[path = "test/data_tool/test.rs"]
+mod data_tool_test;

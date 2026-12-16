@@ -6,6 +6,7 @@ pub mod audit;
 pub mod capture_tool;
 pub mod cargo_tool;
 pub mod component_tool;
+pub mod data_tool;
 pub mod designer_tool;
 pub mod dialog_tool;
 pub mod dialogs;

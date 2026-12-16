@@ -94,7 +94,7 @@ impl IdeApp {
             if dlg.button(id!(nc_next)).clicked(actions)
                 || dlg.text_input(id!(nc_name)).returned(actions).is_some()
             {
-                let existing = Self::existing_classes();
+                let existing = crawrad_project::installed::ide_catalog_classes();
                 if m.next_step(&existing) {
                     self.new_component_fresh = true;
                 }
@@ -150,7 +150,7 @@ impl IdeApp {
                 return;
             }
             if dlg.button(id!(nc_create)).clicked(actions) {
-                let existing = Self::existing_classes();
+                let existing = crawrad_project::installed::ide_catalog_classes();
                 match m.finish(&existing) {
                     Ok(lib_path) => {
                         self.new_component = None;
@@ -189,13 +189,5 @@ impl IdeApp {
             item.text_input(id!(nc_phint)).set_text(cx, &p.hint);
             item.draw_all(cx, &mut Scope::empty());
         }
-    }
-
-    fn existing_classes() -> Vec<String> {
-        crawrad_project::installed::ide_catalog()
-            .catalog
-            .all()
-            .map(|d| d.class.to_string())
-            .collect()
     }
 }

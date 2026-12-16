@@ -61,6 +61,10 @@ fn only_reads(tool: &str) -> bool {
                 | "skills.read"
                 | "skills_list"
                 | "skill_read"
+                | "data.connections"
+                | "data.tree"
+                | "data.read"
+                | "data.pending"
         )
 }
 

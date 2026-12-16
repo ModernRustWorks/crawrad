@@ -23,6 +23,13 @@ pub const TOOLS: [&str; 6] = [
     "templates.install_from_gallery",
 ];
 
+/// Runs one `templates.*` tool against the user's installed-template store.
+///
+/// Returns `None` when `name` is not one of [`TOOLS`] or there is no store.
+pub fn run_installed(name: &str, args: &Value) -> Option<Result<Value, String>> {
+    run(&installed_templates::default_store()?, name, args)
+}
+
 /// Runs one `templates.*` tool against `store` using the default gallery cache.
 ///
 /// Returns `None` when `name` is not one of [`TOOLS`].

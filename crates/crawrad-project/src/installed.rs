@@ -174,6 +174,15 @@ pub fn ide_catalog() -> &'static InstalledPackages {
     current.get_or_insert_with(|| Box::leak(Box::new(catalog())))
 }
 
+#[note("installed-ide-catalog-classes")]
+pub fn ide_catalog_classes() -> Vec<String> {
+    ide_catalog()
+        .catalog
+        .all()
+        .map(|d| d.class.to_string())
+        .collect()
+}
+
 #[note("installed-reload-ide-catalog")]
 pub fn reload_ide_catalog() -> &'static InstalledPackages {
     // The disk is read before the lock is taken: a frame asking for the

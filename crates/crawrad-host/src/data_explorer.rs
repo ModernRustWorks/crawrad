@@ -10,8 +10,9 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use crawrad_data_explorer::{
-    Change, Command, ConnectionEntry, Filter, FilterOp, GridView, Probe, ProcessProbe, TableTab,
-    Tree, TreeRow, TreeRowKind, connections, probe_next_to_the_ide,
+    Change, Command, ConnectionEntry, Filter, FilterOp, GridView, Page, Probe, ProcessProbe,
+    QueryResult, QueryTab, TableTab, Tree, TreeRow, TreeRowKind, connections,
+    probe_next_to_the_ide,
 };
 use crawrad_ir::Document;
 
@@ -36,7 +37,7 @@ enum WorkerResult {
     Save {
         connection: String,
         table: String,
-        result: Result<TableTab, String>,
+        result: Result<(TableTab, usize), String>,
     },
 }
 
@@ -139,6 +140,20 @@ impl DataExplorer {
         self.trees.get(connection)
     }
 
+    /// Returns the open tab for `(connection, table)`, if any.
+    pub fn tab(&self, connection: &str, table: &str) -> Option<&TableTab> {
+        self.tabs
+            .iter()
+            .find(|t| t.connection == connection && t.table == table)
+    }
+
+    /// Returns a mutable reference to the open tab for `(connection, table)`, if any.
+    pub fn tab_mut(&mut self, connection: &str, table: &str) -> Option<&mut TableTab> {
+        self.tabs
+            .iter_mut()
+            .find(|t| t.connection == connection && t.table == table)
+    }
+
     /// Returns the active [`TableTab`], if any.
     pub fn active_tab(&self) -> Option<&TableTab> {
         self.active.and_then(|i| self.tabs.get(i))
@@ -194,19 +209,120 @@ impl DataExplorer {
 
     /// Opens `(connection, table)` or focuses its existing tab, and loads page 1.
     pub fn open_table(&mut self, connection: &str, table: &str) {
+        self.focus_or_insert_tab(connection, table);
+        self.refresh();
+    }
+
+    fn focus_or_insert_tab(&mut self, connection: &str, table: &str) -> usize {
         if let Some(idx) = self
             .tabs
             .iter()
             .position(|t| t.connection == connection && t.table == table)
         {
             self.active = Some(idx);
-            self.refresh();
-            return;
+            return idx;
         }
         let tab = TableTab::new(connection, table);
         self.tabs.push(tab);
-        self.active = Some(self.tabs.len() - 1);
-        self.refresh();
+        let idx = self.tabs.len() - 1;
+        self.active = Some(idx);
+        idx
+    }
+
+    /// Loads `url`'s schema tree synchronously if not already cached, updating `self.trees`.
+    pub fn ensure_tree_blocking(&mut self, url: &str) -> Result<&Tree, String> {
+        if !self.trees.contains_key(url) {
+            let result = Tree::load(&*self.probe, url);
+            self.apply_snapshot(url.to_string(), result)?;
+        }
+        Ok(&self.trees[url])
+    }
+
+    /// Opens or focuses `(connection, table)` and loads page 1 synchronously through `apply_page`.
+    pub fn open_table_blocking(&mut self, connection: &str, table: &str) -> Result<Page, String> {
+        let idx = self.focus_or_insert_tab(connection, table);
+        let mut worker_tab = self.tabs[idx].clone();
+        let result = worker_tab.load(&*self.probe).map(|()| worker_tab);
+        self.apply_page(connection, table, result)?;
+        Ok(self.tabs[idx].page.clone())
+    }
+
+    /// Reads a page synchronously without touching open tabs or UI state.
+    pub fn read_table_blocking(
+        &self,
+        connection: &str,
+        table: &str,
+        filters: Vec<Filter>,
+        limit: usize,
+        offset: usize,
+    ) -> Result<Page, String> {
+        let mut tab = TableTab::new(connection, table);
+        tab.filters = filters;
+        tab.limit = limit;
+        tab.offset = offset;
+        tab.load(&*self.probe)?;
+        Ok(tab.page)
+    }
+
+    /// Saves pending changes on `(connection, table)` synchronously through `apply_save`.
+    pub fn save_tab_blocking(&mut self, connection: &str, table: &str) -> Result<usize, String> {
+        let Some(tab) = self.tab(connection, table).cloned() else {
+            return Ok(0);
+        };
+        if tab.pending.is_empty() {
+            return Ok(0);
+        }
+        let mut worker_tab = tab;
+        let result = worker_tab
+            .save(&*self.probe)
+            .map(|applied| (worker_tab, applied));
+        self.apply_save(connection, table, result)
+    }
+
+    /// Discards pending changes on `(connection, table)` and returns the count dropped.
+    pub fn discard_tab(&mut self, connection: &str, table: &str) -> usize {
+        self.last_error = None;
+        let Some(tab) = self.tab_mut(connection, table) else {
+            return 0;
+        };
+        let count = tab.pending.len();
+        tab.discard();
+        count
+    }
+
+    /// Checks `sql` against `url`'s schema snapshot and executes it synchronously.
+    pub fn run_query_blocking(
+        &mut self,
+        url: &str,
+        sql: &str,
+        params: BTreeMap<String, String>,
+        confirm: bool,
+    ) -> Result<QueryResult, String> {
+        let snapshot = self.ensure_tree_blocking(url)?.to_schema_snapshot();
+        let mut query = QueryTab::new(url, sql);
+        query.params = params;
+        query.check(&snapshot);
+        if !query.problems.is_empty() {
+            return Err(format!(
+                "Schema check failed: {}",
+                query.problems.join("; ")
+            ));
+        }
+        if query.needs_confirmation() && !confirm {
+            return Err(
+                "Statement is not a SELECT or WITH and may modify the database. Pass `confirm: true` to execute it."
+                    .to_string(),
+            );
+        }
+        query.run(&*self.probe, confirm)?;
+        Ok(query.result.unwrap_or(QueryResult {
+            columns: Vec::new(),
+            kinds: Vec::new(),
+            rows: Vec::new(),
+            total: 0,
+            truncated: false,
+            affected: None,
+        }))
     }
 
     /// Reloads the active table tab on a worker thread.
@@ -342,7 +458,9 @@ impl DataExplorer {
         let table = tab.table.clone();
         std::thread::spawn(move || {
             let mut worker_tab = tab;
-            let result = worker_tab.save(&*probe).map(|_| worker_tab);
+            let result = worker_tab
+                .save(&*probe)
+                .map(|applied| (worker_tab, applied));
             let _ = tx.send(WorkerResult::Save {
                 connection,
                 table,
@@ -360,6 +478,78 @@ impl DataExplorer {
         self.last_error = None;
     }
 
+    fn apply_snapshot(&mut self, url: String, result: Result<Tree, String>) -> Result<(), String> {
+        self.loading_trees.remove(&url);
+        match result {
+            Ok(tree) => {
+                self.trees.insert(url, tree);
+                self.last_error = None;
+                Ok(())
+            }
+            Err(err) => {
+                self.last_error = Some(err.clone());
+                Err(err)
+            }
+        }
+    }
+
+    fn apply_page(
+        &mut self,
+        connection: &str,
+        table: &str,
+        result: Result<TableTab, String>,
+    ) -> Result<(), String> {
+        match result {
+            Ok(loaded) => {
+                if let Some(tab) = self
+                    .tabs
+                    .iter_mut()
+                    .find(|t| t.connection == connection && t.table == table)
+                {
+                    tab.page = loaded.page;
+                    tab.filters = loaded.filters;
+                    tab.offset = loaded.offset;
+                    if tab.filters.is_empty() {
+                        self.table_rows
+                            .insert((connection.to_string(), table.to_string()), tab.page.total);
+                    }
+                }
+                self.last_error = None;
+                Ok(())
+            }
+            Err(err) => {
+                self.last_error = Some(err.clone());
+                Err(err)
+            }
+        }
+    }
+
+    fn apply_save(
+        &mut self,
+        connection: &str,
+        table: &str,
+        result: Result<(TableTab, usize), String>,
+    ) -> Result<usize, String> {
+        match result {
+            Ok((saved, applied)) => {
+                if let Some(tab) = self
+                    .tabs
+                    .iter_mut()
+                    .find(|t| t.connection == connection && t.table == table)
+                {
+                    tab.page = saved.page;
+                    tab.pending = saved.pending;
+                }
+                self.last_error = None;
+                Ok(applied)
+            }
+            Err(err) => {
+                self.last_error = Some(err.clone());
+                Err(err)
+            }
+        }
+    }
+
     /// Collects completed background probe results; returns `true` if state changed.
     pub fn pump(&mut self) -> bool {
         let mut changed = false;
@@ -367,62 +557,22 @@ impl DataExplorer {
             changed = true;
             match msg {
                 WorkerResult::Snapshot { url, result } => {
-                    self.loading_trees.remove(&url);
-                    match result {
-                        Ok(tree) => {
-                            self.trees.insert(url, tree);
-                            self.last_error = None;
-                        }
-                        Err(err) => {
-                            self.last_error = Some(err);
-                        }
-                    }
+                    let _ = self.apply_snapshot(url, result);
                 }
                 WorkerResult::Page {
                     connection,
                     table,
                     result,
-                } => match result {
-                    Ok(loaded) => {
-                        if let Some(tab) = self
-                            .tabs
-                            .iter_mut()
-                            .find(|t| t.connection == connection && t.table == table)
-                        {
-                            tab.page = loaded.page;
-                            tab.filters = loaded.filters;
-                            tab.offset = loaded.offset;
-                            if tab.filters.is_empty() {
-                                self.table_rows
-                                    .insert((connection.clone(), table.clone()), tab.page.total);
-                            }
-                        }
-                        self.last_error = None;
-                    }
-                    Err(err) => {
-                        self.last_error = Some(err);
-                    }
-                },
+                } => {
+                    let _ = self.apply_page(&connection, &table, result);
+                }
                 WorkerResult::Save {
                     connection,
                     table,
                     result,
-                } => match result {
-                    Ok(saved) => {
-                        if let Some(tab) = self
-                            .tabs
-                            .iter_mut()
-                            .find(|t| t.connection == connection && t.table == table)
-                        {
-                            tab.page = saved.page;
-                            tab.pending = saved.pending;
-                        }
-                        self.last_error = None;
-                    }
-                    Err(err) => {
-                        self.last_error = Some(err);
-                    }
-                },
+                } => {
+                    let _ = self.apply_save(&connection, &table, result);
+                }
             }
         }
         changed

@@ -61,6 +61,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "skills",
             "scm",
             "templates",
+            "data",
         ],
     ),
     // The AI chat and its agents: one slice an agent loads alone to
