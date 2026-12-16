@@ -643,7 +643,7 @@ fn run_generates_compiles_and_launches() {
 
     // 5. THE SIGNAL IS HANDLED.
     assert!(
-        c.contains("ifmatches!(event,Event::Signal){self.bombear_pacotes(cx);self.bombear_criacao(cx);self.bombear_build(cx);self.bombear_mcp(cx);self.pump_environment(cx);self.pump_disk_changes(cx);self.pump_debugging(cx);self.bombear_audio(cx);self.bombear_ia(cx);self.pump_doctest(cx);self.pump_dataset_columns(cx);}"),
+        c.contains("ifmatches!(event,Event::Signal){self.bombear_pacotes(cx);self.bombear_criacao(cx);self.bombear_build(cx);self.bombear_mcp(cx);self.pump_environment(cx);self.pump_disk_changes(cx);self.pump_debugging(cx);self.bombear_audio(cx);self.bombear_ia(cx);self.pump_doctest(cx);self.pump_dataset_columns(cx);self.pump_team_lints(cx);}"),
         "the UI signal no longer pumps task managers in `handle_event`."
     );
 
@@ -1629,7 +1629,7 @@ fn mcp_run_start_generates_before_cargo_run() {
 fn signal_wakes_debugger_chat_and_audio_without_polling_timers() {
     let shell = compacto();
     assert!(
-        shell.contains("ifmatches!(event,Event::Signal){self.bombear_pacotes(cx);self.bombear_criacao(cx);self.bombear_build(cx);self.bombear_mcp(cx);self.pump_environment(cx);self.pump_disk_changes(cx);self.pump_debugging(cx);self.bombear_audio(cx);self.bombear_ia(cx);self.pump_doctest(cx);self.pump_dataset_columns(cx);}"),
+        shell.contains("ifmatches!(event,Event::Signal){self.bombear_pacotes(cx);self.bombear_criacao(cx);self.bombear_build(cx);self.bombear_mcp(cx);self.pump_environment(cx);self.pump_disk_changes(cx);self.pump_debugging(cx);self.bombear_audio(cx);self.bombear_ia(cx);self.pump_doctest(cx);self.pump_dataset_columns(cx);self.pump_team_lints(cx);}"),
         "debugger, audio and chat pumps must run inside Event::Signal"
     );
 

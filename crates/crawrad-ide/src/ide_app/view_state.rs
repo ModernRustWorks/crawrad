@@ -270,6 +270,14 @@ impl IdeApp {
         }
     }
 
+    pub(crate) fn pump_team_lints(&mut self, cx: &mut Cx) {
+        if let Some(diags) = self.host.pump_team_lints() {
+            self.build.update_diagnostics(&diags);
+            self.diagnosticos = Some(diags);
+            self.refresh_problems(cx, None);
+        }
+    }
+
     pub(super) fn linhas_do_inspector(&self) -> Vec<inspector::Row> {
         let sel: Vec<NodeId> = self.host.selection().to_vec();
         let dir = self.membro();

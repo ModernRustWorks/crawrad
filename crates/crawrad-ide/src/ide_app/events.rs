@@ -302,6 +302,7 @@ impl AppMain for IdeApp {
             self.bombear_ia(cx);
             self.pump_doctest(cx);
             self.pump_dataset_columns(cx);
+            self.pump_team_lints(cx);
         }
         if self.chat.recording_clock.is_event(event).is_some() && self.chat.audio_gravando {
             self.bombear_audio(cx);
