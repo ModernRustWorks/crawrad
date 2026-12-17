@@ -180,7 +180,7 @@ live_design! {
                 width: Fill, height: Fill,
                 flow: Overlay,
 
-                canvas = <DesignCanvas> {}
+                canvas = <DesignCanvas> { scroll_x: <CrawradScrollBar> {} scroll_y: <CrawradScrollBar> {} }
             }
 
             // Code editor container for F12 / Code tab
