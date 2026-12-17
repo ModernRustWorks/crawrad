@@ -204,20 +204,33 @@ impl IdeApp {
     #[note("ide-app-build-ideapp-save-all")]
     pub(super) fn save_all(&mut self, cx: &mut Cx) -> bool {
         let (saved, mut failed) = self.write_editor_buffers(cx);
-        let form = self
-            .host
-            .doc()
-            .is_some_and(|d| d.revision() != self.host.saved_revision());
+        let form = self.host.any_form_dirty();
         let review = form && self.has_any_pending_diff_review();
         if review {
             failed.push(format!("the form: {}", super::diff_review::REVIEW_PENDING));
         }
-        let form_ok = !form || (!review && self.save_form(cx));
+        let form_ok = !form || (!review && self.save_every_form(cx));
         let said = crawrad_host::document::save_all_status(saved, form, &failed, form_ok);
         self.status = Some(said);
         self.redraw_editor_tabs(cx);
         self.sincronizar(cx);
         failed.is_empty() && form_ok
+    }
+
+    /// Saves each form with unsaved work, and leaves in front the one that was.
+    fn save_every_form(&mut self, cx: &mut Cx) -> bool {
+        let front = self.host.front().unwrap_or(0);
+        let mut ok = true;
+        for i in 0..self.host.forms().len() {
+            if self.host.is_form_dirty(i) {
+                self.host.bring_to_front(i);
+                ok &= self.save_form(cx);
+            }
+        }
+        if self.host.front() != Some(front) && self.host.bring_to_front(front) {
+            self.reabrir_no_canvas(cx);
+        }
+        ok
     }
 
     #[note("ide-app-build-ideapp-write-editor-buffers")]
@@ -276,27 +289,37 @@ impl IdeApp {
     pub(super) fn fechar_documento(&mut self, cx: &mut Cx) {
         self.confirmar_edicao(cx);
         self.confirm_event(cx);
-        let Some(caminho) = self.host.active_file().map(|p| p.to_path_buf()) else {
-            self.status = Some("nothing to close — no form open".into());
-            return;
-        };
-        if self
-            .host
-            .doc()
-            .is_some_and(|d| d.revision() != self.host.saved_revision())
-        {
+        match self.host.front() {
+            Some(i) if self.host.active_file().is_some() => self.close_form_tab(cx, i),
+            _ => self.status = Some("nothing to close — no form open".into()),
+        }
+    }
+
+    /// Closes the form tab at `i`, unless that would throw work away.
+    pub(super) fn close_form_tab(&mut self, cx: &mut Cx, i: usize) {
+        self.confirmar_edicao(cx);
+        self.confirm_event(cx);
+        if self.host.is_form_dirty(i) {
             self.status = Some(Self::TRABALHO_NAO_SALVO.into());
+            self.sincronizar(cx);
             return;
         }
-        self.host.set_doc(None);
-        self.host.set_active_file(None);
+        if self.host.close_form(i) {
+            self.front_form_changed(cx);
+            self.status = Some("form closed".into());
+        }
+    }
+
+    /// Another form came to the front, or none is left: the canvas, the
+    /// Inspector and the Explorer follow it.
+    pub(super) fn front_form_changed(&mut self, cx: &mut Cx) {
+        self.abas.show_design();
         self.design_language = None;
         self.design_locale = None;
-        self.host.set_saved_revision(0);
         self.reabrir_no_canvas(cx);
+        self.show_center(cx, Center::Design);
         self.sincronizar(cx);
         self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
-        self.status = Some(format!("closed {}", caminho.display()));
     }
 
     #[note("ide-app-build-ideapp-save-before-build")]

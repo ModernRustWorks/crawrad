@@ -12,11 +12,7 @@ pub(crate) enum AfterSaving {
 impl IdeApp {
     #[note("ide-app-dialogs-exit-ideapp-has-anything-to-save")]
     pub(in super::super) fn has_anything_to_save(&self) -> bool {
-        self.host.is_dirty()
-            || self
-                .host
-                .doc()
-                .is_some_and(|d| d.revision() != self.host.saved_revision())
+        self.host.is_dirty() || self.host.any_form_dirty()
     }
 
     #[note("ide-app-dialogs-exit-ideapp-draw-quit")]
@@ -26,11 +22,7 @@ impl IdeApp {
         if !aberto {
             return;
         }
-        let arquivo = self
-            .host
-            .active_file()
-            .map(|p| p.display().to_string())
-            .unwrap_or_default();
+        let arquivo = self.host.unsaved_summary();
         let dlg = self.ui.view(id!(quit_dialog.dlg));
         self.write_chrome_icon(cx, id!(quit_dialog.dlg.quit_icone), icon::Chrome::Warning);
         dlg.label(id!(quit_pergunta)).set_text(cx, QUIT_PERGUNTA);
@@ -73,7 +65,7 @@ impl IdeApp {
                     for p in self.host.open_file_paths() {
                         self.host.remove_buffer(&p);
                     }
-                    self.host.set_doc(None);
+                    self.host.close_every_form();
                 }
                 self.close_current_project(cx);
                 self.show_welcome(cx);
@@ -116,8 +108,7 @@ impl IdeApp {
         self.close_saved_tabs();
         self.abas.show_design();
         if !self.has_anything_to_save() {
-            self.host.set_doc(None);
-            self.host.set_active_file(None);
+            self.host.close_every_form();
         }
     }
 

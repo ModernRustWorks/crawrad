@@ -97,22 +97,12 @@ impl IdeApp {
             // one place a person switches between the two, so each tab takes the
             // centre its own kind belongs to.
             if let Some(i) = form_to_close {
-                let closing_active = self.host.front() == Some(i);
-                self.host.close_form(i);
-                if closing_active {
-                    self.abas.show_design();
-                }
-                if self.host.front().is_some() {
-                    self.show_center(cx, Center::Design);
-                } else {
-                    self.show_center(cx, self.centro_das_abas());
-                }
-                self.sincronizar(cx);
+                self.close_form_tab(cx, i);
             } else if let Some(i) = form_to_front {
-                self.abas.show_design();
+                self.confirmar_edicao(cx);
+                self.confirm_event(cx);
                 if self.host.bring_to_front(i) {
-                    self.show_center(cx, Center::Design);
-                    self.sincronizar(cx);
+                    self.front_form_changed(cx);
                 }
             } else if let Some(i) = fechar {
                 self.abas.close(i);

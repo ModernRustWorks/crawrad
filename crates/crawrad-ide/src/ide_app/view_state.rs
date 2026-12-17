@@ -324,9 +324,7 @@ impl IdeApp {
         let abriu = match crawrad_ir::Document::load(caminho) {
             Ok(ir) => {
                 let doc = crawrad_project::form_file::design_doc(caminho, ir);
-                self.host.set_saved_revision(doc.revision());
-                self.host
-                    .set_previous_rect(doc.ir().node(&doc.ir().root).and_then(|n| n.rect()));
+                let born = doc.ir().node(&doc.ir().root).and_then(|n| n.rect());
                 // A TAB, not a replacement. `set_doc` would have put this form
                 // where the previous one was and thrown it away - which is what
                 // the IDE did before, and why following a reference into another
@@ -334,6 +332,7 @@ impl IdeApp {
                 let revisao = doc.revision();
                 self.host.open_form(doc, Some(caminho.to_path_buf()));
                 self.host.set_saved_revision(revisao);
+                self.host.set_previous_rect(born);
                 self.host.set_active_file(Some(caminho.to_path_buf()));
                 self.design_language = None;
                 self.design_locale = None;

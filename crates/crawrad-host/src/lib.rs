@@ -352,6 +352,8 @@ impl HostModel {
 
     #[note("hostmodel-open-form")]
     pub fn open_form(&mut self, doc: Doc, path: Option<PathBuf>) -> usize {
+        self.remember_front_path();
+        self.active_path.clone_from(&path);
         // A form already open comes forward instead of opening twice: two tabs
         // of one file would each hold their own edits, and saving would decide
         // between them silently.
@@ -427,12 +429,66 @@ impl HostModel {
 
     #[note("hostmodel-bring-to-front")]
     pub fn bring_to_front(&mut self, i: usize) -> bool {
-        if i < self.forms.len() {
-            self.front = Some(i);
-            true
-        } else {
-            false
+        if i >= self.forms.len() {
+            return false;
         }
+        self.remember_front_path();
+        self.front = Some(i);
+        self.active_path = self.forms[i].path.clone();
+        true
+    }
+
+    /// The active path is the file of the form in front, and Save writes to it:
+    /// a form leaving the front takes it along, and the next one brings its own.
+    fn remember_front_path(&mut self) {
+        if let Some(f) = self.front.and_then(|i| self.forms.get_mut(i)) {
+            f.path.clone_from(&self.active_path);
+        }
+    }
+
+    /// Closes every form, saved or not: the project they are of is closing.
+    pub fn close_every_form(&mut self) {
+        self.forms.clear();
+        self.front = None;
+        self.active_path = None;
+    }
+
+    /// Whether any open form has work that is not on disk.
+    pub fn any_form_dirty(&self) -> bool {
+        (0..self.forms.len()).any(|i| self.is_form_dirty(i))
+    }
+
+    /// What would be lost by leaving now: the one file by its path, or several
+    /// by their names, at most three of them.
+    pub fn unsaved_summary(&self) -> String {
+        let forms = self.forms.iter().enumerate();
+        let mut files: Vec<PathBuf> = forms
+            .filter(|(i, _)| self.is_form_dirty(*i))
+            .map(|(i, f)| match self.active_file() {
+                Some(active) if self.front == Some(i) => active.to_path_buf(),
+                _ => f.path.clone().unwrap_or_else(|| form_label(f).into()),
+            })
+            .collect();
+        files.extend(self.open_file_paths());
+        files.sort();
+        if let [only] = files.as_slice() {
+            return only.display().to_string();
+        }
+        let shown = files.iter().take(3);
+        let mut lines: Vec<String> = shown
+            .map(|f| f.file_name().unwrap_or(f.as_os_str()).display().to_string())
+            .collect();
+        if files.len() > lines.len() {
+            lines.push(format!("and {} more", files.len() - lines.len()));
+        }
+        lines.join("\n")
+    }
+
+    /// Whether the form at `i` has work that is not on disk.
+    pub fn is_form_dirty(&self, i: usize) -> bool {
+        self.forms
+            .get(i)
+            .is_some_and(|f| f.doc.revision() != f.saved_revision)
     }
 
     #[note("hostmodel-close-form")]
@@ -440,6 +496,7 @@ impl HostModel {
         if i >= self.forms.len() {
             return false;
         }
+        self.remember_front_path();
         self.forms.remove(i);
         // Closing a tab BEHIND the one in front must not change which form the
         // person is looking at, so the index follows its form instead of staying
@@ -449,6 +506,10 @@ impl HostModel {
             Some(f) if f == i => self.front_after_removing(i),
             other => other,
         };
+        self.active_path = self
+            .front
+            .and_then(|f| self.forms.get(f))
+            .and_then(|f| f.path.clone());
         true
     }
 
@@ -775,7 +836,8 @@ impl HostModel {
     pub fn unsaved(&self, editable: Option<&Path>, saved_revision: u64) -> (bool, bool) {
         let form = self.doc().is_some_and(|d| d.revision() != saved_revision);
         let file = editable.is_some_and(|f| self.buffer(f).is_some());
-        (file || form, form || self.is_dirty())
+        let behind = (0..self.forms.len()).any(|i| self.front != Some(i) && self.is_form_dirty(i));
+        (file || form, form || behind || self.is_dirty())
     }
 
     #[note("hostmodel-open-file-paths")]
