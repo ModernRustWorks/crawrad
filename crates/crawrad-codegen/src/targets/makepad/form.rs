@@ -939,6 +939,18 @@ fn form_designer_rs_inner(
     let app_handle = app.handle;
     let event_handle = eventos.handle;
     let app_impl = if is_main {
+        // Back closes an open drop-down list before anything else hears it
+        let list_back = if has_screen_host
+            || emitted
+                .iter()
+                .any(|n| matches!(n.class.as_str(), "ComboBox" | "MultiSelect"))
+        {
+            "        if crawrad_runtime_makepad::drop_list::handle_back(cx, event) {\n\
+             \x20           return;\n\
+             \x20       }\n"
+        } else {
+            ""
+        };
         let screen_route_before = if has_screen_host {
             "        let crawrad_screens = self.ui.crawrad_screen_host(id!(crawrad_screen_host));\n\
              \x20       crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\
@@ -1040,6 +1052,7 @@ fn form_designer_rs_inner(
              \x20           return;\n\
              \x20       }}\n\
              {toast_input}\
+             {list_back}\
              {screen_route_before}\
              {text_box_enter}\
              {app_handle}\

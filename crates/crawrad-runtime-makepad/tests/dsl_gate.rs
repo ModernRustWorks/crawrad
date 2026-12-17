@@ -418,6 +418,7 @@ fn probe_combo_box() {
     }
     // its boxes and caret are the MultiSelect's: registered first, as `lib.rs` does
     let mut cx = prepare::<crawrad_runtime_makepad::combo_box::CrawradComboBox>(|cx| {
+        crawrad_runtime_makepad::drop_list::live_design(cx);
         crawrad_runtime_makepad::multi_select::live_design(cx);
         crawrad_runtime_makepad::combo_box::live_design(cx);
     });

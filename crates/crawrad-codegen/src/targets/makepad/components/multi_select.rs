@@ -130,7 +130,7 @@ impl MakepadComponentCodegen for MultiSelectCodegen {
 
     fn emit_dsl(
         &self,
-        _doc: &Document,
+        doc: &Document,
         _reg: &crawrad_registry::Registry,
         node: &Node,
         x: f32,
@@ -140,10 +140,17 @@ impl MakepadComponentCodegen for MultiSelectCodegen {
     ) -> Result<String, crate::Erro> {
         let pos = layout::posicao(x, y);
         let name = identificador(node.name())?;
+        let title = super::field_label::caption_of(doc, node).or_else(|| {
+            layout::str_val(node, "text_hint")
+                .filter(|hint| !hint.is_empty())
+                .map(str::to_string)
+        });
+        let title = super::field_label::sheet_title_dsl(title);
         Ok(format!(
             "            {name} = <CrawradMultiSelect> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
+             {title}\
              \x20           }}\n"
         ))
     }

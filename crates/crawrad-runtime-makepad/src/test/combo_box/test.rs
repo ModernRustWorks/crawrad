@@ -1,15 +1,6 @@
 use makepad_widgets::KeyCode;
 
-use crate::combo_box::{offset_showing, step, thumb, visible_rows};
-
-#[test]
-fn makepad_visible_rows_respects_count_and_zero_means_all() {
-    assert_eq!(visible_rows(8, 20), 8);
-    assert_eq!(visible_rows(8, 3), 3);
-    assert_eq!(visible_rows(0, 20), 20);
-    assert_eq!(visible_rows(0, 0), 0);
-    assert_eq!(visible_rows(5, 0), 0);
-}
+use crate::combo_box::{offset_showing, step, thumb};
 
 #[test]
 fn makepad_offset_showing_keeps_target_visible_with_minimal_change() {

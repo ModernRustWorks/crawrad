@@ -4206,3 +4206,56 @@ fn page_control_linked_to_tab_bar_is_born_without_tab_strip_regardless_of_order(
         "linked PageControl tabs_header must be born hidden in DSL"
     );
 }
+
+/// The designer file of a form with a ComboBox, a MultiSelect and `labels`.
+fn designer_with_lists(labels: &[(&str, &str, &str)], class: &str) -> String {
+    let mut doc = Document::new("Form1", "Form");
+    doc.node_mut("Form1")
+        .unwrap()
+        .set_rect(Rect::new(0.0, 0.0, 390.0, 844.0));
+    if !class.is_empty() {
+        let mut list = Node::new("list1", class);
+        list.set_name("list1");
+        doc.add_child("Form1", list).unwrap();
+    }
+    for (id, text, target) in labels {
+        let mut label = Node::new(*id, "Label");
+        label.set_name(*id);
+        label
+            .props
+            .insert("text".into(), crawrad_ir::Value::Str((*text).into()));
+        label.props.insert(
+            "focus_control".into(),
+            crawrad_ir::Value::Ref((*target).into()),
+        );
+        doc.add_child("Form1", label).unwrap();
+    }
+    GeradorMakepad
+        .gerar(&doc, "app_list", &crawrad_registry::Registry::builtin())
+        .expect("generates successfully")
+        .into_iter()
+        .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
+        .unwrap()
+        .conteudo
+}
+
+#[test]
+fn makepad_a_phone_list_is_called_by_the_label_that_leads_to_its_field() {
+    for class in ["ComboBox", "MultiSelect"] {
+        let labels = [("lab1", "Other", ""), ("lab2", "&Pay \"now\":", "list1")];
+        let code = designer_with_lists(&labels, class);
+        assert!(
+            code.contains(r#"sheet_title: "Pay \"now\"""#),
+            "{class}: {code}"
+        );
+        assert!(!designer_with_lists(&labels[..1], class).contains("sheet_title"));
+    }
+}
+
+#[test]
+fn makepad_back_closes_an_open_list_only_where_a_list_can_open() {
+    let back = "crawrad_runtime_makepad::drop_list::handle_back(cx, event)";
+    assert!(designer_with_lists(&[], "ComboBox").contains(back));
+    assert!(designer_with_lists(&[], "MultiSelect").contains(back));
+    assert!(!designer_with_lists(&[], "").contains(back));
+}

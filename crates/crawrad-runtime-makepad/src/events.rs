@@ -114,6 +114,10 @@ pub struct FormTouch {
 impl FormTouch {
     /// Feeds a Makepad event and returns the recognised gesture and position in logical px, if any.
     pub fn handle(&mut self, event: &Event) -> Option<(Gesture, DVec2)> {
+        // a drag on an open list is not a swipe on the form
+        if crate::drop_list::is_open() {
+            return None;
+        }
         self.step_touch(event)
             .and_then(|step| step.gesture.map(|g| (g, step.at)))
     }
@@ -318,6 +322,10 @@ impl PointerRouter {
 
     #[note("events-pointerrouter-route")]
     pub fn route(&mut self, event: &Event, rects: &[(usize, Rect)]) -> Vec<PointerHit> {
+        // what is painted below an open list is not what the pointer is on
+        if crate::drop_list::is_open() {
+            return Vec::new();
+        }
         if let Some(step) = self.touch.step_touch(event) {
             let mut out = Vec::new();
             match step.kind {
