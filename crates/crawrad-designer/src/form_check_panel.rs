@@ -2,10 +2,10 @@
 //! which kinds are shown, what the canvas marks, and what a click does —
 //! everything but the drawing.
 
-use crate::form_check::{Finding, Fix, Theme, check};
+use crate::form_check::{Finding, Fix, Theme, check_for};
 use crawrad_doc::Transaction;
 use crawrad_ir::{Document, NodeId, Value};
-use crawrad_registry::Registry;
+use crawrad_registry::{PlatformFamily, Registry};
 use crawrad_runtime::{FindingPin, PinKind};
 
 /// What the user did in the panel.
@@ -56,6 +56,17 @@ pub struct CheckView {
     pub rows: Vec<CheckRow>,
 }
 
+/// The revision of a form shown in `language`: the same form in another
+/// language is checked again.
+pub fn revision_in(revision: u64, language: Option<&str>) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    language.map_or(revision, |language| {
+        let mut hasher = DefaultHasher::new();
+        language.hash(&mut hasher);
+        revision ^ hasher.finish()
+    })
+}
+
 #[derive(Debug, Default)]
 pub struct CheckPanel {
     pub findings: Vec<Finding>,
@@ -63,6 +74,8 @@ pub struct CheckPanel {
     selected: Option<usize>,
     /// The document revision the findings were read at.
     rev: Option<(String, u64)>,
+    /// Platform families the last check ran for.
+    families: Vec<PlatformFamily>,
 }
 
 impl CheckPanel {
@@ -76,12 +89,27 @@ impl CheckPanel {
         form: &str,
         rev: u64,
     ) -> bool {
+        self.refresh_for(doc, reg, theme, form, rev, &[PlatformFamily::Desktop])
+    }
+
+    /// Checks `doc` for a project targeting `families`, returning whether the
+    /// findings changed.
+    pub fn refresh_for(
+        &mut self,
+        doc: &Document,
+        reg: &Registry,
+        theme: Theme,
+        form: &str,
+        rev: u64,
+        families: &[PlatformFamily],
+    ) -> bool {
         let at = Some((form.to_string(), rev));
-        if self.rev == at {
+        if self.rev == at && self.families == families {
             return false;
         }
         self.rev = at;
-        let found = check(doc, reg, theme);
+        self.families = families.to_vec();
+        let found = check_for(doc, reg, theme, families);
         if found == self.findings {
             return false;
         }

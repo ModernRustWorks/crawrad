@@ -9,7 +9,10 @@
 
 use crawrad_doc::{Command, Transaction};
 use crawrad_ir::{Color, Document, Node, NodeId, Rect, Value};
-use crawrad_registry::Registry;
+use crawrad_registry::{PlatformFamily, Registry};
+
+/// Form width threshold below which a mobile form is treated as a phone screen.
+const PHONE_FORM_WIDTH: f32 = 600.0;
 
 /// What a rule checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -21,6 +24,8 @@ pub enum Rule {
     NoOnClick,
     /// A Label beside an input control has no FocusControl set.
     LabelLink,
+    /// A Grid on a phone-sized form in a mobile project.
+    GridOnPhone,
 }
 
 impl Rule {
@@ -33,6 +38,7 @@ impl Rule {
             Self::TabOrder => "Tab order",
             Self::NoOnClick => "No OnClick",
             Self::LabelLink => "FocusControl",
+            Self::GridOnPhone => "Grid on phone",
         }
     }
 
@@ -141,7 +147,24 @@ pub struct Theme {
 
 /// Everything wrong with `doc`, errors first, in form order within a rule.
 pub fn check(doc: &Document, reg: &Registry, theme: Theme) -> Vec<Finding> {
-    let c = Checker { doc, reg, theme };
+    check_for(doc, reg, theme, &[PlatformFamily::Desktop])
+}
+
+/// Everything wrong with `doc` for a project targeting `families`, errors first,
+/// in form order within a rule.
+pub fn check_for(
+    doc: &Document,
+    reg: &Registry,
+    theme: Theme,
+    families: &[PlatformFamily],
+) -> Vec<Finding> {
+    let mobile = families.contains(&PlatformFamily::Mobile);
+    let c = Checker {
+        doc,
+        reg,
+        theme,
+        mobile,
+    };
     let mut out = Vec::new();
     for id in doc.in_paint_order() {
         let Some(n) = doc.node(&id) else { continue };
@@ -149,6 +172,7 @@ pub fn check(doc: &Document, reg: &Registry, theme: Theme) -> Vec<Finding> {
         c.contrast(n, &mut out);
         c.click(n, &mut out);
         c.label_link(n, &mut out);
+        c.grid_on_phone(n, &mut out);
     }
     for parent in std::iter::once(doc.root.clone()).chain(doc.in_paint_order()) {
         let Some(p) = doc.node(&parent) else { continue };
@@ -163,6 +187,7 @@ struct Checker<'a> {
     doc: &'a Document,
     reg: &'a Registry,
     theme: Theme,
+    mobile: bool,
 }
 
 impl Checker<'_> {
@@ -457,6 +482,30 @@ impl Checker<'_> {
                 target: target.id.clone(),
                 target_name: target.name().to_string(),
             }),
+        });
+    }
+
+    fn grid_on_phone(&self, n: &Node, out: &mut Vec<Finding>) {
+        if !self.mobile || n.class != "Grid" {
+            return;
+        }
+        if matches!(n.props.get("visible"), Some(Value::Bool(false))) {
+            return;
+        }
+        let narrow = self
+            .doc
+            .node(&self.doc.root)
+            .and_then(|r| r.rect())
+            .is_some_and(|r| r.w < PHONE_FORM_WIDTH);
+        if !narrow {
+            return;
+        }
+        out.push(Finding {
+            rule: Rule::GridOnPhone,
+            nodes: vec![n.id.clone()],
+            prop: None,
+            text: "Grid on a phone screen: prefer a ListView".into(),
+            fix: None,
         });
     }
 

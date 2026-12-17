@@ -3,7 +3,7 @@
 //! canvas; here only the wires.
 
 use crawrad_actions::Panel;
-use crawrad_designer::form_check_panel::{CheckEffect, CheckInput as I, tab_badges};
+use crawrad_designer::form_check_panel::{CheckEffect, CheckInput as I, revision_in, tab_badges};
 use crawrad_runtime::Runtime;
 use crawrad_runtime_makepad::canvas::DesignCanvas;
 use makepad_code_editor::form_check_view::FormCheckAction as A;
@@ -66,16 +66,16 @@ impl IdeApp {
                 } else {
                     d.ir()
                 };
-                let mut rev = d.revision();
-                if let Some(ref lang) = self.design_language {
-                    use std::hash::{Hash, Hasher};
-                    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-                    lang.hash(&mut hasher);
-                    rev ^= hasher.finish();
-                }
-                let findings_changed =
-                    self.form_check
-                        .refresh(ir_to_check, &reg, CHECK_THEME, &form, rev);
+                let rev = revision_in(d.revision(), self.design_language.as_deref());
+                let families = crawrad_project::platforms::active_families();
+                let findings_changed = self.form_check.refresh_for(
+                    ir_to_check,
+                    &reg,
+                    CHECK_THEME,
+                    &form,
+                    rev,
+                    &families,
+                );
                 findings_changed || !had_doc
             }
             _ => !std::mem::take(&mut self.form_check).findings.is_empty() || had_doc,
