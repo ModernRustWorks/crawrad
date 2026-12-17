@@ -142,33 +142,24 @@ impl IdeApp {
                 .button(id!(designer_options_bar.btn_grid_in))
                 .clicked(actions);
             self.set_grid_size(cx, crawrad_designer::adjacent_grid(self.designer.grid, up));
-        } else if p_des
-            .button(id!(designer_options_bar.btn_zoom_out))
-            .clicked(actions)
-        {
-            self.zoom = crawrad_runtime::adjacent_zoom(self.zoom, false);
-            crawrad_project::workspace::update_preferences(|p| p.designer_scale = self.zoom as f64);
-            self.aplicar_zoom(cx);
-            self.sincronizar(cx);
-        } else if p_des
-            .button(id!(designer_options_bar.btn_zoom_in))
-            .clicked(actions)
-        {
-            self.zoom = crawrad_runtime::adjacent_zoom(self.zoom, true);
-            crawrad_project::workspace::update_preferences(|p| p.designer_scale = self.zoom as f64);
-            self.aplicar_zoom(cx);
-            self.sincronizar(cx);
-        } else if p_des
-            .button(id!(designer_options_bar.btn_zoom_val))
-            .clicked(actions)
-            || p_des
-                .button(id!(designer_options_bar.btn_zoom_fit))
-                .clicked(actions)
-        {
-            self.zoom = crawrad_runtime::ZOOM_ONE;
-            crawrad_project::workspace::update_preferences(|p| p.designer_scale = self.zoom as f64);
-            self.aplicar_zoom(cx);
-            self.sincronizar(cx);
+        }
+        let canvas = self.canvas();
+        let now = self.zoom;
+        let fit = canvas
+            .borrow::<DesignCanvas>()
+            .map_or(now, |c| c.scale_to_fit());
+        use crawrad_runtime::{ZOOM_ONE, adjacent_zoom};
+        let (smaller, larger) = (adjacent_zoom(now, false), adjacent_zoom(now, true));
+        let scales = [
+            (id!(designer_options_bar.btn_zoom_out), smaller),
+            (id!(designer_options_bar.btn_zoom_in), larger),
+            (id!(designer_options_bar.btn_zoom_val), ZOOM_ONE),
+            (id!(designer_options_bar.btn_zoom_fit), fit),
+        ];
+        for (button, scale) in scales {
+            if p_des.button(button).clicked(actions) {
+                self.set_designer_scale(cx, scale);
+            }
         }
 
         if self

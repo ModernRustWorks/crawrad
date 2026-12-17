@@ -373,15 +373,13 @@ impl IdeApp {
             self.aplicar_zoom_da_ide(cx, pedido);
         }
         if let Some(pedido) = efeito.zoom {
-            let novo = match pedido {
+            let scale = match pedido {
                 crawrad_actions::Zoom::In => crawrad_runtime::adjacent_zoom(self.zoom, true),
                 crawrad_actions::Zoom::Out => crawrad_runtime::adjacent_zoom(self.zoom, false),
                 crawrad_actions::Zoom::Reset => crawrad_runtime::ZOOM_ONE,
             };
-            self.zoom = novo;
-            crawrad_project::workspace::update_preferences(|p| p.designer_scale = self.zoom as f64);
-            self.aplicar_zoom(cx);
-            self.status = Some(format!("zoom {}%", (novo * 100.0).round()));
+            self.set_designer_scale(cx, scale);
+            self.status = Some(format!("zoom {}%", (scale * 100.0).round()));
         }
         if let Some(texto) = efeito.copy_text {
             if let Some(a) = Clipboard::from_text(&texto) {

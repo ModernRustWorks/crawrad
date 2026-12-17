@@ -43,6 +43,7 @@ use crate::{MakepadCtl, MakepadRuntime, Transformacao};
 
 pub mod atlas;
 mod brush;
+pub mod scroll;
 
 use atlas::PictureAtlas;
 use brush::Primitives;
@@ -64,6 +65,7 @@ live_design! {
     link crawrad;
 
     use link::theme::*;
+    use link::widgets::*;
     use makepad_draw::shader::std::*;
 
     // A box with fill, border, and radius — the primitive from which every
@@ -347,6 +349,8 @@ live_design! {
         draw_texto_regua: {
             text_style: <THEME_FONT_REGULAR> { font_size: 7.0 }
         }
+        scroll_x: <ScrollBar> {}
+        scroll_y: <ScrollBar> {}
     }
 }
 
@@ -904,11 +908,22 @@ pub struct DesignCanvas {
     ponteiro: Option<DVec2>,
     #[rust]
     lista: Option<DrawList2d>,
-    /// Canvas offset (the "pan"). Subtracted from the origin when drawing and
-    /// added back on input — which is why it does not leak outside
+    /// The bars hold how far the form is scrolled. It is subtracted from the
+    /// origin when drawing and added back on input, so it does not leak outside
     /// [`Transformacao`].
+    #[live]
+    scroll_x: ScrollBar,
+    #[live]
+    scroll_y: ScrollBar,
+    /// The surface beside the rulers, in the last frame.
     #[rust]
-    deslocamento: DVec2,
+    view: Rect,
+    /// The size of what is scrolled, in screen points.
+    #[rust]
+    total: DVec2,
+    /// The form the scroll belongs to.
+    #[rust]
+    scrolled_form: NodeId,
     /// Whether the canvas is read-only (size preview).
     #[rust]
     read_only: bool,
@@ -961,6 +976,9 @@ impl DesignCanvas {
 
     #[note("canvas-designcanvas-inherited-badge-at")]
     pub fn inherited_badge_at(&self, at: DVec2) -> Option<NodeId> {
+        if self.on_ruler(at) {
+            return None;
+        }
         let t = self.transformacao();
         let scale = f64::from(t.medida(1.0));
         let rt = &self.rt;
@@ -973,6 +991,9 @@ impl DesignCanvas {
 
     /// Hover hit-test for form check pins. Last drawn wins.
     pub fn pin_at(&self, at: DVec2) -> Option<usize> {
+        if self.on_ruler(at) {
+            return None;
+        }
         let t = self.transformacao();
         let scale = f64::from(t.medida(1.0));
         control_pins(&self.rt)
@@ -1535,13 +1556,22 @@ impl Widget for DesignCanvas {
         //
         // In Preview there is no ruler: what is on screen is the application, and
         // applications do not have a board.
-        let com_regua = self.rt.modo == crawrad_runtime::Mode::Design && !self.read_only;
-        let recuo = if com_regua {
+        let with_ruler = self.rt.modo == crawrad_runtime::Mode::Design && !self.read_only;
+        let inset = if with_ruler {
             RULER_THICKNESS as f64
         } else {
             0.0
         };
-        self.origem = area.pos + dvec2(recuo, recuo) - self.deslocamento;
+        let beside = dvec2(inset, inset);
+        self.origem = area.pos + beside;
+        if with_ruler {
+            let view = Rect {
+                pos: self.origem,
+                size: area.size - beside,
+            };
+            let scrolled = self.scroll_into(cx, view);
+            self.origem -= scrolled;
+        }
         let t = self.transformacao();
 
         // The model is read HERE, before the brush borrows the shaders. After
@@ -1673,6 +1703,9 @@ impl Widget for DesignCanvas {
         }
 
         drop(p);
+        if with_ruler {
+            self.draw_scroll_bars(cx);
+        }
 
         if self.atlas.upload(cx) {
             self.area.redraw(cx);
@@ -1707,11 +1740,16 @@ impl Widget for DesignCanvas {
             }
             return;
         }
+        self.handle_scroll(cx, event);
         let t = self.transformacao();
         match event.hits(cx, self.area) {
             Hit::FingerHoverIn(fe) | Hit::FingerHoverOver(fe) => {
                 let (x, y) = point_in_design(&t, fe.abs);
-                let c = self.cursor_em(x, y);
+                let c = if self.on_ruler(fe.abs) {
+                    MouseCursor::Default
+                } else {
+                    self.cursor_em(x, y)
+                };
                 cx.set_cursor(c);
                 // The pointer mark on the ruler follows the hand, which is why the
                 // frame is redrawn. It is the same cost the RXP pays, and is what
@@ -1725,7 +1763,7 @@ impl Widget for DesignCanvas {
             Hit::FingerHoverOut(_) if self.ponteiro.take().is_some() => {
                 self.area.redraw(cx);
             }
-            Hit::FingerDown(fe) => {
+            Hit::FingerDown(fe) if !self.on_ruler(fe.abs) => {
                 cx.set_key_focus(self.area);
                 let toque = Touch::Down {
                     ctrl: fe.modifiers.control,
@@ -1734,13 +1772,13 @@ impl Widget for DesignCanvas {
                 self.enfileirar(toque, &t, fe.abs);
                 self.rt.capturando = true;
             }
-            Hit::FingerMove(fe) => {
+            Hit::FingerMove(fe) if self.rt.capturando => {
                 // Capture is automatic: `FingerMove` keeps arriving with
                 // the pointer OUTSIDE the area (`finger.rs:631-644`).
                 let free = fe.modifiers.alt;
                 self.enfileirar(Touch::Move { free }, &t, fe.abs);
             }
-            Hit::FingerUp(fe) => {
+            Hit::FingerUp(fe) if self.rt.capturando => {
                 self.enfileirar(Touch::Up, &t, fe.abs);
                 self.rt.capturando = false;
             }

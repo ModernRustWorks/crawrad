@@ -215,6 +215,14 @@ impl IdeApp {
         self.host.remove_buffer(path);
     }
 
+    /// Puts the designer at `scale` and remembers it for the next start.
+    pub(super) fn set_designer_scale(&mut self, cx: &mut Cx, scale: f32) {
+        self.zoom = scale;
+        crawrad_project::workspace::update_preferences(|p| p.designer_scale = f64::from(scale));
+        self.aplicar_zoom(cx);
+        self.sincronizar(cx);
+    }
+
     #[note("ide-app-host-api-ideapp-aplicar-zoom")]
     pub(super) fn aplicar_zoom(&mut self, cx: &mut Cx) {
         let canvas = self.canvas();
