@@ -34,11 +34,7 @@ impl IdeApp {
 
     #[note("ide-app-welcome-ideapp-open-project")]
     pub(super) fn open_project(&mut self, cx: &mut Cx, folder: Option<PathBuf>) {
-        if self
-            .host
-            .doc()
-            .is_some_and(|d| d.revision() != self.host.saved_revision())
-        {
+        if self.host.any_form_dirty() {
             self.status = Some(Self::TRABALHO_NAO_SALVO.into());
             return self.sincronizar(cx);
         }

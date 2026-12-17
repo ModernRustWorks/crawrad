@@ -742,11 +742,7 @@ impl McpServer {
                 return self.audited("project.create", args, refused);
             }
         };
-        if app
-            .host
-            .doc()
-            .is_some_and(|d| d.revision() != app.host.saved_revision())
-        {
+        if app.host.any_form_dirty() {
             return self.audited("project.create", args, project_tool::unsaved_work_refusal());
         }
         let made = crate::ide_app::dialogs::new_project::create_project_template(

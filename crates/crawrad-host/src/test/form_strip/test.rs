@@ -308,3 +308,81 @@ fn a_form_without_a_path_is_named_after_its_document() {
         rows[0].label
     );
 }
+
+/// A host with two forms open, as the shell opens them.
+fn two_forms_on_disk() -> (HostModel, [std::path::PathBuf; 2]) {
+    let files = ["a/form_main.crawform", "b/form_other.crawform"].map(std::path::PathBuf::from);
+    let mut host = HostModel::new();
+    for (file, name) in files.iter().zip(["form_main", "form_other"]) {
+        host.open_form(a_form(name), Some(file.clone()));
+        host.set_active_file(Some(file.clone()));
+    }
+    (host, files)
+}
+
+#[test]
+fn the_file_save_writes_to_follows_the_form_in_front() {
+    let (mut host, files) = two_forms_on_disk();
+    assert!(host.bring_to_front(0));
+    assert_eq!(host.active_file(), Some(files[0].as_path()));
+    assert!(host.bring_to_front(1));
+    assert_eq!(host.active_file(), Some(files[1].as_path()));
+    assert!(!host.bring_to_front(7));
+    assert_eq!(host.active_file(), Some(files[1].as_path()));
+}
+
+#[test]
+fn a_form_saved_under_another_name_keeps_it_when_it_comes_back() {
+    let (mut host, files) = two_forms_on_disk();
+    let renamed = std::path::PathBuf::from("b/form_renamed.crawform");
+    host.set_active_file(Some(renamed.clone()));
+    host.bring_to_front(0);
+    assert_eq!(host.active_file(), Some(files[0].as_path()));
+    host.bring_to_front(1);
+    assert_eq!(host.active_file(), Some(renamed.as_path()));
+}
+
+#[test]
+fn closing_a_form_leaves_the_path_of_the_one_in_front() {
+    let (mut host, files) = two_forms_on_disk();
+    host.close_form(0);
+    assert_eq!(host.active_file(), Some(files[1].as_path()));
+    let (mut host, files) = two_forms_on_disk();
+    host.close_form(1);
+    assert_eq!(host.active_file(), Some(files[0].as_path()));
+    host.close_form(0);
+    assert_eq!(host.active_file(), None);
+}
+
+#[test]
+fn only_the_form_that_was_edited_is_dirty() {
+    let (mut host, _) = two_forms_on_disk();
+    host.set_saved_revision(u64::MAX);
+    assert!(host.is_form_dirty(1));
+    assert!(!host.is_form_dirty(0));
+    assert!(!host.is_form_dirty(7));
+    host.bring_to_front(0);
+    assert!(host.any_form_dirty(), "a form behind counts when leaving");
+    assert!(host.unsaved(None, 0).1, "and it lights Save All");
+    host.close_every_form();
+    assert!(!host.any_form_dirty());
+    assert_eq!((host.front(), host.active_file()), (None, None));
+}
+
+#[test]
+fn leaving_names_every_file_that_would_be_lost() {
+    let (mut host, files) = two_forms_on_disk();
+    assert_eq!(host.unsaved_summary(), "");
+    host.set_saved_revision(u64::MAX);
+    assert_eq!(host.unsaved_summary(), files[1].display().to_string());
+    host.bring_to_front(0);
+    host.set_saved_revision(u64::MAX);
+    assert_eq!(
+        host.unsaved_summary(),
+        "form_main.crawform\nform_other.crawform"
+    );
+    for name in ["x.rs", "y.rs"] {
+        host.set_buffer(std::path::PathBuf::from(name), "text".into());
+    }
+    assert!(host.unsaved_summary().ends_with("\nand 1 more"));
+}
