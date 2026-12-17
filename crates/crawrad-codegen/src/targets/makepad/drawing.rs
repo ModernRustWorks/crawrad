@@ -5,16 +5,16 @@
 
 use crawrad_note::note;
 #[note("targets-makepad-drawing-form-bg-color")]
-pub const FORM_BG_COLOR: &str = "#242424";
+pub const FORM_BG_COLOR: &str = "(CRAWRAD_COLOR_FORM_BG)";
 
 #[note("targets-makepad-drawing-panel-bg-color")]
-pub const PANEL_BG_COLOR: &str = "#252538";
+pub const PANEL_BG_COLOR: &str = "(CRAWRAD_COLOR_PANEL_BG)";
 
 #[note("targets-makepad-drawing-border-color")]
-pub const BORDER_COLOR: &str = "#3b3b4f";
+pub const BORDER_COLOR: &str = "(CRAWRAD_COLOR_BORDER)";
 
 #[note("targets-makepad-drawing-input-bg-color")]
-pub const INPUT_BG_COLOR: &str = "#181825";
+pub const INPUT_BG_COLOR: &str = "(CRAWRAD_COLOR_INPUT_BG)";
 
 // Legacy aliases for existing references if any
 pub const COR_FUNDO_FORM: &str = FORM_BG_COLOR;

@@ -86,6 +86,7 @@ impl Cx {
                         }
                     }
                     self.os.window_geom = tw.window_info.into();
+                    self.os.start_time = Cx::time_now();
                     //self.default_inner_window_size = self.os.window_geom.inner_size;
                     
                     self.call_event_handler(&Event::Startup);
@@ -402,8 +403,19 @@ impl Cx {
                     self.os.from_wasm(FromWasmSetDocumentTitle {
                         title: window.create_title.clone()
                     });
+                    let old_geom = window.window_geom.clone();
                     window.window_geom = self.os.window_geom.clone();
                     window.is_created = true;
+                    let new_geom = window.window_geom.clone();
+                    // CrawRAD patch (#313): Windows and Android announce the first
+                    // WindowGeomChange after Startup when the window exists; web only
+                    // sent it on resize, leaving Align and Anchors at design size.
+                    self.call_event_handler(&Event::WindowGeomChange(WindowGeomChangeEvent {
+                        window_id,
+                        old_geom,
+                        new_geom,
+                    }));
+                    self.redraw_all();
                 },
                 CxOsOp::FullscreenWindow(_window_id) => {
                     self.os.from_wasm(FromWasmFullScreen {});
@@ -578,8 +590,10 @@ impl CxOsApi for Cx {
         ]);
     }
     
+    // CrawRAD patch (#313): upstream answers a constant 0.0, so nothing timed
+    // ever advances in the browser -- a slide, a toast, a double click.
     fn seconds_since_app_start(&self)->f64{
-        0.0
+        Cx::time_now() - self.os.start_time
     }
     
     fn spawn_thread<F>(&mut self, f: F) where F: FnOnce() + Send + 'static {
@@ -654,6 +668,7 @@ pub unsafe extern "C" fn wasm_thread_alloc_tls_and_stack(tls_size: u32) -> u32 {
 // storage buffers for graphics API related platform
 pub struct CxOs {
     pub (crate) window_geom: WindowGeom,
+    pub (crate) start_time: f64,
     
     pub  from_wasm: Option<FromWasmMsg>,
     
@@ -671,6 +686,7 @@ impl Default for CxOs{
     fn default()->Self{
         Self{
             window_geom: WindowGeom::default(),
+            start_time: 0.0,
                     
             from_wasm: Some(FromWasmMsg::new()),
                     

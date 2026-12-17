@@ -106,7 +106,7 @@ impl MakepadComponentCodegen for SplitterCodegen {
              \x20               {pos}\n\
              \x20               width: {w}, height: {h},\n\
              \x20               show_bg: true,\n\
-             \x20               draw_bg: {{ color: #252538 }}\n\
+             \x20               draw_bg: {{ color: (CRAWRAD_COLOR_PANEL_BG) }}\n\
              \x20               cursor: {cursor}\n\
              \x20           }}\n"
         ))

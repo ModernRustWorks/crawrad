@@ -54,3 +54,22 @@ fn a_sliding_screen_fills_the_window_and_a_modal_keeps_its_own_size() {
     // Taller than the window: what is left under the title bar.
     assert_eq!(content_size(false, (390.0, 2000.0), window).y, 868.0);
 }
+
+#[test]
+fn slide_mode_depends_on_platform_and_web_width() {
+    use crate::screens::{SLIDE_WIDTH_THRESHOLD, ScreenPlatform, slide_mode_for};
+
+    assert!(slide_mode_for(ScreenPlatform::Android, 390.0));
+    assert!(slide_mode_for(ScreenPlatform::Android, 1280.0));
+
+    assert!(slide_mode_for(ScreenPlatform::Web, 390.0));
+    assert!(slide_mode_for(
+        ScreenPlatform::Web,
+        SLIDE_WIDTH_THRESHOLD - 1.0
+    ));
+    assert!(!slide_mode_for(ScreenPlatform::Web, SLIDE_WIDTH_THRESHOLD));
+    assert!(!slide_mode_for(ScreenPlatform::Web, 1280.0));
+
+    assert!(!slide_mode_for(ScreenPlatform::Desktop, 390.0));
+    assert!(!slide_mode_for(ScreenPlatform::Desktop, 1280.0));
+}

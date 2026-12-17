@@ -26,9 +26,9 @@ live_design! {
     pub CrawradListBox = <CrawradListBoxBase> {
         width: Fill, height: Fill,
         show_bg: true,
-        draw_bg: { color: #181825 }
+        draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
         draw_detail: {
-            color: #7f849c
+            color: (CRAWRAD_COLOR_TAB_INACTIVE_FG)
             text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }
         }
         detail_color_selected: #ffffff
@@ -39,9 +39,9 @@ live_design! {
                 align: { x: 0.0, y: 0.5 },
                 padding: { left: 6.0, right: 6.0 },
                 draw_bg: {
-                    color: #181825, color_hover: #262637, color_down: #2e477a, color_focus: #181825,
+                    color: (CRAWRAD_COLOR_INPUT_BG), color_hover: (CRAWRAD_COLOR_ROW_HOVER), color_down: (CRAWRAD_COLOR_ROW_DOWN), color_focus: (CRAWRAD_COLOR_INPUT_BG),
                 }
-                draw_text: { color: #cdd6f4, color_hover: #ffffff, color_focus: #cdd6f4 }
+                draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), color_hover: (CRAWRAD_COLOR_TEXT_BRIGHT), color_focus: (CRAWRAD_COLOR_TEXT_MAIN) }
             }
             row_selected = <CrawradBorderlessButton> {
                 width: Fill, height: 18.0, margin: 0.0,

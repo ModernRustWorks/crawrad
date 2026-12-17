@@ -696,12 +696,12 @@ live_design! {
             // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow
             // window it leaves no room and the title is not drawn at all.
             caption_bar = { caption_label = { label = { text: "Contacts", margin: {left: 0} } } },
-            pass: {clear_color: #242424},
+            pass: {clear_color: (CRAWRAD_COLOR_FORM_BG)},
             body = <View> {
                 flow: Overlay,
                 width: Fill, height: Fill,
                 show_bg: true,
-                draw_bg: { color: #242424 },
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) },
                 scroll_bars: <ScrollBars> {
                     show_scroll_x: false,
                     show_scroll_y: true,

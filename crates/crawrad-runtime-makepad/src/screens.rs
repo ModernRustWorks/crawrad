@@ -33,8 +33,8 @@ live_design! {
             flow: Down,
             show_bg: true,
             draw_bg: {
-                color: #242427,
-                border_color: #3a3c41,
+                color: (CRAWRAD_COLOR_MODAL_BG),
+                border_color: (CRAWRAD_COLOR_MODAL_BORDER),
                 border_size: 1.0,
                 border_radius: 4.0,
             }
@@ -44,11 +44,11 @@ live_design! {
                 align: { y: 0.5 },
                 padding: { left: 12.0, right: 8.0 },
                 show_bg: true,
-                draw_bg: { color: #2d2e32 }
+                draw_bg: { color: (CRAWRAD_COLOR_MODAL_HEADER) }
                 title = <Label> {
                     width: Fill, height: Fit,
                     draw_text: {
-                        color: #f0f1f3,
+                        color: (CRAWRAD_COLOR_MODAL_TITLE),
                         text_style: <THEME_FONT_BOLD> { font_size: 10.0 }
                     }
                     text: ""
@@ -66,6 +66,44 @@ live_design! {
 
 /// Height of the desktop modal title bar in logical pixels.
 pub const MODAL_HEADER_HEIGHT: f64 = 32.0;
+
+/// Window width threshold (in logical pixels) below which a WebAssembly page
+/// presents pushed screens as full-screen slides rather than centred modals.
+pub const SLIDE_WIDTH_THRESHOLD: f64 = 600.0;
+
+/// Platform kind for deciding whether pushed screens slide or open as modals.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScreenPlatform {
+    /// Android: always slides.
+    Android,
+    /// WebAssembly: slides below [`SLIDE_WIDTH_THRESHOLD`], modal at or above it.
+    Web,
+    /// Desktop targets: always modal.
+    Desktop,
+}
+
+impl ScreenPlatform {
+    /// Returns the platform of the current build target.
+    pub const fn current() -> Self {
+        if cfg!(target_os = "android") {
+            Self::Android
+        } else if cfg!(target_arch = "wasm32") {
+            Self::Web
+        } else {
+            Self::Desktop
+        }
+    }
+}
+
+/// Pure decision: returns `true` when pushed screens slide in full-screen
+/// rather than opening as centred modals, for `platform` and `window_width`.
+pub fn slide_mode_for(platform: ScreenPlatform, window_width: f64) -> bool {
+    match platform {
+        ScreenPlatform::Android => true,
+        ScreenPlatform::Web => window_width < SLIDE_WIDTH_THRESHOLD,
+        ScreenPlatform::Desktop => false,
+    }
+}
 
 /// Returns `true` when pushed screens slide in full-screen rather than opening as desktop modals.
 pub const fn is_slide_mode() -> bool {
@@ -144,6 +182,31 @@ pub struct ActiveScreen {
     pub width: f32,
     /// Designed height in logical pixels.
     pub height: f32,
+    /// The screen's own draw list, made when it is first drawn. Makepad adds a
+    /// quad to an earlier call of the same shader in the same list, and then the
+    /// screen's background is painted below what it should cover.
+    list: Option<DrawList2d>,
+}
+
+/// Draws `screen` at `walk`, over everything drawn before it.
+fn draw_over(cx: &mut Cx2d, scope: &mut Scope, screen: &mut ActiveScreen, walk: Walk) {
+    let list = screen.list.get_or_insert_with(|| DrawList2d::new(cx));
+    list.begin_always(cx);
+    let _ = screen.app.ui().draw_walk(cx, scope, walk);
+    list.end(cx);
+}
+
+/// A whole-window walk, `offset` to the right of its place.
+fn slid(offset: f64) -> Walk {
+    Walk {
+        width: Size::Fill,
+        height: Size::Fill,
+        margin: Margin {
+            left: offset,
+            ..Margin::default()
+        },
+        ..Walk::default()
+    }
 }
 
 impl ActiveScreen {
@@ -154,6 +217,7 @@ impl ActiveScreen {
             title,
             width,
             height,
+            list: None,
         }
     }
 }
@@ -204,6 +268,24 @@ impl ScreenHostState {
         } else if let Some(timer) = self.anim_timer.take() {
             cx.stop_timer(timer);
         }
+    }
+
+    /// Re-evaluates `slide_mode` from the last known window geometry, returning
+    /// `true` if the mode changed. Never changes mode while a slide transition
+    /// is in course so an active opening or closing animation is not broken.
+    pub fn sync_slide_mode(&mut self, platform: ScreenPlatform) -> bool {
+        if self.stack.is_animating() {
+            return false;
+        }
+        let Some(window) = &self.geometry else {
+            return false;
+        };
+        let next = slide_mode_for(platform, window.new_geom.inner_size.x);
+        if next == self.slide_mode {
+            return false;
+        }
+        self.slide_mode = next;
+        true
     }
 
     /// Tells every screen its own size, for `Align` and `Anchors`: never the
@@ -327,38 +409,16 @@ impl Widget for CrawradScreenHost {
             let host_w = host.size.x.max(1.0);
             let count = self.state.stack.len();
             let top_offset = host_w * self.state.stack.top_offset_fraction(now);
-            for (idx, screen) in self.state.stack.screens().iter().enumerate() {
-                let offset_x = if idx + 1 == count { top_offset } else { 0.0 };
-                let screen_walk = Walk {
-                    width: Size::Fill,
-                    height: Size::Fill,
-                    margin: Margin {
-                        left: offset_x,
-                        top: 0.0,
-                        right: 0.0,
-                        bottom: 0.0,
-                    },
-                    ..Walk::default()
-                };
-                let _ = screen.app.ui().draw_walk(cx, scope, screen_walk);
+            let closing_offset =
+                host_w * self.state.stack.closing_offset_fraction(now).unwrap_or(0.0);
+            for (index, screen) in self.state.stack.screens_mut().iter_mut().enumerate() {
+                let offset = if index + 1 == count { top_offset } else { 0.0 };
+                draw_over(cx, scope, screen, slid(offset));
             }
-            if let Some(closing) = self.state.stack.closing() {
-                let offset_x =
-                    host_w * self.state.stack.closing_offset_fraction(now).unwrap_or(0.0);
-                let screen_walk = Walk {
-                    width: Size::Fill,
-                    height: Size::Fill,
-                    margin: Margin {
-                        left: offset_x,
-                        top: 0.0,
-                        right: 0.0,
-                        bottom: 0.0,
-                    },
-                    ..Walk::default()
-                };
-                let _ = closing.app.ui().draw_walk(cx, scope, screen_walk);
+            if let Some(closing) = self.state.stack.closing_mut() {
+                draw_over(cx, scope, closing, slid(closing_offset));
             }
-        } else if let Some(screen) = self.state.stack.top() {
+        } else if let Some(screen) = self.state.stack.top_mut() {
             let body = content_size(false, (screen.width, screen.height), host.size);
             let (panel_w, body_h) = (body.x, body.y);
             let panel_h = body_h + MODAL_HEADER_HEIGHT;
@@ -395,7 +455,7 @@ impl Widget for CrawradScreenHost {
                 },
                 ..Walk::default()
             };
-            let _ = screen.app.ui().draw_walk(cx, scope, body_walk);
+            draw_over(cx, scope, screen, body_walk);
         }
         self.draw_bg.end(cx);
         DrawStep::done()
@@ -557,11 +617,20 @@ impl CrawradScreenHostRef {
             let now = cx.seconds_since_app_start();
             inner.state.stack.advance(now);
             inner.state.sync_timer(cx);
+            if !inner.state.stack.is_animating()
+                && inner.state.sync_slide_mode(ScreenPlatform::current())
+            {
+                inner.state.announce_geometry(cx);
+            }
             inner.redraw(cx);
         }
         if let Event::WindowGeomChange(window) = event {
             inner.state.geometry = Some(window.clone());
+            let mode_changed = inner.state.sync_slide_mode(ScreenPlatform::current());
             inner.state.announce_geometry(cx);
+            if mode_changed && inner.has_any_visible() {
+                inner.redraw(cx);
+            }
             return;
         }
         for screen in inner.state.stack.screens_mut() {

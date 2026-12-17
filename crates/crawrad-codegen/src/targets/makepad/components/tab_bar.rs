@@ -176,15 +176,25 @@ fn extract_tabs(node: &Node) -> Vec<(String, String)> {
     }
 }
 
-fn linked_page_control(doc: &Document, node: &Node) -> Option<(String, Vec<String>)> {
+fn linked_page_control_node<'a>(doc: &'a Document, node: &Node) -> Option<&'a Node> {
     let target = match node.props.get("page_control") {
         Some(Value::Ref(s) | Value::Str(s)) if !s.trim().is_empty() => s.as_str(),
         _ => return None,
     };
-    let pgc = doc
-        .node(target)
+    doc.node(target)
         .or_else(|| doc.node_by_name(target))
-        .filter(|n| n.class == "PageControl")?;
+        .filter(|n| n.class == "PageControl")
+}
+
+/// Returns `true` when any `TabBar` in `doc` links to the `PageControl` with `pgc_id`.
+pub(super) fn links_page_control(doc: &Document, pgc_id: &str) -> bool {
+    doc.nodes.values().any(|n| {
+        n.class == "TabBar" && linked_page_control_node(doc, n).is_some_and(|pgc| pgc.id == pgc_id)
+    })
+}
+
+fn linked_page_control(doc: &Document, node: &Node) -> Option<(String, Vec<String>)> {
+    let pgc = linked_page_control_node(doc, node)?;
     let pgc_field = identificador(pgc.name()).ok()?;
     let sheets = super::page_control::sheet_fields(doc, pgc);
     Some((pgc_field, sheets))

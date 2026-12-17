@@ -9,7 +9,7 @@ use crawrad_ir::{Document, Node};
 /// What this class paints behind the children it holds (#33): the
 /// floating label's patch is cut out of exactly this colour, so the
 /// emitter below and `fills_background` must never drift apart.
-pub const BACKGROUND: &str = "#252526";
+pub const BACKGROUND: &str = "(CRAWRAD_COLOR_STATUS_BAR_BG)";
 
 pub struct StatusBarCodegen;
 
@@ -137,7 +137,7 @@ impl MakepadComponentCodegen for StatusBarCodegen {
                      \x20                       padding: {{ left: 4.0, right: 4.0 }},\n\
                      \x20                       t = <Label> {{\n\
                      \x20                           width: Fit, height: Fit,\n\
-                     \x20                           draw_text: {{ color: #cccccc, text_style: {{ font_size: 9.0 }} }},\n\
+                     \x20                           draw_text: {{ color: (CRAWRAD_COLOR_STATUS_BAR_FG), text_style: {{ font_size: 9.0 }} }},\n\
                      \x20                           text: \"\"\n\
                      \x20                       }}\n\
                      \x20                   }}\n"
@@ -154,7 +154,7 @@ impl MakepadComponentCodegen for StatusBarCodegen {
              \x20               draw_bg: {{ color: {BACKGROUND} }},\n\
              \x20               lbl = <Label> {{\n\
              \x20                   width: Fill, height: Fill,\n\
-             \x20                   draw_text: {{ color: #cccccc, text_style: {{ font_size: 9.0 }} }},\n\
+             \x20                   draw_text: {{ color: (CRAWRAD_COLOR_STATUS_BAR_FG), text_style: {{ font_size: 9.0 }} }},\n\
              \x20                   text: \"{txt_esc}\"\n\
              \x20               }}\n\
              {row}\

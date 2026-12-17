@@ -20,7 +20,7 @@ live_design! {
 
     pub CrawradRadioGroup = <CrawradRadioGroupBase> {
         width: Fill, height: Fill,
-        draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }
+        draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }
     }
 }
 
@@ -98,15 +98,41 @@ pub fn cells(w: f32, h: f32, n: usize, columns: i64) -> Vec<(f32, f32, f32, f32)
 
 #[crawrad_note::note("radio-group-commands")]
 pub fn commands(state: &GroupState, w: f32, h: f32, caption_w: f32) -> Vec<Command> {
+    commands_with_theme(state, w, h, caption_w, [0xcd, 0xd6, 0xf4, 0xff])
+}
+
+/// Builds the paint commands for a [`CrawradRadioGroup`] using `theme_text` as
+/// the default enabled text colour when `state.text` is unset.
+pub fn commands_with_theme(
+    state: &GroupState,
+    w: f32,
+    h: f32,
+    caption_w: f32,
+    theme_text: [u8; 4],
+) -> Vec<Command> {
+    let light = theme_text[0] < 128 && theme_text[1] < 128 && theme_text[2] < 128;
     let line = if state.enabled {
-        [0x7f, 0x84, 0x9c, 0xff]
+        if light {
+            [0x64, 0x74, 0x8b, 0xff]
+        } else {
+            [0x7f, 0x84, 0x9c, 0xff]
+        }
+    } else if light {
+        [0x94, 0xa3, 0xb8, 0xff]
     } else {
         [0x45, 0x47, 0x5a, 0xff]
+    };
+    let circle_fill = if light {
+        [0xff, 0xff, 0xff, 0xff]
+    } else {
+        [0x18, 0x18, 0x25, 0xff]
     };
     let text = if state.text[3] > 0 {
         state.text
     } else if state.enabled {
-        [0xcd, 0xd6, 0xf4, 0xff]
+        theme_text
+    } else if light {
+        [0x94, 0xa3, 0xb8, 0xff]
     } else {
         [0x6c, 0x70, 0x86, 0xff]
     };
@@ -157,7 +183,7 @@ pub fn commands(state: &GroupState, w: f32, h: f32, caption_w: f32) -> Vec<Comma
             x: x + MARK / 2.0,
             y: cy,
             r: MARK / 2.0,
-            fill: Some([0x18, 0x18, 0x25, 0xff]),
+            fill: Some(circle_fill),
             stroke: Some((line, 1.0)),
         });
         if state.index == i as i64 {
@@ -270,11 +296,19 @@ impl Widget for CrawradRadioGroup {
             )
             .size_in_lpxs
             .width;
-        let commands = commands(
+        let c = self.draw_text.color;
+        let theme_text = [
+            (c.x.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (c.y.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (c.z.clamp(0.0, 1.0) * 255.0).round() as u8,
+            (c.w.clamp(0.0, 1.0) * 255.0).round() as u8,
+        ];
+        let commands = commands_with_theme(
             &self.state,
             rect.size.x as f32,
             rect.size.y as f32,
             caption_w,
+            theme_text,
         );
         paint(
             cx,

@@ -7,7 +7,7 @@ author:
 created: 
 title: "FORM_BG_COLOR"
 tags: []
-signature: "pub const FORM_BG_COLOR : & str = \"#242424\""
+signature: "pub const FORM_BG_COLOR : & str = \"(CRAWRAD_COLOR_FORM_BG)\""
 ---
 
 Default window background color for Makepad apps.
@@ -17,5 +17,5 @@ Default window background color for Makepad apps.
 ```rust
 use crawrad_codegen::targets::makepad::drawing::FORM_BG_COLOR;
 
-assert!(FORM_BG_COLOR.starts_with('#'));
+assert!(FORM_BG_COLOR.starts_with("(CRAWRAD_COLOR_"));
 ```

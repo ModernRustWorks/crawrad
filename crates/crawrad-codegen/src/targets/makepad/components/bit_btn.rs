@@ -101,8 +101,8 @@ impl MakepadComponentCodegen for BitBtnCodegen {
             "            {field} = <Button> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
-             \x20               draw_bg: {{ color: #2b2d30 }},\n\
-             \x20               draw_text: {{ color: #d4d4d4, text_style: {{ font_size: 9.0 }} }},\n\
+             \x20               draw_bg: {{ color: (CRAWRAD_COLOR_BTN_BG) }},\n\
+             \x20               draw_text: {{ color: (CRAWRAD_COLOR_BTN_FG), text_style: {{ font_size: 9.0 }} }},\n\
              \x20               text: {lit_cap}\n\
              \x20           }}\n{}",
             crate::targets::makepad::glyph::dsl(&field, x, y, h)

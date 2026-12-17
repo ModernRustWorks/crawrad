@@ -131,7 +131,7 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
              \x20                   width: Fill, height: {BAR_HEIGHT:.1},\n\
              \x20                   flow: Right,\n\
              \x20                   show_bg: true,\n\
-             \x20                   draw_bg: {{ color: #2d2d30 }}\n",
+             \x20                   draw_bg: {{ color: (CRAWRAD_COLOR_MENU_BAR_BG) }}\n",
             identificador(m.name())?
         ));
         for t in tops {
@@ -140,7 +140,7 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
                  \x20                       width: Fit, height: Fill,\n\
                  \x20                       padding: {{ left: 8.0, right: 8.0 }},\n\
                  \x20                       draw_text: {{ text_style: {{ font_size: 9.0 }} }}\n\
-                 \x20                       draw_bg: {{ color_hover: #3e4250, color_down: #4a5068, color_focus: #0000, color_disabled: #0000 }}\n\
+                 \x20                       draw_bg: {{ color_hover: (CRAWRAD_COLOR_MENU_HOVER), color_down: (CRAWRAD_COLOR_MENU_DOWN), color_focus: #0000, color_disabled: #0000 }}\n\
                  \x20                       text: \"{}\"\n\
                  \x20                   }}\n",
                 identificador(t.name())?,
@@ -165,7 +165,7 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
              \x20                   flow: Down,\n\
              \x20                   padding: 3.0,\n\
              \x20                   show_bg: true,\n\
-             \x20                   draw_bg: {{ color: #2b2d33, border_size: 1.0, border_color: #4a4d55, border_radius: 3.0 }}\n",
+             \x20                   draw_bg: {{ color: (CRAWRAD_COLOR_MENU_BG), border_size: 1.0, border_color: (CRAWRAD_COLOR_MENU_BORDER), border_radius: 3.0 }}\n",
             l.id
         ));
         for i in &l.items {
@@ -176,7 +176,7 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
                      \x20                       width: Fill, height: 1.0,\n\
                      \x20                       margin: {{ top: 3.0, bottom: 3.0 }}\n\
                      \x20                       show_bg: true,\n\
-                     \x20                       draw_bg: {{ color: #5a5e68 }}\n\
+                     \x20                       draw_bg: {{ color: (CRAWRAD_COLOR_MENU_SEP) }}\n\
                      \x20                   }}\n"
                 ));
             } else {
@@ -186,7 +186,7 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
                      \x20                       align: {{ x: 0.0, y: 0.5 }},\n\
                      \x20                       padding: {{ left: 6.0, right: 10.0 }},\n\
                      \x20                       draw_text: {{ text_style: {{ font_size: 9.0 }} }}\n\
-                     \x20                       draw_bg: {{ color_hover: #3e4250, color_down: #4a5068, color_focus: #0000, color_disabled: #0000 }}\n\
+                     \x20                       draw_bg: {{ color_hover: (CRAWRAD_COLOR_MENU_HOVER), color_down: (CRAWRAD_COLOR_MENU_DOWN), color_focus: #0000, color_disabled: #0000 }}\n\
                      \x20                       text: \"{}\"\n\
                      \x20                   }}\n",
                     escaped(&caption(i))

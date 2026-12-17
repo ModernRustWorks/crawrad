@@ -7,7 +7,7 @@ author:
 created: 
 title: "INPUT_BG_COLOR"
 tags: []
-signature: "pub const INPUT_BG_COLOR : & str = \"#181825\""
+signature: "pub const INPUT_BG_COLOR : & str = \"(CRAWRAD_COLOR_INPUT_BG)\""
 ---
 
 Input and list background color.
@@ -17,5 +17,5 @@ Input and list background color.
 ```rust
 use crawrad_codegen::targets::makepad::drawing::INPUT_BG_COLOR;
 
-assert!(INPUT_BG_COLOR.starts_with('#'));
+assert!(INPUT_BG_COLOR.starts_with("(CRAWRAD_COLOR_"));
 ```

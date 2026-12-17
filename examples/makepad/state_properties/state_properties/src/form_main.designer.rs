@@ -1505,12 +1505,12 @@ live_design! {
             // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow
             // window it leaves no room and the title is not drawn at all.
             caption_bar = { caption_label = { label = { text: "Form1", margin: {left: 0} } } },
-            pass: {clear_color: #242424},
+            pass: {clear_color: (CRAWRAD_COLOR_FORM_BG)},
             body = <View> {
                 flow: Overlay,
                 width: Fill, height: Fill,
                 show_bg: true,
-                draw_bg: { color: #242424 },
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) },
                 scroll_bars: <ScrollBars> {
                     show_scroll_x: false,
                     show_scroll_y: true,
@@ -1627,7 +1627,7 @@ live_design! {
                 width: 230, height: 44,
                 align: { x: 0.0, y: 1.0 },
                 show_bg: true,
-                draw_bg: { color: #1e1e1e },
+                draw_bg: { color: (CRAWRAD_COLOR_PROGRESS_TRACK) },
                 bar = <View> {
                     width: 0.0, height: Fill,
                     show_bg: true,
@@ -1639,12 +1639,12 @@ live_design! {
                 width: 230, height: 44
                 flow: Right
                 show_bg: true
-                draw_bg: { color: #181825 }
+                draw_bg: { color: (CRAWRAD_COLOR_SCROLLBAR_BG) }
                 btn_prev = <Button> {
                     width: 16.0, height: Fill
                     margin: 0.0, padding: 0.0
                     align: {x: 0.5, y: 0.5}
-                    draw_bg: { border_radius: 0.0, border_size: 0.0, color: #242436, color_hover: #313244 }
+                    draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
                     text: "<"
                 }
                 track = <View> {
@@ -1652,18 +1652,18 @@ live_design! {
                     flow: Overlay
                     cursor: Hand
                     show_bg: true
-                    draw_bg: { color: #1e1e2e }
+                    draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
                     thumb = <View> {
                         width: 32.0, height: Fill
                         show_bg: true
-                        draw_bg: { color: #45475a }
+                        draw_bg: { color: (CRAWRAD_COLOR_SCROLL_BORDER) }
                     }
                 }
                 btn_next = <Button> {
                     width: 16.0, height: Fill
                     margin: 0.0, padding: 0.0
                     align: {x: 0.5, y: 0.5}
-                    draw_bg: { border_radius: 0.0, border_size: 0.0, color: #242436, color_hover: #313244 }
+                    draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
                     text: ">"
                 }
             }
@@ -1726,8 +1726,8 @@ live_design! {
             bit_btn1 = <Button> {
                 margin: {left: 540, top: 132}
                 width: 230, height: 44
-                draw_bg: { color: #2b2d30 },
-                draw_text: { color: #d4d4d4, text_style: { font_size: 9.0 } },
+                draw_bg: { color: (CRAWRAD_COLOR_BTN_BG) },
+                draw_text: { color: (CRAWRAD_COLOR_BTN_FG), text_style: { font_size: 9.0 } },
                 text: "bit_btn1"
             }
             bit_btn1_glyph = <View> {
@@ -1740,8 +1740,8 @@ live_design! {
             speed_button1 = <Button> {
                 margin: {left: 800, top: 436}
                 width: 230, height: 44
-                draw_bg: { color: #1e1e1e, color_hover: #2c2c34, color_down: #2e477a },
-                draw_text: { color: #cccccc, text_style: { font_size: 9.0 } },
+                draw_bg: { color: (CRAWRAD_COLOR_SPEED_BTN_BG), color_hover: (CRAWRAD_COLOR_SPEED_BTN_HOVER), color_down: (CRAWRAD_COLOR_SPEED_BTN_DOWN) },
+                draw_text: { color: (CRAWRAD_COLOR_STATUS_BAR_FG), text_style: { font_size: 9.0 } },
                 text: "speed_button1"
             }
             speed_button1_glyph = <View> {
@@ -1859,7 +1859,7 @@ live_design! {
                 width: 230, height: 120
                 flow: Overlay
                 show_bg: true
-                draw_bg: { color: #252538 }
+                draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
                 label = <Label> {
                     align: {x: 0.5, y: 0.5}
                     text: ""
@@ -1870,7 +1870,7 @@ live_design! {
                 width: 230, height: 120
                 flow: Overlay
                 show_bg: true
-                draw_bg: { color: #1e1e2e }
+                draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
                 title = <Label> {
                     margin: {left: 8.0, top: 4.0}
                     text: "GroupBox"
@@ -1881,7 +1881,7 @@ live_design! {
                 width: 230, height: 160
                 flow: Overlay
                 show_bg: true
-                draw_bg: { color: #1e1e2e }
+                draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
                 body = <View> {
                     width: Fill, height: Fill
                     flow: Overlay
@@ -1907,13 +1907,14 @@ live_design! {
                 width: 230, height: 200
                 flow: Overlay
                 show_bg: true
-                draw_bg: { color: #242424 }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
                 tabs_header = <View> {
+                    visible: true
                     margin: { top: 0.0 }
                     width: Fill, height: 24.0
                     flow: Right
                     show_bg: true
-                    draw_bg: { color: #1e1e2e }
+                    draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
                     tab_0_cell = <View> {
                         width: 92.0, height: 24.0
                         flow: Overlay
@@ -1922,9 +1923,9 @@ live_design! {
                             padding: {left: 12.0, top: 4.0, right: 12.0, bottom: 4.0}
                             draw_bg: {
                                 border_radius: 0.0
-                                color: #313244
+                                color: (CRAWRAD_COLOR_TAB_ACTIVE_BG)
                             }
-                            draw_text: { color: #89b4fa }
+                            draw_text: { color: (CRAWRAD_COLOR_TAB_ACTIVE_FG) }
                             text: "TabSheet1"
                         }
                         tab_0_mark = <View> {
@@ -1932,25 +1933,25 @@ live_design! {
                             width: Fill, height: 2.0
                             margin: { top: 22.0 }
                             show_bg: true
-                            draw_bg: { color: #89b4fa }
+                            draw_bg: { color: (CRAWRAD_COLOR_TAB_ACTIVE_FG) }
                         }
                         tab_0_ring = <RoundedView> {
                             visible: false
                             width: Fill, height: Fill
                             show_bg: true
-                            draw_bg: { color: #0000, border_radius: 0.0, border_size: 1.0, border_color: #89b4fa }
+                            draw_bg: { color: #0000, border_radius: 0.0, border_size: 1.0, border_color: (CRAWRAD_COLOR_TAB_ACTIVE_FG) }
                         }
                     }
                     tabs_fill = <View> { width: Fill, height: 24.0 }
-                    tab_scroll_left = <Button> { visible: false, width: 16.0, height: 24.0, padding: {left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}, draw_bg: { border_radius: 0.0, color: #181825 }, draw_text: { color: #7f849c }, text: "<" }
-                    tab_scroll_right = <Button> { visible: false, width: 16.0, height: 24.0, padding: {left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}, draw_bg: { border_radius: 0.0, color: #181825 }, draw_text: { color: #7f849c }, text: ">" }
+                    tab_scroll_left = <Button> { visible: false, width: 16.0, height: 24.0, padding: {left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}, draw_bg: { border_radius: 0.0, color: (CRAWRAD_COLOR_TAB_INACTIVE_BG) }, draw_text: { color: (CRAWRAD_COLOR_TAB_INACTIVE_FG) }, text: "<" }
+                    tab_scroll_right = <Button> { visible: false, width: 16.0, height: 24.0, padding: {left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}, draw_bg: { border_radius: 0.0, color: (CRAWRAD_COLOR_TAB_INACTIVE_BG) }, draw_text: { color: (CRAWRAD_COLOR_TAB_INACTIVE_FG) }, text: ">" }
                 }
                 pages_body = <View> {
                     margin: { top: 24.0 }
                     width: Fill, height: 176
                     flow: Overlay
                     show_bg: true
-                    draw_bg: { color: #242424 }
+                    draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
                 }
             }
             scroll_box1 = <RectView> {
@@ -1958,7 +1959,7 @@ live_design! {
                 width: 230, height: 150
                 flow: Overlay
                 show_bg: true
-                draw_bg: { color: #1e1e2e, border_size: 1.0, border_color: #45475a }
+                draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT), border_size: 1.0, border_color: (CRAWRAD_COLOR_SCROLL_BORDER) }
                 scroll_bars: <ScrollBars> {
                     show_scroll_x: true
                     show_scroll_y: true
@@ -1968,7 +1969,7 @@ live_design! {
                 margin: {left: 1060, top: 70}
                 width: 230, height: 100,
                 show_bg: true,
-                draw_bg: { color: #252538 }
+                draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
                 cursor: RowResize
             }
             drawer1_scrim = <CrawradScrim> {
@@ -1992,8 +1993,8 @@ live_design! {
                     width: Fill, height: Fill
                     show_bg: true
                     draw_bg: {
-                        color: #2f2f45,
-                        border_color: #6e7290,
+                        color: (CRAWRAD_COLOR_CHROME_BG),
+                        border_color: (CRAWRAD_COLOR_CHROME_BORDER),
                         border_size: 1.0,
                     }
                 }
@@ -2009,7 +2010,7 @@ live_design! {
                             padding: 0, margin: 0
                             draw_text: {
                                 text_style: <THEME_FONT_BOLD> { font_size: 10.0 },
-                                color: #f2f2fa,
+                                color: (CRAWRAD_COLOR_TITLE_TEXT),
                             }
                             text: "Drawer"
                         }
@@ -2023,14 +2024,14 @@ live_design! {
                                 text: ""
                             }
                             close_icon = <CrawradIconClose> {
-                                draw_icon: { color: #a6adc7 }
+                                draw_icon: { color: (CRAWRAD_COLOR_ICON_MUTED) }
                             }
                         }
                     }
                     divider = <View> {
                         width: Fill, height: 1.0
                         show_bg: true
-                        draw_bg: { color: #6e729099 }
+                        draw_bg: { color: (CRAWRAD_COLOR_CHROME_DIVIDER) }
                     }
                 }
             }
@@ -2050,10 +2051,10 @@ live_design! {
                 width: 230, height: 44,
                 flow: Overlay,
                 show_bg: true,
-                draw_bg: { color: #252526 },
+                draw_bg: { color: (CRAWRAD_COLOR_STATUS_BAR_BG) },
                 lbl = <Label> {
                     width: Fill, height: Fill,
-                    draw_text: { color: #cccccc, text_style: { font_size: 9.0 } },
+                    draw_text: { color: (CRAWRAD_COLOR_STATUS_BAR_FG), text_style: { font_size: 9.0 } },
                     text: ""
                 }
             }
@@ -2062,7 +2063,7 @@ live_design! {
                 width: 230, height: 44,
                 flow: Overlay,
                 show_bg: true,
-                draw_bg: { color: #2d3139 }
+                draw_bg: { color: (CRAWRAD_COLOR_TOOL_BAR_BG) }
             }
             color_box1 = <View> {
                 margin: {left: 280, top: 488}

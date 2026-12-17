@@ -9,7 +9,7 @@ use crawrad_ir::{Document, Node, Value};
 /// What this class paints behind the children it holds (#33): the
 /// floating label's patch is cut out of exactly this colour, so the
 /// emitter below and `fills_background` must never drift apart.
-pub const BACKGROUND: &str = "#1e1e2e";
+pub const BACKGROUND: &str = "(CRAWRAD_COLOR_SURFACE_ALT)";
 
 pub struct PageControlCodegen;
 
@@ -97,6 +97,10 @@ impl MakepadComponentCodegen for TabSheetCodegen {
         emit_tab_sheet_default(node)
     }
 
+    fn emit_default_doc(&self, doc: &Document, node: &Node) -> String {
+        emit_tab_sheet_default_doc(doc, node)
+    }
+
     fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
         String::new()
     }
@@ -171,6 +175,19 @@ pub fn struct_definition() -> String {
 }
 
 pub fn emit_tab_sheet_default(node: &Node) -> String {
+    emit_tab_sheet_default_with(node, None)
+}
+
+fn emit_tab_sheet_default_doc(doc: &Document, node: &Node) -> String {
+    let linked = doc.nodes.values().any(|n| {
+        n.class == "PageControl"
+            && n.children.contains(&node.id)
+            && super::tab_bar::links_page_control(doc, &n.id)
+    });
+    emit_tab_sheet_default_with(node, linked.then_some(false))
+}
+
+fn emit_tab_sheet_default_with(node: &Node, tab_visible_override: Option<bool>) -> String {
     let vis = layout::is_visible(node);
     let en = layout::is_enabled(node);
     let txt = layout::text(node);
@@ -181,11 +198,20 @@ pub fn emit_tab_sheet_default(node: &Node) -> String {
         format!("text: {txt_lit}.to_string()"),
     ];
     let desc = crawrad_registry::components::tab_sheet();
-    inits.extend(util::catalogue_inits(
-        node,
-        &desc,
-        &["visible", "enabled", "text"],
-    ));
+    if let Some(tab_vis) = tab_visible_override {
+        inits.push(format!("tab_visible: {tab_vis}"));
+        inits.extend(util::catalogue_inits(
+            node,
+            &desc,
+            &["visible", "enabled", "text", "tab_visible"],
+        ));
+    } else {
+        inits.extend(util::catalogue_inits(
+            node,
+            &desc,
+            &["visible", "enabled", "text"],
+        ));
+    }
     let body = inits.join(", ");
     format!("TabSheet {{ {body} }}")
 }
@@ -400,14 +426,18 @@ pub fn emit_dsl(
         tabs
     };
 
+    let linked_to_tab_bar = super::tab_bar::links_page_control(doc, &node.id);
+    let strip_visible = !linked_to_tab_bar;
+
     dsl.push_str(&format!(
         "            {name} = <View> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
          \x20               flow: Overlay\n\
          \x20               show_bg: true\n\
-         \x20               draw_bg: {{ color: #242424 }}\n\
+         \x20               draw_bg: {{ color: (CRAWRAD_COLOR_FORM_BG) }}\n\
          \x20               tabs_header = <View> {{\n\
+         \x20                   visible: {strip_visible}\n\
          \x20                   margin: {{ top: {strip_top:.1} }}\n\
          \x20                   width: Fill, height: 24.0\n\
          \x20                   flow: Right\n\
@@ -425,8 +455,16 @@ pub fn emit_dsl(
 
     for (i, (_tab_name, title)) in tabs_list.iter().enumerate() {
         let is_active = i == active;
-        let bg = if is_active { "#313244" } else { "#181825" };
-        let fg = if is_active { "#89b4fa" } else { "#7f849c" };
+        let bg = if is_active {
+            "(CRAWRAD_COLOR_TAB_ACTIVE_BG)"
+        } else {
+            "(CRAWRAD_COLOR_TAB_INACTIVE_BG)"
+        };
+        let fg = if is_active {
+            "(CRAWRAD_COLOR_TAB_ACTIVE_FG)"
+        } else {
+            "(CRAWRAD_COLOR_TAB_INACTIVE_FG)"
+        };
         let title_esc = title.replace('\\', "\\\\").replace('"', "\\\"");
         dsl.push_str(&format!(
             "                    tab_{i}_cell = <View> {{\n\
@@ -447,32 +485,36 @@ pub fn emit_dsl(
              \x20                           width: Fill, height: 2.0\n\
              \x20                           margin: {{ top: 22.0 }}\n\
              \x20                           show_bg: true\n\
-             \x20                           draw_bg: {{ color: #89b4fa }}\n\
+             \x20                           draw_bg: {{ color: (CRAWRAD_COLOR_TAB_ACTIVE_FG) }}\n\
              \x20                       }}\n\
              \x20                       tab_{i}_ring = <RoundedView> {{\n\
              \x20                           visible: false\n\
              \x20                           width: Fill, height: Fill\n\
              \x20                           show_bg: true\n\
-             \x20                           draw_bg: {{ color: #0000, border_radius: 0.0, border_size: 1.0, border_color: #89b4fa }}\n\
+             \x20                           draw_bg: {{ color: #0000, border_radius: 0.0, border_size: 1.0, border_color: (CRAWRAD_COLOR_TAB_ACTIVE_FG) }}\n\
              \x20                       }}\n\
              \x20                   }}\n"
         ));
     }
     dsl.push_str(&format!(
         "                    tabs_fill = <View> {{ width: Fill, height: 24.0 }}\n\
-         \x20                   tab_scroll_left = <Button> {{ visible: false, width: {btn_w:.1}, height: 24.0, padding: {{left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}}, draw_bg: {{ border_radius: 0.0, color: #181825 }}, draw_text: {{ color: #7f849c }}, text: \"<\" }}\n\
-         \x20                   tab_scroll_right = <Button> {{ visible: false, width: {btn_w:.1}, height: 24.0, padding: {{left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}}, draw_bg: {{ border_radius: 0.0, color: #181825 }}, draw_text: {{ color: #7f849c }}, text: \">\" }}\n"
+         \x20                   tab_scroll_left = <Button> {{ visible: false, width: {btn_w:.1}, height: 24.0, padding: {{left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}}, draw_bg: {{ border_radius: 0.0, color: (CRAWRAD_COLOR_TAB_INACTIVE_BG) }}, draw_text: {{ color: (CRAWRAD_COLOR_TAB_INACTIVE_FG) }}, text: \"<\" }}\n\
+         \x20                   tab_scroll_right = <Button> {{ visible: false, width: {btn_w:.1}, height: 24.0, padding: {{left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}}, draw_bg: {{ border_radius: 0.0, color: (CRAWRAD_COLOR_TAB_INACTIVE_BG) }}, draw_text: {{ color: (CRAWRAD_COLOR_TAB_INACTIVE_FG) }}, text: \">\" }}\n"
     ));
     dsl.push_str("                }\n");
 
-    let client_h = (h - 24.0).max(0.0);
+    let (pages_body_top, client_h) = if linked_to_tab_bar {
+        (0.0, h.max(0.0))
+    } else {
+        (pages_top, (h - 24.0).max(0.0))
+    };
     dsl.push_str(&format!(
         "                pages_body = <View> {{\n\
-         \x20                   margin: {{ top: {pages_top:.1} }}\n\
+         \x20                   margin: {{ top: {pages_body_top:.1} }}\n\
          \x20                   width: Fill, height: {client_h}\n\
          \x20                   flow: Overlay\n\
          \x20                   show_bg: true\n\
-         \x20                   draw_bg: {{ color: #242424 }}\n"
+         \x20                   draw_bg: {{ color: (CRAWRAD_COLOR_FORM_BG) }}\n"
     ));
 
     let tab_nodes: Vec<&Node> = node

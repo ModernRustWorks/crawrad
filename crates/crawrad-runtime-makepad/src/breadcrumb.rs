@@ -37,19 +37,19 @@ live_design! {
         chevron_current_text: #ffffff,
         draw_block: <DrawChevronBlock> {}
         draw_text: {
-            color: #89b4fa,
+            color: (CRAWRAD_COLOR_TAB_ACTIVE_FG),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         draw_hover: {
-            color: #b4befe,
+            color: (CRAWRAD_COLOR_LINK_HOVER),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         draw_current: {
-            color: #cdd6f4,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         draw_separator: {
-            color: #6c7086,
+            color: (CRAWRAD_COLOR_SUBTLE_TEXT),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
     }

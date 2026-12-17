@@ -229,3 +229,43 @@ fn disabled_text_is_dimmed_but_never_painted_in_a_surface_colour() {
         );
     }
 }
+
+/// The component colours moved from the emitters to the theme (#313) so that
+/// the browser could have light ones. On the dark theme they are the numbers
+/// the emitters always wrote.
+#[test]
+fn the_dark_component_colours_are_the_ones_the_emitters_wrote() {
+    let dark = include_str!("../../theme_dark.rs");
+    for (name, colour) in [
+        ("FORM_BG", "#242424"),
+        ("PANEL_BG", "#252538"),
+        ("SURFACE_ALT", "#1e1e2e"),
+        ("INPUT_BG", "#181825"),
+        ("BORDER", "#3b3b4f"),
+        ("TAB_ACTIVE_FG", "#89b4fa"),
+        ("TOOL_BAR_BG", "#2d3139"),
+        ("TOAST_BG", "#f0f1f3"),
+    ] {
+        let line = format!("pub CRAWRAD_COLOR_{name} = {colour}\n");
+        assert!(
+            dark.replace("\r\n", "\n").contains(&line),
+            "missing: {line}"
+        );
+    }
+}
+
+/// A colour named in one theme only is a live_design error, and those are silent.
+#[test]
+fn both_themes_name_the_same_component_colours() {
+    let names = |source: &str| -> Vec<String> {
+        source
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("pub CRAWRAD_COLOR_"))
+            .filter_map(|rest| rest.split_whitespace().next().map(str::to_string))
+            .collect()
+    };
+    let dark = names(include_str!("../../theme_dark.rs"));
+    let light = names(include_str!("../../theme_light.rs"));
+    assert!(!dark.is_empty());
+    assert_eq!(dark, light);
+}

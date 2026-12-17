@@ -28,7 +28,7 @@ live_design! {
         width: Fill, height: Fill,
         draw_cell: {
             color: #00000000,
-            border_color: #45475a
+            border_color: (CRAWRAD_COLOR_SCROLL_BORDER)
         }
         draw_cell_current: {
             color: #3a598c,
@@ -36,10 +36,10 @@ live_design! {
         }
         draw_cell_hover: {
             color: #00000000,
-            border_color: #89b4fa
+            border_color: (CRAWRAD_COLOR_TAB_ACTIVE_FG)
         }
         draw_text: {
-            color: #cdd6f4,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         draw_current: {
@@ -47,7 +47,7 @@ live_design! {
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         draw_disabled: {
-            color: #6c7086,
+            color: (CRAWRAD_COLOR_SUBTLE_TEXT),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
     }

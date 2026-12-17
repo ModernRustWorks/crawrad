@@ -7,7 +7,7 @@ author:
 created: 
 title: "PANEL_BG_COLOR"
 tags: []
-signature: "pub const PANEL_BG_COLOR : & str = \"#252538\""
+signature: "pub const PANEL_BG_COLOR : & str = \"(CRAWRAD_COLOR_PANEL_BG)\""
 ---
 
 Default background color for panels and groupings.
@@ -17,5 +17,5 @@ Default background color for panels and groupings.
 ```rust
 use crawrad_codegen::targets::makepad::drawing::PANEL_BG_COLOR;
 
-assert!(PANEL_BG_COLOR.starts_with('#'));
+assert!(PANEL_BG_COLOR.starts_with("(CRAWRAD_COLOR_"));
 ```

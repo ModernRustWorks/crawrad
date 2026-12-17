@@ -28,10 +28,10 @@ live_design! {
         // (view_ui.rs, MIT OR Apache-2.0) — a widget type cannot inherit
         // another's `draw_bg`, so it is restated here.
         draw_bg: {
-            color: #2f2f45
+            color: (CRAWRAD_COLOR_CHROME_BG)
             uniform border_radius: 8.0
             uniform border_size: 1.0
-            uniform border_color: #6e7290
+            uniform border_color: (CRAWRAD_COLOR_CHROME_BORDER)
             uniform shadow_color: #00000033
             uniform shadow_radius: 4.0
             uniform shadow_offset: vec2(0.0, 2.0)
@@ -76,12 +76,12 @@ live_design! {
                 padding: { left: 12.0, top: 6.0, right: 12.0 },
                 title = <Label> {
                     padding: 0, margin: 0,
-                    draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 10.0 }, color: #f2f2fa }
+                    draw_text: { text_style: <THEME_FONT_BOLD> { font_size: 10.0 }, color: (CRAWRAD_COLOR_TITLE_TEXT) }
                     text: "Card"
                 }
                 subtitle = <Label> {
                     padding: 0, margin: 0,
-                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }, color: #a6adc7 }
+                    draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }, color: (CRAWRAD_COLOR_ICON_MUTED) }
                     text: ""
                 }
             }
@@ -89,7 +89,7 @@ live_design! {
                 margin: { top: 27.0 },
                 width: Fill, height: 1.0,
                 show_bg: true,
-                draw_bg: { color: #6e729099 }
+                draw_bg: { color: (CRAWRAD_COLOR_CHROME_DIVIDER) }
             }
         }
     }
