@@ -14,6 +14,17 @@ use crawrad_registry::{PlatformFamily, Registry};
 /// Form width threshold below which a mobile form is treated as a phone screen.
 const PHONE_FORM_WIDTH: f32 = 600.0;
 
+/// URL schemes for network databases that should not be reached directly from a mobile device.
+const NETWORK_DB_SCHEMES: &[&str] = &[
+    "postgres://",
+    "postgresql://",
+    "mysql://",
+    "mariadb://",
+    "mssql://",
+    "sqlserver://",
+    "tds://",
+];
+
 /// What a rule checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Rule {
@@ -26,6 +37,8 @@ pub enum Rule {
     LabelLink,
     /// A Grid on a phone-sized form in a mobile project.
     GridOnPhone,
+    /// A Connection to a network database (Postgres, MySQL, SQL Server) in a mobile project.
+    NetworkDbOnPhone,
 }
 
 impl Rule {
@@ -39,6 +52,7 @@ impl Rule {
             Self::NoOnClick => "No OnClick",
             Self::LabelLink => "FocusControl",
             Self::GridOnPhone => "Grid on phone",
+            Self::NetworkDbOnPhone => "Network database on phone",
         }
     }
 
@@ -173,6 +187,7 @@ pub fn check_for(
         c.click(n, &mut out);
         c.label_link(n, &mut out);
         c.grid_on_phone(n, &mut out);
+        c.network_db_on_phone(n, &mut out);
     }
     for parent in std::iter::once(doc.root.clone()).chain(doc.in_paint_order()) {
         let Some(p) = doc.node(&parent) else { continue };
@@ -505,6 +520,26 @@ impl Checker<'_> {
             nodes: vec![n.id.clone()],
             prop: None,
             text: "Grid on a phone screen: prefer a ListView".into(),
+            fix: None,
+        });
+    }
+
+    fn network_db_on_phone(&self, n: &Node, out: &mut Vec<Finding>) {
+        if !self.mobile || n.class != "Connection" {
+            return;
+        }
+        let Some(Value::Str(url)) = n.props.get("url") else {
+            return;
+        };
+        let url = url.trim().to_lowercase();
+        if !NETWORK_DB_SCHEMES.iter().any(|s| url.starts_with(s)) {
+            return;
+        }
+        out.push(Finding {
+            rule: Rule::NetworkDbOnPhone,
+            nodes: vec![n.id.clone()],
+            prop: Some("url"),
+            text: "Network database on a phone: put an API in between".into(),
             fix: None,
         });
     }
