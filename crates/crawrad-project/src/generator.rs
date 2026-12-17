@@ -266,7 +266,7 @@ pub fn plan_for(
     ir: &Document,
     package: &str,
 ) -> Result<Vec<crawrad_codegen::Arquivo>, crawrad_codegen::Erro> {
-    plan_for_with_bases(ir, package, &[], false)
+    plan_for_with_bases(ir, package, &[], false, None, None)
 }
 
 #[note("generator-plan-for-with-bases")]
@@ -275,9 +275,25 @@ fn plan_for_with_bases(
     package: &str,
     bases: &[Document],
     is_base: bool,
+    project_forms: Option<&crawrad_codegen::ProjectForms>,
+    main_doc: Option<&Document>,
 ) -> Result<Vec<crawrad_codegen::Arquivo>, crawrad_codegen::Erro> {
     use crawrad_codegen::Gerador as _;
-    project_generator().generate_with_bases(ir, package, catalog(), bases, is_base)
+    let generator = project_generator();
+    match project_forms {
+        Some(pf) => generator.generate_for_project(
+            ir,
+            &crawrad_codegen::ProjectGeneration {
+                crate_name: package,
+                registry: catalog(),
+                bases,
+                is_base,
+                project_forms: pf,
+                main_doc,
+            },
+        ),
+        None => generator.generate_with_bases(ir, package, catalog(), bases, is_base),
+    }
 }
 
 #[note("generator-load-bases")]
@@ -317,6 +333,30 @@ pub fn plan_with_prepass(
 ) {
     let is_base = is_base_of_any(destination, ir);
     let bases = load_bases(destination, ir);
+    let current_form = ir
+        .node(&ir.root)
+        .and_then(|r| crawrad_codegen::identificador(r.name()).ok());
+    let project_forms = destination
+        .zip(current_form.as_deref())
+        .map(|(d, name)| crawrad_codegen::ProjectForms::resolve_in(d, name));
+    let main_doc = match destination.zip(project_forms.as_ref()) {
+        Some((d, pf)) if Some(pf.main.as_str()) != current_form.as_deref() => {
+            let main_path = d.join("src").join(format!("{}.crawform", pf.main));
+            match Document::load(&main_path) {
+                Ok(doc) => Some(doc),
+                Err(e) => {
+                    return (
+                        Vec::new(),
+                        Err(crawrad_codegen::Erro::Message(format!(
+                            "form '{}': {e:?}",
+                            pf.main
+                        ))),
+                    );
+                }
+            }
+        }
+        _ => None,
+    };
     let expired = destination
         .map(|d| crawrad_codegen::stale_bindings_editing(d, ir, editing))
         .unwrap_or_default();
@@ -327,7 +367,17 @@ pub fn plan_with_prepass(
         destination.is_some_and(|d| d.join(crawrad_codegen::SCHEMA_SNAPSHOT_FILE).is_file()),
     );
     let (expired, files) = if expired.is_empty() {
-        (expired, plan_for_with_bases(ir, package, &bases, is_base))
+        (
+            expired,
+            plan_for_with_bases(
+                ir,
+                package,
+                &bases,
+                is_base,
+                project_forms.as_ref(),
+                main_doc.as_ref(),
+            ),
+        )
     } else {
         // A COPY, and not the open document: what writes into the document is
         // `crawrad-doc`, through a transaction, and that is where undo comes from
@@ -343,11 +393,107 @@ pub fn plan_with_prepass(
         }
         (
             expired,
-            plan_for_with_bases(&pruned, package, &bases, is_base),
+            plan_for_with_bases(
+                &pruned,
+                package,
+                &bases,
+                is_base,
+                project_forms.as_ref(),
+                main_doc.as_ref(),
+            ),
         )
     };
-    let files = files.map(|f| with_project_locales(destination, f));
+    let files = match (
+        files,
+        destination,
+        project_forms.as_ref(),
+        current_form.as_deref(),
+    ) {
+        (Ok(mut f), Some(d), Some(pf), Some(cur)) if pf.forms.len() > 1 => {
+            match complete_sibling_forms(d, package, pf, cur, main_doc.as_ref(), &mut f) {
+                Ok(()) => Ok(with_project_locales(destination, f)),
+                Err(e) => Err(e),
+            }
+        }
+        (other, _, _, _) => other.map(|f| with_project_locales(destination, f)),
+    };
     (expired, files)
+}
+
+/// Generates missing `<form>.designer.rs` / `<form>.rs` files for sibling forms
+/// declared in `main.rs`/`lib.rs`, and refreshes any Makepad sibling
+/// `.designer.rs` whose `app_main!(App);` presence disagrees with
+/// `project_forms.main`.
+fn complete_sibling_forms(
+    dir: &Path,
+    package: &str,
+    project_forms: &crawrad_codegen::ProjectForms,
+    current_form: &str,
+    main_doc: Option<&Document>,
+    files: &mut Vec<crawrad_codegen::Arquivo>,
+) -> Result<(), crawrad_codegen::Erro> {
+    use crawrad_codegen::Gerador as _;
+    let generator = project_generator();
+    let is_makepad = active_target() == crawrad_codegen::AlvoGerador::Makepad;
+
+    for other in &project_forms.forms {
+        if other == current_form {
+            continue;
+        }
+        let designer_rel =
+            PathBuf::from("src").join(format!("{other}{}", crawrad_codegen::SUFIXO_GERADO));
+        let user_rel = PathBuf::from("src").join(format!("{other}.rs"));
+        let designer_path = dir.join(&designer_rel);
+        let user_path = dir.join(&user_rel);
+
+        let missing_designer = !designer_path.is_file();
+        let missing_user = !user_path.is_file();
+        let makepad_mismatch = if is_makepad && !missing_designer {
+            let disk = std::fs::read_to_string(&designer_path).map_err(|e| {
+                crawrad_codegen::Erro::Message(format!(
+                    "form '{other}': cannot read {}: {e}",
+                    designer_path.display()
+                ))
+            })?;
+            let has_app_main = disk.contains("app_main!(App);");
+            let should_have = other == &project_forms.main;
+            has_app_main != should_have
+        } else {
+            false
+        };
+
+        if !missing_designer && !missing_user && !makepad_mismatch {
+            continue;
+        }
+
+        let form_path = dir.join("src").join(format!("{other}.crawform"));
+        let other_doc = Document::load(&form_path)
+            .map_err(|e| crawrad_codegen::Erro::Message(format!("form '{other}': {e:?}")))?;
+        let other_is_base = is_base_of_any(Some(dir), &other_doc);
+        let other_bases = load_bases(Some(dir), &other_doc);
+        let other_files = generator
+            .generate_for_project(
+                &other_doc,
+                &crawrad_codegen::ProjectGeneration {
+                    crate_name: package,
+                    registry: catalog(),
+                    bases: &other_bases,
+                    is_base: other_is_base,
+                    project_forms,
+                    main_doc,
+                },
+            )
+            .map_err(|e| crawrad_codegen::Erro::Message(format!("form '{other}': {e}")))?;
+
+        for file in other_files {
+            let wanted = (file.caminho == designer_rel && (missing_designer || makepad_mismatch))
+                || (file.caminho == user_rel && missing_user);
+            if wanted {
+                files.push(file);
+            }
+        }
+    }
+    Ok(())
 }
 
 // ------------------------------------------------------- the editor's side
@@ -639,10 +785,30 @@ pub fn generate_for_new_project_with(
     let _schema = crawrad_codegen::SchemaCheckScope::new(
         member.join(crawrad_codegen::SCHEMA_SNAPSHOT_FILE).is_file(),
     );
-    let files = target
-        .create_generator()
-        .gerar(doc, &package_name_in(member), catalog())
-        .map_err(|e| format!("project created, but the code was not generated: {e}"))?;
+    let current_form = doc
+        .node(&doc.root)
+        .and_then(|r| crawrad_codegen::identificador(r.name()).ok());
+    let files = match current_form {
+        Some(name) => {
+            let project_forms = crawrad_codegen::ProjectForms::resolve_in(member, &name);
+            let pkg = package_name_in(member);
+            target.create_generator().generate_for_project(
+                doc,
+                &crawrad_codegen::ProjectGeneration {
+                    crate_name: &pkg,
+                    registry: catalog(),
+                    bases: &[],
+                    is_base: false,
+                    project_forms: &project_forms,
+                    main_doc: None,
+                },
+            )
+        }
+        None => target
+            .create_generator()
+            .gerar(doc, &package_name_in(member), catalog()),
+    }
+    .map_err(|e| format!("project created, but the code was not generated: {e}"))?;
     let files = with_project_icon(member, files);
     let files = with_project_locales(Some(member), files);
     crawrad_codegen::escrever(member, &files)

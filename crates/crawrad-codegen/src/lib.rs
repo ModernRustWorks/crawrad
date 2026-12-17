@@ -51,6 +51,7 @@ pub mod emission;
 pub mod events;
 pub mod link;
 pub mod locales;
+pub mod project_forms;
 pub mod scaffold;
 pub mod schema_check;
 pub mod stamp;
@@ -63,6 +64,23 @@ pub use dependencies::{
     Dependencia, component_dependencies, dependencias_do_projeto, documento_tem_bindings,
     has_bound_controls, has_bound_grid, locale_dependencies, minimum_rustc,
 };
+pub use project_forms::{ProjectForms, update_manifest_main_form};
+
+/// Inputs for generating one form inside a project.
+pub struct ProjectGeneration<'a> {
+    /// Name of the Cargo crate being generated.
+    pub crate_name: &'a str,
+    /// Component registry.
+    pub registry: &'a crawrad_registry::Registry,
+    /// Base form documents for visual inheritance, nearest first.
+    pub bases: &'a [crawrad_ir::Document],
+    /// Whether another form in the project inherits from this form.
+    pub is_base: bool,
+    /// All forms in the project and which one `main()` opens.
+    pub project_forms: &'a ProjectForms,
+    /// Root document of `project_forms.main` when generating a secondary form.
+    pub main_doc: Option<&'a crawrad_ir::Document>,
+}
 pub use schema_check::{SCHEMA_SNAPSHOT_FILE, SchemaCheckScope, schema_check};
 pub use targets::AlvoGerador;
 pub use targets::egui as rxp;
@@ -202,6 +220,26 @@ pub trait Gerador {
         reg: &crawrad_registry::Registry,
         bases: &[crawrad_ir::Document],
         is_base: bool,
+    ) -> Result<Vec<Arquivo>, Erro> {
+        let root = doc.node(&doc.root).ok_or(Erro::SemRaiz)?;
+        let form_name = identificador(root.name())?;
+        let single = ProjectForms::single(form_name);
+        let ctx = ProjectGeneration {
+            crate_name: nome_do_crate,
+            registry: reg,
+            bases,
+            is_base,
+            project_forms: &single,
+            main_doc: None,
+        };
+        self.generate_for_project(doc, &ctx)
+    }
+
+    /// Generates all files for `doc` within a multi-form project described by `ctx`.
+    fn generate_for_project(
+        &self,
+        doc: &crawrad_ir::Document,
+        ctx: &ProjectGeneration<'_>,
     ) -> Result<Vec<Arquivo>, Erro>;
 }
 
@@ -248,6 +286,14 @@ impl Gerador for Box<dyn Gerador> {
         is_base: bool,
     ) -> Result<Vec<Arquivo>, Erro> {
         (**self).generate_with_bases(doc, nome_do_crate, reg, bases, is_base)
+    }
+
+    fn generate_for_project(
+        &self,
+        doc: &crawrad_ir::Document,
+        ctx: &ProjectGeneration<'_>,
+    ) -> Result<Vec<Arquivo>, Erro> {
+        (**self).generate_for_project(doc, ctx)
     }
 }
 
@@ -401,15 +447,6 @@ fn migrar_rename(raiz: &Path, arquivos: &[Arquivo]) -> Result<Vec<(PathBuf, Path
         return Ok(Vec::new());
     };
     let caminhos: Vec<PathBuf> = entradas.flatten().map(|e| e.path()).collect();
-    let mut velhos: Vec<String> = caminhos
-        .iter()
-        .filter_map(|c| base_do_designer(std::iter::once(c.as_path())))
-        .filter(|n| *n != novo)
-        .collect();
-    if velhos.len() != 1 {
-        return Ok(Vec::new());
-    }
-    let velho = velhos.pop().unwrap_or_default();
     // A RENAME AND AN ADDITION LOOK IDENTICAL FROM THE FILES BEING WRITTEN, and
     // telling them apart is the whole correctness of this function. Generation runs
     // from ONE document, so writing `form_1` into a project that holds `form_main`
@@ -417,16 +454,23 @@ fn migrar_rename(raiz: &Path, arquivos: &[Arquivo]) -> Result<Vec<(PathBuf, Path
     //
     // The fact that separates them is on disk. A renamed form's `.crawform` is GONE
     // -- it became the new one. An ADDED form leaves the old `.crawform` in place
-    // beside it. So if the old form's document still exists, nothing was renamed and
-    // nothing may move.
+    // beside it. Filtering out every base whose `.crawform` still exists ensures
+    // added forms (and other intact forms in a multi-form project) are never moved,
+    // while the single old form whose `.crawform` vanished is migrated.
     //
     // Measured on the beta report of 28/11/2026: creating a second form moved
     // `form_main.designer.rs` and `form_main.rs` onto `form_1`, leaving
     // `form_main.crawform` with no code at all. The Explorer read it as
     // `2 not generated yet - 1 stale`.
-    if src.join(format!("{velho}.crawform")).exists() {
+    let mut velhos: Vec<String> = caminhos
+        .iter()
+        .filter_map(|c| base_do_designer(std::iter::once(c.as_path())))
+        .filter(|n| *n != novo && !src.join(format!("{n}.crawform")).exists())
+        .collect();
+    if velhos.len() != 1 {
         return Ok(Vec::new());
     }
+    let velho = velhos.pop().unwrap_or_default();
     let de = src.join(format!("{velho}.rs"));
     let para = src.join(format!("{novo}.rs"));
     if !de.exists() || para.exists() {
@@ -455,6 +499,7 @@ fn migrar_rename(raiz: &Path, arquivos: &[Arquivo]) -> Result<Vec<(PathBuf, Path
         caminho: de.display().to_string(),
         fonte: e,
     })?;
+    update_manifest_main_form(raiz, &velho, &novo)?;
     Ok(vec![(
         PathBuf::from("src").join(format!("{velho}.rs")),
         PathBuf::from("src").join(format!("{novo}.rs")),
@@ -1261,3 +1306,7 @@ mod bindable_reaches_markup_test;
 #[cfg(test)]
 #[path = "test/makepad_readonly/test.rs"]
 mod makepad_readonly_test;
+
+#[cfg(test)]
+#[path = "test/project_forms/test.rs"]
+mod project_forms_test;

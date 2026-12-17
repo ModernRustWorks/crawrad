@@ -44,6 +44,14 @@ pub fn save(ir: &Document, current: &Path) -> Result<PathBuf, String> {
         // A rename, not write + remove: a case-only change is the same file
         // on Windows, and removing "the old one" would remove the form.
         std::fs::rename(current, &target).map_err(|e| format!("{}: {e}", current.display()))?;
+        if let (Some(old_stem), Some(new_stem), Some(member_root)) = (
+            current.file_stem().and_then(|s| s.to_str()),
+            target.file_stem().and_then(|s| s.to_str()),
+            crate::workspace::document_member(&target),
+        ) {
+            crawrad_codegen::update_manifest_main_form(&member_root, old_stem, new_stem)
+                .map_err(|e| e.to_string())?;
+        }
     }
     ir.save(&target).map_err(|e| e.to_string())?;
     Ok(target)

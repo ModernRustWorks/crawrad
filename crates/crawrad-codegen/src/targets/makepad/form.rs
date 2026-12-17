@@ -43,8 +43,29 @@ pub(crate) fn reported_events(
             .collect(),
         None => emitted,
     };
-    let (_, reported) = form_designer_rs_inner(base, reg, root, &type_name, &emitted, above, true)?;
+    let (_, reported) = form_designer_rs_inner(FormDesignerInput {
+        doc: base,
+        reg,
+        root,
+        form_type: &type_name,
+        emitted: &emitted,
+        bases: above,
+        is_base: true,
+        is_main: false,
+    })?;
     Ok(reported)
+}
+
+/// Inputs for emitting a Makepad `<form>.designer.rs` file.
+pub(crate) struct FormDesignerInput<'a> {
+    pub doc: &'a Document,
+    pub reg: &'a crawrad_registry::Registry,
+    pub root: &'a Node,
+    pub form_type: &'a str,
+    pub emitted: &'a [&'a Node],
+    pub bases: &'a [Document],
+    pub is_base: bool,
+    pub is_main: bool,
 }
 
 #[note("targets-makepad-form-form-designer-rs-with-base")]
@@ -57,18 +78,36 @@ pub(crate) fn form_designer_rs_with_base(
     bases: &[Document],
     is_base: bool,
 ) -> Result<String, Erro> {
-    Ok(form_designer_rs_inner(doc, reg, root, form_type, emitted, bases, is_base)?.0)
+    form_designer_rs_for_project(FormDesignerInput {
+        doc,
+        reg,
+        root,
+        form_type,
+        emitted,
+        bases,
+        is_base,
+        is_main: true,
+    })
+}
+
+/// Generates `<form>.designer.rs` for a Makepad form inside a single- or multi-form project.
+pub(crate) fn form_designer_rs_for_project(input: FormDesignerInput<'_>) -> Result<String, Erro> {
+    Ok(form_designer_rs_inner(input)?.0)
 }
 
 fn form_designer_rs_inner(
-    doc: &Document,
-    reg: &crawrad_registry::Registry,
-    root: &Node,
-    form_type: &str,
-    emitted: &[&Node],
-    bases: &[Document],
-    is_base: bool,
+    input: FormDesignerInput<'_>,
 ) -> Result<(String, Vec<crate::events::WiredEvent>), Erro> {
+    let FormDesignerInput {
+        doc,
+        reg,
+        root,
+        form_type,
+        emitted,
+        bases,
+        is_base,
+        is_main,
+    } = input;
     // the whole chain above, folded: what this form inherits
     let base = crate::resolve_bases(bases);
     let base = base.as_ref();
@@ -861,8 +900,8 @@ fn form_designer_rs_inner(
          {form_hint_after}\
          \x20   }}\n\
          }}\n\
-         \n\
-         app_main!(App);\n",
+         {app_main_call}",
+        app_main_call = if is_main { "\napp_main!(App);\n" } else { "" },
         theme_link = theme_link,
         light_page_call = light_page_call,
         event_items = event_items,
