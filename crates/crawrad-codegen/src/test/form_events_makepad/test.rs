@@ -214,11 +214,11 @@ fn form_touch_tap_skips_controls_while_swipe_and_long_press_fire_anywhere() {
     );
     let tap_pos = e
         .handle
-        .find("crawrad_runtime::Gesture::Tap =>")
+        .find("gesture == crawrad_runtime::Gesture::Tap")
         .expect("Tap arm");
     let lp_pos = e
         .handle
-        .find("crawrad_runtime::Gesture::LongPress =>")
+        .find("gesture == crawrad_runtime::Gesture::LongPress")
         .expect("LongPress arm");
     let sw_pos = e
         .handle

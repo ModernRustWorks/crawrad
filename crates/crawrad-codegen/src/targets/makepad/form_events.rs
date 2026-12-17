@@ -278,15 +278,17 @@ pub fn form_events_for(root: &Node, control_fields: &[String]) -> Result<FormEve
             ));
         }
         if clicks {
-            arms.push_str(
+            // Only the double click reads when the press landed.
+            let time = if dbl_click.is_some() { "time" } else { "_" };
+            arms.push_str(&format!(
                 "                // A CLICK is a press and a release close together, and\n\
                  \x20               // `TAP_COUNT_DISTANCE` / `TAP_COUNT_TIME` are Makepad's\n\
                  \x20               // own numbers — borrowed and not invented, so a click\n\
                  \x20               // here and a click in a widget mean the same thing.\n\
-                 \x20               if let Some((abs, time)) = self.crawrad_form.press.take()\n\
+                 \x20               if let Some((abs, {time})) = self.crawrad_form.press.take()\n\
                  \x20                   && (e.abs - abs).length() < makepad_widgets::makepad_platform::event::finger::TAP_COUNT_DISTANCE\n\
-                 \x20               {\n",
-            );
+                 \x20               {{\n"
+            ));
             if let Some(f) = &dbl_click {
                 arms.push_str(&format!(
                     "                        let double = self\n\
@@ -449,45 +451,45 @@ pub fn form_events_for(root: &Node, control_fields: &[String]) -> Result<FormEve
 
     // --------------------------------------------------------- touch & phone
     let touch_block = if touch {
-        let lp_arm = match &long_press {
-            Some(f) => {
-                format!("                crawrad_runtime::Gesture::LongPress => self.form.{f}(),\n")
-            }
-            None => String::new(),
-        };
-        let sw_arm = match &swipe {
-            Some(f) => format!(
-                "                crawrad_runtime::Gesture::Swipe(dir) => self.form.{f}(crawrad_swipe_dir(dir)),\n"
-            ),
-            None => String::new(),
-        };
-        let tap_arm = match &click {
-            Some(f) if control_fields.is_empty() => {
-                format!("                crawrad_runtime::Gesture::Tap => self.form.{f}(),\n")
-            }
-            Some(f) => {
+        // Plain conditions and not a `match`: with one event wired, or with the
+        // tap's own test inside an arm, clippy flags the `match` -- in a file the
+        // user cannot correct.
+        let mut steps = String::new();
+        let mut position = "_";
+        if let Some(f) = &long_press {
+            steps.push_str(&format!(
+                "            if gesture == crawrad_runtime::Gesture::LongPress {{\n\
+                 \x20               self.form.{f}();\n\
+                 \x20           }}\n"
+            ));
+        }
+        if let Some(f) = &swipe {
+            steps.push_str(&format!(
+                "            if let crawrad_runtime::Gesture::Swipe(dir) = gesture {{\n\
+                 \x20               self.form.{f}(crawrad_swipe_dir(dir));\n\
+                 \x20           }}\n"
+            ));
+        }
+        if let Some(f) = &click {
+            let off_controls = if control_fields.is_empty() {
+                String::new()
+            } else {
+                position = "at";
                 let ids: Vec<String> = control_fields.iter().map(|c| format!("id!({c})")).collect();
                 format!(
-                    "                crawrad_runtime::Gesture::Tap => {{\n\
-                     \x20                   if ![{}].iter().any(|id| self.ui.widget(*id).area().rect(cx).contains(at)) {{\n\
-                     \x20                       self.form.{f}();\n\
-                     \x20                   }}\n\
-                     \x20               }}\n",
+                    "\n                && ![{}].iter().any(|id| self.ui.widget(*id).area().rect(cx).contains(at))",
                     ids.join(", ")
                 )
-            }
-            None => String::new(),
-        };
-        let fallback = if long_press.is_none() || swipe.is_none() || click.is_none() {
-            "                _ => {}\n"
-        } else {
-            ""
-        };
+            };
+            steps.push_str(&format!(
+                "            if gesture == crawrad_runtime::Gesture::Tap{off_controls} {{\n\
+                 \x20               self.form.{f}();\n\
+                 \x20           }}\n"
+            ));
+        }
         format!(
-            "        if let Some((gesture, at)) = self.crawrad_form.touch.handle(event) {{\n\
-             \x20           match gesture {{\n\
-             {lp_arm}{sw_arm}{tap_arm}{fallback}\
-             \x20           }}\n\
+            "        if let Some((gesture, {position})) = self.crawrad_form.touch.handle(event) {{\n\
+             {steps}\
              \x20           self.sync_ui(cx);\n\
              \x20       }}\n"
         )
