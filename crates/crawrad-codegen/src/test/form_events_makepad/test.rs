@@ -41,7 +41,7 @@ fn every_form_event_becomes_a_call_in_the_makepad_application() {
     let form = r.get("Form").expect("the `Form` class of the catalogue");
     let mut missing = Vec::new();
     for ev in &form.events {
-        if NOT_DISPATCHED.contains(&ev.name) {
+        if !ev.applies_to("makepad") || NOT_DISPATCHED.contains(&ev.name) {
             continue;
         }
         if !emitted(ev.name).contains(".my_handler(") {
@@ -65,6 +65,10 @@ fn the_two_targets_dispatch_the_same_events() {
     let form = r.get("Form").expect("the `Form` class of the catalogue");
     let mut only_one = Vec::new();
     for ev in &form.events {
+        // Only compare events declared for both targets; target-scoped events are checked by each target's own test.
+        if !ev.applies_to("egui") || !ev.applies_to("makepad") {
+            continue;
+        }
         let makepad = emitted(ev.name).contains(".my_handler(");
         let egui = {
             let mut d = Document::new("form_main", "Form");
@@ -177,4 +181,107 @@ fn a_form_with_no_event_generates_not_one_line() {
 fn on_create_targets_self_form_for_initial_sync() {
     let e = wired("on_create");
     assert_eq!(e.on_create, "            self.form.my_handler();\n");
+}
+
+#[test]
+fn form_touch_tap_skips_controls_while_swipe_and_long_press_fire_anywhere() {
+    let mut d = Document::new("form_main", "Form");
+    {
+        let root = d.node_mut("form_main").expect("the root");
+        root.set_rect(Rect::new(0.0, 0.0, 640.0, 420.0));
+        root.events.insert("on_click".into(), "form_click".into());
+        root.events.insert("on_swipe".into(), "form_swipe".into());
+        root.events
+            .insert("on_long_press".into(), "form_long_press".into());
+    }
+    let btn = Registry::builtin()
+        .instantiate("Button", "btn1", Rect::new(20.0, 20.0, 80.0, 32.0))
+        .expect("button");
+    d.add_child("form_main", btn).expect("child");
+
+    let e = crate::targets::makepad::form_events::form_events_for(
+        d.node("form_main").expect("the root"),
+        &["btn1".to_string()],
+    )
+    .expect("form events");
+    assert!(
+        e.handle.contains("self.crawrad_form.touch.handle(event)")
+            && e.handle.contains("id!(btn1)")
+            && e.handle.contains(".area().rect(cx).contains(at)")
+            && e.handle.contains("self.form.form_click();"),
+        "tap must check controls before calling form_click:\n{}",
+        e.handle
+    );
+    let tap_pos = e
+        .handle
+        .find("gesture == crawrad_runtime::Gesture::Tap")
+        .expect("Tap arm");
+    let lp_pos = e
+        .handle
+        .find("gesture == crawrad_runtime::Gesture::LongPress")
+        .expect("LongPress arm");
+    let sw_pos = e
+        .handle
+        .find("crawrad_runtime::Gesture::Swipe(")
+        .expect("Swipe arm");
+    assert!(
+        e.handle[lp_pos..sw_pos.min(tap_pos)].contains("self.form.form_long_press()")
+            && !e.handle[lp_pos..sw_pos.min(tap_pos)].contains("contains("),
+        "long press must fire anywhere without control guard:\n{}",
+        e.handle
+    );
+    assert!(
+        e.handle[sw_pos..tap_pos].contains("self.form.form_swipe(")
+            && !e.handle[sw_pos..tap_pos].contains("contains("),
+        "swipe must fire anywhere without control guard:\n{}",
+        e.handle
+    );
+    // Only one `Gesture::Tap` arm and one `Event::MouseUp` arm (no double click on touch).
+    assert_eq!(e.handle.matches("Gesture::Tap").count(), 1);
+    assert_eq!(e.handle.matches("Event::MouseUp").count(), 1);
+    assert!(
+        !e.handle.contains("TouchState")
+            && !e.handle.contains("TouchInput")
+            && !e.handle.contains("uid"),
+        "generated code must not mention TouchState, TouchInput, or uid:\n{}",
+        e.handle
+    );
+}
+
+#[test]
+fn form_with_only_on_click_also_routes_touch_tap_skipping_controls() {
+    let mut d = Document::new("form_main", "Form");
+    {
+        let root = d.node_mut("form_main").expect("the root");
+        root.set_rect(Rect::new(0.0, 0.0, 640.0, 420.0));
+        root.events.insert("on_click".into(), "form_click".into());
+    }
+    let e = crate::targets::makepad::form_events::form_events_for(
+        d.node("form_main").expect("the root"),
+        &["btn1".to_string()],
+    )
+    .expect("form events");
+    assert!(
+        e.items.contains("FormTouch")
+            && e.handle.contains("self.crawrad_form.touch.handle(event)")
+            && e.handle.contains("id!(btn1)")
+            && e.handle.contains("self.form.form_click();"),
+        "form with only on_click must still handle touch Tap:\n{}",
+        e.handle
+    );
+    assert_eq!(e.handle.matches("Gesture::Tap").count(), 1);
+    assert_eq!(e.handle.matches("Event::MouseUp").count(), 1);
+
+    let show_only = wired("on_show");
+    assert!(!show_only.items.contains("FormTouch"));
+    assert!(!show_only.handle.contains("FormTouch"));
+}
+
+#[test]
+fn on_resume_emits_plain_resume_arm() {
+    let e = wired("on_resume");
+    assert!(!e.items.contains("resume_pending"));
+    assert!(e.handle.contains("Event::Resume => {"), "{}", e.handle);
+    assert!(e.handle.contains("self.form.my_handler();"), "{}", e.handle);
+    assert!(e.handle.contains("self.sync_ui(cx);"), "{}", e.handle);
 }

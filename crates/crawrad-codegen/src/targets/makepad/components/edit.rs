@@ -107,11 +107,21 @@ pub fn emit_sync(_doc: &Document, node: &Node, field: &str) -> String {
          \x20       }}\n"
     );
     code.push_str(&util::text_input_flags_sync(field, true));
+    let numeric_kb = matches!(
+        node.props.get("makepad.keyboard"),
+        Some(crawrad_ir::Value::Enum(k)) | Some(crawrad_ir::Value::Str(k)) if k == "number"
+    );
+    if numeric_kb {
+        code.push_str("        crawrad_runtime_makepad::edit::set_numbers_only(cx, &ti, true);\n");
+    } else {
+        code.push_str(&format!(
+            "        if self.form.{field}.numbers_only {{\n\
+             \x20           crawrad_runtime_makepad::edit::set_numbers_only(cx, &ti, true);\n\
+             \x20       }}\n"
+        ));
+    }
     code.push_str(&format!(
-        "        if self.form.{field}.numbers_only {{\n\
-         \x20           crawrad_runtime_makepad::edit::set_numbers_only(cx, &ti, true);\n\
-         \x20       }}\n\
-         \x20       crawrad_runtime_makepad::edit::set_text_hint(cx, &ti, &self.form.{field}.text_hint);\n\
+        "        crawrad_runtime_makepad::edit::set_text_hint(cx, &ti, &self.form.{field}.text_hint);\n\
          \x20       crawrad_runtime_makepad::edit::set_alignment(cx, &ti, &self.form.{field}.alignment);\n"
     ));
     // ---- the floating label of #33 ------------------------------------------
@@ -237,6 +247,9 @@ pub fn emit_dsl(
     let numeric = if matches!(
         node.props.get("numbers_only"),
         Some(crawrad_ir::Value::Bool(true))
+    ) || matches!(
+        node.props.get("makepad.keyboard"),
+        Some(crawrad_ir::Value::Enum(k)) | Some(crawrad_ir::Value::Str(k)) if k == "number"
     ) {
         "                is_numeric_only: true\n"
     } else {

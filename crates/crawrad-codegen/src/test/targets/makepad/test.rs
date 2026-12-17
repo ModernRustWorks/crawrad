@@ -3347,6 +3347,7 @@ fn external_event_with_signature_produces_typed_stub_makepad() {
             display: "OnLimit".to_string(),
             signature: "value: i64".to_string(),
             platforms: Vec::new(),
+            targets: Vec::new(),
         });
     reg.register_external(price).expect("PriceEdit registers");
 

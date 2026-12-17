@@ -222,6 +222,11 @@ pub const PAYLOAD_TABLE: &[PayloadType] = &[
         needs: &[],
         text: CANVAS,
     },
+    PayloadType {
+        name: "SwipeDirection",
+        needs: &[],
+        text: SWIPE_DIRECTION,
+    },
 ];
 
 #[note("events-canvas")]
@@ -478,6 +483,17 @@ pub struct ShiftState {
     pub shift: bool,
     pub ctrl: bool,
     pub alt: bool,
+}
+"#;
+
+const SWIPE_DIRECTION: &str = r#"
+/// Direction of a swipe gesture (`OnSwipe`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwipeDirection {
+    Left,
+    Right,
+    Up,
+    Down,
 }
 "#;
 

@@ -304,6 +304,7 @@ pub struct ExternalEvent {
     /// `fn(&mut self)`.
     pub signature: String,
     pub platforms: Vec<PlatformFamily>,
+    pub targets: Vec<String>,
 }
 
 impl From<&EventDesc> for ExternalEvent {
@@ -313,6 +314,7 @@ impl From<&EventDesc> for ExternalEvent {
             display: e.display.to_string(),
             signature: e.signature.to_string(),
             platforms: e.platforms.to_vec(),
+            targets: e.targets.iter().map(|s| (*s).to_string()).collect(),
         }
     }
 }
@@ -324,6 +326,7 @@ impl ExternalEvent {
             display: forever(self.display),
             signature: forever(self.signature),
             platforms: forever_platforms(self.platforms),
+            targets: forever_all(self.targets),
         }
     }
 }

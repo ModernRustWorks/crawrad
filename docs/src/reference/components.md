@@ -38,6 +38,8 @@ Class `Badge` · born as `badge1` · targets: all
 | Event | Handler signature |
 |---|---|
 | `OnClick` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Bevel
 
@@ -68,11 +70,13 @@ Class `Bevel` · born as `bevel1` · targets: all
 |---|---|
 | `OnClick` | `fn(&mut self)` |
 | `OnDblClick` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### BitBtn
 
@@ -113,6 +117,7 @@ Class `BitBtn` · born as `bit_btn1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -120,6 +125,7 @@ Class `BitBtn` · born as `bit_btn1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Breadcrumb
 
@@ -166,6 +172,7 @@ Class `Breadcrumb` · born as `breadcrumb1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -173,6 +180,7 @@ Class `Breadcrumb` · born as `breadcrumb1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Card
 
@@ -209,6 +217,8 @@ Class `Card` · born as `card1` · targets: all
 | Event | Handler signature |
 |---|---|
 | `OnClick` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### CategoryPanel
 
@@ -285,6 +295,7 @@ Class `CheckListBox` · born as `check_list_box1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -292,6 +303,7 @@ Class `CheckListBox` · born as `check_list_box1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Chips
 
@@ -337,6 +349,7 @@ Class `Chips` · born as `chips1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -344,6 +357,7 @@ Class `Chips` · born as `chips1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ColorBox
 
@@ -385,6 +399,7 @@ Class `ColorBox` · born as `color_box1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -392,6 +407,7 @@ Class `ColorBox` · born as `color_box1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Drawer
 
@@ -478,6 +494,7 @@ Class `Grid` · born as `grid1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -486,6 +503,7 @@ Class `Grid` · born as `grid1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnSelectCell` | `fn(&mut self, col: usize, row: usize)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Image
 
@@ -520,11 +538,13 @@ Class `Image` · born as `image1` · targets: all
 |---|---|
 | `OnClick` | `fn(&mut self)` |
 | `OnDblClick` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### LinkLabel
 
@@ -557,11 +577,13 @@ Class `LinkLabel` · born as `link_label1` · targets: all
 |---|---|
 | `OnClick` | `fn(&mut self)` |
 | `OnDblClick` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### MaskEdit
 
@@ -591,6 +613,7 @@ Class `MaskEdit` · born as `mask_edit1` · targets: all
 | TextHint | text | — | Appearance |
 | TextLabel | text | — | Appearance |
 | NumbersOnly | true / false | false | Behavior |
+| Keyboard | one of: text, number | text | Behavior |
 | MaxLength | whole number 0..2147483647 | 0 | Behavior |
 | Alignment | one of: taLeftJustify, taCenter, taRightJustify | taLeftJustify | Appearance |
 | CharCase | one of: ecNormal, ecUpperCase, ecLowerCase | ecNormal | Behavior |
@@ -612,6 +635,7 @@ Class `MaskEdit` · born as `mask_edit1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -620,6 +644,7 @@ Class `MaskEdit` · born as `mask_edit1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnReturn` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### MultiSelect
 
@@ -666,6 +691,7 @@ Class `MultiSelect` · born as `multi_select1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -673,6 +699,7 @@ Class `MultiSelect` · born as `multi_select1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Pagination
 
@@ -718,6 +745,7 @@ Class `Pagination` · born as `pagination1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -725,6 +753,7 @@ Class `Pagination` · born as `pagination1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### PaintBox
 
@@ -753,12 +782,14 @@ Class `PaintBox` · born as `paint_box1` · targets: all
 |---|---|
 | `OnClick` | `fn(&mut self)` |
 | `OnDblClick` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnPaint` | `fn(&mut self, canvas: &mut Canvas)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ScrollBox
 
@@ -799,6 +830,7 @@ Class `ScrollBox` · born as `scroll_box1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -807,6 +839,7 @@ Class `ScrollBox` · born as `scroll_box1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnResize` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Shape
 
@@ -839,11 +872,13 @@ Class `Shape` · born as `shape1` · targets: all
 |---|---|
 | `OnClick` | `fn(&mut self)` |
 | `OnDblClick` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### SpeedButton
 
@@ -884,11 +919,13 @@ Class `SpeedButton` · born as `speed_button1` · targets: all
 | `OnDblClick` | `fn(&mut self)` |
 | `OnEnter` | `fn(&mut self)` |
 | `OnExit` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### SpinEdit
 
@@ -934,6 +971,7 @@ Class `SpinEdit` · born as `spin_edit1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -941,6 +979,7 @@ Class `SpinEdit` · born as `spin_edit1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Splitter
 
@@ -972,12 +1011,14 @@ Class `Splitter` · born as `splitter1` · targets: all
 |---|---|
 | `OnClick` | `fn(&mut self)` |
 | `OnDblClick` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMoved` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Toggle
 
@@ -1019,6 +1060,7 @@ Class `Toggle` · born as `toggle1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1026,6 +1068,7 @@ Class `Toggle` · born as `toggle1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### TreeView
 
@@ -1074,6 +1117,7 @@ Class `TreeView` · born as `tree_view1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1081,6 +1125,7 @@ Class `TreeView` · born as `tree_view1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ## Dialogs
 
@@ -1192,6 +1237,7 @@ Class `Button` · born as `button1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1199,6 +1245,7 @@ Class `Button` · born as `button1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### CheckBox
 
@@ -1243,6 +1290,7 @@ Class `CheckBox` · born as `check_box1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1250,6 +1298,7 @@ Class `CheckBox` · born as `check_box1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ComboBox
 
@@ -1298,6 +1347,7 @@ Class `ComboBox` · born as `combo_box1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1306,6 +1356,7 @@ Class `ComboBox` · born as `combo_box1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnSelect` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Edit
 
@@ -1335,6 +1386,7 @@ Class `Edit` · born as `edit1` · targets: all
 | TextHint | text | — | Appearance |
 | TextLabel | text | — | Appearance |
 | NumbersOnly | true / false | false | Behavior |
+| Keyboard | one of: text, number | text | Behavior |
 | MaxLength | whole number 0..2147483647 | 0 | Behavior |
 | Alignment | one of: taLeftJustify, taCenter, taRightJustify | taLeftJustify | Appearance |
 | CharCase | one of: ecNormal, ecUpperCase, ecLowerCase | ecNormal | Behavior |
@@ -1355,6 +1407,7 @@ Class `Edit` · born as `edit1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1363,6 +1416,7 @@ Class `Edit` · born as `edit1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnReturn` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### GroupBox
 
@@ -1402,6 +1456,7 @@ Class `GroupBox` · born as `group_box1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1409,6 +1464,7 @@ Class `GroupBox` · born as `group_box1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ImageList
 
@@ -1461,11 +1517,13 @@ Class `Label` · born as `label1` · targets: all
 |---|---|
 | `OnClick` | `fn(&mut self)` |
 | `OnDblClick` | `fn(&mut self)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ListBox
 
@@ -1510,6 +1568,7 @@ Class `ListBox` · born as `list_box1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1517,6 +1576,7 @@ Class `ListBox` · born as `list_box1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### MainMenu
 
@@ -1578,6 +1638,7 @@ Line3 | Appearance |
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1585,6 +1646,7 @@ Line3 | Appearance |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### PageControl
 
@@ -1628,6 +1690,7 @@ Class `PageControl` · born as `page_control1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1636,6 +1699,7 @@ Class `PageControl` · born as `page_control1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnResize` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Panel
 
@@ -1676,6 +1740,7 @@ Class `Panel` · born as `panel1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1684,6 +1749,7 @@ Class `Panel` · born as `panel1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnResize` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### PopupMenu
 
@@ -1744,6 +1810,7 @@ Class `RadioButton` · born as `radio_button1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1751,6 +1818,7 @@ Class `RadioButton` · born as `radio_button1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### RadioGroup
 
@@ -1794,6 +1862,7 @@ Class `RadioGroup` · born as `radio_group1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1801,6 +1870,7 @@ Class `RadioGroup` · born as `radio_group1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ScrollBar
 
@@ -1843,6 +1913,7 @@ Class `ScrollBar` · born as `scroll_bar1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1851,6 +1922,7 @@ Class `ScrollBar` · born as `scroll_bar1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnScroll` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ## System
 
@@ -1921,6 +1993,7 @@ Class `DateTimePicker` · born as `date_time_picker1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1928,6 +2001,7 @@ Class `DateTimePicker` · born as `date_time_picker1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ListView
 
@@ -1975,6 +2049,7 @@ Class `ListView` · born as `list_view1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -1983,6 +2058,7 @@ Class `ListView` · born as `list_view1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnSelectItem` | `fn(&mut self, index: usize, selected: bool)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ProgressBar
 
@@ -2025,6 +2101,7 @@ Class `ProgressBar` · born as `progress_bar1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -2032,6 +2109,7 @@ Class `ProgressBar` · born as `progress_bar1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### StatusBar
 
@@ -2073,6 +2151,7 @@ Class `StatusBar` · born as `status_bar1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -2080,6 +2159,7 @@ Class `StatusBar` · born as `status_bar1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ToolBar
 
@@ -2118,6 +2198,7 @@ Class `ToolBar` · born as `tool_bar1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -2125,6 +2206,7 @@ Class `ToolBar` · born as `tool_bar1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### TrackBar
 
@@ -2168,6 +2250,7 @@ Class `TrackBar` · born as `track_bar1` · targets: all
 | `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
 | `OnKeyPress` | `fn(&mut self, ch: char)` |
 | `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
 | `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
 | `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseEnter` | `fn(&mut self)` |
@@ -2175,3 +2258,4 @@ Class `TrackBar` · born as `track_bar1` · targets: all
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |

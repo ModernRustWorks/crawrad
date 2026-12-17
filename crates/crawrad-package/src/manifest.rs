@@ -778,6 +778,9 @@ pub struct EventEntry {
     /// Platform families this event applies to (empty = all platforms).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub platforms: Vec<String>,
+    /// Target frameworks this event applies to (empty = all frameworks).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<String>,
 }
 
 fn default_event_signature() -> String {
@@ -1297,6 +1300,7 @@ impl EventEntry {
                 .iter()
                 .filter_map(|k| PlatformFamily::from_key(k))
                 .collect(),
+            targets: self.targets.clone(),
         }
     }
 
@@ -1306,6 +1310,7 @@ impl EventEntry {
             display: e.display.clone(),
             signature: e.signature.clone(),
             platforms: e.platforms.iter().map(|f| f.key().to_string()).collect(),
+            targets: e.targets.clone(),
         }
     }
 }

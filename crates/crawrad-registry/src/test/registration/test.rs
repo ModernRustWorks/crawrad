@@ -248,6 +248,7 @@ fn duplicate_event_is_refused() {
         display: "OnConnect".to_string(),
         signature: "fn(&mut self)".to_string(),
         platforms: Vec::new(),
+        targets: Vec::new(),
     };
     c.events.push(ev.clone());
     c.events.push(ev);

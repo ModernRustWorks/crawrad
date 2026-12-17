@@ -1073,6 +1073,10 @@ impl AndroidRun {
             reporter.progress(format!("packaging {package} APK…"));
             let label = package.clone();
             let args = packager_args(abi, &sdk, &app_id, &label, &package, false);
+            // The packager exits 0 even when rustc fails, so success is the APK
+            // existing -- and yesterday's APK must not pass for today's.
+            let apk = apk_path(&root, &label);
+            let _ = std::fs::remove_file(&apk);
             let mut cmd = crawrad_os::process::no_console("cargo");
             cmd.args(&args)
                 .env("CARGO_TERM_COLOR", "never")
@@ -1089,7 +1093,7 @@ impl AndroidRun {
                     return;
                 }
             };
-            if !outcome.success {
+            if !outcome.success || !apk.is_file() {
                 let raw = outcome
                     .report()
                     .unwrap_or_else(|| "android packaging failed".to_string());
@@ -1099,7 +1103,6 @@ impl AndroidRun {
                 return;
             }
 
-            let apk = apk_path(&root, &label);
             let apk_str = apk.to_string_lossy().into_owned();
             say("Installing", &format!("on {model_label}"));
             reporter.progress(format!("installing on {model_label}…"));

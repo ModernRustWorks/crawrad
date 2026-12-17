@@ -50,3 +50,31 @@ fn cursor_and_hint_props_unavailable_on_mobile() {
         assert!(!p.available_on(PlatformFamily::Mobile));
     }
 }
+
+#[test]
+fn touch_and_phone_groups_match_their_platforms() {
+    for ev in Events::TOUCH {
+        assert!(!ev.available_on(PlatformFamily::Desktop));
+        assert!(ev.available_on(PlatformFamily::Web));
+        assert!(ev.available_on(PlatformFamily::Mobile));
+    }
+    for ev in Events::PHONE {
+        assert!(!ev.available_on(PlatformFamily::Desktop));
+        assert!(!ev.available_on(PlatformFamily::Web));
+        assert!(ev.available_on(PlatformFamily::Mobile));
+    }
+    let reg = Registry::builtin();
+    let edit = reg.get("Edit").expect("Edit");
+    let kb = edit
+        .prop("makepad.keyboard")
+        .expect("Edit.makepad.keyboard");
+    assert!(!kb.available_on(PlatformFamily::Desktop));
+    assert!(!kb.available_on(PlatformFamily::Web));
+    assert!(kb.available_on(PlatformFamily::Mobile));
+    assert!(
+        edit.props_for("makepad")
+            .any(|p| p.key == "makepad.keyboard")
+    );
+    assert!(!edit.props_for("egui").any(|p| p.key == "makepad.keyboard"));
+    assert!(!edit.props_for("slint").any(|p| p.key == "makepad.keyboard"));
+}

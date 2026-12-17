@@ -105,6 +105,8 @@ pub const BREADCRUMB_STYLES: &[&str] = &["bsText", "bsChevron"];
 
 pub const COMBO_BOX_STYLES: &[&str] = &["DropDownList", "DropDown"];
 pub const FONT_STYLE_FLAGS: &[&str] = &["Bold", "Italic"];
+/// Soft keyboard modes supported by Makepad's `TextInput` (`text`, `number`).
+pub const KEYBOARD_OPTIONS: &[&str] = &["text", "number"];
 
 #[note("props-date-time-picker-kinds")]
 pub const DATE_TIME_PICKER_KINDS: &[&str] = &["dtkDate", "dtkTime"];
@@ -2839,5 +2841,17 @@ impl Props {
             Category::Appearance,
             PropKind::Set(FONT_STYLE_FLAGS),
         )
+    }
+
+    /// Soft keyboard mode on Mobile (`text`, `number`), Makepad only.
+    pub fn keyboard() -> PropDesc {
+        PropDesc::new(
+            "makepad.keyboard",
+            "Keyboard",
+            Value::Enum("text".into()),
+            Category::Behavior,
+        )
+        .with_options(KEYBOARD_OPTIONS)
+        .with_platforms(&[crate::PlatformFamily::Mobile])
     }
 }

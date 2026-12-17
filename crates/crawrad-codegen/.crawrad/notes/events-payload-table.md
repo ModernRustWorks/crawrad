@@ -7,7 +7,7 @@ author:
 created: 
 title: "PAYLOAD_TABLE"
 tags: []
-signature: "pub const PAYLOAD_TABLE : & [PayloadType] = & [PayloadType { name : \"ShiftState\" , needs : & [] , text : SHIFT_STATE , } , PayloadType { name : \"MouseButton\" , needs : & [] , text : MOUSE_BUTTON , } , PayloadType { name : \"Key\" , needs : & [] , text : KEY , } , PayloadType { name : \"MouseEvent\" , needs : & [\"MouseButton\" , \"ShiftState\"] , text : MOUSE_EVENT , } , PayloadType { name : \"MouseMoveEvent\" , needs : & [\"ShiftState\"] , text : MOUSE_MOVE_EVENT , } , PayloadType { name : \"KeyEvent\" , needs : & [\"Key\" , \"ShiftState\"] , text : KEY_EVENT , } , PayloadType { name : \"MouseActivateEvent\" , needs : & [\"MouseButton\" , \"ShiftState\"] , text : MOUSE_ACTIVATE_EVENT , } , PayloadType { name : \"Canvas\" , needs : & [] , text : CANVAS , } ,]"
+signature: "pub const PAYLOAD_TABLE : & [PayloadType] = & [PayloadType { name : \"ShiftState\" , needs : & [] , text : SHIFT_STATE , } , PayloadType { name : \"MouseButton\" , needs : & [] , text : MOUSE_BUTTON , } , PayloadType { name : \"Key\" , needs : & [] , text : KEY , } , PayloadType { name : \"MouseEvent\" , needs : & [\"MouseButton\" , \"ShiftState\"] , text : MOUSE_EVENT , } , PayloadType { name : \"MouseMoveEvent\" , needs : & [\"ShiftState\"] , text : MOUSE_MOVE_EVENT , } , PayloadType { name : \"KeyEvent\" , needs : & [\"Key\" , \"ShiftState\"] , text : KEY_EVENT , } , PayloadType { name : \"MouseActivateEvent\" , needs : & [\"MouseButton\" , \"ShiftState\"] , text : MOUSE_ACTIVATE_EVENT , } , PayloadType { name : \"Canvas\" , needs : & [] , text : CANVAS , } , PayloadType { name : \"SwipeDirection\" , needs : & [] , text : SWIPE_DIRECTION , } ,]"
 ---
 
 The full payload vocabulary ordered by dependencies.

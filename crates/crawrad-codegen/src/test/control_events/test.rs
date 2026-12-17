@@ -131,3 +131,16 @@ fn a_shape_cannot_take_the_focus() {
     let h = handle("Shape", &[("on_click", "shp_click")]).expect("routed click");
     assert!(!h.contains("crawrad_focus"), "{h}");
 }
+
+#[test]
+fn touch_events_route_through_pointer_router() {
+    let h = handle(
+        "Button",
+        &[("on_long_press", "btn_lp"), ("on_swipe", "btn_sw")],
+    )
+    .expect("touch events route");
+    assert!(h.contains("(0, CrawradPointer::LongPress)"), "{h}");
+    assert!(h.contains("self.form.btn_lp()"), "{h}");
+    assert!(h.contains("(0, CrawradPointer::Swipe(dir))"), "{h}");
+    assert!(h.contains("self.form.btn_sw("), "{h}");
+}

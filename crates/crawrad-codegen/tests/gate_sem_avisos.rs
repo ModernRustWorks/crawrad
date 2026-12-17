@@ -403,6 +403,37 @@ fn case_form_hint(controls: &[(Option<usize>, &str, &[&str])]) -> Document {
     d
 }
 
+/// **The form's touch and phone events, few at a time.** They exist on Makepad
+/// only. The whole catalogue wires all of them at once, and the code for ONE
+/// gesture, or for a tap on a form with no control to skip, is another shape.
+fn makepad_touch_cases() -> Vec<(&'static str, Document)> {
+    let wired = |events: &[&str], controls: &[(Option<usize>, &str, &[&str])]| {
+        let mut d = case_routed_events(controls);
+        let root = d.node_mut("form_main").expect("the root");
+        for e in events {
+            root.events.insert((*e).into(), handler("form_main", e));
+        }
+        d
+    };
+    vec![
+        ("a form's tap, no controls", wired(&["on_click"], &[])),
+        (
+            "a form's tap over a button",
+            wired(&["on_click"], &[(None, "Button", &[])]),
+        ),
+        ("a form's swipe alone", wired(&["on_swipe"], &[])),
+        ("a form's long press alone", wired(&["on_long_press"], &[])),
+        (
+            "a form's phone events",
+            wired(&["on_back", "on_pause", "on_resume"], &[]),
+        ),
+        (
+            "a button's long press and swipe",
+            wired(&[], &[(None, "Button", &["on_long_press", "on_swipe"])]),
+        ),
+    ]
+}
+
 /// Gate cases, in the order most helpful to read when one fails.
 fn casos() -> Vec<(&'static str, Document)> {
     vec![
@@ -766,7 +797,7 @@ fn the_makepad_project_is_born_without_a_warning() {
     prepare_makepad_project(&dest);
 
     let mut dirty = Vec::new();
-    for (label, doc) in casos() {
+    for (label, doc) in casos().into_iter().chain(makepad_touch_cases()) {
         limpar_src(&dest);
         let files = crawrad_codegen::GeradorMakepad
             .gerar(&doc, "gate_limpo", &crawrad_registry::Registry::builtin())

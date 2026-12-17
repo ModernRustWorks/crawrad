@@ -161,9 +161,9 @@ pub fn graphic_events() -> Vec<EventDesc> {
 #[note("components-base-windowed-events")]
 pub fn windowed_events() -> Vec<EventDesc> {
     let mut v = graphic_events();
+    v.extend_from_slice(Events::POINTER);
     v.extend([
         Events::MOUSE_ACTIVATE,
-        Events::MOUSE_WHEEL,
         Events::ENTER,
         Events::EXIT,
         Events::KEY_DOWN,
@@ -176,17 +176,29 @@ pub fn windowed_events() -> Vec<EventDesc> {
 #[note("components-base-with-classic-events")]
 pub fn with_classic_events(mut d: ComponentDesc) -> ComponentDesc {
     let classic = if WINDOWED.contains(&d.class) {
-        windowed_events()
+        Some(windowed_events())
     } else if GRAPHIC.contains(&d.class) {
-        graphic_events()
+        Some(graphic_events())
     } else {
-        return d;
+        None
     };
-    for e in classic {
-        if !d.events.iter().any(|x| x.name == e.name) {
-            d.events.push(e);
+    let is_classic = classic.is_some();
+    if let Some(classic) = classic {
+        for e in classic {
+            if !d.events.iter().any(|x| x.name == e.name) {
+                d.events.push(e);
+            }
         }
     }
-    d.events.sort_by_key(|e| e.display);
+    if d.visual && d.events.iter().any(|e| e.name == "on_click") {
+        for e in Events::TOUCH {
+            if !d.events.iter().any(|x| x.name == e.name) {
+                d.events.push(*e);
+            }
+        }
+    }
+    if is_classic {
+        d.events.sort_by_key(|e| e.display);
+    }
     d
 }

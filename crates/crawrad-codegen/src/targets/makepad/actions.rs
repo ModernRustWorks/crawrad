@@ -19,9 +19,19 @@ pub fn generate_actions_dispatch(
         // A disabled control fires no event — classic RAD `Enabled`. On
         // Makepad a dimmed CheckBox, RadioButton or TextInput still reports
         // its changes, so they stop here.
+        let suppress_touch = super::layout::handler(n, "on_click").is_some()
+            && (super::layout::handler(n, "on_long_press").is_some()
+                || super::layout::handler(n, "on_swipe").is_some());
         let effective = reg.effective_class(&n.class);
-        if block.trim().is_empty() || !components::has_enabled_field(effective) {
-            code.push_str(&block);
+        if block.trim().is_empty() {
+            continue;
+        }
+        if !components::has_enabled_field(effective) {
+            if suppress_touch {
+                code.push_str(&guarded("!self.crawrad_pointer.click_suppressed()", &block));
+            } else {
+                code.push_str(&block);
+            }
             continue;
         }
         // `ReadOnly` refuses the CHANGE where `Enabled` refuses the control.
@@ -30,13 +40,16 @@ pub fn generate_actions_dispatch(
         // Unlike `Enabled` it draws NOTHING — a read-only field in a classic
         // RAD form is a normal-looking field you simply cannot change — so
         // there is no counterpart here to the `_dim` layer.
-        let guard = if components::has_readonly_field(effective)
+        let mut guard = if components::has_readonly_field(effective)
             && !components::guards_own_readonly_actions(effective)
         {
             format!("self.form.{field}.enabled && !self.form.{field}.readonly")
         } else {
             format!("self.form.{field}.enabled")
         };
+        if suppress_touch {
+            guard = format!("!self.crawrad_pointer.click_suppressed() && {guard}");
+        }
         code.push_str(&guarded(&guard, &block));
     }
 

@@ -22,6 +22,7 @@ let ev = ExternalEvent {
     display: "OnClick".into(),
     signature: "fn(&mut self)".into(),
     platforms: Vec::new(),
+    targets: Vec::new(),
 };
 assert_eq!(ev.name, "on_click");
 ```

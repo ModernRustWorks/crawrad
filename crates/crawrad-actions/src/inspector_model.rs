@@ -497,8 +497,10 @@ pub fn rows_with_columns(
         let events: Vec<_> = desc
             .events
             .iter()
-            // Only what every platform of the project fires (#310).
-            .filter(|e| missing_family(|f| e.available_on(f), families).is_none())
+            // Only what applies to this target and every platform of the project (#310, #311).
+            .filter(|e| {
+                e.applies_to(target) && missing_family(|f| e.available_on(f), families).is_none()
+            })
             .collect();
         if events.is_empty() {
             return vec![Row::Notice(NO_EVENTS)];

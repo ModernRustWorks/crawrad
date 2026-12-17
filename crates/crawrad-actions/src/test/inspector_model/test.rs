@@ -70,6 +70,39 @@ fn a_target_prefixed_row_shows_only_for_its_target() {
     );
 }
 
+#[test]
+fn target_scoped_events_show_only_for_their_target() {
+    let reg = Registry::builtin();
+    let mut d = Document::new("form_main", "Form");
+    let mut btn = Node::new("Button1", "Button");
+    btn.set_rect(Rect::new(10.0, 10.0, 100.0, 24.0));
+    d.add_child("form_main", btn).unwrap();
+
+    let none = std::collections::BTreeSet::new();
+    let sel = ["Button1".to_string()];
+    let has_event = |target: &str, name: &str| {
+        rows(
+            &reg,
+            Some(&d),
+            &sel,
+            target,
+            &[PlatformFamily::Mobile],
+            Tab::Events,
+            &none,
+            &none,
+        )
+        .iter()
+        .any(|r| matches!(r, Row::Event(e) if e.event == name))
+    };
+
+    assert!(has_event("makepad", "on_swipe"));
+    assert!(has_event("makepad", "on_long_press"));
+    assert!(!has_event("egui", "on_swipe"));
+    assert!(!has_event("egui", "on_long_press"));
+    assert!(!has_event("slint", "on_swipe"));
+    assert!(!has_event("slint", "on_long_press"));
+}
+
 /// A flat child collection shows `Columns (N) …` in Identity, and the `…`
 /// runs the action that opens its dialog.
 #[test]

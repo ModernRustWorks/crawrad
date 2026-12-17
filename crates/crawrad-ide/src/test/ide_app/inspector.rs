@@ -203,7 +203,9 @@ fn every_catalog_property_becomes_row_without_hardcoded_list() {
         ] {
             esperadas.extend(
                 desc.props_for(ALVO)
-                    .filter(|p| p.category == c)
+                    .filter(|p| {
+                        p.category == c && p.available_on(crawrad_registry::PlatformFamily::Desktop)
+                    })
                     // a non-visual component has no geometry to show
                     .filter(|p| desc.visual || p.key != "rect")
                     .map(|p| p.key),
@@ -1580,20 +1582,70 @@ fn every_catalog_event_becomes_row_without_hardcoded_list() {
             continue;
         };
         let l = events_of(desc.class);
+        let esperados: Vec<_> = desc
+            .events
+            .iter()
+            .filter(|e| {
+                e.applies_to(ALVO) && e.available_on(crawrad_registry::PlatformFamily::Desktop)
+            })
+            .collect();
         assert_eq!(
             l.len(),
-            desc.events.len(),
-            "the `Events` tab of `{}` shows {} event(s) and the catalog declares {}",
+            esperados.len(),
+            "the `Events` tab of `{}` shows {} event(s) and the catalog declares {} for {ALVO}/Desktop",
             desc.class,
             l.len(),
-            desc.events.len()
+            esperados.len()
         );
-        for (linha, ev) in l.iter().zip(desc.events.iter()) {
+        for (linha, ev) in l.iter().zip(esperados.iter()) {
             assert_eq!(linha.event, ev.name);
             assert_eq!(linha.label, ev.display);
             assert_eq!(linha.signature, ev.signature);
         }
     }
+}
+
+#[test]
+fn mobile_project_on_makepad_offers_touch_events_and_keyboard() {
+    let reg = registro();
+    let (d_btn, sel_btn) = doc_com("Button");
+    let btn_events: Vec<&str> = inspector::rows(
+        &reg,
+        Some(&d_btn),
+        &sel_btn,
+        ALVO,
+        &[crawrad_registry::PlatformFamily::Mobile],
+        Tab::Events,
+        &fechado(),
+        &fechado(),
+    )
+    .into_iter()
+    .filter_map(|r| match r {
+        Row::Event(e) => Some(e.event),
+        _ => None,
+    })
+    .collect();
+    assert!(btn_events.contains(&"on_long_press"), "{btn_events:?}");
+    assert!(btn_events.contains(&"on_swipe"), "{btn_events:?}");
+
+    let (d_edt, sel_edt) = doc_com("Edit");
+    let edt_props: Vec<&str> = inspector::rows(
+        &reg,
+        Some(&d_edt),
+        &sel_edt,
+        ALVO,
+        &[crawrad_registry::PlatformFamily::Mobile],
+        Tab::Properties,
+        &fechado(),
+        &fechado(),
+    )
+    .into_iter()
+    .filter_map(|r| match r {
+        Row::Prop(p) => Some(p.key),
+        _ => None,
+    })
+    .collect();
+    assert!(edt_props.contains(&"makepad.keyboard"), "{edt_props:?}");
 }
 
 /// Two classes, two lists — proof that the list comes from the catalog.
