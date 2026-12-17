@@ -285,7 +285,7 @@ impl ScreenHostState {
     /// In the browser, keeps one history entry per open screen, so the Back
     /// button closes the top one instead of leaving the page.
     fn sync_back_depth(&self, cx: &mut Cx) {
-        cx.set_back_depth(u32::try_from(self.stack.len()).unwrap_or(u32::MAX));
+        crate::drop_list::set_screen_depth(cx, self.stack.len());
     }
 
     /// Re-evaluates `slide_mode` from the last known window geometry, returning
@@ -328,6 +328,8 @@ impl ScreenHostState {
         let now = cx.seconds_since_app_start();
         let closed = self.stack.close_top(now, self.slide_mode);
         if closed {
+            // a list still open was on the screen that closed
+            crate::drop_list::close_any(cx);
             self.sync_timer(cx);
             self.sync_back_depth(cx);
         }
@@ -342,7 +344,8 @@ impl ScreenHostState {
     }
 
     fn pointer_outside_modal(&self, event: &Event) -> bool {
-        if self.slide_mode {
+        // an open list may reach past the modal, and closes by a click outside
+        if self.slide_mode || crate::drop_list::is_open() {
             return false;
         }
         let Some(rect) = self.modal_rect else {
@@ -601,7 +604,8 @@ impl CrawradScreenHostRef {
         let Some(mut inner) = self.borrow_mut() else {
             return false;
         };
-        if inner.state.slide_mode || inner.state.stack.is_empty() {
+        // Esc closes an open list first, and the list hears it as input
+        if inner.state.slide_mode || inner.state.stack.is_empty() || crate::drop_list::is_open() {
             return false;
         }
         if inner.state.close_top(cx) {

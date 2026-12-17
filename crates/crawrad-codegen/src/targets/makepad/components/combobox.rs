@@ -79,7 +79,8 @@ impl MakepadComponentCodegen for ComboBoxCodegen {
             super::edit::font_points(node),
             chosen,
         );
-        Ok(emit_dsl(node, x, y, w, h)? + &label)
+        let title = super::field_label::sheet_title_dsl(super::field_label::caption_of(doc, node));
+        Ok(emit_dsl(node, x, y, w, h, &title)? + &label)
     }
 }
 
@@ -215,13 +216,21 @@ pub fn emit_actions(
     Ok(code)
 }
 
-pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, crate::Erro> {
+pub fn emit_dsl(
+    node: &Node,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    title: &str,
+) -> Result<String, crate::Erro> {
     let pos = layout::posicao(x, y);
     let name = identificador(node.name())?;
     Ok(format!(
         "            {name} = <CrawradComboBox> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
+         {title}\
          \x20           }}\n"
     ))
 }

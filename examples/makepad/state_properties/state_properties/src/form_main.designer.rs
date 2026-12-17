@@ -1692,6 +1692,7 @@ live_design! {
             multi_select1 = <CrawradMultiSelect> {
                 margin: {left: 540, top: 70}
                 width: 230, height: 44
+                sheet_title: "Select…"
             }
             chips1 = <CrawradChips> {
                 margin: {left: 800, top: 362}
@@ -3658,6 +3659,9 @@ impl AppMain for App {
             // A key answered the dialog: run the action pass now, so a
             // MessageDialog's answer reaches `modal_result`/`OnClose`
             self.handle_actions(cx, &[]);
+            return;
+        }
+        if crawrad_runtime_makepad::drop_list::handle_back(cx, event) {
             return;
         }
         // Tab walks the controls in TabOrder; the control that

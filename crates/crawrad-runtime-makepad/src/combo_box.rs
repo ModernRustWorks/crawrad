@@ -3,9 +3,10 @@
 use crawrad_runtime::list_selection;
 use makepad_widgets::*;
 
+use crate::drop_list::{self, DrawListCaret, DrawListCell, DrawListCheck, ListSheet, Placement};
 use crate::list::ListLook;
-// the boxes and the caret are the MultiSelect's: one look for both lists
-use crate::multi_select::{DrawMultiSelectCaret, DrawMultiSelectCell};
+use crate::list_pointer::{ListPointer, ListPointerReader, scrolled};
+use crate::screens::ScreenPlatform;
 use crawrad_note::note;
 
 live_design! {
@@ -13,26 +14,13 @@ live_design! {
     use link::widgets::*;
     use link::theme::*;
     use makepad_draw::shader::std::*;
-    use crate::multi_select::*;
-
-    // A check mark drawn with Sdf2d at the selected row's right
-    pub DrawComboBoxCheck = {{DrawComboBoxCheck}} {
-        fn pixel(self) -> vec4 {
-            let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-            let w = self.rect_size.x;
-            let h = self.rect_size.y;
-            sdf.move_to(w * 0.15, h * 0.50);
-            sdf.line_to(w * 0.40, h * 0.80);
-            sdf.line_to(w * 0.85, h * 0.20);
-            sdf.stroke(self.color, 1.6);
-            return sdf.result;
-        }
-    }
+    use crate::drop_list::*;
 
     pub CrawradComboBoxBase = {{CrawradComboBox}} {}
 
     pub CrawradComboBox = <CrawradComboBoxBase> {
         width: Fill, height: Fill,
+        sheet: <ListSheet> {}
         text_input: <TextInput> {
             padding: {left: 8.0, top: 4.0, right: 4.0, bottom: 4.0}
             empty_text: ""
@@ -40,6 +28,10 @@ live_design! {
                 text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
             }
         }
+        color_field: (CRAWRAD_COLOR_INPUT_BG),
+        color_field_border: (CRAWRAD_COLOR_SCROLL_BORDER),
+        color_field_border_open: (CRAWRAD_COLOR_TAB_ACTIVE_FG),
+        color_item_text: (CRAWRAD_COLOR_TEXT_MAIN),
         draw_field: {
             color: (CRAWRAD_COLOR_INPUT_BG),
             border_color: (CRAWRAD_COLOR_SCROLL_BORDER),
@@ -82,15 +74,6 @@ live_design! {
     }
 }
 
-#[derive(Live, LiveHook, LiveRegister)]
-#[repr(C)]
-pub struct DrawComboBoxCheck {
-    #[deref]
-    pub draw_super: DrawQuad,
-    #[live]
-    pub color: Vec4,
-}
-
 #[derive(Clone, Debug, DefaultNone)]
 pub enum CrawradComboBoxAction {
     Selected(usize),
@@ -98,10 +81,8 @@ pub enum CrawradComboBoxAction {
     None,
 }
 
-#[note("combo-box-visible-rows")]
-pub fn visible_rows(count: usize, len: usize) -> usize {
-    if count == 0 { len } else { len.min(count) }
-}
+/// The least size of the text in a sheet, in points.
+pub(crate) const SHEET_FONT_SIZE: f32 = 12.0;
 
 #[note("combo-box-offset-showing")]
 pub fn offset_showing(row: usize, offset: usize, rows: usize, len: usize) -> usize {
@@ -176,23 +157,45 @@ pub struct CrawradComboBox {
     draw_list: DrawList2d,
     #[redraw]
     #[live]
-    draw_field: DrawMultiSelectCell,
+    draw_field: DrawListCell,
     #[live]
-    draw_list_bg: DrawMultiSelectCell,
+    draw_list_bg: DrawListCell,
     #[live]
-    draw_item_hover: DrawMultiSelectCell,
+    draw_item_hover: DrawListCell,
     #[live]
-    draw_scroll_track: DrawMultiSelectCell,
+    draw_scroll_track: DrawListCell,
     #[live]
-    draw_scroll_thumb: DrawMultiSelectCell,
+    draw_scroll_thumb: DrawListCell,
     #[live]
     draw_text: DrawText,
     #[live]
     draw_text_selected: DrawText,
     #[live]
-    draw_check: DrawComboBoxCheck,
+    draw_check: DrawListCheck,
     #[live]
-    draw_chevron: DrawMultiSelectCaret,
+    draw_chevron: DrawListCaret,
+    // The theme's own colours: `draw_walk` mixes them with the Inspector's.
+    #[live]
+    color_field: Vec4,
+    #[live]
+    color_field_border: Vec4,
+    #[live]
+    color_field_border_open: Vec4,
+    #[live]
+    color_item_text: Vec4,
+    #[live]
+    sheet: ListSheet,
+    /// What a phone's list is called at its top; empty, it has no title.
+    #[live]
+    sheet_title: String,
+    #[rust]
+    pointer: ListPointerReader,
+    /// Where the open list was last drawn.
+    #[rust]
+    place: Placement,
+    /// The list has just opened: the next drawing brings the chosen row in sight.
+    #[rust]
+    reveal: bool,
     #[rust]
     items: Vec<String>,
     #[rust]
@@ -240,6 +243,11 @@ impl Widget for CrawradComboBox {
             return;
         }
 
+        self.follow_open_list(cx);
+        if self.is_open && self.sheet.wants_redraw(event) {
+            self.redraw(cx);
+        }
+
         let field_rect = self.area.rect(cx);
         let caret_rect = Rect {
             pos: dvec2(
@@ -248,7 +256,8 @@ impl Widget for CrawradComboBox {
             ),
             size: dvec2(22.0, field_rect.size.y),
         };
-        let (row_h, visible_count, list_rect) = self.list_geometry(field_rect);
+        let place = self.place;
+        let (visible_count, list_rect) = (place.rows, place.rect);
 
         if self.is_open {
             if let Event::KeyDown(ke) = event {
@@ -306,58 +315,64 @@ impl Widget for CrawradComboBox {
                 }
             }
 
-            let row_at = |abs: DVec2| -> Option<usize> {
-                if !list_rect.contains(abs) {
-                    return None;
-                }
-                let rel_y = (abs.y - (list_rect.pos.y + 4.0)) as f32;
-                if rel_y < 0.0 {
-                    return None;
-                }
-                let idx_on_screen = (rel_y / row_h) as usize;
-                if idx_on_screen < visible_count {
-                    let index = self.scroll_offset + idx_on_screen;
-                    if index < self.rows_count() {
-                        return Some(index);
-                    }
-                }
-                None
+            let step = self.pointer.read(event, place.row_h);
+            let (offset, len) = (self.scroll_offset, self.rows_count());
+            let row_at = |abs: DVec2| {
+                place
+                    .row_at(abs)
+                    .map(|row| row + offset)
+                    .filter(|row| *row < len)
             };
 
-            match event {
+            match step {
                 // the mouse moves the highlight only over a row: leaving the list
                 // keeps it, so the arrow keys go on from the row last shown
-                Event::MouseMove(me) => {
-                    if let Some(row) = row_at(me.abs)
+                Some(ListPointer::Hover(at)) => {
+                    if let Some(row) = row_at(at)
                         && self.hovered_row != Some(row)
                     {
                         self.hovered_row = Some(row);
                         self.redraw(cx);
                     }
                 }
-                Event::MouseUp(me) => {
-                    if let Some(row_idx) = row_at(me.abs) {
+                Some(ListPointer::Pick(at)) => {
+                    if let Some(row_idx) = row_at(at) {
                         self.pick_item(cx, scope, row_idx);
                         return;
-                    } else if caret_rect.contains(me.abs)
-                        || (!list_rect.contains(me.abs) && !field_rect.contains(me.abs))
+                    } else if !list_rect.contains(at)
+                        && (place.sheet || caret_rect.contains(at) || !field_rect.contains(at))
                     {
                         self.close_drop_down(cx);
                         return;
                     }
                 }
+                Some(ListPointer::Scroll { from, rows }) if list_rect.contains(from) => {
+                    if rows < 0 && place.is_pulled_from(from, len) {
+                        self.close_drop_down(cx);
+                        return;
+                    }
+                    let offset =
+                        scrolled(self.scroll_offset, rows, visible_count, self.rows_count());
+                    if offset != self.scroll_offset {
+                        self.scroll_offset = offset;
+                        self.redraw(cx);
+                    }
+                }
                 _ => {}
             }
 
+            // a sheet may lie over the field: a tap on a row is not one on it
             if !self.editable
+                && !place.sheet
                 && matches!(event.hits(cx, self.area), Hit::FingerUp(fe) if field_rect.contains(fe.abs))
             {
                 self.close_drop_down(cx);
                 return;
             }
         } else if self.editable {
-            if let Event::MouseUp(me) = event
-                && caret_rect.contains(me.abs)
+            if let Some(ListPointer::Pick(at)) = self.pointer.read(event, place.row_h)
+                && caret_rect.contains(at)
+                && !drop_list::took_event(cx)
             {
                 self.filtered_indices = (0..self.items.len()).collect();
                 self.open_drop_down(cx);
@@ -385,9 +400,9 @@ impl Widget for CrawradComboBox {
                     self.is_open = true;
                     self.hovered_row = Some(0);
                     self.scroll_offset = 0;
+                    drop_list::opened(cx, self.widget_uid());
                 } else {
-                    self.is_open = false;
-                    self.hovered_row = None;
+                    self.close_drop_down(cx);
                 }
                 cx.widget_action(
                     self.widget_uid(),
@@ -404,6 +419,7 @@ impl Widget for CrawradComboBox {
             // Invisible, skip draw.
             return DrawStep::done();
         }
+        self.follow_open_list(cx);
 
         let font_size = if self.look.font_size > 0.0 {
             self.look.font_size
@@ -416,13 +432,13 @@ impl Widget for CrawradComboBox {
             let [r, g, b, a] = self.look.background;
             vec4(r, g, b, a)
         } else {
-            vec4(0.09411765, 0.09411765, 0.14509805, 1.0)
+            self.color_field
         };
 
         let field_border = if self.is_open {
-            vec4(0.5372549, 0.7058824, 0.98039216, 1.0)
+            self.color_field_border_open
         } else {
-            vec4(0.27058825, 0.2784314, 0.3529412, 1.0)
+            self.color_field_border
         };
 
         let field_text_color = if self.look.text != [0, 0, 0, 0] {
@@ -434,7 +450,7 @@ impl Widget for CrawradComboBox {
                 a as f32 / 255.0,
             )
         } else {
-            vec4(0.8039216, 0.8392157, 0.95686275, 1.0)
+            self.color_item_text
         };
 
         let alpha_factor = if self.enabled { 1.0 } else { 0.5 };
@@ -496,105 +512,16 @@ impl Widget for CrawradComboBox {
             ),
             size: dvec2(9.0, 6.0),
         };
-        self.draw_chevron.color = vec4(0.8039216, 0.8392157, 0.95686275, alpha_factor);
+        self.draw_chevron.color = vec4(
+            field_text_color.x,
+            field_text_color.y,
+            field_text_color.z,
+            field_text_color.w * alpha_factor,
+        );
         self.draw_chevron.draw_abs(cx, caret);
 
         if self.is_open && self.rows_count() > 0 {
-            let (row_h, visible_count, list_rect) = self.list_geometry(field_rect);
-
-            self.draw_list.begin_overlay_reuse(cx);
-
-            self.draw_list_bg.draw_abs(cx, list_rect);
-
-            let has_scroll_bar = self.rows_count() > visible_count;
-            let row_w = if has_scroll_bar {
-                (list_rect.size.x - 16.0).max(1.0)
-            } else {
-                (list_rect.size.x - 8.0).max(1.0)
-            };
-
-            if let Some(hovered) = self.hovered_row
-                && hovered >= self.scroll_offset
-                && hovered < self.scroll_offset + visible_count
-            {
-                let i = hovered - self.scroll_offset;
-                let row_y = list_rect.pos.y + 4.0 + (i as f64) * row_h as f64;
-                let row_rect = Rect {
-                    pos: dvec2(list_rect.pos.x + 4.0, row_y),
-                    size: dvec2(row_w, row_h as f64),
-                };
-                self.draw_item_hover.draw_abs(cx, row_rect);
-            }
-
-            if has_scroll_bar {
-                let track_x = list_rect.pos.x + list_rect.size.x - 8.0;
-                let track_y = list_rect.pos.y + 4.0;
-                let track_h = (list_rect.size.y - 8.0).max(1.0);
-                let track_rect = Rect {
-                    pos: dvec2(track_x, track_y),
-                    size: dvec2(4.0, track_h),
-                };
-                self.draw_scroll_track.draw_abs(cx, track_rect);
-
-                if let Some((thumb_y, thumb_h)) = thumb(
-                    self.scroll_offset,
-                    visible_count,
-                    self.rows_count(),
-                    track_h,
-                ) {
-                    let thumb_rect = Rect {
-                        pos: dvec2(track_x, track_y + thumb_y),
-                        size: dvec2(4.0, thumb_h),
-                    };
-                    self.draw_scroll_thumb.draw_abs(cx, thumb_rect);
-                }
-            }
-
-            let check_size = 12.0f64;
-            for i in 0..visible_count {
-                let row_idx = self.scroll_offset + i;
-                let Some(item_idx) = self.item_index_at(row_idx) else {
-                    break;
-                };
-                if self.selected == Some(item_idx) {
-                    let row_y = list_rect.pos.y + 4.0 + (i as f64) * row_h as f64;
-                    let check_x = list_rect.pos.x + 4.0 + row_w - check_size - 4.0;
-                    let check_y = row_y + (row_h as f64 - check_size) * 0.5;
-                    let check_rect = Rect {
-                        pos: dvec2(check_x, check_y),
-                        size: dvec2(check_size, check_size),
-                    };
-                    self.draw_check.draw_abs(cx, check_rect);
-                }
-            }
-
-            for i in 0..visible_count {
-                let row_idx = self.scroll_offset + i;
-                let Some(item_idx) = self.item_index_at(row_idx) else {
-                    break;
-                };
-                let item_text = &self.items[item_idx];
-                let row_y = list_rect.pos.y as f32 + 4.0 + (i as f32) * row_h;
-                let item_text_top =
-                    row_y + crawrad_component::text_line::cap_centred_top(row_h, font_px);
-
-                if self.selected == Some(item_idx) {
-                    self.draw_text_selected.draw_abs(
-                        cx,
-                        dvec2(list_rect.pos.x + 10.0, item_text_top as f64),
-                        item_text,
-                    );
-                } else {
-                    self.draw_text.color = vec4(0.8039216, 0.8392157, 0.95686275, 1.0);
-                    self.draw_text.draw_abs(
-                        cx,
-                        dvec2(list_rect.pos.x + 10.0, item_text_top as f64),
-                        item_text,
-                    );
-                }
-            }
-
-            self.draw_list.end(cx);
+            self.draw_open_list(cx, field_rect, font_size);
         }
 
         DrawStep::done()
@@ -620,32 +547,135 @@ impl CrawradComboBox {
         }
     }
 
-    #[note("combo-box-crawradcombobox-list-geometry")]
-    fn list_geometry(&self, field_rect: Rect) -> (f32, usize, Rect) {
-        let row_h = (field_rect.size.y as f32).max(20.0);
-        let rows = visible_rows(self.drop_down_count, self.rows_count());
-        let list_rect = Rect {
-            pos: dvec2(field_rect.pos.x, field_rect.pos.y + field_rect.size.y + 2.0),
-            size: dvec2(field_rect.size.x, (row_h * rows as f32 + 8.0) as f64),
+    /// Where the list goes: a sheet on a phone, or hanging from the field. One
+    /// that is typed into keeps its list by the text it filters.
+    fn list_placement(&self, window: DVec2, field: Rect) -> Placement {
+        let len = self.rows_count();
+        if !self.editable && drop_list::is_phone(ScreenPlatform::current(), window.x) {
+            drop_list::sheet(window, !self.sheet_title.is_empty(), len)
+        } else {
+            drop_list::hanging(field, window, self.drop_down_count, len)
+        }
+    }
+
+    /// Back, or another list that opened, closed this one.
+    fn follow_open_list(&mut self, cx: &mut Cx) {
+        if self.is_open && !drop_list::is_open_for(self.widget_uid()) {
+            self.close_drop_down(cx);
+        }
+    }
+
+    fn draw_open_list(&mut self, cx: &mut Cx2d, field: Rect, font_size: f32) {
+        let len = self.rows_count();
+        let place = self.list_placement(cx.current_pass_size(), field);
+        self.place = place;
+        self.scroll_offset = match self.selected {
+            Some(row) if std::mem::take(&mut self.reveal) && !self.editable => {
+                offset_showing(row, 0, place.rows, len)
+            }
+            _ => self.scroll_offset.min(len.saturating_sub(place.rows)),
         };
-        (row_h, rows, list_rect)
+
+        self.draw_list.begin_overlay_reuse(cx);
+        let place = if place.sheet {
+            let moving = self.sheet.draw_back(cx, place);
+            let title = std::mem::take(&mut self.sheet_title);
+            self.sheet.draw_header(cx, moving, &title, "");
+            self.sheet_title = title;
+            moving
+        } else {
+            self.draw_list_bg.draw_abs(cx, place.rect);
+            place
+        };
+        let (list_rect, row_h) = (place.rect, place.row_h);
+        let row_y = |i: usize| place.rows_top + i as f64 * row_h;
+        // a sheet's highlight goes from edge to edge, and its text is larger
+        let (pad, text_x, check_size, check_gap, points) = if place.sheet {
+            (0.0, 18.0, 16.0, 18.0, font_size.max(SHEET_FONT_SIZE))
+        } else {
+            (4.0, 10.0, 12.0, 4.0, font_size)
+        };
+        let font_px = crawrad_component::text_line::font_px(points);
+        let has_scroll_bar = len > place.rows;
+        let bar_w = if has_scroll_bar { 8.0 } else { 0.0 };
+        let row_w = (list_rect.size.x - 2.0 * pad - bar_w).max(1.0);
+
+        if let Some(hovered) = self.hovered_row
+            && hovered >= self.scroll_offset
+            && hovered < self.scroll_offset + place.rows
+        {
+            let row_rect = Rect {
+                pos: dvec2(list_rect.pos.x + pad, row_y(hovered - self.scroll_offset)),
+                size: dvec2(row_w, row_h),
+            };
+            self.draw_item_hover.draw_abs(cx, row_rect);
+        }
+
+        if has_scroll_bar {
+            let track_x = list_rect.pos.x + list_rect.size.x - 8.0;
+            let track_y = place.rows_top;
+            let track_h = (place.rows as f64 * row_h).max(1.0);
+            let track_rect = Rect {
+                pos: dvec2(track_x, track_y),
+                size: dvec2(4.0, track_h),
+            };
+            self.draw_scroll_track.draw_abs(cx, track_rect);
+
+            if let Some((thumb_y, thumb_h)) = thumb(self.scroll_offset, place.rows, len, track_h) {
+                let thumb_rect = Rect {
+                    pos: dvec2(track_x, track_y + thumb_y),
+                    size: dvec2(4.0, thumb_h),
+                };
+                self.draw_scroll_thumb.draw_abs(cx, thumb_rect);
+            }
+        }
+
+        self.draw_text.color = self.color_item_text;
+        self.draw_text.text_style.font_size = points;
+        self.draw_text_selected.text_style.font_size = points;
+        for i in 0..place.rows {
+            let Some(item_idx) = self.item_index_at(self.scroll_offset + i) else {
+                break;
+            };
+            let top = row_y(i)
+                + f64::from(crawrad_component::text_line::cap_centred_top(
+                    row_h as f32,
+                    font_px,
+                ));
+            let at = dvec2(list_rect.pos.x + text_x, top);
+            if self.selected == Some(item_idx) {
+                let check_rect = Rect {
+                    pos: dvec2(
+                        list_rect.pos.x + pad + row_w - check_size - check_gap,
+                        row_y(i) + (row_h - check_size) * 0.5,
+                    ),
+                    size: dvec2(check_size, check_size),
+                };
+                self.draw_check.draw_abs(cx, check_rect);
+                self.draw_text_selected
+                    .draw_abs(cx, at, &self.items[item_idx]);
+            } else {
+                self.draw_text.draw_abs(cx, at, &self.items[item_idx]);
+            }
+        }
+        self.draw_text.text_style.font_size = font_size;
+        self.draw_text_selected.text_style.font_size = font_size;
+
+        self.draw_list.end(cx);
     }
 
     fn open_drop_down(&mut self, cx: &mut Cx) {
         self.is_open = true;
-        let count = self.rows_count();
-        let visible_count = visible_rows(self.drop_down_count, count);
-        if self.editable {
-            self.hovered_row = if count > 0 { Some(0) } else { None };
-            self.scroll_offset = 0;
+        self.pointer.reset();
+        self.sheet.restart();
+        self.reveal = true;
+        self.scroll_offset = 0;
+        self.hovered_row = if self.editable {
+            (self.rows_count() > 0).then_some(0)
         } else {
-            self.hovered_row = self.selected;
-            self.scroll_offset = if let Some(sel) = self.selected {
-                offset_showing(sel, 0, visible_count, count)
-            } else {
-                0
-            };
-        }
+            self.selected
+        };
+        drop_list::opened(cx, self.widget_uid());
         cx.sweep_lock(self.draw_field.area());
         if !self.editable {
             cx.set_key_focus(self.area);
@@ -656,8 +686,10 @@ impl CrawradComboBox {
     fn close_drop_down(&mut self, cx: &mut Cx) {
         if self.is_open {
             self.is_open = false;
+            self.pointer.reset();
             self.hovered_row = None;
             cx.sweep_unlock(self.draw_field.area());
+            drop_list::closed(cx, self.widget_uid());
             self.redraw(cx);
         }
     }

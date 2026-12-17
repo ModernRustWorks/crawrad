@@ -1,0 +1,86 @@
+use makepad_widgets::*;
+
+use crate::drop_list::{hanging, is_phone, sheet};
+use crate::screens::ScreenPlatform;
+
+const WINDOW: DVec2 = DVec2 { x: 400.0, y: 800.0 };
+
+fn field(y: f64) -> Rect {
+    Rect {
+        pos: dvec2(10.0, y),
+        size: dvec2(300.0, 40.0),
+    }
+}
+
+#[test]
+fn a_list_hangs_below_its_field_when_it_fits() {
+    let place = hanging(field(100.0), WINDOW, 8, 5);
+    assert_eq!(place.rect.pos, dvec2(10.0, 142.0));
+    assert_eq!(place.rect.size, dvec2(300.0, 208.0));
+    assert_eq!(place.rows, 5);
+}
+
+#[test]
+fn a_field_at_the_bottom_opens_its_list_upwards() {
+    let place = hanging(field(700.0), WINDOW, 8, 5);
+    assert_eq!(place.rect.pos.y + place.rect.size.y, 698.0);
+    assert_eq!(place.rows, 5);
+}
+
+#[test]
+fn a_list_that_fits_on_neither_side_takes_the_larger_and_scrolls() {
+    let up = hanging(field(500.0), WINDOW, 0, 40);
+    assert!(up.rect.pos.y >= 0.0);
+    assert_eq!(up.rect.pos.y + up.rect.size.y, 498.0);
+    assert_eq!(up.rows, 12);
+    let down = hanging(field(200.0), WINDOW, 0, 40);
+    assert_eq!(down.rect.pos.y, 242.0);
+    assert!(down.rect.pos.y + down.rect.size.y <= WINDOW.y);
+    assert_eq!(down.rows, 13);
+}
+
+#[test]
+fn a_list_always_shows_a_row() {
+    assert_eq!(hanging(field(0.0), dvec2(400.0, 45.0), 8, 5).rows, 1);
+    assert_eq!(sheet(dvec2(400.0, 60.0), true, 5).rows, 1);
+}
+
+#[test]
+fn a_sheet_ends_at_the_bottom_edge_and_never_covers_the_window() {
+    for len in [1, 6, 200] {
+        let place = sheet(WINDOW, true, len);
+        assert_eq!(place.rect.pos.y + place.rect.size.y, WINDOW.y);
+        assert!(place.rect.size.y <= WINDOW.y * 0.75);
+        assert!(place.rows <= len);
+    }
+    assert_eq!(sheet(WINDOW, true, 6).rows, 6);
+}
+
+#[test]
+fn a_point_finds_its_row_and_the_header_is_none() {
+    let place = sheet(WINDOW, true, 6);
+    assert_eq!(place.row_at(dvec2(50.0, place.rows_top - 1.0)), None);
+    assert_eq!(place.row_at(dvec2(50.0, place.rows_top + 1.0)), Some(0));
+    assert_eq!(place.row_at(dvec2(50.0, place.rows_top + 100.0)), Some(2));
+    assert_eq!(place.row_at(dvec2(50.0, WINDOW.y - 1.0)), None);
+}
+
+#[test]
+fn a_sheet_is_pulled_by_its_header_or_when_nothing_scrolls() {
+    let long = sheet(WINDOW, true, 200);
+    let header = dvec2(50.0, long.rect.pos.y + 10.0);
+    let row = dvec2(50.0, long.rows_top + 10.0);
+    assert!(long.is_pulled_from(header, 200));
+    assert!(!long.is_pulled_from(row, 200));
+    assert!(sheet(WINDOW, true, 3).is_pulled_from(row, 3));
+    assert!(!hanging(field(100.0), WINDOW, 8, 3).is_pulled_from(row, 3));
+}
+
+#[test]
+fn only_a_narrow_phone_or_page_gets_a_sheet() {
+    assert!(is_phone(ScreenPlatform::Android, 412.0));
+    assert!(is_phone(ScreenPlatform::Web, 412.0));
+    assert!(!is_phone(ScreenPlatform::Android, 800.0));
+    assert!(!is_phone(ScreenPlatform::Web, 1100.0));
+    assert!(!is_phone(ScreenPlatform::Desktop, 412.0));
+}

@@ -52,6 +52,32 @@ pub(crate) fn label_for(
     floating_label_dsl(doc, node, name, x, y, points, floats)
 }
 
+/// What a field is called, for the top of the list a phone opens: its own
+/// `TextLabel`, or the caption of the Label whose `FocusControl` is the field.
+pub(crate) fn caption_of(doc: &Document, node: &Node) -> Option<String> {
+    let own = layout::str_val(node, "makepad.TextLabel").unwrap_or("");
+    if !own.is_empty() {
+        return Some(own.to_string());
+    }
+    doc.nodes
+        .values()
+        .filter(|label| label.class == "Label")
+        .find(|label| {
+            matches!(label.props.get("focus_control"), Some(crawrad_ir::Value::Ref(id)) if *id == node.id)
+        })
+        .and_then(|label| layout::str_val(label, "text"))
+        // the `&` marks the access key, and is not part of the name
+        .map(|text| text.replace('&', "").trim_end_matches(':').to_string())
+        .filter(|text| !text.is_empty())
+}
+
+/// The DSL line that names the list of `node`, or nothing when it has no name.
+pub(crate) fn sheet_title_dsl(title: Option<String>) -> String {
+    title.map_or_else(String::new, |title| {
+        format!("                sheet_title: {}\n", crate::literal(&title))
+    })
+}
+
 #[crawrad_note::note("field-label-floating-label-dsl")]
 pub(crate) fn floating_label_dsl(
     doc: &Document,
