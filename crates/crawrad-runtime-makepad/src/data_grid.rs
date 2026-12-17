@@ -6,10 +6,14 @@ use crawrad_runtime::grid::{
     GridState, ViewLine, checkbox_state, effective_editor, effective_filter_kind, line_for_item,
     parse_hex_color, progress_fraction,
 };
+use crawrad_runtime::touch::LONG_PRESS_MAX_TRAVEL_PX;
 use datagrid::LiveRows;
+use makepad_widgets::makepad_platform::event::{TouchPoint, TouchState};
 use makepad_widgets::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+
+use crate::grid_scroll::{self, DragAxis};
 
 live_design! {
     link widgets;
@@ -143,6 +147,16 @@ live_design! {
                 }
                 return self.color;
             }
+        }
+    }
+
+    // The columns after the first, which move together under a finger
+    GridScrollCols = <View> {
+        width: Fill, height: Fill,
+        clip_x: true,
+        track = <View> {
+            width: Fit, height: Fill,
+            flow: Right,
         }
     }
 
@@ -353,21 +367,25 @@ live_design! {
                 width: Fill, height: Fill,
                 flow: Right,
                 c0 = <GridDataCell> {}
-                c1 = <GridDataCell> {}
-                c2 = <GridDataCell> {}
-                c3 = <GridDataCell> {}
-                c4 = <GridDataCell> {}
-                c5 = <GridDataCell> {}
-                c6 = <GridDataCell> {}
-                c7 = <GridDataCell> {}
-                c8 = <GridDataCell> {}
-                c9 = <GridDataCell> {}
-                c10 = <GridDataCell> {}
-                c11 = <GridDataCell> {}
-                c12 = <GridDataCell> {}
-                c13 = <GridDataCell> {}
-                c14 = <GridDataCell> {}
-                c15 = <GridDataCell> {}
+                scroll_cols = <GridScrollCols> {
+                    track = {
+                        c1 = <GridDataCell> {}
+                        c2 = <GridDataCell> {}
+                        c3 = <GridDataCell> {}
+                        c4 = <GridDataCell> {}
+                        c5 = <GridDataCell> {}
+                        c6 = <GridDataCell> {}
+                        c7 = <GridDataCell> {}
+                        c8 = <GridDataCell> {}
+                        c9 = <GridDataCell> {}
+                        c10 = <GridDataCell> {}
+                        c11 = <GridDataCell> {}
+                        c12 = <GridDataCell> {}
+                        c13 = <GridDataCell> {}
+                        c14 = <GridDataCell> {}
+                        c15 = <GridDataCell> {}
+                    }
+                }
             }
             }
         }
@@ -462,21 +480,25 @@ live_design! {
                     gutter = <BlankGutter> {}
 
                 c0 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c1 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c2 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c3 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c4 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c5 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c6 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c7 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c8 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c9 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c10 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c11 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c12 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c13 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c14 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c15 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                scroll_cols = <GridScrollCols> {
+                    track = {
+                        c1 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c2 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c3 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c4 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c5 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c6 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c7 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c8 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c9 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c10 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c11 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c12 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c13 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c14 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c15 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                    }
+                }
             }
 
             filter_bar = <View> {
@@ -489,21 +511,25 @@ live_design! {
                 gutter = <BlankGutter> {}
 
                 c0 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c1 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c2 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c3 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c4 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c5 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c6 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c7 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c8 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c9 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c10 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c11 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c12 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c13 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c14 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                c15 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                scroll_cols = <GridScrollCols> {
+                    track = {
+                        c1 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c2 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c3 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c4 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c5 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c6 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c7 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c8 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c9 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c10 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c11 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c12 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c13 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c14 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c15 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                    }
+                }
             }
 
             body = <View> {
@@ -669,21 +695,25 @@ live_design! {
                 gutter = <BlankGutter> {}
 
                 c0 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c1 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c2 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c3 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c4 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c5 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c6 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c7 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c8 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c9 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c10 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c11 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c12 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c13 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c14 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                c15 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                scroll_cols = <GridScrollCols> {
+                    track = {
+                        c1 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c2 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c3 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c4 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c5 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c6 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c7 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c8 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c9 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c10 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c11 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c12 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c13 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c14 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c15 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                    }
+                }
             }
         }
 
@@ -970,6 +1000,38 @@ pub(crate) fn cell_id(idx: usize) -> LiveId {
     CELL_IDS[idx.min(MAX_COLUMNS - 1)]
 }
 
+/// Returns column `idx` inside a row, header, filter bar, or summary bar.
+fn bar_cell(container: &ViewRef, idx: usize) -> ViewRef {
+    if idx == 0 {
+        container.view(&[cell_id(0)])
+    } else {
+        container.view(id!(scroll_cols.track)).view(&[cell_id(idx)])
+    }
+}
+
+/// Applies horizontal scroll offset and track sizing to columns `1..`.
+fn sync_scroll_track(
+    cx: &mut Cx,
+    container: &ViewRef,
+    num_cols: usize,
+    max_horiz: f64,
+    offset: f64,
+) {
+    let scroll_cols = container.view(id!(scroll_cols));
+    if num_cols <= 1 {
+        scroll_cols.set_visible(cx, false);
+        return;
+    }
+    scroll_cols.set_visible(cx, true);
+    let track = scroll_cols.view(id!(track));
+    if max_horiz == 0.0 {
+        track.apply_over(cx, live! { width: Fill, margin: { left: 0.0 } });
+    } else {
+        let left = -offset;
+        track.apply_over(cx, live! { width: Fit, margin: { left: (left) } });
+    }
+}
+
 #[note("data-grid-column-widths")]
 pub fn column_widths(available: f64, columns: &[GridColumn]) -> Vec<f64> {
     let asked: Vec<Option<f64>> = columns.iter().map(|c| c.width.map(f64::from)).collect();
@@ -1050,7 +1112,7 @@ fn sync_bar_cells(
     mut update_cell: impl FnMut(&mut Cx, usize, &ViewRef, &GridColumn),
 ) {
     for idx in 0..MAX_COLUMNS {
-        let cell = bar.view(&[cell_id(idx)]);
+        let cell = bar_cell(bar, idx);
         if idx < num_cols
             && let Some(col_info) = ordered_cols.get(idx)
         {
@@ -1331,6 +1393,20 @@ pub enum CrawradDataGridAction {
     None,
 }
 
+/// How near its right edge a column is resized by the mouse, and by a finger.
+const RESIZE_GRAB: f64 = 6.0;
+const RESIZE_GRAB_TOUCH: f64 = 20.0;
+
+/// Active finger tracked across touch updates.
+#[derive(Clone, Copy, Debug)]
+struct GridTouch {
+    uid: u64,
+    start: DVec2,
+    last: DVec2,
+    travelled: bool,
+    axis: Option<DragAxis>,
+}
+
 #[note("data-grid-crawraddatagrid")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradDataGrid {
@@ -1448,6 +1524,25 @@ pub struct CrawradDataGrid {
     /// `set_source` reloads so the grid never briefly unlocks on reload).
     #[rust]
     read_only: bool,
+    /// Horizontal scroll offset of columns `1..` in logical pixels.
+    #[rust]
+    horiz_offset: f64,
+    /// Column widths from the last draw, shared with event handling and hit tests.
+    #[rust]
+    last_widths: Vec<f64>,
+    /// Gutter width from the last draw.
+    #[rust]
+    last_gutter_w: f64,
+    /// Active finger state for touch events.
+    #[rust]
+    touch: Option<GridTouch>,
+    /// Whether the last completed touch travelled past `LONG_PRESS_MAX_TRAVEL_PX`.
+    #[rust]
+    last_touch_travelled: bool,
+    /// The finger down, or the last one, scrolls the columns: what it drags
+    /// is not a column header nor the rows.
+    #[rust]
+    columns_dragged: bool,
     #[live(false)]
     // Disabled controls refuse input; see `enabled::crawrad_disabled`.
     pub disabled: bool,
@@ -1522,6 +1617,152 @@ impl CrawradDataGrid {
         }
         self.view.redraw(cx);
     }
+
+    fn available_cols_width(&self) -> f64 {
+        (self.shared_width - self.last_gutter_w).max(0.0)
+    }
+
+    /// Updates the width of the column currently being resized to pointer `abs_x`.
+    fn resize_column_to(&mut self, cx: &mut Cx, abs_x: f64) {
+        let Some((col_idx, start_x, start_w)) = self.resizing_col else {
+            return;
+        };
+        let delta = abs_x - start_x;
+        let new_w = start_w + delta;
+        if let Some(state) = &mut self.state {
+            let min_w = state
+                .column_order
+                .get(col_idx)
+                .and_then(|&pi| state.columns.get(pi))
+                .map(|c| (c.min_width as f64).max(MIN_COLUMN_WIDTH))
+                .unwrap_or(MIN_COLUMN_WIDTH);
+            let max_w = state
+                .column_order
+                .get(col_idx)
+                .and_then(|&pi| state.columns.get(pi))
+                .and_then(|c| c.max_width.map(f64::from));
+            let clamped = crawrad_runtime::grid::clamp_column_width(new_w, min_w, max_w);
+            state.set_column_width(col_idx, clamped as f32);
+            self.view.redraw(cx);
+        }
+    }
+
+    /// Ends a resize, opens a tapped/clicked link cell, or closes the filter list.
+    fn finish_pointer_up(&mut self, cx: &mut Cx, abs: DVec2, allow_links: bool) {
+        if self.resizing_col.take().is_some() {
+            self.view.redraw(cx);
+        } else if allow_links
+            && let Some((_, raw_val, row_idx)) = self
+                .link_cells
+                .iter()
+                .find(|(rect, _, _)| rect.contains(abs))
+        {
+            if let Some(state) = &mut self.state {
+                state.rec_no = *row_idx;
+            }
+            if crawrad_runtime::shell::openable(raw_val) {
+                crawrad_runtime::shell::open_url(raw_val);
+            }
+            self.view.redraw(cx);
+        } else if let Some(open_col) = self.open_list {
+            let popup_rect = self.view.view(id!(filter_popup)).area().rect(cx);
+            let filter_bar = self.view.view(id!(filter_bar));
+            let open_slot = self
+                .state
+                .as_ref()
+                .and_then(|s| s.column_order.iter().position(|&ci| ci == open_col));
+            let pick_rect = open_slot
+                .map(|slot| {
+                    bar_cell(&filter_bar, slot)
+                        .button(id!(pick))
+                        .area()
+                        .rect(cx)
+                })
+                .unwrap_or_default();
+
+            if !popup_rect.contains(abs) && !pick_rect.contains(abs) {
+                self.open_list = None;
+                self.view.redraw(cx);
+            }
+        }
+    }
+
+    /// Handles `TouchUpdate` for pointer state, column resize and horizontal scroll.
+    /// Returns where the finger it follows was lifted.
+    fn handle_touch_update(
+        &mut self,
+        cx: &mut Cx,
+        touches: &[TouchPoint],
+        modifiers: KeyModifiers,
+    ) -> Option<DVec2> {
+        let Some(mut finger) = self.touch else {
+            let first = touches
+                .iter()
+                .find(|t| matches!(t.state, TouchState::Start))?;
+            self.touch = Some(GridTouch {
+                uid: first.uid,
+                start: first.abs,
+                last: first.abs,
+                travelled: false,
+                axis: None,
+            });
+            self.pointer_down = true;
+            self.last_pointer_pos = first.abs;
+            self.modifiers = modifiers;
+            self.last_touch_travelled = false;
+            self.columns_dragged = false;
+            let grid_rect = self.view.area().rect(cx);
+            if !grid_rect.contains(first.abs) && !self.open_cell_list {
+                self.keyboard = false;
+            }
+            return None;
+        };
+        let Some(touch) = touches.iter().find(|t| t.uid == finger.uid) else {
+            // the system took the finger away: it ends nothing it began
+            self.touch = None;
+            self.pointer_down = false;
+            self.resizing_col = None;
+            return None;
+        };
+        self.last_pointer_pos = touch.abs;
+        self.modifiers = modifiers;
+        let max_travel = f64::from(LONG_PRESS_MAX_TRAVEL_PX);
+        finger.travelled |= (touch.abs - finger.start).length() > max_travel;
+
+        if matches!(touch.state, TouchState::Stop) {
+            self.touch = None;
+            self.pointer_down = false;
+            self.last_touch_travelled = finger.travelled;
+            return Some(touch.abs);
+        }
+
+        if self.resizing_col.is_some() {
+            self.resize_column_to(cx, touch.abs.x);
+        } else if self.view.area().rect(cx).contains(finger.start) {
+            if finger.axis.is_none() {
+                let delta = touch.abs - finger.start;
+                finger.axis = grid_scroll::decide_axis(delta.x, delta.y, max_travel);
+            }
+            if finger.axis == Some(DragAxis::Horizontal) {
+                let avail = self.available_cols_width();
+                let max_horiz = grid_scroll::max_offset(&self.last_widths, avail);
+                if max_horiz > 0.0 {
+                    self.columns_dragged = true;
+                    touch.handled.set(self.view.area());
+                    let dx = finger.last.x - touch.abs.x;
+                    let next =
+                        grid_scroll::clamp_offset(self.horiz_offset + dx, &self.last_widths, avail);
+                    if (next - self.horiz_offset).abs() > 0.001 {
+                        self.horiz_offset = next;
+                        self.view.redraw(cx);
+                    }
+                }
+            }
+        }
+        finger.last = touch.abs;
+        self.touch = Some(finger);
+        None
+    }
 }
 
 impl Widget for CrawradDataGrid {
@@ -1556,6 +1797,31 @@ impl Widget for CrawradDataGrid {
                 self.view.redraw(cx);
                 return;
             }
+            let delta_x = if e.scroll.x != 0.0 {
+                e.scroll.x
+            } else if e.modifiers.shift && e.scroll.y != 0.0 {
+                e.scroll.y
+            } else {
+                0.0
+            };
+            if delta_x != 0.0 && self.view.area().rect(cx).contains(e.abs) {
+                let avail = self.available_cols_width();
+                let next = grid_scroll::clamp_offset(
+                    self.horiz_offset + delta_x,
+                    &self.last_widths,
+                    avail,
+                );
+                if (next - self.horiz_offset).abs() > 0.001 {
+                    self.horiz_offset = next;
+                    if e.scroll.x != 0.0 {
+                        e.handled_x.set(true);
+                    }
+                    if e.modifiers.shift && e.scroll.y != 0.0 {
+                        e.handled_y.set(true);
+                    }
+                    self.view.redraw(cx);
+                }
+            }
         }
         let mut changed = false;
         if let Some(live) = &mut self.live
@@ -1574,6 +1840,7 @@ impl Widget for CrawradDataGrid {
             self.reveal_rec = true;
         }
 
+        let mut finger_lifted = None;
         match event {
             Event::MouseMove(e) => {
                 self.last_pointer_pos = e.abs;
@@ -1583,6 +1850,8 @@ impl Widget for CrawradDataGrid {
                 self.pointer_down = true;
                 self.last_pointer_pos = e.abs;
                 self.modifiers = e.modifiers;
+                self.last_touch_travelled = false;
+                self.columns_dragged = false;
                 let grid_rect = self.view.area().rect(cx);
                 if !grid_rect.contains(e.abs) && !self.open_cell_list {
                     self.keyboard = false;
@@ -1592,6 +1861,9 @@ impl Widget for CrawradDataGrid {
                 self.pointer_down = false;
                 self.last_pointer_pos = e.abs;
                 self.modifiers = e.modifiers;
+            }
+            Event::TouchUpdate(e) => {
+                finger_lifted = self.handle_touch_update(cx, &e.touches, e.modifiers);
             }
             Event::KeyDown(ke) => {
                 self.modifiers = ke.modifiers;
@@ -1680,7 +1952,12 @@ impl Widget for CrawradDataGrid {
             self.handle_edit_key(cx, key);
         }
 
-        let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
+        // a finger dragging the columns sideways does not move the rows too
+        let actions = if self.columns_dragged && self.touch.is_some() {
+            ActionsBuf::new()
+        } else {
+            cx.capture_actions(|cx| self.view.handle_event(cx, event, scope))
+        };
 
         if let Some(text) = ed.changed(&actions)
             && let Some(state) = &mut self.state
@@ -1791,44 +2068,30 @@ impl Widget for CrawradDataGrid {
         }
 
         if let Event::MouseMove(e) = event {
-            if let Some((col_idx, start_x, start_w)) = self.resizing_col {
+            if self.resizing_col.is_some() {
                 cx.set_cursor(MouseCursor::ColResize);
-                let delta = e.abs.x - start_x;
-                let new_w = start_w + delta;
-                if let Some(state) = &mut self.state {
-                    let min_w = state
-                        .column_order
-                        .get(col_idx)
-                        .and_then(|&pi| state.columns.get(pi))
-                        .map(|c| (c.min_width as f64).max(MIN_COLUMN_WIDTH))
-                        .unwrap_or(MIN_COLUMN_WIDTH);
-                    let max_w = state
-                        .column_order
-                        .get(col_idx)
-                        .and_then(|&pi| state.columns.get(pi))
-                        .and_then(|c| c.max_width.map(f64::from));
-                    let clamped = crawrad_runtime::grid::clamp_column_width(new_w, min_w, max_w);
-                    state.set_column_width(col_idx, clamped as f32);
-                    self.view.redraw(cx);
-                }
+                self.resize_column_to(cx, e.abs.x);
             } else {
-                let num_cols = self.state.as_ref().map_or(0, |s| s.columns.len());
-                let header = self.view.view(id!(header));
+                let header_rect = self.view.view(id!(header)).area().rect(cx);
                 let mut is_resize = false;
-                for idx in 0..num_cols.min(MAX_COLUMNS) {
-                    let cell = header.view(&[cell_id(idx)]);
-                    let rect = cell.area().rect(cx);
-                    if rect.contains(e.abs) && e.abs.x >= rect.pos.x + rect.size.x - 6.0 {
-                        let is_resizable = self
-                            .state
-                            .as_ref()
-                            .and_then(|s| s.column_order.get(idx).and_then(|&pi| s.columns.get(pi)))
-                            .is_none_or(|c| c.resizable);
-                        if is_resizable {
-                            cx.set_cursor(MouseCursor::ColResize);
-                            is_resize = true;
-                            break;
-                        }
+                if header_rect.contains(e.abs)
+                    && let Some(idx) = grid_scroll::resize_handle_at_x(
+                        e.abs.x - header_rect.pos.x,
+                        &self.last_widths,
+                        self.last_gutter_w,
+                        header_rect.size.x,
+                        self.horiz_offset,
+                        RESIZE_GRAB,
+                    )
+                {
+                    let is_resizable = self
+                        .state
+                        .as_ref()
+                        .and_then(|s| s.column_order.get(idx).and_then(|&pi| s.columns.get(pi)))
+                        .is_none_or(|c| c.resizable);
+                    if is_resizable {
+                        cx.set_cursor(MouseCursor::ColResize);
+                        is_resize = true;
                     }
                 }
                 if !is_resize
@@ -1890,14 +2153,26 @@ impl Widget for CrawradDataGrid {
         // Header click and header drag to group bar or reorder
         let num_cols = self.state.as_ref().map_or(0, |s| s.columns.len());
         let header = self.view.view(id!(header));
+        let header_rect = header.area().rect(cx);
         let bar_rect = group_bar.area().rect(cx);
 
         for idx in 0..num_cols.min(MAX_COLUMNS) {
-            let cell = header.view(&[cell_id(idx)]);
-            let cell_rect = cell.area().rect(cx);
+            let cell = bar_cell(&header, idx);
 
             if let Some(down) = cell.finger_down(&actions) {
-                let is_edge = down.abs.x >= cell_rect.pos.x + cell_rect.size.x - 6.0;
+                let grab = if self.touch.is_some() {
+                    RESIZE_GRAB_TOUCH
+                } else {
+                    RESIZE_GRAB
+                };
+                let is_edge = grid_scroll::resize_handle_at_x(
+                    down.abs.x - header_rect.pos.x,
+                    &self.last_widths,
+                    self.last_gutter_w,
+                    header_rect.size.x,
+                    self.horiz_offset,
+                    grab,
+                ) == Some(idx);
                 let is_resizable = self
                     .state
                     .as_ref()
@@ -1905,11 +2180,18 @@ impl Widget for CrawradDataGrid {
                     .is_none_or(|c| c.resizable);
 
                 if is_edge && is_resizable {
-                    self.resizing_col = Some((idx, down.abs.x, cell_rect.size.x));
+                    let start_w = self
+                        .last_widths
+                        .get(idx)
+                        .copied()
+                        .unwrap_or_else(|| cell.area().rect(cx).size.x);
+                    self.resizing_col = Some((idx, down.abs.x, start_w));
                 }
             }
 
-            if let Some(up) = cell.finger_up(&actions) {
+            if let Some(up) = cell.finger_up(&actions)
+                && !self.columns_dragged
+            {
                 if self.resizing_col.take().is_some() {
                     self.view.redraw(cx);
                 } else if bar_rect.contains(up.abs) {
@@ -1928,26 +2210,28 @@ impl Widget for CrawradDataGrid {
                         .and_then(|s| s.column_order.get(idx).and_then(|&pi| s.columns.get(pi)))
                         .is_none_or(|c| c.movable);
 
-                    if is_movable {
-                        for target_idx in 0..num_cols.min(MAX_COLUMNS) {
-                            if target_idx != idx {
-                                let target_cell = header.view(&[cell_id(target_idx)]);
-                                if target_cell.area().rect(cx).contains(up.abs) {
-                                    if let Some(state) = &mut self.state {
-                                        state.move_column(idx, target_idx);
-                                        self.headers_styled = false;
-                                        self.styled_rows.clear();
-                                        self.renderer_values.clear();
-                                        self.applied_styles.clear();
-                                        self.open_list = None;
-                                        self.view.redraw(cx);
-                                        cx.new_next_frame();
-                                    }
-                                    dropped_on_other = true;
-                                    break;
-                                }
-                            }
+                    if is_movable
+                        && header_rect.contains(up.abs)
+                        && let Some(target_idx) = grid_scroll::column_at_x(
+                            up.abs.x - header_rect.pos.x,
+                            &self.last_widths,
+                            self.last_gutter_w,
+                            header_rect.size.x,
+                            self.horiz_offset,
+                        )
+                        && target_idx != idx
+                    {
+                        if let Some(state) = &mut self.state {
+                            state.move_column(idx, target_idx);
+                            self.headers_styled = false;
+                            self.styled_rows.clear();
+                            self.renderer_values.clear();
+                            self.applied_styles.clear();
+                            self.open_list = None;
+                            self.view.redraw(cx);
+                            cx.new_next_frame();
                         }
+                        dropped_on_other = true;
                     }
 
                     if !dropped_on_other
@@ -2000,42 +2284,9 @@ impl Widget for CrawradDataGrid {
         // mid-drag) still ends the resize — checked AFTER the header loop so a
         // resize's own release is not read as a header click (sort).
         if let Event::MouseUp(e) = event {
-            if self.resizing_col.take().is_some() {
-                self.view.redraw(cx);
-            } else if let Some((_, raw_val, row_idx)) = self
-                .link_cells
-                .iter()
-                .find(|(rect, _, _)| rect.contains(e.abs))
-            {
-                if let Some(state) = &mut self.state {
-                    state.rec_no = *row_idx;
-                }
-                if crawrad_runtime::shell::openable(raw_val) {
-                    crawrad_runtime::shell::open_url(raw_val);
-                }
-                self.view.redraw(cx);
-            } else if let Some(open_col) = self.open_list {
-                let popup_rect = self.view.view(id!(filter_popup)).area().rect(cx);
-                let filter_bar = self.view.view(id!(filter_bar));
-                let open_slot = self
-                    .state
-                    .as_ref()
-                    .and_then(|s| s.column_order.iter().position(|&ci| ci == open_col));
-                let pick_rect = open_slot
-                    .map(|slot| {
-                        filter_bar
-                            .view(&[cell_id(slot)])
-                            .button(id!(pick))
-                            .area()
-                            .rect(cx)
-                    })
-                    .unwrap_or_default();
-
-                if !popup_rect.contains(e.abs) && !pick_rect.contains(e.abs) {
-                    self.open_list = None;
-                    self.view.redraw(cx);
-                }
-            }
+            self.finish_pointer_up(cx, e.abs, true);
+        } else if let Some(at) = finger_lifted {
+            self.finish_pointer_up(cx, at, !self.last_touch_travelled);
         }
 
         // Row click handling
@@ -2046,27 +2297,21 @@ impl Widget for CrawradDataGrid {
             .find(|(_, item)| item.view(id!(row)).button(id!(btn)).clicked(&actions))
             .map(|(i, _)| i);
         if let Some(i) = clicked
+            && !self.last_touch_travelled
             && let (Some(state), Some(live)) = (&mut self.state, &self.live)
         {
             let now = std::time::Instant::now();
             let view = state.view(live.screen(), now);
-            let gutter_w = if view.gutter { 22.0 } else { 0.0 };
-            let num_cols = state.columns.len().min(MAX_COLUMNS);
-            let ordered_cols = state.ordered_columns();
-            let available_cols_w = (self.shared_width - gutter_w).max(0.0);
-            let widths = column_widths(available_cols_w, &ordered_cols);
-
             let body_rect = self.view.view(id!(body)).area().rect(cx);
             let rel_x = self.last_pointer_pos.x - body_rect.pos.x;
-            let mut cur_x = gutter_w;
-            let mut position = state.focus_col;
-            for (c_idx, &w) in widths.iter().enumerate().take(num_cols) {
-                if rel_x >= cur_x && rel_x < cur_x + w {
-                    position = c_idx;
-                    break;
-                }
-                cur_x += w;
-            }
+            let position = grid_scroll::column_at_x(
+                rel_x,
+                &self.last_widths,
+                self.last_gutter_w,
+                body_rect.size.x,
+                self.horiz_offset,
+            )
+            .unwrap_or(state.focus_col);
 
             let current = view.lines.iter().find_map(|l| match l {
                 ViewLine::Row {
@@ -2159,7 +2404,7 @@ impl Widget for CrawradDataGrid {
         {
             let num_cols = state.columns.len().min(MAX_COLUMNS);
             for slot in 0..num_cols {
-                let cell = filter_bar.view(&[cell_id(slot)]);
+                let cell = bar_cell(&filter_bar, slot);
                 if !cell.visible() {
                     continue;
                 }
@@ -2354,21 +2599,29 @@ impl Widget for CrawradDataGrid {
         } else {
             column_widths(available_cols_w, &ordered_cols)
         };
-        let fills =
-            |i: usize| i + 1 == num_cols && ordered_cols.get(i).is_some_and(|c| c.width.is_none());
+        let max_horiz = grid_scroll::max_offset(&widths, available_cols_w);
+        self.horiz_offset = grid_scroll::clamp_offset(self.horiz_offset, &widths, available_cols_w);
+        self.last_widths = widths.clone();
+        self.last_gutter_w = gutter_w;
+        let fills = |i: usize| {
+            max_horiz == 0.0
+                && i + 1 == num_cols
+                && ordered_cols.get(i).is_some_and(|c| c.width.is_none())
+        };
 
         if self.last_gutter != Some(view.gutter) {
             self.last_gutter = Some(view.gutter);
             self.styled_rows.clear();
         }
         header.view(id!(gutter)).set_visible(cx, view.gutter);
+        sync_scroll_track(cx, &header, num_cols, max_horiz, self.horiz_offset);
 
         // Header cell background and label styling is applied once (not per frame).
         if !self.headers_styled {
             // A transparent TitleColor keeps the header's own background.
             let mut max_header_h = 34.0;
             for (idx, col_info) in view.header.iter().take(num_cols).enumerate() {
-                let cell = header.view(&[cell_id(idx)]);
+                let cell = bar_cell(&header, idx);
                 if col_info.title_color.a > 0 {
                     let bg = vec4(
                         col_info.title_color.r as f32 / 255.0,
@@ -2410,7 +2663,7 @@ impl Widget for CrawradDataGrid {
         }
 
         for idx in 0..MAX_COLUMNS {
-            let cell = header.view(&[cell_id(idx)]);
+            let cell = bar_cell(&header, idx);
             if idx < num_cols {
                 cell.set_visible(cx, true);
                 let col_info = &view.header[idx];
@@ -2512,6 +2765,7 @@ impl Widget for CrawradDataGrid {
         filter_bar.view(id!(gutter)).set_visible(cx, view.gutter);
         if !view.filter_row.is_empty() {
             filter_bar.set_visible(cx, true);
+            sync_scroll_track(cx, &filter_bar, num_cols, max_horiz, self.horiz_offset);
             sync_bar_cells(
                 cx,
                 &filter_bar,
@@ -2612,6 +2866,7 @@ impl Widget for CrawradDataGrid {
         summary_bar.view(id!(gutter)).set_visible(cx, view.gutter);
         if !view.summary.is_empty() {
             summary_bar.set_visible(cx, true);
+            sync_scroll_track(cx, &summary_bar, num_cols, max_horiz, self.horiz_offset);
             sync_bar_cells(
                 cx,
                 &summary_bar,
@@ -2641,10 +2896,8 @@ impl Widget for CrawradDataGrid {
                 .iter()
                 .position(|&ci| ci == open_col)
                 .unwrap_or(0);
-            let mut col_x = 0.0;
-            for w in widths.iter().take(open_slot) {
-                col_x += *w;
-            }
+            let col_x = grid_scroll::column_span(open_slot, &widths, gutter_w, self.horiz_offset)
+                .map_or(0.0, |s| s.left);
             let grid_w = self.shared_width.max(200.0);
             let popup_w = 160.0_f64.min(grid_w);
             let max_x = (grid_w - popup_w).max(0.0);
@@ -2841,6 +3094,7 @@ impl Widget for CrawradDataGrid {
                     }) = item_lines.row
                     {
                         let cols = row_view.view(id!(cols));
+                        sync_scroll_track(cx, &cols, num_cols, max_horiz, self.horiz_offset);
                         let mut candidate_hints = Vec::new();
                         let mut candidate_links = Vec::new();
                         let needs_styling = !existed || !self.styled_rows.contains(&i);
@@ -2857,7 +3111,7 @@ impl Widget for CrawradDataGrid {
                             mark_box.label(id!(mark)).set_text(cx, marker);
                         }
                         for c_idx in 0..MAX_COLUMNS {
-                            let cell = cols.view(&[cell_id(c_idx)]);
+                            let cell = bar_cell(&cols, c_idx);
                             if c_idx < num_cols
                                 && let Some(col) = ordered_cols.get(c_idx)
                             {
@@ -3124,29 +3378,52 @@ impl Widget for CrawradDataGrid {
                             }
                         }
                         item.draw_all(cx, scope);
+                        let row_rect = row_view.area().rect(cx);
+                        let cell_rect_for = |col: usize, clipped: bool| -> Option<Rect> {
+                            let vis = grid_scroll::visible_column_span(
+                                col,
+                                &widths,
+                                gutter_w,
+                                self.shared_width,
+                                self.horiz_offset,
+                            )?;
+                            let span = if clipped {
+                                vis
+                            } else {
+                                grid_scroll::column_span(col, &widths, gutter_w, self.horiz_offset)?
+                            };
+                            Some(Rect {
+                                pos: dvec2(row_rect.pos.x + span.left, row_rect.pos.y),
+                                size: dvec2(span.width, row_rect.size.y),
+                            })
+                        };
                         if i == state.rec_no {
-                            if let Some(open_col) = view.open_editor {
-                                let rect = cols.view(&[cell_id(open_col)]).area().rect(cx);
+                            if let Some(open_col) = view.open_editor
+                                && let Some(rect) = cell_rect_for(open_col, false)
+                            {
                                 self.open_cell_rect = in_rows(rect).then_some(rect);
                             }
-                            if let Some((err_col, _)) = &view.error_cell {
-                                let rect = cols.view(&[cell_id(*err_col)]).area().rect(cx);
+                            if let Some((err_col, _)) = &view.error_cell
+                                && let Some(rect) = cell_rect_for(*err_col, false)
+                            {
                                 self.error_cell_rect = in_rows(rect).then_some(rect);
                             }
                         }
                         for (c_idx, full_text) in candidate_hints {
-                            let cell = cols.view(&[cell_id(c_idx)]);
-                            self.hint_cells
-                                .push((cell.area().rect(cx), full_text, i, c_idx));
+                            if let Some(rect) = cell_rect_for(c_idx, true) {
+                                self.hint_cells.push((rect, full_text, i, c_idx));
+                            }
                         }
                         for (c_idx, raw_val) in candidate_links {
-                            let cell = cols.view(&[cell_id(c_idx)]);
-                            self.link_cells.push((cell.area().rect(cx), raw_val, i));
+                            if let Some(rect) = cell_rect_for(c_idx, true) {
+                                self.link_cells.push((rect, raw_val, i));
+                            }
                         }
                     } else {
                         let cols = row_view.view(id!(cols));
+                        cols.view(id!(scroll_cols)).set_visible(cx, false);
                         for c_idx in 0..MAX_COLUMNS {
-                            let cell = cols.view(&[cell_id(c_idx)]);
+                            let cell = bar_cell(&cols, c_idx);
                             cell.set_visible(cx, false);
                         }
                         item.draw_all(cx, scope);
@@ -3559,6 +3836,10 @@ impl CrawradDataGridRef {
             inner.applied_styles.clear();
             inner.open_list = None;
             inner.needs_auto_width = true;
+            inner.horiz_offset = 0.0;
+            inner.last_widths.clear();
+            inner.touch = None;
+            inner.last_touch_travelled = false;
             inner.view.redraw(cx);
         }
     }

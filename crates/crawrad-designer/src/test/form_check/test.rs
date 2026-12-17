@@ -581,3 +581,39 @@ fn a_label_beside_two_controls_picks_the_nearest_target() {
     let fix = f[0].fix.clone().unwrap();
     assert_eq!(fix.label(), "Link to cbo1");
 }
+
+#[test]
+fn a_grid_on_a_phone_form_warns_only_on_mobile_narrower_than_600() {
+    let mut doc = Document::new("form1", "Form");
+    doc.nodes
+        .get_mut("form1")
+        .unwrap()
+        .set_rect(Rect::new(0.0, 0.0, 390.0, 844.0));
+    add(
+        &mut doc,
+        "form1",
+        "grid1",
+        "Grid",
+        Rect::new(8.0, 8.0, 374.0, 300.0),
+    );
+    let reg = Registry::builtin();
+
+    // Desktop project gets no warning even on a narrow form.
+    assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Desktop]), []);
+
+    // Mobile project gets the non-blocking warning.
+    let f = check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].rule, Rule::GridOnPhone);
+    assert!(!f[0].rule.is_error());
+    assert_eq!(f[0].nodes, ["grid1"]);
+    assert_eq!(f[0].text, "Grid on a phone screen: prefer a ListView");
+    assert_eq!(f[0].fix, None);
+
+    // Wide mobile form (tablet, >= 600) gets no warning.
+    doc.nodes
+        .get_mut("form1")
+        .unwrap()
+        .set_rect(Rect::new(0.0, 0.0, 600.0, 900.0));
+    assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]), []);
+}

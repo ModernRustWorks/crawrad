@@ -60,6 +60,7 @@ pub mod edit;
 pub mod enabled;
 pub mod events;
 pub mod glyph;
+pub mod grid_scroll;
 pub mod history_panel;
 pub mod icon;
 pub mod keys;
