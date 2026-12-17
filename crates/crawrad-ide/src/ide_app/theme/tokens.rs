@@ -214,7 +214,7 @@ live_design! {
 
     // Number of icons in the strip, equal to ClassIcon::ALL.len() (a test checks it).
     // Rows override it with the strip's real count (native + third-party icons).
-    pub CRAWRAD_ICONE_QUANTIDADE = 54.0
+    pub CRAWRAD_ICONE_QUANTIDADE = 56.0
 
     pub CRAWRAD_ICONE_TRACO = 1.25
 

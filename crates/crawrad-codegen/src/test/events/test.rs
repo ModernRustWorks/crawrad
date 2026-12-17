@@ -532,6 +532,10 @@ fn every_declared_event_is_called_in_both_targets() {
             .get(class)
             .and_then(|d| d.events.iter().find(|e| e.name == event));
         for (target, g) in geradores() {
+            // Classes scoped to another target (e.g. Makepad-only TabBar/Toast) are not emitted here.
+            if r.get(class).is_some_and(|d| !d.supports(target)) {
+                continue;
+            }
             // Events scoped to another target (e.g. Makepad-only touch/phone events) are not offered here.
             if ev_desc.is_some_and(|e| !e.applies_to(target)) {
                 continue;

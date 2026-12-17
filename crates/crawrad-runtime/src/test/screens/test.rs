@@ -1,6 +1,6 @@
 use crate::screens::{
     ScreenRequest, ScreenStack, TRANSITION_DURATION_SECS, clear_requests, close, drain_requests,
-    ease_out_cubic, has_pending_requests, push, transition_progress,
+    ease_out_cubic, has_pending_requests, push, should_show_back, transition_progress,
 };
 
 #[test]
@@ -117,4 +117,14 @@ fn request_queue_drains_in_order() {
         ScreenRequest::Close => panic!("expected Push first"),
     }
     assert!(matches!(drained[1], ScreenRequest::Close));
+}
+
+#[test]
+fn should_show_back_respects_mode_and_screen_stack() {
+    assert!(!should_show_back("Auto", false));
+    assert!(should_show_back("Auto", true));
+    assert!(should_show_back("Always", false));
+    assert!(should_show_back("Always", true));
+    assert!(!should_show_back("Never", false));
+    assert!(!should_show_back("Never", true));
 }

@@ -113,6 +113,15 @@ fn form_designer_rs_inner(
         secondary_forms,
     } = input;
     let has_screen_host = is_main && !secondary_forms.is_empty();
+    let has_toast = emitted.iter().any(|n| n.class == "Toast") || has_screen_host;
+    let has_appbar = emitted
+        .iter()
+        .any(|n| n.class == "ToolBar" && super::components::tool_bar::is_app_bar(n));
+    let tab_bar_fields: Vec<String> = emitted
+        .iter()
+        .filter(|n| n.class == "TabBar")
+        .map(|n| identificador(n.name()))
+        .collect::<Result<_, _>>()?;
     // the whole chain above, folded: what this form inherits
     let base = crate::resolve_bases(bases);
     let base = base.as_ref();
@@ -355,6 +364,10 @@ fn form_designer_rs_inner(
     if has_screen_host {
         app.uses
             .push_str("use crawrad_runtime_makepad::screens::CrawradScreenHostWidgetRefExt;\n");
+    }
+    if is_main && has_toast {
+        app.uses
+            .push_str("use crawrad_runtime_makepad::toast::CrawradToastOverlayWidgetRefExt;\n");
     }
     if let Some(db_app) = crate::targets::data_binding::makepad_app_state_with(
         &bound_controls,
@@ -772,6 +785,11 @@ fn form_designer_rs_inner(
         } else {
             ""
         };
+        let toast_overlay_dsl = if has_toast {
+            "                crawrad_toast_overlay = <CrawradToastOverlay> {}\n"
+        } else {
+            ""
+        };
         format!(
             "        ui: <Window> {{\n\
              \x20           window: {{inner_size: vec2({max_w:.1}, {max_h:.1}), title: {titulo}}},\n\
@@ -797,6 +815,7 @@ fn form_designer_rs_inner(
              \n\
              {components_dsl}\
              {screen_host_dsl}\
+             {toast_overlay_dsl}\
              \x20               crawrad_message_dialog = <CrawradMessageDialog> {{}}\n\
              \x20           }}\n\
              \x20       }}"
@@ -954,6 +973,57 @@ fn form_designer_rs_inner(
         } else {
             ""
         };
+        // A press on the toast is the toast's, whatever is under it.
+        let toast_input = if has_toast {
+            let to_screen = if has_screen_host {
+                "            let top = self.ui.crawrad_screen_host(id!(crawrad_screen_host));\n\
+                 \x20           if crawrad_runtime::toast::has_pending_actions() && top.has_screens() {\n\
+                 \x20               top.dispatch_toast_actions(cx);\n\
+                 \x20           }\n"
+            } else {
+                ""
+            };
+            format!(
+                "        if self.ui.crawrad_toast_overlay(id!(crawrad_toast_overlay)).handle_input(cx, event) {{\n\
+                 {to_screen}\
+                 \x20           if crawrad_runtime::toast::has_pending_actions() {{\n\
+                 \x20               self.handle_actions(cx, &[]);\n\
+                 \x20           }}\n\
+                 \x20           return;\n\
+                 \x20       }}\n"
+            )
+        } else {
+            String::new()
+        };
+        let toast_route = if has_toast {
+            let main_inset_expr = tab_bar_height_expr(&tab_bar_fields);
+            let inset_expr = if has_screen_host {
+                format!(
+                    "if crawrad_screens.has_screens() {{ crawrad_screens.top_bottom_inset() }} else {{ {main_inset_expr} }}"
+                )
+            } else {
+                main_inset_expr
+            };
+            let dispatch_pushed_toast = if has_screen_host {
+                "        if crawrad_runtime::toast::has_pending_actions() && crawrad_screens.has_screens() {\n\
+                 \x20           crawrad_screens.dispatch_toast_actions(cx);\n\
+                 \x20       }\n"
+            } else {
+                ""
+            };
+            format!(
+                "        let crawrad_toast = self.ui.crawrad_toast_overlay(id!(crawrad_toast_overlay));\n\
+                 \x20       crawrad_toast.handle_timer(cx, event);\n\
+                 \x20       let crawrad_toast_inset = {inset_expr};\n\
+                 \x20       crawrad_toast.drain_requests(cx, crawrad_toast_inset);\n\
+                 {dispatch_pushed_toast}\
+                 \x20       if crawrad_runtime::toast::has_pending_actions() {{\n\
+                 \x20           self.handle_actions(cx, &[]);\n\
+                 \x20       }}\n"
+            )
+        } else {
+            String::new()
+        };
         format!(
             "impl AppMain for App {{\n\
              \x20   fn handle_event(&mut self, cx: &mut Cx, event: &Event) {{\n\
@@ -969,6 +1039,7 @@ fn form_designer_rs_inner(
              \x20           self.handle_actions(cx, &[]);\n\
              \x20           return;\n\
              \x20       }}\n\
+             {toast_input}\
              {screen_route_before}\
              {text_box_enter}\
              {app_handle}\
@@ -979,10 +1050,28 @@ fn form_designer_rs_inner(
              {cursor_after}\
              {form_hint_after}\
              {screen_route_after}\
+             {toast_route}\
              \x20   }}\n\
              }}"
         )
     } else {
+        let bottom_tab_bar_method = if tab_bar_fields.is_empty() {
+            String::new()
+        } else {
+            let expr = tab_bar_height_expr(&tab_bar_fields);
+            format!(
+                "    fn bottom_tab_bar_height(&self) -> f64 {{\n\
+                 \x20       {expr}\n\
+                 \x20   }}\n"
+            )
+        };
+        let dispatch_toast_method = if emitted.iter().any(|n| n.class == "Toast") {
+            "    fn dispatch_toast_actions(&mut self, cx: &mut Cx) {\n\
+             \x20       self.handle_actions(cx, &[]);\n\
+             \x20   }\n"
+        } else {
+            ""
+        };
         let back_body = match &eventos.back {
             Some(f) => format!(
                 "    fn handle_back(&mut self, cx: &mut Cx) -> bool {{\n\
@@ -1023,8 +1112,15 @@ fn form_designer_rs_inner(
              \x20   fn ui(&self) -> &WidgetRef {{\n\
              \x20       &self.ui\n\
              \x20   }}\n\
+             {bottom_tab_bar_method}\
+             {dispatch_toast_method}\
              }}"
         )
+    };
+    let is_pushed_const = if has_appbar {
+        format!("const CRAWRAD_IS_PUSHED_SCREEN: bool = {};\n", !is_main)
+    } else {
+        String::new()
     };
     let code = format!(
         "// Generated by CrawRAD - do not edit this file directly.\n\
@@ -1035,6 +1131,7 @@ fn form_designer_rs_inner(
          use crawrad_runtime::prelude::*;\n\
          {base_use}\
          {app_uses}\
+         {is_pushed_const}\
          {event_types}\
          {event_items}\
          {component_types}\n\
@@ -1262,6 +1359,18 @@ fn text_box_enter_call(emitted: &[&Node]) -> Result<String, Erro> {
         memos.join(", "),
         edits.join(", ")
     ))
+}
+
+fn tab_bar_height_expr(fields: &[String]) -> String {
+    if fields.is_empty() {
+        return "0.0".to_string();
+    }
+    let cond = fields
+        .iter()
+        .map(|f| format!("self.form.{f}.visible"))
+        .collect::<Vec<_>>()
+        .join(" || ");
+    format!("if {cond} {{ 56.0 }} else {{ 0.0 }}")
 }
 
 #[cfg(test)]

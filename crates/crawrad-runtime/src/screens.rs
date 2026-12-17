@@ -256,3 +256,12 @@ impl<T> ScreenStack<T> {
             .map(|c| ease_out_cubic(c.transition.progress(now)))
     }
 }
+
+/// Returns whether an `AppBar`-style `ToolBar` should show its Back arrow.
+pub fn should_show_back(show_back: &str, is_pushed_screen: bool) -> bool {
+    match show_back {
+        "Always" => true,
+        "Never" => false,
+        _ => is_pushed_screen,
+    }
+}

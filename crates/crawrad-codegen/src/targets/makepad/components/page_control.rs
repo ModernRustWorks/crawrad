@@ -229,13 +229,7 @@ pub fn emit_sync(doc: &Document, node: &Node, field: &str) -> String {
         .filter(|c| c.class == "TabSheet")
         .count();
     let tab_count = if tab_count == 0 { 1 } else { tab_count };
-    let sheets: Vec<String> = node
-        .children
-        .iter()
-        .filter_map(|c_id| doc.node(c_id))
-        .filter(|c| c.class == "TabSheet")
-        .filter_map(|c| identificador(c.name()).ok())
-        .collect();
+    let sheets = sheet_fields(doc, node);
     let width = node.rect().map_or(320.0, |r| r.w);
     let height = node.rect().map_or(200.0, |r| r.h);
     let shown_slice = sheets
@@ -243,9 +237,15 @@ pub fn emit_sync(doc: &Document, node: &Node, field: &str) -> String {
         .map(|s| format!("self.form.{s}.tab_visible"))
         .collect::<Vec<_>>()
         .join(", ");
-    // the strip above the pages, or under them
+    // the strip above the pages, or under them (hidden when every TabSheet has tab_visible == false)
     let mut sync = format!(
-        "        crawrad_runtime_makepad::tabs::place(cx, &self.ui.widget(id!({field}.tabs_header)), &self.ui.widget(id!({field}.pages_body)), {height:.1}, self.form.{field}.tab_position == \"tpBottom\");\n\
+        "        let any_tab_visible = [{shown_slice}].iter().any(|&v| v);\n\
+         \x20       self.ui.widget(id!({field}.tabs_header)).set_visible(cx, any_tab_visible);\n\
+         \x20       if any_tab_visible {{\n\
+         \x20           crawrad_runtime_makepad::tabs::place(cx, &self.ui.widget(id!({field}.tabs_header)), &self.ui.widget(id!({field}.pages_body)), {height:.1}, self.form.{field}.tab_position == \"tpBottom\");\n\
+         \x20       }} else {{\n\
+         \x20           self.ui.widget(id!({field}.pages_body)).apply_over(cx, live! {{ margin: {{ top: 0.0 }}, height: ({height:.1}) }});\n\
+         \x20       }}\n\
          \x20       let window = crawrad_runtime_makepad::tabs::window({width:.1}, &[{shown_slice}], self.form.{field}.active_page);\n\
          \x20       if self.ui.widget(id!({field}.tabs_header.tab_scroll_left)).visible() != window.arrows {{\n\
          \x20           self.ui.widget(id!({field}.tabs_header.tab_scroll_left)).set_visible(cx, window.arrows);\n\
@@ -314,13 +314,7 @@ pub fn emit_actions(
         None => "            let allow_change = true;\n".to_string(),
     };
     let mut code = String::new();
-    let sheets: Vec<String> = node
-        .children
-        .iter()
-        .filter_map(|c_id| doc.node(c_id))
-        .filter(|c| c.class == "TabSheet")
-        .filter_map(|c| identificador(c.name()).ok())
-        .collect();
+    let sheets = sheet_fields(doc, node);
     let shown_slice = sheets
         .iter()
         .map(|s| format!("self.form.{s}.tab_visible"))
@@ -652,4 +646,14 @@ pub fn app_state(doc: &Document, node: &Node, field: &str) -> Result<AppState, c
         field: String::new(),
         handle,
     })
+}
+
+/// The generated field of each `TabSheet` of `node`, in page order.
+pub(super) fn sheet_fields(doc: &Document, node: &Node) -> Vec<String> {
+    node.children
+        .iter()
+        .filter_map(|id| doc.node(id))
+        .filter(|child| child.class == "TabSheet")
+        .filter_map(|child| identificador(child.name()).ok())
+        .collect()
 }

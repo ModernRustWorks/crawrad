@@ -30,6 +30,7 @@ pub mod screens;
 pub mod shell;
 pub mod startup;
 pub mod string_grid;
+pub mod toast;
 pub mod touch;
 pub mod tree;
 pub use base::{ComponentBase, VisualControlBase, WindowControlBase};

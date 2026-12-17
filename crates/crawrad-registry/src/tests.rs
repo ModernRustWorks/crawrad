@@ -304,13 +304,21 @@ fn edit_declares_text_input_props_and_events() {
 fn all_default_components_are_universal() {
     let r = Registry::builtin();
     for d in r.all() {
-        assert!(d.supports("egui"), "{} must support egui", d.class);
         assert!(d.supports("makepad"), "{} must support makepad", d.class);
-        assert!(
-            d.supports("any_future"),
-            "{} must be universal and support any future engine",
-            d.class
-        );
+        if matches!(d.class, "TabBar" | "Toast") {
+            assert!(
+                !d.supports("egui") && !d.supports("slint"),
+                "{} is Makepad-only",
+                d.class
+            );
+        } else {
+            assert!(d.supports("egui"), "{} must support egui", d.class);
+            assert!(
+                d.supports("any_future"),
+                "{} must be universal and support any future engine",
+                d.class
+            );
+        }
         assert!(
             !d.props.iter().any(|p| p.key.starts_with("win32.")),
             "{} still carries `win32.*` property",
@@ -932,4 +940,49 @@ fn the_floating_label_is_offered_to_makepad_and_withheld_from_the_frozen_targets
             );
         }
     }
+}
+
+#[test]
+fn tab_bar_toast_and_toolbar_appbar_are_registered() {
+    let r = Registry::builtin();
+
+    let tab_bar = r.get("TabBar").expect("TabBar in registry");
+    assert!(tab_bar.visual);
+    assert_eq!(tab_bar.default_size, (390.0, 56.0));
+    assert_eq!(
+        tab_bar.prop("align").map(|p| &p.default),
+        Some(&Value::Enum("Bottom".to_string()))
+    );
+    assert!(tab_bar.prop("tabs").is_some());
+    assert!(tab_bar.prop("active_tab").is_some());
+    assert_eq!(
+        tab_bar.prop("page_control").and_then(|p| p.ref_class),
+        Some("PageControl")
+    );
+    assert!(tab_bar.events.iter().any(|e| e.name == "on_change"));
+    assert!(tab_bar.supports("makepad"));
+    assert!(!tab_bar.supports("egui"));
+
+    let toast = r.get("Toast").expect("Toast in registry");
+    assert!(!toast.visual);
+    assert!(toast.prop("text").is_some());
+    assert!(toast.prop("action").is_some());
+    assert_eq!(
+        toast.prop("duration").map(|p| &p.default),
+        Some(&Value::Int(3))
+    );
+    assert!(toast.events.iter().any(|e| e.name == "on_action"));
+    assert!(toast.supports("makepad"));
+    assert!(!toast.supports("egui"));
+
+    let tool_bar = r.get("ToolBar").expect("ToolBar in registry");
+    assert_eq!(
+        tool_bar.prop("makepad.style").map(|p| &p.default),
+        Some(&Value::Enum("Classic".to_string()))
+    );
+    assert_eq!(
+        tool_bar.prop("makepad.show_back").map(|p| &p.default),
+        Some(&Value::Enum("Auto".to_string()))
+    );
+    assert!(tool_bar.prop("makepad.title").is_some());
 }

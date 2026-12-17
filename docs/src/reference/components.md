@@ -1020,6 +1020,60 @@ Class `Splitter` · born as `splitter1` · targets: all
 | `OnMoved` | `fn(&mut self)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
+### TabBar
+
+Class `TabBar` · born as `tab_bar1` · targets: makepad
+
+#### Properties
+
+| Property | Kind | Default | Category |
+|---|---|---|---|
+| Name | text | — | Identity |
+| Rect | position and size | 0, 0, 80 × 24 | Layout |
+| Enabled | true / false | true | Behavior |
+| Visible | true / false | true | Behavior |
+| Hint | text | — | Behavior |
+| ShowHint | true / false | true | Behavior |
+| Cursor | mouse cursor | default | Appearance |
+| PopupMenu | reference to a PopupMenu | — | Behavior |
+| Anchors | any of: left, top, right, bottom | [left,top] | Layout |
+| Align | one of: None, Top, Bottom, Left, Right, Client | Bottom | Layout |
+| Margins | edges (left, top, right, bottom) | 3, 3, 3, 3 | Layout |
+| AlignWithMargins | true / false | false | Layout |
+| Tabs | collection | 3 items | Appearance |
+| ActiveTab | whole number 0..1000 | 0 | Behavior |
+| PageControl | reference to a PageControl | — | Behavior |
+| Font | font | (default) | Appearance |
+| ParentFont | true / false | true | Appearance |
+| Color | color | #00000000 | Appearance |
+| ParentColor | true / false | true | Appearance |
+
+#### Events
+
+| Event | Handler signature |
+|---|---|
+| `OnChange` | `fn(&mut self)` |
+
+### Toast
+
+Class `Toast` · born as `toast1` · targets: makepad
+
+#### Properties
+
+| Property | Kind | Default | Category |
+|---|---|---|---|
+| Name | text | — | Identity |
+| Rect | position and size | 0, 0, 28 × 28 | Layout |
+| Text | text | — | Appearance |
+| Action | text | — | Appearance |
+| Duration | whole number 1..60 | 3 | Behavior |
+
+#### Events
+
+| Event | Handler signature |
+|---|---|
+| `OnAction` | `fn(&mut self)` |
+
 ### Toggle
 
 Class `Toggle` · born as `toggle1` · targets: all
@@ -2186,6 +2240,9 @@ Class `ToolBar` · born as `tool_bar1` · targets: all
 | ShowCaptions | true / false | false | Appearance |
 | ButtonWidth | whole number 16..256 | 24 | Appearance |
 | ButtonHeight | whole number 16..256 | 24 | Appearance |
+| Style | one of: Classic, AppBar | Classic | Appearance |
+| ShowBack | one of: Auto, Always, Never | Auto | Behavior |
+| Title | text | — | Appearance |
 
 #### Events
 

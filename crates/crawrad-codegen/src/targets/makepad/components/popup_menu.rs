@@ -15,11 +15,7 @@ impl MakepadComponentCodegen for PopupMenuCodegen {
         let r = crawrad_registry::Registry::builtin();
         let desc = r.get("PopupMenu").expect("PopupMenu desc");
         let fields = state::fields_of(desc);
-        let body = fields
-            .iter()
-            .map(|(n, t)| format!("    pub {n}: {t},"))
-            .collect::<Vec<_>>()
-            .join("\n");
+        let body = crate::targets::makepad::state::struct_lines(&fields);
         format!("#[derive(Debug, Clone, Default)]\npub struct PopupMenu {{\n{body}\n}}\n")
     }
 

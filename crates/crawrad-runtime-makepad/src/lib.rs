@@ -85,9 +85,11 @@ pub mod speed;
 pub mod split;
 pub mod status;
 pub mod string_grid;
+pub mod tab_bar;
 pub mod tab_order;
 pub mod tabs;
 pub mod timer;
+pub mod toast;
 pub mod translations_view;
 pub mod welcome;
 pub mod window;
@@ -167,6 +169,8 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::segment_list::live_design(cx);
     crate::size_preview_view::live_design(cx);
     crate::string_grid::live_design(cx);
+    crate::tab_bar::live_design(cx);
+    crate::toast::live_design(cx);
     crate::translations_view::live_design(cx);
 }
 

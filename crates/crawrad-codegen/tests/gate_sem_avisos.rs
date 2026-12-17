@@ -178,11 +178,12 @@ fn vira_chamada(classe: &str, evento: &str) -> bool {
 ///
 /// This sweep ensures this gate covers classes yet to be written: whoever
 /// adds a component to the catalog passes through here unconditionally.
-fn caso_o_catalogo_inteiro(com_eventos: bool) -> Document {
+fn caso_o_catalogo_inteiro(target: &str, com_eventos: bool) -> Document {
     let r = Registry::builtin();
     let mut d = form("form_main");
     let mut y = 8.0;
-    for desc in r.all() {
+    // A class made for another framework only is not offered in this one.
+    for desc in r.all().filter(|d| d.supports(target)) {
         if desc.class == "Form" {
             // `Form` is not instantiated: it is ALREADY in the document as root.
             // Its events are placed on itself — without this, `OnCreate` and
@@ -435,16 +436,16 @@ fn makepad_touch_cases() -> Vec<(&'static str, Document)> {
 }
 
 /// Gate cases, in the order most helpful to read when one fails.
-fn casos() -> Vec<(&'static str, Document)> {
+fn casos(target: &str) -> Vec<(&'static str, Document)> {
     vec![
         ("blank form", caso_em_branco()),
         ("a timer and nothing else", caso_so_um_timer()),
         ("an image list and nothing else", caso_so_image_list()),
         ("an action list with actions", caso_action_list_e_acoes()),
-        ("one of every class", caso_o_catalogo_inteiro(false)),
+        ("one of every class", caso_o_catalogo_inteiro(target, false)),
         (
             "one of every class, every event wired",
-            caso_o_catalogo_inteiro(true),
+            caso_o_catalogo_inteiro(target, true),
         ),
         ("containers with children", caso_conteineres()),
         (
@@ -668,7 +669,7 @@ fn o_projeto_gerado_nao_nasce_com_aviso() {
     preparar_projeto(&destino);
 
     let mut sujos = Vec::new();
-    for (rotulo, doc) in casos() {
+    for (rotulo, doc) in casos("egui") {
         limpar_src(&destino);
         let arqs = crawrad_codegen::GeradorRxp
             .gerar(&doc, "gate_limpo", &crawrad_registry::Registry::builtin())
@@ -797,7 +798,7 @@ fn the_makepad_project_is_born_without_a_warning() {
     prepare_makepad_project(&dest);
 
     let mut dirty = Vec::new();
-    for (label, doc) in casos().into_iter().chain(makepad_touch_cases()) {
+    for (label, doc) in casos("makepad").into_iter().chain(makepad_touch_cases()) {
         limpar_src(&dest);
         let files = crawrad_codegen::GeradorMakepad
             .gerar(&doc, "gate_limpo", &crawrad_registry::Registry::builtin())

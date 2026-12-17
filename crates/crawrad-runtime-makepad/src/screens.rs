@@ -72,6 +72,21 @@ pub const fn is_slide_mode() -> bool {
     cfg!(target_os = "android")
 }
 
+/// The size a pushed screen has for its controls, in a window with `host` free.
+/// Sliding, it is the whole window; as a modal, its designed size, or what fits.
+pub fn content_size(slide: bool, designed: (f32, f32), host: DVec2) -> DVec2 {
+    if slide {
+        return host;
+    }
+    let (width, height) = (f64::from(designed.0), f64::from(designed.1));
+    dvec2(
+        width.max(200.0).min(host.x.max(200.0)),
+        height
+            .max(120.0)
+            .min((host.y - MODAL_HEADER_HEIGHT).max(120.0)),
+    )
+}
+
 /// Returns `true` if `event` is a pointer, touch, or keyboard input event that must
 /// be routed exclusively to the top screen.
 pub fn is_input_event(event: &Event) -> bool {
@@ -111,6 +126,12 @@ pub trait ScreenApp {
     fn wants_close(&self) -> bool;
     /// Returns the root `WidgetRef` of this screen's content view.
     fn ui(&self) -> &WidgetRef;
+    /// Returns the bottom inset (e.g. visible `TabBar` height) for overlays on this screen.
+    fn bottom_tab_bar_height(&self) -> f64 {
+        0.0
+    }
+    /// Dispatches any pending toast action clicks to this screen's handlers.
+    fn dispatch_toast_actions(&mut self, _cx: &mut Cx) {}
 }
 
 /// A live secondary screen hosted in [`CrawradScreenHost`].
@@ -157,6 +178,9 @@ pub struct ScreenHostState {
     pub slide_mode: bool,
     anim_timer: Option<Timer>,
     modal_rect: Option<Rect>,
+    /// The window's last geometry. It is announced only when it changes, and a
+    /// screen pushed later would never hear it.
+    geometry: Option<WindowGeomChangeEvent>,
 }
 
 impl Default for ScreenHostState {
@@ -166,6 +190,7 @@ impl Default for ScreenHostState {
             slide_mode: is_slide_mode(),
             anim_timer: None,
             modal_rect: None,
+            geometry: None,
         }
     }
 }
@@ -178,6 +203,24 @@ impl ScreenHostState {
             }
         } else if let Some(timer) = self.anim_timer.take() {
             cx.stop_timer(timer);
+        }
+    }
+
+    /// Tells every screen its own size, for `Align` and `Anchors`: never the
+    /// window's, which is not the size of a modal.
+    fn announce_geometry(&mut self, cx: &mut Cx) {
+        let Some(window) = self.geometry.clone() else {
+            return;
+        };
+        let slide = self.slide_mode;
+        let mut host = window.new_geom.inner_size;
+        if !slide {
+            host.y -= crate::anchors::CAPTION_BAR;
+        }
+        for screen in self.stack.screens_mut() {
+            let mut own = window.clone();
+            own.new_geom.inner_size = content_size(slide, (screen.width, screen.height), host);
+            screen.app.handle_event(cx, &Event::WindowGeomChange(own));
         }
     }
 
@@ -316,10 +359,8 @@ impl Widget for CrawradScreenHost {
                 let _ = closing.app.ui().draw_walk(cx, scope, screen_walk);
             }
         } else if let Some(screen) = self.state.stack.top() {
-            let panel_w = (screen.width as f64).max(200.0).min(host.size.x.max(200.0));
-            let body_h = (screen.height as f64)
-                .max(120.0)
-                .min((host.size.y - MODAL_HEADER_HEIGHT).max(120.0));
+            let body = content_size(false, (screen.width, screen.height), host.size);
+            let (panel_w, body_h) = (body.x, body.y);
             let panel_h = body_h + MODAL_HEADER_HEIGHT;
             let left = ((host.size.x - panel_w) * 0.5).max(0.0);
             let top = ((host.size.y - panel_h) * 0.5).max(0.0);
@@ -397,6 +438,7 @@ impl CrawradScreenHostRef {
                         let now = cx.seconds_since_app_start();
                         let animated = inner.state.slide_mode;
                         inner.state.stack.push(screen, now, animated);
+                        inner.state.announce_geometry(cx);
                         changed = true;
                     } else {
                         error!("a pushed form is not one of this project's secondary forms");
@@ -419,6 +461,28 @@ impl CrawradScreenHostRef {
     pub fn has_screens(&self) -> bool {
         self.borrow()
             .is_some_and(|inner| !inner.state.stack.is_empty())
+    }
+
+    /// Returns the bottom inset of the top-most pushed screen (e.g. a visible `TabBar`).
+    pub fn top_bottom_inset(&self) -> f64 {
+        self.borrow()
+            .and_then(|inner| {
+                inner
+                    .state
+                    .stack
+                    .top()
+                    .map(|s| s.app.bottom_tab_bar_height())
+            })
+            .unwrap_or(0.0)
+    }
+
+    /// Dispatches pending toast action clicks to the top pushed screen.
+    pub fn dispatch_toast_actions(&self, cx: &mut Cx) {
+        if let Some(mut inner) = self.borrow_mut()
+            && let Some(top) = inner.state.stack.top_mut()
+        {
+            top.app.dispatch_toast_actions(cx);
+        }
     }
 
     /// Handles Android Back: runs the top screen's `OnBack` handler first if present,
@@ -494,6 +558,11 @@ impl CrawradScreenHostRef {
             inner.state.stack.advance(now);
             inner.state.sync_timer(cx);
             inner.redraw(cx);
+        }
+        if let Event::WindowGeomChange(window) = event {
+            inner.state.geometry = Some(window.clone());
+            inner.state.announce_geometry(cx);
+            return;
         }
         for screen in inner.state.stack.screens_mut() {
             screen.app.handle_event(cx, event);

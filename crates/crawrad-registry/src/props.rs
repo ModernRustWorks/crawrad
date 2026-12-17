@@ -103,6 +103,18 @@ pub const DRAWER_SIDES: &[&str] = &["dsLeft", "dsRight"];
 #[note("props-breadcrumb-styles")]
 pub const BREADCRUMB_STYLES: &[&str] = &["bsText", "bsChevron"];
 
+/// A collection edited as a plain list: no hierarchy, no item class.
+const FLAT_COLLECTION: PropKind = PropKind::Collection {
+    hierarchical: false,
+    item_class: None,
+};
+
+/// Styles available for `ToolBar` (`Classic` or `AppBar`).
+pub const TOOLBAR_STYLES: &[&str] = &["Classic", "AppBar"];
+
+/// Back button visibility modes for an `AppBar`-style `ToolBar`.
+pub const SHOW_BACK_OPTIONS: &[&str] = &["Auto", "Always", "Never"];
+
 pub const COMBO_BOX_STYLES: &[&str] = &["DropDownList", "DropDown"];
 pub const FONT_STYLE_FLAGS: &[&str] = &["Bold", "Italic"];
 /// Soft keyboard modes supported by Makepad's `TextInput` (`text`, `number`).
@@ -723,10 +735,7 @@ impl Props {
             "Items",
             Value::List(Vec::new()),
             Category::Appearance,
-            PropKind::Collection {
-                hierarchical: false,
-                item_class: None,
-            },
+            FLAT_COLLECTION,
         )
     }
 
@@ -739,10 +748,7 @@ impl Props {
             "Items",
             crawrad_ir::Item::list_to(&items),
             Category::Appearance,
-            PropKind::Collection {
-                hierarchical: false,
-                item_class: None,
-            },
+            FLAT_COLLECTION,
         )
         .read_only()
     }
@@ -754,10 +760,7 @@ impl Props {
             "SelectedItems",
             Value::List(Vec::new()),
             Category::Appearance,
-            PropKind::Collection {
-                hierarchical: false,
-                item_class: None,
-            },
+            FLAT_COLLECTION,
         )
     }
 
@@ -768,10 +771,7 @@ impl Props {
             "CheckedItems",
             Value::List(Vec::new()),
             Category::Appearance,
-            PropKind::Collection {
-                hierarchical: false,
-                item_class: None,
-            },
+            FLAT_COLLECTION,
         )
         .runtime_state()
     }
@@ -1082,10 +1082,7 @@ impl Props {
             "Images",
             Value::List(Vec::new()),
             Category::Advanced,
-            PropKind::Collection {
-                hierarchical: false,
-                item_class: None,
-            },
+            FLAT_COLLECTION,
         )
         .read_only()
     }
@@ -2853,5 +2850,107 @@ impl Props {
         )
         .with_options(KEYBOARD_OPTIONS)
         .with_platforms(&[crate::PlatformFamily::Mobile])
+    }
+
+    /// Tabs collection for `TabBar` (`text` + `icon` per item).
+    pub fn tabs_sample() -> PropDesc {
+        let make = |text: &str, icon: &str| {
+            let mut m = std::collections::BTreeMap::new();
+            m.insert("text".to_string(), Value::Str(text.to_string()));
+            m.insert("icon".to_string(), Value::Str(icon.to_string()));
+            Value::Map(m)
+        };
+        PropDesc::new_typed(
+            "tabs",
+            "Tabs",
+            Value::List(vec![
+                make("Home", "home"),
+                make("Search", "search"),
+                make("Profile", "profile"),
+            ]),
+            Category::Appearance,
+            FLAT_COLLECTION,
+        )
+    }
+
+    /// Active tab index for `TabBar`.
+    pub fn active_tab(default: i64) -> PropDesc {
+        PropDesc::new_typed(
+            "active_tab",
+            "ActiveTab",
+            Value::Int(default),
+            Category::Behavior,
+            PropKind::Int { min: 0, max: 1000 },
+        )
+        .runtime_state()
+    }
+
+    /// Reference to a `PageControl` whose active page follows this `TabBar`.
+    pub fn page_control() -> PropDesc {
+        PropDesc::new_typed(
+            "page_control",
+            "PageControl",
+            Value::Ref(String::new()),
+            Category::Behavior,
+            PropKind::Reference("PageControl"),
+        )
+        .references("PageControl")
+    }
+
+    /// Action button label for `Toast` (empty hides the button).
+    pub fn action_text(default: &str) -> PropDesc {
+        PropDesc::new_typed(
+            "action",
+            "Action",
+            Value::Str(default.to_string()),
+            Category::Appearance,
+            PropKind::String,
+        )
+    }
+
+    /// Display duration in seconds for `Toast`.
+    pub fn duration(default: i64) -> PropDesc {
+        PropDesc::new_typed(
+            "duration",
+            "Duration",
+            Value::Int(default),
+            Category::Behavior,
+            PropKind::Int { min: 1, max: 60 },
+        )
+    }
+
+    /// Visual style for `ToolBar` (`Classic` or `AppBar`), Makepad only.
+    pub fn toolbar_style(default: &'static str) -> PropDesc {
+        PropDesc::new_typed(
+            "makepad.style",
+            "Style",
+            Value::Enum(default.into()),
+            Category::Appearance,
+            PropKind::Enum(TOOLBAR_STYLES),
+        )
+        .with_options(TOOLBAR_STYLES)
+    }
+
+    /// Back arrow visibility mode for an `AppBar`-style `ToolBar`, Makepad only.
+    pub fn show_back(default: &'static str) -> PropDesc {
+        PropDesc::new_typed(
+            "makepad.show_back",
+            "ShowBack",
+            Value::Enum(default.into()),
+            Category::Behavior,
+            PropKind::Enum(SHOW_BACK_OPTIONS),
+        )
+        .with_options(SHOW_BACK_OPTIONS)
+    }
+
+    /// Title text for an `AppBar`-style `ToolBar`, Makepad only.
+    pub fn toolbar_title(default: &str) -> PropDesc {
+        PropDesc::new_typed(
+            "makepad.title",
+            "Title",
+            Value::Str(default.to_string()),
+            Category::Appearance,
+            PropKind::String,
+        )
     }
 }

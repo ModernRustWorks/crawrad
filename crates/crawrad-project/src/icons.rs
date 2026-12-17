@@ -416,6 +416,8 @@ pub enum ClassIcon {
     CheckListBox,
     MaskEdit,
     DateTimePicker,
+    TabBar,
+    Toast,
 }
 
 impl ClassIcon {
@@ -475,6 +477,8 @@ impl ClassIcon {
         Self::CheckListBox,
         Self::MaskEdit,
         Self::DateTimePicker,
+        Self::TabBar,
+        Self::Toast,
     ];
 
     #[note("icons-classicon-class")]
@@ -534,6 +538,8 @@ impl ClassIcon {
             Self::CheckListBox => "CheckListBox",
             Self::MaskEdit => "MaskEdit",
             Self::DateTimePicker => "DateTimePicker",
+            Self::TabBar => "TabBar",
+            Self::Toast => "Toast",
         }
     }
 
@@ -1650,6 +1656,45 @@ impl ClassIcon {
                 Stroke,
                 MoveTo(7.5, 11.25),
                 LineTo(12.5, 11.25),
+                Stroke,
+            ],
+            Self::TabBar => &[
+                Box {
+                    x: 1.0,
+                    y: 9.0,
+                    w: 14.0,
+                    h: 5.5,
+                    r: 0.8,
+                },
+                Stroke,
+                Circle {
+                    x: 4.0,
+                    y: 11.75,
+                    r: 1.0,
+                },
+                Circle {
+                    x: 8.0,
+                    y: 11.75,
+                    r: 1.0,
+                },
+                Circle {
+                    x: 12.0,
+                    y: 11.75,
+                    r: 1.0,
+                },
+                Fill,
+            ],
+            Self::Toast => &[
+                Box {
+                    x: 1.5,
+                    y: 5.0,
+                    w: 13.0,
+                    h: 6.0,
+                    r: 1.2,
+                },
+                Stroke,
+                MoveTo(3.5, 8.0),
+                LineTo(10.0, 8.0),
                 Stroke,
             ],
         }

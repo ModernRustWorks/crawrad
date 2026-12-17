@@ -189,6 +189,29 @@ live_design! {
             }
         }
     }
+
+    // Back arrow for `ToolBar` in `AppBar` style.
+    pub CrawradIconBack = <CrawradIcon> {
+        width: 14, height: 14,
+        draw_icon: {
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let w = self.rect_size.x;
+                let h = self.rect_size.y;
+                sdf.move_to(w * 0.82, h * 0.5);
+                sdf.line_to(w * 0.22, h * 0.5);
+                sdf.stroke(self.color, self.stroke);
+                sdf.move_to(w * 0.48, h * 0.22);
+                sdf.line_to(w * 0.20, h * 0.5);
+                sdf.line_to(w * 0.48, h * 0.78);
+                sdf.stroke(self.color, self.stroke);
+                return sdf.result;
+            }
+        }
+    }
+
+
+
 }
 
 /// The quad every icon is drawn into.

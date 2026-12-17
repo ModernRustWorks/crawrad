@@ -113,6 +113,9 @@ live_design! {
         icon_close_template: <CrawradIconClose> {}
         icon_calendar_template: <CrawradIconCalendar> {}
         icon_clock_template: <CrawradIconClock> {}
+        icon_back_template: <CrawradIconBack> {}
+        tab_bar_template: <CrawradTabBar> {}
+        toast_overlay_template: <CrawradToastOverlay> {}
 
         // The floating label of #33, in the EXACT shape
         // `crawrad-codegen/src/targets/makepad/components/edit.rs` writes into
@@ -184,6 +187,12 @@ pub struct ProbeCanvas {
     icon_calendar_template: Option<LivePtr>,
     #[live]
     icon_clock_template: Option<LivePtr>,
+    #[live]
+    icon_back_template: Option<LivePtr>,
+    #[live]
+    tab_bar_template: Option<LivePtr>,
+    #[live]
+    toast_overlay_template: Option<LivePtr>,
 }
 
 impl Widget for ProbeCanvas {
@@ -224,6 +233,9 @@ fn probe_icons() {
         ("CrawradIconClose", probe.icon_close_template),
         ("CrawradIconCalendar", probe.icon_calendar_template),
         ("CrawradIconClock", probe.icon_clock_template),
+        ("CrawradIconBack", probe.icon_back_template),
+        ("CrawradTabBar", probe.tab_bar_template),
+        ("CrawradToastOverlay", probe.toast_overlay_template),
     ] {
         let icon = WidgetRef::new_from_ptr(&mut cx, ptr);
         assert!(!icon.is_empty(), "`{name}` produced no widget");
@@ -297,6 +309,8 @@ fn collect_errors(text: &str) -> Vec<String> {
 /// here would turn the SHARED widget's DSL red, not just the icon test's.
 fn register_probe(cx: &mut Cx) {
     crawrad_runtime_makepad::icon::live_design(cx);
+    crawrad_runtime_makepad::tab_bar::live_design(cx);
+    crawrad_runtime_makepad::toast::live_design(cx);
     live_design(cx);
 }
 
