@@ -207,11 +207,9 @@ pub fn generate_owned_files(
         docs_by_name.insert(root_name, doc);
     }
 
-    let entry_form = if docs_by_name.contains_key("form_main") {
-        "form_main".to_string()
-    } else {
-        ordered_names[0].clone()
-    };
+    let project_forms = crate::ProjectForms::resolve_in(project_root, &ordered_names[0]);
+    let entry_form = project_forms.main.clone();
+    let main_doc = docs_by_name.get(&entry_form);
 
     let generator = target.create_generator();
     let has_icon = target == AlvoGerador::Egui && project_root.join("icon.png").is_file();
@@ -224,7 +222,17 @@ pub fn generate_owned_files(
             .any(|other| other.inherits() == Some(name.as_str()));
         let bases = collect_bases(doc, &docs_by_name);
 
-        let files = generator.generate_with_bases(doc, &crate_name, reg, &bases, is_base)?;
+        let files = generator.generate_for_project(
+            doc,
+            &crate::ProjectGeneration {
+                crate_name: &crate_name,
+                registry: reg,
+                bases: &bases,
+                is_base,
+                project_forms: &project_forms,
+                main_doc,
+            },
+        )?;
         for mut file in files {
             if file.dono != Dono::Gerador {
                 continue;
@@ -236,6 +244,8 @@ pub fn generate_owned_files(
                 if has_icon {
                     file.conteudo = crate::targets::egui::with_window_icon(&file.conteudo);
                 }
+            } else if file.caminho == Path::new("src/lib.rs") && name != &entry_form {
+                continue;
             }
             owned.push(file);
         }

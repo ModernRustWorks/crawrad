@@ -38,26 +38,20 @@ impl Gerador for SlintGenerator {
         CLASSES.as_slice()
     }
 
-    fn generate_with_bases(
+    fn generate_for_project(
         &self,
         // CrawRAD UI document
         doc: &Document,
-        // Crate name
-        _nome_do_crate: &str,
-        // Component registry
-        reg: &crawrad_registry::Registry,
-        // Base documents
-        bases: &[Document],
-        // Base indicator
-        is_base: bool,
+        // Project generation context
+        ctx: &crate::ProjectGeneration<'_>,
     ) -> Result<Vec<Arquivo>, Erro> {
         // Resolve parent base document if visual inheritance is present.
-        let base_doc = crate::resolve_bases(bases);
+        let base_doc = crate::resolve_bases(ctx.bases);
         let base_ref = base_doc.as_ref();
 
         // Extract the root form node from document tree.
         let root = doc.node(&doc.root).ok_or(Erro::SemRaiz)?;
-        crawrad_registry::class_property::check(doc, reg)?;
+        crawrad_registry::class_property::check(doc, ctx.registry)?;
 
         // Slint target sanitized form and type names.
         let form_name = identificador(root.name())?;
@@ -69,7 +63,7 @@ impl Gerador for SlintGenerator {
             .iter()
             .filter_map(|id| doc.node(id))
             .filter(|n| {
-                let effective = reg.effective_class(&n.class);
+                let effective = ctx.registry.effective_class(&n.class);
                 CLASSES.contains(&effective)
             })
             .filter(|n| {
@@ -85,7 +79,7 @@ impl Gerador for SlintGenerator {
         // Single source of truth: markup is compiled via inlined `slint::slint! { ... }` in designer.rs.
         let main_file = Arquivo {
             caminho: PathBuf::from("src/main.rs"),
-            conteudo: main_app::main_rs(&form_name, &form_type),
+            conteudo: main_app::main_rs_for_forms(ctx.project_forms),
             dono: Dono::Gerador,
             adicoes: Vec::new(),
         };
@@ -93,14 +87,20 @@ impl Gerador for SlintGenerator {
         let designer_rs_file = Arquivo {
             caminho: PathBuf::from(format!("src/{form_name}{SUFIXO_GERADO}")),
             conteudo: form::form_designer_rs_with_base(
-                doc, reg, root, &form_type, &emitted, bases, is_base,
+                doc,
+                ctx.registry,
+                root,
+                &form_type,
+                &emitted,
+                ctx.bases,
+                ctx.is_base,
             )?,
             dono: Dono::Gerador,
             adicoes: Vec::new(),
         };
 
         let user_stubs_file = stubs::stubs_with_base(
-            reg,
+            ctx.registry,
             &form_name,
             &form_type,
             root,
@@ -109,7 +109,7 @@ impl Gerador for SlintGenerator {
         )?;
 
         let mut files = vec![main_file, designer_rs_file, user_stubs_file];
-        crate::stamp::stamp_generated_files(&mut files, self.alvo(), doc)?;
+        crate::stamp::stamp_project(&mut files, self.alvo(), doc, ctx.project_forms)?;
         Ok(files)
     }
 }

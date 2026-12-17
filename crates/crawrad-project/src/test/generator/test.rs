@@ -844,3 +844,51 @@ fn generating_a_project_refreshes_its_runtime_paths() {
 {after}"
     );
 }
+
+#[test]
+fn missing_sibling_form_files_are_generated_without_touching_existing_user_file() {
+    let (root, doc) = crate::fixture::mock_project("missing-sibling");
+    let mut sibling = crawrad_ir::Document::new("form_order", "Form");
+    let sibling_root = sibling.node_mut("form_order").expect("root exists");
+    sibling_root.set_rect(crawrad_ir::Rect::new(0.0, 0.0, 400.0, 300.0));
+    sibling_root.set_name("form_order");
+    sibling_root.set_text("Order");
+    sibling
+        .save(root.join("src/form_order.crawform"))
+        .expect("save sibling crawform");
+
+    let plan = prepare(&root, &mut (), &doc, "meu_app").expect("prepare");
+    let sentence = write(&root, plan, &mut ());
+    assert!(!refused(&sentence), "unexpected refusal: {sentence}");
+    assert!(root.join("src/form_order.designer.rs").is_file());
+    assert!(root.join("src/form_order.rs").is_file());
+
+    // An existing sibling user file must not be overwritten if its designer is removed.
+    let custom_user = "// keep my sibling code\n";
+    std::fs::write(root.join("src/form_order.rs"), custom_user).expect("write custom sibling");
+    std::fs::remove_file(root.join("src/form_order.designer.rs")).expect("remove designer");
+
+    let plan2 = prepare(&root, &mut (), &doc, "meu_app").expect("prepare again");
+    let sentence2 = write(&root, plan2, &mut ());
+    assert!(!refused(&sentence2), "unexpected refusal: {sentence2}");
+    assert!(root.join("src/form_order.designer.rs").is_file());
+    assert_eq!(read(&root.join("src/form_order.rs")), custom_user);
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn corrupt_sibling_form_returns_refusal_naming_the_form() {
+    let (root, doc) = crate::fixture::mock_project("corrupt-sibling");
+    std::fs::write(root.join("src/form_broken.crawform"), "{ not valid json").expect("write bad");
+
+    let plan = prepare(&root, &mut (), &doc, "meu_app").expect("prepare");
+    let sentence = write(&root, plan, &mut ());
+    assert!(refused(&sentence), "expected refusal, got: {sentence}");
+    assert!(
+        sentence.contains("form_broken"),
+        "refusal should name the failing form: {sentence}"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}

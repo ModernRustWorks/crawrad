@@ -34,7 +34,7 @@ use std::path::PathBuf;
 pub use desenho::{DESENHO_COMUM, recorte, trecho};
 pub use form::ui_rs;
 pub use layout::{desenha_por_si, e_visual, emitido, emitido_no};
-pub use main_app::{main_rs, with_window_icon};
+pub use main_app::{main_rs, main_rs_for_forms, with_window_icon};
 pub use stubs::{
     MARCAS_ACEITAS, eh_evento_conhecido, marca_em, podar, podaveis, todos_os_eventos,
     unidade_do_usuario, vinculos,
@@ -90,22 +90,30 @@ impl Gerador for GeradorRxp {
         CLASSES.as_slice()
     }
 
-    fn generate_with_bases(
+    fn generate_for_project(
         &self,
         doc: &Document,
-        _nome_do_crate: &str,
-        reg: &crawrad_registry::Registry,
-        bases: &[Document],
-        is_base: bool,
+        ctx: &crate::ProjectGeneration<'_>,
     ) -> Result<Vec<Arquivo>, Erro> {
-        let base = crate::resolve_bases(bases);
+        let base = crate::resolve_bases(ctx.bases);
         let base = base.as_ref();
         let raiz = doc.node(&doc.root).ok_or(Erro::SemRaiz)?;
         // Every property and event against its class's catalog entry,
         // before planning — whatever path the document came by.
-        crawrad_registry::class_property::check(doc, reg)?;
+        crawrad_registry::class_property::check(doc, ctx.registry)?;
         let form_nome = identificador(raiz.name())?;
         let tipo = crate::tipo_do_form(&form_nome);
+        let (main_type, main_root) = if form_nome == ctx.project_forms.main {
+            (tipo.clone(), raiz)
+        } else if let Some(m_doc) = ctx.main_doc {
+            let found = m_doc.node(&m_doc.root).ok_or(Erro::SemRaiz)?;
+            (crate::tipo_do_form(&ctx.project_forms.main), found)
+        } else {
+            return Err(Erro::Message(format!(
+                "the project opens on '{0}', and src/{0}.crawform could not be read",
+                ctx.project_forms.main
+            )));
+        };
 
         let emitidos: Vec<&Node> = doc
             .in_paint_order()
@@ -124,18 +132,26 @@ impl Gerador for GeradorRxp {
         let mut files = vec![
             Arquivo {
                 caminho: PathBuf::from("src/main.rs"),
-                conteudo: main_rs(&form_nome, &tipo, raiz),
+                conteudo: main_rs_for_forms(ctx.project_forms, &main_type, main_root),
                 dono: Dono::Gerador,
                 adicoes: Vec::new(),
             },
             Arquivo {
                 caminho: PathBuf::from(format!("src/{form_nome}{SUFIXO_GERADO}")),
-                conteudo: form::ui_rs_with_base(doc, reg, raiz, &tipo, &emitidos, bases, is_base)?,
+                conteudo: form::ui_rs_with_base(
+                    doc,
+                    ctx.registry,
+                    raiz,
+                    &tipo,
+                    &emitidos,
+                    ctx.bases,
+                    ctx.is_base,
+                )?,
                 dono: Dono::Gerador,
                 adicoes: Vec::new(),
             },
             stubs::stubs_with_base(
-                reg,
+                ctx.registry,
                 &form_nome,
                 &tipo,
                 raiz,
@@ -143,7 +159,7 @@ impl Gerador for GeradorRxp {
                 base.map(|b| (b, doc)),
             )?,
         ];
-        crate::stamp::stamp_generated_files(&mut files, self.alvo(), doc)?;
+        crate::stamp::stamp_project(&mut files, self.alvo(), doc, ctx.project_forms)?;
         Ok(files)
     }
 }

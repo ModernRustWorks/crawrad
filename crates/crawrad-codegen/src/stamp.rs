@@ -44,6 +44,34 @@ impl Stamp {
         })
     }
 
+    /// Builds the stamp for `target` and a multi-form project's ordered form list.
+    ///
+    /// In a multi-form project, `src/main.rs` and `src/lib.rs` declare every
+    /// form and open `main`, so their stamp is derived from the ordered form
+    /// list (`forms`, with `main` first) rather than whichever form happened to
+    /// be generated last. Regenerating a secondary form therefore never flips
+    /// the `main.rs` stamp. Single-form projects continue to use
+    /// [`Self::for_document`] so their output remains byte-identical.
+    pub fn for_form_list(target: &str, forms: &[String]) -> Self {
+        let mut hasher = Sha256::new();
+        for form in forms {
+            hasher.update(form.as_bytes());
+            hasher.update(b"\0");
+        }
+        let hash = hasher.finalize();
+        let mut hex = String::with_capacity(DIGEST_LEN);
+        for byte in hash.iter().take(DIGEST_LEN / 2) {
+            use std::fmt::Write as _;
+            let _ = write!(&mut hex, "{byte:02x}");
+        }
+        Self {
+            generator: GENERATOR_NAME.to_string(),
+            version: GENERATOR_VERSION.to_string(),
+            target: target.to_string(),
+            form_digest: hex,
+        }
+    }
+
     /// Human-readable provenance label embedded in both the header comment and
     /// `CRAWRAD_GENERATED_BY`.
     pub fn label(&self) -> String {
@@ -126,27 +154,53 @@ pub fn stamp_generated_files(
     target: &str,
     doc: &crawrad_ir::Document,
 ) -> Result<Stamp, Erro> {
-    let stamp = Stamp::for_document(target, doc)?;
-    let header = stamp.header_line();
-    let const_block = stamp.const_block();
+    let single = crate::ProjectForms::single(doc.root.as_str());
+    stamp_project(files, target, doc, &single)
+}
+
+/// Applies the provenance stamp to every `Dono::Gerador` file in `files`,
+/// using the project's form list for `src/main.rs` and `src/lib.rs` when the
+/// project contains multiple forms.
+pub fn stamp_project(
+    files: &mut [Arquivo],
+    target: &str,
+    doc: &crawrad_ir::Document,
+    project_forms: &crate::ProjectForms,
+) -> Result<Stamp, Erro> {
+    let doc_stamp = Stamp::for_document(target, doc)?;
+    // For multi-form projects, derive the `main.rs` / `lib.rs` stamp from the
+    // ordered form list (`main` first, remaining forms sorted) so generating a
+    // secondary form never flips the entry point's stamp.
+    let entry_stamp = if project_forms.forms.len() > 1 {
+        Stamp::for_form_list(target, &project_forms.forms)
+    } else {
+        doc_stamp.clone()
+    };
 
     for file in files.iter_mut() {
         if file.dono != Dono::Gerador {
             continue;
         }
+        let is_designer = file.caminho.to_string_lossy().ends_with(SUFIXO_GERADO);
+        let stamp = if is_designer {
+            &doc_stamp
+        } else {
+            &entry_stamp
+        };
+        let header = stamp.header_line();
         let mut stamped = String::with_capacity(header.len() + 1 + file.conteudo.len());
         stamped.push_str(&header);
         stamped.push('\n');
         stamped.push_str(&file.conteudo);
 
-        if file.caminho.to_string_lossy().ends_with(SUFIXO_GERADO) {
-            stamped = insert_designer_const(&stamped, &const_block);
+        if is_designer {
+            stamped = insert_designer_const(&stamped, &stamp.const_block());
         }
 
         file.conteudo = stamped;
     }
 
-    Ok(stamp)
+    Ok(doc_stamp)
 }
 
 /// Inserts `const_block` after the leading comment / inner-attribute preamble of
