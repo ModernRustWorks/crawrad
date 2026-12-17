@@ -298,7 +298,31 @@ pub fn app_id_for(package: &str) -> String {
     format!("dev.crawrad.{}", package.replace('-', "_"))
 }
 
-/// Returns the expected APK output path produced by `cargo makepad android build`.
+fn apk_label_slug(label: &str) -> String {
+    let mut out = String::with_capacity(label.len() + 4);
+    for c in label.chars() {
+        if c == ' ' || c == '-' {
+            out.push('_');
+        } else if c.is_uppercase() {
+            if !out.is_empty() && !out.ends_with('_') {
+                out.push('_');
+            }
+            for lc in c.to_lowercase() {
+                out.push(lc);
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Returns the expected APK output path produced by `cargo makepad android build`
+/// for the given `--app-label`.
+///
+/// `cargo-makepad` derives the folder and `.apk` file stem from `--app-label` by
+/// converting to snake_case (inserting `_` before inner uppercase letters and
+/// replacing spaces and `-` with `_`).
 ///
 /// # Examples
 ///
@@ -306,15 +330,16 @@ pub fn app_id_for(package: &str) -> String {
 /// use std::path::Path;
 /// use crawrad_project::android_run::apk_path;
 ///
-/// let path = apk_path(Path::new("/ws"), "demo");
-/// assert!(path.ends_with("demo.apk"));
+/// let path = apk_path(Path::new("/ws"), "GuiPhone");
+/// assert!(path.ends_with("gui_phone.apk"));
 /// ```
-pub fn apk_path(root: &Path, package: &str) -> PathBuf {
+pub fn apk_path(root: &Path, label: &str) -> PathBuf {
+    let slug = apk_label_slug(label);
     root.join("target")
         .join("makepad-android-apk")
-        .join(package)
+        .join(&slug)
         .join("apk")
-        .join(format!("{package}.apk"))
+        .join(format!("{slug}.apk"))
 }
 
 /// Builds the `cargo` arguments for `cargo makepad android build`.
@@ -1046,7 +1071,8 @@ impl AndroidRun {
 
             say("Packaging", "the APK");
             reporter.progress(format!("packaging {package} APK…"));
-            let args = packager_args(abi, &sdk, &app_id, &package, &package, false);
+            let label = package.clone();
+            let args = packager_args(abi, &sdk, &app_id, &label, &package, false);
             let mut cmd = crawrad_os::process::no_console("cargo");
             cmd.args(&args)
                 .env("CARGO_TERM_COLOR", "never")
@@ -1073,7 +1099,7 @@ impl AndroidRun {
                 return;
             }
 
-            let apk = apk_path(&root, &package);
+            let apk = apk_path(&root, &label);
             let apk_str = apk.to_string_lossy().into_owned();
             say("Installing", &format!("on {model_label}"));
             reporter.progress(format!("installing on {model_label}…"));

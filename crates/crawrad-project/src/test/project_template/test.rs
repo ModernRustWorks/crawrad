@@ -107,6 +107,10 @@ fn a_gui_app_is_born_with_its_form_and_its_code() {
         main_rs.contains("form_main"),
         "main.rs still runs the template demo:\n{main_rs}"
     );
+    assert!(
+        !member.join("src").join("lib.rs").exists(),
+        "desktop gui_app must not emit src/lib.rs"
+    );
     let _ = std::fs::remove_dir_all(&base);
 }
 
@@ -413,13 +417,31 @@ fn mobile_app_writes_lib_rs_platforms_and_no_fake_icon() {
         crawrad_codegen::AlvoGerador::Makepad,
     )
     .unwrap();
+    let form = member.join("src").join("form_main.crawform");
+    let doc = crawrad_ir::Document::load(&form).expect("the starter form is on disk and opens");
+    assert_eq!(
+        doc.node(&doc.root).unwrap().rect(),
+        Some(crawrad_ir::Rect::new(0.0, 0.0, 390.0, 844.0))
+    );
+    assert!(member.join("src").join("form_main.designer.rs").is_file());
+    assert!(member.join("src").join("form_main.rs").is_file());
+    assert!(!member.join("src").join("app.rs").exists());
+
     let lib_rs = std::fs::read_to_string(member.join("src").join("lib.rs")).unwrap();
-    assert_eq!(lib_rs, "pub mod app;\n");
+    assert!(lib_rs.contains("mod form_main;"), "{lib_rs}");
+    assert!(lib_rs.contains("pub mod form_main_designer;"), "{lib_rs}");
+    assert!(!lib_rs.contains("pub use"), "{lib_rs}");
+
     let main_rs = std::fs::read_to_string(member.join("src").join("main.rs")).unwrap();
-    assert!(main_rs.contains("my_mobile::app::app_main()"), "{main_rs}");
+    assert!(
+        main_rs.contains("my_mobile::form_main_designer::app_main()"),
+        "{main_rs}"
+    );
     assert!(!member.join("res").join("icon.png").exists());
     let toml = std::fs::read_to_string(member.join("Cargo.toml")).unwrap();
-    assert!(toml.contains("platforms = ["), "{toml}");
-    assert!(toml.contains("\"mobile\""), "{toml}");
+    assert!(
+        toml.contains("platforms = [\"mobile\", \"desktop\"]"),
+        "{toml}"
+    );
     let _ = std::fs::remove_dir_all(&base);
 }

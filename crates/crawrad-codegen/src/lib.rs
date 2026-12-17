@@ -67,7 +67,7 @@ pub use schema_check::{SCHEMA_SNAPSHOT_FILE, SchemaCheckScope, schema_check};
 pub use targets::AlvoGerador;
 pub use targets::egui as rxp;
 pub use targets::egui::{GeradorRxp, LocalesScope, has_locales, set_has_locales};
-pub use targets::makepad::GeradorMakepad;
+pub use targets::makepad::{GeradorMakepad, MobileScope, mobile_crate, set_mobile_crate};
 
 // EN Aliases (ADR 0030)
 pub use AlvoGerador as GeneratorTarget;

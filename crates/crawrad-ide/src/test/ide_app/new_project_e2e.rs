@@ -128,10 +128,13 @@ fn test_e2e_all_8_templates_generation_and_layout() {
             }
             "mobile_app" => {
                 assert!(proj_dir.join("src").join("main.rs").exists());
-                assert!(proj_dir.join("src").join("app.rs").exists());
-                // An Android app is built as a library (#157), and the
-                // 8-byte "icon" the template used to write is gone.
+                // An Android app is built as a library (#157) and starts with a form (#308);
+                // no orphan app.rs and no 8-byte fake icon.
                 assert!(proj_dir.join("src").join("lib.rs").exists());
+                assert!(proj_dir.join("src").join("form_main.crawform").exists());
+                assert!(proj_dir.join("src").join("form_main.designer.rs").exists());
+                assert!(proj_dir.join("src").join("form_main.rs").exists());
+                assert!(!proj_dir.join("src").join("app.rs").exists());
                 assert!(!proj_dir.join("res").join("icon.png").exists());
             }
             "multiwindow_app" => {

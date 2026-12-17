@@ -26,10 +26,6 @@ pub fn scaffold_main_rs(alvo: AlvoGerador, nome: &str, template_id: &str) -> Str
                     }}\n\
                 }}\n"
             ),
-            _ if template_id == "mobile_app" => {
-                let crate_ident = nome.replace('-', "_");
-                format!("fn main() {{\n    {crate_ident}::app::app_main();\n}}\n")
-            }
             _ => "mod app;\n\nfn main() {\n    app::app_main();\n}\n".to_string(),
         },
     }
@@ -75,70 +71,6 @@ pub fn scaffold_app_rs(alvo: AlvoGerador, nome: &str, template_id: &str) -> Opti
             }}\n\n"
                 )
                 + &app_tail(None),
-        ),
-        "mobile_app" => Some(
-            APP_HEAD.to_string()
-                + &format!(
-                    "\
-                    ui: <Root> {{\n            \
-                        main_window = <Window> {{\n                \
-                            window: {{ inner_size: vec2(390.0, 844.0) }},\n                \
-                            pass: {{ clear_color: #x0f172a }},\n                \
-                            body = <View> {{\n                    \
-                                width: Fill, height: Fill,\n                    \
-                                flow: Down, spacing: 12.0,\n                    \
-                                header = <RoundedView> {{\n                        \
-                                    width: Fill, height: 56.0,\n                        \
-                                    flow: Right, align: {{ y: 0.5 }},\n                        \
-                                    padding: {{ left: 16.0, right: 16.0 }},\n                        \
-                                    draw_bg: {{ color: #x1e293b }},\n                        \
-                                    <Label> {{\n                            \
-                                        draw_text: {{\n                                \
-                                            color: #f8fafc,\n                                \
-                                            text_style: <THEME_FONT_BOLD> {{ font_size: 14.0 }}\n                            \
-                                        }}\n                            \
-                                        text: \"{nome} Mobile\"\n                        \
-                                    }}\n                    \
-                                }}\n                    \
-                                content = <View> {{\n                        \
-                                    width: Fill, height: Fill,\n                        \
-                                    flow: Down, padding: 16.0, spacing: 16.0,\n                        \
-                                    align: {{ x: 0.5, y: 0.5 }},\n                        \
-                                    <Label> {{\n                            \
-                                        draw_text: {{\n                                \
-                                            color: #x94a3b8,\n                                \
-                                            text_style: <THEME_FONT_REGULAR> {{ font_size: 12.0 }}\n                            \
-                                        }}\n                            \
-                                        text: \"Makepad Mobile App for Android & iOS\"\n                        \
-                                    }}\n                        \
-                                    btn_counter = <Button> {{\n                            \
-                                        width: 200.0, height: 48.0,\n                            \
-                                        text: \"Tap Me (Mobile Button)\"\n                        \
-                                    }}\n                        \
-                                    lbl_status = <Label> {{\n                            \
-                                        draw_text: {{\n                                \
-                                            color: #x38bdf8,\n                                \
-                                            text_style: <THEME_FONT_BOLD> {{ font_size: 14.0 }}\n                            \
-                                        }}\n                            \
-                                        text: \"Taps: 0\"\n                        \
-                                    }}\n                    \
-                                }}\n                    \
-                                bottom_nav = <RoundedView> {{\n                        \
-                                    width: Fill, height: 64.0,\n                        \
-                                    flow: Right, align: {{ x: 0.5, y: 0.5 }},\n                        \
-                                    spacing: 32.0,\n                        \
-                                    draw_bg: {{ color: #x1e293b }},\n                        \
-                                    <Button> {{ width: 80.0, height: 40.0, text: \"Home\" }}\n                        \
-                                    <Button> {{ width: 80.0, height: 40.0, text: \"Explore\" }}\n                        \
-                                    <Button> {{ width: 80.0, height: 40.0, text: \"Settings\" }}\n                    \
-                                }}\n                \
-                            }}\n            \
-                        }}\n        \
-                        }}\n    \
-                    }}\n\
-                }}\n\n"
-                )
-                + &app_tail(Some(("btn_counter", "lbl_status", "Taps"))),
         ),
         "multiwindow_app" => Some(
             APP_HEAD.to_string()

@@ -9,7 +9,6 @@ const TEMPLATES: &[&str] = &[
     "library_crate",
     "package_plugin",
     "wasm_app",
-    "mobile_app",
     "multiwindow_app",
 ];
 
