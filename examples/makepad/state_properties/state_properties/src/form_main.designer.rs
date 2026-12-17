@@ -1378,6 +1378,7 @@ pub struct ToolBar {
     pub show_captions: bool,
     pub button_width: i64,
     pub button_height: i64,
+    pub title: String,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -3008,7 +3009,13 @@ impl App {
             let rgba = if self.form.page_control1.parent_color { [0.0; 4] } else { self.form.page_control1.color.to_f32() };
             crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(page_control1)), rgba, false);
         }
-        crawrad_runtime_makepad::tabs::place(cx, &self.ui.widget(id!(page_control1.tabs_header)), &self.ui.widget(id!(page_control1.pages_body)), 200.0, self.form.page_control1.tab_position == "tpBottom");
+        let any_tab_visible = [].iter().any(|&v| v);
+        self.ui.widget(id!(page_control1.tabs_header)).set_visible(cx, any_tab_visible);
+        if any_tab_visible {
+            crawrad_runtime_makepad::tabs::place(cx, &self.ui.widget(id!(page_control1.tabs_header)), &self.ui.widget(id!(page_control1.pages_body)), 200.0, self.form.page_control1.tab_position == "tpBottom");
+        } else {
+            self.ui.widget(id!(page_control1.pages_body)).apply_over(cx, live! { margin: { top: 0.0 }, height: (200.0) });
+        }
         let window = crawrad_runtime_makepad::tabs::window(230.0, &[], self.form.page_control1.active_page);
         if self.ui.widget(id!(page_control1.tabs_header.tab_scroll_left)).visible() != window.arrows {
             self.ui.widget(id!(page_control1.tabs_header.tab_scroll_left)).set_visible(cx, window.arrows);
@@ -3123,7 +3130,7 @@ impl App {
         self.ui.widget(id!(tool_bar1)).set_visible(cx, self.form.tool_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(tool_bar1), self.form.tool_bar1.enabled);
         self.ui.widget(id!(tool_bar1_dim)).set_visible(cx, self.form.tool_bar1.visible && !self.form.tool_bar1.enabled);
-        let _ = (&self.form.tool_bar1.enabled, &self.form.tool_bar1.visible, &self.form.tool_bar1.hint, &self.form.tool_bar1.show_hint, &self.form.tool_bar1.cursor, &self.form.tool_bar1.popup_menu, &self.form.tool_bar1.flat, &self.form.tool_bar1.show_captions, &self.form.tool_bar1.button_width, &self.form.tool_bar1.button_height);
+        let _ = (&self.form.tool_bar1.enabled, &self.form.tool_bar1.visible, &self.form.tool_bar1.hint, &self.form.tool_bar1.show_hint, &self.form.tool_bar1.cursor, &self.form.tool_bar1.popup_menu, &self.form.tool_bar1.flat, &self.form.tool_bar1.show_captions, &self.form.tool_bar1.button_width, &self.form.tool_bar1.button_height, &self.form.tool_bar1.title);
         self.ui.widget(id!(color_box1)).set_visible(cx, self.form.color_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(color_box1), self.form.color_box1.enabled);
         self.ui.widget(id!(color_box1_dim)).set_visible(cx, self.form.color_box1.visible && !self.form.color_box1.enabled);
@@ -3344,7 +3351,7 @@ visible: true,
             breadcrumb1: Breadcrumb { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: Strings::from_slice(&["Home", "Projects", "CrawRAD"]), separator: "›".to_string(), item_index: -1, style: "bsText".to_string(), segment_color: Color::rgba(69, 70, 75, 255), current_color: Color::rgba(224, 97, 43, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             pagination1: Pagination { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), page_count: 10, page_index: 0, max_buttons: 7, show_arrows: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             status_bar1: StatusBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), simple_text: "".to_string(), simple_panel: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            tool_bar1: ToolBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), flat: true, show_captions: false, button_width: 24, button_height: 24 },
+            tool_bar1: ToolBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), flat: true, show_captions: false, button_width: 24, button_height: 24, title: "".to_string() },
             color_box1: ColorBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, selected: Color::rgba(0, 0, 0, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             date_time_picker1: DateTimePicker { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, kind: "dtkDate".to_string(), date_time: "2000-01-01".to_string(), min_date: "".to_string(), max_date: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, shown: "01/01/2000".to_string() },
             radio_group1: RadioGroup { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "RadioGroup".to_string(), items: Strings::from_slice(&["Option 1", "Option 2", "Option 3"]), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },

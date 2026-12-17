@@ -1310,3 +1310,7 @@ mod makepad_readonly_test;
 #[cfg(test)]
 #[path = "test/project_forms/test.rs"]
 mod project_forms_test;
+
+#[cfg(test)]
+#[path = "test/tab_bar_toast_appbar/test.rs"]
+mod tab_bar_toast_appbar_test;

@@ -157,6 +157,13 @@ impl Gerador for GeradorMakepad {
                 adicoes: Vec::new(),
             });
         }
+        let secondary_forms: Vec<String> = ctx
+            .project_forms
+            .forms
+            .iter()
+            .filter(|f| *f != &ctx.project_forms.main)
+            .cloned()
+            .collect();
         files.extend([
             Arquivo {
                 caminho: PathBuf::from(format!("src/{form_name}{SUFIXO_GERADO}")),
@@ -169,6 +176,7 @@ impl Gerador for GeradorMakepad {
                     bases: ctx.bases,
                     is_base: ctx.is_base,
                     is_main,
+                    secondary_forms: &secondary_forms,
                 })?,
                 dono: Dono::Gerador,
                 adicoes: Vec::new(),

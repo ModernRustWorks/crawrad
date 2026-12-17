@@ -24,11 +24,7 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
         let r = crawrad_registry::Registry::builtin();
         let desc = r.get("ProgressBar").expect("ProgressBar desc");
         let fields = state::fields_of(desc);
-        let body = fields
-            .iter()
-            .map(|(n, t)| format!("    pub {n}: {t},"))
-            .collect::<Vec<_>>()
-            .join("\n");
+        let body = crate::targets::makepad::state::struct_lines(&fields);
         // `Step` is what `StepIt` moves by — past `max` the bar starts
         // over from `min`, as the classic one does
         format!(

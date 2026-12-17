@@ -27,11 +27,7 @@ impl MakepadComponentCodegen for ListViewCodegen {
         let desc = r.get("ListView").expect("ListView desc");
         // Like ListBox: TabOrder stays in the Inspector, neither target honours it yet.
         let fields: Vec<_> = state::fields_of(desc).into_iter().collect();
-        let body = fields
-            .iter()
-            .map(|(n, t)| format!("    pub {n}: {t},"))
-            .collect::<Vec<_>>()
-            .join("\n");
+        let body = crate::targets::makepad::state::struct_lines(&fields);
         // The ListView first: the field readers take the first struct as the
         // class's own; the row type follows it.
         format!(

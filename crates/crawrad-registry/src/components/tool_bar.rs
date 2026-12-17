@@ -16,6 +16,9 @@ pub fn tool_bar() -> ComponentDesc {
             Props::show_captions(false),
             Props::button_width(24),
             Props::button_height(24),
+            Props::toolbar_style("Classic"),
+            Props::show_back("Auto"),
+            Props::toolbar_title(""),
         ],
         events: [
             Events::MOUSE_CLICK,

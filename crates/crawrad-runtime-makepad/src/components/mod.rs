@@ -86,8 +86,10 @@ pub mod status_bar;
 pub mod status_panel;
 pub mod style_rule;
 
+pub mod tab_bar;
 pub mod tab_sheet;
 pub mod timer;
+pub mod toast;
 pub mod toggle;
 pub mod tool_bar;
 pub mod track_bar;
@@ -155,7 +157,9 @@ static DESENHOS: &[&'static dyn ComponentDrawing] = &[
     &status_bar::Desenho,
     &status_panel::Drawing,
     &tab_sheet::Desenho,
+    &tab_bar::Drawing,
     &timer::DESENHO,
+    &toast::DESENHO,
     &tool_bar::Desenho,
     &track_bar::Desenho,
     &tree_view::Desenho,

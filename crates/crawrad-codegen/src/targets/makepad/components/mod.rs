@@ -55,9 +55,11 @@ pub mod speed_button;
 pub mod spin_edit;
 pub mod splitter;
 pub mod status_bar;
+pub mod tab_bar;
 pub mod toggle;
 
 pub mod timer;
+pub mod toast;
 pub mod tool_bar;
 pub mod track_bar;
 pub mod tree_view;
@@ -119,6 +121,8 @@ static REGISTRY: &[&'static dyn MakepadComponentCodegen] = &[
     &tool_bar::ToolBarCodegen,
     &status_bar::StatusBarCodegen,
     &status_bar::StatusPanelCodegen,
+    &tab_bar::TabBarCodegen,
+    &toast::ToastCodegen,
     &progress_bar::ProgressBarCodegen,
     &track_bar::TrackBarCodegen,
     &paint_box::PaintBoxCodegen,
@@ -234,17 +238,18 @@ pub fn component_structs(doc: &Document, reg: &crawrad_registry::Registry) -> St
     }
 
     let needs_strings = used_classes.iter().any(|c| {
-        reg.get(c).is_some_and(|desc| {
-            desc.props.iter().any(|prop| {
-                matches!(
-                    prop.kind,
-                    crawrad_registry::PropKind::Collection {
-                        item_class: None,
-                        ..
-                    } | crawrad_registry::PropKind::Multiline
-                ) || matches!(prop.default, crawrad_ir::Value::List(_))
+        !matches!(*c, "TabBar" | "ImageList")
+            && reg.get(c).is_some_and(|desc| {
+                desc.props.iter().any(|prop| {
+                    matches!(
+                        prop.kind,
+                        crawrad_registry::PropKind::Collection {
+                            item_class: None,
+                            ..
+                        } | crawrad_registry::PropKind::Multiline
+                    ) || matches!(prop.default, crawrad_ir::Value::List(_))
+                })
             })
-        })
     });
     if needs_strings {
         out.push_str(&types::STRINGS_TYPE_DEF.replace("\r\n", "\n"));

@@ -52,6 +52,8 @@ pub struct FormEvents {
     pub handle: String,
     /// The `OnCreate` call inside `AppMain::handle_event`.
     pub on_create: String,
+    /// The `OnBack` handler name on the form, if wired.
+    pub back: Option<String>,
 }
 
 impl FormEvents {
@@ -68,6 +70,16 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
 
 /// Generates the form's own event handlers, excluding taps over `control_fields` from `OnClick`.
 pub fn form_events_for(root: &Node, control_fields: &[String]) -> Result<FormEvents, Erro> {
+    form_events_for_screen(root, control_fields, true)
+}
+
+/// Generates the form's own event handlers, optionally omitting `OnBack` from `handle` when
+/// the screen stack host dispatches `OnBack` separately.
+pub fn form_events_for_screen(
+    root: &Node,
+    control_fields: &[String],
+    emit_back_in_handle: bool,
+) -> Result<FormEvents, Erro> {
     let h = |e: &str| -> Result<Option<String>, Erro> {
         match handler(root, e) {
             Some(alvo) => Ok(Some(identificador(&alvo)?)),
@@ -116,6 +128,7 @@ pub fn form_events_for(root: &Node, control_fields: &[String]) -> Result<FormEve
     };
     let mut out = FormEvents {
         on_create,
+        back: back.clone(),
         ..Default::default()
     };
 
@@ -513,7 +526,7 @@ pub fn form_events_for(root: &Node, control_fields: &[String]) -> Result<FormEve
         ));
     }
 
-    if !arms.is_empty() || !touch_block.is_empty() || back.is_some() {
+    if !arms.is_empty() || !touch_block.is_empty() || (emit_back_in_handle && back.is_some()) {
         let mut handle = String::from(
             "        // ---- THE FORM'S OWN EVENTS --------------------------------\n\
              \x20       //\n\
@@ -529,7 +542,7 @@ pub fn form_events_for(root: &Node, control_fields: &[String]) -> Result<FormEve
             ));
         }
         handle.push_str(&touch_block);
-        if let Some(f) = &back {
+        if emit_back_in_handle && let Some(f) = &back {
             handle.push_str(&format!(
                 "        if event.back_pressed() {{\n\
                  \x20           self.form.{f}();\n\

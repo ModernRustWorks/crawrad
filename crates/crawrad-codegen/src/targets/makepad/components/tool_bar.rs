@@ -11,6 +11,10 @@ use crawrad_ir::{Document, Node};
 /// emitter below and `fills_background` must never drift apart.
 pub const BACKGROUND: &str = "#2d3139";
 
+/// The AppBar's own background: the same surface as the TabBar, at the other end
+/// of the screen.
+const APP_BAR_BACKGROUND: &str = "#2d2e32";
+
 pub struct ToolBarCodegen;
 
 impl MakepadComponentCodegen for ToolBarCodegen {
@@ -33,11 +37,7 @@ impl MakepadComponentCodegen for ToolBarCodegen {
         let r = crawrad_registry::Registry::builtin();
         let desc = r.get("ToolBar").expect("ToolBar desc");
         let fields = state::fields_of(desc);
-        let body = fields
-            .iter()
-            .map(|(n, t)| format!("    pub {n}: {t},"))
-            .collect::<Vec<_>>()
-            .join("\n");
+        let body = crate::targets::makepad::state::struct_lines(&fields);
         format!("#[derive(Debug, Clone, Default)]\npub struct ToolBar {{\n{body}\n}}\n")
     }
 
@@ -47,13 +47,17 @@ impl MakepadComponentCodegen for ToolBarCodegen {
         let inits = state::inits_of(node, desc);
         let body = inits
             .iter()
-            .map(|(n, v)| format!("{n}: {v}"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        format!("ToolBar {{ {body} }}")
+            .map(|(n, v)| format!("{n}: {v}, "))
+            .collect::<String>();
+        let title = layout::str_val(node, "makepad.title").unwrap_or("");
+        format!(
+            "ToolBar {{ {body}title: {}.to_string() }}",
+            crate::literal(title)
+        )
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+    fn emit_sync(&self, _doc: &Document, node: &Node, field: &str) -> String {
+        let is_app_bar = is_app_bar(node);
         let r = crawrad_registry::Registry::builtin();
         let desc = r.get("ToolBar").expect("ToolBar desc");
         let fields = state::fields_of(desc);
@@ -65,17 +69,44 @@ impl MakepadComponentCodegen for ToolBarCodegen {
             .map(|(f, _)| format!("&self.form.{field}.{f}"))
             .collect::<Vec<_>>()
             .join(", ");
-        format!("        let _ = ({reads});\n")
+        if !is_app_bar {
+            return format!("        let _ = ({reads});\n");
+        }
+        let show_back_prop = match node.props.get("makepad.show_back") {
+            Some(crawrad_ir::Value::Enum(s) | crawrad_ir::Value::Str(s)) => s.as_str(),
+            _ => "Auto",
+        };
+        format!(
+            "        let _ = ({reads});\n\
+             \x20       let show_back = crawrad_runtime::screens::should_show_back({}, CRAWRAD_IS_PUSHED_SCREEN);\n\
+             \x20       self.ui.widget(id!({field}.back_cell)).set_visible(cx, show_back);\n\
+             \x20       self.ui.label(id!({field}.title_lbl)).set_text(cx, &self.form.{field}.title);\n",
+            crate::literal(show_back_prop),
+        )
     }
 
     fn emit_actions(
         &self,
-        _doc: &Document,
-        _node: &Node,
-        _field: &str,
+        doc: &Document,
+        node: &Node,
+        field: &str,
         _emitted: &[&Node],
     ) -> Result<String, crate::Erro> {
-        Ok(String::new())
+        let is_app_bar = is_app_bar(node);
+        if !is_app_bar {
+            return Ok(String::new());
+        }
+        let back_action = match doc
+            .node(&doc.root)
+            .and_then(|root| layout::handler(root, "on_back"))
+        {
+            Some(h) => format!("            self.form.{}();\n", identificador(&h)?),
+            None => "            if CRAWRAD_IS_PUSHED_SCREEN {\n                crawrad_runtime::screens::close();\n            }\n".to_string(),
+        };
+        let pressed = format!("self.ui.button(id!({field}.back_cell.back_btn)).clicked(actions)");
+        Ok(format!(
+            "        if {pressed} {{\n{back_action}        }}\n"
+        ))
     }
 
     fn emit_dsl(
@@ -90,20 +121,77 @@ impl MakepadComponentCodegen for ToolBarCodegen {
     ) -> Result<String, crate::Erro> {
         let pos = layout::posicao(x, y);
         let name = identificador(node.name())?;
-        // its controls go IN it, where the designer laid them out:
-        // a container's children are skipped by the form's own loop, and
-        // until this the bar emitted none — a control on a ToolBar was
-        // missing from the generated app
+        let is_app_bar = is_app_bar(node);
+        if !is_app_bar {
+            // its controls go IN it, where the designer laid them out:
+            // a container's children are skipped by the form's own loop, and
+            // until this the bar emitted none — a control on a ToolBar was
+            // missing from the generated app
+            return Ok(format!(
+                "            {name} = <View> {{\n\
+                 \x20               {pos}\n\
+                 \x20               width: {w}, height: {h},\n\
+                 \x20               flow: Overlay,\n\
+                 \x20               show_bg: true,\n\
+                 \x20               draw_bg: {{ color: {BACKGROUND} }}\n\
+                 {}\
+                 \x20           }}\n",
+                super::emit_children(doc, reg, node, "    ")?
+            ));
+        }
+        let title = match node.props.get("makepad.title") {
+            Some(crawrad_ir::Value::Str(s)) => s.as_str(),
+            _ => "",
+        };
+        let title_esc = title.replace('\\', "\\\\").replace('"', "\\\"");
+        let _ = super::emit_children(doc, reg, node, "    ")?;
         Ok(format!(
             "            {name} = <View> {{\n\
              \x20               {pos}\n\
-             \x20               width: {w}, height: {h},\n\
+             \x20               width: {w}, height: 50.0,\n\
              \x20               flow: Overlay,\n\
              \x20               show_bg: true,\n\
-             \x20               draw_bg: {{ color: {BACKGROUND} }}\n\
+             \x20               draw_bg: {{ color: {APP_BAR_BACKGROUND} }}\n\
+             \x20               app_bar_row = <View> {{\n\
+             \x20               width: Fill, height: Fill,\n\
+             \x20               flow: Right,\n\
+             \x20               align: {{ y: 0.5 }},\n\
+             \x20               padding: {{ left: 8.0, right: 8.0 }},\n\
+             \x20               spacing: 8.0,\n\
+             \x20               back_cell = <View> {{\n\
+             \x20                   visible: false,\n\
+             \x20                   width: 36.0, height: 36.0,\n\
+             \x20                   flow: Overlay,\n\
+             \x20                   align: {{ x: 0.5, y: 0.5 }},\n\
+             \x20                   back_btn = <ButtonFlatter> {{\n\
+             \x20                       width: Fill, height: Fill,\n\
+             \x20                       padding: 0, margin: 0,\n\
+             \x20                       text: \"\"\n\
+             \x20                   }}\n\
+             \x20                   back_icon = <CrawradIconBack> {{\n\
+             \x20                       draw_icon: {{ color: #f0f1f3 }}\n\
+             \x20                   }}\n\
+             \x20               }}\n\
+             \x20               title_lbl = <Label> {{\n\
+             \x20                   width: Fill, height: Fit,\n\
+             \x20                   draw_text: {{\n\
+             \x20                       color: #f0f1f3,\n\
+             \x20                       text_style: <THEME_FONT_BOLD> {{ font_size: 13.0 }}\n\
+             \x20                   }}\n\
+             \x20                   text: \"{title_esc}\"\n\
+             \x20               }}\n\
+             \x20               }}\n\
              {}\
              \x20           }}\n",
             super::emit_children(doc, reg, node, "    ")?
         ))
     }
+}
+
+/// Returns `true` when a `ToolBar` node uses the `AppBar` style on Makepad.
+pub(crate) fn is_app_bar(node: &Node) -> bool {
+    matches!(
+        node.props.get("makepad.style"),
+        Some(crawrad_ir::Value::Enum(s) | crawrad_ir::Value::Str(s)) if s == "AppBar"
+    )
 }

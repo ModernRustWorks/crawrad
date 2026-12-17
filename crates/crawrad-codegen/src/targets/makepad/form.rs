@@ -52,6 +52,7 @@ pub(crate) fn reported_events(
         bases: above,
         is_base: true,
         is_main: false,
+        secondary_forms: &[],
     })?;
     Ok(reported)
 }
@@ -66,6 +67,7 @@ pub(crate) struct FormDesignerInput<'a> {
     pub bases: &'a [Document],
     pub is_base: bool,
     pub is_main: bool,
+    pub secondary_forms: &'a [String],
 }
 
 #[note("targets-makepad-form-form-designer-rs-with-base")]
@@ -87,6 +89,7 @@ pub(crate) fn form_designer_rs_with_base(
         bases,
         is_base,
         is_main: true,
+        secondary_forms: &[],
     })
 }
 
@@ -107,7 +110,18 @@ fn form_designer_rs_inner(
         bases,
         is_base,
         is_main,
+        secondary_forms,
     } = input;
+    let has_screen_host = is_main && !secondary_forms.is_empty();
+    let has_toast = emitted.iter().any(|n| n.class == "Toast") || has_screen_host;
+    let has_appbar = emitted
+        .iter()
+        .any(|n| n.class == "ToolBar" && super::components::tool_bar::is_app_bar(n));
+    let tab_bar_fields: Vec<String> = emitted
+        .iter()
+        .filter(|n| n.class == "TabBar")
+        .map(|n| identificador(n.name()))
+        .collect::<Result<_, _>>()?;
     // the whole chain above, folded: what this form inherits
     let base = crate::resolve_bases(bases);
     let base = base.as_ref();
@@ -279,7 +293,7 @@ fn form_designer_rs_inner(
         .filter(|n| has_widget(reg, &n.class))
         .map(|n| identificador(n.name()))
         .collect::<Result<_, _>>()?;
-    let eventos = super::form_events::form_events_for(root, &control_fields)?;
+    let eventos = super::form_events::form_events_for_screen(root, &control_fields, is_main)?;
     // Tab first, so the text box rule never sees a Tab it moved
     let text_box_enter =
         super::tab_order::tab_key_call(reg, doc, emitted)? + &text_box_enter_call(emitted)?;
@@ -347,6 +361,14 @@ fn form_designer_rs_inner(
     let mut usa_shader = false;
     // what components keep in the `App` itself (a Timer's interval)
     let mut app = super::components::codegen::AppState::default();
+    if has_screen_host {
+        app.uses
+            .push_str("use crawrad_runtime_makepad::screens::CrawradScreenHostWidgetRefExt;\n");
+    }
+    if is_main && has_toast {
+        app.uses
+            .push_str("use crawrad_runtime_makepad::toast::CrawradToastOverlayWidgetRefExt;\n");
+    }
     if let Some(db_app) = crate::targets::data_binding::makepad_app_state_with(
         &bound_controls,
         &dataset_actions,
@@ -757,6 +779,349 @@ fn form_designer_rs_inner(
             ),
         ),
     };
+    let ui_dsl = if is_main {
+        let screen_host_dsl = if has_screen_host {
+            "                crawrad_screen_host = <CrawradScreenHost> {}\n"
+        } else {
+            ""
+        };
+        let toast_overlay_dsl = if has_toast {
+            "                crawrad_toast_overlay = <CrawradToastOverlay> {}\n"
+        } else {
+            ""
+        };
+        format!(
+            "        ui: <Window> {{\n\
+             \x20           window: {{inner_size: vec2({max_w:.1}, {max_h:.1}), title: {titulo}}},\n\
+             \x20           // THE TITLE BAR IS DRAWN BY MAKEPAD ITSELF, and it\n\
+             \x20           // starts out saying \"Makepad\"\n\
+             \x20           // (`makepad-widgets-1.0.0/src/window.rs:33`). Without this line the\n\
+             \x20           // user's app opens with the framework's name written\n\
+             \x20           // on top — and the `title:` above does not reach it: that is\n\
+             \x20           // the SYSTEM title, this is the label Makepad paints.\n\
+             \x20           // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow\n\
+             \x20           // window it leaves no room and the title is not drawn at all.\n\
+             \x20           caption_bar = {{ caption_label = {{ label = {{ text: {titulo}, margin: {{left: 0}} }} }} }},\n\
+             \x20           pass: {{clear_color: {bg_color}}},\n\
+             \x20           body = <View> {{\n\
+             \x20               flow: Overlay,\n\
+             \x20               width: Fill, height: Fill,\n\
+             \x20               show_bg: true,\n\
+             \x20               draw_bg: {{ color: {bg_color} }},\n\
+             \x20               scroll_bars: <ScrollBars> {{\n\
+             \x20                   show_scroll_x: false,\n\
+             \x20                   show_scroll_y: true,\n\
+             \x20               }}\n\
+             \n\
+             {components_dsl}\
+             {screen_host_dsl}\
+             {toast_overlay_dsl}\
+             \x20               crawrad_message_dialog = <CrawradMessageDialog> {{}}\n\
+             \x20           }}\n\
+             \x20       }}"
+        )
+    } else {
+        format!(
+            "        ui: <View> {{\n\
+             \x20           flow: Overlay,\n\
+             \x20           width: Fill, height: Fill,\n\
+             \x20           show_bg: true,\n\
+             \x20           draw_bg: {{ color: {bg_color} }},\n\
+             \x20           scroll_bars: <ScrollBars> {{\n\
+             \x20               show_scroll_x: false,\n\
+             \x20               show_scroll_y: true,\n\
+             \x20           }}\n\
+             \n\
+             {components_dsl}\
+             \x20       }}"
+        )
+    };
+    let push_method = if is_main {
+        String::new()
+    } else {
+        format!(
+            "\nimpl {form_type} {{\n\
+             \x20   /// Pushes this form onto the screen stack over the current screen.\n\
+             \x20   pub fn push(self) {{\n\
+             \x20       let title = self.base().title.clone();\n\
+             \x20       let width = self.base().width;\n\
+             \x20       let height = self.base().height;\n\
+             \x20       crawrad_runtime::screens::push(Box::new(self), title, width, height);\n\
+             \x20   }}\n\
+             }}\n"
+        )
+    };
+    let sync_dialog_line = if is_main {
+        "        crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));\n"
+    } else {
+        ""
+    };
+    let handle_dialog_actions_line = if is_main {
+        format!(
+            "        crawrad_runtime_makepad::dialogs::handle_dialog_actions(cx, &self.ui.view(id!(crawrad_message_dialog)), {actions_param});\n"
+        )
+    } else {
+        String::new()
+    };
+    let secondary_live_register: String = if has_screen_host {
+        secondary_forms
+            .iter()
+            .map(|sec| format!("        crate::{sec}_designer::live_design(cx);\n"))
+            .collect()
+    } else {
+        String::new()
+    };
+    // Makepad expands only the live files the main one reaches through `use`: a
+    // form it does not import has no definition when it is pushed. Each secondary
+    // form exports one name for that, since a glob would bring a second `App`.
+    let screen_links: String = if has_screen_host {
+        secondary_forms
+            .iter()
+            .map(|sec| {
+                let link = format!("{}Screen", crate::tipo_do_form(sec));
+                format!("    use crate::{sec}_designer::{link};\n")
+            })
+            .collect()
+    } else if is_main {
+        String::new()
+    } else {
+        format!("\n    pub {form_type}Screen = <View> {{}}\n")
+    };
+    // Only the application registers the widgets, the fonts and the theme:
+    // Makepad panics on a live file registered twice.
+    let live_register = if is_main {
+        format!(
+            "impl LiveRegister for App {{\n\
+             \x20   fn live_register(cx: &mut Cx) {{\n\
+             \x20       makepad_widgets::live_design(cx);\n\
+             {theme_link}\
+             \x20       crawrad_runtime_makepad::live_design(cx);\n\
+             {secondary_live_register}\
+             \x20   }}\n\
+             }}\n"
+        )
+    } else {
+        "impl LiveRegister for App {}\n".to_string()
+    };
+    let screen_factory = if has_screen_host {
+        let mut arms = String::new();
+        for sec in secondary_forms {
+            let sec_type = crate::tipo_do_form(sec);
+            arms.push_str(&format!(
+                "    if form_box.is::<crate::{sec}_designer::{sec_type}>() {{\n\
+                 \x20       let form = *form_box.downcast::<crate::{sec}_designer::{sec_type}>().ok()?;\n\
+                 \x20       let mut app = <crate::{sec}_designer::App as LiveNew>::new_main(cx)?;\n\
+                 \x20       app.form = form;\n\
+                 \x20       return Some(crawrad_runtime_makepad::screens::ActiveScreen::new(\n\
+                 \x20           Box::new(app),\n\
+                 \x20           pushed.title,\n\
+                 \x20           pushed.width,\n\
+                 \x20           pushed.height,\n\
+                 \x20       ));\n\
+                 \x20   }}\n"
+            ));
+        }
+        format!(
+            "\nfn crawrad_create_screen(\n\
+             \x20   cx: &mut Cx,\n\
+             \x20   pushed: crawrad_runtime::screens::PushedForm,\n\
+             ) -> Option<crawrad_runtime_makepad::screens::ActiveScreen> {{\n\
+             \x20   let form_box = pushed.form;\n\
+             {arms}\
+             \x20   None\n\
+             }}\n"
+        )
+    } else {
+        String::new()
+    };
+    let focus_after = super::tab_order::release_disabled_call(reg, doc, emitted);
+    let cursor_after = super::cursor::after_widgets(reg, doc, emitted)?;
+    let app_handle = app.handle;
+    let event_handle = eventos.handle;
+    let app_impl = if is_main {
+        let screen_route_before = if has_screen_host {
+            "        let crawrad_screens = self.ui.crawrad_screen_host(id!(crawrad_screen_host));\n\
+             \x20       crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\
+             \x20       if crawrad_screens.has_screens() {\n\
+             \x20           if event.back_pressed() {\n\
+             \x20               crawrad_screens.handle_back(cx);\n\
+             \x20               crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\
+             \x20               return;\n\
+             \x20           }\n\
+             \x20           if crawrad_screens.handle_escape(cx, event) {\n\
+             \x20               crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\
+             \x20               return;\n\
+             \x20           }\n\
+             \x20           if !crawrad_runtime::dialogs::is_dialog_open()\n\
+             \x20               && crawrad_runtime_makepad::screens::is_input_event(event)\n\
+             \x20           {\n\
+             \x20               crawrad_screens.handle_input_event(cx, event);\n\
+             \x20               crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\
+             \x20               return;\n\
+             \x20           }\n\
+             \x20       }\n\
+             \x20       // Not only with a screen open: the last one is still sliding out\n\
+             \x20       // after it left the stack.\n\
+             \x20       if !crawrad_runtime_makepad::screens::is_input_event(event) {\n\
+             \x20           crawrad_screens.handle_background_event(cx, event);\n\
+             \x20       }\n"
+        } else {
+            ""
+        };
+        let screen_route_after = if has_screen_host {
+            "        crawrad_screens.drain_requests(cx, crawrad_create_screen);\n"
+        } else {
+            ""
+        };
+        // A press on the toast is the toast's, whatever is under it.
+        let toast_input = if has_toast {
+            let to_screen = if has_screen_host {
+                "            let top = self.ui.crawrad_screen_host(id!(crawrad_screen_host));\n\
+                 \x20           if crawrad_runtime::toast::has_pending_actions() && top.has_screens() {\n\
+                 \x20               top.dispatch_toast_actions(cx);\n\
+                 \x20           }\n"
+            } else {
+                ""
+            };
+            format!(
+                "        if self.ui.crawrad_toast_overlay(id!(crawrad_toast_overlay)).handle_input(cx, event) {{\n\
+                 {to_screen}\
+                 \x20           if crawrad_runtime::toast::has_pending_actions() {{\n\
+                 \x20               self.handle_actions(cx, &[]);\n\
+                 \x20           }}\n\
+                 \x20           return;\n\
+                 \x20       }}\n"
+            )
+        } else {
+            String::new()
+        };
+        let toast_route = if has_toast {
+            let main_inset_expr = tab_bar_height_expr(&tab_bar_fields);
+            let inset_expr = if has_screen_host {
+                format!(
+                    "if crawrad_screens.has_screens() {{ crawrad_screens.top_bottom_inset() }} else {{ {main_inset_expr} }}"
+                )
+            } else {
+                main_inset_expr
+            };
+            let dispatch_pushed_toast = if has_screen_host {
+                "        if crawrad_runtime::toast::has_pending_actions() && crawrad_screens.has_screens() {\n\
+                 \x20           crawrad_screens.dispatch_toast_actions(cx);\n\
+                 \x20       }\n"
+            } else {
+                ""
+            };
+            format!(
+                "        let crawrad_toast = self.ui.crawrad_toast_overlay(id!(crawrad_toast_overlay));\n\
+                 \x20       crawrad_toast.handle_timer(cx, event);\n\
+                 \x20       let crawrad_toast_inset = {inset_expr};\n\
+                 \x20       crawrad_toast.drain_requests(cx, crawrad_toast_inset);\n\
+                 {dispatch_pushed_toast}\
+                 \x20       if crawrad_runtime::toast::has_pending_actions() {{\n\
+                 \x20           self.handle_actions(cx, &[]);\n\
+                 \x20       }}\n"
+            )
+        } else {
+            String::new()
+        };
+        format!(
+            "impl AppMain for App {{\n\
+             \x20   fn handle_event(&mut self, cx: &mut Cx, event: &Event) {{\n\
+             \x20       if self.initial_sync {{\n\
+             \x20           self.initial_sync = false;\n\
+             {light_page_call}\
+             {on_create_call}\
+             \x20           self.sync_ui(cx);\n\
+             \x20       }}\n\
+             \x20       if crawrad_runtime_makepad::dialogs::handle_dialog_key(cx, &self.ui.view(id!(crawrad_message_dialog)), event) {{\n\
+             \x20           // A key answered the dialog: run the action pass now, so a\n\
+             \x20           // MessageDialog's answer reaches `modal_result`/`OnClose`\n\
+             \x20           self.handle_actions(cx, &[]);\n\
+             \x20           return;\n\
+             \x20       }}\n\
+             {toast_input}\
+             {screen_route_before}\
+             {text_box_enter}\
+             {app_handle}\
+             {event_handle}\
+             \x20       self.match_event(cx, event);\n\
+             \x20       self.ui.handle_event(cx, event, &mut Scope::empty());\n\
+             {focus_after}\
+             {cursor_after}\
+             {form_hint_after}\
+             {screen_route_after}\
+             {toast_route}\
+             \x20   }}\n\
+             }}"
+        )
+    } else {
+        let bottom_tab_bar_method = if tab_bar_fields.is_empty() {
+            String::new()
+        } else {
+            let expr = tab_bar_height_expr(&tab_bar_fields);
+            format!(
+                "    fn bottom_tab_bar_height(&self) -> f64 {{\n\
+                 \x20       {expr}\n\
+                 \x20   }}\n"
+            )
+        };
+        let dispatch_toast_method = if emitted.iter().any(|n| n.class == "Toast") {
+            "    fn dispatch_toast_actions(&mut self, cx: &mut Cx) {\n\
+             \x20       self.handle_actions(cx, &[]);\n\
+             \x20   }\n"
+        } else {
+            ""
+        };
+        let back_body = match &eventos.back {
+            Some(f) => format!(
+                "    fn handle_back(&mut self, cx: &mut Cx) -> bool {{\n\
+                 \x20       self.form.{f}();\n\
+                 \x20       self.sync_ui(cx);\n\
+                 \x20       true\n\
+                 \x20   }}\n"
+            ),
+            None => "    fn handle_back(&mut self, _cx: &mut Cx) -> bool {\n        false\n    }\n"
+                .to_string(),
+        };
+        format!(
+            "impl crawrad_runtime_makepad::screens::ScreenApp for App {{\n\
+             \x20   fn init(&mut self, cx: &mut Cx) {{\n\
+             \x20       if self.initial_sync {{\n\
+             \x20           self.initial_sync = false;\n\
+             {on_create_call}\
+             \x20           self.sync_ui(cx);\n\
+             \x20       }}\n\
+             \x20   }}\n\
+             \x20   fn sync_ui(&mut self, cx: &mut Cx) {{\n\
+             \x20       self.sync_ui(cx);\n\
+             \x20   }}\n\
+             \x20   fn handle_event(&mut self, cx: &mut Cx, event: &Event) {{\n\
+             {text_box_enter}\
+             {app_handle}\
+             {event_handle}\
+             \x20       self.match_event(cx, event);\n\
+             \x20       self.ui.handle_event(cx, event, &mut Scope::empty());\n\
+             {focus_after}\
+             {cursor_after}\
+             {form_hint_after}\
+             \x20   }}\n\
+             {back_body}\
+             \x20   fn wants_close(&self) -> bool {{\n\
+             \x20       self.form.modal_result() != ModalResult::None\n\
+             \x20   }}\n\
+             \x20   fn ui(&self) -> &WidgetRef {{\n\
+             \x20       &self.ui\n\
+             \x20   }}\n\
+             {bottom_tab_bar_method}\
+             {dispatch_toast_method}\
+             }}"
+        )
+    };
+    let is_pushed_const = if has_appbar {
+        format!("const CRAWRAD_IS_PUSHED_SCREEN: bool = {};\n", !is_main)
+    } else {
+        String::new()
+    };
     let code = format!(
         "// Generated by CrawRAD - do not edit this file directly.\n\
          //\n\
@@ -766,6 +1131,7 @@ fn form_designer_rs_inner(
          use crawrad_runtime::prelude::*;\n\
          {base_use}\
          {app_uses}\
+         {is_pushed_const}\
          {event_types}\
          {event_items}\
          {component_types}\n\
@@ -775,35 +1141,11 @@ fn form_designer_rs_inner(
          \x20   link widgets;\n\
          \x20   use link::widgets::*;\n\
          \x20   use link::theme::*;\n\
+         {screen_links}\
          {shaders}\
          \n\
          \x20   App = {{{{App}}}} {{\n\
-         \x20       ui: <Window> {{\n\
-         \x20           window: {{inner_size: vec2({max_w:.1}, {max_h:.1}), title: {titulo}}},\n\
-         \x20           // THE TITLE BAR IS DRAWN BY MAKEPAD ITSELF, and it\n\
-         \x20           // starts out saying \"Makepad\"\n\
-         \x20           // (`makepad-widgets-1.0.0/src/window.rs:33`). Without this line the\n\
-         \x20           // user's app opens with the framework's name written\n\
-         \x20           // on top — and the `title:` above does not reach it: that is\n\
-         \x20           // the SYSTEM title, this is the label Makepad paints.\n\
-         \x20           // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow\n\
-         \x20           // window it leaves no room and the title is not drawn at all.\n\
-         \x20           caption_bar = {{ caption_label = {{ label = {{ text: {titulo}, margin: {{left: 0}} }} }} }},\n\
-         \x20           pass: {{clear_color: {bg_color}}},\n\
-         \x20           body = <View> {{\n\
-         \x20               flow: Overlay,\n\
-         \x20               width: Fill, height: Fill,\n\
-         \x20               show_bg: true,\n\
-         \x20               draw_bg: {{ color: {bg_color} }},\n\
-         \x20               scroll_bars: <ScrollBars> {{\n\
-         \x20                   show_scroll_x: false,\n\
-         \x20                   show_scroll_y: true,\n\
-         \x20               }}\n\
-         \n\
-         {components_dsl}\
-         \x20               crawrad_message_dialog = <CrawradMessageDialog> {{}}\n\
-         \x20           }}\n\
-         \x20       }}\n\
+         {ui_dsl}\n\
          \x20   }}\n\
          }}\n\
          \n\
@@ -822,7 +1164,7 @@ fn form_designer_rs_inner(
          impl App {{\n\
          \x20   pub fn sync_ui(&mut self, cx: &mut Cx) {{\n\
          {sync_lines}\
-         \x20       crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));\n\
+         {sync_dialog_line}\
          \x20       self.ui.redraw(cx);\n\
          \x20   }}\n\
          }}\n\
@@ -858,60 +1200,26 @@ fn form_designer_rs_inner(
          }}\n\
          \n\
          {impl_default}\
+         {push_method}\
          {metodos_form}\
          \n\
-         impl LiveRegister for App {{\n\
-         \x20   fn live_register(cx: &mut Cx) {{\n\
-         \x20       makepad_widgets::live_design(cx);\n\
-{theme_link}\
-         \x20       crawrad_runtime_makepad::live_design(cx);\n\
-         \x20   }}\n\
-         }}\n\
+         {live_register}\
          \n\
          impl MatchEvent for App {{\n\
          \x20   fn handle_actions(&mut self, cx: &mut Cx, {actions_param}: &Actions) {{\n\
-         \x20       crawrad_runtime_makepad::dialogs::handle_dialog_actions(cx, &self.ui.view(id!(crawrad_message_dialog)), {actions_param});\n\
+         {handle_dialog_actions_line}\
          {app_actions}\
          \x20       self.sync_ui(cx);\n\
          \x20   }}\n\
          }}\n\
-         \n\
-         impl AppMain for App {{\n\
-         \x20   fn handle_event(&mut self, cx: &mut Cx, event: &Event) {{\n\
-         \x20       if self.initial_sync {{\n\
-         \x20           self.initial_sync = false;\n\
-         {light_page_call}\
-         {on_create_call}\
-         \x20           self.sync_ui(cx);\n\
-         \x20       }}\n\
-         \x20       if crawrad_runtime_makepad::dialogs::handle_dialog_key(cx, &self.ui.view(id!(crawrad_message_dialog)), event) {{\n\
-         \x20           // A key answered the dialog: run the action pass now, so a\n\
-         \x20           // MessageDialog's answer reaches `modal_result`/`OnClose`\n\
-         \x20           self.handle_actions(cx, &[]);\n\
-         \x20           return;\n\
-         \x20       }}\n\
-         {text_box_enter}\
-         {app_handle}\
-         {event_handle}\
-         \x20       self.match_event(cx, event);\n\
-         \x20       self.ui.handle_event(cx, event, &mut Scope::empty());\n\
-         {focus_after}\
-         {cursor_after}\
-         {form_hint_after}\
-         \x20   }}\n\
-         }}\n\
+         {screen_factory}\n\
+         {app_impl}\n\
          {app_main_call}",
         app_main_call = if is_main { "\napp_main!(App);\n" } else { "" },
-        theme_link = theme_link,
-        light_page_call = light_page_call,
         event_items = event_items,
         event_field = eventos.field,
-        event_handle = eventos.handle,
         app_uses = app.uses,
         app_field = app.field,
-        app_handle = app.handle,
-        focus_after = super::tab_order::release_disabled_call(reg, doc, emitted),
-        cursor_after = super::cursor::after_widgets(reg, doc, emitted)?,
         schema_checks = crate::schema_check::checks_code(doc),
     );
 
@@ -1053,6 +1361,18 @@ fn text_box_enter_call(emitted: &[&Node]) -> Result<String, Erro> {
     ))
 }
 
+fn tab_bar_height_expr(fields: &[String]) -> String {
+    if fields.is_empty() {
+        return "0.0".to_string();
+    }
+    let cond = fields
+        .iter()
+        .map(|f| format!("self.form.{f}.visible"))
+        .collect::<Vec<_>>()
+        .join(" || ");
+    format!("if {cond} {{ 56.0 }} else {{ 0.0 }}")
+}
+
 #[cfg(test)]
 #[path = "../../test/text_box_enter/test.rs"]
 mod text_box_enter_tests;
@@ -1060,3 +1380,7 @@ mod text_box_enter_tests;
 #[cfg(test)]
 #[path = "../../test/text_input_flags/test.rs"]
 mod text_input_flags_tests;
+
+#[cfg(test)]
+#[path = "../../test/screens_makepad/test.rs"]
+mod screens_makepad_tests;

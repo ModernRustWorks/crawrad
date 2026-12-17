@@ -47,8 +47,10 @@ pub mod speed_button;
 pub mod spin_edit;
 pub mod splitter;
 pub mod status_bar;
+pub mod tab_bar;
 
 pub mod timer;
+pub mod toast;
 pub mod toggle;
 pub mod tool_bar;
 pub mod track_bar;
@@ -108,7 +110,9 @@ pub use speed_button::speed_button;
 pub use spin_edit::spin_edit;
 pub use splitter::splitter;
 pub use status_bar::{status_bar, status_panel};
+pub use tab_bar::tab_bar;
 pub use timer::timer;
+pub use toast::toast;
 pub use toggle::toggle;
 pub use tool_bar::tool_bar;
 pub use track_bar::track_bar;
@@ -177,6 +181,8 @@ pub fn all_builtin() -> Vec<ComponentDesc> {
         open_dialog(),
         save_dialog(),
         message_dialog(),
+        tab_bar(),
+        toast(),
     ]
     .into_iter()
     .map(with_classic_events)

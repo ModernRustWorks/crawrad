@@ -1,0 +1,56 @@
+use crate::screens::{content_size, is_input_event, is_slide_mode};
+use makepad_widgets::makepad_platform::event::{
+    KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseDownEvent, TimerEvent, WindowClosedEvent,
+};
+use makepad_widgets::{DVec2, Event, WindowId};
+
+#[test]
+fn slide_mode_matches_android_target() {
+    assert_eq!(is_slide_mode(), cfg!(target_os = "android"));
+}
+
+#[test]
+fn input_events_are_separated_from_lifecycle_and_timers() {
+    let mouse_down = Event::MouseDown(MouseDownEvent {
+        abs: DVec2::default(),
+        button: MouseButton::PRIMARY,
+        window_id: WindowId(0, 0),
+        modifiers: KeyModifiers::default(),
+        time: 0.0,
+        handled: Default::default(),
+    });
+    let key_down = Event::KeyDown(KeyEvent {
+        key_code: KeyCode::Escape,
+        is_repeat: false,
+        modifiers: KeyModifiers::default(),
+        time: 0.0,
+    });
+    let timer = Event::Timer(TimerEvent {
+        time: None,
+        timer_id: 1,
+    });
+    let closed = Event::WindowClosed(WindowClosedEvent {
+        window_id: WindowId(0, 0),
+    });
+
+    assert!(is_input_event(&mouse_down));
+    assert!(is_input_event(&key_down));
+    assert!(!is_input_event(&timer));
+    assert!(!is_input_event(&closed));
+    assert!(!is_input_event(&Event::Startup));
+}
+
+#[test]
+fn a_sliding_screen_fills_the_window_and_a_modal_keeps_its_own_size() {
+    let window = DVec2 {
+        x: 1200.0,
+        y: 900.0,
+    };
+    assert_eq!(content_size(true, (390.0, 844.0), window), window);
+    assert_eq!(
+        content_size(false, (390.0, 400.0), window),
+        DVec2 { x: 390.0, y: 400.0 }
+    );
+    // Taller than the window: what is left under the title bar.
+    assert_eq!(content_size(false, (390.0, 2000.0), window).y, 868.0);
+}

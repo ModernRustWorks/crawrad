@@ -24,11 +24,7 @@ impl MakepadComponentCodegen for ShapeCodegen {
         let r = crawrad_registry::Registry::builtin();
         let desc = r.get("Shape").expect("Shape desc");
         let fields = state::fields_of(desc);
-        let body = fields
-            .iter()
-            .map(|(n, t)| format!("    pub {n}: {t},"))
-            .collect::<Vec<_>>()
-            .join("\n");
+        let body = crate::targets::makepad::state::struct_lines(&fields);
         format!("#[derive(Debug, Clone, Default)]\npub struct Shape {{\n{body}\n}}\n")
     }
 

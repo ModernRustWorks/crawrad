@@ -164,6 +164,22 @@ pub const FIELD_MAP: &[(&str, &str, Field)] = &[
             ty: "f32",
         },
     ),
+    (
+        "TabBar",
+        "tabs",
+        Field {
+            name: "tabs",
+            ty: "Vec<crawrad_runtime_makepad::tab_bar::TabItem>",
+        },
+    ),
+    (
+        "TabBar",
+        "active_tab",
+        Field {
+            name: "active_tab",
+            ty: "usize",
+        },
+    ),
 ];
 
 #[note("targets-makepad-state-field-of")]
@@ -211,6 +227,11 @@ pub const EXTRA_FIELDS: &[(&str, &str, &str)] = &[
     // The string grid stores its cell contents and selection in the form state.
     ("Grid", "cells", "crawrad_runtime::string_grid::Cells"),
     ("Grid", "selected", "Option<(usize, usize)>"),
+    // Toast tracks the unique source identifier of the toast currently displayed.
+    ("Toast", "source_id", "u64"),
+    // `makepad.title` is this target's alone, and code sets it: a pushed screen
+    // shows what it was opened with.
+    ("ToolBar", "title", "String"),
 ];
 
 #[note("targets-makepad-state-fields-of")]
@@ -234,6 +255,15 @@ pub fn fields_of(desc: &ComponentDesc) -> Vec<(String, String)> {
         }
     }
     out
+}
+
+/// The `pub name: Type,` lines of a generated struct, one per field.
+pub fn struct_lines(fields: &[(String, String)]) -> String {
+    fields
+        .iter()
+        .map(|(name, ty)| format!("    pub {name}: {ty},"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[note("targets-makepad-state-inits-of")]

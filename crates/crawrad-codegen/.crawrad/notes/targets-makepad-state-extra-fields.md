@@ -7,7 +7,7 @@ author:
 created: 
 title: "EXTRA_FIELDS"
 tags: []
-signature: "pub const EXTRA_FIELDS : & [(& str , & str , & str)] = & [(\"DateTimePicker\" , \"shown\" , \"String\") , (\"PageControl\" , \"active_tab\" , \"usize\") , (\"Memo\" , \"lines\" , \"Strings\") , (\"TreeView\" , \"selected\" , \"Option<usize>\") , (\"TreeView\" , \"collapsed\" , \"std::collections::BTreeSet<usize>\") , (\"Splitter\" , \"offset\" , \"f32\") , (\"Splitter\" , \"press\" , \"f32\") , (\"MessageDialog\" , \"modal_result\" , \"ModalResult\") , (\"MessageDialog\" , \"answer\" , \"PendingAnswer\") , (\"OpenDialog\" , \"files\" , \"Vec<String>\") , (\"ListBox\" , \"selection\" , \"Vec<usize>\") , (\"Grid\" , \"cells\" , \"crawrad_runtime::string_grid::Cells\") , (\"Grid\" , \"selected\" , \"Option<(usize, usize)>\") ,]"
+signature: "pub const EXTRA_FIELDS : & [(& str , & str , & str)] = & [(\"DateTimePicker\" , \"shown\" , \"String\") , (\"PageControl\" , \"active_tab\" , \"usize\") , (\"Memo\" , \"lines\" , \"Strings\") , (\"TreeView\" , \"selected\" , \"Option<usize>\") , (\"TreeView\" , \"collapsed\" , \"std::collections::BTreeSet<usize>\") , (\"Splitter\" , \"offset\" , \"f32\") , (\"Splitter\" , \"press\" , \"f32\") , (\"MessageDialog\" , \"modal_result\" , \"ModalResult\") , (\"MessageDialog\" , \"answer\" , \"PendingAnswer\") , (\"OpenDialog\" , \"files\" , \"Vec<String>\") , (\"ListBox\" , \"selection\" , \"Vec<usize>\") , (\"Grid\" , \"cells\" , \"crawrad_runtime::string_grid::Cells\") , (\"Grid\" , \"selected\" , \"Option<(usize, usize)>\") , (\"Toast\" , \"source_id\" , \"u64\") , (\"ToolBar\" , \"title\" , \"String\") ,]"
 ---
 
 State that belongs to the target, and to no property at all.
