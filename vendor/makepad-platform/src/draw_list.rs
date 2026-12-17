@@ -56,6 +56,28 @@ impl CxDrawListPool {
         DrawList(self.0.alloc())
     }
     
+    /// CrawRAD patch (#313): drops every reference to a draw list whose owner is
+    /// gone. Upstream keeps them in the overlay, and the popup of a closed
+    /// screen is read again as the list that took its slot.
+    pub fn forget_gone(&mut self) {
+        let mut gone = Vec::new();
+        for entry in &self.0.pool {
+            let items = &entry.item.draw_items;
+            for i in 0..items.len() {
+                if let Some(id) = items[i].kind.sub_list() {
+                    if self.0.is_gone(id.0, id.1) && !gone.contains(&id) {
+                        gone.push(id);
+                    }
+                }
+            }
+        }
+        for id in gone {
+            for entry in &mut self.0.pool {
+                entry.item.clear_sub_list(id);
+            }
+        }
+    }
+    
     pub fn checked_index(&self, index: DrawListId)->Option<&CxDrawList>{
         let d = &self.0.pool[index.0];
         if d.generation != index.1 {

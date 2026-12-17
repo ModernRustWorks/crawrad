@@ -2,7 +2,7 @@
 use {
     std::panic,
     std::rc::Rc,
-    std::cell::RefCell,
+    std::cell::{Cell, RefCell},
     self::super::{
         web_media::CxWebMedia,
         from_wasm::*,
@@ -53,7 +53,10 @@ impl Cx {
         let mut is_animation_frame = None;
         while !to_wasm.was_last_block() {
             let block_id = LiveId(to_wasm.read_u64());
-            let skip = to_wasm.read_block_skip();
+            // CrawRAD patch (#313): the page writes where the block ends, and upstream
+            // reads it as a length: it lands past the end of the message, and every
+            // block after the first is lost without a word.
+            let block_end = to_wasm.read_u32() as usize * 2;
             match block_id {
                 live_id!(ToWasmGetDeps) => { // fetch_deps
                     let tw = ToWasmGetDeps::read_to_wasm(&mut to_wasm);
@@ -309,6 +312,16 @@ impl Cx {
                         }
                     }
                 }*/
+                // CrawRAD patch (#313): Back in the browser is Back on the phone.
+                live_id!(ToWasmBackPressed)=>{
+                    let tw = ToWasmBackPressed::read_to_wasm(&mut to_wasm);
+                    for _ in 0..tw.count {
+                        self.call_event_handler(&Event::BackPressed {handled: Cell::new(false)});
+                    }
+                    // Answered even when nothing closed: the browser already left
+                    // the entry, and a screen that refused needs it again.
+                    self.os.back_depth_changed = true;
+                }
                 live_id!(ToWasmAudioDeviceList)=>{
                     let tw = ToWasmAudioDeviceList::read_to_wasm(&mut to_wasm);
                     self.os.web_audio().lock().unwrap().to_wasm_audio_device_list(tw);
@@ -332,7 +345,7 @@ impl Cx {
                     to_wasm = to_wasm_msg.as_ref();
                 }
             };
-            to_wasm.block_skip(skip);
+            to_wasm.u32_offset = block_end;
         };
         
 
@@ -358,6 +371,11 @@ impl Cx {
 
         if self.any_passes_dirty() || self.need_redrawing() || self.new_next_frames.len() != 0 || self.demo_time_repaint{
             self.os.from_wasm(FromWasmRequestAnimationFrame {});
+        }
+        
+        if std::mem::take(&mut self.os.back_depth_changed) {
+            let depth = self.os.back_depth;
+            self.os.from_wasm(FromWasmSetBackDepth {depth});
         }
         
         //return wasm pointer to caller
@@ -548,6 +566,7 @@ impl CxOsApi for Cx {
             ToWasmMidiInputData::to_js_code(),
             ToWasmMidiPortList::to_js_code(),
             ToWasmAudioDeviceList::to_js_code(),
+            ToWasmBackPressed::to_js_code(),
         ]);
         
         self.os.append_from_wasm_js(&[
@@ -558,6 +577,7 @@ impl CxOsApi for Cx {
             FromWasmNormalScreen::to_js_code(),
             FromWasmRequestAnimationFrame::to_js_code(),
             FromWasmSetDocumentTitle::to_js_code(),
+            FromWasmSetBackDepth::to_js_code(),
             FromWasmSetMouseCursor::to_js_code(),
             FromWasmTextCopyResponse::to_js_code(),
             FromWasmShowTextIME::to_js_code(),
@@ -626,6 +646,16 @@ impl CxOsApi for Cx {
 }
 
 impl Cx{
+    /// CrawRAD patch (#313): tells the browser how many open screens its Back
+    /// button can close, one history entry each. Each entry it leaves arrives
+    /// as one `Event::BackPressed`.
+    pub fn set_back_depth(&mut self, depth: u32) {
+        if self.os.back_depth != depth {
+            self.os.back_depth = depth;
+            self.os.back_depth_changed = true;
+        }
+    }
+    
     pub(crate) fn spawn_timer_thread<F>(&mut self, timer:u32, f: F) where F: Fn() + Send + 'static {
         let closure_box: Box<dyn Fn() + Send + 'static> = Box::new(f);
         let context_ptr = Box::into_raw(Box::new(closure_box));
@@ -669,6 +699,8 @@ pub unsafe extern "C" fn wasm_thread_alloc_tls_and_stack(tls_size: u32) -> u32 {
 pub struct CxOs {
     pub (crate) window_geom: WindowGeom,
     pub (crate) start_time: f64,
+    pub (crate) back_depth: u32,
+    pub (crate) back_depth_changed: bool,
     
     pub  from_wasm: Option<FromWasmMsg>,
     
@@ -687,6 +719,8 @@ impl Default for CxOs{
         Self{
             window_geom: WindowGeom::default(),
             start_time: 0.0,
+            back_depth: 0,
+            back_depth_changed: false,
                     
             from_wasm: Some(FromWasmMsg::new()),
                     

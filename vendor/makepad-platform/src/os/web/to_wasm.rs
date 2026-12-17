@@ -542,6 +542,12 @@ pub struct ToWasmHttpResponseProgress {
     pub total: u32
 }
 
+// CrawRAD patch (#313): the browser's Back button, `count` entries at once.
+#[derive(ToWasm)]
+pub struct ToWasmBackPressed {
+    pub count: u32
+}
+
 #[derive(ToWasm)]
 pub struct ToWasmHttpUploadProgress {
     pub request_id_lo: u32,

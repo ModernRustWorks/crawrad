@@ -150,6 +150,18 @@ pub fn is_input_event(event: &Event) -> bool {
     )
 }
 
+/// What CrawRAD's own `makepad-platform` adds to [`Cx`]. A project may be built
+/// with the published one, which lacks it: an inherent method wins over a
+/// trait's, so these run only there, and do nothing.
+pub trait PatchedPlatform {
+    /// Tells the browser how many open screens its Back button can close.
+    fn set_back_depth(&mut self, _depth: u32) {}
+    /// Forgets the popups and the pointer lock of the screens that closed.
+    fn release_closed_screens(&mut self) {}
+}
+
+impl PatchedPlatform for Cx {}
+
 /// Interface implemented by generated secondary form `App` structs.
 pub trait ScreenApp {
     /// Initializes the screen after its form state is moved in (`OnCreate` + initial sync).
@@ -270,6 +282,12 @@ impl ScreenHostState {
         }
     }
 
+    /// In the browser, keeps one history entry per open screen, so the Back
+    /// button closes the top one instead of leaving the page.
+    fn sync_back_depth(&self, cx: &mut Cx) {
+        cx.set_back_depth(u32::try_from(self.stack.len()).unwrap_or(u32::MAX));
+    }
+
     /// Re-evaluates `slide_mode` from the last known window geometry, returning
     /// `true` if the mode changed. Never changes mode while a slide transition
     /// is in course so an active opening or closing animation is not broken.
@@ -311,6 +329,7 @@ impl ScreenHostState {
         let closed = self.stack.close_top(now, self.slide_mode);
         if closed {
             self.sync_timer(cx);
+            self.sync_back_depth(cx);
         }
         closed
     }
@@ -392,6 +411,8 @@ impl Widget for CrawradScreenHost {
     }
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
+        // Every screen that closes is followed by a redraw of this host.
+        cx.release_closed_screens();
         if !self.visible || !self.has_any_visible() {
             self.state.modal_rect = None;
             return DrawStep::done();
@@ -498,6 +519,7 @@ impl CrawradScreenHostRef {
                         let now = cx.seconds_since_app_start();
                         let animated = inner.state.slide_mode;
                         inner.state.stack.push(screen, now, animated);
+                        inner.state.sync_back_depth(cx);
                         inner.state.announce_geometry(cx);
                         changed = true;
                     } else {
@@ -545,7 +567,7 @@ impl CrawradScreenHostRef {
         }
     }
 
-    /// Handles Android Back: runs the top screen's `OnBack` handler first if present,
+    /// Handles Back, Android's or the browser's: runs the top screen's `OnBack` handler first if present,
     /// otherwise pops the top screen. `Event::back_pressed` already marked it handled.
     pub fn handle_back(&self, cx: &mut Cx) {
         let Some(mut inner) = self.borrow_mut() else {

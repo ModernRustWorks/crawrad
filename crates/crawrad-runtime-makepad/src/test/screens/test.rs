@@ -73,3 +73,31 @@ fn slide_mode_depends_on_platform_and_web_width() {
     assert!(!slide_mode_for(ScreenPlatform::Desktop, 390.0));
     assert!(!slide_mode_for(ScreenPlatform::Desktop, 1280.0));
 }
+
+#[test]
+fn a_closed_screen_takes_its_popups_out_of_the_overlay() {
+    let mut cx = makepad_widgets::Cx::new(Box::new(|_, _| {}));
+    let pool = &mut cx.draw_lists;
+    let overlay = pool.alloc();
+    let kept = pool.alloc();
+    let closed = pool.alloc();
+    let reused = pool.alloc();
+    for list in [&kept, &closed, &reused] {
+        pool[overlay.id()].append_sub_list(1, list.id());
+    }
+
+    drop(closed);
+    let old = reused.id();
+    drop(reused);
+    // Its slot now belongs to another list, which the overlay does not hold.
+    let taken = pool.alloc();
+    assert_eq!(taken.id().index(), old.index());
+
+    pool.forget_gone();
+
+    let items = &pool[overlay.id()].draw_items;
+    let held: Vec<_> = (0..items.len())
+        .filter_map(|index| items[index].kind.sub_list())
+        .collect();
+    assert_eq!(held, [kept.id()]);
+}
