@@ -819,6 +819,73 @@ fn the_makepad_project_is_born_without_a_warning() {
     );
 }
 
+/// Two forms in one Makepad project: the main one hosts the screens, the other
+/// is pushed over it. Neither may be born with a warning, and a `push` written
+/// by the user must resolve from the main form's module.
+#[test]
+#[ignore = "builds a real project; run with --ignored"]
+fn a_two_form_makepad_project_is_born_without_a_warning() {
+    use crawrad_codegen::{Gerador as _, ProjectForms, ProjectGeneration};
+
+    let dest: PathBuf =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/gate-sem-avisos-two-forms/app");
+    prepare_makepad_project(&dest);
+    limpar_src(&dest);
+    let reg = Registry::builtin();
+    let main = form("form_main");
+    let mut order = form("form_order");
+    let order_root = order.root.clone();
+    order
+        .node_mut(&order_root)
+        .expect("the root")
+        .events
+        .insert("on_back".into(), handler("form_order", "on_back"));
+    let button = reg
+        .instantiate("Button", "button1", Rect::new(8.0, 8.0, 90.0, 30.0))
+        .expect("the catalog instantiates");
+    order.add_child(&order_root, button).expect("enters");
+    let forms = ProjectForms {
+        forms: vec!["form_main".into(), "form_order".into()],
+        main: "form_main".into(),
+    };
+    // The documents are on disk, as in any project: without them, writing the
+    // second form reads as a rename of the first.
+    for (name, doc) in [("form_main", &main), ("form_order", &order)] {
+        doc.save(dest.join(format!("src/{name}.crawform")))
+            .expect("saves the form");
+    }
+    for doc in [&main, &order] {
+        let files = crawrad_codegen::GeradorMakepad
+            .generate_for_project(
+                doc,
+                &ProjectGeneration {
+                    crate_name: "gate_limpo",
+                    registry: &reg,
+                    bases: &[],
+                    is_base: false,
+                    project_forms: &forms,
+                    main_doc: Some(&main),
+                },
+            )
+            .expect("generates");
+        crawrad_codegen::escrever(&dest, &files).expect("writing the project");
+    }
+    // A form nobody pushes yet is the first thing the user has.
+    let (ok, out) = cargo(&dest, &["clippy", "--all-targets", "--", "-D", "warnings"]);
+    assert!(ok, "a second form, not pushed yet:\n{out}");
+
+    let user = dest.join("src/form_main.rs");
+    let mut code = std::fs::read_to_string(&user).expect("the user's file");
+    code.push_str(
+        "\nimpl FormMain {\n    pub fn open_order(&mut self) {\n        \
+         crate::form_order_designer::FormOrder::default().push();\n    }\n}\n",
+    );
+    std::fs::write(&user, code).expect("writes");
+    // Only compiled: `open_order` is wired to nothing here, and rustc says so.
+    let (ok, out) = cargo(&dest, &["check"]);
+    assert!(ok, "a form pushed by the user's code:\n{out}");
+}
+
 /// The base and the derived form, both generated for Makepad.
 fn inheritance_pair() -> (Document, Document) {
     let mut base = form("form_parent");

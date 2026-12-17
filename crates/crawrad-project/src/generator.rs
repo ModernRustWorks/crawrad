@@ -448,7 +448,7 @@ fn complete_sibling_forms(
 
         let missing_designer = !designer_path.is_file();
         let missing_user = !user_path.is_file();
-        let makepad_mismatch = if is_makepad && !missing_designer {
+        let makepad_refresh = if is_makepad && !missing_designer {
             let disk = std::fs::read_to_string(&designer_path).map_err(|e| {
                 crawrad_codegen::Erro::Message(format!(
                     "form '{other}': cannot read {}: {e}",
@@ -457,12 +457,14 @@ fn complete_sibling_forms(
             })?;
             let has_app_main = disk.contains("app_main!(App);");
             let should_have = other == &project_forms.main;
-            has_app_main != should_have
+            // The main form's designer also hosts the other forms, so it follows
+            // the list: adding or deleting a form changes it.
+            should_have || has_app_main
         } else {
             false
         };
 
-        if !missing_designer && !missing_user && !makepad_mismatch {
+        if !missing_designer && !missing_user && !makepad_refresh {
             continue;
         }
 
@@ -486,7 +488,7 @@ fn complete_sibling_forms(
             .map_err(|e| crawrad_codegen::Erro::Message(format!("form '{other}': {e}")))?;
 
         for file in other_files {
-            let wanted = (file.caminho == designer_rel && (missing_designer || makepad_mismatch))
+            let wanted = (file.caminho == designer_rel && (missing_designer || makepad_refresh))
                 || (file.caminho == user_rel && missing_user);
             if wanted {
                 files.push(file);

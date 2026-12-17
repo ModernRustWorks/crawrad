@@ -77,6 +77,7 @@ pub mod progress;
 pub mod progress_card;
 pub mod radio_group;
 pub mod scheme_preview;
+pub mod screens;
 pub mod segment_list;
 pub mod shape;
 pub mod size_preview_view;
@@ -162,6 +163,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::progress_card::live_design(cx);
     crate::radio_group::live_design(cx);
     crate::scheme_preview::live_design(cx);
+    crate::screens::live_design(cx);
     crate::segment_list::live_design(cx);
     crate::size_preview_view::live_design(cx);
     crate::string_grid::live_design(cx);
@@ -776,3 +778,7 @@ mod readonly_appearance_guard_test;
 #[cfg(test)]
 #[path = "test/floating_label/test.rs"]
 mod floating_label_test;
+
+#[cfg(test)]
+#[path = "test/screens/test.rs"]
+mod screens_test;

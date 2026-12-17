@@ -1,0 +1,133 @@
+use crate::targets::makepad::GeradorMakepad;
+use crate::{Gerador, ProjectForms, ProjectGeneration};
+use crawrad_ir::{Document, Node, Rect};
+use crawrad_registry::Registry;
+
+fn make_form(name: &str, w: f32, h: f32) -> Document {
+    let mut doc = Document::new(name, "Form");
+    if let Some(root) = doc.node_mut(name) {
+        root.set_name(name);
+        root.set_rect(Rect::new(0.0, 0.0, w, h));
+        root.set_text(name);
+    }
+    doc
+}
+
+#[test]
+fn two_form_project_emits_screen_host_and_secondary_push_without_window() {
+    let reg = Registry::builtin();
+    let main_doc = make_form("form_main", 390.0, 844.0);
+    let mut order_doc = make_form("form_order", 360.0, 640.0);
+    if let Some(root) = order_doc.node_mut("form_order") {
+        root.events
+            .insert("on_back".to_string(), "form_order_back".to_string());
+    }
+    let mut btn = Node::new("btn_ok", "Button");
+    btn.set_name("btn_ok");
+    btn.set_rect(Rect::new(16.0, 16.0, 100.0, 32.0));
+    order_doc.add_child("form_order", btn).unwrap();
+
+    let project_forms = ProjectForms {
+        forms: vec!["form_main".to_string(), "form_order".to_string()],
+        main: "form_main".to_string(),
+    };
+    let generator = GeradorMakepad;
+
+    let main_files = generator
+        .generate_for_project(
+            &main_doc,
+            &ProjectGeneration {
+                crate_name: "orders_app",
+                registry: &reg,
+                bases: &[],
+                is_base: false,
+                project_forms: &project_forms,
+                main_doc: None,
+            },
+        )
+        .expect("main form generation");
+    let main_designer = main_files
+        .iter()
+        .find(|f| f.caminho.to_str() == Some("src/form_main.designer.rs"))
+        .expect("main designer")
+        .conteudo
+        .as_str();
+
+    assert!(main_designer.contains("ui: <Window> {"));
+    assert!(main_designer.contains("crawrad_screen_host = <CrawradScreenHost> {}"));
+    assert!(main_designer.contains("crate::form_order_designer::live_design(cx);"));
+    assert!(main_designer.contains("crawrad_screens.handle_back(cx);"));
+    assert!(main_designer.contains("app_main!(App);"));
+    assert!(main_designer.contains("use crate::form_order_designer::FormOrderScreen;"));
+    // The slide out of the LAST screen runs with the stack already empty: the
+    // host must get the timer outside the `has_screens` block.
+    let block = main_designer
+        .split("if crawrad_screens.has_screens() {")
+        .nth(1)
+        .and_then(|rest| rest.split("\n        }\n").next())
+        .expect("the routing block");
+    assert!(!block.contains("handle_background_event"), "{block}");
+    assert!(main_designer.contains("crawrad_screens.handle_background_event(cx, event);"));
+    // Makepad panics on a live file registered twice.
+    assert_eq!(
+        main_designer
+            .matches("makepad_widgets::live_design(cx);")
+            .count(),
+        1
+    );
+    assert!(!main_designer.contains("pub fn push(self)"));
+
+    let order_files = generator
+        .generate_for_project(
+            &order_doc,
+            &ProjectGeneration {
+                crate_name: "orders_app",
+                registry: &reg,
+                bases: &[],
+                is_base: false,
+                project_forms: &project_forms,
+                main_doc: Some(&main_doc),
+            },
+        )
+        .expect("secondary form generation");
+    let order_designer = order_files
+        .iter()
+        .find(|f| f.caminho.to_str() == Some("src/form_order.designer.rs"))
+        .expect("order designer")
+        .conteudo
+        .as_str();
+
+    assert!(!order_designer.contains("<Window>"));
+    assert!(order_designer.contains("ui: <View> {"));
+    assert!(!order_designer.contains("app_main!(App);"));
+    assert!(
+        order_designer
+            .contains("/// Pushes this form onto the screen stack over the current screen.")
+    );
+    assert!(order_designer.contains("pub fn push(self)"));
+    assert!(order_designer.contains("impl crawrad_runtime_makepad::screens::ScreenApp for App"));
+    assert!(order_designer.contains(
+        "fn handle_back(&mut self, cx: &mut Cx) -> bool {\n        self.form.form_order_back();"
+    ));
+}
+
+#[test]
+fn single_form_project_has_no_screen_host_or_push() {
+    let reg = Registry::builtin();
+    let main_doc = make_form("form_main", 640.0, 480.0);
+    let generator = GeradorMakepad;
+    let files = generator
+        .gerar(&main_doc, "single_app", &reg)
+        .expect("single form generation");
+    let designer = files
+        .iter()
+        .find(|f| f.caminho.to_str() == Some("src/form_main.designer.rs"))
+        .expect("designer")
+        .conteudo
+        .as_str();
+
+    assert!(!designer.contains("CrawradScreenHost"));
+    assert!(!designer.contains("crawrad_screen_host"));
+    assert!(!designer.contains("pub fn push(self)"));
+    assert!(designer.contains("app_main!(App);"));
+}
