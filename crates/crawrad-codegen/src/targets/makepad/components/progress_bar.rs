@@ -113,7 +113,7 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
              \x20               width: {w}, height: {h},\n\
              \x20               align: {{ x: 0.0, y: 1.0 }},\n\
              \x20               show_bg: true,\n\
-             \x20               draw_bg: {{ color: #1e1e1e }},\n\
+             \x20               draw_bg: {{ color: (CRAWRAD_COLOR_PROGRESS_TRACK) }},\n\
              \x20               bar = <View> {{\n\
              \x20                   width: 0.0, height: Fill,\n\
              \x20                   show_bg: true,\n\

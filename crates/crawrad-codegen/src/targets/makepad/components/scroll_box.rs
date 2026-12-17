@@ -9,7 +9,7 @@ use crawrad_ir::{Document, Node, Value};
 /// What this class paints behind the children it holds (#33): the
 /// floating label's patch is cut out of exactly this colour, so the
 /// emitter below and `fills_background` must never drift apart.
-pub const BACKGROUND: &str = "#1e1e2e";
+pub const BACKGROUND: &str = "(CRAWRAD_COLOR_SURFACE_ALT)";
 
 pub struct ScrollBoxCodegen;
 
@@ -183,7 +183,7 @@ pub fn emit_dsl(
          \x20               width: {w}, height: {h}\n\
          \x20               flow: Overlay\n\
          \x20               show_bg: true\n\
-         \x20               draw_bg: {{ color: {BACKGROUND}, border_size: {bw}.0, border_color: #45475a }}\n\
+         \x20               draw_bg: {{ color: {BACKGROUND}, border_size: {bw}.0, border_color: (CRAWRAD_COLOR_SCROLL_BORDER) }}\n\
          \x20               scroll_bars: <ScrollBars> {{\n\
          \x20                   show_scroll_x: {horz}\n\
          \x20                   show_scroll_y: {vert}\n\

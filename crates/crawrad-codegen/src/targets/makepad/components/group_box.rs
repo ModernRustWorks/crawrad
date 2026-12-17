@@ -9,7 +9,7 @@ use crawrad_ir::{Document, Node};
 /// What this class paints behind the children it holds (#33): the
 /// floating label's patch is cut out of exactly this colour, so the
 /// emitter below and `fills_background` must never drift apart.
-pub const BACKGROUND: &str = "#1e1e2e";
+pub const BACKGROUND: &str = "(CRAWRAD_COLOR_SURFACE_ALT)";
 
 pub struct GroupBoxCodegen;
 

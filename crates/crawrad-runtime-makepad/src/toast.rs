@@ -22,13 +22,13 @@ live_design! {
             spacing: 8.0,
             show_bg: true,
             draw_bg: {
-                color: #f0f1f3,
+                color: (CRAWRAD_COLOR_TOAST_BG),
                 border_radius: 6.0,
             }
             message = <Label> {
                 width: Fill, height: Fit,
                 draw_text: {
-                    color: #1b1c1e,
+                    color: (CRAWRAD_COLOR_TOAST_TEXT),
                     text_style: <THEME_FONT_REGULAR> { font_size: 10.0 }
                 }
                 text: ""
@@ -44,10 +44,10 @@ live_design! {
                     color_down: #00000020,
                 }
                 draw_text: {
-                    color: #b8431a,
-                    color_hover: #b8431a,
-                    color_down: #8f3414,
-                    color_focus: #b8431a,
+                    color: (CRAWRAD_COLOR_TOAST_ACTION),
+                    color_hover: (CRAWRAD_COLOR_TOAST_ACTION),
+                    color_down: (CRAWRAD_COLOR_TOAST_ACTION_DOWN),
+                    color_focus: (CRAWRAD_COLOR_TOAST_ACTION),
                     text_style: <THEME_FONT_BOLD> { font_size: 10.0 }
                 }
             }
@@ -92,6 +92,9 @@ fn press_step(event: &Event, bar: Option<Rect>) -> PressStep {
 pub struct CrawradToastOverlay {
     #[walk]
     walk: Walk,
+    /// Its own list, so that it is drawn over the screens and not among them.
+    #[live]
+    list: DrawList2d,
     #[redraw]
     #[live]
     bar: View,
@@ -198,7 +201,9 @@ impl Widget for CrawradToastOverlay {
             },
             ..Walk::default()
         };
+        self.list.begin_always(cx);
         let _ = self.bar.draw_walk(cx, scope, bar_walk);
+        self.list.end(cx);
         DrawStep::done()
     }
 }

@@ -23,9 +23,9 @@ live_design! {
     pub CrawradCheckListBox = <CrawradCheckListBoxBase> {
         width: Fill, height: Fill,
         show_bg: true,
-        draw_bg: { color: #181825 }
+        draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
         draw_detail: {
-            color: #7f849c
+            color: (CRAWRAD_COLOR_TAB_INACTIVE_FG)
             text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }
         }
         list = <PortalList> {

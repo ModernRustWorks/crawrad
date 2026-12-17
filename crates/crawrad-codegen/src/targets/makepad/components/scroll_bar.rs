@@ -256,12 +256,12 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Right\n\
              \x20               show_bg: true\n\
-             \x20               draw_bg: {{ color: #181825 }}\n\
+             \x20               draw_bg: {{ color: (CRAWRAD_COLOR_SCROLLBAR_BG) }}\n\
              \x20               btn_prev = <Button> {{\n\
              \x20                   width: {lado}, height: Fill\n\
              \x20                   margin: 0.0, padding: 0.0\n\
              \x20                   align: {{x: 0.5, y: 0.5}}\n\
-             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #242436, color_hover: #313244 }}\n\
+             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
              \x20                   text: \"<\"\n\
              \x20               }}\n\
              \x20               track = <View> {{\n\
@@ -269,18 +269,18 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
              \x20                   flow: Overlay\n\
              \x20                   cursor: Hand\n\
              \x20                   show_bg: true\n\
-             \x20                   draw_bg: {{ color: #1e1e2e }}\n\
+             \x20                   draw_bg: {{ color: (CRAWRAD_COLOR_SURFACE_ALT) }}\n\
              \x20                   thumb = <View> {{\n\
              \x20                       width: {polegar}, height: Fill\n\
              \x20                       show_bg: true\n\
-             \x20                       draw_bg: {{ color: #45475a }}\n\
+             \x20                       draw_bg: {{ color: (CRAWRAD_COLOR_SCROLL_BORDER) }}\n\
              \x20                   }}\n\
              \x20               }}\n\
              \x20               btn_next = <Button> {{\n\
              \x20                   width: {lado}, height: Fill\n\
              \x20                   margin: 0.0, padding: 0.0\n\
              \x20                   align: {{x: 0.5, y: 0.5}}\n\
-             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #242436, color_hover: #313244 }}\n\
+             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
              \x20                   text: \">\"\n\
              \x20               }}\n\
              \x20           }}\n"
@@ -292,12 +292,12 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Down\n\
              \x20               show_bg: true\n\
-             \x20               draw_bg: {{ color: #181825 }}\n\
+             \x20               draw_bg: {{ color: (CRAWRAD_COLOR_SCROLLBAR_BG) }}\n\
              \x20               btn_prev = <Button> {{\n\
              \x20                   width: Fill, height: {lado}\n\
              \x20                   margin: 0.0, padding: 0.0\n\
              \x20                   align: {{x: 0.5, y: 0.5}}\n\
-             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #242436, color_hover: #313244 }}\n\
+             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
              \x20                   text: \"^\"\n\
              \x20               }}\n\
              \x20               track = <View> {{\n\
@@ -305,18 +305,18 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
              \x20                   flow: Overlay\n\
              \x20                   cursor: Hand\n\
              \x20                   show_bg: true\n\
-             \x20                   draw_bg: {{ color: #1e1e2e }}\n\
+             \x20                   draw_bg: {{ color: (CRAWRAD_COLOR_SURFACE_ALT) }}\n\
              \x20                   thumb = <View> {{\n\
              \x20                       width: Fill, height: {polegar}\n\
              \x20                       show_bg: true\n\
-             \x20                       draw_bg: {{ color: #45475a }}\n\
+             \x20                       draw_bg: {{ color: (CRAWRAD_COLOR_SCROLL_BORDER) }}\n\
              \x20                   }}\n\
              \x20               }}\n\
              \x20               btn_next = <Button> {{\n\
              \x20                   width: Fill, height: {lado}\n\
              \x20                   margin: 0.0, padding: 0.0\n\
              \x20                   align: {{x: 0.5, y: 0.5}}\n\
-             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: #242436, color_hover: #313244 }}\n\
+             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
              \x20                   text: \"v\"\n\
              \x20               }}\n\
              \x20           }}\n"

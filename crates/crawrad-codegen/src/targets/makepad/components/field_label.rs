@@ -98,7 +98,7 @@ pub(crate) fn floating_label_dsl(
          \x20               draw_bg: {{ color: {behind} }}\n\
          \x20               line = <Label> {{\n\
          \x20                   margin: 0.0, padding: 0.0\n\
-         \x20                   draw_text: {{ color: #a6adc8, text_style: {{ font_size: {label_points} }} }}\n\
+         \x20                   draw_text: {{ color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: {{ font_size: {label_points} }} }}\n\
          \x20                   text: \"{label_esc}\"\n\
          \x20               }}\n\
          \x20           }}\n"

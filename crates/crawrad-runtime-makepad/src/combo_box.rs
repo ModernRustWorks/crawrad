@@ -41,41 +41,41 @@ live_design! {
             }
         }
         draw_field: {
-            color: #181825,
-            border_color: #45475a,
+            color: (CRAWRAD_COLOR_INPUT_BG),
+            border_color: (CRAWRAD_COLOR_SCROLL_BORDER),
             radius: 2.0
         }
         draw_list_bg: {
-            color: #1e1e2e,
-            border_color: #585b70,
+            color: (CRAWRAD_COLOR_SURFACE_ALT),
+            border_color: (CRAWRAD_COLOR_POPUP_BORDER),
             radius: 4.0
         }
         draw_item_hover: {
-            color: #313244,
+            color: (CRAWRAD_COLOR_TAB_ACTIVE_BG),
             border_color: #00000000,
             radius: 2.0
         }
         draw_text: {
-            color: #cdd6f4,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         draw_text_selected: {
-            color: #89b4fa,
+            color: (CRAWRAD_COLOR_TAB_ACTIVE_FG),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         draw_check: {
-            color: #89b4fa
+            color: (CRAWRAD_COLOR_TAB_ACTIVE_FG)
         }
         draw_chevron: {
-            color: #cdd6f4
+            color: (CRAWRAD_COLOR_TEXT_MAIN)
         }
         draw_scroll_track: {
-            color: #313244,
+            color: (CRAWRAD_COLOR_TAB_ACTIVE_BG),
             border_color: #00000000,
             radius: 2.0
         }
         draw_scroll_thumb: {
-            color: #6c7086,
+            color: (CRAWRAD_COLOR_SUBTLE_TEXT),
             border_color: #00000000,
             radius: 2.0
         }

@@ -533,12 +533,20 @@ fn panel_groupbox_combobox_emitem_dsl_correto_e_acoes() {
 
     // Styled Panel with paper and centered label
     assert!(designer_rs.conteudo.contains("panel1 = <View>"));
-    assert!(designer_rs.conteudo.contains("draw_bg: { color: #252538 }"));
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }")
+    );
     assert!(designer_rs.conteudo.contains("text: \"Central Panel\""));
 
     // Styled GroupBox with header
     assert!(designer_rs.conteudo.contains("group_box1 = <View>"));
-    assert!(designer_rs.conteudo.contains("draw_bg: { color: #1e1e2e }"));
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }")
+    );
     assert!(designer_rs.conteudo.contains("title = <Label>"));
     assert!(designer_rs.conteudo.contains("text: \"Personal Data\""));
 
@@ -847,8 +855,16 @@ fn sync_ui_sincroniza_visibilidade_e_texto_e_alterna_abas_de_page_control() {
 
     // Validates tab highlighting and redraw
     assert!(designer_rs.conteudo.contains("self.ui.redraw(cx);"));
-    assert!(designer_rs.conteudo.contains("color: #89b4fa"));
-    assert!(designer_rs.conteudo.contains("color: #313244"));
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("color: (CRAWRAD_COLOR_TAB_ACTIVE_FG)")
+    );
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("color: (CRAWRAD_COLOR_TAB_ACTIVE_BG)")
+    );
 }
 
 #[test]
@@ -2662,7 +2678,7 @@ fn makepad_system_theme_is_a_white_page_only_in_the_browser() {
         "            #[cfg(target_arch = \"wasm32\")]\n            crawrad_runtime_makepad::look::light_page(cx, &self.ui);\n"
     ));
     assert!(
-        code.contains("draw_bg: { color: #242424 }"),
+        code.contains("draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }"),
         "the desktop stays dark"
     );
 }
@@ -4145,5 +4161,48 @@ fn the_memo_carries_its_floating_label() {
     assert!(
         !without.contains("mmo_label"),
         "a Memo with no label emitted one anyway:\n{without}"
+    );
+}
+
+#[test]
+fn page_control_linked_to_tab_bar_is_born_without_tab_strip_regardless_of_order() {
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+
+    // PageControl added BEFORE TabBar so its sync_ui runs first.
+    let pgc = reg
+        .instantiate("PageControl", "pgc", Rect::new(0.0, 0.0, 320.0, 200.0))
+        .unwrap();
+    let _ = doc.add_child("Form1", pgc);
+
+    let tab1 = reg
+        .instantiate("TabSheet", "tab_one", Rect::new(0.0, 0.0, 320.0, 176.0))
+        .unwrap();
+    let _ = doc.add_child("pgc", tab1);
+
+    let mut bar = reg
+        .instantiate("TabBar", "nav_bar", Rect::new(0.0, 200.0, 320.0, 48.0))
+        .unwrap();
+    bar.props.insert(
+        "page_control".to_string(),
+        crawrad_ir::Value::Ref("pgc".to_string()),
+    );
+    let _ = doc.add_child("Form1", bar);
+
+    let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+    let designer_rs = files
+        .iter()
+        .find(|f| f.caminho.to_str() == Some("src/Form1.designer.rs"))
+        .unwrap();
+
+    assert!(
+        designer_rs.conteudo.contains("tab_visible: false"),
+        "linked TabSheet must be born with tab_visible: false so the first sync hides the strip"
+    );
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("tabs_header = <View> {\n                    visible: false"),
+        "linked PageControl tabs_header must be born hidden in DSL"
     );
 }

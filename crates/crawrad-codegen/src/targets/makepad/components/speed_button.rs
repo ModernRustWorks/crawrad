@@ -122,8 +122,8 @@ impl MakepadComponentCodegen for SpeedButtonCodegen {
             "            {field} = <Button> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
-             \x20               draw_bg: {{ color: #1e1e1e, color_hover: #2c2c34, color_down: #2e477a }},\n\
-             \x20               draw_text: {{ color: #cccccc, text_style: {{ font_size: 9.0 }} }},\n\
+             \x20               draw_bg: {{ color: (CRAWRAD_COLOR_SPEED_BTN_BG), color_hover: (CRAWRAD_COLOR_SPEED_BTN_HOVER), color_down: (CRAWRAD_COLOR_SPEED_BTN_DOWN) }},\n\
+             \x20               draw_text: {{ color: (CRAWRAD_COLOR_STATUS_BAR_FG), text_style: {{ font_size: 9.0 }} }},\n\
              \x20               text: {lit_cap}\n\
              \x20           }}\n{}",
             crate::targets::makepad::glyph::dsl(&field, x, y, h)

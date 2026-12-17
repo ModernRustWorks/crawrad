@@ -30,13 +30,14 @@ live_design! {
             spacing: 16.0,
             show_bg: true,
             draw_bg: {
-                color: #1e1e1e
+                color: (CRAWRAD_COLOR_DLG_BG)
+                instance border_color: (CRAWRAD_COLOR_DLG_BORDER)
                 instance radius: 4.0
                 fn pixel(self) -> vec4 {
                     let sdf = Sdf2d::viewport(self.pos * self.rect_size);
                     sdf.box(0.0, 0.0, self.rect_size.x, self.rect_size.y, self.radius);
                     sdf.fill_keep(self.color);
-                    sdf.stroke(#333333, 1.0);
+                    sdf.stroke(self.border_color, 1.0);
                     return sdf.result;
                 }
             }
@@ -58,7 +59,7 @@ live_design! {
                 dlg_title = <Label> {
                     width: Fill, height: Fit,
                     draw_text: {
-                        color: #ffffff,
+                        color: (CRAWRAD_COLOR_TEXT_BRIGHT),
                         text_style: { font_size: 13.0 }
                     }
                     text: "Information"
@@ -68,7 +69,7 @@ live_design! {
             dlg_body = <Label> {
                 width: Fill, height: Fit,
                 draw_text: {
-                    color: #cdd6f4,
+                    color: (CRAWRAD_COLOR_TEXT_MAIN),
                     text_style: { font_size: 11.0 }
                 }
                 text: ""

@@ -2,7 +2,7 @@
 use {
     std::panic,
     std::rc::Rc,
-    std::cell::RefCell,
+    std::cell::{Cell, RefCell},
     self::super::{
         web_media::CxWebMedia,
         from_wasm::*,
@@ -53,7 +53,10 @@ impl Cx {
         let mut is_animation_frame = None;
         while !to_wasm.was_last_block() {
             let block_id = LiveId(to_wasm.read_u64());
-            let skip = to_wasm.read_block_skip();
+            // CrawRAD patch (#313): the page writes where the block ends, and upstream
+            // reads it as a length: it lands past the end of the message, and every
+            // block after the first is lost without a word.
+            let block_end = to_wasm.read_u32() as usize * 2;
             match block_id {
                 live_id!(ToWasmGetDeps) => { // fetch_deps
                     let tw = ToWasmGetDeps::read_to_wasm(&mut to_wasm);
@@ -86,6 +89,7 @@ impl Cx {
                         }
                     }
                     self.os.window_geom = tw.window_info.into();
+                    self.os.start_time = Cx::time_now();
                     //self.default_inner_window_size = self.os.window_geom.inner_size;
                     
                     self.call_event_handler(&Event::Startup);
@@ -308,6 +312,16 @@ impl Cx {
                         }
                     }
                 }*/
+                // CrawRAD patch (#313): Back in the browser is Back on the phone.
+                live_id!(ToWasmBackPressed)=>{
+                    let tw = ToWasmBackPressed::read_to_wasm(&mut to_wasm);
+                    for _ in 0..tw.count {
+                        self.call_event_handler(&Event::BackPressed {handled: Cell::new(false)});
+                    }
+                    // Answered even when nothing closed: the browser already left
+                    // the entry, and a screen that refused needs it again.
+                    self.os.back_depth_changed = true;
+                }
                 live_id!(ToWasmAudioDeviceList)=>{
                     let tw = ToWasmAudioDeviceList::read_to_wasm(&mut to_wasm);
                     self.os.web_audio().lock().unwrap().to_wasm_audio_device_list(tw);
@@ -331,7 +345,7 @@ impl Cx {
                     to_wasm = to_wasm_msg.as_ref();
                 }
             };
-            to_wasm.block_skip(skip);
+            to_wasm.u32_offset = block_end;
         };
         
 
@@ -357,6 +371,11 @@ impl Cx {
 
         if self.any_passes_dirty() || self.need_redrawing() || self.new_next_frames.len() != 0 || self.demo_time_repaint{
             self.os.from_wasm(FromWasmRequestAnimationFrame {});
+        }
+        
+        if std::mem::take(&mut self.os.back_depth_changed) {
+            let depth = self.os.back_depth;
+            self.os.from_wasm(FromWasmSetBackDepth {depth});
         }
         
         //return wasm pointer to caller
@@ -402,8 +421,19 @@ impl Cx {
                     self.os.from_wasm(FromWasmSetDocumentTitle {
                         title: window.create_title.clone()
                     });
+                    let old_geom = window.window_geom.clone();
                     window.window_geom = self.os.window_geom.clone();
                     window.is_created = true;
+                    let new_geom = window.window_geom.clone();
+                    // CrawRAD patch (#313): Windows and Android announce the first
+                    // WindowGeomChange after Startup when the window exists; web only
+                    // sent it on resize, leaving Align and Anchors at design size.
+                    self.call_event_handler(&Event::WindowGeomChange(WindowGeomChangeEvent {
+                        window_id,
+                        old_geom,
+                        new_geom,
+                    }));
+                    self.redraw_all();
                 },
                 CxOsOp::FullscreenWindow(_window_id) => {
                     self.os.from_wasm(FromWasmFullScreen {});
@@ -536,6 +566,7 @@ impl CxOsApi for Cx {
             ToWasmMidiInputData::to_js_code(),
             ToWasmMidiPortList::to_js_code(),
             ToWasmAudioDeviceList::to_js_code(),
+            ToWasmBackPressed::to_js_code(),
         ]);
         
         self.os.append_from_wasm_js(&[
@@ -546,6 +577,7 @@ impl CxOsApi for Cx {
             FromWasmNormalScreen::to_js_code(),
             FromWasmRequestAnimationFrame::to_js_code(),
             FromWasmSetDocumentTitle::to_js_code(),
+            FromWasmSetBackDepth::to_js_code(),
             FromWasmSetMouseCursor::to_js_code(),
             FromWasmTextCopyResponse::to_js_code(),
             FromWasmShowTextIME::to_js_code(),
@@ -578,8 +610,10 @@ impl CxOsApi for Cx {
         ]);
     }
     
+    // CrawRAD patch (#313): upstream answers a constant 0.0, so nothing timed
+    // ever advances in the browser -- a slide, a toast, a double click.
     fn seconds_since_app_start(&self)->f64{
-        0.0
+        Cx::time_now() - self.os.start_time
     }
     
     fn spawn_thread<F>(&mut self, f: F) where F: FnOnce() + Send + 'static {
@@ -612,6 +646,16 @@ impl CxOsApi for Cx {
 }
 
 impl Cx{
+    /// CrawRAD patch (#313): tells the browser how many open screens its Back
+    /// button can close, one history entry each. Each entry it leaves arrives
+    /// as one `Event::BackPressed`.
+    pub fn set_back_depth(&mut self, depth: u32) {
+        if self.os.back_depth != depth {
+            self.os.back_depth = depth;
+            self.os.back_depth_changed = true;
+        }
+    }
+    
     pub(crate) fn spawn_timer_thread<F>(&mut self, timer:u32, f: F) where F: Fn() + Send + 'static {
         let closure_box: Box<dyn Fn() + Send + 'static> = Box::new(f);
         let context_ptr = Box::into_raw(Box::new(closure_box));
@@ -654,6 +698,9 @@ pub unsafe extern "C" fn wasm_thread_alloc_tls_and_stack(tls_size: u32) -> u32 {
 // storage buffers for graphics API related platform
 pub struct CxOs {
     pub (crate) window_geom: WindowGeom,
+    pub (crate) start_time: f64,
+    pub (crate) back_depth: u32,
+    pub (crate) back_depth_changed: bool,
     
     pub  from_wasm: Option<FromWasmMsg>,
     
@@ -671,6 +718,9 @@ impl Default for CxOs{
     fn default()->Self{
         Self{
             window_geom: WindowGeom::default(),
+            start_time: 0.0,
+            back_depth: 0,
+            back_depth_changed: false,
                     
             from_wasm: Some(FromWasmMsg::new()),
                     

@@ -53,6 +53,12 @@ pub struct FromWasmSetDocumentTitle {
     pub title: String
 }
 
+// CrawRAD patch (#313): how many screens the browser's Back button can close.
+#[derive(FromWasm)]
+pub struct FromWasmSetBackDepth {
+    pub depth: u32
+}
+
 #[derive(FromWasm)]
 pub struct FromWasmSetMouseCursor {
     pub web_cursor: u32

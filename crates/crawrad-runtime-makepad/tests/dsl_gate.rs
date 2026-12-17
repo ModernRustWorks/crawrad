@@ -322,6 +322,8 @@ fn prepare<W: LiveNew>(register: fn(&mut Cx)) -> Cx {
     W::register_main_module(&mut cx);
 
     makepad_widgets::live_design(&mut cx);
+    crawrad_runtime_makepad::theme_dark::live_design(&mut cx);
+    cx.link(live_id!(theme), live_id!(crawrad_theme_dark));
     // the crate's shared templates, registered first as `crate::live_design` does
     crawrad_runtime_makepad::borderless::live_design(&mut cx);
     register(&mut cx);

@@ -35,23 +35,23 @@ live_design! {
         width: Fill, height: Fill,
         flow: Down,
         show_bg: true,
-        draw_bg: { color: #181825 }
+        draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
 
         header = <View> {
             visible: true,
             width: Fill, height: 24.0, margin: 0.0,
             flow: Right,
             show_bg: true,
-            draw_bg: { color: #202030 }
+            draw_bg: { color: (CRAWRAD_COLOR_LIST_HEADER) }
 
-            c0 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #202030 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-            c1 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #202030 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-            c2 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #202030 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-            c3 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #202030 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-            c4 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #202030 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-            c5 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #202030 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-            c6 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #202030 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-            c7 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #202030 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+            c0 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_LIST_HEADER) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+            c1 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_LIST_HEADER) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+            c2 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_LIST_HEADER) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+            c3 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_LIST_HEADER) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+            c4 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_LIST_HEADER) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+            c5 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_LIST_HEADER) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+            c6 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_LIST_HEADER) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+            c7 = <GridCell> { visible: false, cursor: Hand, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_LIST_HEADER) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
         }
 
         list = <PortalList> {
@@ -62,7 +62,7 @@ live_design! {
                 btn = <CrawradBorderlessButton> {
                     width: Fill, height: Fill, margin: 0.0,
                     draw_bg: {
-                        color: #181825, color_hover: #262637, color_down: #2e477a, color_focus: #181825,
+                        color: (CRAWRAD_COLOR_INPUT_BG), color_hover: (CRAWRAD_COLOR_ROW_HOVER), color_down: (CRAWRAD_COLOR_ROW_DOWN), color_focus: (CRAWRAD_COLOR_INPUT_BG),
                     }
                     draw_text: { text_style: { font_size: 0.0 } }
                     text: ""
@@ -70,14 +70,14 @@ live_design! {
                 cols = <View> {
                     width: Fill, height: Fill,
                     flow: Right,
-                    c0 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-                    c1 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-                    c2 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-                    c3 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-                    c4 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-                    c5 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-                    c6 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
-                    c7 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #cdd6f4, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+                    c0 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+                    c1 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+                    c2 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+                    c3 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+                    c4 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+                    c5 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+                    c6 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
+                    c7 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
                 }
             }
             row_selected = <View> {

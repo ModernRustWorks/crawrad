@@ -43,6 +43,12 @@ impl Drop for PoolId {
 }
 
 impl<T> IdPool<T> where T: Default {
+    /// CrawRAD patch (#313): whether the owner of `id` at `generation` is gone,
+    /// its slot free or already somebody else's.
+    pub (crate) fn is_gone(&self, id: usize, generation: u64) -> bool {
+        self.pool[id].generation != generation || self.free.0.borrow().contains(&id)
+    }
+
     pub fn alloc(&mut self) -> PoolId {
         let last_from_free_pool = self.free.0.borrow_mut().pop();
         if let Some(id) = last_from_free_pool {

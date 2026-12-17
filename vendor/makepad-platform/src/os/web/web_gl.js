@@ -198,6 +198,10 @@ export class WasmWebGL extends WasmWebBrowser {
         }
         
         var gl = this.gl
+        if (this.is_webgl2) {
+            args.vertex = webgl2_shader(args.vertex, false);
+            args.pixel = webgl2_shader(args.pixel, true);
+        }
         var vsh = gl.createShader(gl.VERTEX_SHADER)
         
         gl.shaderSource(vsh, args.vertex)
@@ -298,7 +302,7 @@ export class WasmWebGL extends WasmWebBrowser {
         let gl = this.gl;
         let old_vao = this.vaos[args.vao_id];
         if (old_vao) {
-            this.OES_vertex_array_object.deleteVertexArrayOES(old_vao.gl);
+            this.OES_vertex_array_object.deleteVertexArrayOES(old_vao.gl_vao);
         }
         let gl_vao = this.OES_vertex_array_object.createVertexArrayOES();
         let vao = this.vaos[args.vao_id] = {
@@ -549,7 +553,11 @@ export class WasmWebGL extends WasmWebBrowser {
             //xrCompatible: true
         }
         
-        var gl = this.gl = canvas.getContext('webgl', options)
+        // CrawRAD patch (#313): some phones' browsers have WebGL 1 without the
+        // derivatives nearly every shader here uses, and draw almost nothing.
+        this.is_webgl2 = needs_webgl2();
+        var gl = this.gl = (this.is_webgl2 && canvas.getContext('webgl2', options))
+            || canvas.getContext('webgl', options)
             || canvas.getContext('webgl-experimental', options)
             || canvas.getContext('experimental-webgl', options)
         
@@ -565,6 +573,17 @@ export class WasmWebGL extends WasmWebBrowser {
         this.OES_vertex_array_object = gl.getExtension('OES_vertex_array_object')
         this.OES_element_index_uint = gl.getExtension("OES_element_index_uint")
         this.ANGLE_instanced_arrays = gl.getExtension('ANGLE_instanced_arrays')
+        if (this.is_webgl2) { // part of the language there, under its own names
+            this.OES_vertex_array_object = {
+                createVertexArrayOES: () => gl.createVertexArray(),
+                bindVertexArrayOES: vao => gl.bindVertexArray(vao),
+                deleteVertexArrayOES: vao => gl.deleteVertexArray(vao)
+            };
+            this.ANGLE_instanced_arrays = {
+                vertexAttribDivisorANGLE: (loc, divisor) => gl.vertexAttribDivisor(loc, divisor),
+                drawElementsInstancedANGLE: (...args) => gl.drawElementsInstanced(...args)
+            };
+        }
         
         // check uniform count
         var max_vertex_uniforms = gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS);
@@ -591,6 +610,32 @@ export class WasmWebGL extends WasmWebBrowser {
         //gl.WEBGL_depth_texture = gl.getExtension("WEBGL_depth_texture") || gl.getExtension("WEBKIT_WEBGL_depth_texture")
     }
     
+}
+
+function needs_webgl2() {
+    let canvas = document.createElement('canvas');
+    let gl = canvas.getContext('webgl');
+    if (!gl || gl.getExtension('OES_standard_derivatives')) {
+        return false;
+    }
+    return document.createElement('canvas').getContext('webgl2') !== null;
+}
+
+// The same shader in the language of WebGL 2, where the derivatives are built in,
+// and so is `transpose`, which a shader may not define again.
+export function webgl2_shader(code, is_pixel) {
+    code = code
+        .replace(/^\s*#extension.*$/m, "")
+        .replace(/\battribute\b/g, "in")
+        .replace(/\bvarying\b/g, is_pixel? "in": "out")
+        .replace(/\btexture2D\b/g, "texture")
+        .replace(/\btranspose\b/g, "mp_transpose");
+    if (is_pixel) {
+        code = code
+            .replace(/\bgl_FragColor\b/g, "mp_frag_color")
+            .replace("precision highp int;", "precision highp int;\nout vec4 mp_frag_color;");
+    }
+    return "#version 300 es\n" + code;
 }
 
 function add_line_numbers_to_string(code) {

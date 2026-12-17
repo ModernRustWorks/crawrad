@@ -7,7 +7,7 @@ author:
 created: 
 title: "BORDER_COLOR"
 tags: []
-signature: "pub const BORDER_COLOR : & str = \"#3b3b4f\""
+signature: "pub const BORDER_COLOR : & str = \"(CRAWRAD_COLOR_BORDER)\""
 ---
 
 Border and outline color for controls.
@@ -17,5 +17,5 @@ Border and outline color for controls.
 ```rust
 use crawrad_codegen::targets::makepad::drawing::BORDER_COLOR;
 
-assert!(BORDER_COLOR.starts_with('#'));
+assert!(BORDER_COLOR.starts_with("(CRAWRAD_COLOR_"));
 ```

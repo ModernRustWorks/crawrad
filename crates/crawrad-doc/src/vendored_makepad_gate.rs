@@ -106,6 +106,51 @@ pub(super) const PATCHES: &[Patch] = &[
         marker: "Entry<'_, K, V>",
         breaks: "an elided lifetime in a path breaks any consumer that denies its warnings",
     },
+    Patch {
+        file: "src/os/web/web.rs",
+        marker: "pub fn set_back_depth",
+        breaks: "the browser's Back button leaves the page instead of closing the screen (#313)",
+    },
+    Patch {
+        file: "src/os/web/web.js",
+        marker: "export class BackHistory",
+        breaks: "the browser's Back button leaves the page instead of closing the screen (#313)",
+    },
+    Patch {
+        file: "src/os/web/web.rs",
+        marker: "to_wasm.u32_offset = block_end",
+        breaks: "of several browser events sent together, only the first arrives (#313)",
+    },
+    Patch {
+        file: "src/os/web/web.js",
+        marker: "export class PhoneKeyboard",
+        breaks: "nothing can be typed in the browser of a phone (#313)",
+    },
+    Patch {
+        file: "src/os/web/web.js",
+        marker: "timer.timer_id == args.id",
+        breaks: "no timer ever stops in the browser: a finished slide keeps firing 60 times a second (#313)",
+    },
+    Patch {
+        file: "src/os/web/web.rs",
+        marker: "Cx::time_now() - self.os.start_time",
+        breaks: "the clock stands at zero in the browser: slides and toasts never advance (#313)",
+    },
+    Patch {
+        file: "src/os/web/web_gl.js",
+        marker: "function needs_webgl2",
+        breaks: "a browser without OES_standard_derivatives shows an almost empty page (#313)",
+    },
+    Patch {
+        file: "src/os/web/web_gl.rs",
+        marker: "vao.shader_id != sh.os_shader_id",
+        breaks: "a reopened screen loses pieces in the browser, drawn with another shader's layout (#313)",
+    },
+    Patch {
+        file: "src/cx_api.rs",
+        marker: "pub fn release_closed_screens",
+        breaks: "Back with a drop-down open leaves the whole app deaf to the pointer (#313)",
+    },
 ];
 
 /// The stamp that says which fork commit this tree was materialized from.

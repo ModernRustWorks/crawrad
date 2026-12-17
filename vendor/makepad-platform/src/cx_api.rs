@@ -329,6 +329,20 @@ impl Cx {
         }
     }
 
+    /// CrawRAD patch (#313): forgets what a closed screen left behind: its open
+    /// popups, and the lock they hold on the pointer. Upstream frees the lock only
+    /// when the popup closes itself, and nothing can be pressed again.
+    pub fn release_closed_screens(&mut self) {
+        self.draw_lists.forget_gone();
+        if let Some(area) = self.fingers.sweep_locked() {
+            if let Some(list) = area.draw_list_id() {
+                if self.draw_lists.0.is_gone(list.index(), list.generation()) {
+                    self.fingers.sweep_unlock(area);
+                }
+            }
+        }
+    }
+
     pub fn sweep_lock(&mut self, value: Area) {
         self.fingers.sweep_lock(value);
     }

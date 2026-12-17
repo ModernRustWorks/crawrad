@@ -533,6 +533,11 @@ impl CxFingers {
         false
     }
     
+    /// CrawRAD patch (#313): the area that holds the pointer, if one does.
+    pub (crate) fn sweep_locked(&self) -> Option<Area> {
+        self.sweep_lock
+    }
+
     pub fn sweep_lock(&mut self, area: Area) {
         if self.sweep_lock.is_none() {
             self.sweep_lock = Some(area);

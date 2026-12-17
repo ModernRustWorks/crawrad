@@ -29,7 +29,13 @@ crate_version = "1.0.0"
 # byte-identical to the git tag of the same name: upstream's tag differs from
 # its published crate in `src/os/web/web_gl.rs` (a different comparison for
 # `vao.shader_id`) and `src/os/apple/metal_xpc.rs` (a hardcoded debug log
-# path). Those two differences are upstream's own drift and are deliberately
-# NOT carried here. Whoever rebases onto a future tag must not absorb them as
-# if they were ours.
+# path). Those two differences are upstream's own drift. Whoever rebases onto a
+# future tag must not absorb them as if they were ours.
+#
+# The `vao.shader_id` comparison of the TAG is carried here since #313: the
+# published one drew a recycled draw item with another shader's layout.
+#
+# NOT YET IN THE FORK: the changes made here for Android (#157, #311) and for the
+# browser (#313). They are marked `CrawRAD patch` or listed in the gate below, and
+# must reach `branch` before this directory is materialized again.
 base = "crates.io"

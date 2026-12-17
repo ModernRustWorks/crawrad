@@ -44,6 +44,7 @@ use makepad_widgets::*;
 live_design! {
     link widgets;
     use link::widgets::*;
+    use link::theme::*;
     use makepad_draw::shader::std::*;
 
     // THE SHADER CLASS, DECLARED AT THE TOP LEVEL, AND IT HAS TO BE.
@@ -67,7 +68,7 @@ live_design! {
         width: 12,
         height: 12,
         draw_icon: {
-            color: #cdd6f4,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             stroke: 1.4,
         }
     }

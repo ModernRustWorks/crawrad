@@ -1,5 +1,189 @@
 import {WasmBridge} from "../makepad_wasm_bridge/wasm_bridge.js"
 
+// CrawRAD patch (#313): the browser's Back button closes the top screen.
+// Each open screen is one history entry, marked with its depth.
+export class BackHistory {
+    constructor(history, on_back) {
+        this.history = history;
+        this.on_back = on_back;
+        this.wanted = 0; // open screens
+        this.pending = false; // our own history.go() has not arrived yet
+        let state = history.state;
+        if (state && state.crawrad_back !== undefined) {
+            // A reload, or a return to the page: it starts with no screen open,
+            // so leave the entries of the screens that were.
+            this.current = state.crawrad_back;
+            this.apply();
+        }
+        else {
+            this.current = 0;
+            history.replaceState({...state, crawrad_back: 0}, "");
+        }
+    }
+    
+    set_depth(depth) {
+        this.wanted = depth;
+        this.apply();
+    }
+    
+    apply() {
+        if (this.pending) {
+            return
+        }
+        if (this.wanted < this.current) {
+            this.pending = true;
+            this.history.go(this.wanted - this.current);
+            return
+        }
+        while (this.current < this.wanted) {
+            this.current ++;
+            this.history.pushState({crawrad_back: this.current}, "");
+        }
+    }
+    
+    on_popstate(state) {
+        if (!state || state.crawrad_back === undefined) {
+            return // not one of ours: a #fragment of the page
+        }
+        let left = this.current - state.crawrad_back;
+        this.current = state.crawrad_back;
+        if (this.pending) {
+            this.pending = false;
+            this.apply();
+        }
+        else if (left > 0) {
+            this.on_back(left);
+        }
+        else {
+            this.apply(); // Forward: a closed screen does not come back
+        }
+    }
+}
+
+// CrawRAD patch (#313): the on-screen keyboard of a phone. It reports no keys: it
+// rewrites a field, whole words at a time when it corrects them. This is the
+// hidden field it writes in; the app hears what changed.
+export class PhoneKeyboard {
+    // What Backspace finds in an empty field.
+    static BLANK = " ";
+    
+    constructor(send) {
+        this.send = send; // {erase, insert, enter}
+        this.wanted = null; // where the app's focused field is
+        this.touching = false;
+        this.dismissed = false; // closed by its own button
+        this.closing = false;
+        let ta = this.field = document.createElement('textarea');
+        for (let name of ['autocomplete', 'autocorrect', 'autocapitalize']) {
+            ta.setAttribute(name, 'off');
+        }
+        ta.setAttribute('spellcheck', 'false');
+        // 16px: below that Safari zooms the page into the field.
+        ta.style.cssText = "position:absolute;left:0;top:0;width:1px;height:20px;"
+            + "opacity:0;padding:0;border:0;outline:0;resize:none;overflow:hidden;"
+            + "font-size:16px;pointer-events:none;-webkit-user-select:text;user-select:text";
+        document.body.appendChild(ta);
+        this.reset();
+        ta.addEventListener('input', _ => this.on_input());
+        ta.addEventListener('blur', _ => {
+            this.dismissed = !this.closing;
+        });
+    }
+    
+    reset() {
+        this.last = this.field.value = PhoneKeyboard.BLANK;
+        this.field.setSelectionRange(this.last.length, this.last.length);
+    }
+    
+    // How many characters left the end of `before`, and what came instead.
+    static change(before, after) {
+        let old_chars = PhoneKeyboard.characters(before);
+        let new_chars = PhoneKeyboard.characters(after);
+        let same = 0;
+        while (same < old_chars.length && old_chars[same] === new_chars[same]) {
+            same ++;
+        }
+        return {erase: old_chars.length - same, insert: new_chars.slice(same).join("")};
+    }
+    
+    // As a person counts them: an accent or an emoji is one Backspace.
+    static characters(text) {
+        if (window.Intl && Intl.Segmenter) {
+            return Array.from(new Intl.Segmenter().segment(text), s => s.segment);
+        }
+        return Array.from(text);
+    }
+    
+    on_input() {
+        let now = this.field.value;
+        let enter = now.includes("\n");
+        let {erase, insert} = PhoneKeyboard.change(this.last, now.replace(/\n/g, ""));
+        this.last = now;
+        if (enter || !now.startsWith(PhoneKeyboard.BLANK)) {
+            this.reset();
+        }
+        this.send({erase, insert, enter});
+    }
+    
+    is_open() {
+        let seen = window.visualViewport;
+        return document.activeElement === this.field
+            && (!seen || seen.height * seen.scale < window.innerHeight - 100);
+    }
+    
+    open() {
+        this.dismissed = false;
+        if (this.is_open()) {
+            return
+        }
+        this.close(); // focused with the keyboard down: focus() alone does nothing
+        this.field.focus({preventScroll: true});
+    }
+    
+    close() {
+        this.closing = true;
+        this.field.blur();
+        this.closing = false;
+    }
+    
+    // The app asks at every draw of the focused field.
+    show(pos) {
+        this.wanted = pos;
+        this.field.style.left = Math.max(0, Math.round(pos.x)) + "px";
+        this.field.style.top = Math.max(0, Math.round(pos.y)) + "px";
+        // While a finger is down, its release opens it: Safari takes no other.
+        if (!this.touching && !this.dismissed && document.activeElement !== this.field) {
+            this.open();
+        }
+    }
+    
+    hide() {
+        this.wanted = null;
+        this.dismissed = false;
+        // Not at once: going to the next field, it would close and open again.
+        window.setTimeout(_ => {
+            if (!this.wanted && !this.touching) {
+                this.close();
+            }
+        }, 50);
+    }
+    
+    touch_start() {
+        this.touching = true;
+        this.reset(); // the app's caret may go elsewhere
+    }
+    
+    touch_end(y) {
+        this.touching = false;
+        if (!this.wanted) {
+            this.close();
+        }
+        else if (Math.abs(y - this.wanted.y) < 48) {
+            this.open();
+        }
+    }
+}
+
 export class WasmWebBrowser extends WasmBridge {
     constructor(wasm, dispatch, canvas) {
         super (wasm, dispatch);
@@ -36,6 +220,11 @@ export class WasmWebBrowser extends WasmBridge {
         this.init_detection();
         this.midi_inputs = [];
         this.midi_outputs = [];
+        this.back_history = new BackHistory(window.history, count => {
+            this.to_wasm.ToWasmBackPressed({count});
+            this.do_wasm_pump();
+        });
+        window.addEventListener('popstate', e => this.back_history.on_popstate(e.state));
 
         this.dispatch_first_msg();
     }
@@ -152,7 +341,9 @@ export class WasmWebBrowser extends WasmBridge {
     FromWasmStopTimer(args) {
         for (let i = 0; i < this.timers.length; i ++) {
             let timer = this.timers[i];
-            if (timer.timer_id == args.timer_id) {
+            // CrawRAD patch (#313): the message names it `id`; upstream reads
+            // `timer_id`, always undefined, and no timer ever stops.
+            if (timer.timer_id == args.id) {
                 if (timer.repeats) {
                     window.clearInterval(timer.sys_id);
                 }
@@ -219,6 +410,10 @@ export class WasmWebBrowser extends WasmBridge {
         // document.title = args.title
     }
     
+    FromWasmSetBackDepth(args) {
+        this.back_history.set_depth(args.depth);
+    }
+    
     FromWasmSetMouseCursor(args) {
         //console.log(args);
         document.body.style.cursor = web_cursor_map[args.web_cursor] || 'default'
@@ -229,10 +424,16 @@ export class WasmWebBrowser extends WasmBridge {
     }
     
     FromWasmShowTextIME(args) {
+        if (this.phone_keyboard) {
+            this.phone_keyboard.show(args);
+        }
         this.update_text_area_pos(args);
     }
     
     FromWasmHideTextIME() {
+        if (this.phone_keyboard) {
+            this.phone_keyboard.hide();
+        }
         this.update_text_area_pos({x: -3000, y: -3000});
     }
     /*
@@ -946,6 +1147,9 @@ export class WasmWebBrowser extends WasmBridge {
         
         this.handlers.on_touchstart = e => {
             e.preventDefault()
+            if (this.phone_keyboard) {
+                this.phone_keyboard.touch_start();
+            }
             this.to_wasm.ToWasmTouchUpdate({
                 time: e.timeStamp / 1000.0,
                 modifiers: pack_key_modifier(e),
@@ -974,6 +1178,9 @@ export class WasmWebBrowser extends WasmBridge {
                 touches: touches_to_wasm_wtouches(e, 3)
             });
             this.do_wasm_pump();
+            if (this.phone_keyboard && e.touches.length === 0) {
+                this.phone_keyboard.touch_end(e.changedTouches[0].pageY);
+            }
             return false
         }
         
@@ -1023,7 +1230,10 @@ export class WasmWebBrowser extends WasmBridge {
     }
     
     bind_keyboard() {
-        if (this.detect.is_mobile_safari || this.detect.is_android) { // mobile keyboards are unusable on a UI like this. Not happening.
+        // An iPad says it is a Mac: a Mac has no touch screen.
+        let is_ipad = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+        if (this.detect.is_mobile_safari || is_ipad || this.detect.is_android) {
+            this.bind_phone_keyboard();
             return
         }
         
@@ -1225,6 +1435,47 @@ export class WasmWebBrowser extends WasmBridge {
         ta.focus();
     }
     
+    
+    bind_phone_keyboard() {
+        let key = (key_code, e) => ({key: {
+            key_code,
+            char_code: 0,
+            is_repeat: e? e.repeat: false,
+            time: performance.now() / 1000.0,
+            modifiers: e? pack_key_modifier(e): 0
+        }});
+        let press = key_code => {
+            this.to_wasm.ToWasmKeyDown(key(key_code));
+            this.to_wasm.ToWasmKeyUp(key(key_code));
+        };
+        this.phone_keyboard = new PhoneKeyboard(({erase, insert, enter}) => {
+            for (let i = 0; i < erase; i ++) {
+                press(8);
+            }
+            if (insert !== "") {
+                this.to_wasm.ToWasmTextInput({was_paste: false, input: insert, replace_last: false});
+            }
+            if (enter) {
+                press(13);
+            }
+            this.do_wasm_pump();
+        });
+        // A real keyboard plugged in: the keys that write arrive as `input`.
+        let field = this.phone_keyboard.field;
+        let writes = e => e.keyCode === 229 || e.keyCode === 0 || e.keyCode === 8 || e.keyCode === 13;
+        field.addEventListener('keydown', e => {
+            if (!writes(e)) {
+                this.to_wasm.ToWasmKeyDown(key(e.keyCode, e));
+                this.do_wasm_pump();
+            }
+        });
+        field.addEventListener('keyup', e => {
+            if (!writes(e)) {
+                this.to_wasm.ToWasmKeyUp(key(e.keyCode, e));
+                this.do_wasm_pump();
+            }
+        });
+    }
     
     // internal helper api
     

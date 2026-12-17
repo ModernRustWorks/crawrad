@@ -136,7 +136,7 @@ impl MakepadComponentCodegen for DrawerCodegen {
              \x20                               text: \"\"\n\
              \x20                           }\n\
              \x20                           close_icon = <CrawradIconClose> {\n\
-             \x20                               draw_icon: { color: #a6adc7 }\n\
+             \x20                               draw_icon: { color: (CRAWRAD_COLOR_ICON_MUTED) }\n\
              \x20                           }\n\
              \x20                       }\n";
         let title = format!(
@@ -144,7 +144,7 @@ impl MakepadComponentCodegen for DrawerCodegen {
              \x20                           padding: 0, margin: 0\n\
              \x20                           draw_text: {{\n\
              \x20                               text_style: <THEME_FONT_BOLD> {{ font_size: 10.0 }},\n\
-             \x20                               color: #f2f2fa,\n\
+             \x20                               color: (CRAWRAD_COLOR_TITLE_TEXT),\n\
              \x20                           }}\n\
              \x20                           text: \"{caption}\"\n\
              \x20                       }}\n"
@@ -172,7 +172,7 @@ impl MakepadComponentCodegen for DrawerCodegen {
              \x20                   divider = <View> {{\n\
              \x20                       width: Fill, height: 1.0\n\
              \x20                       show_bg: true\n\
-             \x20                       draw_bg: {{ color: #6e729099 }}\n\
+             \x20                       draw_bg: {{ color: (CRAWRAD_COLOR_CHROME_DIVIDER) }}\n\
              \x20                   }}\n\
              \x20               }}\n"
         );
@@ -199,8 +199,8 @@ impl MakepadComponentCodegen for DrawerCodegen {
              \x20                   width: Fill, height: Fill\n\
              \x20                   show_bg: true\n\
              \x20                   draw_bg: {{\n\
-             \x20                       color: #2f2f45,\n\
-             \x20                       border_color: #6e7290,\n\
+             \x20                       color: (CRAWRAD_COLOR_CHROME_BG),\n\
+             \x20                       border_color: (CRAWRAD_COLOR_CHROME_BORDER),\n\
              \x20                       border_size: 1.0,\n\
              \x20                   }}\n\
              \x20               }}\n\
