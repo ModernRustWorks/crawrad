@@ -168,6 +168,9 @@ impl Placement {
     }
 }
 
+/// The smallest target a finger hits reliably, in logical px (iOS: 44 pt; Android asks 48 dp).
+pub const TOUCH_TARGET: f64 = 44.0;
+
 /// Whether a window `width` wide is a phone's, where the list is a sheet.
 pub fn is_phone(platform: ScreenPlatform, width: f64) -> bool {
     platform != ScreenPlatform::Desktop && width < SLIDE_WIDTH_THRESHOLD

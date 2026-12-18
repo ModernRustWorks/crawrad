@@ -54,3 +54,56 @@ fn test_chevron_layout_widths_and_overlap() {
     assert_eq!(positions[1], (66.0, 94.0));
     assert_eq!(positions[2], (152.0, 74.0));
 }
+
+#[test]
+fn test_hit_rects_desktop_preserves_text_rects() {
+    let control = Rect {
+        pos: dvec2(10.0, 20.0),
+        size: dvec2(300.0, 32.0),
+    };
+    let text = vec![
+        Rect {
+            pos: dvec2(10.0, 26.0),
+            size: dvec2(30.0, 14.0),
+        },
+        Rect {
+            pos: dvec2(60.0, 26.0),
+            size: dvec2(60.0, 14.0),
+        },
+    ];
+    assert_eq!(hit_rects(&text, control, false), text);
+}
+
+#[test]
+fn test_hit_rects_phone_widens_narrow_crumbs_and_uses_control_height() {
+    let control = Rect {
+        pos: dvec2(10.0, 20.0),
+        size: dvec2(300.0, 44.0),
+    };
+    let text = vec![
+        // 30 px wide, centred at x = 25 -> [3, 47)
+        Rect {
+            pos: dvec2(10.0, 30.0),
+            size: dvec2(30.0, 14.0),
+        },
+        // 60 px wide (> 44), keeps 60 px width
+        Rect {
+            pos: dvec2(70.0, 30.0),
+            size: dvec2(60.0, 14.0),
+        },
+    ];
+    let hits = hit_rects(&text, control, true);
+    assert_eq!(
+        hits,
+        vec![
+            Rect {
+                pos: dvec2(3.0, 20.0),
+                size: dvec2(TOUCH_TARGET, 44.0),
+            },
+            Rect {
+                pos: dvec2(70.0, 20.0),
+                size: dvec2(60.0, 44.0),
+            },
+        ]
+    );
+}

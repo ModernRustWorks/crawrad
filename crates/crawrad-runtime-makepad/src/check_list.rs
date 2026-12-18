@@ -11,7 +11,46 @@
 
 use makepad_widgets::*;
 
+use crate::press_travel::PressTravel;
+
+use crate::drop_list::{TOUCH_TARGET, is_phone};
 use crate::list::{ListLook, draw_details, sync_scroll_bar, to_list_space};
+use crate::screens::ScreenPlatform;
+
+const DESKTOP_ROW_HEIGHT: f64 = 22.0;
+const PHONE_FONT_SIZE: f32 = 13.0;
+
+/// Row height for `CrawradCheckListBox` on a phone (`TOUCH_TARGET`) or desktop (`22.0`).
+pub fn row_height(phone: bool) -> f64 {
+    if phone {
+        TOUCH_TARGET
+    } else {
+        DESKTOP_ROW_HEIGHT
+    }
+}
+
+/// Effective row font size: at least `13.0` lp on a phone, or `look_font` on desktop.
+pub fn effective_font_size(look_font: f32, phone: bool) -> f32 {
+    if phone {
+        look_font.max(PHONE_FONT_SIZE)
+    } else {
+        look_font
+    }
+}
+
+fn style_row(cx: &mut Cx, row: &WidgetRef, look_font: f32, phone: bool) {
+    let h = row_height(phone);
+    let (box_size, label_left) = if phone { (20.0, 22.0) } else { (14.0, 13.0) };
+    row.apply_over(
+        cx,
+        live! {
+            height: (h),
+            draw_bg: { size: (box_size) },
+            label_walk: { margin: { left: (label_left) } }
+        },
+    );
+    crate::look::font_size(cx, row, effective_font_size(look_font, phone));
+}
 
 live_design! {
     link widgets;
@@ -40,7 +79,7 @@ live_design! {
 }
 
 #[crawrad_note::note("check-list-stamps")]
-type Stamps = std::collections::HashMap<usize, u64>;
+type Stamps = std::collections::HashMap<usize, (u64, bool)>;
 
 #[crawrad_note::note("check-list-crawradchecklistboxaction")]
 #[derive(Clone, Debug, DefaultNone)]
@@ -89,6 +128,15 @@ pub struct CrawradCheckListBox {
     pub visible: bool,
     #[rust]
     drawn: Vec<(String, Rect)>,
+    /// Tells a tap on a row from a drag that scrolled the list.
+    #[rust]
+    travel: PressTravel,
+    /// Whether the last frame was a phone's.
+    #[rust]
+    phone: bool,
+    /// The row a phone press landed on, ticked only by a still lift on it.
+    #[rust]
+    pressed_row: Option<usize>,
 }
 
 impl Widget for CrawradCheckListBox {
@@ -105,12 +153,21 @@ impl Widget for CrawradCheckListBox {
         if !self.enabled {
             return;
         }
+        let lifted = self.travel.observe(event, self.view.area().rect(cx));
         let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
         let list = self.view.portal_list(id!(list));
         let toggled = list
             .items_with_actions(&actions)
             .into_iter()
             .find_map(|(i, row)| row.as_check_box().changed(&actions).map(|on| (i, on)));
+        // makepad's CheckBox ticks on the press; on a phone that press may be
+        // the start of a drag that scrolls the list, so the tick waits for a
+        // still lift on the same row (the next draw puts the box back)
+        let toggled = if self.phone {
+            self.tap_on_phone(cx, toggled.map(|(i, _)| i), lifted)
+        } else {
+            toggled
+        };
         if let Some((i, on)) = toggled.filter(|(i, _)| *i < self.items.len()) {
             self.checked.resize(self.items.len(), false);
             self.checked[i] = on;
@@ -134,6 +191,8 @@ impl Widget for CrawradCheckListBox {
             &mut self.bar_hidden,
             (self.items.len(), row_h, self.list_h),
         );
+        let phone = is_phone(ScreenPlatform::current(), cx.current_pass_size().x);
+        self.phone = phone;
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = step.as_portal_list().borrow_mut() {
                 list.set_item_range(cx, 0, self.items.len());
@@ -143,9 +202,10 @@ impl Widget for CrawradCheckListBox {
                         continue;
                     };
                     let (row, existed) = list.item_with_existed(cx, i, live_id!(row));
-                    if !existed || self.styled.get(&i) != Some(&self.look_epoch) {
-                        self.styled.insert(i, self.look_epoch);
-                        crate::look::font_size(cx, &row, self.look.font_size);
+                    let stamp = (self.look_epoch, phone);
+                    if !existed || self.styled.get(&i) != Some(&stamp) {
+                        self.styled.insert(i, stamp);
+                        style_row(cx, &row, self.look.font_size, phone);
                     }
                     let check = row.as_check_box();
                     check.set_text(text);
@@ -183,6 +243,29 @@ impl Widget for CrawradCheckListBox {
             self.second_frame = cx.new_next_frame();
         }
         DrawStep::done()
+    }
+}
+
+impl CrawradCheckListBox {
+    /// A phone's tap: `pressed` is the row makepad ticked on the press,
+    /// `lifted` where the press ended. Returns the row to toggle and its new
+    /// state once a still press lifts on the row it began on.
+    fn tap_on_phone(
+        &mut self,
+        cx: &mut Cx,
+        pressed: Option<usize>,
+        lifted: Option<DVec2>,
+    ) -> Option<(usize, bool)> {
+        if pressed.is_some() {
+            self.pressed_row = pressed;
+            self.view.redraw(cx);
+        }
+        let at = lifted?;
+        let row = self.pressed_row.take()?;
+        self.view.redraw(cx);
+        let over = self.drawn.get(row).is_some_and(|(_, r)| r.contains(at));
+        (over && !self.travel.dragged())
+            .then(|| (row, !self.checked.get(row).copied().unwrap_or(false)))
     }
 }
 

@@ -2,7 +2,9 @@
 
 use makepad_widgets::*;
 
+use crate::drop_list::{TOUCH_TARGET, is_phone};
 use crate::list::ListLook;
+use crate::screens::ScreenPlatform;
 
 live_design! {
     link widgets;
@@ -61,6 +63,28 @@ pub use crawrad_component::text_line::{
 use crawrad_note::note;
 
 pub const BREADCRUMB_GAP: f32 = 6.0;
+
+/// Widens crumb `text_rects` to touch-friendly hit rectangles when `phone` is `true`:
+/// at least `TOUCH_TARGET` wide (centred on each text rect) and as tall as `control_rect`.
+pub fn hit_rects(text_rects: &[Rect], control_rect: Rect, phone: bool) -> Vec<Rect> {
+    text_rects
+        .iter()
+        .map(|r| {
+            let w = if phone {
+                r.size.x.max(TOUCH_TARGET)
+            } else {
+                r.size.x
+            };
+            let x = r.pos.x + (r.size.x - w) * 0.5;
+            let y = if phone { control_rect.pos.y } else { r.pos.y };
+            let h = if phone { control_rect.size.y } else { r.size.y };
+            Rect {
+                pos: dvec2(x, y),
+                size: dvec2(w, h),
+            }
+        })
+        .collect()
+}
 
 #[note("breadcrumb-breadcrumb-layout")]
 pub fn breadcrumb_layout(widths: &[f32], separator_width: f32, gap: f32) -> Vec<f32> {
@@ -142,6 +166,8 @@ pub struct CrawradBreadcrumb {
     /// zero values keep the theme's.
     #[rust]
     look: ListLook,
+    #[rust]
+    phone: bool,
 }
 
 impl Widget for CrawradBreadcrumb {
@@ -155,39 +181,9 @@ impl Widget for CrawradBreadcrumb {
         if !self.enabled {
             return;
         }
-        let count = self.items.len();
         match event.hits(cx, self.area) {
             Hit::FingerHoverIn(fe) | Hit::FingerHoverOver(fe) => {
-                let r = self.area.rect(cx);
-                let (rel_x, rel_y) = ((fe.abs.x - r.pos.x) as f32, (fe.abs.y - r.pos.y) as f32);
-                let (widths, sep_w) = self.measured_widths(cx);
-
-                let mut hovered_seg = None;
-                if count > 1 && rel_y >= 0.0 && rel_y <= r.size.y as f32 {
-                    if self.style == "bsChevron" {
-                        let positions =
-                            chevron_layout(&widths, CHEVRON_TIP, CHEVRON_OVERLAP, CHEVRON_PADS);
-                        for (i, &(x, w)) in positions.iter().enumerate().take(count - 1) {
-                            if rel_x >= x && rel_x < x + w {
-                                hovered_seg = Some(i);
-                                break;
-                            }
-                        }
-                    } else {
-                        let positions = breadcrumb_layout(&widths, sep_w, BREADCRUMB_GAP);
-                        for (i, (&x, &w)) in positions
-                            .iter()
-                            .zip(widths.iter())
-                            .enumerate()
-                            .take(count - 1)
-                        {
-                            if rel_x >= x && rel_x < x + w {
-                                hovered_seg = Some(i);
-                                break;
-                            }
-                        }
-                    }
-                }
+                let hovered_seg = self.crumb_hit_at(cx, fe.abs);
                 if self.hovered != hovered_seg {
                     self.hovered = hovered_seg;
                     self.redraw(cx);
@@ -198,49 +194,17 @@ impl Widget for CrawradBreadcrumb {
                 self.redraw(cx);
             }
             Hit::FingerUp(fe) => {
-                if !fe.is_over || !fe.is_primary_hit() || count <= 1 {
+                if !fe.is_over || !fe.is_primary_hit() {
                     return;
                 }
-                let r = self.area.rect(cx);
-                let (rel_x, rel_y) = ((fe.abs.x - r.pos.x) as f32, (fe.abs.y - r.pos.y) as f32);
-                let (widths, sep_w) = self.measured_widths(cx);
-
-                if rel_y >= 0.0 && rel_y <= r.size.y as f32 {
-                    if self.style == "bsChevron" {
-                        let positions =
-                            chevron_layout(&widths, CHEVRON_TIP, CHEVRON_OVERLAP, CHEVRON_PADS);
-                        for (i, &(x, w)) in positions.iter().enumerate().take(count - 1) {
-                            if rel_x >= x && rel_x < x + w {
-                                self.item_index = i as i64;
-                                cx.widget_action(
-                                    self.widget_uid(),
-                                    &scope.path,
-                                    CrawradBreadcrumbAction::Clicked(i),
-                                );
-                                self.redraw(cx);
-                                return;
-                            }
-                        }
-                    } else {
-                        let positions = breadcrumb_layout(&widths, sep_w, BREADCRUMB_GAP);
-                        for (i, (&x, &w)) in positions
-                            .iter()
-                            .zip(widths.iter())
-                            .enumerate()
-                            .take(count - 1)
-                        {
-                            if rel_x >= x && rel_x < x + w {
-                                self.item_index = i as i64;
-                                cx.widget_action(
-                                    self.widget_uid(),
-                                    &scope.path,
-                                    CrawradBreadcrumbAction::Clicked(i),
-                                );
-                                self.redraw(cx);
-                                return;
-                            }
-                        }
-                    }
+                if let Some(i) = self.crumb_hit_at(cx, fe.abs) {
+                    self.item_index = i as i64;
+                    cx.widget_action(
+                        self.widget_uid(),
+                        &scope.path,
+                        CrawradBreadcrumbAction::Clicked(i),
+                    );
+                    self.redraw(cx);
                 }
             }
             _ => {}
@@ -252,6 +216,7 @@ impl Widget for CrawradBreadcrumb {
             // Invisible, skip draw.
             return DrawStep::done();
         }
+        self.phone = is_phone(ScreenPlatform::current(), cx.current_pass_size().x);
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         let (widths, sep_w) = self.measured_widths(cx);
         let sep_str = self.separator_text().to_string();
@@ -443,6 +408,38 @@ impl Widget for CrawradBreadcrumb {
 }
 
 impl CrawradBreadcrumb {
+    fn crumb_hit_at(&self, cx: &mut Cx, abs: DVec2) -> Option<usize> {
+        let count = self.items.len();
+        if count <= 1 {
+            return None;
+        }
+        let r = self.area.rect(cx);
+        let (widths, sep_w) = self.measured_widths(cx);
+        let text_rects: Vec<Rect> = if self.style == "bsChevron" {
+            chevron_layout(&widths, CHEVRON_TIP, CHEVRON_OVERLAP, CHEVRON_PADS)
+                .into_iter()
+                .take(count - 1)
+                .map(|(x, w)| Rect {
+                    pos: dvec2(r.pos.x + f64::from(x), r.pos.y),
+                    size: dvec2(f64::from(w), r.size.y),
+                })
+                .collect()
+        } else {
+            breadcrumb_layout(&widths, sep_w, BREADCRUMB_GAP)
+                .into_iter()
+                .zip(widths.iter())
+                .take(count - 1)
+                .map(|(x, &w)| Rect {
+                    pos: dvec2(r.pos.x + f64::from(x), r.pos.y),
+                    size: dvec2(f64::from(w), r.size.y),
+                })
+                .collect()
+        };
+        hit_rects(&text_rects, r, self.phone)
+            .into_iter()
+            .position(|hit| hit.contains(abs))
+    }
+
     #[note("breadcrumb-crawradbreadcrumb-separator-text")]
     fn separator_text(&self) -> &str {
         if self.separator.is_empty() {

@@ -12,8 +12,49 @@
 //! visible ones), marks the selected one by colour, and reports a click as
 //! [`CrawradListBoxAction::Selected`].
 
+use crate::drop_list::{TOUCH_TARGET, is_phone};
 use crate::events::ClickRecord;
+use crate::press_travel::PressTravel;
+use crate::screens::ScreenPlatform;
 use makepad_widgets::*;
+
+const PHONE_FONT_SIZE: f32 = 13.0;
+
+/// The row template for a row: selected or not, at a finger's size on a phone.
+pub fn row_template(selected: bool, phone: bool) -> LiveId {
+    match (selected, phone) {
+        (false, false) => live_id!(row),
+        (true, false) => live_id!(row_selected),
+        (false, true) => live_id!(row_phone),
+        (true, true) => live_id!(row_selected_phone),
+    }
+}
+
+/// Whether `template` is an unselected row, which takes the look's colours.
+pub fn is_plain_row(template: LiveId) -> bool {
+    template == live_id!(row) || template == live_id!(row_phone)
+}
+
+/// Effective row font size: at least `13.0` lp on a phone, or `look_font` on desktop.
+pub fn effective_font_size(look_font: f32, phone: bool) -> f32 {
+    if phone {
+        look_font.max(PHONE_FONT_SIZE)
+    } else {
+        look_font
+    }
+}
+
+/// Whether a tap at `x` (relative to the row's left edge) hits the fold zone `[indent, indent + TOUCH_TARGET)`.
+pub fn in_fold_zone(x: f64, indent: f64) -> bool {
+    x >= indent && x < indent + TOUCH_TARGET
+}
+
+fn tap_x_in_row(cx: &mut Cx, event: &Event, row: &WidgetRef) -> Option<f64> {
+    match event.hits(cx, row.area()) {
+        Hit::FingerUp(fe) => Some(fe.abs.x - row.area().rect(cx).pos.x),
+        _ => None,
+    }
+}
 
 live_design! {
     link widgets;
@@ -52,6 +93,26 @@ live_design! {
                 }
                 draw_text: { color: #ffffff, color_hover: #ffffff, color_focus: #ffffff }
             }
+            // The same rows at a finger's size (#314): a phone takes these
+            // templates, so the desktop rows are never restyled back.
+            row_phone = <CrawradBorderlessButton> {
+                width: Fill, height: 44.0, margin: 0.0,
+                align: { x: 0.0, y: 0.5 },
+                padding: { left: 6.0, right: 6.0 },
+                draw_bg: {
+                    color: (CRAWRAD_COLOR_INPUT_BG), color_hover: (CRAWRAD_COLOR_ROW_HOVER), color_down: (CRAWRAD_COLOR_ROW_DOWN), color_focus: (CRAWRAD_COLOR_INPUT_BG),
+                }
+                draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), color_hover: (CRAWRAD_COLOR_TEXT_BRIGHT), color_focus: (CRAWRAD_COLOR_TEXT_MAIN), text_style: { font_size: 13.0 } }
+            }
+            row_selected_phone = <CrawradBorderlessButton> {
+                width: Fill, height: 44.0, margin: 0.0,
+                align: { x: 0.0, y: 0.5 },
+                padding: { left: 6.0, right: 6.0 },
+                draw_bg: {
+                    color: #2e477a, color_hover: #385896, color_down: #385896, color_focus: #2e477a,
+                }
+                draw_text: { color: #ffffff, color_hover: #ffffff, color_focus: #ffffff, text_style: { font_size: 13.0 } }
+            }
         }
     }
 }
@@ -64,6 +125,8 @@ type RowStamps = std::collections::HashMap<usize, (LiveId, u64)>;
 pub enum CrawradListBoxAction {
     /// The user clicked row `.0`.
     Selected(usize),
+    /// The user tapped the fold zone of row `.0` on a phone.
+    Fold(usize),
     /// The user double-clicked row `.0`; its `Selected` came first.
     DoubleClicked(usize),
     /// The keys held on the click `Selected` reports: `toggle` is Ctrl (Cmd
@@ -97,6 +160,14 @@ pub struct CrawradListBox {
     /// Each row's left padding indent.
     #[rust]
     indents: Vec<f64>,
+    /// Which visible rows have children and can be folded on a phone.
+    #[rust]
+    foldable: Vec<bool>,
+    #[rust]
+    phone: bool,
+    /// Tells a tap on a row from a drag that scrolled the list.
+    #[rust]
+    travel: PressTravel,
     /// Whether the scroll bar is hidden because every row fits;
     /// `None` until a frame measured the list.
     #[rust]
@@ -159,13 +230,33 @@ impl Widget for CrawradListBox {
         if self.second_frame.is_event(event).is_some() {
             self.view.redraw(cx);
         }
+        let _lifted = self.travel.observe(event, self.view.area().rect(cx));
         let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
         let list = self.view.portal_list(id!(list));
+        // the row a drag lifted on was scrolled to, not picked
         let clicked = list
             .items_with_actions(&actions)
             .into_iter()
-            .find_map(|(i, row)| row.as_button().clicked_modifiers(&actions).map(|m| (i, m)));
-        if let Some((i, keys)) = clicked {
+            .find_map(|(i, row)| {
+                row.as_button()
+                    .clicked_modifiers(&actions)
+                    .map(|m| (i, row, m))
+            })
+            .filter(|_| !self.travel.dragged());
+        if let Some((i, row, keys)) = clicked {
+            if self.phone
+                && self.foldable.get(i).copied().unwrap_or(false)
+                && let Some(rel_x) = tap_x_in_row(cx, event, &row)
+                && in_fold_zone(rel_x, self.indents.get(i).copied().unwrap_or(0.0))
+            {
+                cx.widget_action(
+                    self.widget_uid(),
+                    &scope.path,
+                    CrawradListBoxAction::Fold(i),
+                );
+                self.view.redraw(cx);
+                return;
+            }
             self.selected = Some(i);
             cx.widget_action(
                 self.widget_uid(),
@@ -207,6 +298,8 @@ impl Widget for CrawradListBox {
             &mut self.bar_hidden,
             (self.items.len(), row_h, self.list_h),
         );
+        let phone = is_phone(ScreenPlatform::current(), cx.current_pass_size().x);
+        self.phone = phone;
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = step.as_portal_list().borrow_mut() {
                 list.set_item_range(cx, 0, self.items.len());
@@ -218,21 +311,18 @@ impl Widget for CrawradListBox {
                     let Some(text) = self.items.get(i) else {
                         continue;
                     };
-                    let template = if self.marked(i) {
-                        live_id!(row_selected)
-                    } else {
-                        live_id!(row)
-                    };
+                    let template = row_template(self.marked(i), phone);
                     let (row, existed) = list.item_with_existed(cx, i, template);
                     let stamp = (template, self.look_epoch);
                     if !existed || self.styled.get(&i) != Some(&stamp) {
                         self.styled.insert(i, stamp);
-                        self.style_row(cx, i, &row, template == live_id!(row));
+                        self.style_row(cx, i, &row, is_plain_row(template));
                     }
                     row.set_text(cx, text);
                     row.draw_all(cx, scope);
+                    let rect = row.area().rect(cx);
                     if let Some(detail) = self.details.get(i).filter(|d| !d.is_empty()) {
-                        let mut r = row.area().rect(cx);
+                        let mut r = rect;
                         r.size.x -= bar;
                         details.push((r, detail.clone(), self.marked(i)));
                     }
@@ -241,7 +331,7 @@ impl Widget for CrawradListBox {
                     if self.drawn.len() <= i {
                         self.drawn.resize(i + 1, (String::new(), Rect::default()));
                     }
-                    self.drawn[i] = (text.clone(), row.area().rect(cx));
+                    self.drawn[i] = (text.clone(), rect);
                 }
                 draw_details(
                     cx,
@@ -368,8 +458,9 @@ impl CrawradListBox {
             row.apply_over(cx, live! { padding: { left: (left) } });
         }
         let look = self.look;
-        if look.font_size > 0.0 {
-            let s = f64::from(look.font_size);
+        let font_size = effective_font_size(look.font_size, self.phone);
+        if font_size > 0.0 {
+            let s = f64::from(font_size);
             row.apply_over(cx, live! { draw_text: { text_style: { font_size: (s) } } });
         }
         if !plain {
@@ -449,6 +540,15 @@ impl CrawradListBoxRef {
         }
     }
 
+    pub fn set_foldable(&self, cx: &mut Cx, rows: &[bool]) {
+        if let Some(mut inner) = self.borrow_mut()
+            && inner.foldable != rows
+        {
+            inner.foldable = rows.to_vec();
+            inner.view.redraw(cx);
+        }
+    }
+
     #[crawrad_note::note("list-crawradlistboxref-set-selected")]
     pub fn set_selected(&self, cx: &mut Cx, selected: Option<usize>) {
         if let Some(mut inner) = self.borrow_mut()
@@ -486,6 +586,13 @@ impl CrawradListBoxRef {
     pub fn selected(&self, actions: &Actions) -> Option<usize> {
         self.first(actions, |a| match a {
             CrawradListBoxAction::Selected(i) => Some(i),
+            _ => None,
+        })
+    }
+
+    pub fn folded(&self, actions: &Actions) -> Option<usize> {
+        self.first(actions, |a| match a {
+            CrawradListBoxAction::Fold(i) => Some(i),
             _ => None,
         })
     }

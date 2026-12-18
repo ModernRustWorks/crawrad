@@ -2774,6 +2774,8 @@ impl App {
         list.set_items(cx, &crawrad_runtime::tree::row_texts(&rows));
         let indents: Vec<f64> = rows.iter().map(|r| r.level as f64 * 16.0 + 6.0).collect();
         list.set_indents(cx, &indents);
+        let foldable: Vec<bool> = rows.iter().map(|r| r.has_children).collect();
+        list.set_foldable(cx, &foldable);
         list.set_selected(cx, crawrad_runtime::tree::row_of(&rows, self.form.tree_view1.selected));
         self.ui.widget(id!(grid1)).set_visible(cx, self.form.grid1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(grid1), self.form.grid1.enabled);
@@ -3519,13 +3521,24 @@ impl MatchEvent for App {
         if self.form.list_view1.enabled && let Some(_val) = self.ui.crawrad_list_view(id!(list_view1)).selected(actions) {
             self.form.list_view1.item_index = _val as i64;
         }
-        if self.form.tree_view1.enabled && let Some(row) = self.ui.crawrad_list_box(id!(tree_view1)).selected(actions) {
-            let rows = crawrad_runtime::tree::visible_rows(&self.form.tree_view1.items, &self.form.tree_view1.collapsed);
-            if let Some(hit) = rows.get(row) {
-                let idx = hit.index;
-                self.form.tree_view1.selected = Some(idx);
-                if hit.has_children {
-                    self.form.tree_view1.toggle_collapse(idx);
+        if self.form.tree_view1.enabled {
+            if let Some(row) = self.ui.crawrad_list_box(id!(tree_view1)).folded(actions) {
+                let rows = crawrad_runtime::tree::visible_rows(&self.form.tree_view1.items, &self.form.tree_view1.collapsed);
+                if let Some(hit) = rows.get(row) {
+                    let idx = hit.index;
+                    if hit.has_children {
+                        self.form.tree_view1.toggle_collapse(idx);
+                    }
+                }
+            }
+            if let Some(row) = self.ui.crawrad_list_box(id!(tree_view1)).selected(actions) {
+                let rows = crawrad_runtime::tree::visible_rows(&self.form.tree_view1.items, &self.form.tree_view1.collapsed);
+                if let Some(hit) = rows.get(row) {
+                    let idx = hit.index;
+                    self.form.tree_view1.selected = Some(idx);
+                    if hit.has_children {
+                        self.form.tree_view1.toggle_collapse(idx);
+                    }
                 }
             }
         }
