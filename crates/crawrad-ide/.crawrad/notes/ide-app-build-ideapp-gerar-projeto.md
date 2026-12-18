@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::gerar_projeto"
 tags: []
-signature: "pub (super) fn gerar_projeto (& mut self , cx : & mut Cx)"
+signature: "pub (super) fn gerar_projeto (& mut self , cx : & mut Cx , empty : generator :: EmptyHandlers)"
 ---
 
 Writes to disk what the next `Run` will compile — the `Generate`.

@@ -20,7 +20,7 @@ use crawrad_codegen::Relatorio;
 let mut relatorio = Relatorio::default();
 assert_eq!(relatorio.frase_da_poda(), None);
 relatorio.podados.push("btn_click".to_string());
-assert_eq!(relatorio.frase_da_poda(), Some("1 empty handler removed".to_string()));
+assert_eq!(relatorio.frase_da_poda(), Some("1 empty handler removed: btn_click".to_string()));
 ```
 
 `None` when none occurred — in which case the status bar does not mention it, which is the case for

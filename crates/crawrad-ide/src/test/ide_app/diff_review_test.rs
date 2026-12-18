@@ -815,7 +815,7 @@ fn generating_waits_for_the_review_just_like_saving() {
     .expect("propose");
     assert!(app.has_any_pending_diff_review());
 
-    app.gerar_projeto(&mut cx);
+    app.gerar_projeto(&mut cx, crate::ide_app::EmptyHandlers::Remove);
     assert!(
         app.status.as_ref().is_some_and(|s| s
             .to_lowercase()

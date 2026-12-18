@@ -93,7 +93,7 @@ use crawrad_actions::inspector_model::{self as inspector, NameSplitter};
 
 use crawrad_project::notes_panel::NotesPanel;
 /// The activity rail targets — the list that the DSL does **not** have (`crawrad_project::rail`).
-use crawrad_project::rail;
+use crawrad_project::{generator::EmptyHandlers, rail};
 
 /// The Explorer: who owns each file (`crawrad_project::explorer`).
 use crawrad_project::explorer;

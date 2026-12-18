@@ -261,7 +261,7 @@ impl IdeApp {
         let mut local = achar(&unidade);
         let criado = local.is_none();
         if criado {
-            self.gerar_projeto(cx);
+            self.gerar_projeto(cx, EmptyHandlers::Keep);
             if self
                 .status
                 .as_deref()

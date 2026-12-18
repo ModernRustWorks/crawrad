@@ -131,7 +131,7 @@ fn wire_event(l: &mut Live<'_>, args: &Value) -> crawrad_mcp::run_tool::Answer {
     // The bind is applied either way; a refused generation is said, not hidden.
     let mut note = None;
     if !existed {
-        l.app.gerar_projeto(l.cx);
+        l.app.gerar_projeto(l.cx, EmptyHandlers::Keep);
         let status = l.app.status.clone();
         note = status.filter(|s| crawrad_project::generator::refused(s));
     }

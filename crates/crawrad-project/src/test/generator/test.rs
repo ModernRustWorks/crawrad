@@ -132,7 +132,8 @@ fn the_pre_pass_judges_the_disk_the_flush_has_just_written() {
     let typed = read(&user_file(&root)).replace(STUB, &format!("{STUB}\n        self.n += 1;"));
     let mut spy = Spy::typing(&user_file(&root), &typed);
 
-    let plan = prepare(&root, &mut spy, &doc, "meu_app").expect("the generation");
+    let plan =
+        prepare(&root, &mut spy, &doc, "meu_app", EmptyHandlers::Remove).expect("the generation");
 
     assert_eq!(spy.flushed, 1, "the editor was not asked to write itself");
     assert!(
@@ -159,7 +160,8 @@ fn the_stub_nobody_touched_is_still_pruned() {
     let (root, doc) = crate::fixture::mock_project("door-control");
     let mut spy = Spy::quiet();
 
-    let plan = prepare(&root, &mut spy, &doc, "meu_app").expect("the generation");
+    let plan =
+        prepare(&root, &mut spy, &doc, "meu_app", EmptyHandlers::Remove).expect("the generation");
 
     assert_eq!(
         plan.expired
@@ -205,7 +207,8 @@ fn every_expired_link_travels_in_one_transaction() {
     crawrad_codegen::escrever(&root, &files).expect("writing the two stubs");
 
     let mut spy = Spy::quiet();
-    let plan = prepare(&root, &mut spy, &doc, "meu_app").expect("the generation");
+    let plan =
+        prepare(&root, &mut spy, &doc, "meu_app", EmptyHandlers::Remove).expect("the generation");
     assert_eq!(
         plan.expired.len(),
         2,
@@ -239,7 +242,8 @@ fn nothing_expired_means_no_transaction() {
     let (root, doc) = crate::fixture::mock_project("door-no-tx");
     let typed = read(&user_file(&root)).replace(STUB, &format!("{STUB}\n        self.n += 1;"));
     let mut spy = Spy::typing(&user_file(&root), &typed);
-    let plan = prepare(&root, &mut spy, &doc, "meu_app").expect("the generation");
+    let plan =
+        prepare(&root, &mut spy, &doc, "meu_app", EmptyHandlers::Remove).expect("the generation");
     assert!(plan.unlink().is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -255,7 +259,8 @@ fn nothing_expired_means_no_transaction() {
 fn the_whole_door_prunes_writes_and_reports() {
     let (root, doc) = crate::fixture::mock_project("door-round-trip");
     let mut spy = Spy::quiet();
-    let plan = prepare(&root, &mut spy, &doc, "meu_app").expect("the generation");
+    let plan =
+        prepare(&root, &mut spy, &doc, "meu_app", EmptyHandlers::Remove).expect("the generation");
 
     let sentence = write(&root, plan, &mut spy);
 
@@ -298,7 +303,8 @@ fn the_user_file_is_never_overwritten_only_grown() {
     std::fs::write(user_file(&root), &mine).expect("the user typing in his own file");
 
     let mut spy = Spy::quiet();
-    let plan = prepare(&root, &mut spy, &doc, "meu_app").expect("the generation");
+    let plan =
+        prepare(&root, &mut spy, &doc, "meu_app", EmptyHandlers::Remove).expect("the generation");
     let sentence = write(&root, plan, &mut spy);
 
     let after = read(&user_file(&root));
@@ -324,7 +330,14 @@ fn the_user_file_is_never_overwritten_only_grown() {
 fn a_shell_with_no_editor_can_generate() {
     let (root, doc) = crate::fixture::mock_project("door-no-editor");
     let mut no_editor = ();
-    let plan = prepare(&root, &mut no_editor, &doc, "meu_app").expect("the generation");
+    let plan = prepare(
+        &root,
+        &mut no_editor,
+        &doc,
+        "meu_app",
+        EmptyHandlers::Remove,
+    )
+    .expect("the generation");
     assert!(plan.saved.is_none(), "there was no editor to write");
     let sentence = write(&root, plan, &mut no_editor);
     assert!(!refused(&sentence), "{sentence}");
@@ -348,7 +361,7 @@ fn a_refused_flush_aborts_before_anything_is_judged() {
     let (root, doc) = crate::fixture::mock_project("door-refused-flush");
     let mut spy = Spy::refusing("form_main.rs changed on disk");
 
-    let Err(sentence) = prepare(&root, &mut spy, &doc, "meu_app") else {
+    let Err(sentence) = prepare(&root, &mut spy, &doc, "meu_app", EmptyHandlers::Remove) else {
         panic!("generated on top of a file that changed underneath");
     };
 
@@ -404,7 +417,8 @@ fn the_bar_names_the_tab_left_showing_old_text() {
     let (root, doc) = crate::fixture::mock_project("door-stale-tab");
     let mut spy = Spy::quiet();
     spy.stale = vec![designer_file(&root)];
-    let plan = prepare(&root, &mut spy, &doc, "meu_app").expect("the generation");
+    let plan =
+        prepare(&root, &mut spy, &doc, "meu_app", EmptyHandlers::Remove).expect("the generation");
 
     let sentence = write(&root, plan, &mut spy);
 
@@ -675,7 +689,8 @@ fn plan_with_locales_directory_adds_locales_module_to_plan() {
     let mut spy = Spy::quiet();
 
     // 1. Without locales/: plan does not contain src/locales.rs
-    let plan_without = prepare(&root, &mut spy, &doc, "my_app").expect("plan without locales");
+    let plan_without = prepare(&root, &mut spy, &doc, "my_app", EmptyHandlers::Remove)
+        .expect("plan without locales");
     let files_without = plan_without.files.expect("files without locales");
     assert!(
         !files_without
@@ -692,7 +707,8 @@ fn plan_with_locales_directory_adds_locales_module_to_plan() {
     )
     .unwrap();
 
-    let plan_with = prepare(&root, &mut spy, &doc, "my_app").expect("plan with locales");
+    let plan_with =
+        prepare(&root, &mut spy, &doc, "my_app", EmptyHandlers::Remove).expect("plan with locales");
     let files_with = plan_with.files.expect("files with locales");
     let locales_file = files_with
         .iter()
@@ -829,7 +845,8 @@ fn generating_a_project_refreshes_its_runtime_paths() {
     let (root, doc) = crate::fixture::mock_project("refresh-through-write");
     std::fs::write(root.join("Cargo.toml"), STALE_MEMBER).unwrap();
 
-    let plan = prepare(&root, &mut (), &doc, "meu_app").expect("the generation");
+    let plan =
+        prepare(&root, &mut (), &doc, "meu_app", EmptyHandlers::Remove).expect("the generation");
     let _ = write(&root, plan, &mut ());
 
     let after = read(&root.join("Cargo.toml"));
@@ -857,7 +874,7 @@ fn missing_sibling_form_files_are_generated_without_touching_existing_user_file(
         .save(root.join("src/form_order.crawform"))
         .expect("save sibling crawform");
 
-    let plan = prepare(&root, &mut (), &doc, "meu_app").expect("prepare");
+    let plan = prepare(&root, &mut (), &doc, "meu_app", EmptyHandlers::Remove).expect("prepare");
     let sentence = write(&root, plan, &mut ());
     assert!(!refused(&sentence), "unexpected refusal: {sentence}");
     assert!(root.join("src/form_order.designer.rs").is_file());
@@ -868,7 +885,8 @@ fn missing_sibling_form_files_are_generated_without_touching_existing_user_file(
     std::fs::write(root.join("src/form_order.rs"), custom_user).expect("write custom sibling");
     std::fs::remove_file(root.join("src/form_order.designer.rs")).expect("remove designer");
 
-    let plan2 = prepare(&root, &mut (), &doc, "meu_app").expect("prepare again");
+    let plan2 =
+        prepare(&root, &mut (), &doc, "meu_app", EmptyHandlers::Remove).expect("prepare again");
     let sentence2 = write(&root, plan2, &mut ());
     assert!(!refused(&sentence2), "unexpected refusal: {sentence2}");
     assert!(root.join("src/form_order.designer.rs").is_file());
@@ -882,12 +900,64 @@ fn corrupt_sibling_form_returns_refusal_naming_the_form() {
     let (root, doc) = crate::fixture::mock_project("corrupt-sibling");
     std::fs::write(root.join("src/form_broken.crawform"), "{ not valid json").expect("write bad");
 
-    let plan = prepare(&root, &mut (), &doc, "meu_app").expect("prepare");
+    let plan = prepare(&root, &mut (), &doc, "meu_app", EmptyHandlers::Remove).expect("prepare");
     let sentence = write(&root, plan, &mut ());
     assert!(refused(&sentence), "expected refusal, got: {sentence}");
     assert!(
         sentence.contains("form_broken"),
         "refusal should name the failing form: {sentence}"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn keep_empty_handlers_preserves_existing_empty_stub_when_wiring_another() {
+    let (root, mut doc) = crate::fixture::mock_project("keep-empty-handlers");
+    let mut second = crawrad_ir::Node::new("btn2", "Button");
+    second.set_name("btn_cancel");
+    second.set_text("&Cancel");
+    second.set_rect(crawrad_ir::Rect::new(140.0, 96.0, 96.0, 32.0));
+    second
+        .events
+        .insert("on_click".into(), "btn_cancelClick".into());
+    doc.add_child("form_main", second).expect("the button");
+
+    let plan_keep = prepare(&root, &mut (), &doc, "meu_app", EmptyHandlers::Keep)
+        .expect("prepare keeping handlers");
+    assert!(
+        plan_keep.expired.is_empty(),
+        "EmptyHandlers::Keep must not expire any binding: {:?}",
+        plan_keep.expired
+    );
+    let files_keep = plan_keep.files.as_ref().expect("planned files");
+    let planned_user = files_keep
+        .iter()
+        .find(|f| f.caminho == Path::new("src/form_main.rs"))
+        .expect("planned user file");
+    assert!(
+        planned_user.adicoes.iter().any(|a| a.nome_da_fn == HANDLER),
+        "planned user file must still contain {HANDLER}"
+    );
+
+    let sentence = write(&root, plan_keep, &mut ());
+    assert!(!refused(&sentence), "unexpected refusal: {sentence}");
+    let disk_user = read(&user_file(&root));
+    assert!(
+        disk_user.contains(HANDLER) && disk_user.contains("btn_cancelClick"),
+        "writing with Keep must preserve {HANDLER} and add btn_cancelClick:\n{disk_user}"
+    );
+
+    let plan_remove = prepare(&root, &mut (), &doc, "meu_app", EmptyHandlers::Remove)
+        .expect("prepare removing handlers");
+    let expired_names: Vec<&str> = plan_remove
+        .expired
+        .iter()
+        .map(|d| d.handler.as_str())
+        .collect();
+    assert!(
+        expired_names.contains(&HANDLER),
+        "EmptyHandlers::Remove must name {HANDLER} in expired: {expired_names:?}"
     );
 
     let _ = std::fs::remove_dir_all(&root);

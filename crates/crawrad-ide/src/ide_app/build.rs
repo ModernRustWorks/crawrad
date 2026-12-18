@@ -173,7 +173,7 @@ impl IdeApp {
         }
         let salvo = self.status.take().unwrap_or_default();
         let antes = self.host.doc().map(|d| d.revision());
-        self.gerar_projeto(cx);
+        self.gerar_projeto(cx, generator::EmptyHandlers::Remove);
         let gerado = self.status.take().unwrap_or_default();
         self.status = Some(format!("{salvo} — {gerado}"));
         if self.host.doc().map(|d| d.revision()) != antes
@@ -346,13 +346,13 @@ impl IdeApp {
         if self.host.doc().is_none() {
             return self.save_before_build(cx);
         }
-        self.gerar_projeto(cx);
+        self.gerar_projeto(cx, generator::EmptyHandlers::Remove);
         let status = self.status.as_deref();
         !status.is_some_and(generator::refused)
     }
 
     #[note("ide-app-build-ideapp-gerar-projeto")]
-    pub(super) fn gerar_projeto(&mut self, cx: &mut Cx) {
+    pub(super) fn gerar_projeto(&mut self, cx: &mut Cx, empty: generator::EmptyHandlers) {
         // Generating rewrites the user's files. With a diff review pending it
         // threw the review's own rendering away — the proposed line vanished
         // from the editor while the bar at the top went on offering to accept
@@ -378,7 +378,7 @@ impl IdeApp {
         // The package name comes out BEFORE the document: it requires all of `&self`.
         let pacote = generator::package_name_in(&destino);
         let plano = match self.host.doc() {
-            Some(d) => generator::prepare(&destino, &mut (), &d.own_ir(), &pacote),
+            Some(d) => generator::prepare(&destino, &mut (), &d.own_ir(), &pacote, empty),
             None => {
                 self.status = Some(generator::refusal(generator::NO_DOCUMENT));
                 return;

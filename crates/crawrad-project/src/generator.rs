@@ -210,7 +210,7 @@ pub fn preview_plan(
     editing: &dyn Fn(&Path) -> Option<String>,
 ) -> Result<Vec<crawrad_codegen::Arquivo>, crawrad_codegen::Erro> {
     let package = member.map(package_name_in).unwrap_or_else(|| "app".into());
-    plan_with_prepass(member, ir, &package, editing).1
+    plan_with_prepass(member, ir, &package, editing, EmptyHandlers::Remove).1
 }
 
 /// Applies an immediate event-handler rename to the form's unit on disk and any
@@ -321,12 +321,20 @@ pub(crate) fn load_bases(destination: Option<&Path>, ir: &Document) -> Vec<Docum
     bases
 }
 
+#[note("generator-emptyhandlers")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyHandlers {
+    Remove,
+    Keep,
+}
+
 #[note("generator-plan-with-prepass")]
 pub fn plan_with_prepass(
     destination: Option<&Path>,
     ir: &Document,
     package: &str,
     editing: &dyn Fn(&Path) -> Option<String>,
+    empty: EmptyHandlers,
 ) -> (
     Vec<crawrad_codegen::Desligamento>,
     Result<Vec<crawrad_codegen::Arquivo>, crawrad_codegen::Erro>,
@@ -357,9 +365,12 @@ pub fn plan_with_prepass(
         }
         _ => None,
     };
-    let expired = destination
-        .map(|d| crawrad_codegen::stale_bindings_editing(d, ir, editing))
-        .unwrap_or_default();
+    let expired = match empty {
+        EmptyHandlers::Remove => destination
+            .map(|d| crawrad_codegen::stale_bindings_editing(d, ir, editing))
+            .unwrap_or_default(),
+        EmptyHandlers::Keep => Vec::new(),
+    };
     let has_locales = destination.is_some_and(|d| !crate::locales::read_all(d).is_empty());
     let _scope = crawrad_codegen::LocalesScope::new(has_locales);
     let _mobile = crawrad_codegen::MobileScope::new(destination.and_then(mobile_crate_ident));
@@ -563,11 +574,12 @@ pub fn prepare(
     pending: &mut dyn PendingEdits,
     ir: &Document,
     package: &str,
+    empty: EmptyHandlers,
 ) -> Result<Plan, String> {
     // THIS LINE COMES FIRST. Moving it after `plan_with_prepass` gives the bug
     // back whole.
     let saved = pending.flush().map_err(refusal)?;
-    let (expired, files) = plan_with_prepass(Some(destination), ir, package, &|_| None);
+    let (expired, files) = plan_with_prepass(Some(destination), ir, package, &|_| None, empty);
     Ok(Plan {
         saved,
         expired,

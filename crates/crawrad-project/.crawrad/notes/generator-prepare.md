@@ -7,7 +7,7 @@ author:
 created: 
 title: "prepare"
 tags: []
-signature: "pub fn prepare (destination : & Path , pending : & mut dyn PendingEdits , ir : & Document , package : & str ,) -> Result < Plan , String >"
+signature: "pub fn prepare (destination : & Path , pending : & mut dyn PendingEdits , ir : & Document , package : & str , empty : EmptyHandlers ,) -> Result < Plan , String >"
 ---
 
 Prepares a generation plan by flushing editor edits and evaluating disk state.
@@ -63,9 +63,9 @@ Returns an error string with [`FAILURE_PREFIX`] if flushing pending edits fails.
 ```rust
 use std::path::Path;
 use crawrad_ir::Document;
-use crawrad_project::generator::prepare;
+use crawrad_project::generator::{EmptyHandlers, prepare};
 
 let doc = Document::new("MainForm", "Form");
-let plan = prepare(Path::new("."), &mut (), &doc, "app");
+let plan = prepare(Path::new("."), &mut (), &doc, "app", EmptyHandlers::Remove);
 assert!(plan.is_ok());
 ```
