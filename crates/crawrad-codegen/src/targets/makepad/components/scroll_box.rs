@@ -22,6 +22,13 @@ impl MakepadComponentCodegen for ScrollBoxCodegen {
         "ScrollBox"
     }
 
+    fn paged_list(&self) -> Option<(&'static str, Option<&'static str>)> {
+        Some((
+            "crawrad_scroll_box",
+            Some("use crawrad_runtime_makepad::touch_scroll::CrawradScrollBoxWidgetRefExt;\n"),
+        ))
+    }
+
     // `CrawradScrollBox` implements `crawrad_disabled!` to refuse input and
     // greys out through the `{name}_dim` layer. See the note on `needs_dim_overlay`.
     fn needs_dim_overlay(&self) -> bool {

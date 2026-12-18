@@ -4,6 +4,7 @@
 //! Rows display their caption in the first column and sub-items in subsequent columns.
 //! Virtualization is handled via Makepad's `PortalList`.
 
+use crate::pagination::LoadMore;
 use makepad_widgets::*;
 
 live_design! {
@@ -104,11 +105,25 @@ live_design! {
                     c7 = <GridCell> { visible: false, width: 80.0, height: Fill, padding: { left: 6.0, right: 6.0 }, align: { x: 0.0, y: 0.5 }, show_bg: false, draw_bg: { color: #0000 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #ffffff, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" } }
                 }
             }
+            footer = <View> {
+                width: Fill, height: 44.0, margin: 0.0,
+                align: { x: 0.5, y: 0.5 },
+                lbl = <Label> {
+                    width: Fit, height: Fit,
+                    draw_text: {
+                        color: (CRAWRAD_COLOR_SUBTLE_TEXT),
+                        text_style: <THEME_FONT_REGULAR> { font_size: 12.0 }
+                    }
+                    text: "Loading more…"
+                }
+            }
         }
     }
 }
 
+use crate::drop_list::is_phone;
 use crate::list::ListLook;
+use crate::screens::ScreenPlatform;
 
 #[note("list-view-listviewcolumn")]
 pub type ListViewColumn = (String, f32, String);
@@ -178,6 +193,8 @@ pub enum CrawradListViewAction {
     DoubleClicked(usize),
     /// The user clicked the header of column `.0`.
     ColumnClicked(usize),
+    /// The user scrolled to the end of the list on a phone with `load_more` enabled.
+    ReachedEnd,
     None,
 }
 
@@ -214,6 +231,8 @@ pub struct CrawradListView {
     styled: RowStamps,
     #[rust]
     last_click_time: ClickRecord,
+    #[rust]
+    load_more: LoadMore,
     #[live(false)]
     // Disabled controls refuse input; see `enabled::crawrad_disabled`.
     pub disabled: bool,
@@ -230,6 +249,13 @@ impl Widget for CrawradListView {
         if !self.visible {
             // Invisible, skip event.
             return;
+        }
+        if self.load_more.fired(event) {
+            cx.widget_action(
+                self.widget_uid(),
+                &scope.path,
+                CrawradListViewAction::ReachedEnd,
+            );
         }
         let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
         if self.show_column_headers {
@@ -280,13 +306,28 @@ impl Widget for CrawradListView {
             return DrawStep::done();
         }
         self.sync_header(cx);
+        let phone = is_phone(ScreenPlatform::current(), cx.current_pass_size().x);
+        let show_footer = phone && self.load_more.on() && !self.items.is_empty();
+        let total = if show_footer {
+            self.items.len() + 1
+        } else {
+            self.items.len()
+        };
+        let mut last_drawn: Option<usize> = None;
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = step.as_portal_list().borrow_mut() {
-                list.set_item_range(cx, 0, self.items.len());
+                list.set_item_range(cx, 0, total);
                 while let Some(i) = list.next_visible_item(cx) {
+                    if show_footer && i == self.items.len() {
+                        let footer = list.item(cx, i, live_id!(footer));
+                        footer.draw_all(cx, scope);
+                        last_drawn = Some(last_drawn.map_or(i, |m| m.max(i)));
+                        continue;
+                    }
                     let Some(item) = self.items.get(i).cloned() else {
                         continue;
                     };
+                    last_drawn = Some(last_drawn.map_or(i, |m| m.max(i)));
                     let is_sel = self.selected == Some(i);
                     let template = if is_sel {
                         live_id!(row_selected)
@@ -303,6 +344,16 @@ impl Widget for CrawradListView {
                     row.draw_all(cx, scope);
                 }
             }
+        }
+        if let Some(last) = last_drawn
+            && crate::pagination::should_signal_end(
+                last,
+                self.items.len(),
+                show_footer,
+                self.load_more.pending(),
+            )
+        {
+            self.load_more.request(cx);
         }
         DrawStep::done()
     }
@@ -604,6 +655,21 @@ impl CrawradListViewRef {
             CrawradListViewAction::ColumnClicked(i) => Some(i),
             _ => None,
         })
+    }
+
+    pub fn set_load_more(&self, cx: &mut Cx, load_more: bool) {
+        if let Some(mut inner) = self.borrow_mut()
+            && inner.load_more.set(load_more)
+        {
+            inner.view.redraw(cx);
+        }
+    }
+
+    pub fn reached_end(&self, actions: &Actions) -> bool {
+        actions
+            .filter_widget_actions(self.widget_uid())
+            .map(|a| a.cast())
+            .any(|a| matches!(a, CrawradListViewAction::ReachedEnd))
     }
 
     fn first(

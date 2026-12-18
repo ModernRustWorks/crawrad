@@ -6,6 +6,9 @@
 //! past [`DRAG_SLOP`] and updates the view's scroll position, and
 //! [`CrawradScrollBars`] hides the bars on Android where a finger scrolls.
 
+use crate::drop_list::is_phone;
+use crate::pagination::LoadMore;
+use crate::screens::ScreenPlatform;
 use makepad_widgets::makepad_platform::event::{TouchPoint, TouchState};
 use makepad_widgets::*;
 
@@ -57,6 +60,10 @@ live_design! {
                 }
                 return sdf.result
             }
+        }
+        draw_footer: {
+            color: (CRAWRAD_COLOR_SUBTLE_TEXT),
+            text_style: <THEME_FONT_REGULAR> { font_size: 12.0 }
         }
     }
 }
@@ -143,6 +150,21 @@ pub fn clamp_scroll(pos: DVec2, delta: DVec2, content: DVec2, view: DVec2) -> DV
     )
 }
 
+/// Whether `pos_y` is within 44 lp of `content_height - view_height`.
+pub fn scroll_reached_end(pos_y: f64, content_height: f64, view_height: f64) -> bool {
+    if view_height <= 0.0 || content_height <= 0.0 {
+        return false;
+    }
+    let max_scroll = (content_height - view_height).max(0.0);
+    pos_y >= max_scroll - 44.0
+}
+
+#[derive(Clone, Debug, DefaultNone)]
+pub enum CrawradScrollBoxAction {
+    ReachedEnd,
+    None,
+}
+
 /// A scrollable container that also scrolls when its content is dragged by a finger.
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradScrollBox {
@@ -157,10 +179,14 @@ pub struct CrawradScrollBox {
     pub content_width: f64,
     #[live(0.0)]
     pub content_height: f64,
+    #[live]
+    draw_footer: DrawText,
     #[rust]
     drag: DragScroll,
     #[rust]
     pos: DVec2,
+    #[rust]
+    load_more: LoadMore,
 }
 
 impl Widget for CrawradScrollBox {
@@ -170,6 +196,13 @@ impl Widget for CrawradScrollBox {
         // hidden or disabled, the box and its children take no input
         if self.disabled || !self.visible {
             return;
+        }
+        if self.load_more.fired(event) {
+            cx.widget_action(
+                self.widget_uid(),
+                &scope.path,
+                CrawradScrollBoxAction::ReachedEnd,
+            );
         }
         let dragged = match event {
             Event::TouchUpdate(e) if !crate::drop_list::is_open() => {
@@ -195,7 +228,33 @@ impl Widget for CrawradScrollBox {
         if !self.visible {
             return DrawStep::done();
         }
-        self.view.draw_walk(cx, scope, walk)
+        let step = self.view.draw_walk(cx, scope, walk);
+        let rect = self.view.area().rect(cx);
+        let phone = is_phone(ScreenPlatform::current(), cx.current_pass_size().x);
+        if phone && self.load_more.on() && rect.size.y > 0.0 {
+            let text = "Loading more…";
+            let measured = self
+                .draw_footer
+                .layout(cx, 0.0, 0.0, None, false, Align::default(), text)
+                .size_in_lpxs;
+            let footer_h = 44.0;
+            let content_h = if self.content_height > 0.0 {
+                self.content_height
+            } else {
+                rect.size.y
+            };
+            if content_h - self.pos.y <= rect.size.y + footer_h {
+                let x = rect.pos.x + (rect.size.x - f64::from(measured.width)) * 0.5;
+                let y = rect.pos.y
+                    + (content_h - self.pos.y - footer_h * 0.5 - f64::from(measured.height) * 0.5)
+                        .clamp(0.0, (rect.size.y - f64::from(measured.height)).max(0.0));
+                self.draw_footer.draw_abs(cx, dvec2(x, y), text);
+            }
+            if scroll_reached_end(self.pos.y, content_h, rect.size.y) && !self.load_more.pending() {
+                self.load_more.request(cx);
+            }
+        }
+        step
     }
 }
 
@@ -258,6 +317,21 @@ impl CrawradScrollBoxRef {
         inner.visible = visible;
         inner.view.set_visible(cx, visible);
         inner.redraw(cx);
+    }
+
+    pub fn set_load_more(&self, cx: &mut Cx, load_more: bool) {
+        if let Some(mut inner) = self.borrow_mut()
+            && inner.load_more.set(load_more)
+        {
+            inner.view.redraw(cx);
+        }
+    }
+
+    pub fn reached_end(&self, actions: &Actions) -> bool {
+        actions
+            .filter_widget_actions(self.widget_uid())
+            .map(|a| a.cast())
+            .any(|a| matches!(a, CrawradScrollBoxAction::ReachedEnd))
     }
 }
 

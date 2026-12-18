@@ -232,6 +232,9 @@ pub const EXTRA_FIELDS: &[(&str, &str, &str)] = &[
     // `makepad.title` is this target's alone, and code sets it: a pushed screen
     // shows what it was opened with.
     ("ToolBar", "title", "String"),
+    // True only while `OnChange` runs because a linked list reached its end:
+    // the handler appends the next page instead of replacing the rows.
+    ("Pagination", "appending", "bool"),
 ];
 
 #[note("targets-makepad-state-fields-of")]

@@ -33,6 +33,10 @@ impl MakepadComponentCodegen for ListBoxCodegen {
         Some("crawrad_list_box")
     }
 
+    fn paged_list(&self) -> Option<(&'static str, Option<&'static str>)> {
+        Some(("crawrad_list_box", None))
+    }
+
     fn struct_definition(&self) -> String {
         struct_definition()
     }

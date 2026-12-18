@@ -737,3 +737,38 @@ fn small_touch_target_warns_only_on_mobile() {
     assert_eq!(f[0].rule, Rule::SmallTouchTarget);
     assert_eq!(f[0].nodes, ["bc1"]);
 }
+
+#[test]
+fn pagination_without_list_warns_only_on_mobile() {
+    let reg = Registry::builtin();
+    let mut doc = form();
+    add(
+        &mut doc,
+        "form1",
+        "pag1",
+        "Pagination",
+        Rect::new(8.0, 8.0, 280.0, 28.0),
+    );
+
+    assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Desktop]), []);
+
+    let f = check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].rule, Rule::PaginationWithoutList);
+    assert!(!f[0].rule.is_error());
+    assert_eq!(f[0].rule.label(), "Pagination without list");
+    assert_eq!(f[0].nodes, ["pag1"]);
+    assert_eq!(f[0].prop, Some("list"));
+    assert_eq!(
+        f[0].text,
+        "Pagination on a phone: link it to a List for infinite scroll"
+    );
+    assert_eq!(f[0].fix, None);
+
+    doc.nodes
+        .get_mut("pag1")
+        .unwrap()
+        .props
+        .insert("list".into(), Value::Ref("list1".into()));
+    assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]), []);
+}

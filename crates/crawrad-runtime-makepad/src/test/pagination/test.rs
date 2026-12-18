@@ -126,3 +126,41 @@ fn test_pagination_slot_layout_keeps_natural_width_when_wide() {
         "tall control with plenty of width must use PAGINATION_CELL, not height"
     );
 }
+
+#[test]
+fn should_signal_end_gates_on_last_item_load_more_and_pending() {
+    assert!(!should_signal_end(0, 0, true, false));
+    assert!(!should_signal_end(8, 10, true, false));
+    assert!(should_signal_end(9, 10, true, false));
+    assert!(should_signal_end(10, 10, true, false));
+    assert!(!should_signal_end(9, 10, false, false));
+    assert!(!should_signal_end(9, 10, true, true));
+}
+
+#[test]
+fn set_load_more_state_clears_pending_for_next_page() {
+    let mut load_more = false;
+    let mut pending = false;
+    assert!(!set_load_more_state(&mut load_more, &mut pending, false));
+
+    assert!(set_load_more_state(&mut load_more, &mut pending, true));
+    assert!(load_more);
+    assert!(!pending);
+
+    pending = true;
+    assert!(set_load_more_state(&mut load_more, &mut pending, true));
+    assert!(load_more);
+    assert!(!pending);
+
+    assert!(set_load_more_state(&mut load_more, &mut pending, false));
+    assert!(!load_more);
+    assert!(!pending);
+}
+
+#[test]
+fn phone_compact_helpers_format_label_and_touch_arrows() {
+    assert_eq!(phone_page_label(2, 10), "3 / 10");
+    assert_eq!(phone_page_label(99, 10), "10 / 10");
+    assert_eq!(phone_compact_arrows(390.0), (0.0, 44.0, 346.0));
+    assert_eq!(phone_compact_arrows(60.0), (0.0, 30.0, 30.0));
+}

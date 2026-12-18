@@ -84,6 +84,9 @@ pub const ROW_SOURCE: &str = "DbRowSource";
 #[note("props-db-dataset")]
 pub const DB_DATASET: &str = "DbDataset";
 
+/// The capability a scrollable list or box answers to when driven by a Pagination.
+pub const PAGINATION_LIST: &str = "PaginationList";
+
 #[note("props-align-options")]
 pub const ALIGN_OPTIONS: &[&str] = &["None", "Top", "Bottom", "Left", "Right", "Client"];
 
@@ -503,6 +506,18 @@ impl Props {
             PropKind::Reference(WIN_CONTROL),
         )
         .references(WIN_CONTROL)
+    }
+
+    /// The scrollable list or box a Pagination drives as infinite scroll on a phone.
+    pub fn list() -> PropDesc {
+        PropDesc::new_typed(
+            "list",
+            "List",
+            Value::Ref(String::new()),
+            Category::Behavior,
+            PropKind::Reference(PAGINATION_LIST),
+        )
+        .references(PAGINATION_LIST)
     }
 
     #[note("props-props-dataset")]
