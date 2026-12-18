@@ -617,3 +617,58 @@ fn a_grid_on_a_phone_form_warns_only_on_mobile_narrower_than_600() {
         .set_rect(Rect::new(0.0, 0.0, 600.0, 900.0));
     assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]), []);
 }
+
+#[test]
+fn a_network_database_connection_warns_only_on_mobile() {
+    let mut doc = form();
+    let conn = add(
+        &mut doc,
+        "form1",
+        "conn1",
+        "Connection",
+        Rect::new(8.0, 8.0, 32.0, 32.0),
+    );
+    conn.props
+        .insert("url".into(), Value::Str("postgres://host/db".into()));
+    let reg = Registry::builtin();
+
+    // Desktop project gets no warning.
+    assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Desktop]), []);
+
+    // Mobile project gets the non-blocking warning.
+    let f = check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].rule, Rule::NetworkDbOnPhone);
+    assert!(!f[0].rule.is_error());
+    assert_eq!(f[0].nodes, ["conn1"]);
+    assert_eq!(f[0].prop, Some("url"));
+    assert_eq!(
+        f[0].text,
+        "Network database on a phone: put an API in between"
+    );
+    assert_eq!(f[0].fix, None);
+
+    for url in ["mysql://host/db", "sqlserver://host/db"] {
+        doc.nodes
+            .get_mut("conn1")
+            .unwrap()
+            .props
+            .insert("url".into(), Value::Str(url.into()));
+        let f = check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]);
+        assert_eq!(f.len(), 1, "{url}: {f:?}");
+        assert_eq!(f[0].rule, Rule::NetworkDbOnPhone);
+    }
+
+    for url in ["sqlite://app.db", "app.db", ""] {
+        doc.nodes
+            .get_mut("conn1")
+            .unwrap()
+            .props
+            .insert("url".into(), Value::Str(url.into()));
+        assert_eq!(
+            check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]),
+            [],
+            "{url}"
+        );
+    }
+}
