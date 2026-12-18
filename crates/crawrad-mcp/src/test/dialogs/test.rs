@@ -63,7 +63,7 @@ fn a_repeated_row_expands_with_its_label() {
         all.iter()
             .filter(|c| c.name.starts_with("np_card_"))
             .count(),
-        8
+        10
     );
     assert!(
         !all.iter().any(|c| c.name.contains("{i}")),

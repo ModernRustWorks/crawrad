@@ -2,7 +2,7 @@ use makepad_widgets::{KeyCode, dvec2, vec4};
 
 use crate::game::{
     Ctx, Entity, Key, Look, TouchMapper, key_from_makepad, letterbox, parse_hex_color,
-    touch_drag_key,
+    touch_stick_keys,
 };
 
 #[test]
@@ -74,21 +74,58 @@ fn key_mapping_covers_supported_keys() {
 }
 
 #[test]
-fn touch_drag_and_tap_mapping() {
-    assert_eq!(touch_drag_key(100.0, -10.0, 800.0), Some(Key::W));
-    assert_eq!(touch_drag_key(100.0, 10.0, 800.0), Some(Key::S));
-    assert_eq!(touch_drag_key(600.0, -10.0, 800.0), Some(Key::Up));
-    assert_eq!(touch_drag_key(600.0, 10.0, 800.0), Some(Key::Down));
+fn touch_stick_and_tap_mapping() {
+    assert_eq!(
+        touch_stick_keys(dvec2(-20.0, -20.0), true),
+        [Some(Key::A), Some(Key::W)]
+    );
+    assert_eq!(
+        touch_stick_keys(dvec2(20.0, 20.0), true),
+        [Some(Key::D), Some(Key::S)]
+    );
+    assert_eq!(
+        touch_stick_keys(dvec2(20.0, 0.0), false),
+        [Some(Key::Right), None]
+    );
+    assert_eq!(
+        touch_stick_keys(dvec2(-20.0, 20.0), false),
+        [Some(Key::Left), Some(Key::Down)]
+    );
+    assert_eq!(touch_stick_keys(dvec2(4.0, -4.0), true), [None, None]);
 
+    // Tap -> Space
     let mut tap = TouchMapper::default();
-    tap.down(1, dvec2(100.0, 100.0));
-    assert_eq!(tap.moved(1, dvec2(102.0, 102.0), 0.0, 800.0), None);
+    tap.down(1, dvec2(100.0, 100.0), 0.0, 800.0);
+    assert_eq!(tap.moved(1, dvec2(102.0, 102.0)), [None, None]);
     assert_eq!(tap.up(1), Some(Key::Space));
+    assert_eq!(tap.active_keys(), [None, None]);
 
-    let mut drag = TouchMapper::default();
-    drag.down(2, dvec2(100.0, 200.0));
-    assert_eq!(drag.moved(2, dvec2(100.0, 180.0), 0.0, 800.0), Some(Key::W));
-    assert_eq!(drag.up(2), None);
+    // Drag right on the right half holds Right only
+    let mut right_drag = TouchMapper::default();
+    right_drag.down(2, dvec2(600.0, 200.0), 0.0, 800.0);
+    assert_eq!(
+        right_drag.moved(2, dvec2(620.0, 202.0)),
+        [Some(Key::Right), None]
+    );
+    assert_eq!(right_drag.up(2), None);
+    assert_eq!(right_drag.active_keys(), [None, None]);
+
+    // Drag up-left on the left half holds A and W, back inside slop releases both,
+    // side is fixed at touch-down even if the finger crosses the middle, and release clears everything.
+    let mut left_drag = TouchMapper::default();
+    left_drag.down(3, dvec2(350.0, 200.0), 0.0, 800.0);
+    assert_eq!(
+        left_drag.moved(3, dvec2(330.0, 180.0)),
+        [Some(Key::A), Some(Key::W)]
+    );
+    assert_eq!(left_drag.moved(3, dvec2(352.0, 198.0)), [None, None]);
+    assert_eq!(
+        left_drag.moved(3, dvec2(500.0, 220.0)),
+        [Some(Key::D), Some(Key::S)]
+    );
+    assert_eq!(left_drag.active_keys(), [Some(Key::D), Some(Key::S)]);
+    assert_eq!(left_drag.up(3), None);
+    assert_eq!(left_drag.active_keys(), [None, None]);
 }
 
 #[test]

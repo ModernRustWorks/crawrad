@@ -1,6 +1,6 @@
 use super::*;
 use crate::installed_templates;
-use crate::project_template::{TEMPLATES, category_counts, template_in_category};
+use crate::project_template::{CATEGORY_NAMES, TEMPLATES, category_counts, template_in_category};
 use std::path::PathBuf;
 
 struct TempGuard(PathBuf);
@@ -161,13 +161,12 @@ fn install_remove_and_create() {
 #[test]
 fn category_counts_matches_templates() {
     let counts = category_counts(3);
-    assert_eq!(counts.len(), 9);
+    assert_eq!(counts.len(), CATEGORY_NAMES.len());
     assert_eq!(counts[0], "3");
     for (cat, count_str) in counts.iter().enumerate().skip(1) {
         let expected = TEMPLATES
             .iter()
-            .enumerate()
-            .filter(|(idx, def)| template_in_category(cat, *idx, def))
+            .filter(|def| template_in_category(cat, def))
             .count();
         assert_eq!(count_str, &expected.to_string(), "category {cat}");
     }

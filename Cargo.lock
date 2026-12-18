@@ -1480,6 +1480,7 @@ dependencies = [
  "crawrad-codegen",
  "crawrad-component",
  "crawrad-doc",
+ "crawrad-game",
  "crawrad-ir",
  "crawrad-manifest-gen",
  "crawrad-note",

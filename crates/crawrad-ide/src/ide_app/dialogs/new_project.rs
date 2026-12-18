@@ -44,12 +44,16 @@ impl IdeApp {
         let pasta_padrao =
             workspace::initial_project_parent(self.welcome.first().map(PathBuf::as_path));
         let mut favs = HashSet::new();
-        favs.insert(0); // GUI Application favorited
-        favs.insert(5); // Multi-window Desktop
+        if let Some(idx) = project_template::template_index("gui_app") {
+            favs.insert(idx);
+        }
+        if let Some(idx) = project_template::template_index("multiwindow_app") {
+            favs.insert(idx);
+        }
 
         self.novo_projeto = Some(NovoProjetoDados {
-            categoria_filtro: 1, // Desktop active by default as in the reference
-            template_selecionado: 0,
+            categoria_filtro: project_template::TemplateCategory::Desktop.row(),
+            template_selecionado: project_template::template_index("gui_app").unwrap_or(0),
             busca: String::new(),
             framework: crawrad_codegen::AlvoGerador::Makepad,
             nome: "my_app".to_string(),
@@ -272,6 +276,7 @@ impl IdeApp {
                 &q,
             );
             dlg.widget(&card_id).set_visible(cx, visivel);
+            dlg.label(&title_id).set_text(cx, def.name);
 
             if visivel {
                 let is_sel = idx == dados.template_selecionado;
@@ -290,7 +295,6 @@ impl IdeApp {
                 card.set_colors(cx, cor_card, cor_borda);
 
                 dlg.label(&icon_id).set_text(cx, def.icon);
-                dlg.label(&title_id).set_text(cx, def.name);
                 let is_fav = dados.favoritos.contains(&idx);
                 dlg.button(&fav_id)
                     .set_text(cx, if is_fav { "★" } else { "☆" });
@@ -326,6 +330,8 @@ impl IdeApp {
             let (fw_name, fw_dep) = (chosen.name, chosen.crate_dep);
             dlg.view(id!(np_fw_section)).set_visible(cx, with_fw);
             dlg.view(id!(np_fw_none)).set_visible(cx, !with_fw);
+            dlg.label(id!(np_fw_none_text))
+                .set_text(cx, project_template::no_framework_note(tpl));
             // The palette's own ListBox lists the catalogue
             let lb = dlg.widget(id!(np_fw_list)).as_crawrad_list_box();
             dlg.widget(id!(np_fw_list)).set_visible(cx, with_fw);
@@ -538,15 +544,17 @@ impl IdeApp {
         if dlg.button(id!(np_tpl_source)).clicked(actions) {
             dados.fonte_templates = (dados.fonte_templates + 1) % 2;
             if dados.fonte_templates == 1 {
-                dados.categoria_filtro = 7; // Examples / Custom
-                dados.template_selecionado = 7;
+                dados.categoria_filtro = project_template::TemplateCategory::Examples.row();
+                dados.template_selecionado =
+                    project_template::template_index("custom_template").unwrap_or(0);
                 if dados.custom.is_none() {
                     dados.custom = installed_templates::default_store()
                         .map(custom_templates::CustomTemplates::open);
                 }
             } else {
-                dados.categoria_filtro = 1; // Desktop
-                dados.template_selecionado = 0;
+                dados.categoria_filtro = project_template::TemplateCategory::Desktop.row();
+                dados.template_selecionado =
+                    project_template::template_index("gui_app").unwrap_or(0);
             }
             mudou = true;
         }

@@ -229,62 +229,64 @@ pub fn key_from_makepad(code: KeyCode) -> Option<Key> {
     }
 }
 
-/// Maps a drag delta `dy` at horizontal position `x` in a view of `view_w` to a directional [`Key`].
-#[note("game-touch-drag-key")]
-pub fn touch_drag_key(x: f64, dy: f64, view_w: f64) -> Option<Key> {
-    if dy == 0.0 {
-        return None;
-    }
-    let left_half = x < view_w * 0.5;
-    match (left_half, dy < 0.0) {
-        (true, true) => Some(Key::W),
-        (true, false) => Some(Key::S),
-        (false, true) => Some(Key::Up),
-        (false, false) => Some(Key::Down),
-    }
+/// Maps a drag `offset` from touch-down to horizontal and vertical directional [`Key`]s.
+#[note("game-touch-stick-keys")]
+pub fn touch_stick_keys(offset: DVec2, left_half: bool) -> [Option<Key>; 2] {
+    let horiz = if offset.x < -DRAG_SLOP {
+        Some(if left_half { Key::A } else { Key::Left })
+    } else if offset.x > DRAG_SLOP {
+        Some(if left_half { Key::D } else { Key::Right })
+    } else {
+        None
+    };
+    let vert = if offset.y < -DRAG_SLOP {
+        Some(if left_half { Key::W } else { Key::Up })
+    } else if offset.y > DRAG_SLOP {
+        Some(if left_half { Key::S } else { Key::Down })
+    } else {
+        None
+    };
+    [horiz, vert]
 }
 
-/// Pure single-finger touch tracker that maps taps to `Space` and drags to `W/S` or `Up/Down`.
+/// Pure single-finger touch tracker that maps taps to `Space` and drags to a virtual stick (`W/A/S/D` or arrows).
 #[note("game-touch-mapper")]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TouchMapper {
     uid: Option<u64>,
     start: DVec2,
-    last: DVec2,
+    left_half: bool,
     dragging: bool,
-    active_key: Option<Key>,
+    active_keys: [Option<Key>; 2],
 }
 
 impl TouchMapper {
-    /// Records a finger touching down at `pos`.
-    pub fn down(&mut self, uid: u64, pos: DVec2) {
+    /// Records a finger touching down at `pos` inside a view at `origin_x` of width `view_w`.
+    pub fn down(&mut self, uid: u64, pos: DVec2, origin_x: f64, view_w: f64) {
         if self.uid.is_some() {
             return;
         }
         self.uid = Some(uid);
         self.start = pos;
-        self.last = pos;
+        self.left_half = (pos.x - origin_x) < view_w * 0.5;
         self.dragging = false;
-        self.active_key = None;
+        self.active_keys = [None; 2];
     }
 
-    /// Updates the tracked finger at `pos` inside a view of `view_w` and `origin_x`.
-    pub fn moved(&mut self, uid: u64, pos: DVec2, origin_x: f64, view_w: f64) -> Option<Key> {
+    /// Updates the tracked finger at `pos` and returns the active `[horizontal, vertical]` stick keys.
+    pub fn moved(&mut self, uid: u64, pos: DVec2) -> [Option<Key>; 2] {
         if self.uid != Some(uid) {
-            return None;
+            return [None; 2];
         }
+        let offset = pos - self.start;
         if !self.dragging {
-            if (pos - self.start).length() <= DRAG_SLOP {
-                return self.active_key;
+            if offset.length() <= DRAG_SLOP {
+                return self.active_keys;
             }
             self.dragging = true;
         }
-        let dy = pos.y - self.last.y;
-        self.last = pos;
-        if let Some(k) = touch_drag_key(pos.x - origin_x, dy, view_w) {
-            self.active_key = Some(k);
-        }
-        self.active_key
+        self.active_keys = touch_stick_keys(offset, self.left_half);
+        self.active_keys
     }
 
     /// Releases the tracked finger; returns `Some(Key::Space)` when it was a tap.
@@ -297,9 +299,9 @@ impl TouchMapper {
         tap.then_some(Key::Space)
     }
 
-    /// Returns the currently active drag key, if any.
-    pub fn active_key(&self) -> Option<Key> {
-        self.active_key
+    /// Returns the currently active `[horizontal, vertical]` stick keys, if any.
+    pub fn active_keys(&self) -> [Option<Key>; 2] {
+        self.active_keys
     }
 }
 
@@ -393,22 +395,22 @@ impl GameView {
         for t in touches {
             match t.state {
                 TouchState::Start => {
-                    self.touch.down(t.uid, t.abs);
+                    self.touch.down(t.uid, t.abs, rect.pos.x, rect.size.x);
                 }
                 TouchState::Move => {
-                    let prev = self.touch.active_key();
-                    let next = self.touch.moved(t.uid, t.abs, rect.pos.x, rect.size.x);
-                    if prev != next
-                        && let Some(k) = prev
-                    {
-                        self.down[k.index()] = false;
+                    let prev = self.touch.active_keys();
+                    let next = self.touch.moved(t.uid, t.abs);
+                    for k in prev.into_iter().flatten() {
+                        if !next.contains(&Some(k)) {
+                            self.down[k.index()] = false;
+                        }
                     }
-                    if let Some(k) = next {
+                    for k in next.into_iter().flatten() {
                         self.down[k.index()] = true;
                     }
                 }
                 TouchState::Stop => {
-                    if let Some(k) = self.touch.active_key() {
+                    for k in self.touch.active_keys().into_iter().flatten() {
                         self.down[k.index()] = false;
                     }
                     if let Some(tap_key) = self.touch.up(t.uid) {

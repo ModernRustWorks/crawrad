@@ -68,6 +68,8 @@ live_design! {
     NpCardIcon = <CrawradLabel> {
         draw_text: { color: (CRAWRAD_NOVO_ICONE_AZUL), text_style: <THEME_FONT_BOLD> { font_size: 14.0 } }
     }
+    NpCardBody = <View> { width: Fill, height: Fit, flow: Down, spacing: 2.0 }
+    NpCardHead = <View> { width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0 }
     NpCardTitle = <CrawradLabel> {
         draw_text: { color: (CRAWRAD_TEXTO_ENFASE), text_style: <THEME_FONT_BOLD> { font_size: 11.0 } }
     }
@@ -150,120 +152,37 @@ live_design! {
                                 width: 460.0, height: Fill,
                                 flow: Down,
                                 spacing: 6.0,
-                                // Card 0: GUI Application
-                                np_card_0 = <NpCard> {
-                                    <NpCardIconBox> { np_c0_icon = <NpCardIcon> { text: "💻" } }
-                                    <View> {
-                                        width: Fill, height: Fit, flow: Down, spacing: 2.0,
-                                        <View> {
-                                            width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0,
-                                            np_c0_title = <NpCardTitle> { text: "GUI Application" }
-                                            np_c0_fav = <NpCardFav> { text: "☆" }
-                                        }
-                                        np_c0_desc = <NpCardDesc> { text: "A desktop application with a window, built with Makepad and Rust." }
-                                    }
-                                    np_c0_plat = <NpCardPlat> { text: "⊞ 🐧 🍎" }
-                                }
-                                // Card 1: Console Application
-                                np_card_1 = <NpCard> {
-                                    <NpCardIconBox> { np_c1_icon = <NpCardIcon> { text: ">_" } }
-                                    <View> {
-                                        width: Fill, height: Fit, flow: Down, spacing: 2.0,
-                                        <View> {
-                                            width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0,
-                                            np_c1_title = <NpCardTitle> { text: "Console Application" }
-                                            np_c1_fav = <NpCardFav> { text: "☆" }
-                                        }
-                                        np_c1_desc = <NpCardDesc> { text: "A command-line application. No UI, fast and lightweight." }
-                                    }
-                                    np_c1_plat = <NpCardPlat> { text: "⊞ 🐧 🍎" }
-                                }
-                                // Card 2: Library Crate
-                                np_card_2 = <NpCard> {
-                                    <NpCardIconBox> { np_c2_icon = <NpCardIcon> { text: "📦" } }
-                                    <View> {
-                                        width: Fill, height: Fit, flow: Down, spacing: 2.0,
-                                        <View> {
-                                            width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0,
-                                            np_c2_title = <NpCardTitle> { text: "Library Crate" }
-                                            np_c2_fav = <NpCardFav> { text: "☆" }
-                                        }
-                                        np_c2_desc = <NpCardDesc> { text: "A reusable library crate to share code with other projects." }
-                                    }
-                                    np_c2_plat = <NpCardPlat> { text: "⊞ 🐧 🍎" }
-                                }
-                                // Card 3: Web App (WASM)
-                                np_card_3 = <NpCard> {
-                                    <NpCardIconBox> { np_c3_icon = <NpCardIcon> { text: "🌐" } }
-                                    <View> {
-                                        width: Fill, height: Fit, flow: Down, spacing: 2.0,
-                                        <View> {
-                                            width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0,
-                                            np_c3_title = <NpCardTitle> { text: "Web App (WASM)" }
-                                            np_c3_fav = <NpCardFav> { text: "☆" }
-                                        }
-                                        np_c3_desc = <NpCardDesc> { text: "A web application compiled to WebAssembly, running in browser." }
-                                    }
-                                    np_c3_plat = <NpCardPlat> { text: "WA 🌐" }
-                                }
-                                // Card 4: Mobile App
-                                np_card_4 = <NpCard> {
-                                    <NpCardIconBox> { np_c4_icon = <NpCardIcon> { text: "📱" } }
-                                    <View> {
-                                        width: Fill, height: Fit, flow: Down, spacing: 2.0,
-                                        <View> {
-                                            width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0,
-                                            np_c4_title = <NpCardTitle> { text: "Mobile App" }
-                                            np_c4_fav = <NpCardFav> { text: "☆" }
-                                        }
-                                        np_c4_desc = <NpCardDesc> { text: "A mobile application for Android and iOS using Makepad." }
-                                    }
-                                    np_c4_plat = <NpCardPlat> { text: "🤖 🍎" }
-                                }
-                                // Card 5: Multi-window Desktop
-                                np_card_5 = <NpCard> {
-                                    <NpCardIconBox> { np_c5_icon = <NpCardIcon> { text: "🖥" } }
-                                    <View> {
-                                        width: Fill, height: Fit, flow: Down, spacing: 2.0,
-                                        <View> {
-                                            width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0,
-                                            np_c5_title = <NpCardTitle> { text: "Multi-window Desktop" }
-                                            np_c5_fav = <NpCardFav> { text: "☆" }
-                                        }
-                                        np_c5_desc = <NpCardDesc> { text: "A desktop app with multiple windows and advanced window management." }
-                                    }
-                                    np_c5_plat = <NpCardPlat> { text: "⊞ 🐧 🍎" }
-                                }
-
-                                // Card 6: Package / Plugin
-                                np_card_6 = <NpCard> {
-                                    <NpCardIconBox> { np_c6_icon = <NpCardIcon> { text: "🧩" } }
-                                    <View> {
-                                        width: Fill, height: Fit, flow: Down, spacing: 2.0,
-                                        <View> {
-                                            width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0,
-                                            np_c6_title = <NpCardTitle> { text: "Package / Plugin" }
-                                            np_c6_fav = <NpCardFav> { text: "☆" }
-                                        }
-                                        np_c6_desc = <NpCardDesc> { text: "A package, plugin or add-on for CrawRAD or other applications." }
-                                    }
-                                    np_c6_plat = <NpCardPlat> { text: "⊞ 🐧 🍎" }
-                                }
-
-                                // Card 7: Custom Template
-                                np_card_7 = <NpCard> {
-                                    <NpCardIconBox> { np_c7_icon = <NpCardIcon> { text: "📄" } }
-                                    <View> {
-                                        width: Fill, height: Fit, flow: Down, spacing: 2.0,
-                                        <View> {
-                                            width: Fill, height: Fit, flow: Right, align: { y: 0.5 }, spacing: 6.0,
-                                            np_c7_title = <NpCardTitle> { text: "Custom Template" }
-                                            np_c7_fav = <NpCardFav> { text: "☆" }
-                                        }
-                                        np_c7_desc = <NpCardDesc> { text: "Start from a custom template or example." }
-                                    }
-                                    np_c7_plat = <NpCardPlat> { text: "⚙" }
-                                }
+                                // One card per template: the texts come from `TEMPLATES` at runtime.
+                                np_card_0 = <NpCard> { <NpCardIconBox> { np_c0_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c0_title = <NpCardTitle> {} np_c0_fav = <NpCardFav> {} } np_c0_desc = <NpCardDesc> {}
+                                } np_c0_plat = <NpCardPlat> {} }
+                                np_card_1 = <NpCard> { <NpCardIconBox> { np_c1_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c1_title = <NpCardTitle> {} np_c1_fav = <NpCardFav> {} } np_c1_desc = <NpCardDesc> {}
+                                } np_c1_plat = <NpCardPlat> {} }
+                                np_card_2 = <NpCard> { <NpCardIconBox> { np_c2_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c2_title = <NpCardTitle> {} np_c2_fav = <NpCardFav> {} } np_c2_desc = <NpCardDesc> {}
+                                } np_c2_plat = <NpCardPlat> {} }
+                                np_card_3 = <NpCard> { <NpCardIconBox> { np_c3_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c3_title = <NpCardTitle> {} np_c3_fav = <NpCardFav> {} } np_c3_desc = <NpCardDesc> {}
+                                } np_c3_plat = <NpCardPlat> {} }
+                                np_card_4 = <NpCard> { <NpCardIconBox> { np_c4_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c4_title = <NpCardTitle> {} np_c4_fav = <NpCardFav> {} } np_c4_desc = <NpCardDesc> {}
+                                } np_c4_plat = <NpCardPlat> {} }
+                                np_card_5 = <NpCard> { <NpCardIconBox> { np_c5_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c5_title = <NpCardTitle> {} np_c5_fav = <NpCardFav> {} } np_c5_desc = <NpCardDesc> {}
+                                } np_c5_plat = <NpCardPlat> {} }
+                                np_card_6 = <NpCard> { <NpCardIconBox> { np_c6_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c6_title = <NpCardTitle> {} np_c6_fav = <NpCardFav> {} } np_c6_desc = <NpCardDesc> {}
+                                } np_c6_plat = <NpCardPlat> {} }
+                                np_card_7 = <NpCard> { <NpCardIconBox> { np_c7_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c7_title = <NpCardTitle> {} np_c7_fav = <NpCardFav> {} } np_c7_desc = <NpCardDesc> {}
+                                } np_c7_plat = <NpCardPlat> {} }
+                                np_card_8 = <NpCard> { <NpCardIconBox> { np_c8_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c8_title = <NpCardTitle> {} np_c8_fav = <NpCardFav> {} } np_c8_desc = <NpCardDesc> {}
+                                } np_c8_plat = <NpCardPlat> {} }
+                                np_card_9 = <NpCard> { <NpCardIconBox> { np_c9_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c9_title = <NpCardTitle> {} np_c9_fav = <NpCardFav> {} } np_c9_desc = <NpCardDesc> {}
+                                } np_c9_plat = <NpCardPlat> {} }
                             }
                             np_custom = <CustomTemplatesView> { width: Fill, height: Fill, visible: false }
 
@@ -405,7 +324,7 @@ live_design! {
                                 }
                                 np_fw_none = <View> {
                                     width: Fill, height: Fit,
-                                    <CrawradLabel> {
+                                    np_fw_none_text = <CrawradLabel> {
                                         width: Fill, height: Fit,
                                         text: "No UI framework: this template has no window."
                                         draw_text: {

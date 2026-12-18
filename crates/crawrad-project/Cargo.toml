@@ -15,6 +15,7 @@ crawrad-actions.workspace = true
 crawrad-codegen.workspace = true
 crawrad-component.workspace = true
 crawrad-doc.workspace = true
+crawrad-game.workspace = true
 crawrad-ir.workspace = true
 crawrad-manifest-gen.workspace = true
 crawrad-note-format.workspace = true

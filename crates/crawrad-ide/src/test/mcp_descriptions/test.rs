@@ -52,3 +52,34 @@ fn project_create_offers_every_framework_the_catalogue_can_generate() {
         );
     }
 }
+
+#[test]
+fn new_project_dialog_cards_match_templates_len() {
+    use crawrad_project::project_template::TEMPLATES;
+
+    let dsl = include_str!("../../ide_app/dialogs/dsl/project_dialogs.rs");
+    let dsl_cards = dsl
+        .lines()
+        .filter(|line| line.trim_start().starts_with("np_card_"))
+        .count();
+    assert_eq!(
+        dsl_cards,
+        TEMPLATES.len(),
+        "project_dialogs.rs defines {dsl_cards} np_card_ widgets, but TEMPLATES has {}",
+        TEMPLATES.len()
+    );
+
+    let card_spec = crawrad_mcp::dialogs::NEW_PROJECT
+        .controls
+        .iter()
+        .find(|c| c.name == "np_card_{i}")
+        .expect("NEW_PROJECT describes np_card_{i}");
+    assert_eq!(card_spec.count, TEMPLATES.len());
+
+    let fav_spec = crawrad_mcp::dialogs::NEW_PROJECT
+        .controls
+        .iter()
+        .find(|c| c.name == "np_c{i}_fav")
+        .expect("NEW_PROJECT describes np_c{i}_fav");
+    assert_eq!(fav_spec.count, TEMPLATES.len());
+}
