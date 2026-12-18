@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["pong"]
+default-members = ["pong"]
+
+[patch.crates-io]
+makepad-platform = { path = "../../../vendor/makepad-platform" }

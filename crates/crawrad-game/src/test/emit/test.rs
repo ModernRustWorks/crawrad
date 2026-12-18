@@ -1,0 +1,125 @@
+use std::path::{Path, PathBuf};
+
+use crawrad_codegen::Dono;
+
+use crate::emit::{dependencies, emit};
+use crate::flow::{Entity, Flow, Key, Rect, Scene, Transition, Trigger, Visual};
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("canonicalize repo root")
+}
+
+fn pong_flow() -> Flow {
+    let path = repo_root().join("examples/game/pong/pong/pong.crawflow");
+    let json = std::fs::read_to_string(&path).expect("read pong.crawflow");
+    Flow::from_json(&json).expect("parse pong.crawflow")
+}
+
+#[test]
+fn dependencies_lists_makepad_and_runtime() {
+    assert_eq!(
+        dependencies(),
+        &["makepad-widgets", "crawrad-runtime-makepad"]
+    );
+}
+
+#[test]
+fn emitted_rust_files_parse_with_syn() {
+    let flow = pong_flow();
+    let files = emit(&flow, "pong").expect("emit pong");
+    for file in &files {
+        if file.caminho.extension().and_then(|s| s.to_str()) == Some("rs") {
+            syn::parse_file(&file.conteudo).unwrap_or_else(|e| {
+                panic!("syn failed to parse {}: {e}", file.caminho.display());
+            });
+        }
+    }
+}
+
+#[test]
+fn emit_pong_matches_committed_generator_files() {
+    let flow = pong_flow();
+    let files = emit(&flow, "pong").expect("emit pong");
+    let pong_root = repo_root().join("examples/game/pong/pong");
+
+    let mut checked = 0usize;
+    for file in &files {
+        if file.dono == Dono::Gerador {
+            let disk = std::fs::read_to_string(pong_root.join(&file.caminho))
+                .unwrap_or_else(|e| panic!("read {}: {e}", file.caminho.display()))
+                .replace("\r\n", "\n");
+            let generated = file.conteudo.replace("\r\n", "\n");
+            assert_eq!(
+                disk,
+                generated,
+                "committed {} disagrees with emit()",
+                file.caminho.display()
+            );
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 3);
+}
+
+#[test]
+fn adicao_names_match_scene_handlers() {
+    let flow = pong_flow();
+    let files = emit(&flow, "pong").expect("emit pong");
+    let playing = files
+        .iter()
+        .find(|f| f.caminho == Path::new("src/game/playing.rs"))
+        .expect("playing.rs emitted");
+
+    let names: Vec<&str> = playing
+        .adicoes
+        .iter()
+        .map(|a| a.nome_da_fn.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            "playing_enter",
+            "playing_update",
+            "ball_hits_paddle",
+            "someone_won",
+        ]
+    );
+}
+
+#[test]
+fn emit_refuses_invalid_flow() {
+    let invalid = Flow {
+        version: 1,
+        start: "Missing".to_string(),
+        scenes: vec![Scene {
+            name: "Title".to_string(),
+            entities: vec![Entity {
+                name: "box_one".to_string(),
+                rect: Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 10.0,
+                    h: 10.0,
+                },
+                visual: Visual::Box {
+                    color: "#ffffff".to_string(),
+                },
+                collides: false,
+            }],
+            on_enter: None,
+            on_update: None,
+            on_exit: None,
+            on_key: Vec::new(),
+            on_collide: Vec::new(),
+        }],
+        transitions: vec![Transition {
+            from: "Title".to_string(),
+            to: "Missing".to_string(),
+            trigger: Trigger::Key(Key::Space),
+        }],
+    };
+    assert!(emit(&invalid, "bad_game").is_err());
+}

@@ -1302,6 +1302,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "crawrad-game"
+version = "0.1.0"
+dependencies = [
+ "crawrad-codegen",
+ "crawrad-note",
+ "serde",
+ "serde_json",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "crawrad-host"
 version = "0.1.0"
 dependencies = [
