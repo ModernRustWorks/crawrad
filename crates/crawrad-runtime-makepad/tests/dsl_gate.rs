@@ -116,6 +116,19 @@ live_design! {
         icon_back_template: <CrawradIconBack> {}
         tab_bar_template: <CrawradTabBar> {}
         toast_overlay_template: <CrawradToastOverlay> {}
+        // The ScrollBox in the shape `scroll_box.rs` in the generator writes
+        // (#314): its own widget, the theme's bars, the content size.
+        scroll_box_template: <CrawradScrollBox> {
+            width: 200, height: 120
+            content_width: 180, content_height: 400
+            flow: Overlay
+            show_bg: true
+            draw_bg: { color: #fff, border_size: 1.0, border_color: #888 }
+            scroll_bars: <CrawradScrollBars> {
+                show_scroll_x: false
+                show_scroll_y: true
+            }
+        }
 
         // The floating label of #33, in the EXACT shape
         // `crawrad-codegen/src/targets/makepad/components/edit.rs` writes into
@@ -193,6 +206,8 @@ pub struct ProbeCanvas {
     tab_bar_template: Option<LivePtr>,
     #[live]
     toast_overlay_template: Option<LivePtr>,
+    #[live]
+    scroll_box_template: Option<LivePtr>,
 }
 
 impl Widget for ProbeCanvas {
@@ -236,6 +251,7 @@ fn probe_icons() {
         ("CrawradIconBack", probe.icon_back_template),
         ("CrawradTabBar", probe.tab_bar_template),
         ("CrawradToastOverlay", probe.toast_overlay_template),
+        ("CrawradScrollBox", probe.scroll_box_template),
     ] {
         let icon = WidgetRef::new_from_ptr(&mut cx, ptr);
         assert!(!icon.is_empty(), "`{name}` produced no widget");
@@ -311,6 +327,8 @@ fn register_probe(cx: &mut Cx) {
     crawrad_runtime_makepad::icon::live_design(cx);
     crawrad_runtime_makepad::tab_bar::live_design(cx);
     crawrad_runtime_makepad::toast::live_design(cx);
+    crawrad_runtime_makepad::touch_scroll::live_design_bars(cx);
+    crawrad_runtime_makepad::touch_scroll::live_design(cx);
     live_design(cx);
 }
 

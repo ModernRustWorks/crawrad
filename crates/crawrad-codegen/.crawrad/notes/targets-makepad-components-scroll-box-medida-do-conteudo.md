@@ -7,7 +7,7 @@ author:
 created: 
 title: "medida_do_conteudo"
 tags: []
-signature: "fn medida_do_conteudo (doc : & Document , node : & Node , w : f32 , h : f32) -> String"
+signature: "fn medida_do_conteudo (name : & str , w : f32 , h : f32 , cw : f32 , ch : f32) -> String"
 ---
 
 The size of the content, intentionally told to the container.

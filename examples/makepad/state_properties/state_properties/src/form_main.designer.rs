@@ -1955,13 +1955,14 @@ live_design! {
                     draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
                 }
             }
-            scroll_box1 = <RectView> {
+            scroll_box1 = <CrawradScrollBox> {
                 margin: {left: 540, top: 414}
                 width: 230, height: 150
+                content_width: 0, content_height: 0
                 flow: Overlay
                 show_bg: true
                 draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT), border_size: 1.0, border_color: (CRAWRAD_COLOR_SCROLL_BORDER) }
-                scroll_bars: <ScrollBars> {
+                scroll_bars: <CrawradScrollBars> {
                     show_scroll_x: true
                     show_scroll_y: true
                 }
