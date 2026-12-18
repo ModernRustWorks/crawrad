@@ -76,6 +76,7 @@ pub mod paint;
 pub mod palette;
 pub mod picks;
 pub mod picture;
+pub mod press_travel;
 pub mod progress;
 pub mod progress_card;
 pub mod radio_group;

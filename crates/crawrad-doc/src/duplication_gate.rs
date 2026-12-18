@@ -64,7 +64,7 @@ pub const MIN_COPIES: usize = 3;
 ///
 /// Lowered to 315 on 17/12/2026 (#312): fifteen Makepad emitters each joined
 /// their struct's fields by hand; `state::struct_lines` does it for all.
-pub const MAX_DUPLICATED_WINDOWS: usize = 315;
+pub const MAX_DUPLICATED_WINDOWS: usize = 314;
 
 /// A code window duplicated at multiple locations within a crate.
 #[derive(Debug, PartialEq, Eq, Clone)]

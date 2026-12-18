@@ -13,6 +13,8 @@ use crawrad_registry::{PlatformFamily, Registry};
 
 /// Form width threshold below which a mobile form is treated as a phone screen.
 const PHONE_FORM_WIDTH: f32 = 600.0;
+/// Minimum touch target size in logical pixels for mobile controls.
+const MIN_TOUCH_TARGET: f32 = 44.0;
 
 /// URL schemes for network databases that should not be reached directly from a mobile device.
 const NETWORK_DB_SCHEMES: &[&str] = &[
@@ -39,6 +41,8 @@ pub enum Rule {
     GridOnPhone,
     /// A Connection to a network database (Postgres, MySQL, SQL Server) in a mobile project.
     NetworkDbOnPhone,
+    /// A touch control smaller than 44 lp in a mobile project.
+    SmallTouchTarget,
 }
 
 impl Rule {
@@ -53,6 +57,7 @@ impl Rule {
             Self::LabelLink => "FocusControl",
             Self::GridOnPhone => "Grid on phone",
             Self::NetworkDbOnPhone => "Network database on phone",
+            Self::SmallTouchTarget => "Small touch target",
         }
     }
 
@@ -188,6 +193,7 @@ pub fn check_for(
         c.label_link(n, &mut out);
         c.grid_on_phone(n, &mut out);
         c.network_db_on_phone(n, &mut out);
+        c.small_touch_target(n, &mut out);
     }
     for parent in std::iter::once(doc.root.clone()).chain(doc.in_paint_order()) {
         let Some(p) = doc.node(&parent) else { continue };
@@ -540,6 +546,33 @@ impl Checker<'_> {
             nodes: vec![n.id.clone()],
             prop: Some("url"),
             text: "Network database on a phone: put an API in between".into(),
+            fix: None,
+        });
+    }
+
+    fn small_touch_target(&self, n: &Node, out: &mut Vec<Finding>) {
+        if !self.mobile {
+            return;
+        }
+        if matches!(n.props.get("visible"), Some(Value::Bool(false))) {
+            return;
+        }
+        let Some(r) = n.rect() else {
+            return;
+        };
+        let too_small = match n.class.as_str() {
+            "SpeedButton" | "BitBtn" => r.w < MIN_TOUCH_TARGET || r.h < MIN_TOUCH_TARGET,
+            "Breadcrumb" => r.h < MIN_TOUCH_TARGET,
+            _ => false,
+        };
+        if !too_small {
+            return;
+        }
+        out.push(Finding {
+            rule: Rule::SmallTouchTarget,
+            nodes: vec![n.id.clone()],
+            prop: None,
+            text: "Touch target smaller than 44: enlarge it".into(),
             fix: None,
         });
     }

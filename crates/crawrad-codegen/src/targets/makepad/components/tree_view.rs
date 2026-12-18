@@ -164,6 +164,8 @@ pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
          \x20       list.set_items(cx, &crawrad_runtime::tree::row_texts(&rows));\n\
          \x20       let indents: Vec<f64> = rows.iter().map(|r| r.level as f64 * 16.0 + 6.0).collect();\n\
          \x20       list.set_indents(cx, &indents);\n\
+         \x20       let foldable: Vec<bool> = rows.iter().map(|r| r.has_children).collect();\n\
+         \x20       list.set_foldable(cx, &foldable);\n\
          \x20       list.set_selected(cx, crawrad_runtime::tree::row_of(&rows, self.form.{field}.selected));\n"
     )
 }
@@ -261,7 +263,16 @@ pub fn emit_actions(
     };
 
     Ok(format!(
-        "        if let Some(row) = self.ui.crawrad_list_box(id!({field})).selected(actions) {{\n\
+        "        if let Some(row) = self.ui.crawrad_list_box(id!({field})).folded(actions) {{\n\
+         \x20           let rows = crawrad_runtime::tree::visible_rows(&self.form.{field}.items, &self.form.{field}.collapsed);\n\
+         \x20           if let Some(hit) = rows.get(row) {{\n\
+         \x20               let idx = hit.index;\n\
+         \x20               if hit.has_children {{\n\
+         {fold_block}\
+         \x20               }}\n\
+         \x20           }}\n\
+         \x20       }}\n\
+         \x20       if let Some(row) = self.ui.crawrad_list_box(id!({field})).selected(actions) {{\n\
          \x20           let rows = crawrad_runtime::tree::visible_rows(&self.form.{field}.items, &self.form.{field}.collapsed);\n\
          \x20           if let Some(hit) = rows.get(row) {{\n\
          \x20               let idx = hit.index;\n\

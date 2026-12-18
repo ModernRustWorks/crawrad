@@ -54,3 +54,33 @@ fn the_scroll_bar_is_for_rows_that_overflow() {
     assert!(!rows_fit(3, 26.0, 52.0));
     assert!(rows_fit(0, 26.0, 10.0));
 }
+
+#[test]
+fn phone_rows_take_their_own_templates_and_font() {
+    use makepad_widgets::{LiveId, live_id};
+    assert_eq!(super::row_template(false, false), live_id!(row));
+    assert_eq!(super::row_template(true, false), live_id!(row_selected));
+    assert_eq!(super::row_template(false, true), live_id!(row_phone));
+    assert_eq!(
+        super::row_template(true, true),
+        live_id!(row_selected_phone)
+    );
+    assert!(super::is_plain_row(live_id!(row_phone)));
+    assert!(!super::is_plain_row(live_id!(row_selected_phone)));
+    assert_eq!(super::effective_font_size(0.0, false), 0.0);
+    assert_eq!(super::effective_font_size(0.0, true), 13.0);
+    assert_eq!(super::effective_font_size(11.0, true), 13.0);
+    assert_eq!(super::effective_font_size(15.0, true), 15.0);
+}
+
+#[test]
+fn fold_zone_covers_touch_target_from_indent() {
+    assert!(!super::in_fold_zone(5.9, 6.0));
+    assert!(super::in_fold_zone(6.0, 6.0));
+    assert!(super::in_fold_zone(49.9, 6.0));
+    assert!(!super::in_fold_zone(50.0, 6.0));
+    assert!(!super::in_fold_zone(21.9, 22.0));
+    assert!(super::in_fold_zone(22.0, 22.0));
+    assert!(super::in_fold_zone(65.9, 22.0));
+    assert!(!super::in_fold_zone(66.0, 22.0));
+}

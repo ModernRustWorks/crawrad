@@ -64,3 +64,13 @@ fn test_set_checked_item_toggle_off() {
     set_checked_item(&items, &mut checked, 2, false);
     assert_eq!(checked, vec!["A".to_string()]);
 }
+
+#[test]
+fn test_row_height_and_font_size_for_phone_and_desktop() {
+    assert_eq!(row_height(false), 22.0);
+    assert_eq!(row_height(true), TOUCH_TARGET);
+    assert_eq!(effective_font_size(0.0, false), 0.0);
+    assert_eq!(effective_font_size(0.0, true), 13.0);
+    assert_eq!(effective_font_size(10.0, true), 13.0);
+    assert_eq!(effective_font_size(16.0, true), 16.0);
+}

@@ -672,3 +672,68 @@ fn a_network_database_connection_warns_only_on_mobile() {
         );
     }
 }
+
+#[test]
+fn small_touch_target_warns_only_on_mobile() {
+    let reg = Registry::builtin();
+
+    // 28x28 SpeedButton: desktop silent, mobile warns.
+    let mut doc = form();
+    wired(add(
+        &mut doc,
+        "form1",
+        "spd1",
+        "SpeedButton",
+        Rect::new(8.0, 8.0, 28.0, 28.0),
+    ));
+    assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Desktop]), []);
+    let f = check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].rule, Rule::SmallTouchTarget);
+    assert!(!f[0].rule.is_error());
+    assert_eq!(f[0].rule.label(), "Small touch target");
+    assert_eq!(f[0].nodes, ["spd1"]);
+    assert_eq!(f[0].prop, None);
+    assert_eq!(f[0].text, "Touch target smaller than 44: enlarge it");
+    assert_eq!(f[0].fix, None);
+
+    // 44x44 SpeedButton: silent on mobile.
+    doc.nodes
+        .get_mut("spd1")
+        .unwrap()
+        .set_rect(Rect::new(8.0, 8.0, 44.0, 44.0));
+    assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]), []);
+
+    // 120x30 BitBtn: warns on mobile.
+    let mut doc = form();
+    wired(add(
+        &mut doc,
+        "form1",
+        "btn1",
+        "BitBtn",
+        Rect::new(8.0, 8.0, 120.0, 30.0),
+    ));
+    let f = check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].rule, Rule::SmallTouchTarget);
+    assert_eq!(f[0].nodes, ["btn1"]);
+
+    // Breadcrumb: 300x44 silent, 300x24 warns.
+    let mut doc = form();
+    add(
+        &mut doc,
+        "form1",
+        "bc1",
+        "Breadcrumb",
+        Rect::new(8.0, 8.0, 300.0, 44.0),
+    );
+    assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]), []);
+    doc.nodes
+        .get_mut("bc1")
+        .unwrap()
+        .set_rect(Rect::new(8.0, 8.0, 300.0, 24.0));
+    let f = check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].rule, Rule::SmallTouchTarget);
+    assert_eq!(f[0].nodes, ["bc1"]);
+}

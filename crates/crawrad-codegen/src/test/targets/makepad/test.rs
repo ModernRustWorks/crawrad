@@ -398,11 +398,17 @@ fn tree_view_emite_itens_interativos_com_scrollbars_e_despacho() {
     );
     assert!(!designer_rs.conteudo.contains("item_0"));
 
-    // Sync hands visible rows, row texts, indents, and selected
+    // Sync hands visible rows, row texts, indents, foldable flags, and selected
     assert!(designer_rs.conteudo.contains("visible_rows("));
+    assert!(designer_rs.conteudo.contains("set_foldable(cx, &foldable)"));
     assert!(designer_rs.conteudo.contains("set_selected("));
 
-    // Selection dispatch and on_change event
+    // Fold and selection dispatch and on_change event
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("self.ui.crawrad_list_box(id!(tree_view1)).folded(actions)")
+    );
     assert!(
         designer_rs
             .conteudo
