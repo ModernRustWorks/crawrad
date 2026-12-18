@@ -16,6 +16,7 @@ pub fn pagination() -> ComponentDesc {
             Props::max_buttons(7),
             Props::show_arrows(true),
             Props::slint_border_radius(4),
+            Props::list(),
         ],
         events: [
             Events::CHANGE,

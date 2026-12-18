@@ -159,6 +159,75 @@ pub fn pagination_slot_layout(avail_w: f32, rect_h: f32, text_widths: &[f32]) ->
     out
 }
 
+/// Pure decision for infinite scroll: whether drawing up to item index `last_drawn`
+/// of `n` real items should schedule a `ReachedEnd` signal.
+pub fn should_signal_end(last_drawn: usize, n: usize, load_more: bool, pending: bool) -> bool {
+    load_more && !pending && n > 0 && last_drawn + 1 >= n
+}
+
+/// Updates `(load_more, end_pending)` when `set_load_more` is called; clears `end_pending`
+/// so the next page can signal again, and returns whether a redraw is needed.
+pub fn set_load_more_state(load_more: &mut bool, end_pending: &mut bool, next: bool) -> bool {
+    let changed = *load_more != next || *end_pending;
+    *load_more = next;
+    *end_pending = false;
+    changed
+}
+
+/// What a list keeps to page itself: whether more pages exist, whether it has
+/// already asked for the next one, and the frame on which it says so (an
+/// action raised while drawing would be lost, so it waits one frame).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LoadMore {
+    on: bool,
+    pending: bool,
+    frame: NextFrame,
+}
+
+impl LoadMore {
+    /// Whether the list draws its "Loading more…" footer and watches its end.
+    pub fn on(&self) -> bool {
+        self.on
+    }
+
+    /// Whether the end was already reported and the next page has not come.
+    pub fn pending(&self) -> bool {
+        self.pending
+    }
+
+    /// The Pagination's answer; true when the list must redraw.
+    pub fn set(&mut self, next: bool) -> bool {
+        set_load_more_state(&mut self.on, &mut self.pending, next)
+    }
+
+    /// Asks for the frame on which the end is reported.
+    pub fn request(&mut self, cx: &mut Cx) {
+        self.pending = true;
+        self.frame = cx.new_next_frame();
+    }
+
+    /// Whether this event is the frame [`LoadMore::request`] asked for.
+    pub fn fired(&self, event: &Event) -> bool {
+        self.frame.is_event(event).is_some()
+    }
+}
+
+/// Compact page indicator label for phones when Pagination is not linked to a list.
+pub fn phone_page_label(page_index: usize, page_count: usize) -> String {
+    let count = page_count.max(1);
+    let current = page_index.min(count - 1) + 1;
+    format!("{current} / {count}")
+}
+
+/// Touch-target layout `(prev_x, arrow_w, next_x, arrow_w)` for compact phone Pagination.
+pub fn phone_compact_arrows(avail_w: f32) -> (f32, f32, f32) {
+    let arrow_w = (crate::drop_list::TOUCH_TARGET as f32)
+        .min(avail_w * 0.5)
+        .max(0.0);
+    let next_x = (avail_w - arrow_w).max(0.0);
+    (0.0, arrow_w, next_x)
+}
+
 #[crawrad_note::note("pagination-drawpagecell")]
 #[derive(Live, LiveHook, LiveRegister)]
 #[repr(C)]
@@ -215,6 +284,10 @@ pub struct CrawradPagination {
     #[rust]
     visible_set: bool,
     #[rust]
+    linked: bool,
+    #[rust]
+    phone: bool,
+    #[rust]
     area: Area,
     /// Font size, text colour and background colour from the Inspector;
     /// zero values keep the theme's.
@@ -226,10 +299,32 @@ impl Widget for CrawradPagination {
     crate::crawrad_disabled!(enabled);
 
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, scope: &mut Scope) {
-        if !self.enabled || (self.visible_set && !self.visible) {
+        if !self.enabled || (self.visible_set && !self.visible) || (self.phone && self.linked) {
             return;
         }
         let page_count = self.effective_page_count();
+        if self.phone {
+            match event.hits(cx, self.area) {
+                Hit::FingerHoverIn(fe) | Hit::FingerHoverOver(fe) => {
+                    let slot = self.compact_arrow(cx, fe.abs, page_count).map(|(s, _)| s);
+                    self.set_hovered(cx, slot);
+                }
+                Hit::FingerHoverOut(_) => self.set_hovered(cx, None),
+                Hit::FingerUp(fe) if fe.is_over && fe.is_primary_hit() => {
+                    if let Some((_, idx)) = self.compact_arrow(cx, fe.abs, page_count) {
+                        self.page_index = idx;
+                        cx.widget_action(
+                            self.widget_uid(),
+                            &scope.path,
+                            CrawradPaginationAction::Changed(idx),
+                        );
+                        self.redraw(cx);
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
         let max_buttons = self.effective_max_buttons();
         let slots = pagination_slots(page_count, self.page_index, max_buttons, self.show_arrows);
 
@@ -338,6 +433,13 @@ impl Widget for CrawradPagination {
         if self.visible_set && !self.visible {
             return DrawStep::done();
         }
+        self.phone = crate::drop_list::is_phone(
+            crate::screens::ScreenPlatform::current(),
+            cx.current_pass_size().x,
+        );
+        if self.phone && self.linked {
+            return DrawStep::done();
+        }
         let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         let page_count = self.effective_page_count();
         let max_buttons = self.effective_max_buttons();
@@ -381,6 +483,58 @@ impl Widget for CrawradPagination {
         self.draw_text.color = normal_fg;
         self.draw_current.color = current_fg;
         self.draw_disabled.color = disabled_fg;
+
+        if self.phone {
+            let (prev_x, arrow_w, next_x) = phone_compact_arrows(rect.size.x as f32);
+            let prev_rect = Rect {
+                pos: dvec2(rect.pos.x + prev_x as f64, rect.pos.y),
+                size: dvec2(arrow_w as f64, rect.size.y),
+            };
+            let next_rect = Rect {
+                pos: dvec2(rect.pos.x + next_x as f64, rect.pos.y),
+                size: dvec2(arrow_w as f64, rect.size.y),
+            };
+            let prev_w = self.measure_text_width(cx, "‹");
+            let prev_pos = dvec2(
+                prev_rect.pos.x + (prev_rect.size.x - prev_w as f64) * 0.5,
+                prev_rect.pos.y + text_top,
+            );
+            if self.page_index == 0 {
+                self.draw_cell.draw_abs(cx, prev_rect);
+                self.draw_disabled.draw_abs(cx, prev_pos, "‹");
+            } else if self.hovered == Some(0) {
+                self.draw_cell_hover.draw_abs(cx, prev_rect);
+                self.draw_text.draw_abs(cx, prev_pos, "‹");
+            } else {
+                self.draw_cell.draw_abs(cx, prev_rect);
+                self.draw_text.draw_abs(cx, prev_pos, "‹");
+            }
+
+            let label = phone_page_label(self.page_index, page_count);
+            let label_w = self.measure_text_width(cx, &label);
+            let label_pos = dvec2(
+                rect.pos.x + (rect.size.x - label_w as f64) * 0.5,
+                rect.pos.y + text_top,
+            );
+            self.draw_text.draw_abs(cx, label_pos, &label);
+
+            let next_w = self.measure_text_width(cx, "›");
+            let next_pos = dvec2(
+                next_rect.pos.x + (next_rect.size.x - next_w as f64) * 0.5,
+                next_rect.pos.y + text_top,
+            );
+            if self.page_index + 1 >= page_count {
+                self.draw_cell.draw_abs(cx, next_rect);
+                self.draw_disabled.draw_abs(cx, next_pos, "›");
+            } else if self.hovered == Some(1) {
+                self.draw_cell_hover.draw_abs(cx, next_rect);
+                self.draw_text.draw_abs(cx, next_pos, "›");
+            } else {
+                self.draw_cell.draw_abs(cx, next_rect);
+                self.draw_text.draw_abs(cx, next_pos, "›");
+            }
+            return DrawStep::done();
+        }
 
         let labels: Vec<String> = slots
             .iter()
@@ -465,6 +619,32 @@ impl Widget for CrawradPagination {
 }
 
 impl CrawradPagination {
+    /// The compact phone arrow under `abs`, as `(slot, page it opens)`: slot 0
+    /// is `‹`, slot 1 is `›`; an arrow with no page beyond it is not a target.
+    fn compact_arrow(&self, cx: &Cx, abs: DVec2, page_count: usize) -> Option<(usize, usize)> {
+        let r = self.area.rect(cx);
+        let rel_x = (abs.x - r.pos.x) as f32;
+        let rel_y = (abs.y - r.pos.y) as f32;
+        if rel_y < 0.0 || rel_y > r.size.y as f32 {
+            return None;
+        }
+        let (prev_x, arrow_w, next_x) = phone_compact_arrows(r.size.x as f32);
+        if rel_x >= prev_x && rel_x < prev_x + arrow_w && self.page_index > 0 {
+            Some((0, self.page_index - 1))
+        } else if rel_x >= next_x && rel_x < next_x + arrow_w && self.page_index + 1 < page_count {
+            Some((1, self.page_index + 1))
+        } else {
+            None
+        }
+    }
+
+    fn set_hovered(&mut self, cx: &mut Cx, hovered: Option<usize>) {
+        if self.hovered != hovered {
+            self.hovered = hovered;
+            self.redraw(cx);
+        }
+    }
+
     fn effective_page_count(&self) -> usize {
         if self.page_count == 0 {
             10
@@ -551,6 +731,15 @@ impl CrawradPaginationRef {
         {
             inner.visible = visible;
             inner.visible_set = true;
+            inner.redraw(cx);
+        }
+    }
+
+    pub fn set_linked(&self, cx: &mut Cx, linked: bool) {
+        if let Some(mut inner) = self.borrow_mut()
+            && inner.linked != linked
+        {
+            inner.linked = linked;
             inner.redraw(cx);
         }
     }

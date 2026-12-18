@@ -31,6 +31,7 @@ pub fn list_view() -> ComponentDesc {
         ],
     );
     d.props.extend(crate::components::base::appearance_props());
+    d.provides = &[crate::props::PAGINATION_LIST];
     d
 }
 

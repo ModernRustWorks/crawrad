@@ -18,6 +18,11 @@ pub trait MakepadComponentCodegen: Send + Sync {
         None
     }
 
+    #[crawrad_note::note("targets-makepad-components-codegen-makepadcomponentcodegen-paged-list")]
+    fn paged_list(&self) -> Option<(&'static str, Option<&'static str>)> {
+        None
+    }
+
     #[crawrad_note::note(
         "targets-makepad-components-codegen-makepadcomponentcodegen-needs-dim-overlay"
     )]

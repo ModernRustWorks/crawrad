@@ -14,6 +14,7 @@
 
 use crate::drop_list::{TOUCH_TARGET, is_phone};
 use crate::events::ClickRecord;
+use crate::pagination::LoadMore;
 use crate::press_travel::PressTravel;
 use crate::screens::ScreenPlatform;
 use makepad_widgets::*;
@@ -113,6 +114,18 @@ live_design! {
                 }
                 draw_text: { color: #ffffff, color_hover: #ffffff, color_focus: #ffffff, text_style: { font_size: 13.0 } }
             }
+            footer = <View> {
+                width: Fill, height: 44.0, margin: 0.0,
+                align: { x: 0.5, y: 0.5 },
+                lbl = <Label> {
+                    width: Fit, height: Fit,
+                    draw_text: {
+                        color: (CRAWRAD_COLOR_SUBTLE_TEXT),
+                        text_style: <THEME_FONT_REGULAR> { font_size: 12.0 }
+                    }
+                    text: "Loading more…"
+                }
+            }
         }
     }
 }
@@ -135,6 +148,8 @@ pub enum CrawradListBoxAction {
         toggle: bool,
         extend: bool,
     },
+    /// The user scrolled to the end of the list on a phone with `load_more` enabled.
+    ReachedEnd,
     None,
 }
 
@@ -202,6 +217,8 @@ pub struct CrawradListBox {
     drawn: Vec<(String, Rect)>,
     #[rust]
     last_click: ClickRecord,
+    #[rust]
+    load_more: LoadMore,
     #[live(false)]
     // Disabled controls refuse input; see `enabled::crawrad_disabled`.
     pub disabled: bool,
@@ -229,6 +246,13 @@ impl Widget for CrawradListBox {
         }
         if self.second_frame.is_event(event).is_some() {
             self.view.redraw(cx);
+        }
+        if self.load_more.fired(event) {
+            cx.widget_action(
+                self.widget_uid(),
+                &scope.path,
+                CrawradListBoxAction::ReachedEnd,
+            );
         }
         let _lifted = self.travel.observe(event, self.view.area().rect(cx));
         let actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
@@ -300,17 +324,31 @@ impl Widget for CrawradListBox {
         );
         let phone = is_phone(ScreenPlatform::current(), cx.current_pass_size().x);
         self.phone = phone;
+        let show_footer = phone && self.load_more.on() && !self.items.is_empty();
+        let total = if show_footer {
+            self.items.len() + 1
+        } else {
+            self.items.len()
+        };
+        let mut last_drawn: Option<usize> = None;
         while let Some(step) = self.view.draw_walk(cx, scope, walk).step() {
             if let Some(mut list) = step.as_portal_list().borrow_mut() {
-                list.set_item_range(cx, 0, self.items.len());
+                list.set_item_range(cx, 0, total);
                 // drawn after every row: a row's background is its own draw
                 // call when its look differs (the selected one), and a detail
                 // drawn before it would end up under it
                 let mut details = Vec::new();
                 while let Some(i) = list.next_visible_item(cx) {
+                    if show_footer && i == self.items.len() {
+                        let footer = list.item(cx, i, live_id!(footer));
+                        footer.draw_all(cx, scope);
+                        last_drawn = Some(last_drawn.map_or(i, |m| m.max(i)));
+                        continue;
+                    }
                     let Some(text) = self.items.get(i) else {
                         continue;
                     };
+                    last_drawn = Some(last_drawn.map_or(i, |m| m.max(i)));
                     let template = row_template(self.marked(i), phone);
                     let (row, existed) = list.item_with_existed(cx, i, template);
                     let stamp = (template, self.look_epoch);
@@ -348,6 +386,16 @@ impl Widget for CrawradListBox {
         // dropped with it — so the next frame is booked, and it hides the bar
         if self.bar_hidden.is_none() && self.list_h > 0.0 && !self.drawn.is_empty() {
             self.second_frame = cx.new_next_frame();
+        }
+        if let Some(last) = last_drawn
+            && crate::pagination::should_signal_end(
+                last,
+                self.items.len(),
+                show_footer,
+                self.load_more.pending(),
+            )
+        {
+            self.load_more.request(cx);
         }
         DrawStep::done()
     }
@@ -614,6 +662,21 @@ impl CrawradListBoxRef {
                 CrawradListBoxAction::Keys { toggle, extend } => Some((toggle, extend)),
                 _ => None,
             })
+    }
+
+    pub fn set_load_more(&self, cx: &mut Cx, load_more: bool) {
+        if let Some(mut inner) = self.borrow_mut()
+            && inner.load_more.set(load_more)
+        {
+            inner.view.redraw(cx);
+        }
+    }
+
+    pub fn reached_end(&self, actions: &Actions) -> bool {
+        actions
+            .filter_widget_actions(self.widget_uid())
+            .map(|a| a.cast())
+            .any(|a| matches!(a, CrawradListBoxAction::ReachedEnd))
     }
 
     #[crawrad_note::note("list-crawradlistboxref-first")]

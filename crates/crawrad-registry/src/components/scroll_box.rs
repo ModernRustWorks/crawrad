@@ -23,5 +23,6 @@ pub fn scroll_box() -> ComponentDesc {
     d.props.extend(crate::components::base::color_props());
     // See `without_tab_stop`
     crate::components::base::without_tab_stop(&mut d.props);
+    d.provides = &[crate::props::PAGINATION_LIST];
     d
 }

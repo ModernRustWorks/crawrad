@@ -728,6 +728,7 @@ Class `Pagination` · born as `pagination1` · targets: all
 | MaxButtons | whole number 1..100 | 7 | Appearance |
 | ShowArrows | true / false | true | Appearance |
 | BorderRadius | whole number 0..512 | 4 | Appearance |
+| List | reference to a PaginationList | — | Behavior |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 | Color | color | #00000000 | Appearance |

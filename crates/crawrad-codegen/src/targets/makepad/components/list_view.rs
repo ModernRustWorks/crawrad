@@ -13,6 +13,10 @@ impl MakepadComponentCodegen for ListViewCodegen {
         "ListView"
     }
 
+    fn paged_list(&self) -> Option<(&'static str, Option<&'static str>)> {
+        Some(("crawrad_list_view", None))
+    }
+
     // Its widget takes `disabled` and draws exactly the same: measured, 22 of
     // our 26 widgets that declare `crawrad_disabled!` change nothing on
     // screen, and only `breadcrumb`, `chips`, `combo_box` and `pagination`

@@ -43,6 +43,8 @@ pub enum Rule {
     NetworkDbOnPhone,
     /// A touch control smaller than 44 lp in a mobile project.
     SmallTouchTarget,
+    /// A Pagination on a mobile form without a linked list.
+    PaginationWithoutList,
 }
 
 impl Rule {
@@ -58,6 +60,7 @@ impl Rule {
             Self::GridOnPhone => "Grid on phone",
             Self::NetworkDbOnPhone => "Network database on phone",
             Self::SmallTouchTarget => "Small touch target",
+            Self::PaginationWithoutList => "Pagination without list",
         }
     }
 
@@ -194,6 +197,7 @@ pub fn check_for(
         c.grid_on_phone(n, &mut out);
         c.network_db_on_phone(n, &mut out);
         c.small_touch_target(n, &mut out);
+        c.pagination_without_list(n, &mut out);
     }
     for parent in std::iter::once(doc.root.clone()).chain(doc.in_paint_order()) {
         let Some(p) = doc.node(&parent) else { continue };
@@ -573,6 +577,29 @@ impl Checker<'_> {
             nodes: vec![n.id.clone()],
             prop: None,
             text: "Touch target smaller than 44: enlarge it".into(),
+            fix: None,
+        });
+    }
+
+    fn pagination_without_list(&self, n: &Node, out: &mut Vec<Finding>) {
+        if !self.mobile || n.class != "Pagination" {
+            return;
+        }
+        if matches!(n.props.get("visible"), Some(Value::Bool(false))) {
+            return;
+        }
+        let linked = matches!(
+            n.props.get("list"),
+            Some(Value::Ref(s) | Value::Str(s)) if !s.trim().is_empty()
+        );
+        if linked {
+            return;
+        }
+        out.push(Finding {
+            rule: Rule::PaginationWithoutList,
+            nodes: vec![n.id.clone()],
+            prop: Some("list"),
+            text: "Pagination on a phone: link it to a List for infinite scroll".into(),
             fix: None,
         });
     }

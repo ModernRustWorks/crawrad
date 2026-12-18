@@ -109,6 +109,11 @@ pub enum NotSet {
     /// `design_rows`: how many real rows the Designer shows in a bound
     /// grid. Only the canvas reads it; the app reads its own data at run time.
     DesignTime,
+    /// `list` of a `Pagination`: a link to another component, resolved at
+    /// generation into calls between the two widgets (the Pagination tells
+    /// the list whether more pages exist; the list reports its end). Neither
+    /// object keeps the other's name as a value.
+    Wiring,
 }
 
 #[note("emission-why-not-set")]
@@ -124,6 +129,7 @@ pub fn why_not_set(key: &str, category: Category) -> Option<NotSet> {
         "rect" => Some(NotSet::Geometry),
         "tab_order" | "tab_stop" => Some(NotSet::TabSequence),
         crawrad_ir::design_rows::DESIGN_ROWS_KEY => Some(NotSet::DesignTime),
+        "list" => Some(NotSet::Wiring),
         _ if category == Category::Layout => Some(NotSet::Layout),
         _ => None,
     }

@@ -4286,3 +4286,66 @@ fn makepad_back_closes_an_open_list_only_where_a_list_can_open() {
     assert!(designer_with_lists(&[], "MultiSelect").contains(back));
     assert!(!designer_with_lists(&[], "").contains(back));
 }
+
+#[test]
+fn pagination_linked_to_list_emits_infinite_scroll_and_appending() {
+    let reg = crawrad_registry::Registry::builtin();
+    for (class, widget_fn) in [
+        ("ListView", "crawrad_list_view"),
+        ("ListBox", "crawrad_list_box"),
+        ("ScrollBox", "crawrad_scroll_box"),
+    ] {
+        let mut doc = Document::new("Form1", "Form");
+        doc.node_mut("Form1")
+            .unwrap()
+            .set_rect(Rect::new(0.0, 0.0, 390.0, 844.0));
+        let list = reg
+            .instantiate(class, "list1", Rect::new(8.0, 8.0, 370.0, 600.0))
+            .unwrap();
+        doc.add_child("Form1", list).unwrap();
+
+        let mut pag = reg
+            .instantiate("Pagination", "pag1", Rect::new(8.0, 620.0, 280.0, 28.0))
+            .unwrap();
+        pag.props
+            .insert("list".into(), crawrad_ir::Value::Ref("list1".into()));
+        pag.events.insert("on_change".into(), "pag1_change".into());
+        doc.add_child("Form1", pag).unwrap();
+
+        let files = GeradorMakepad.gerar(&doc, "app_pag", &reg).unwrap();
+        let designer = files
+            .iter()
+            .find(|f| f.caminho.to_str() == Some("src/Form1.designer.rs"))
+            .unwrap();
+        let code = &designer.conteudo;
+        assert!(code.contains("pub appending: bool,"), "{class}: {code}");
+        assert!(code.contains("appending: false"), "{class}: {code}");
+        assert!(
+            code.contains("pagination.set_linked(cx, true);"),
+            "{class}: {code}"
+        );
+        assert!(
+            code.contains(&format!(
+                "self.ui.{widget_fn}(id!(list1)).set_load_more(cx, self.form.pag1.page_index + 1 < self.form.pag1.page_count);"
+            )),
+            "{class}: {code}"
+        );
+        assert!(
+            code.contains(&format!(
+                "self.ui.{widget_fn}(id!(list1)).reached_end(actions)"
+            )),
+            "{class}: {code}"
+        );
+        assert!(
+            code.contains("self.form.pag1.appending = true;"),
+            "{class}: {code}"
+        );
+        assert!(code.contains("self.form.pag1_change();"), "{class}: {code}");
+        if class == "ScrollBox" {
+            assert!(
+                code.contains("CrawradScrollBoxWidgetRefExt"),
+                "{class}: {code}"
+            );
+        }
+    }
+}

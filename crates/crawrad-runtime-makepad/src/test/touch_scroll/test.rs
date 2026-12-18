@@ -100,3 +100,15 @@ fn only_the_dragging_finger_is_hidden_from_the_children() {
     assert!(drag.up(7));
     assert!(!drag.is_dragging_finger(7));
 }
+
+#[test]
+fn scroll_reached_end_checks_44lp_threshold() {
+    use super::scroll_reached_end;
+    assert!(!scroll_reached_end(0.0, 0.0, 400.0));
+    assert!(!scroll_reached_end(0.0, 800.0, 0.0));
+    assert!(!scroll_reached_end(300.0, 800.0, 400.0));
+    assert!(!scroll_reached_end(355.9, 800.0, 400.0));
+    assert!(scroll_reached_end(356.0, 800.0, 400.0));
+    assert!(scroll_reached_end(400.0, 800.0, 400.0));
+    assert!(scroll_reached_end(0.0, 200.0, 400.0));
+}

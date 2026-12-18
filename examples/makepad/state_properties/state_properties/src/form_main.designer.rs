@@ -1328,6 +1328,7 @@ pub struct Pagination {
     pub parent_font: bool,
     pub color: Color,
     pub parent_color: bool,
+    pub appending: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -3354,7 +3355,7 @@ visible: true,
             splitter1: Splitter { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min_size: 30, auto_snap: true, beveled: true, offset: 0.0, press: 0.0 },
             drawer1: Drawer { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Drawer".to_string(), side: "dsLeft".to_string(), opened: false, show_header: true, overlay: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             breadcrumb1: Breadcrumb { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: Strings::from_slice(&["Home", "Projects", "CrawRAD"]), separator: "›".to_string(), item_index: -1, style: "bsText".to_string(), segment_color: Color::rgba(69, 70, 75, 255), current_color: Color::rgba(224, 97, 43, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            pagination1: Pagination { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), page_count: 10, page_index: 0, max_buttons: 7, show_arrows: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            pagination1: Pagination { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), page_count: 10, page_index: 0, max_buttons: 7, show_arrows: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, appending: false },
             status_bar1: StatusBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), simple_text: "".to_string(), simple_panel: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             tool_bar1: ToolBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), flat: true, show_captions: false, button_width: 24, button_height: 24, title: "".to_string() },
             color_box1: ColorBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, selected: Color::rgba(0, 0, 0, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
@@ -3635,6 +3636,7 @@ impl MatchEvent for App {
         }
         if self.form.pagination1.enabled && let Some(i) = self.ui.crawrad_pagination(id!(pagination1)).changed(actions) {
             self.form.pagination1.page_index = i as i64;
+            self.form.pagination1.appending = false;
         }
         if self.form.color_box1.enabled && !self.form.color_box1.readonly && let Some(i) = self.ui.drop_down(id!(color_box1_list)).selected(actions) {
             let before = self.form.color_box1.selected;
