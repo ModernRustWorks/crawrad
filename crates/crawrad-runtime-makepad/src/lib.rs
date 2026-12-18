@@ -93,6 +93,7 @@ pub mod tab_order;
 pub mod tabs;
 pub mod timer;
 pub mod toast;
+pub mod touch_scroll;
 pub mod translations_view;
 pub mod welcome;
 pub mod window;
@@ -148,6 +149,8 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::breadcrumb::live_design(cx);
     crate::canvas::live_design(cx);
     crate::card::live_design(cx);
+    crate::touch_scroll::live_design_bars(cx);
+    crate::touch_scroll::live_design(cx);
     crate::check_list::live_design(cx);
     crate::color_picker::live_design(cx);
     crate::column_splitter::live_design(cx);

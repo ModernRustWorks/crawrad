@@ -633,9 +633,17 @@ fn scroll_bar_e_scroll_box_emitem_dsl_correto_e_acoes() {
     assert!(designer_rs.conteudo.contains("flow: Down"));
     assert!(designer_rs.conteudo.contains("width: Fill, height: 32.0"));
 
-    // ScrollBox with native Makepad scroll_bars
-    assert!(designer_rs.conteudo.contains("scroll_box1 = <RectView>"));
-    assert!(designer_rs.conteudo.contains("scroll_bars: <ScrollBars> {"));
+    // ScrollBox with CrawradScrollBox and CrawradScrollBars
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("scroll_box1 = <CrawradScrollBox>")
+    );
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("scroll_bars: <CrawradScrollBars> {")
+    );
     assert!(designer_rs.conteudo.contains("show_scroll_x: true"));
     assert!(designer_rs.conteudo.contains("show_scroll_y: true"));
 
@@ -896,9 +904,22 @@ fn scroll_box_aninha_filhos_e_emite_scroll_bars() {
         .find(|a| a.caminho.to_str().unwrap() == "src/Form1.designer.rs")
         .expect("Form1.designer.rs");
 
-    // ScrollBox must contain View, scroll_bars, and the nested Button3
-    assert!(designer_rs.conteudo.contains("scroll_box1 = <RectView> {"));
-    assert!(designer_rs.conteudo.contains("scroll_bars: <ScrollBars> {"));
+    // ScrollBox must contain CrawradScrollBox, CrawradScrollBars, and the nested Button3
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("scroll_box1 = <CrawradScrollBox> {")
+    );
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("scroll_bars: <CrawradScrollBars> {")
+    );
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("content_width: 230, content_height: 124")
+    );
     assert!(designer_rs.conteudo.contains("show_scroll_x: true"));
     assert!(designer_rs.conteudo.contains("show_scroll_y: true"));
     assert!(designer_rs.conteudo.contains("button3 = <Button> {"));

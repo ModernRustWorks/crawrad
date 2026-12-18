@@ -22,9 +22,8 @@ impl MakepadComponentCodegen for ScrollBoxCodegen {
         "ScrollBox"
     }
 
-    // Its id lands on a `View`, which has no `set_disabled` of its own, so
-    // `enabled::apply` reaches makepad's empty default. It greys out through
-    // the `{name}_dim` layer instead. See the note on `needs_dim_overlay`.
+    // `CrawradScrollBox` implements `crawrad_disabled!` to refuse input and
+    // greys out through the `{name}_dim` layer. See the note on `needs_dim_overlay`.
     fn needs_dim_overlay(&self) -> bool {
         true
     }
@@ -174,39 +173,42 @@ pub fn emit_dsl(
         Some(Value::Int(i)) => (*i).max(0),
         _ => 1,
     };
+    let (cw, ch) = content_extent(doc, node);
     let mut dsl = String::new();
-    // a `RectView`, the View that draws a border (`border_size`,
-    // makepad-widgets 1.0.0 `view_ui.rs:112`); the plain View has none
     dsl.push_str(&format!(
-        "            {name} = <RectView> {{\n\
+        "            {name} = <CrawradScrollBox> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
+         \x20               content_width: {cw}, content_height: {ch}\n\
          \x20               flow: Overlay\n\
          \x20               show_bg: true\n\
          \x20               draw_bg: {{ color: {BACKGROUND}, border_size: {bw}.0, border_color: (CRAWRAD_COLOR_SCROLL_BORDER) }}\n\
-         \x20               scroll_bars: <ScrollBars> {{\n\
+         \x20               scroll_bars: <CrawradScrollBars> {{\n\
          \x20                   show_scroll_x: {horz}\n\
          \x20                   show_scroll_y: {vert}\n\
          \x20               }}\n"
     ));
 
     dsl.push_str(&super::emit_children(doc, reg, node, "    ")?);
-    dsl.push_str(&medida_do_conteudo(doc, node, w, h));
+    dsl.push_str(&medida_do_conteudo(&name, w, h, cw, ch));
 
     dsl.push_str("            }\n");
     Ok(dsl)
 }
 
-#[crawrad_note::note("targets-makepad-components-scroll-box-medida-do-conteudo")]
-fn medida_do_conteudo(doc: &Document, node: &Node, w: f32, h: f32) -> String {
-    let (cw, ch) = crawrad_ir::scrolling::content_extent(
+fn content_extent(doc: &Document, node: &Node) -> (f32, f32) {
+    crawrad_ir::scrolling::content_extent(
         (0.0, 0.0),
         node.children
             .iter()
             .filter_map(|c| doc.node(c))
             .filter_map(|c| c.rect())
             .map(|r| (r.x, r.y, r.w, r.h)),
-    );
+    )
+}
+
+#[crawrad_note::note("targets-makepad-components-scroll-box-medida-do-conteudo")]
+fn medida_do_conteudo(name: &str, w: f32, h: f32, cw: f32, ch: f32) -> String {
     let precisa = crawrad_ir::scrolling::bars_needed((w, h), (cw, ch));
     if !precisa.vertical && !precisa.horizontal {
         return String::new();
@@ -217,6 +219,5 @@ fn medida_do_conteudo(doc: &Document, node: &Node, w: f32, h: f32) -> String {
          \x20               // child by its size and ignores its margin, so without this\n\
          \x20               // the box never scrolls.\n\
          \x20               {name}_content = <View> {{ width: {cw}, height: {ch} }}\n",
-        name = crate::identificador(node.name()).unwrap_or_default(),
     )
 }
