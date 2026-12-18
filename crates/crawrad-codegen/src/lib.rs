@@ -989,10 +989,11 @@ pub struct Relatorio {
 impl Relatorio {
     #[note("relatorio-frase-da-poda")]
     pub fn frase_da_poda(&self) -> Option<String> {
+        let names = self.podados.join(", ");
         match self.podados.len() {
             0 => None,
-            1 => Some("1 empty handler removed".into()),
-            n => Some(format!("{n} empty handlers removed")),
+            1 => Some(format!("1 empty handler removed: {names}")),
+            n => Some(format!("{n} empty handlers removed: {names}")),
         }
     }
 }

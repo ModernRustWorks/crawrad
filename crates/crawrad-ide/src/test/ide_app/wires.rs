@@ -216,7 +216,7 @@ fn save_writes_form_to_disk() {
     // — created by mistake, wrote nothing, saved, and the block disappears along with the
     // binding — stops happening, and nothing in the build complains.
     assert!(
-        salvar.contains("self.gerar_projeto(cx);"),
+        salvar.contains("self.gerar_projeto(cx,generator::EmptyHandlers::Remove);"),
         "`Ctrl+S` in this shell stopped generating. What prunes the empty handler is          generation, and without it the empty block stays in the file and the name stays in the          Object Inspector"
     );
     assert!(
@@ -603,7 +603,7 @@ fn run_generates_compiles_and_launches() {
         "a refused platform no longer stops the Run: `project.run` would accept          `platform` and then run something else."
     );
     assert!(
-        c.contains("Some(FileEffect::Generate)=>self.gerar_projeto(cx)"),
+        c.contains("Some(FileEffect::Generate)=>self.gerar_projeto(cx,EmptyHandlers::Remove)"),
         "the `FileEffect::Generate` arm does not call `gerar_projeto`."
     );
 
@@ -614,7 +614,7 @@ fn run_generates_compiles_and_launches() {
     let preparar = method_body("prepare_build");
     assert!(
         rodar.contains("if!self.prepare_build(cx){return;}")
-            && preparar.contains("self.gerar_projeto(cx)")
+            && preparar.contains("self.gerar_projeto(cx,generator::EmptyHandlers::Remove)")
             && preparar.contains("ifself.host.doc().is_none(){returnself.save_before_build(cx);}"),
         "`Run` stopped GENERATING before compiling. Running what was on disk \
          while the design on screen is already different is the lie that costs an hour \
@@ -1605,7 +1605,7 @@ fn mcp_run_start_generates_before_cargo_run() {
         .map(|i| &source[i..])
         .expect("`run.start` left the MCP dispatch");
     let generated_at = arm
-        .find("app.gerar_projeto(cx);")
+        .find("app.gerar_projeto(cx,EmptyHandlers::Remove);")
         .expect("run.start stopped generating");
     // The extraction inlined `tool_run_start` into the arm, so the guard now looks for the
     // call it became. What it protects is unchanged: generating must come BEFORE running,
@@ -1790,5 +1790,40 @@ fn the_source_control_tools_are_listed_and_dispatched() {
     assert!(
         host.contains("app.scm_tool(cx,name,args)"),
         "mcp_host no longer hands the scm.* tools to the panel's model"
+    );
+}
+
+#[test]
+fn wiring_an_event_generates_without_pruning_other_empty_handlers() {
+    let designer: String = include_str!("../../ide_app/mcp_host/designer.rs")
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    let wire_fn = designer
+        .split("fnwire_event(")
+        .nth(1)
+        .expect("`wire_event` disappeared from mcp_host/designer.rs");
+    assert!(
+        wire_fn.contains("l.app.gerar_projeto(l.cx,EmptyHandlers::Keep);"),
+        "`designer.wire_event` must generate with `EmptyHandlers::Keep`"
+    );
+    assert!(
+        !wire_fn.contains("EmptyHandlers::Remove"),
+        "`designer.wire_event` must not prune empty handlers (issue #316)"
+    );
+
+    let open_in_code = method_body("abrir_no_codigo");
+    let creation_path = open_in_code
+        .split("ifcriado{")
+        .nth(1)
+        .and_then(|rest| rest.split("local=achar(&unidade);").next())
+        .expect("creation path disappeared from `abrir_no_codigo` in link.rs");
+    assert!(
+        creation_path.contains("self.gerar_projeto(cx,EmptyHandlers::Keep);"),
+        "Inspector double-click creation path must generate with `EmptyHandlers::Keep`"
+    );
+    assert!(
+        !creation_path.contains("EmptyHandlers::Remove"),
+        "Inspector double-click creation path must not prune empty handlers (issue #316)"
     );
 }

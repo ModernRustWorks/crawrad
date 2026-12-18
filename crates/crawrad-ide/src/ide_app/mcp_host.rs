@@ -4,8 +4,8 @@
 //! (`tools/list`, `tools/call`) to IDE actions on the UI thread with
 //! `Author::Agent` transaction signing, context guards, and audit logging.
 
-use crate::ide_app::IdeApp;
 use crate::ide_app::source::Center;
+use crate::ide_app::{EmptyHandlers, IdeApp};
 use crawrad_actions::ViewAffinity;
 use crawrad_agent::chat_history;
 /// The hash the AI diff review keys on: one function, the agent's.
@@ -466,7 +466,7 @@ impl McpServer {
         if name == "run.start" {
             // The form IS the program: generate first, as the IDE's Run does.
             if app.host.has_doc() {
-                app.gerar_projeto(cx);
+                app.gerar_projeto(cx, EmptyHandlers::Remove);
                 let said = app.status.clone().unwrap_or_default();
                 if crawrad_project::generator::refused(&said) {
                     return ToolCallResult::error_text("generate-refused", said);

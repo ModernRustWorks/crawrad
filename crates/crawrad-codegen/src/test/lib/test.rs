@@ -3168,7 +3168,7 @@ fn handler_de_evento_vazio_some_quando_o_evento_e_desligado() {
     // The status bar REPORTS. Deleting silently is what frightens in a classic RAD IDE.
     assert_eq!(
         r.frase_da_poda().as_deref(),
-        Some("1 empty handler removed")
+        Some("1 empty handler removed: btn_okClick")
     );
     // The file shrank, so it is NOT "preserved" — the word must
     // continue to mean intact content.
@@ -3966,7 +3966,7 @@ fn dois_handlers_desligados_de_uma_vez_saem_os_dois() {
     assert_eq!(r.podados, vec!["btn_okClick", "edt_nomeChange"]);
     assert_eq!(
         r.frase_da_poda().as_deref(),
-        Some("2 empty handlers removed")
+        Some("2 empty handlers removed: btn_okClick, edt_nomeChange")
     );
     assert!(
         !depois.contains("btn_okClick") && !depois.contains("edt_nomeChange"),
@@ -4518,12 +4518,12 @@ fn a_frase_da_poda_esta_em_ingles_e_concorda_no_numero() {
     r.podados.push("aClick".into());
     assert_eq!(
         r.frase_da_poda().as_deref(),
-        Some("1 empty handler removed")
+        Some("1 empty handler removed: aClick")
     );
     r.podados.push("bClick".into());
     assert_eq!(
         r.frase_da_poda().as_deref(),
-        Some("2 empty handlers removed")
+        Some("2 empty handlers removed: aClick, bClick")
     );
 }
 

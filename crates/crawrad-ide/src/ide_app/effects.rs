@@ -173,7 +173,7 @@ impl IdeApp {
             Some(FileEffect::SaveAll) => _ = self.save_all(cx),
             Some(FileEffect::Reload) => self.reload_form_from_disk(cx),
             Some(FileEffect::Close) => self.fechar_documento(cx),
-            Some(FileEffect::Generate) => self.gerar_projeto(cx),
+            Some(FileEffect::Generate) => self.gerar_projeto(cx, EmptyHandlers::Remove),
             Some(FileEffect::RefreshSchemaSnapshot) => {
                 self.status = Some(self.host.refresh_schema_snapshot(self.membro().as_deref()))
             }
