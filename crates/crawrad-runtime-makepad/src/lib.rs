@@ -59,6 +59,7 @@ pub mod drop_list;
 pub mod edit;
 pub mod enabled;
 pub mod events;
+pub mod game;
 pub mod glyph;
 pub mod grid_scroll;
 pub mod history_panel;
@@ -160,6 +161,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::dialogs::live_design(cx);
     crate::diff_view::live_design(cx);
     crate::drawer::live_design(cx);
+    crate::game::live_design(cx);
     crate::icon::live_design(cx);
     crate::history_panel::live_design(cx);
     crate::welcome::live_design(cx);
@@ -794,3 +796,7 @@ mod floating_label_test;
 #[cfg(test)]
 #[path = "test/screens/test.rs"]
 mod screens_test;
+
+#[cfg(test)]
+#[path = "test/game/test.rs"]
+mod game_test;

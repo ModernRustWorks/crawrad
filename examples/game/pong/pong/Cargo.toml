@@ -1,0 +1,9 @@
+[package]
+name = "pong"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+
+[dependencies]
+makepad-widgets = "1.0"
+crawrad-runtime-makepad = { path = "../../../../crates/crawrad-runtime-makepad" }
