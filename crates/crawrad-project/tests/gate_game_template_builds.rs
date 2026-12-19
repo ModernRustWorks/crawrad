@@ -4,8 +4,9 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use crawrad_project::project_template::{
-    ProjectTemplateOptions, create_project_template_with_options,
+    ProjectTemplateOptions, create_answering, create_project_template_with_options,
 };
+use serde_json::json;
 
 #[test]
 #[ignore]
@@ -36,5 +37,39 @@ fn created_game_template_builds() {
     assert!(
         status.success(),
         "created game_app project failed to build (exit: {status})"
+    );
+}
+
+#[test]
+#[ignore]
+fn created_pong_template_builds() {
+    let base = std::env::temp_dir().join(format!("crawrad-pong-gate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let opts = json!({ "players": "computer" });
+    let member = create_answering(
+        &base,
+        "gate_pong",
+        "game_pong",
+        false,
+        crawrad_codegen::AlvoGerador::Makepad,
+        Some(&opts),
+    )
+    .expect("create game_pong template project");
+
+    let target_dir = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("crawrad-game-template-gate-target"));
+
+    let status = Command::new("cargo")
+        .arg("build")
+        .current_dir(&member)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .status()
+        .expect("invoke cargo build for created game_pong project");
+
+    let _ = std::fs::remove_dir_all(&base);
+    assert!(
+        status.success(),
+        "created game_pong project failed to build (exit: {status})"
     );
 }

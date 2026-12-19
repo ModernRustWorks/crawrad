@@ -183,6 +183,7 @@ live_design! {
                                 np_card_9 = <NpCard> { <NpCardIconBox> { np_c9_icon = <NpCardIcon> {} } <NpCardBody> {
                                     <NpCardHead> { np_c9_title = <NpCardTitle> {} np_c9_fav = <NpCardFav> {} } np_c9_desc = <NpCardDesc> {}
                                 } np_c9_plat = <NpCardPlat> {} }
+                                np_card_10 = <NpCard> { <NpCardIconBox> { np_c10_icon = <NpCardIcon> {} } <NpCardBody> { <NpCardHead> { np_c10_title = <NpCardTitle> {} np_c10_fav = <NpCardFav> {} } np_c10_desc = <NpCardDesc> {} } np_c10_plat = <NpCardPlat> {} }
                             }
                             np_custom = <CustomTemplatesView> { width: Fill, height: Fill, visible: false }
 

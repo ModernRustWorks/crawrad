@@ -831,4 +831,3 @@ impl IdeApp {
 }
 
 use crawrad_note::note;
-pub use crawrad_project::project_template::create_project_template;

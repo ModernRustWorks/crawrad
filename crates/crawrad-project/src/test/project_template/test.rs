@@ -467,7 +467,7 @@ fn categories_match_each_template_and_counts_are_exact() {
 
     assert_eq!(
         category_counts(3),
-        vec!["3", "3", "1", "2", "1", "1", "2", "0", "0", "1"]
+        vec!["3", "3", "1", "2", "1", "2", "2", "0", "0", "1"]
     );
 }
 

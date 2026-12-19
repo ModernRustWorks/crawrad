@@ -708,11 +708,8 @@ impl McpServer {
             Err(refused) => return self.audited("project.create", args, refused),
         };
         if app.has_anything_to_save() {
-            return self.audited(
-                "project.create",
-                args,
-                project_tool::unsaved_changes_refusal(),
-            );
+            let refused = project_tool::unsaved_changes_refusal();
+            return self.audited("project.create", args, refused);
         }
         let framework = match crawrad_project::frameworks::resolve_framework(framework) {
             Ok(f) => f,
@@ -724,12 +721,13 @@ impl McpServer {
         if app.host.any_form_dirty() {
             return self.audited("project.create", args, project_tool::unsaved_work_refusal());
         }
-        let made = crate::ide_app::dialogs::new_project::create_project_template(
+        let made = crawrad_project::project_template::create_answering(
             &PathBuf::from(folder),
             name,
             template,
             git_init,
             framework,
+            args.get("options"),
         );
         if let Ok(dir) = &made {
             sync_workspace_mcp_config(dir, &self.instance_id);

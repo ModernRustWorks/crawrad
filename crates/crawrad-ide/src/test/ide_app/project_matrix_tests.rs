@@ -165,6 +165,7 @@ fn testar_caso_matriz(alvo: AlvoGerador, usa_binding: bool, com_terceiro: bool, 
         framework: alvo,
         use_binding: usa_binding,
         extra_dependencies: extras,
+        answers: Default::default(),
     };
 
     let res = crawrad_project::project_template::create_project_template_with_options(

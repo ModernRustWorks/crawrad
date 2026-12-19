@@ -42,7 +42,7 @@ impl Flow {
 
 /// A single game scene with entities and lifecycle handlers.
 #[note("game-scene")]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Scene {
     /// Scene name (`UpperCamelCase`).
     pub name: String,

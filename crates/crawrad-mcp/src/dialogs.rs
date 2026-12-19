@@ -182,8 +182,8 @@ pub const NEW_PROJECT: DialogSpec = DialogSpec {
         one("np_busca", ControlKind::Text),
         one("np_close", ControlKind::Button),
         one("np_cat_list", ControlKind::Label),
-        rows("np_card_{i}", "np_c{i}_title", 10),
-        many("np_c{i}_fav", ControlKind::Button, 10),
+        rows("np_card_{i}", "np_c{i}_title", 11),
+        many("np_c{i}_fav", ControlKind::Button, 11),
         one("np_det_title", ControlKind::Label),
         one("np_det_tree", ControlKind::Label),
         // The UI framework cards (a template with a window only)

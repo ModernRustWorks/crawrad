@@ -20,6 +20,26 @@ pub fn templates_reference_markdown() -> String {
             "Platforms: {}.\n\n",
             platforms(t.platforms_detail)
         ));
+        if !t.options.is_empty() {
+            out.push_str("Options (`options` of `project.create`; the default in bold):\n\n");
+        }
+        for o in t.options {
+            let mark = |c: &&crate::template_options::OptionChoice| match c.value == o.default {
+                true => format!("**`{}`** {}", c.value, c.label),
+                false => format!("`{}` {}", c.value, c.label),
+            };
+            let choices: Vec<String> = o.choices.iter().map(|c| mark(&c)).collect();
+            out.push_str(&format!(
+                "- **{}** (`{}`): {}. {}\n",
+                o.label,
+                o.id,
+                choices.join(" · "),
+                o.teaches
+            ));
+        }
+        if !t.options.is_empty() {
+            out.push('\n');
+        }
         out.push_str(&format!(
             "Files created for a project named `{DEFAULT_PROJECT_NAME}` (a Cargo workspace with the project inside it):\n\n```text\n{}\n```\n",
             structure_preview(t, DEFAULT_PROJECT_NAME, None)

@@ -79,6 +79,7 @@ pub struct TemplateDef {
     /// the IDE still knows after a restart. More than one family here is
     /// what makes Run and Build ask which one.
     pub families: &'static [PlatformFamily],
+    pub options: &'static [crate::template_options::TemplateOption],
 }
 
 /// The New Project dialog's built-in categories, Favorites first, then
@@ -111,6 +112,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n└── src/\n    ├── form_main.designer.rs\n    ├── form_main.crawform\n    ├── form_main.rs\n    └── main.rs",
         app_icon: true,
         families: &[PlatformFamily::Desktop],
+        options: &[],
     },
     TemplateDef {
         id: "console_app",
@@ -126,6 +128,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── Cargo.toml\n└── src/\n    └── main.rs",
         app_icon: false,
         families: &[PlatformFamily::Desktop],
+        options: &[],
     },
     TemplateDef {
         id: "library_crate",
@@ -141,6 +144,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── Cargo.toml\n├── crawrad.toml\n└── src/\n    └── lib.rs",
         app_icon: false,
         families: &[PlatformFamily::Desktop],
+        options: &[],
     },
     TemplateDef {
         id: "wasm_app",
@@ -156,6 +160,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── Cargo.toml\n└── src/\n    ├── form_main.designer.rs\n    ├── form_main.crawform\n    ├── form_main.rs\n    └── main.rs",
         app_icon: false,
         families: &[PlatformFamily::Web],
+        options: &[],
     },
     TemplateDef {
         id: "multi_platform_app",
@@ -171,6 +176,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n└── src/\n    ├── form_main.designer.rs\n    ├── form_main.crawform\n    ├── form_main.rs\n    └── main.rs",
         app_icon: true,
         families: &[PlatformFamily::Desktop, PlatformFamily::Web],
+        options: &[],
     },
     TemplateDef {
         id: "mobile_app",
@@ -186,6 +192,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── Cargo.toml\n└── src/\n    ├── form_main.designer.rs\n    ├── form_main.crawform\n    ├── form_main.rs\n    ├── lib.rs\n    └── main.rs",
         app_icon: false,
         families: &[PlatformFamily::Mobile, PlatformFamily::Desktop],
+        options: &[],
     },
     TemplateDef {
         id: "multiwindow_app",
@@ -201,6 +208,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── forms/\n│   └── main.crawform\n├── icon.ico\n├── icon.png\n└── src/\n    ├── app.rs\n    └── main.rs",
         app_icon: true,
         families: &[PlatformFamily::Desktop],
+        options: &[],
     },
     TemplateDef {
         id: "package_plugin",
@@ -216,6 +224,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── Cargo.toml\n├── plugin.toml\n└── src/\n    └── lib.rs",
         app_icon: false,
         families: &[PlatformFamily::Desktop],
+        options: &[],
     },
     TemplateDef {
         id: "custom_template",
@@ -231,6 +240,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n└── src/\n    ├── app.rs\n    └── main.rs",
         app_icon: true,
         families: &[PlatformFamily::Desktop],
+        options: &[],
     },
     TemplateDef {
         id: "game_app",
@@ -246,6 +256,23 @@ pub const TEMPLATES: &[TemplateDef] = &[
         tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n├── {name}.crawflow\n└── src/\n    ├── game/\n    │   ├── flow.rs\n    │   ├── mod.rs\n    │   ├── playing.rs\n    │   └── state.rs\n    └── main.rs",
         app_icon: true,
         families: &[PlatformFamily::Desktop, PlatformFamily::Web],
+        options: &[],
+    },
+    TemplateDef {
+        id: "game_pong",
+        name: "Pong",
+        subtitle: "Two paddles and a ball, built from the choices you make.",
+        icon: "🏓",
+        categories: &[TemplateCategory::Games],
+        base_type: ProjectType::Gui,
+        platforms_badge: "⊞ 🐧 🍎 🌐",
+        platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS    🌐 WebAssembly",
+        description: "A complete Pong to read and change: Title, Playing and Game Over scenes. Each choice explains the idea behind it — keys read every frame, collisions, the state you own and the condition that ends the match.",
+        supports_framework: false,
+        tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n├── {name}.crawflow\n└── src/\n    ├── game/\n    │   ├── flow.rs\n    │   ├── game_over.rs\n    │   ├── mod.rs\n    │   ├── playing.rs\n    │   └── state.rs\n    └── main.rs",
+        app_icon: true,
+        families: &[PlatformFamily::Desktop, PlatformFamily::Web],
+        options: crate::pong_template::PONG_OPTIONS,
     },
 ];
 
@@ -273,6 +300,7 @@ pub struct ProjectTemplateOptions {
     pub framework: crawrad_codegen::AlvoGerador,
     pub use_binding: bool,
     pub extra_dependencies: Vec<crawrad_codegen::dependencias::Dependencia>,
+    pub answers: crate::template_options::Answers,
 }
 
 #[note("project-template-create-project-template")]
@@ -292,6 +320,37 @@ pub fn create_project_template(
             framework,
             use_binding: false,
             extra_dependencies: Vec::new(),
+            answers: Default::default(),
+        },
+    )
+}
+
+/// Creates a project from `template_id` after parsing optional JSON `options`.
+///
+/// # Errors
+///
+/// Returns an error if `options` is not a string map, if any option id or value
+/// is invalid for the template, or if writing the project fails.
+#[note("project-template-create-answering")]
+pub fn create_answering(
+    folder: &std::path::Path,
+    name: &str,
+    template_id: &str,
+    git_init: bool,
+    framework: crawrad_codegen::AlvoGerador,
+    options: Option<&serde_json::Value>,
+) -> Result<PathBuf, String> {
+    let answers = crate::template_options::answers_from_json(options)?;
+    create_project_template_with_options(
+        folder,
+        name,
+        template_id,
+        git_init,
+        ProjectTemplateOptions {
+            framework,
+            use_binding: false,
+            extra_dependencies: Vec::new(),
+            answers,
         },
     )
 }
@@ -304,6 +363,14 @@ pub fn create_project_template_with_options(
     git_init: bool,
     options: ProjectTemplateOptions,
 ) -> Result<PathBuf, String> {
+    let template_options = template_index(template_id)
+        .map(|idx| TEMPLATES[idx].options)
+        .unwrap_or(&[]);
+    let resolved_answers =
+        crate::template_options::resolve_answers(template_options, &options.answers)?;
+    let mut options = options;
+    options.answers = resolved_answers;
+
     // `<folder>/<name>/` is a Cargo workspace (its `Cargo.toml` first), and
     // the project goes inside it, in `<folder>/<name>/<name>/` — one `target/` and one
     // `Cargo.lock` for every project added later.
@@ -549,6 +616,9 @@ fn write_package(
         "game_app" => {
             write_game_template(folder, name, &manifest)?;
         }
+        "game_pong" => {
+            crate::pong_template::write_pong_template(folder, name, &manifest, &options.answers)?;
+        }
         _ => {
             // gui_app, custom_template, and any fallback
             let toml = manifest(options.framework, true, options.use_binding);
@@ -597,12 +667,7 @@ pub(crate) fn starter_game_flow() -> crawrad_game::Flow {
                     },
                     collides: false,
                 }],
-                on_enter: None,
-                on_update: None,
-                on_exit: None,
-                on_key: Vec::new(),
-                on_collide: Vec::new(),
-                at: None,
+                ..Default::default()
             },
             Scene {
                 name: "Playing".into(),
@@ -638,10 +703,7 @@ pub(crate) fn starter_game_flow() -> crawrad_game::Flow {
                 ],
                 on_enter: None,
                 on_update: Some("playing_update".into()),
-                on_exit: None,
-                on_key: Vec::new(),
-                on_collide: Vec::new(),
-                at: None,
+                ..Default::default()
             },
             Scene {
                 name: "GameOver".into(),
@@ -660,12 +722,7 @@ pub(crate) fn starter_game_flow() -> crawrad_game::Flow {
                     },
                     collides: false,
                 }],
-                on_enter: None,
-                on_update: None,
-                on_exit: None,
-                on_key: Vec::new(),
-                on_collide: Vec::new(),
-                at: None,
+                ..Default::default()
             },
         ],
         transitions: vec![
@@ -863,6 +920,7 @@ pub fn add_project(
         framework,
         use_binding: false,
         extra_dependencies: Vec::new(),
+        answers: Default::default(),
     };
     refuse_old_toolchain(root, template_id, &options)?;
     write_package(&folder, name, template_id, &options)?;
