@@ -189,6 +189,31 @@ pub fn has_a_target(member: &Path) -> bool {
 #[note("generator-not-generated")]
 pub const NOT_GENERATED: &str = "rust-analyzer (project not generated — Ctrl+S)";
 
+/// Regenerates a game member's code from its `.crawflow`; `None` when it has none.
+///
+/// # Errors
+/// The flow cannot be read or parsed, does not validate, or a file cannot be written.
+#[note("generator-generate-game")]
+pub fn generate_game(member: &Path) -> Option<Result<String, String>> {
+    let flow_path = std::fs::read_dir(member)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|e| e == "crawflow"))?;
+    let made = (|| {
+        let text = std::fs::read_to_string(&flow_path).map_err(|e| e.to_string())?;
+        let flow = crawrad_game::Flow::from_json(&text).map_err(|e| e.to_string())?;
+        let crate_name = package_name_in(member).replace('-', "_");
+        let files = crawrad_game::emit(&flow, &crate_name).map_err(|problems| {
+            let all: Vec<String> = problems.iter().map(ToString::to_string).collect();
+            format!("the flow has problems: {}", all.join("; "))
+        })?;
+        crawrad_codegen::escrever(member, &files).map_err(|e| e.to_string())?;
+        Ok(format!("game generated from {}", flow_path.display()))
+    })();
+    Some(made)
+}
+
 pub fn package_name_in(member: &Path) -> String {
     std::fs::read_to_string(member.join(workspace::MANIFEST))
         .ok()

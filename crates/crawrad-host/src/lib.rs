@@ -26,6 +26,7 @@ pub mod editor_footer;
 pub mod editor_tabs;
 pub mod find;
 pub mod flow_doc;
+pub mod flow_tool;
 pub mod history;
 pub mod history_view;
 pub mod hover_card;
@@ -564,6 +565,16 @@ impl HostModel {
         {
             f.previous_rect = rect;
         }
+    }
+
+    /// Updates `previous_rect` from the front document's root node.
+    #[note("hostmodel-sync-previous-rect")]
+    pub fn sync_previous_rect(&mut self) {
+        let rect = self
+            .doc()
+            .and_then(|d| d.ir().node(&d.ir().root))
+            .and_then(|n| n.rect());
+        self.set_previous_rect(rect);
     }
 
     #[note("hostmodel-close-all-forms")]

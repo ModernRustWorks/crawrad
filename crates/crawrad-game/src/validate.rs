@@ -273,7 +273,7 @@ fn check_handler<'a>(name: &'a str, seen: &mut BTreeSet<&'a str>, problems: &mut
     }
 }
 
-fn is_upper_camel(name: &str) -> bool {
+pub(crate) fn is_upper_camel(name: &str) -> bool {
     let mut chars = name.chars();
     let Some(first) = chars.next() else {
         return false;

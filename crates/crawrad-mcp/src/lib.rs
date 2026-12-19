@@ -13,6 +13,7 @@ pub mod dialog_tool;
 pub mod dialogs;
 pub mod dialogs_table;
 pub mod edit;
+pub mod flow_tool;
 pub mod form_json;
 pub mod guardrails;
 pub mod listener;

@@ -25,6 +25,7 @@ let scene = Scene {
     on_exit: None,
     on_key: Vec::new(),
     on_collide: Vec::new(),
+    at: None,
 };
 assert_eq!(scene.name, "Title");
 ```

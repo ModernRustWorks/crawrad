@@ -18,6 +18,9 @@ impl IdeApp {
         action_id: &str,
         args: crawrad_actions::Args,
     ) {
+        if let Some(undo) = self.flow_history_action(action_id) {
+            return self.flow_history(cx, undo);
+        }
         // 1. Dynamic dispatch via unified CapabilityRegistry
         if self.capabilities.contains(action_id) {
             let empty = crawrad_actions::capability::CapabilityRegistry::new();
@@ -89,6 +92,9 @@ impl IdeApp {
 
     #[note("ide-app-effects-ideapp-refusal")]
     pub(super) fn refusal(&self, action_id: &str, args: &crawrad_actions::Args) -> Option<String> {
+        if self.flow_history_action(action_id).is_some() {
+            return None;
+        }
         let ctx = self.action_context(args.clone());
         let (label, on) = match self.capabilities.get(action_id) {
             Some(c) => (c.label.clone(), c.is_enabled(&ctx)),
@@ -145,12 +151,7 @@ impl IdeApp {
                     self.status = Some(format!("undo: {e}"));
                     err_res = Err(format!("Undo error: {e}"));
                 }
-                self.host.set_previous_rect(
-                    self.host
-                        .doc()
-                        .and_then(|d| d.ir().node(&d.ir().root))
-                        .and_then(|n| n.rect()),
-                );
+                self.host.sync_previous_rect();
             }
             Some(crawrad_actions::History::Redo) => {
                 if let Some(d) = self.host.doc_mut()
@@ -159,12 +160,7 @@ impl IdeApp {
                     self.status = Some(format!("redo: {e}"));
                     err_res = Err(format!("Redo error: {e}"));
                 }
-                self.host.set_previous_rect(
-                    self.host
-                        .doc()
-                        .and_then(|d| d.ir().node(&d.ir().root))
-                        .and_then(|n| n.rect()),
-                );
+                self.host.sync_previous_rect();
             }
             None => {}
         }
@@ -254,33 +250,21 @@ impl IdeApp {
         if let Some(comando) = efeito.inspector {
             self.aplicar_comando_do_inspector(cx, comando);
         }
+        use crawrad_actions::DebugCommand as DC;
+        use crawrad_dap::Command as Cmd;
         match efeito.debug {
-            Some(crawrad_actions::DebugCommand::ToggleBreakpoint) => self.toggle_breakpoint(cx),
-            Some(crawrad_actions::DebugCommand::StepOver) => {
-                self.debug_command(crawrad_dap::Command::StepOver)
-            }
-            Some(crawrad_actions::DebugCommand::StepInto) => {
-                self.debug_command(crawrad_dap::Command::StepInto)
-            }
-            Some(crawrad_actions::DebugCommand::StepOut) => {
-                self.debug_command(crawrad_dap::Command::StepOut)
-            }
-            Some(crawrad_actions::DebugCommand::Pause) => {
-                self.debug_command(crawrad_dap::Command::Pause)
-            }
-            Some(crawrad_actions::DebugCommand::Stop)
-                if self.web_run.stop() || self.android_run.stop() =>
-            {
+            Some(DC::ToggleBreakpoint) => self.toggle_breakpoint(cx),
+            Some(DC::StepOver) => self.debug_command(Cmd::StepOver),
+            Some(DC::StepInto) => self.debug_command(Cmd::StepInto),
+            Some(DC::StepOut) => self.debug_command(Cmd::StepOut),
+            Some(DC::Pause) => self.debug_command(Cmd::Pause),
+            Some(DC::Stop) if self.web_run.stop() || self.android_run.stop() => {
                 self.status = Some("stopped".into())
             }
-            Some(crawrad_actions::DebugCommand::Stop) => {
-                self.debug_command(crawrad_dap::Command::Stop)
-            }
-            Some(crawrad_actions::DebugCommand::AddWatch(expressao)) => {
-                self.add_watch(cx, expressao)
-            }
-            Some(crawrad_actions::DebugCommand::RemoveWatch(i)) => self.remove_watch(cx, i),
-            Some(crawrad_actions::DebugCommand::RunWithoutDebugging) => {
+            Some(DC::Stop) => self.debug_command(Cmd::Stop),
+            Some(DC::AddWatch(expressao)) => self.add_watch(cx, expressao),
+            Some(DC::RemoveWatch(i)) => self.remove_watch(cx, i),
+            Some(DC::RunWithoutDebugging) => {
                 self.host.debug_mut().run_without_debugger_once();
                 self.rodar_projeto(cx);
             }
@@ -402,11 +386,7 @@ impl IdeApp {
             }
         }
         if let Some(code) = efeito.run_language {
-            let next_run = if code.is_empty() || code == "system" {
-                None
-            } else {
-                Some(code)
-            };
+            let next_run = (!code.is_empty() && code != "system").then_some(code);
             if self.run_language != next_run {
                 self.run_language = next_run;
                 self.sincronizar(cx);

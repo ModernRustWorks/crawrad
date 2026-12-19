@@ -573,7 +573,7 @@ fn write_package(
     patch_group_platform(folder)
 }
 
-fn starter_game_flow() -> crawrad_game::Flow {
+pub(crate) fn starter_game_flow() -> crawrad_game::Flow {
     use crawrad_game::{Entity, Flow, Key, Rect, Scene, Transition, Trigger, Visual};
 
     Flow {
@@ -602,6 +602,7 @@ fn starter_game_flow() -> crawrad_game::Flow {
                 on_exit: None,
                 on_key: Vec::new(),
                 on_collide: Vec::new(),
+                at: None,
             },
             Scene {
                 name: "Playing".into(),
@@ -640,6 +641,7 @@ fn starter_game_flow() -> crawrad_game::Flow {
                 on_exit: None,
                 on_key: Vec::new(),
                 on_collide: Vec::new(),
+                at: None,
             },
             Scene {
                 name: "GameOver".into(),
@@ -663,6 +665,7 @@ fn starter_game_flow() -> crawrad_game::Flow {
                 on_exit: None,
                 on_key: Vec::new(),
                 on_collide: Vec::new(),
+                at: None,
             },
         ],
         transitions: vec![

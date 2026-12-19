@@ -319,6 +319,27 @@ pub fn publish(root: &Path, package: &str, into: &Path) -> Result<PathBuf, Strin
     publish_watched(root, package, into, &mut |_| {})
 }
 
+/// Publishes the web member into `<member>/publish`; returns a status line.
+#[note("web-run-publish-member")]
+pub fn publish_member(root: Option<&Path>, member: Option<&Path>) -> String {
+    let Some(root) = root else {
+        return "no Cargo project open — nothing to publish".into();
+    };
+    let Some(member) = member else {
+        return "no project selected — nothing to publish".into();
+    };
+    if !is_web_member(member) {
+        return "this project does not build for the browser — choose the Web platform first"
+            .into();
+    }
+    let package = crate::generator::package_name_in(member);
+    let into = member.join("publish");
+    match publish(root, &package, &into) {
+        Ok(folder) => format!("published — {}", folder.display()),
+        Err(why) => why,
+    }
+}
+
 /// The same, telling `watch` every step as it happens.
 ///
 /// # Errors

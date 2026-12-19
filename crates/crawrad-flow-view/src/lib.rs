@@ -7,6 +7,10 @@
 
 use crawrad_note::note;
 
+const BACKWARD_DROP: f64 = 30.0;
+const SELF_LOOP_RISE: f64 = 28.0;
+const LABEL_STACK_DY: f64 = 20.0;
+
 /// Axis-aligned rectangle in flow canvas coordinates.
 #[note("flow-view-rect")]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -31,9 +35,22 @@ pub struct FlowNode {
 #[note("flow-view-arrow")]
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct FlowArrow {
+    pub from: usize,
+    pub to: usize,
     pub points: Vec<(f64, f64)>,
     pub label: String,
     pub label_at: (f64, f64),
+}
+
+/// Pure edit intent emitted by the flow canvas widget and applied by the host.
+#[note("flow-view-edit")]
+#[derive(Debug, Clone, PartialEq)]
+pub enum FlowEdit {
+    AddScene,
+    Rename(usize, String),
+    Remove(usize),
+    MakeStart(usize),
+    Move(usize, f64, f64),
 }
 
 /// One row in the right-hand scene events list.
@@ -111,6 +128,75 @@ impl FlowPicture {
         }
         (max_x + 60.0, max_y + 60.0)
     }
+
+    /// Recomputes every arrow's polyline and label position from current node rects.
+    #[note("flow-view-picture-route-arrows")]
+    pub fn route_arrows(&mut self) {
+        let mut pair_counts: std::collections::HashMap<(usize, usize), usize> =
+            std::collections::HashMap::new();
+        let Self { nodes, arrows, .. } = self;
+        for arrow in arrows.iter_mut() {
+            let (Some(src), Some(dst)) = (nodes.get(arrow.from), nodes.get(arrow.to)) else {
+                continue;
+            };
+            let is_self = arrow.from == arrow.to;
+            let (points, mut label_at) = route_arrow(src.rect, dst.rect, is_self, nodes);
+            let count = pair_counts.entry((arrow.from, arrow.to)).or_insert(0);
+            label_at.1 += (*count as f64) * LABEL_STACK_DY;
+            *count += 1;
+            arrow.points = points;
+            arrow.label_at = label_at;
+        }
+    }
+}
+
+fn route_arrow(
+    sr: FlowRect,
+    dr: FlowRect,
+    is_self: bool,
+    nodes: &[FlowNode],
+) -> (Vec<(f64, f64)>, (f64, f64)) {
+    if is_self {
+        let x1 = sr.x + sr.w * 2.0 / 3.0;
+        let x2 = sr.x + sr.w / 3.0;
+        let y_top = sr.y - SELF_LOOP_RISE;
+        let pts = vec![(x1, sr.y), (x1, y_top), (x2, y_top), (x2, sr.y)];
+        return (pts, ((x1 + x2) * 0.5, y_top));
+    }
+    if dr.x >= sr.x + sr.w {
+        let sx = sr.x + sr.w;
+        let sy = sr.y + sr.h * 0.5;
+        let dx = dr.x;
+        let dy = dr.y + dr.h * 0.5;
+        if (sy - dy).abs() < 0.5 {
+            return (vec![(sx, sy), (dx, dy)], ((sx + dx) * 0.5, sy));
+        }
+        let mid_x = (sx + dx) * 0.5;
+        let pts = vec![(sx, sy), (mid_x, sy), (mid_x, dy), (dx, dy)];
+        return (pts, (mid_x, (sy + dy) * 0.5));
+    }
+    if dr.x + dr.w <= sr.x {
+        let sx = sr.x + sr.w * 0.5;
+        let sy = sr.y + sr.h;
+        let dx = dr.x + dr.w * 0.5;
+        let dy = dr.y + dr.h;
+        // Under every box the run passes, not only its own two.
+        let (lo, hi) = (dx.min(sx), dx.max(sx));
+        let floor = nodes
+            .iter()
+            .map(|n| n.rect)
+            .filter(|r| r.x <= hi && r.x + r.w >= lo)
+            .fold(sy.max(dy), |deepest, r| deepest.max(r.y + r.h));
+        let low_y = floor + BACKWARD_DROP;
+        let pts = vec![(sx, sy), (sx, low_y), (dx, low_y), (dx, dy)];
+        return (pts, ((sx + dx) * 0.5, low_y));
+    }
+    let (p0, p1) = if sr.y < dr.y {
+        ((sr.x + sr.w * 0.5, sr.y + sr.h), (dr.x + dr.w * 0.5, dr.y))
+    } else {
+        ((sr.x + sr.w * 0.5, sr.y), (dr.x + dr.w * 0.5, dr.y + dr.h))
+    };
+    (vec![p0, p1], ((p0.0 + p1.0) * 0.5, (p0.1 + p1.1) * 0.5))
 }
 
 #[cfg(test)]
