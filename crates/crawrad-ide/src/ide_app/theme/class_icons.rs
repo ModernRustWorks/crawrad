@@ -26,6 +26,7 @@ live_design! {
             instance hovered: 0.0
             uniform count: (CRAWRAD_ICONE_QUANTIDADE)
             uniform grade: (CRAWRAD_ICONE_GRADE)
+            uniform cols: 16.0
             uniform color_off: (CRAWRAD_TEXTO_DESABILITADO)
             color: (CRAWRAD_TEXTO_TERCIARIO)
 
@@ -39,7 +40,8 @@ live_design! {
                 if g.x < 0.0 || g.y < 0.0 || g.x > self.grade || g.y > self.grade {
                     return vec4(0.0, 0.0, 0.0, 0.0);
                 }
-                let uv = vec2((self.kind + g.x / self.grade) / self.count, g.y / self.grade);
+                let row = floor(self.kind / self.cols); // a grid: `icon_strip::STRIP_COLUMNS`
+                let uv = vec2((self.kind - row * self.cols + g.x / self.grade) / self.cols, (row + g.y / self.grade) / ceil(self.count / self.cols));
                 let a = sample2d(self.image, uv).x;
                 let c = mix(self.color, self.color_off, self.disabled);
                 let shown = a * mix(1.0, self.hovered, self.dirty);
