@@ -238,12 +238,14 @@ fn every_icon_paints_something_in_its_own_cell() {
     let count = crawrad_project::icon_strip::IconCells::default().count() as usize;
     let cell = (side * crawrad_project::icon_strip::OVERSAMPLE) as usize;
     let (width, height, buf) = crawrad_project::icon_strip::strip_pixels(side, &[]);
-    assert_eq!(width, count * cell, "strip width mismatch");
-    assert_eq!(height, cell, "strip height mismatch");
+    let cols = crawrad_project::icon_strip::STRIP_COLUMNS;
+    assert_eq!(width, cols * cell, "strip width mismatch");
+    assert_eq!(height, count.div_ceil(cols) * cell, "strip height mismatch");
     assert_eq!(buf.len(), width * height, "strip buffer size mismatch");
 
     for k in 0..count {
-        let painted = (0..cell).any(|y| (0..cell).any(|x| buf[y * width + k * cell + x] != 0));
+        let (x0, y0) = ((k % cols) * cell, (k / cols) * cell);
+        let painted = (0..cell).any(|y| (0..cell).any(|x| buf[(y0 + y) * width + x0 + x] != 0));
         let what = match ClassIcon::ALL.get(k) {
             Some(icon) => icon.class().to_string(),
             None => format!(
@@ -350,18 +352,20 @@ fn a_third_party_icon_gets_its_own_cell() {
     let (width, height, buf) = crawrad_project::icon_strip::strip_pixels(side, &extra);
     let base = crawrad_project::icon_strip::IconCells::default().count() as usize;
     let expected_count = base + 1;
+    let cols = crawrad_project::icon_strip::STRIP_COLUMNS;
+    assert_eq!(width, cols * cell, "strip width mismatch with extra icon");
     assert_eq!(
-        width,
-        expected_count * cell,
-        "strip width mismatch with extra icon"
+        height,
+        expected_count.div_ceil(cols) * cell,
+        "strip height mismatch"
     );
-    assert_eq!(height, cell, "strip height mismatch");
     assert_eq!(buf.len(), width * height, "strip buffer size mismatch");
 
     // The extra sits AFTER the chrome block, which is why its index is not
     // `ClassIcon::ALL.len()` any more.
     let k = base;
-    let painted = (0..cell).any(|y| (0..cell).any(|x| buf[y * width + k * cell + x] != 0));
+    let (x0, y0) = ((k % cols) * cell, (k / cols) * cell);
+    let painted = (0..cell).any(|y| (0..cell).any(|x| buf[(y0 + y) * width + x0 + x] != 0));
     assert!(painted, "the extra cell painted nothing");
 
     let strip = crawrad_project::icon_strip::IconCells::new(extra);
@@ -411,4 +415,25 @@ fn a_native_class_keeps_its_native_icon() {
         extras.iter().all(|(name, _)| name != "Button"),
         "extra_icons must not include native class Button"
     );
+}
+
+/// **The icon texture fits a Direct3D 11 texture at any interface scale up
+/// to 8** (16,384 px a side). One row of every icon passed it at 110% and the
+/// IDE stopped while opening (19/12/2026).
+#[test]
+fn the_icon_texture_fits_the_gpu_limit_up_to_an_8x_interface() {
+    const D3D11_MAX_SIDE: usize = 16_384;
+    let side = (crawrad_ir::icon::CELL as f64 * 8.0).round() as u32;
+    let (width, height, _) = crawrad_project::icon_strip::strip_pixels(side, &[]);
+    assert!(
+        width <= D3D11_MAX_SIDE && height <= D3D11_MAX_SIDE,
+        "{width}x{height}"
+    );
+}
+
+/// The shader's column count is the strip's.
+#[test]
+fn the_shader_reads_the_grid_the_strip_writes() {
+    let cols = crawrad_project::icon_strip::STRIP_COLUMNS;
+    assert!(shader_block().contains(&format!("uniform cols: {cols}.0")));
 }

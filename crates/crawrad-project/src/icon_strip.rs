@@ -15,6 +15,9 @@ pub const ICON_STROKE: f32 = crawrad_ir::icon::STROKE;
 #[note("icon-strip-oversample")]
 pub const OVERSAMPLE: u32 = 4;
 
+#[note("icon-strip-strip-columns")]
+pub const STRIP_COLUMNS: usize = 16;
+
 #[note("icon-strip-extra-icons")]
 pub fn extra_icons(reg: &crawrad_registry::Registry) -> Vec<(String, Vec<IconStep>)> {
     let mut extras: Vec<(String, Vec<IconStep>)> = reg
@@ -59,8 +62,8 @@ pub fn chrome_kind(role: crate::icons::Chrome) -> f64 {
 pub fn strip_pixels(side: u32, extra: &[(String, Vec<IconStep>)]) -> (usize, usize, Vec<u32>) {
     let count = ClassIcon::ALL.len() + crate::icons::Chrome::ALL.len() + extra.len();
     let cell = (side * OVERSAMPLE) as usize;
-    let width = count * cell;
-    let height = cell;
+    let width = STRIP_COLUMNS * cell;
+    let height = count.div_ceil(STRIP_COLUMNS) * cell;
     let mut buf = vec![0u32; width * height];
     let half_stroke = ICON_STROKE * 0.5;
 
@@ -77,8 +80,8 @@ pub fn strip_pixels(side: u32, extra: &[(String, Vec<IconStep>)]) -> (usize, usi
                 let a = coverage[iy * cell + ix];
                 let b = (a * 255.0).round() as u32;
                 let pixel = (b << 24) | (b << 16) | (b << 8) | b;
-                let x = k * cell + ix;
-                let y = iy;
+                let x = (k % STRIP_COLUMNS) * cell + ix;
+                let y = (k / STRIP_COLUMNS) * cell + iy;
                 buf[y * width + x] = pixel;
             }
         }

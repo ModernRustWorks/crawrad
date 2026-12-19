@@ -180,7 +180,7 @@ live_design! {
                 width: Fill, height: Fill,
                 flow: Overlay,
 
-                canvas = <DesignCanvas> { scroll_x: <CrawradScrollBar> {} scroll_y: <CrawradScrollBar> {} }
+                canvas = <DesignCanvas> { scroll_x: <CrawradScrollBar> { bar_size: 14.0, min_handle_size: 40.0, draw_bg: { size: 9.0, color: #x6b7280, color_hover: (CRAWRAD_TEXTO_SECUNDARIO) } } scroll_y: <CrawradScrollBar> { bar_size: 14.0, min_handle_size: 40.0, draw_bg: { size: 9.0, color: #x6b7280, color_hover: (CRAWRAD_TEXTO_SECUNDARIO) } } }
             }
 
             flow_container = <View> { visible: false, width: Fill, height: Fill, flow_view = <CrawradFlowView> {} }
