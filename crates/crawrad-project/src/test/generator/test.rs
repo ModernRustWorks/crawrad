@@ -962,3 +962,49 @@ fn keep_empty_handlers_preserves_existing_empty_stub_when_wiring_another() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn generate_game_follows_the_edited_flow_and_keeps_user_code() {
+    let member = std::env::temp_dir().join(format!("crawrad-gengame-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&member);
+    std::fs::create_dir_all(member.join("src/game")).unwrap();
+    std::fs::write(
+        member.join("Cargo.toml"),
+        "[package]\nname = \"edgame\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    let mut flow = crate::project_template::starter_game_flow();
+    crawrad_game::add_scene(&mut flow, Some("Bonus")).unwrap();
+    crawrad_game::add_transition(
+        &mut flow,
+        "Playing",
+        "Bonus",
+        crawrad_game::Trigger::Timer(3.0),
+    )
+    .unwrap();
+    std::fs::write(member.join("edgame.crawflow"), flow.to_json().unwrap()).unwrap();
+    std::fs::write(
+        member.join("src/game/playing.rs"),
+        "// my own code\npub fn playing_update() {}\n",
+    )
+    .unwrap();
+
+    let said = generate_game(&member)
+        .expect("a game member")
+        .expect("generated");
+    assert!(said.contains("edgame.crawflow"), "{said}");
+    let flow_rs = read(&member.join("src/game/flow.rs"));
+    assert!(
+        flow_rs.contains("Bonus"),
+        "the new scene is in the generated flow:\n{flow_rs}"
+    );
+    let playing = read(&member.join("src/game/playing.rs"));
+    assert!(
+        playing.contains("// my own code"),
+        "the user's file was rewritten:\n{playing}"
+    );
+
+    std::fs::write(member.join("edgame.crawflow"), "{ not json").unwrap();
+    assert!(generate_game(&member).expect("still a game").is_err());
+    let _ = std::fs::remove_dir_all(&member);
+}

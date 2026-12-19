@@ -114,6 +114,7 @@ fn emit_refuses_invalid_flow() {
             on_exit: None,
             on_key: Vec::new(),
             on_collide: Vec::new(),
+            at: None,
         }],
         transitions: vec![Transition {
             from: "Title".to_string(),

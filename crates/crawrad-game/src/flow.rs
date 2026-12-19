@@ -64,6 +64,9 @@ pub struct Scene {
     /// Handlers invoked when two colliding entities overlap.
     #[serde(default)]
     pub on_collide: Vec<CollideHandler>,
+    /// Optional top-left canvas position set by dragging.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<(f64, f64)>,
 }
 
 /// An entity in a scene, positioned in an 800x600 logical playfield.

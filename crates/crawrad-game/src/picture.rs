@@ -16,9 +16,6 @@ const COL_START_X: f64 = 120.0;
 const COL_STEP_X: f64 = 320.0;
 const ROW_START_Y: f64 = 60.0;
 const ROW_GAP_Y: f64 = 70.0;
-const BACKWARD_DROP: f64 = 30.0;
-const SELF_LOOP_RISE: f64 = 28.0;
-const LABEL_STACK_DY: f64 = 20.0;
 const MAX_BODY_LINES: usize = 4;
 const MAX_TEXT_CHARS: usize = 22;
 
@@ -45,10 +42,18 @@ pub fn picture(flow: &Flow, selected: Option<usize>) -> FlowPicture {
             }
             let lines = scene_lines(scene);
             let h = HEADER_HEIGHT + BODY_PADDING * 2.0 + (lines.len() as f64) * LINE_HEIGHT;
+            let (nx, ny) = match scene.at {
+                Some((ax, ay)) => (ax, ay),
+                None => {
+                    let pos = (x, y);
+                    y += h + ROW_GAP_Y;
+                    pos
+                }
+            };
             nodes[idx] = FlowNode {
                 rect: FlowRect {
-                    x,
-                    y,
+                    x: nx,
+                    y: ny,
                     w: NODE_WIDTH,
                     h,
                 },
@@ -56,11 +61,9 @@ pub fn picture(flow: &Flow, selected: Option<usize>) -> FlowPicture {
                 lines,
                 start: scene.name == flow.start,
             };
-            y += h + ROW_GAP_Y;
         }
     }
 
-    let mut pair_counts: HashMap<(usize, usize), usize> = HashMap::new();
     let mut arrows = Vec::with_capacity(flow.transitions.len());
     for tr in &flow.transitions {
         let (Some(&src), Some(&dst)) = (
@@ -69,32 +72,26 @@ pub fn picture(flow: &Flow, selected: Option<usize>) -> FlowPicture {
         ) else {
             continue;
         };
-        let (points, mut label_at) = route_arrow(
-            nodes[src].rect,
-            ranks[src],
-            nodes[dst].rect,
-            ranks[dst],
-            src == dst,
-        );
-        let count = pair_counts.entry((src, dst)).or_insert(0);
-        label_at.1 += (*count as f64) * LABEL_STACK_DY;
-        *count += 1;
         arrows.push(FlowArrow {
-            points,
+            from: src,
+            to: dst,
+            points: Vec::new(),
             label: trigger_label(&tr.trigger),
-            label_at,
+            label_at: (0.0, 0.0),
         });
     }
 
     let scene_events = (0..flow.scenes.len())
         .map(|i| scene_events(flow, i))
         .collect();
-    FlowPicture {
+    let mut pic = FlowPicture {
         nodes,
         arrows,
         selected: selected.filter(|&i| i < flow.scenes.len()),
         scene_events,
-    }
+    };
+    pic.route_arrows();
+    pic
 }
 
 /// Returns the ordered event rows for `flow.scenes[scene]`, or empty if out of range.
@@ -205,49 +202,6 @@ fn truncate_chars(s: &str) -> String {
     } else {
         head
     }
-}
-
-fn route_arrow(
-    sr: FlowRect,
-    src_rank: usize,
-    dr: FlowRect,
-    dst_rank: usize,
-    is_self: bool,
-) -> (Vec<(f64, f64)>, (f64, f64)) {
-    if is_self {
-        let x1 = sr.x + sr.w * 2.0 / 3.0;
-        let x2 = sr.x + sr.w / 3.0;
-        let y_top = sr.y - SELF_LOOP_RISE;
-        let pts = vec![(x1, sr.y), (x1, y_top), (x2, y_top), (x2, sr.y)];
-        return (pts, ((x1 + x2) * 0.5, y_top));
-    }
-    if dst_rank > src_rank {
-        let sx = sr.x + sr.w;
-        let sy = sr.y + sr.h * 0.5;
-        let dx = dr.x;
-        let dy = dr.y + dr.h * 0.5;
-        if (sy - dy).abs() < 0.5 {
-            return (vec![(sx, sy), (dx, dy)], ((sx + dx) * 0.5, sy));
-        }
-        let mid_x = (sx + dx) * 0.5;
-        let pts = vec![(sx, sy), (mid_x, sy), (mid_x, dy), (dx, dy)];
-        return (pts, (mid_x, (sy + dy) * 0.5));
-    }
-    if dst_rank == src_rank {
-        let (p0, p1) = if sr.y < dr.y {
-            ((sr.x + sr.w * 0.5, sr.y + sr.h), (dr.x + dr.w * 0.5, dr.y))
-        } else {
-            ((sr.x + sr.w * 0.5, sr.y), (dr.x + dr.w * 0.5, dr.y + dr.h))
-        };
-        return (vec![p0, p1], ((p0.0 + p1.0) * 0.5, (p0.1 + p1.1) * 0.5));
-    }
-    let sx = sr.x + sr.w * 0.5;
-    let sy = sr.y + sr.h;
-    let dx = dr.x + dr.w * 0.5;
-    let dy = dr.y + dr.h;
-    let low_y = sy.max(dy) + BACKWARD_DROP;
-    let pts = vec![(sx, sy), (sx, low_y), (dx, low_y), (dx, dy)];
-    (pts, ((sx + dx) * 0.5, low_y))
 }
 
 fn trigger_label(trigger: &Trigger) -> String {

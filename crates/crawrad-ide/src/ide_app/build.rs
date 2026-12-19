@@ -344,6 +344,13 @@ impl IdeApp {
     #[note("ide-app-build-ideapp-prepare-build")]
     pub(super) fn prepare_build(&mut self, cx: &mut Cx) -> bool {
         if self.host.doc().is_none() {
+            let game = self
+                .active_member_folder()
+                .and_then(|m| generator::generate_game(&m));
+            if let Some(Err(why)) = game {
+                self.status = Some(generator::refusal(why));
+                return false;
+            }
             return self.save_before_build(cx);
         }
         self.gerar_projeto(cx, generator::EmptyHandlers::Remove);
@@ -700,29 +707,9 @@ impl IdeApp {
     /// it, and this only says where it went.
     #[note("ide-app-build-ideapp-publish-web")]
     pub(super) fn publish_web(&mut self, cx: &mut Cx) {
-        let Some(raiz) = self.raiz() else {
-            self.status = Some("no Cargo project open — nothing to publish".into());
-            return;
-        };
-        let Some(membro) = self.active_member_folder() else {
-            self.status = Some("no project selected — nothing to publish".into());
-            return;
-        };
-        if !crawrad_project::web_run::is_web_member(&membro) {
-            self.status = Some(
-                "this project does not build for the browser — choose the Web platform first"
-                    .into(),
-            );
-            return;
-        }
-        let package = generator::package_name_in(&membro);
-        let into = membro.join("publish");
-        self.status = Some(
-            match crawrad_project::web_run::publish(&raiz, &package, &into) {
-                Ok(folder) => format!("published — {}", folder.display()),
-                Err(why) => why,
-            },
-        );
+        let (root, member) = (self.raiz(), self.active_member_folder());
+        let said = crawrad_project::web_run::publish_member(root.as_deref(), member.as_deref());
+        self.status = Some(said);
         self.sincronizar(cx);
     }
 }

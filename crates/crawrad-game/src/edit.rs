@@ -1,0 +1,200 @@
+//! Pure structural editing operations on a [`Flow`].
+
+use crawrad_note::note;
+
+use crate::flow::{Flow, Scene, Transition, Trigger};
+use crate::validate::is_upper_camel;
+
+/// Appends an empty scene; with no name it picks the first free `SceneN`.
+///
+/// # Errors
+/// Returns an error if `name` is not valid `UpperCamelCase` or already exists in `flow`.
+#[note("game-edit-add-scene")]
+pub fn add_scene(flow: &mut Flow, name: Option<&str>) -> Result<String, String> {
+    let chosen = match name {
+        Some(raw) => {
+            validate_new_scene_name(flow, raw)?;
+            raw.to_string()
+        }
+        None => {
+            let free = |n: &usize| !flow.scenes.iter().any(|s| s.name == format!("Scene{n}"));
+            let n = (2..=flow.scenes.len() + 2).find(free).unwrap_or(2);
+            format!("Scene{n}")
+        }
+    };
+    flow.scenes.push(Scene {
+        name: chosen.clone(),
+        entities: Vec::new(),
+        on_enter: None,
+        on_update: None,
+        on_exit: None,
+        on_key: Vec::new(),
+        on_collide: Vec::new(),
+        at: None,
+    });
+    Ok(chosen)
+}
+
+/// Renames scene `old` to `new`, updating `start` and all transitions.
+///
+/// # Errors
+/// Returns an error if `old` does not exist, `new` is not `UpperCamelCase`, or `new` is already taken.
+#[note("game-edit-rename-scene")]
+pub fn rename_scene(flow: &mut Flow, old: &str, new: &str) -> Result<(), String> {
+    check_upper_camel(new)?;
+    let idx = find_scene_index(flow, old)?;
+    if old == new {
+        return Ok(());
+    }
+    if flow.scenes.iter().any(|s| s.name == new) {
+        return Err(format!(
+            "a scene named `{new}` already exists — pick a different name"
+        ));
+    }
+    flow.scenes[idx].name = new.to_string();
+    if flow.start == old {
+        flow.start = new.to_string();
+    }
+    for tr in &mut flow.transitions {
+        if tr.from == old {
+            tr.from = new.to_string();
+        }
+        if tr.to == old {
+            tr.to = new.to_string();
+        }
+    }
+    Ok(())
+}
+
+/// Removes scene `name` and every transition touching it.
+///
+/// # Errors
+/// Returns an error if `name` does not exist or is currently the `start` scene.
+#[note("game-edit-remove-scene")]
+pub fn remove_scene(flow: &mut Flow, name: &str) -> Result<(), String> {
+    let idx = find_scene_index(flow, name)?;
+    if flow.start == name {
+        return Err(format!(
+            "cannot remove the start scene `{name}` — make another scene the start first"
+        ));
+    }
+    flow.scenes.remove(idx);
+    flow.transitions.retain(|t| t.from != name && t.to != name);
+    Ok(())
+}
+
+/// Sets `flow.start` to `name`.
+///
+/// # Errors
+/// Returns an error if no scene named `name` exists in `flow`.
+#[note("game-edit-set-start")]
+pub fn set_start(flow: &mut Flow, name: &str) -> Result<(), String> {
+    find_scene_index(flow, name)?;
+    flow.start = name.to_string();
+    Ok(())
+}
+
+/// Appends a transition between `from` and `to` and returns its new index.
+///
+/// # Errors
+/// Returns an error if either scene is missing, the timer is non-positive, or the exact transition already exists.
+#[note("game-edit-add-transition")]
+pub fn add_transition(
+    flow: &mut Flow,
+    from: &str,
+    to: &str,
+    trigger: Trigger,
+) -> Result<usize, String> {
+    find_scene_index(flow, from)?;
+    find_scene_index(flow, to)?;
+    if let Trigger::Timer(secs) = trigger
+        && (!secs.is_finite() || secs <= 0.0)
+    {
+        return Err(format!(
+            "timer duration {secs}s must be greater than 0 — pass a positive number of seconds"
+        ));
+    }
+    if flow
+        .transitions
+        .iter()
+        .any(|t| t.from == from && t.to == to && t.trigger == trigger)
+    {
+        return Err(format!(
+            "a transition from `{from}` to `{to}` with that trigger already exists"
+        ));
+    }
+    flow.transitions.push(Transition {
+        from: from.to_string(),
+        to: to.to_string(),
+        trigger,
+    });
+    Ok(flow.transitions.len() - 1)
+}
+
+/// Removes the transition at `index`.
+///
+/// # Errors
+/// Returns an error if `index` is out of range for `flow.transitions`.
+#[note("game-edit-remove-transition")]
+pub fn remove_transition(flow: &mut Flow, index: usize) -> Result<(), String> {
+    if index >= flow.transitions.len() {
+        return Err(if flow.transitions.is_empty() {
+            "there are no transitions to remove".to_string()
+        } else {
+            format!(
+                "no transition at index {index} — valid indices are 0..{}",
+                flow.transitions.len()
+            )
+        });
+    }
+    flow.transitions.remove(index);
+    Ok(())
+}
+
+/// Sets scene `name`'s canvas position to `(x.max(0.0), y.max(0.0))`.
+///
+/// # Errors
+/// Returns an error if no scene named `name` exists in `flow`.
+#[note("game-edit-move-scene")]
+pub fn move_scene(flow: &mut Flow, name: &str, x: f64, y: f64) -> Result<(), String> {
+    let idx = find_scene_index(flow, name)?;
+    flow.scenes[idx].at = Some((x.max(0.0), y.max(0.0)));
+    Ok(())
+}
+
+fn check_upper_camel(name: &str) -> Result<(), String> {
+    if !is_upper_camel(name) {
+        return Err(format!(
+            "scene name `{name}` must be UpperCamelCase (letters and digits starting with an uppercase letter, not a Rust keyword)"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_new_scene_name(flow: &Flow, name: &str) -> Result<(), String> {
+    check_upper_camel(name)?;
+    if flow.scenes.iter().any(|s| s.name == name) {
+        return Err(format!(
+            "a scene named `{name}` already exists — pick a different name"
+        ));
+    }
+    Ok(())
+}
+
+fn find_scene_index(flow: &Flow, name: &str) -> Result<usize, String> {
+    flow.scenes
+        .iter()
+        .position(|s| s.name == name)
+        .ok_or_else(|| {
+            let listed = if flow.scenes.is_empty() {
+                "(none)".to_string()
+            } else {
+                flow.scenes
+                    .iter()
+                    .map(|s| s.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            format!("no scene named `{name}` — the scenes are {listed}")
+        })
+}

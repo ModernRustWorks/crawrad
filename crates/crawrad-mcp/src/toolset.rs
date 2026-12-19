@@ -31,6 +31,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "ide",
             "dialog",
             "skills",
+            "flow",
         ],
     ),
     (

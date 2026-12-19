@@ -3,6 +3,8 @@
 use crawrad_runtime_makepad::{CrawradFlowViewRef, CrawradFlowViewWidgetRefExt};
 
 use super::*;
+use crawrad_host::flow_tool::Answer;
+use serde_json::Value as Json;
 
 impl IdeApp {
     fn flow_widget(&self) -> CrawradFlowViewRef {
@@ -27,14 +29,39 @@ impl IdeApp {
             return;
         };
         view.selected(actions).inspect(|i| doc.select(*i));
-        match view
-            .open(actions)
-            .map(|(scene, handler)| doc.target(scene, handler))
-        {
+        match view.edit(actions).map(|e| doc.edit(e)) {
+            Some(Ok(())) => view.set_picture(cx, doc.picture()),
+            Some(Err(said)) => self.status = Some(said),
+            None => {}
+        }
+        let opened = view.open(actions).map(|(s, h)| doc.target(s, h));
+        match opened {
             Some(Ok((file, Some(handler)))) => _ = self.open_unit_at_handler(cx, file, &handler),
             Some(Ok((file, None))) => self.abrir_no_editor(cx, file),
             Some(Err(said)) => self.status = Some(said),
             None => {}
         }
+    }
+
+    /// `Some(undo?)` when Undo/Redo belongs to the open flow.
+    pub(super) fn flow_history_action(&self, id: &str) -> Option<bool> {
+        let on_flow = self.flow_doc.is_some() && self.center() == Center::Flow;
+        crawrad_host::flow_doc::history_of(id).filter(|_| on_flow)
+    }
+
+    pub(super) fn flow_history(&mut self, cx: &mut Cx, undo: bool) {
+        match self.flow_doc.as_mut().map(|doc| doc.step(undo)) {
+            Some(Ok(Some(picture))) => self.flow_widget().set_picture(cx, picture),
+            Some(Err(said)) => self.status = Some(said),
+            _ => {}
+        }
+    }
+
+    pub(super) fn flow_tool(&mut self, cx: &mut Cx, name: &str, args: &Json) -> Option<Answer> {
+        let answer = crawrad_host::flow_tool::run(self.flow_doc.as_mut(), name, args)?;
+        if let (Ok(_), Some(doc)) = (&answer, &self.flow_doc) {
+            self.flow_widget().set_picture(cx, doc.picture());
+        }
+        Some(answer)
     }
 }

@@ -1278,6 +1278,8 @@ pub fn build_tools_list_with_registry(
     list.extend(crate::templates_tool::definitions());
     // Android Run: prerequisites, devices, emulator, build/install/launch, and logs (#157).
     list.extend(crate::android_tool::definitions());
+    // Flow diagram editing: scenes, transitions, layout positions, and undo/redo (#161).
+    list.extend(crate::flow_tool::definitions());
 
     // Skills catalogue: progressive disclosure delivered as universal MCP tools
     // with per-file SHA-256 verification, origin tagging, and untrusted-input framing.

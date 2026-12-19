@@ -615,10 +615,19 @@ fn run_generates_compiles_and_launches() {
     assert!(
         rodar.contains("if!self.prepare_build(cx){return;}")
             && preparar.contains("self.gerar_projeto(cx,generator::EmptyHandlers::Remove)")
-            && preparar.contains("ifself.host.doc().is_none(){returnself.save_before_build(cx);}"),
+            && preparar.contains("ifself.host.doc().is_none(){")
+            && preparar.contains("returnself.save_before_build(cx);}"),
         "`Run` stopped GENERATING before compiling. Running what was on disk \
          while the design on screen is already different is the lie that costs an hour \
          of debugging."
+    );
+    // A game has no form: its code comes from the `.crawflow`, so an edited
+    // flow reaches the game only if Run regenerates it (#161).
+    assert!(
+        preparar.contains("generator::generate_game(&m)")
+            && preparar.contains("self.status=Some(generator::refusal(why));returnfalse;"),
+        "`Run` stopped regenerating a game from its `.crawflow`: the flow on screen \
+         and the game that runs would disagree."
     );
     assert!(
         preparar.contains("generator::refused"),

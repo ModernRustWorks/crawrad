@@ -14,6 +14,7 @@ fn empty_scene(name: &str) -> Scene {
         on_exit: None,
         on_key: Vec::new(),
         on_collide: Vec::new(),
+        at: None,
     }
 }
 
@@ -184,4 +185,20 @@ fn entity_lines_truncate_text_and_cap_at_four() {
 fn scene_file_uses_snake_case() {
     assert_eq!(scene_file("GameOver"), "src/game/game_over.rs");
     assert_eq!(scene_file("Title"), "src/game/title.rs");
+}
+
+#[test]
+fn scene_with_at_uses_saved_position() {
+    let mut title = empty_scene("Title");
+    title.at = Some((300.0, 220.0));
+    let flow = Flow {
+        version: 1,
+        start: "Title".to_string(),
+        scenes: vec![title, empty_scene("Playing")],
+        transitions: Vec::new(),
+    };
+    let pic = picture(&flow, None);
+    assert_eq!(pic.nodes[0].rect.x, 300.0);
+    assert_eq!(pic.nodes[0].rect.y, 220.0);
+    assert_eq!(pic.nodes[1].rect.x, 440.0);
 }
