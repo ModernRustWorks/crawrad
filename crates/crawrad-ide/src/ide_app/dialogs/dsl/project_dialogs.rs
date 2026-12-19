@@ -9,6 +9,7 @@ live_design! {
     use link::crawrad::*;
     use makepad_code_editor::custom_templates_view::*;
     use makepad_code_editor::lints_view::*;
+    use makepad_code_editor::options_wizard_view::*;
     use makepad_code_editor::save_template_view::*;
 
     // New Inherited Form: the base on the left, the new
@@ -131,7 +132,7 @@ live_design! {
                             flow: Right,
                             spacing: 14.0,
                             // COLUMN 1: Categories (175px)
-                            <View> {
+                            np_cat_col = <View> {
                                 width: 175.0, height: Fill,
                                 flow: Down,
                                 spacing: 2.0,
@@ -187,6 +188,7 @@ live_design! {
                                 np_card_11 = <NpCard> { <NpCardIconBox> { np_c11_icon = <NpCardIcon> {} } <NpCardBody> { <NpCardHead> { np_c11_title = <NpCardTitle> {} np_c11_fav = <NpCardFav> {} } np_c11_desc = <NpCardDesc> {} } np_c11_plat = <NpCardPlat> {} }
                             }
                             np_custom = <CustomTemplatesView> { width: Fill, height: Fill, visible: false }
+                            np_wizard = <OptionsWizardView> { width: Fill, height: Fill, visible: false }
 
                             // COLUMN 3: Details panel (Fill with scroll)
                             np_det_scroll = <ScrollYView> {
@@ -472,6 +474,8 @@ live_design! {
                                 }
 
                                 <CrawradFiller> {}
+
+                                np_back = <CrawradButton> { width: Fit, height: 30.0, padding: { left: 14.0, right: 14.0 }, text: "‹ Back", visible: false }
 
                                 np_escolher = <CrawradPrimaryButton> {
                                     width: Fit, height: 30.0, padding: { left: 14.0, right: 14.0 },

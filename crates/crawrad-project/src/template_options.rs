@@ -18,9 +18,189 @@ pub struct OptionChoice {
 pub struct TemplateOption {
     pub id: &'static str,
     pub label: &'static str,
+    pub question: &'static str,
     pub teaches: &'static str,
     pub choices: &'static [OptionChoice],
     pub default: &'static str,
+}
+
+/// Interactive step-by-step state for a template's [`TemplateOption`] wizard.
+#[note("template-options-wizard")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wizard {
+    options: &'static [TemplateOption],
+    step: usize,
+    answers: Answers,
+}
+
+/// Snapshot of the current [`Wizard`] state for rendering the UI.
+#[note("template-options-wizardview")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WizardView {
+    pub steps: Vec<(String, String, bool)>,
+    pub step_line: String,
+    pub question: String,
+    pub choices: Vec<(String, bool)>,
+    pub teaches: String,
+}
+
+/// `(steps, step_line, question, choices, teaches)`, as the wizard view takes it.
+pub type WizardParts = (
+    Vec<(String, String, bool)>,
+    String,
+    String,
+    Vec<(String, bool)>,
+    String,
+);
+
+impl WizardView {
+    /// The view as the plain tuple the dialog's wizard widget draws.
+    #[note("template-options-wizardview-into-parts")]
+    pub fn into_parts(self) -> WizardParts {
+        (
+            self.steps,
+            self.step_line,
+            self.question,
+            self.choices,
+            self.teaches,
+        )
+    }
+}
+
+impl Wizard {
+    /// Creates a wizard at step 0, resolving `answers` against `options`.
+    #[note("template-options-wizard-new")]
+    pub fn new(options: &'static [TemplateOption], answers: &Answers) -> Self {
+        let mut resolved = Answers::new();
+        for opt in options {
+            let chosen = answers
+                .get(opt.id)
+                .map(String::as_str)
+                .filter(|val| opt.choices.iter().any(|c| c.value == *val))
+                .unwrap_or(opt.default);
+            resolved.insert(opt.id.to_string(), chosen.to_string());
+        }
+        Self {
+            options,
+            step: 0,
+            answers: resolved,
+        }
+    }
+
+    /// Returns the zero-based index of the current wizard step.
+    #[note("template-options-wizard-step")]
+    pub fn step(&self) -> usize {
+        self.step
+    }
+
+    /// Returns whether the wizard is currently on the last step.
+    #[note("template-options-wizard-is-last")]
+    pub fn is_last(&self) -> bool {
+        self.step + 1 >= self.options.len()
+    }
+
+    /// Moves the wizard to `step`, ignoring out-of-range indices.
+    #[note("template-options-wizard-go")]
+    pub fn go(&mut self, step: usize) {
+        if step < self.options.len() {
+            self.step = step;
+        }
+    }
+
+    /// Selects `choice` on the current step, ignoring out-of-range indices.
+    #[note("template-options-wizard-choose")]
+    pub fn choose(&mut self, choice: usize) {
+        if let Some(opt) = self.options.get(self.step)
+            && let Some(c) = opt.choices.get(choice)
+        {
+            self.answers.insert(opt.id.to_string(), c.value.to_string());
+        }
+    }
+
+    /// Advances to the next step, returning `false` on the last step.
+    #[note("template-options-wizard-forward")]
+    pub fn forward(&mut self) -> bool {
+        if self.is_last() {
+            false
+        } else {
+            self.step += 1;
+            true
+        }
+    }
+
+    /// Moves back one step, returning `false` when already on step 0.
+    #[note("template-options-wizard-backward")]
+    pub fn backward(&mut self) -> bool {
+        if self.step == 0 {
+            false
+        } else {
+            self.step -= 1;
+            true
+        }
+    }
+
+    /// Returns the resolved answers map accumulated by the wizard.
+    #[note("template-options-wizard-answers")]
+    pub fn answers(&self) -> &Answers {
+        &self.answers
+    }
+
+    /// Builds a [`WizardView`] snapshot for the current step and answers.
+    #[note("template-options-wizard-view")]
+    pub fn view(&self) -> WizardView {
+        let steps = self
+            .options
+            .iter()
+            .enumerate()
+            .map(|(i, opt)| {
+                let chosen_val = self
+                    .answers
+                    .get(opt.id)
+                    .map(String::as_str)
+                    .unwrap_or(opt.default);
+                let chosen_label = opt
+                    .choices
+                    .iter()
+                    .find(|c| c.value == chosen_val)
+                    .map(|c| c.label)
+                    .unwrap_or(chosen_val);
+                (
+                    format!("{}. {}", i + 1, opt.label),
+                    chosen_label.to_string(),
+                    i == self.step,
+                )
+            })
+            .collect();
+
+        let Some(cur) = self.options.get(self.step) else {
+            return WizardView {
+                steps,
+                step_line: String::new(),
+                question: String::new(),
+                choices: Vec::new(),
+                teaches: String::new(),
+            };
+        };
+
+        let chosen_val = self
+            .answers
+            .get(cur.id)
+            .map(String::as_str)
+            .unwrap_or(cur.default);
+        let choices = cur
+            .choices
+            .iter()
+            .map(|c| (c.label.to_string(), c.value == chosen_val))
+            .collect();
+
+        WizardView {
+            steps,
+            step_line: format!("Step {} of {}", self.step + 1, self.options.len()),
+            question: cur.question.to_string(),
+            choices,
+            teaches: cur.teaches.to_string(),
+        }
+    }
 }
 
 /// Resolved or user-supplied map of template option id to chosen value.

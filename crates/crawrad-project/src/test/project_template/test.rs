@@ -519,3 +519,78 @@ fn game_app_template_creates_valid_crawflow_and_playing_handler() {
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+fn draft_for(template_id: &str) -> NewProjectDraft {
+    NewProjectDraft {
+        categoria_filtro: TemplateCategory::Games.row(),
+        template_selecionado: template_index(template_id).unwrap(),
+        busca: String::new(),
+        framework: crawrad_codegen::AlvoGerador::Makepad,
+        nome: "pong_demo".to_string(),
+        pasta: None,
+        git_init: true,
+        favoritos: HashSet::new(),
+        opt_example: false,
+        opt_livereload: false,
+        opt_menu: false,
+        opt_tracing: false,
+        fonte_templates: 0,
+        add_to: None,
+        folder_refusal: None,
+        custom: None,
+        wizard: None,
+        answers: Default::default(),
+    }
+}
+
+#[test]
+fn draft_primary_wizard_flow_back_keeps_answers_and_template_switch_drops_them() {
+    let gui = draft_for("gui_app");
+    assert_eq!(gui.primary(), Primary::Create);
+    assert_eq!(gui.primary_label(), None);
+
+    let mut pong = draft_for("game_pong");
+    assert_eq!(pong.primary(), Primary::OpenWizard);
+    assert_eq!(pong.primary_label().as_deref(), Some("Next ›"));
+
+    // Custom mode never opens the built-in wizard.
+    pong.fonte_templates = 1;
+    assert_eq!(pong.primary(), Primary::Create);
+    assert_eq!(pong.primary_label(), None);
+    pong.fonte_templates = 0;
+
+    // Open wizard -> step 0
+    assert_eq!(pong.press_primary(), Primary::OpenWizard);
+    assert_eq!(pong.primary(), Primary::Next);
+    assert_eq!(pong.primary_label().as_deref(), Some("Next ›"));
+    pong.wizard.as_mut().unwrap().choose(1);
+
+    // Step 0 -> step 1 -> step 2 (last)
+    assert_eq!(pong.press_primary(), Primary::Next);
+    assert_eq!(pong.press_primary(), Primary::Next);
+    assert_eq!(pong.primary(), Primary::Create);
+    assert_eq!(pong.primary_label().as_deref(), Some("Create Pong project"));
+    assert_eq!(pong.creation_answers()["players"], "computer");
+
+    // Back from step 2 -> 1 -> 0 -> closes wizard, keeps answers
+    pong.press_back();
+    assert_eq!(pong.wizard.as_ref().unwrap().step(), 1);
+    pong.press_back();
+    assert_eq!(pong.wizard.as_ref().unwrap().step(), 0);
+    pong.press_back();
+    assert!(pong.wizard.is_none());
+    assert_eq!(pong.answers["players"], "computer");
+    assert_eq!(pong.creation_answers()["players"], "computer");
+
+    // Reopening restores kept answers
+    assert_eq!(pong.press_primary(), Primary::OpenWizard);
+    assert_eq!(
+        pong.wizard.as_ref().unwrap().answers()["players"],
+        "computer"
+    );
+
+    // Selecting another template drops wizard and answers
+    pong.select_template(template_index("gui_app").unwrap());
+    assert!(pong.wizard.is_none());
+    assert!(pong.answers.is_empty());
+}

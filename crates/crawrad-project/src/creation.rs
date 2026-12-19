@@ -262,6 +262,35 @@ pub struct CreatedProject {
     pub warning: Option<String>,
 }
 
+/// Creates a built-in template's project, reporting each step as it starts.
+///
+/// # Errors
+/// The template refused (folder not empty, an answer it does not take…), as a [`workspace::Refusal`].
+#[note("creation-create-from-template")]
+pub fn create_from_template(
+    job: crate::project_template::TemplateJob,
+    report: impl Fn(CreationStep),
+) -> Result<CreatedProject, workspace::Refusal> {
+    report(CreationStep::Started(workspace::Step::Package));
+    let made = crate::project_template::create_or_add_with_options(
+        job.add_to.as_deref(),
+        &job.folder,
+        &job.name,
+        job.template_id,
+        job.git_init,
+        job.options,
+    );
+    let root = made.map_err(|phrase| workspace::Refusal {
+        phrase,
+        open_instead: false,
+    })?;
+    report(CreationStep::Started(workspace::Step::Code));
+    Ok(CreatedProject {
+        root,
+        warning: None,
+    })
+}
+
 #[note("creation-cargo-with-output")]
 pub fn cargo_with_output(args: &[String], at: &Path) -> Result<String, String> {
     let output = process::wait(&mut process::CargoCall::new(args.to_vec(), at).command())?;

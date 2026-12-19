@@ -83,3 +83,94 @@ fn answers_from_json_handles_all_shapes() {
         );
     }
 }
+
+#[test]
+fn wizard_starts_at_step_zero_resolving_missing_and_invalid_to_defaults() {
+    let mut given = Answers::new();
+    given.insert("players".to_string(), "computer".to_string());
+    given.insert("win_score".to_string(), "999".to_string());
+    given.insert("unknown".to_string(), "x".to_string());
+
+    let wiz = Wizard::new(PONG_OPTIONS, &given);
+    assert_eq!(wiz.step(), 0);
+    assert!(!wiz.is_last());
+    assert_eq!(wiz.answers()["players"], "computer");
+    assert_eq!(wiz.answers()["win_score"], "5");
+    assert_eq!(wiz.answers()["ball_speed"], "normal");
+    assert!(!wiz.answers().contains_key("unknown"));
+}
+
+#[test]
+fn wizard_navigation_and_choose_ignore_out_of_range() {
+    let mut wiz = Wizard::new(PONG_OPTIONS, &Answers::new());
+    assert!(!wiz.backward());
+    assert_eq!(wiz.step(), 0);
+
+    wiz.choose(1);
+    assert_eq!(wiz.answers()["players"], "computer");
+    wiz.choose(99);
+    assert_eq!(wiz.answers()["players"], "computer");
+
+    assert!(wiz.forward());
+    assert_eq!(wiz.step(), 1);
+    wiz.choose(3);
+    assert_eq!(wiz.answers()["win_score"], "11");
+
+    assert!(wiz.forward());
+    assert_eq!(wiz.step(), 2);
+    assert!(wiz.is_last());
+    assert!(!wiz.forward());
+    assert_eq!(wiz.step(), 2);
+
+    wiz.go(99);
+    assert_eq!(wiz.step(), 2);
+    wiz.go(0);
+    assert_eq!(wiz.step(), 0);
+    assert!(wiz.forward());
+    assert!(wiz.backward());
+    assert_eq!(wiz.step(), 0);
+}
+
+#[test]
+fn wizard_view_formats_steps_question_choices_and_teaches() {
+    let mut wiz = Wizard::new(PONG_OPTIONS, &Answers::new());
+    wiz.choose(1);
+    wiz.forward();
+
+    let view = wiz.view();
+    assert_eq!(view.step_line, "Step 2 of 3");
+    assert_eq!(view.question, "How many points win the match?");
+    assert_eq!(
+        view.steps,
+        vec![
+            (
+                "1. Players".to_string(),
+                "You against the computer (W/S or ↑/↓)".to_string(),
+                false,
+            ),
+            ("2. Points to win".to_string(), "5 points".to_string(), true),
+            ("3. Ball speed".to_string(), "Normal".to_string(), false),
+        ]
+    );
+    assert_eq!(
+        view.choices,
+        vec![
+            ("3 points".to_string(), false),
+            ("5 points".to_string(), true),
+            ("7 points".to_string(), false),
+            ("11 points".to_string(), false),
+        ]
+    );
+    assert!(view.teaches.contains("State"));
+}
+
+/// The wizard page draws at most six choice rows (`makepad-code-editor`'s
+/// `options_wizard_view`): an option with more would lose the rest.
+#[test]
+fn no_template_option_has_more_than_six_choices() {
+    for def in crate::project_template::TEMPLATES {
+        for option in def.options {
+            assert!(option.choices.len() <= 6, "{}.{}", def.id, option.id);
+        }
+    }
+}
