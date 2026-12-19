@@ -45,6 +45,7 @@ pub(crate) const RACER_OPTIONS: &[TemplateOption] = &[
     TemplateOption {
         id: "traffic",
         label: "Traffic",
+        question: "How busy is the road?",
         teaches: "The traffic is a Vec of cars in State. Each frame they move forward, the ones you passed are dropped, and new ones are added far ahead. This choice is just how often a new one appears.",
         choices: TRAFFIC_CHOICES,
         default: "normal",
@@ -52,6 +53,7 @@ pub(crate) const RACER_OPTIONS: &[TemplateOption] = &[
     TemplateOption {
         id: "start_time",
         label: "Time",
+        question: "How many seconds on the clock at the start?",
         teaches: "The clock is a number in State that OnUpdate lowers by ctx.dt every frame. Each checkpoint adds seconds; when it reaches zero, the transition \"If time_up\" leaves Driving for Finish.",
         choices: START_TIME_CHOICES,
         default: "60",
