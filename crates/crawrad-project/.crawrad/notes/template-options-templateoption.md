@@ -24,6 +24,7 @@ const CHOICES: &[OptionChoice] = &[
 let opt = TemplateOption {
     id: "speed",
     label: "Speed",
+    question: "How fast?",
     teaches: "Controls movement speed.",
     choices: CHOICES,
     default: "slow",

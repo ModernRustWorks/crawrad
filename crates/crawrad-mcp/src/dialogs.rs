@@ -200,6 +200,8 @@ pub const NEW_PROJECT: DialogSpec = DialogSpec {
         one("np_browse", ControlKind::Button),
         one("np_git_init", ControlKind::Check),
         one("np_tpl_source", ControlKind::Button),
+        one("np_wizard", ControlKind::Label),
+        one("np_back", ControlKind::Button),
         one("np_escolher", ControlKind::Button),
         one("np_cancel", ControlKind::Button),
         one("np_recusa", ControlKind::Label),

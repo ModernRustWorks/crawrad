@@ -60,6 +60,7 @@ pub(crate) const PONG_OPTIONS: &[TemplateOption] = &[
     TemplateOption {
         id: "players",
         label: "Players",
+        question: "Who plays?",
         teaches: "Every frame, OnUpdate asks which keys are held down (ctx.down) and moves the paddles. Against the computer, the right paddle follows the ball itself — a little slower than the ball, so it can be beaten.",
         choices: PLAYER_CHOICES,
         default: "two",
@@ -67,6 +68,7 @@ pub(crate) const PONG_OPTIONS: &[TemplateOption] = &[
     TemplateOption {
         id: "win_score",
         label: "Points to win",
+        question: "How many points win the match?",
         teaches: "The score lives in State, the struct you own. The transition \"If someone_won\" leaves Playing for Game Over on the frame that function answers true.",
         choices: WIN_SCORE_CHOICES,
         default: "5",
@@ -74,6 +76,7 @@ pub(crate) const PONG_OPTIONS: &[TemplateOption] = &[
     TemplateOption {
         id: "ball_speed",
         label: "Ball speed",
+        question: "How fast does the ball start?",
         teaches: "Speeds are constants at the top of playing.rs, ready to change by hand. OnCollide ball × paddle bounces the ball and makes it 5% faster on every hit.",
         choices: BALL_SPEED_CHOICES,
         default: "normal",

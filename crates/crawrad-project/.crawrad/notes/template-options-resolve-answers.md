@@ -29,6 +29,7 @@ const CHOICES: &[OptionChoice] = &[
 let opts = [TemplateOption {
     id: "players",
     label: "Players",
+    question: "Who plays?",
     teaches: "Input handling.",
     choices: CHOICES,
     default: "two",

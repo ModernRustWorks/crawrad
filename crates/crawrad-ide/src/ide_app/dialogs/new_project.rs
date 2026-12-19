@@ -16,6 +16,7 @@ use makepad_code_editor::combo_view::ComboViewWidgetRefExt;
 use makepad_code_editor::custom_templates_view::{
     CustomTemplatesAction, CustomTemplatesViewWidgetRefExt,
 };
+use makepad_code_editor::options_wizard_view::*;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -31,6 +32,13 @@ pub use crawrad_project::project_template::TEMPLATES;
 fn np_id(name: String) -> [LiveId; 1] {
     [LiveId::from_str(&name)]
 }
+
+const OPTION_CHECKS: [&str; 4] = [
+    "np_opt_example",
+    "np_opt_livereload",
+    "np_opt_menu",
+    "np_opt_tracing",
+];
 
 impl IdeApp {
     #[note("ide-app-dialogs-new-project-ideapp-open-new-project")]
@@ -68,6 +76,8 @@ impl IdeApp {
             add_to,
             folder_refusal: None,
             custom: None,
+            wizard: None,
+            answers: Default::default(),
         });
         self.np_recusa = None;
         self.refresh(cx);
@@ -245,6 +255,8 @@ impl IdeApp {
 
         // Column 1: the categories, the palette ListBox with each count
         let is_custom = dados.fonte_templates == 1;
+        let in_wizard = dados.wizard.is_some();
+        dlg.view(id!(np_cat_col)).set_visible(cx, !in_wizard);
         let cats = dlg.widget(id!(np_cat_list)).as_crawrad_list_box();
         let custom_now = dados.custom.as_ref().filter(|_| is_custom);
         let (names, counts, at) = custom_templates::category_column(
@@ -256,10 +268,16 @@ impl IdeApp {
         cats.set_details(cx, &counts);
         cats.set_selected(cx, Some(at));
 
-        // Column 2: Template Cards (Scrollable gallery) or Custom Templates
+        // Column 2: Template Cards, Custom Templates, or Options Wizard
         dlg.view(id!(np_templates_scroll))
-            .set_visible(cx, !is_custom);
+            .set_visible(cx, !is_custom && !in_wizard);
         dlg.widget(id!(np_custom)).set_visible(cx, is_custom);
+        dlg.widget(id!(np_wizard)).set_visible(cx, in_wizard);
+        dlg.button(id!(np_back)).set_visible(cx, in_wizard);
+        if let Some(wiz) = &dados.wizard {
+            dlg.options_wizard_view(id!(np_wizard))
+                .set_view(cx, wiz.view().into_parts());
+        }
 
         let q = dados.busca.trim().to_lowercase();
 
@@ -368,14 +386,9 @@ impl IdeApp {
             );
             dlg.label(id!(np_det_tree)).set_text(cx, &tree);
 
-            dlg.check_box(id!(np_opt_example))
-                .set_active(cx, dados.opt_example);
-            dlg.check_box(id!(np_opt_livereload))
-                .set_active(cx, dados.opt_livereload);
-            dlg.check_box(id!(np_opt_menu))
-                .set_active(cx, dados.opt_menu);
-            dlg.check_box(id!(np_opt_tracing))
-                .set_active(cx, dados.opt_tracing);
+            for (id, on) in OPTION_CHECKS.into_iter().zip(dados.option_flags()) {
+                dlg.check_box(&np_id(id.into())).set_active(cx, on);
+            }
         }
 
         // Bottom Configuration Panel
@@ -402,6 +415,10 @@ impl IdeApp {
             cx,
             custom_templates::source_button_label(dados.fonte_templates),
         );
+
+        if let Some(label) = dados.primary_label() {
+            dlg.button(id!(np_escolher)).set_text(cx, &label);
+        }
 
         // Validation and refusal
         let recusa = workspace::refusal_typed_name(&nome_exibicao);
@@ -465,7 +482,7 @@ impl IdeApp {
             if dlg.widget(&id).as_crawrad_form_card().clicked(actions)
                 && dados.template_selecionado != i
             {
-                dados.template_selecionado = i;
+                dados.select_template(i);
                 mudou = true;
             }
         }
@@ -481,21 +498,10 @@ impl IdeApp {
         }
 
         // Template option checkboxes
-        if let Some(v) = dlg.check_box(id!(np_opt_example)).changed(actions) {
-            dados.opt_example = v;
-            mudou = true;
-        }
-        if let Some(v) = dlg.check_box(id!(np_opt_livereload)).changed(actions) {
-            dados.opt_livereload = v;
-            mudou = true;
-        }
-        if let Some(v) = dlg.check_box(id!(np_opt_menu)).changed(actions) {
-            dados.opt_menu = v;
-            mudou = true;
-        }
-        if let Some(v) = dlg.check_box(id!(np_opt_tracing)).changed(actions) {
-            dados.opt_tracing = v;
-            mudou = true;
+        for (id, flag) in OPTION_CHECKS.into_iter().zip(dados.option_flags_mut()) {
+            if let Some(v) = dlg.check_box(&np_id(id.into())).changed(actions) {
+                (*flag, mudou) = (v, true);
+            }
         }
 
         // Name
@@ -545,16 +551,16 @@ impl IdeApp {
             dados.fonte_templates = (dados.fonte_templates + 1) % 2;
             if dados.fonte_templates == 1 {
                 dados.categoria_filtro = project_template::TemplateCategory::Examples.row();
-                dados.template_selecionado =
-                    project_template::template_index("custom_template").unwrap_or(0);
+                dados.select_template(
+                    project_template::template_index("custom_template").unwrap_or(0),
+                );
                 if dados.custom.is_none() {
                     dados.custom = installed_templates::default_store()
                         .map(custom_templates::CustomTemplates::open);
                 }
             } else {
                 dados.categoria_filtro = project_template::TemplateCategory::Desktop.row();
-                dados.template_selecionado =
-                    project_template::template_index("gui_app").unwrap_or(0);
+                dados.select_template(project_template::template_index("gui_app").unwrap_or(0));
             }
             mudou = true;
         }
@@ -584,6 +590,16 @@ impl IdeApp {
             }
         }
 
+        mudou |= match dlg.options_wizard_view(id!(np_wizard)).action(actions) {
+            OptionsWizardAction::Go(i) => dados.wizard_go(i),
+            OptionsWizardAction::Choose(i) => dados.wizard_choose(i),
+            OptionsWizardAction::None => false,
+        };
+        if dlg.button(id!(np_back)).clicked(actions) {
+            dados.press_back();
+            mudou = true;
+        }
+
         // Cancel
         if dlg.button(id!(np_cancel)).clicked(actions) {
             self.novo_projeto = None;
@@ -591,11 +607,13 @@ impl IdeApp {
             return;
         }
 
-        // Create Project
+        // Create Project, or the wizard's next step
         let pelo_enter = dlg.text_input(id!(np_nome)).returned(actions).is_some();
         if dlg.button(id!(np_escolher)).clicked(actions) || pelo_enter {
-            self.execute_project_creation(cx, &dados);
-            return;
+            if dados.press_primary() == project_template::Primary::Create {
+                return self.execute_project_creation(cx, &dados);
+            }
+            mudou = true;
         }
 
         if mudou {
@@ -661,43 +679,14 @@ impl IdeApp {
 
         let (tx, rx) = std::sync::mpsc::channel();
         let raiz = pasta.join(&nome);
-        let git_init = dados.git_init;
-        let framework = dados.framework;
-
-        let tpl_id = tpl.id;
-        let nome_da_thread = nome.to_string();
-        let pasta_thread = pasta.clone();
-        let add_to = dados.add_to.clone();
+        let job = dados.template_job(tpl.id, &pasta, &nome);
 
         self.creation_tasks.spawn("new-project", move |reporter| {
             let relatar = |p: creation::CreationStep| {
                 let _ = tx.send(creation::CreationProgress::Running(p));
                 crawrad_os::tasks::wake();
             };
-            relatar(creation::CreationStep::Started(workspace::Step::Package));
-
-            let created = project_template::create_or_add(
-                add_to.as_deref(),
-                &pasta_thread,
-                &nome_da_thread,
-                tpl_id,
-                git_init,
-                framework,
-            );
-            let veredito = match created {
-                Ok(r) => {
-                    relatar(creation::CreationStep::Started(workspace::Step::Code));
-                    Ok(creation::CreatedProject {
-                        root: r,
-                        warning: None,
-                    })
-                }
-                Err(e) => Err(workspace::Refusal {
-                    phrase: e,
-                    open_instead: false,
-                }),
-            };
-
+            let veredito = creation::create_from_template(job, relatar);
             let _ = tx.send(creation::CreationProgress::Done(veredito));
             crawrad_os::tasks::wake();
             reporter.done(());
