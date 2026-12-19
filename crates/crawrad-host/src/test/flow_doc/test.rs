@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::flow_doc::FlowDoc;
 
-const PONG_FLOW: &str = include_str!("../../../../../examples/game/pong/pong/pong.crawflow");
+const PONG_FLOW: &str = include_str!("../../../../../examples/games/pong/pong/pong.crawflow");
 
 fn temp_flow_file(name: &str, body: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(

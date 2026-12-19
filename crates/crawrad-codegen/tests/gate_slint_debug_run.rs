@@ -111,7 +111,7 @@ fn clean_src(dest: &Path) {
 
 fn state_properties_doc() -> Document {
     let form_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/makepad/state_properties/state_properties/src/form_main.crawform");
+        .join("../../examples/components/state-properties-makepad/state_properties/src/form_main.crawform");
     Document::load(&form_path).expect("load state_properties form_main.crawform")
 }
 

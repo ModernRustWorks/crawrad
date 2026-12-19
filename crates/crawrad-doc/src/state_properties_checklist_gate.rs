@@ -1,9 +1,9 @@
 //! Gate that derives and verifies the state-properties checklist in
-//! `examples/makepad/state_properties/README.md`.
+//! `examples/components/state-properties-makepad/README.md`.
 //!
 //! # Why this gate exists
 //!
-//! `examples/makepad/state_properties/README.md` carries a checklist of every
+//! `examples/components/state-properties-makepad/README.md` carries a checklist of every
 //! tested component in the example form against the three state properties
 //! (`enabled`, `visible`, `readonly`), plus the per-button summary counts. The
 //! owner reads this checklist with his eyes to decide what to test next. Kept
@@ -12,7 +12,7 @@
 //!
 //! # What is derived vs. what requires human judgement
 //!
-//! - **Rows**: read directly from `examples/makepad/state_properties/state_properties/src/form_main.crawform`
+//! - **Rows**: read directly from `examples/components/state-properties-makepad/state_properties/src/form_main.crawform`
 //!   (every component node except the root `Form` and the three command buttons
 //!   wired to `toggle_*`), sorted by component name.
 //! - **Offered (`must` / `GAP` / `noise` / `—`)**: answered directly by
@@ -49,10 +49,10 @@ pub(super) const BLESS_ENV: &str = "CRAWRAD_BLESS_STATE_CHECKLIST";
 
 /// Relative path from the workspace root to the example form.
 pub(super) const FORM_REL_PATH: &str =
-    "examples/makepad/state_properties/state_properties/src/form_main.crawform";
+    "examples/components/state-properties-makepad/state_properties/src/form_main.crawform";
 
 /// Relative path from the workspace root to the checklist README.
-pub(super) const README_REL_PATH: &str = "examples/makepad/state_properties/README.md";
+pub(super) const README_REL_PATH: &str = "examples/components/state-properties-makepad/README.md";
 
 /// Start marker delimiting the generated checklist table inside the README.
 pub(super) const BEGIN_MARKER: &str = "<!-- BEGIN GENERATED STATE_PROPERTIES_CHECKLIST — do not edit by hand; bless with CRAWRAD_BLESS_STATE_CHECKLIST=1 cargo test -p crawrad-doc state_properties_checklist -->";

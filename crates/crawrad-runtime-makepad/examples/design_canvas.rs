@@ -113,9 +113,9 @@ const VAR_SELECT: &str = "CRAWRAD_SELECT";
 /// No substitute is silently invented: the status bar reports which one
 /// loaded, and if none loads it explains why.
 const CANDIDATOS: &[&str] = &[
-    "examples/calculator/calculator/src/form_main.crawform",
-    "examples/contacts/contacts/src/form_main.crawform",
-    "examples/contacts-edit/contacts_edit/src/form_main.crawform",
+    "examples/getting-started/calculator/calculator/src/form_main.crawform",
+    "examples/data/contacts/contacts/src/form_main.crawform",
+    "examples/data/contacts-edit/contacts_edit/src/form_main.crawform",
 ];
 
 /// Search order: the command-line argument, then [`VAR_FORM`],

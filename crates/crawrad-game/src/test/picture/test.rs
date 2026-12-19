@@ -3,7 +3,7 @@ use crate::flow::{
 };
 use crate::picture::{picture, scene_events, scene_file};
 
-const PONG_FLOW: &str = include_str!("../../../../../examples/game/pong/pong/pong.crawflow");
+const PONG_FLOW: &str = include_str!("../../../../../examples/games/pong/pong/pong.crawflow");
 
 fn empty_scene(name: &str) -> Scene {
     Scene {

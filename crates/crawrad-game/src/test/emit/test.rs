@@ -13,7 +13,7 @@ fn repo_root() -> PathBuf {
 }
 
 fn pong_flow() -> Flow {
-    let path = repo_root().join("examples/game/pong/pong/pong.crawflow");
+    let path = repo_root().join("examples/games/pong/pong/pong.crawflow");
     let json = std::fs::read_to_string(&path).expect("read pong.crawflow");
     Flow::from_json(&json).expect("parse pong.crawflow")
 }
@@ -43,7 +43,7 @@ fn emitted_rust_files_parse_with_syn() {
 fn emit_pong_matches_committed_generator_files() {
     let flow = pong_flow();
     let files = emit(&flow, "pong").expect("emit pong");
-    let pong_root = repo_root().join("examples/game/pong/pong");
+    let pong_root = repo_root().join("examples/games/pong/pong");
 
     let mut checked = 0usize;
     for file in &files {

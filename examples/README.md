@@ -1,24 +1,54 @@
 # Examples
 
-Real projects made in CrawRAD — the forms were laid out in the Designer and the
-handlers written in `form_main.rs`. Open a folder's `Cargo.toml` with **File › Open
-Project…**, or build it from the command line:
+Real projects made in CrawRAD: the forms were laid out in the Designer and the
+handlers written in Rust. They are grouped by what they teach, not by platform,
+because one CrawRAD project runs on several. Open a project folder with **File ›
+Open Project…**, or build it from the command line:
 
 ```sh
-cargo run --manifest-path examples/calculator/Cargo.toml
+cargo run --manifest-path examples/getting-started/calculator/Cargo.toml
 ```
+
+## Getting started
 
 | Example | What it shows |
 |---|---|
-| [calculator](calculator/) | 16 buttons wired to click handlers; the display holds the expression, evaluated with `*` and `/` before `+` and `-`. |
-| [contacts](contacts/) | A Grid bound to a `Dataset` (an SQL query) on a `Connection` and a `SqliteProvider`, listing the contacts of the shipped `contacts.db` in name order. No code: the form is the whole app. The tutorial [A form that reads a database](../docs/src/tutorials/a-form-that-reads-a-database.md) builds it step by step. |
-| [contacts-edit](contacts-edit/) | The same contacts table opened in table mode: click a row and three Edits bound to its fields show it; Insert, Save, Delete and Cancel buttons run dataset actions that write to `contacts.db`. No code. The tutorial [A form that edits a database](../docs/src/tutorials/a-form-that-edits-a-database.md) builds it step by step. |
-| [web-greeter](web-greeter/) | A Web App (WASM) project with one form: type a name, click Greet, and a label greets you. **Run** builds it to WebAssembly and opens it in the browser. The tutorial [Publishing your app for the web](../docs/src/tutorials/publishing-your-app-for-the-web.md) builds it step by step and shows how to serve the page. |
-| [makepad/state-properties](makepad/state_properties/) | One form carrying every component that has `enabled`, `visible` or `readonly`, and three buttons that flip each property on all of them at once. Press one and whatever does not change is a defect. Its [README](makepad/state_properties/README.md) carries the checklist: which of the three each component should honour, and which it has no business carrying. The egui and slint editions follow, because each framework honours these differently. |
-| [extensions/formatter](extensions/formatter/) | A reference extension: one `manifest.json` adds a menu entry, a shortcut, an MCP tool and a project template — no code inside the IDE. |
+| [calculator](getting-started/calculator/) | 16 buttons wired to click handlers. The display holds the expression, which is evaluated with `*` and `/` before `+` and `-`. |
+
+## Data
+
+| Example | What it shows |
+|---|---|
+| [contacts](data/contacts/) | A Grid bound to a `Dataset` (an SQL query) on a `Connection` and a `SqliteProvider`. It lists the contacts of the shipped `contacts.db` in name order. There is no code: the form is the whole app. The tutorial [A form that reads a database](../docs/src/tutorials/a-form-that-reads-a-database.md) builds it step by step. |
+| [contacts-edit](data/contacts-edit/) | The same contacts table opened in table mode. Click a row and three Edits bound to its fields show it. Insert, Save, Delete and Cancel buttons run dataset actions that write to `contacts.db`. There is no code. The tutorial [A form that edits a database](../docs/src/tutorials/a-form-that-edits-a-database.md) builds it step by step. |
+
+## Web
+
+| Example | What it shows |
+|---|---|
+| [web-greeter](web/web-greeter/) | A Web App (WASM) project with one form: type a name, click Greet, and a label greets you. **Run** builds it to WebAssembly and opens it in the browser. The tutorial [Publishing your app for the web](../docs/src/tutorials/publishing-your-app-for-the-web.md) builds it step by step and shows how to serve the page. |
+
+## Games
+
+| Example | What it shows |
+|---|---|
+| [pong](games/pong/) | A game as a flow of scenes (`pong.crawflow`): Title, Playing and Game Over. Two paddles read the keys every frame, OnCollide bounces the ball, and the condition `someone_won` ends the match. Open the `.crawflow` to see the scenes on the canvas. The Pong template in **New Project** builds the same game from your answers. |
+
+## Components
+
+| Example | What it shows |
+|---|---|
+| [state-properties-makepad](components/state-properties-makepad/) | One form carrying every component that has `enabled`, `visible` or `readonly`, with three buttons that flip each property on all of them at once. If a component does not change when you press one, that is a defect. Its [README](components/state-properties-makepad/README.md) carries the checklist of which of the three each component should honour. |
+| [state-properties-egui](components/state-properties-egui/) · [state-properties-slint](components/state-properties-slint/) | The same form for the other two frameworks, because each honours these properties differently. |
+
+## Extensions
+
+| Example | What it shows |
+|---|---|
+| [formatter](extensions/formatter/) | A reference extension: one `manifest.json` adds a menu entry, a shortcut, an MCP tool and a project template, with no code inside the IDE. |
 
 ![The Calculator in the Designer, with the running app beside it](../docs/src/images/examples/calculator-hero.png)
 
 ![The Contacts form in the Designer showing design-time rows, with the running app beside it](../docs/src/images/examples/contacts-hero.png)
 
-Every example is checked by `gate.ps1` (clippy, warnings as errors).
+Every example is checked by `gate.ps1` (clippy, with warnings as errors).

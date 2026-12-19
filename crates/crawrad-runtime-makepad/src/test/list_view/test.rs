@@ -61,7 +61,7 @@ fn a_double_click_is_found_behind_the_click_of_the_same_batch() {
 /// column to turn it on, and the loops that fill and style those cells ran
 /// `0..columns.len()`. With no columns that body never executed, so a
 /// ListView handed two items drew a box with a working scrollbar and nothing
-/// in it -- measured in `examples/makepad/state_properties`, where
+/// in it -- measured in `examples/components/state-properties-makepad`, where
 /// `list_view1` has items and declares no columns at all.
 ///
 /// `drawn_columns` is the fix and the contract: never fewer than one cell, so

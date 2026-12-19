@@ -21,7 +21,7 @@ Create a **GUI Application** named `contacts`, the same way you did in
 ## 2. Add the database file
 
 This tutorial uses a ready-made database with one table, `contacts`, and eight
-rows. Copy `contacts.db` from the `examples/contacts/contacts/` folder of the
+rows. Copy `contacts.db` from the `examples/data/contacts/contacts/` folder of the
 CrawRAD repository into your project, in the inner `contacts` folder: the one
 that holds `Cargo.toml` and `src/`.
 

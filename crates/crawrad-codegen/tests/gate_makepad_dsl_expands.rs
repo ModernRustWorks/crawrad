@@ -81,7 +81,7 @@ use crawrad_registry::Registry;
 /// under expansion is the widest one the generator writes.
 fn state_properties_form() -> Document {
     let json = include_str!(
-        "../../../examples/makepad/state_properties/state_properties/src/form_main.crawform"
+        "../../../examples/components/state-properties-makepad/state_properties/src/form_main.crawform"
     );
     let doc = Document::from_json(json).expect("valid state_properties form");
     doc.validate().expect("state_properties form validates");

@@ -151,4 +151,4 @@ previous tutorials for desktop projects.
 - **Run** builds WebAssembly, writes the page to `target/crawrad-web/<name>`, serves
   it and opens your browser. That folder is what you publish.
 
-The finished project is in `examples/web-greeter` in the CrawRAD repository.
+The finished project is in `examples/web/web-greeter` in the CrawRAD repository.

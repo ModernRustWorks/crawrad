@@ -158,6 +158,6 @@ The row is gone from the database, and the Grid is back to eight rows.
   cancels, and enables itself only when that makes sense. A button just points
   at it.
 
-The finished project is in `examples/contacts-edit` in the CrawRAD repository.
+The finished project is in `examples/data/contacts-edit` in the CrawRAD repository.
 
 **Next:** [Publishing your app for the web](publishing-your-app-for-the-web.md).

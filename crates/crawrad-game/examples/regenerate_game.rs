@@ -5,7 +5,7 @@
 //! are preserved (and only grown via `Adicao` if a new handler appears).
 //!
 //! ```text
-//! cargo run -p crawrad-game --example regenerate_game -- examples/game/pong/pong
+//! cargo run -p crawrad-game --example regenerate_game -- examples/games/pong/pong
 //! ```
 
 use std::path::{Path, PathBuf};

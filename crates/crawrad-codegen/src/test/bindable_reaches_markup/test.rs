@@ -981,7 +981,7 @@ fn committed_examples_include_drawer_and_bind_every_assigned_property() {
         .expect("workspace root");
 
     let slint_path = workspace
-        .join("examples/slint/state_properties/state_properties/src/form_main.designer.rs");
+        .join("examples/components/state-properties-slint/state_properties/src/form_main.designer.rs");
     let slint_src = std::fs::read_to_string(&slint_path)
         .expect("committed slint state_properties designer must exist");
     assert!(
@@ -1006,7 +1006,7 @@ fn committed_examples_include_drawer_and_bind_every_assigned_property() {
     );
 
     let egui_path =
-        workspace.join("examples/egui/state_properties/state_properties/src/form_main.designer.rs");
+        workspace.join("examples/components/state-properties-egui/state_properties/src/form_main.designer.rs");
     let egui_src = std::fs::read_to_string(&egui_path)
         .expect("committed egui state_properties designer must exist");
     assert!(

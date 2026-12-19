@@ -7,7 +7,7 @@ author:
 created: 
 title: "CANDIDATOS"
 tags: []
-signature: "pub const CANDIDATOS : & [& str] = & [\"examples/calculator/calculator/src/form_main.crawform\" , \"examples/contacts/contacts/src/form_main.crawform\" , \"examples/contacts-edit/contacts_edit/src/form_main.crawform\" ,]"
+signature: "pub const CANDIDATOS : & [& str] = & [\"examples/getting-started/calculator/calculator/src/form_main.crawform\" , \"examples/data/contacts/contacts/src/form_main.crawform\" , \"examples/data/contacts-edit/contacts_edit/src/form_main.crawform\" ,]"
 ---
 
 Default repository forms in priority order.
