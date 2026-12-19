@@ -9,13 +9,60 @@ use crate::platforms::PlatformFamily;
 use crate::workspace::ProjectType;
 use crawrad_note::note;
 
+/// Built-in template categories in the New Project dialog.
+#[note("project-template-templatecategory")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TemplateCategory {
+    Desktop,
+    Console,
+    WebAssembly,
+    Mobile,
+    Games,
+    Library,
+    Embedded,
+    Examples,
+    More,
+}
+
+impl TemplateCategory {
+    /// All built-in categories in dialog row order (rows `1..=9`).
+    #[note("project-template-templatecategory-all")]
+    pub const ALL: [TemplateCategory; 9] = [
+        Self::Desktop,
+        Self::Console,
+        Self::WebAssembly,
+        Self::Mobile,
+        Self::Games,
+        Self::Library,
+        Self::Embedded,
+        Self::Examples,
+        Self::More,
+    ];
+
+    /// Returns the 1-based row index in `CATEGORY_NAMES` (Favorites is row `0`).
+    #[note("project-template-templatecategory-row")]
+    pub fn row(self) -> usize {
+        match self {
+            Self::Desktop => 1,
+            Self::Console => 2,
+            Self::WebAssembly => 3,
+            Self::Mobile => 4,
+            Self::Games => 5,
+            Self::Library => 6,
+            Self::Embedded => 7,
+            Self::Examples => 8,
+            Self::More => 9,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct TemplateDef {
     pub id: &'static str,
     pub name: &'static str,
     pub subtitle: &'static str,
     pub icon: &'static str,
-    pub category_idx: usize,
+    pub categories: &'static [TemplateCategory],
     pub base_type: ProjectType,
     pub platforms_badge: &'static str,
     pub platforms_detail: &'static str,
@@ -34,14 +81,15 @@ pub struct TemplateDef {
     pub families: &'static [PlatformFamily],
 }
 
-/// The New Project dialog's built-in categories, in the order
-/// `TemplateDef::category_idx` and `category_counts` number them.
-pub const CATEGORY_NAMES: [&str; 9] = [
+/// The New Project dialog's built-in categories, Favorites first, then
+/// `TemplateCategory::ALL` in order.
+pub const CATEGORY_NAMES: [&str; 10] = [
     "⭐  Favorites",
     "💻  Desktop",
     ">_  Console",
     "🌐  WebAssembly",
     "📱  Mobile",
+    "🎮  Games",
     "📦  Library",
     "⚙  Embedded",
     "📖  Examples",
@@ -54,7 +102,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         name: "GUI Application",
         subtitle: "A desktop application with a window, built with Makepad and Rust.",
         icon: "💻",
-        category_idx: 1, // Desktop
+        categories: &[TemplateCategory::Desktop],
         base_type: ProjectType::Gui,
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
@@ -69,7 +117,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         name: "Console Application",
         subtitle: "A command-line application. No UI, fast and lightweight.",
         icon: ">_",
-        category_idx: 2, // Console
+        categories: &[TemplateCategory::Console],
         base_type: ProjectType::Console,
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
@@ -84,7 +132,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         name: "Library Crate",
         subtitle: "A reusable library crate to share code with other projects.",
         icon: "📦",
-        category_idx: 5, // Library
+        categories: &[TemplateCategory::Library],
         base_type: ProjectType::Library,
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
@@ -99,7 +147,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         name: "Web App (WASM)",
         subtitle: "A web application compiled to WebAssembly, running in the browser.",
         icon: "🌐",
-        category_idx: 3, // WebAssembly
+        categories: &[TemplateCategory::WebAssembly],
         base_type: ProjectType::Gui,
         platforms_badge: "WA 🌐",
         platforms_detail: "🌐 WebAssembly (Browser)    ⊞ 🐧 🍎",
@@ -114,7 +162,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         name: "Cross-platform App",
         subtitle: "One codebase; desktop or WebAssembly, chosen when you build.",
         icon: "🧩",
-        category_idx: 0, // Desktop
+        categories: &[TemplateCategory::Desktop, TemplateCategory::WebAssembly],
         base_type: ProjectType::Gui,
         platforms_badge: "⊞ 🐧 🍎 🌐",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS    🌐 WebAssembly",
@@ -129,7 +177,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         name: "Mobile App",
         subtitle: "A mobile application for Android and iOS using Makepad.",
         icon: "📱",
-        category_idx: 4, // Mobile
+        categories: &[TemplateCategory::Mobile],
         base_type: ProjectType::Gui,
         platforms_badge: "🤖 🍎",
         platforms_detail: "🤖 Android    🍎 iOS",
@@ -144,7 +192,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         name: "Multi-window Desktop",
         subtitle: "A desktop app with multiple windows and advanced window management.",
         icon: "🖥",
-        category_idx: 1, // Desktop
+        categories: &[TemplateCategory::Desktop],
         base_type: ProjectType::Gui,
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
@@ -159,7 +207,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         name: "Package / Plugin",
         subtitle: "A package, plugin or add-on for CrawRAD or other applications.",
         icon: "🧩",
-        category_idx: 5, // Library
+        categories: &[TemplateCategory::Library],
         base_type: ProjectType::Library,
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
@@ -174,7 +222,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         name: "Custom Template",
         subtitle: "Start from a custom template or example.",
         icon: "📄",
-        category_idx: 7, // Examples
+        categories: &[TemplateCategory::More],
         base_type: ProjectType::Gui,
         platforms_badge: "⚙",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS    🌐 WASM",
@@ -184,7 +232,40 @@ pub const TEMPLATES: &[TemplateDef] = &[
         app_icon: true,
         families: &[PlatformFamily::Desktop],
     },
+    TemplateDef {
+        id: "game_app",
+        name: "Game",
+        subtitle: "A 2D game of scenes and entities, drawn by Makepad.",
+        icon: "🎮",
+        categories: &[TemplateCategory::Games],
+        base_type: ProjectType::Gui,
+        platforms_badge: "⊞ 🐧 🍎 🌐",
+        platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS    🌐 WebAssembly",
+        description: "Starts a game as a flow of scenes: Title, Playing and Game Over. Each scene holds entities drawn by Makepad; the keys and the game rules are Rust you write in one file per scene.",
+        supports_framework: false,
+        tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n├── {name}.crawflow\n└── src/\n    ├── game/\n    │   ├── flow.rs\n    │   ├── mod.rs\n    │   ├── playing.rs\n    │   └── state.rs\n    └── main.rs",
+        app_icon: true,
+        families: &[PlatformFamily::Desktop, PlatformFamily::Web],
+    },
 ];
+
+/// What the New Project dialog says in place of the framework list.
+///
+/// A template without a framework choice either has no window at all
+/// (console, library) or draws its window with Makepad only (the game).
+#[note("project-template-no-framework-note")]
+pub fn no_framework_note(def: &TemplateDef) -> &'static str {
+    match def.base_type {
+        ProjectType::Gui => "Makepad only: this template draws its window with Makepad.",
+        _ => "No UI framework: this template has no window.",
+    }
+}
+
+/// Returns the index in [`TEMPLATES`] for `id`, if present.
+#[note("project-template-template-index")]
+pub fn template_index(id: &str) -> Option<usize> {
+    TEMPLATES.iter().position(|t| t.id == id)
+}
 
 #[note("project-template-projecttemplateoptions")]
 #[derive(Debug, Clone, Default)]
@@ -465,6 +546,9 @@ fn write_package(
                 write_file(folder, "src/app.rs", app_rs)?;
             }
         }
+        "game_app" => {
+            write_game_template(folder, name, &manifest)?;
+        }
         _ => {
             // gui_app, custom_template, and any fallback
             let toml = manifest(options.framework, true, options.use_binding);
@@ -487,6 +571,171 @@ fn write_package(
         write_app_icon(folder)?;
     }
     patch_group_platform(folder)
+}
+
+fn starter_game_flow() -> crawrad_game::Flow {
+    use crawrad_game::{Entity, Flow, Key, Rect, Scene, Transition, Trigger, Visual};
+
+    Flow {
+        version: 1,
+        start: "Title".into(),
+        scenes: vec![
+            Scene {
+                name: "Title".into(),
+                entities: vec![Entity {
+                    name: "prompt".into(),
+                    rect: Rect {
+                        x: 240.0,
+                        y: 280.0,
+                        w: 320.0,
+                        h: 40.0,
+                    },
+                    visual: Visual::Text {
+                        text: "PRESS SPACE TO PLAY".into(),
+                        size: 24.0,
+                        color: "#ffffff".into(),
+                    },
+                    collides: false,
+                }],
+                on_enter: None,
+                on_update: None,
+                on_exit: None,
+                on_key: Vec::new(),
+                on_collide: Vec::new(),
+            },
+            Scene {
+                name: "Playing".into(),
+                entities: vec![
+                    Entity {
+                        name: "player".into(),
+                        rect: Rect {
+                            x: 380.0,
+                            y: 280.0,
+                            w: 40.0,
+                            h: 40.0,
+                        },
+                        visual: Visual::Box {
+                            color: "#4fc3f7".into(),
+                        },
+                        collides: false,
+                    },
+                    Entity {
+                        name: "hint".into(),
+                        rect: Rect {
+                            x: 240.0,
+                            y: 24.0,
+                            w: 320.0,
+                            h: 32.0,
+                        },
+                        visual: Visual::Text {
+                            text: "ARROWS MOVE - ESC ENDS".into(),
+                            size: 18.0,
+                            color: "#a0b4d0".into(),
+                        },
+                        collides: false,
+                    },
+                ],
+                on_enter: None,
+                on_update: Some("playing_update".into()),
+                on_exit: None,
+                on_key: Vec::new(),
+                on_collide: Vec::new(),
+            },
+            Scene {
+                name: "GameOver".into(),
+                entities: vec![Entity {
+                    name: "banner".into(),
+                    rect: Rect {
+                        x: 200.0,
+                        y: 280.0,
+                        w: 400.0,
+                        h: 40.0,
+                    },
+                    visual: Visual::Text {
+                        text: "GAME OVER - SPACE FOR TITLE".into(),
+                        size: 24.0,
+                        color: "#fc8181".into(),
+                    },
+                    collides: false,
+                }],
+                on_enter: None,
+                on_update: None,
+                on_exit: None,
+                on_key: Vec::new(),
+                on_collide: Vec::new(),
+            },
+        ],
+        transitions: vec![
+            Transition {
+                from: "Title".into(),
+                to: "Playing".into(),
+                trigger: Trigger::Key(Key::Space),
+            },
+            Transition {
+                from: "Playing".into(),
+                to: "GameOver".into(),
+                trigger: Trigger::Key(Key::Escape),
+            },
+            Transition {
+                from: "GameOver".into(),
+                to: "Title".into(),
+                trigger: Trigger::Key(Key::Space),
+            },
+        ],
+    }
+}
+
+fn starter_playing_rs() -> String {
+    concat!(
+        "use super::flow::*;\n",
+        "use super::state::State;\n",
+        "use crawrad_runtime_makepad::game::*;\n\n",
+        "const PLAYER_SPEED: f64 = 300.0;\n\n",
+        "pub fn playing_update(world: &mut World, _state: &mut State, ctx: &Ctx) {\n",
+        "    let right = ctx.down(Key::Right) || ctx.down(Key::D);\n",
+        "    let left = ctx.down(Key::Left) || ctx.down(Key::A);\n",
+        "    let down = ctx.down(Key::Down) || ctx.down(Key::S);\n",
+        "    let up = ctx.down(Key::Up) || ctx.down(Key::W);\n",
+        "    let dx = (right as i32 - left as i32) as f64;\n",
+        "    let dy = (down as i32 - up as i32) as f64;\n",
+        "    let max_x = ctx.width - world.playing.player.w;\n",
+        "    let max_y = ctx.height - world.playing.player.h;\n",
+        "    world.playing.player.x =\n",
+        "        (world.playing.player.x + dx * PLAYER_SPEED * ctx.dt).clamp(0.0, max_x);\n",
+        "    world.playing.player.y =\n",
+        "        (world.playing.player.y + dy * PLAYER_SPEED * ctx.dt).clamp(0.0, max_y);\n",
+        "}\n\n",
+        "// crawrad:handlers\n",
+    )
+    .to_string()
+}
+
+fn write_game_template(
+    folder: &Path,
+    name: &str,
+    manifest: &dyn Fn(crawrad_codegen::AlvoGerador, bool, bool) -> String,
+) -> Result<(), String> {
+    let mut toml = manifest(crawrad_codegen::AlvoGerador::Makepad, true, false);
+    toml.push_str(&crate::platforms::manifest_block(families_of_template(
+        "game_app",
+    )));
+    write_file(folder, "Cargo.toml", toml)?;
+
+    let flow = starter_game_flow();
+    let flow_json = flow
+        .to_json()
+        .map_err(|e| format!("Failed to serialize starter .crawflow: {e}"))?;
+    write_file(folder, &format!("{name}.crawflow"), flow_json)?;
+
+    let crate_name = name.replace('-', "_");
+    let mut files =
+        crawrad_game::emit(&flow, &crate_name).map_err(|problems| problems[0].to_string())?;
+    let playing_path = PathBuf::from("src/game/playing.rs");
+    if let Some(playing_file) = files.iter_mut().find(|f| f.caminho == playing_path) {
+        playing_file.conteudo = starter_playing_rs();
+    }
+    crawrad_codegen::escrever(folder, &files).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// A Makepad member makes its group (the workspace root, one folder up) build
@@ -673,7 +922,7 @@ pub fn template_matches(
     let match_cat = if category_filter == 0 {
         favorites.contains(&idx)
     } else {
-        template_in_category(category_filter, idx, def)
+        template_in_category(category_filter, def)
     };
     let match_busca = query.is_empty()
         || def.name.to_lowercase().contains(query)
@@ -694,28 +943,24 @@ pub fn name_or_default(typed: &str) -> String {
     }
 }
 
-/// Returns whether built-in template `def` at `idx` belongs to `category` (1..=8).
-pub fn template_in_category(category: usize, idx: usize, def: &TemplateDef) -> bool {
-    match category {
-        1 => def.category_idx == 1 || idx == 1 || idx == 6,
-        2 => def.category_idx == 2 || idx == 7,
-        3 => def.category_idx == 3 || idx == 0,
-        4 => def.category_idx == 4 || idx == 7,
-        5 => def.category_idx == 5,
-        6 => def.category_idx == 2,
-        7 => def.category_idx == 7 || (idx != 4 && idx != 3),
-        _ => idx >= 5,
-    }
+/// Returns whether built-in template `def` belongs to `category_row` (`1..=9`).
+pub fn template_in_category(category_row: usize, def: &TemplateDef) -> bool {
+    let Some(cat) = category_row
+        .checked_sub(1)
+        .and_then(|i| TemplateCategory::ALL.get(i))
+    else {
+        return false;
+    };
+    def.categories.contains(cat)
 }
 
 /// Counts built-in templates for each category row in the New Project dialog.
 pub fn category_counts(favourites: usize) -> Vec<String> {
     std::iter::once(favourites.to_string())
-        .chain((1..=8).map(|cat| {
+        .chain((1..=TemplateCategory::ALL.len()).map(|cat| {
             TEMPLATES
                 .iter()
-                .enumerate()
-                .filter(|(idx, def)| template_in_category(cat, *idx, def))
+                .filter(|def| template_in_category(cat, def))
                 .count()
                 .to_string()
         }))
@@ -730,7 +975,7 @@ fn write_file(folder: &Path, name: &str, content: impl AsRef<[u8]>) -> Result<()
 /// Draft state for the New Project dialog.
 #[derive(Debug, Clone)]
 pub struct NewProjectDraft {
-    /// 0: Favorites, 1: Desktop, 2: Console, 3: WASM, 4: Mobile, 5: Library, 6: Embedded, 7: Examples, 8: More.
+    /// 0: Favorites, 1: Desktop, 2: Console, 3: WebAssembly, 4: Mobile, 5: Games, 6: Library, 7: Embedded, 8: Examples, 9: More.
     pub categoria_filtro: usize,
     pub template_selecionado: usize,
     pub busca: String,

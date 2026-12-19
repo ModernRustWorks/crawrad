@@ -445,3 +445,77 @@ fn mobile_app_writes_lib_rs_platforms_and_no_fake_icon() {
     );
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn categories_match_each_template_and_counts_are_exact() {
+    let desktop = TemplateCategory::Desktop.row();
+    let wasm = TemplateCategory::WebAssembly.row();
+    let games = TemplateCategory::Games.row();
+    let more = TemplateCategory::More.row();
+
+    let multi = &TEMPLATES[template_index("multi_platform_app").unwrap()];
+    assert!(template_in_category(desktop, multi));
+    assert!(template_in_category(wasm, multi));
+
+    let custom = &TEMPLATES[template_index("custom_template").unwrap()];
+    assert!(template_in_category(more, custom));
+    assert!(!template_in_category(desktop, custom));
+
+    let game = &TEMPLATES[template_index("game_app").unwrap()];
+    assert!(template_in_category(games, game));
+    assert!(!template_in_category(desktop, game));
+
+    assert_eq!(
+        category_counts(3),
+        vec!["3", "3", "1", "2", "1", "1", "2", "0", "0", "1"]
+    );
+}
+
+#[test]
+fn template_index_round_trips_every_template() {
+    for (idx, tpl) in TEMPLATES.iter().enumerate() {
+        assert_eq!(template_index(tpl.id), Some(idx), "{}", tpl.id);
+    }
+    assert_eq!(template_index("no_such_template"), None);
+}
+
+#[test]
+fn game_app_template_creates_valid_crawflow_and_playing_handler() {
+    let base = std::env::temp_dir().join(format!("crawrad-game-tpl-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let member = create_project_template_with_options(
+        &base,
+        "my_game",
+        "game_app",
+        false,
+        ProjectTemplateOptions::default(),
+    )
+    .unwrap();
+
+    for rel in [
+        "Cargo.toml",
+        "app.rc",
+        "build.rs",
+        "icon.ico",
+        "icon.png",
+        "my_game.crawflow",
+        "src/main.rs",
+        "src/game/mod.rs",
+        "src/game/flow.rs",
+        "src/game/state.rs",
+        "src/game/playing.rs",
+    ] {
+        assert!(member.join(rel).is_file(), "missing {rel}");
+    }
+
+    let flow_json = std::fs::read_to_string(member.join("my_game.crawflow")).unwrap();
+    let flow = crawrad_game::Flow::from_json(&flow_json).expect("starter .crawflow must parse");
+    assert_eq!(flow.start, "Title");
+    assert_eq!(flow.scenes.len(), 3);
+
+    let playing = std::fs::read_to_string(member.join("src/game/playing.rs")).unwrap();
+    assert!(playing.contains("ctx.down(Key::Left)"), "{playing}");
+    assert!(playing.contains("// crawrad:handlers"), "{playing}");
+
+    let _ = std::fs::remove_dir_all(&base);
+}

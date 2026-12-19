@@ -160,11 +160,17 @@ pub fn members(root: &Path) -> Vec<PathBuf> {
 
 #[note("workspace-document-member")]
 pub fn document_member(document: &Path) -> Option<PathBuf> {
-    let src = document.parent()?;
-    let name = src.file_name()?;
-    if name != std::ffi::OsStr::new("src") {
+    let is_src = |dir: &Path| dir.file_name() == Some(std::ffi::OsStr::new("src"));
+    let parent = document.parent()?;
+    if is_src(parent) {
+        return Some(parent.parent()?.to_path_buf());
+    }
+    // A Rust module may live deeper (`src/game/playing.rs`); a form may not,
+    // because generation writes beside it into the member's `src/`.
+    if document.extension() != Some(std::ffi::OsStr::new("rs")) {
         return None;
     }
+    let src = parent.ancestors().find(|dir| is_src(dir))?;
     Some(src.parent()?.to_path_buf())
 }
 
@@ -2377,8 +2383,30 @@ pub fn initial_project_parent(welcome_first: Option<&Path>) -> Option<PathBuf> {
     )
 }
 
-/// Returns `src/main.rs` or `src/lib.rs` under `root` when one exists.
+/// Returns the preferred entry file under `root` when one exists.
 pub fn fallback_entry_file(root: &Path) -> Option<PathBuf> {
+    let has_crawflow = std::fs::read_dir(root)
+        .ok()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| {
+            let p = e.path();
+            p.is_file()
+                && p.extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("crawflow"))
+        });
+    if has_crawflow {
+        let playing_rs = root.join("src").join("game").join("playing.rs");
+        if playing_rs.exists() {
+            return Some(playing_rs);
+        }
+        let state_rs = root.join("src").join("game").join("state.rs");
+        if state_rs.exists() {
+            return Some(state_rs);
+        }
+    }
     let main_rs = root.join("src").join("main.rs");
     if main_rs.exists() {
         return Some(main_rs);

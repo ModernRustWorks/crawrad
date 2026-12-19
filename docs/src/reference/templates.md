@@ -198,3 +198,31 @@ my_app/
         ├── app.rs
         └── main.rs
 ```
+
+## Game
+
+Starts a game as a flow of scenes: Title, Playing and Game Over. Each scene holds entities drawn by Makepad; the keys and the game rules are Rust you write in one file per scene.
+
+Platforms: Windows, Linux, macOS, WebAssembly.
+
+Files created for a project named `my_app` (a Cargo workspace with the project inside it):
+
+```text
+my_app/
+├── Cargo.toml   (workspace)
+├── .gitignore
+└── my_app/
+    ├── app.rc
+    ├── build.rs
+    ├── Cargo.toml
+    ├── icon.ico
+    ├── icon.png
+    ├── my_app.crawflow
+    └── src/
+        ├── game/
+        │   ├── flow.rs
+        │   ├── mod.rs
+        │   ├── playing.rs
+        │   └── state.rs
+        └── main.rs
+```

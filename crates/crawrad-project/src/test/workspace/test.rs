@@ -776,6 +776,21 @@ fn document_member_is_its_grandparent() {
 }
 
 #[test]
+fn a_rust_module_below_src_still_names_its_member() {
+    // The game template opens `src/game/playing.rs`: the Explorer and the
+    // status bar must still know which member it belongs to.
+    assert_eq!(
+        document_member(Path::new("C:/g/app/src/game/playing.rs")),
+        Some(PathBuf::from("C:/g/app"))
+    );
+    // A form below `src/` stays outside: generation writes into `src/`.
+    assert_eq!(
+        document_member(Path::new("C:/g/app/src/forms/main.crawform")),
+        None
+    );
+}
+
+#[test]
 fn none_one_and_several_are_three_different_answers() {
     // Decision of which document to open, without touching disk. Middle case
     // is what this enum exists not to miss: with more than one document IDE
@@ -2175,4 +2190,30 @@ fn every_colour_scheme_is_reachable_and_one_of_them_is_light() {
     );
     p.pick_scheme(S::ModernDark);
     assert!(p.is_dark(), "and the dark ones still say they are dark");
+}
+
+#[test]
+fn fallback_entry_file_prefers_game_files_when_crawflow_present() {
+    let root = std::env::temp_dir().join(format!("crawrad-ws-fallback-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let game_dir = root.join("src/game");
+    std::fs::create_dir_all(&game_dir).unwrap();
+    std::fs::write(root.join("src/main.rs"), "fn main() {}\n").unwrap();
+
+    // Without a *.crawflow file, fallback returns src/main.rs even if game files exist.
+    std::fs::write(game_dir.join("state.rs"), "pub struct State;\n").unwrap();
+    std::fs::write(game_dir.join("playing.rs"), "// playing\n").unwrap();
+    assert_eq!(fallback_entry_file(&root), Some(root.join("src/main.rs")));
+
+    // With a *.crawflow file, it prefers src/game/playing.rs, then src/game/state.rs.
+    std::fs::write(root.join("demo.crawflow"), "{}").unwrap();
+    assert_eq!(
+        fallback_entry_file(&root),
+        Some(game_dir.join("playing.rs"))
+    );
+
+    std::fs::remove_file(game_dir.join("playing.rs")).unwrap();
+    assert_eq!(fallback_entry_file(&root), Some(game_dir.join("state.rs")));
+
+    let _ = std::fs::remove_dir_all(&root);
 }

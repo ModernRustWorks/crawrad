@@ -1,0 +1,40 @@
+//! Gate that verifies a newly created `game_app` template project compiles.
+
+use std::path::PathBuf;
+use std::process::Command;
+
+use crawrad_project::project_template::{
+    ProjectTemplateOptions, create_project_template_with_options,
+};
+
+#[test]
+#[ignore]
+fn created_game_template_builds() {
+    let base = std::env::temp_dir().join(format!("crawrad-game-gate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let member = create_project_template_with_options(
+        &base,
+        "gate_game",
+        "game_app",
+        false,
+        ProjectTemplateOptions::default(),
+    )
+    .expect("create game_app template project");
+
+    let target_dir = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("crawrad-game-template-gate-target"));
+
+    let status = Command::new("cargo")
+        .arg("build")
+        .current_dir(&member)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .status()
+        .expect("invoke cargo build for created game_app project");
+
+    let _ = std::fs::remove_dir_all(&base);
+    assert!(
+        status.success(),
+        "created game_app project failed to build (exit: {status})"
+    );
+}
