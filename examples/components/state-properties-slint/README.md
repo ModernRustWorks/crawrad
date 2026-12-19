@@ -17,7 +17,7 @@ palette actually looks like under Slint.
 Open this folder in the IDE and press Run, or build and launch it directly:
 
 ```sh
-cargo run --manifest-path examples/slint/state_properties/Cargo.toml
+cargo run --manifest-path examples/components/state-properties-slint/Cargo.toml
 ```
 
 Then press each button in turn and watch all 44 at once.
@@ -37,7 +37,7 @@ else, so this example is what the IDE's **New Project** actually writes.
 ## What differs from the Makepad and egui editions
 
 The checklist of which property applies to which component lives in the
-[Makepad README](../../makepad/state_properties/README.md) and is **not
+[Makepad README](../state-properties-makepad/README.md) and is **not
 repeated here**: it is measured from the catalogue, and the catalogue is shared.
 Copying it would make two tables that diverge at the first fix only one of
 them receives.

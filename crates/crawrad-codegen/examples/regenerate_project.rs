@@ -11,11 +11,11 @@
 //!
 //! ```text
 //! cargo run -p crawrad-codegen --example regenerate_project -- \
-//!     slint examples/slint/state_properties/state_properties
+//!     slint examples/components/state-properties-slint/state_properties
 //!
 //! # Target can also be inferred from Cargo.toml:
 //! cargo run -p crawrad-codegen --example regenerate_project -- \
-//!     examples/slint/state_properties/state_properties
+//!     examples/components/state-properties-slint/state_properties
 //! ```
 
 use crawrad_codegen::check::{

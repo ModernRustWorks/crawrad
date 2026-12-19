@@ -4,4 +4,4 @@ members = ["web_greeter"]
 default-members = ["web_greeter"]
 
 [patch.crates-io]
-makepad-platform = { path = "../../vendor/makepad-platform" }
+makepad-platform = { path = "../../../vendor/makepad-platform" }

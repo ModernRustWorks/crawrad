@@ -5,7 +5,7 @@ use serde_json::json;
 use crate::flow_doc::{FlowDoc, NO_FLOW_OPEN};
 use crate::flow_tool::run;
 
-const PONG_FLOW: &str = include_str!("../../../../../examples/game/pong/pong/pong.crawflow");
+const PONG_FLOW: &str = include_str!("../../../../../examples/games/pong/pong/pong.crawflow");
 
 fn temp_flow_file(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(

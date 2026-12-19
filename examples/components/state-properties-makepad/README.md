@@ -6,7 +6,7 @@ change is a defect, named on sight.
 
 This is the Makepad edition. The **egui** edition exists too, generated from
 this very same `form_main.crawform`, and lives at
-`examples/egui/state_properties`. The slint edition does not exist yet: that
+`examples/components/state-properties-egui`. The slint edition does not exist yet: that
 target has no `readonly` at all (#68) and no ADR 0010 gate of its own (#69),
 so an example there would only photograph a hole.
 

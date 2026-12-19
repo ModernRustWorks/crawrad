@@ -23,9 +23,9 @@ pub const VAR_FORM: &str = "CRAWRAD_FORM";
 
 #[note("document-candidatos")]
 pub const CANDIDATOS: &[&str] = &[
-    "examples/calculator/calculator/src/form_main.crawform",
-    "examples/contacts/contacts/src/form_main.crawform",
-    "examples/contacts-edit/contacts_edit/src/form_main.crawform",
+    "examples/getting-started/calculator/calculator/src/form_main.crawform",
+    "examples/data/contacts/contacts/src/form_main.crawform",
+    "examples/data/contacts-edit/contacts_edit/src/form_main.crawform",
 ];
 
 #[note("document-aberto")]
