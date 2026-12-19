@@ -371,8 +371,9 @@ fn every_dialog_has_a_distinct_root() {
     // went: nothing could open it. A dialog an agent cannot read is a
     // dialog it cannot press a button in, which is why this number is
     // written down rather than counted. Thirty-two since #303 added
-    // `save_template`.
-    assert_eq!(roots.len(), 32);
+    // `save_template`, thirty-three since the Explorer's `name` dialog
+    // (New File, New Folder, Rename and Delete ask in it).
+    assert_eq!(roots.len(), 33);
 }
 
 /// **Every dialog the shell declares has a row in the table.**
