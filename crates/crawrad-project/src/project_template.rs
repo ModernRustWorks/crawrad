@@ -311,18 +311,7 @@ pub fn create_project_template(
     git_init: bool,
     framework: crawrad_codegen::AlvoGerador,
 ) -> Result<PathBuf, String> {
-    create_project_template_with_options(
-        folder,
-        name,
-        template_id,
-        git_init,
-        ProjectTemplateOptions {
-            framework,
-            use_binding: false,
-            extra_dependencies: Vec::new(),
-            answers: Default::default(),
-        },
-    )
+    create_answering(folder, name, template_id, git_init, framework, None)
 }
 
 /// Creates a project from `template_id` after parsing optional JSON `options`.
@@ -348,9 +337,8 @@ pub fn create_answering(
         git_init,
         ProjectTemplateOptions {
             framework,
-            use_binding: false,
-            extra_dependencies: Vec::new(),
             answers,
+            ..Default::default()
         },
     )
 }
@@ -896,9 +884,37 @@ pub fn create_or_add(
     git_init: bool,
     framework: crawrad_codegen::AlvoGerador,
 ) -> Result<PathBuf, String> {
+    create_or_add_with_options(
+        add_to,
+        folder,
+        name,
+        template_id,
+        git_init,
+        ProjectTemplateOptions {
+            framework,
+            ..Default::default()
+        },
+    )
+}
+
+/// Creates a new workspace or adds a member project using `options`.
+///
+/// # Errors
+///
+/// Returns an error if validation fails, if the target folder is non-empty, or
+/// if writing project files fails.
+#[note("project-template-create-or-add-with-options")]
+pub fn create_or_add_with_options(
+    add_to: Option<&std::path::Path>,
+    folder: &std::path::Path,
+    name: &str,
+    template_id: &str,
+    git_init: bool,
+    options: ProjectTemplateOptions,
+) -> Result<PathBuf, String> {
     match add_to {
-        Some(root) => add_project(root, name, template_id, framework),
-        None => create_project_template(folder, name, template_id, git_init, framework),
+        Some(root) => add_project_with_options(root, name, template_id, &options),
+        None => create_project_template_with_options(folder, name, template_id, git_init, options),
     }
 }
 
@@ -909,6 +925,19 @@ pub fn add_project(
     template_id: &str,
     framework: crawrad_codegen::AlvoGerador,
 ) -> Result<PathBuf, String> {
+    let options = ProjectTemplateOptions {
+        framework,
+        ..Default::default()
+    };
+    add_project_with_options(root, name, template_id, &options)
+}
+
+fn add_project_with_options(
+    root: &std::path::Path,
+    name: &str,
+    template_id: &str,
+    options: &ProjectTemplateOptions,
+) -> Result<PathBuf, String> {
     let folder = root.join(name);
     if std::fs::read_dir(&folder).is_ok_and(|mut d| d.next().is_some()) {
         return Err(format!(
@@ -916,14 +945,15 @@ pub fn add_project(
             folder.display()
         ));
     }
-    let options = ProjectTemplateOptions {
-        framework,
-        use_binding: false,
-        extra_dependencies: Vec::new(),
-        answers: Default::default(),
-    };
-    refuse_old_toolchain(root, template_id, &options)?;
-    write_package(&folder, name, template_id, &options)?;
+    let template_options = template_index(template_id)
+        .map(|idx| TEMPLATES[idx].options)
+        .unwrap_or(&[]);
+    let resolved_answers =
+        crate::template_options::resolve_answers(template_options, &options.answers)?;
+    let mut resolved_options = options.clone();
+    resolved_options.answers = resolved_answers;
+    refuse_old_toolchain(root, template_id, &resolved_options)?;
+    write_package(&folder, name, template_id, &resolved_options)?;
     crate::workspace_edit::add_member(root, &folder)?;
     Ok(folder)
 }
@@ -1060,6 +1090,184 @@ pub struct NewProjectDraft {
     /// a protected folder writable.
     pub folder_refusal: Option<String>,
     pub custom: Option<crate::custom_templates::CustomTemplates>,
+    pub wizard: Option<crate::template_options::Wizard>,
+    pub answers: crate::template_options::Answers,
+}
+
+/// Everything a built-in template's creation needs, taken off the dialog.
+#[note("project-template-templatejob")]
+#[derive(Debug, Clone)]
+pub struct TemplateJob {
+    pub add_to: Option<PathBuf>,
+    pub folder: PathBuf,
+    pub name: String,
+    pub template_id: &'static str,
+    pub git_init: bool,
+    pub options: ProjectTemplateOptions,
+}
+
+/// Primary button decision for the New Project dialog.
+#[note("project-template-primary")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Primary {
+    Create,
+    OpenWizard,
+    Next,
+}
+
+impl NewProjectDraft {
+    /// Decides what the primary button does in the current dialog state.
+    #[note("project-template-newprojectdraft-primary")]
+    pub fn primary(&self) -> Primary {
+        match &self.wizard {
+            Some(w) if w.is_last() => Primary::Create,
+            Some(_) => Primary::Next,
+            None => {
+                let has_options = self.fonte_templates == 0
+                    && TEMPLATES
+                        .get(self.template_selecionado)
+                        .is_some_and(|t| !t.options.is_empty());
+                if has_options {
+                    Primary::OpenWizard
+                } else {
+                    Primary::Create
+                }
+            }
+        }
+    }
+
+    /// Applies the primary button action to the draft and returns what it decided.
+    #[note("project-template-newprojectdraft-press-primary")]
+    pub fn press_primary(&mut self) -> Primary {
+        let decision = self.primary();
+        match decision {
+            Primary::OpenWizard => {
+                if let Some(def) = TEMPLATES.get(self.template_selecionado) {
+                    self.wizard = Some(crate::template_options::Wizard::new(
+                        def.options,
+                        &self.answers,
+                    ));
+                }
+            }
+            Primary::Next => {
+                if let Some(w) = self.wizard.as_mut() {
+                    w.forward();
+                }
+            }
+            Primary::Create => {}
+        }
+        decision
+    }
+
+    /// Moves back in the wizard, or closes it on step 0 while keeping answers.
+    #[note("project-template-newprojectdraft-press-back")]
+    pub fn press_back(&mut self) {
+        if let Some(w) = self.wizard.as_mut()
+            && !w.backward()
+        {
+            self.answers = w.answers().clone();
+            self.wizard = None;
+        }
+    }
+
+    /// Returns the primary button label override when options wizard applies.
+    #[note("project-template-newprojectdraft-primary-label")]
+    pub fn primary_label(&self) -> Option<String> {
+        match self.primary() {
+            Primary::OpenWizard | Primary::Next => Some("Next ›".to_string()),
+            Primary::Create => self.wizard.as_ref().and_then(|_| {
+                TEMPLATES
+                    .get(self.template_selecionado)
+                    .map(|def| format!("Create {} project", def.name))
+            }),
+        }
+    }
+
+    /// Returns the template option answers to use for project creation.
+    #[note("project-template-newprojectdraft-creation-answers")]
+    pub fn creation_answers(&self) -> crate::template_options::Answers {
+        self.wizard
+            .as_ref()
+            .map_or_else(|| self.answers.clone(), |w| w.answers().clone())
+    }
+
+    /// The four GUI option flags: example, live-reload, menu, tracing.
+    #[note("project-template-newprojectdraft-option-flags")]
+    pub fn option_flags(&self) -> [bool; 4] {
+        [
+            self.opt_example,
+            self.opt_livereload,
+            self.opt_menu,
+            self.opt_tracing,
+        ]
+    }
+
+    /// The four GUI option flags, to set: example, live-reload, menu, tracing.
+    #[note("project-template-newprojectdraft-option-flags-mut")]
+    pub fn option_flags_mut(&mut self) -> [&mut bool; 4] {
+        let Self {
+            opt_example,
+            opt_livereload,
+            opt_menu,
+            opt_tracing,
+            ..
+        } = self;
+        [opt_example, opt_livereload, opt_menu, opt_tracing]
+    }
+
+    /// Goes to wizard step `step`; `true` when a wizard is open to take it.
+    #[note("project-template-newprojectdraft-wizard-go")]
+    pub fn wizard_go(&mut self, step: usize) -> bool {
+        self.wizard.as_mut().map(|w| w.go(step)).is_some()
+    }
+
+    /// Picks choice `choice` of the current step; `true` when a wizard is open.
+    #[note("project-template-newprojectdraft-wizard-choose")]
+    pub fn wizard_choose(&mut self, choice: usize) -> bool {
+        self.wizard.as_mut().map(|w| w.choose(choice)).is_some()
+    }
+
+    /// The creation of `template_id` as `name` in `folder`, with this draft's choices.
+    #[note("project-template-newprojectdraft-template-job")]
+    pub fn template_job(
+        &self,
+        template_id: &'static str,
+        folder: &Path,
+        name: &str,
+    ) -> TemplateJob {
+        TemplateJob {
+            add_to: self.add_to.clone(),
+            folder: folder.to_path_buf(),
+            name: name.to_string(),
+            template_id,
+            git_init: self.git_init,
+            options: self.creation_options(self.framework),
+        }
+    }
+
+    /// The creation options: `framework` plus the answers given.
+    #[note("project-template-newprojectdraft-creation-options")]
+    pub fn creation_options(
+        &self,
+        framework: crawrad_codegen::AlvoGerador,
+    ) -> ProjectTemplateOptions {
+        let answers = self.creation_answers();
+        ProjectTemplateOptions {
+            framework,
+            answers,
+            ..Default::default()
+        }
+    }
+
+    /// Selects template `index`, dropping any open wizard and saved answers.
+    #[note("project-template-newprojectdraft-select-template")]
+    pub fn select_template(&mut self, index: usize) {
+        if self.template_selecionado != index {
+            self.template_selecionado = index;
+            self.wizard = None;
+            self.answers.clear();
+        }
+    }
 }
 
 #[cfg(test)]
