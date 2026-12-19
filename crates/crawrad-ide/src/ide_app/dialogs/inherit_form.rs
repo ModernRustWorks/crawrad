@@ -77,18 +77,10 @@ impl IdeApp {
 
     #[note("ide-app-dialogs-inherit-form-ideapp-focus-inherit-form")]
     pub(in super::super) fn focus_inherit_form(&mut self, cx: &mut Cx) {
-        if !self.inherit_name_focus || self.inherit_form.is_none() {
-            return;
-        }
         let name = (self.ui.view(id!(inherit_form_dialog.dlg))).text_input(id!(inh_name));
-        if name.area().is_valid(cx) {
-            cx.set_key_focus(name.area());
-            if let Some(mut n) = name.borrow_mut() {
-                n.select_all(cx);
-            }
+        let wants = self.inherit_name_focus && self.inherit_form.is_some();
+        if wants && super::super::name_prompt::take_focus(cx, &name, true) {
             self.inherit_name_focus = false;
-        } else {
-            cx.new_next_frame();
         }
     }
 

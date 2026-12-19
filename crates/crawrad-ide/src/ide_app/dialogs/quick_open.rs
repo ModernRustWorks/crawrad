@@ -96,14 +96,9 @@ impl IdeApp {
             .ui
             .view(id!(quick_open_dialog.dlg))
             .text_input(id!(quick_input));
-        if !self.quick_open_focar || !self.quick_open_aberto {
-            return;
-        }
-        if input.area().is_valid(cx) {
-            cx.set_key_focus(input.area());
+        let wants = self.quick_open_focar && self.quick_open_aberto;
+        if wants && super::super::name_prompt::take_focus(cx, &input, false) {
             self.quick_open_focar = false;
-        } else {
-            cx.new_next_frame();
         }
     }
 

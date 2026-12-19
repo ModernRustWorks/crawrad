@@ -266,21 +266,9 @@ impl IdeApp {
 
     #[note("ide-app-rename-ideapp-focus-rename")]
     pub(super) fn focus_rename(&mut self, cx: &mut Cx) {
-        if !self.nav.rename.wants_focus {
-            return;
-        }
-        let input = self
-            .ui
-            .view(id!(rename_dialog.dlg))
-            .text_input(id!(rename_input));
-        if input.area().is_valid(cx) {
-            cx.set_key_focus(input.area());
-            if let Some(mut field) = input.borrow_mut() {
-                field.select_all(cx);
-            }
+        let input = (self.ui.view(id!(rename_dialog.dlg))).text_input(id!(rename_input));
+        if self.nav.rename.wants_focus && super::name_prompt::take_focus(cx, &input, true) {
             self.nav.rename.wants_focus = false;
-        } else {
-            cx.new_next_frame();
         }
     }
 

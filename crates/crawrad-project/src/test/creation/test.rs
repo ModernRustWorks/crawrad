@@ -67,32 +67,6 @@ fn the_first_form_is_form_main_then_the_first_free_number() {
 }
 
 #[test]
-fn create_unit_file_creates_sequential_units() {
-    let dir = std::env::temp_dir().join("crawrad-test-create-unit");
-    let _ = std::fs::remove_dir_all(&dir);
-    let u1 = crate::creation::create_unit_file(&dir).unwrap();
-    assert!(u1.ends_with("unit_1.rs"));
-    assert!(u1.exists());
-    let u2 = crate::creation::create_unit_file(&dir).unwrap();
-    assert!(u2.ends_with("unit_2.rs"));
-    assert!(u2.exists());
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn create_subfolder_creates_sequential_folders() {
-    let dir = std::env::temp_dir().join("crawrad-test-create-subfolder");
-    let _ = std::fs::remove_dir_all(&dir);
-    let f1 = crate::creation::create_subfolder(&dir).unwrap();
-    assert!(f1.ends_with("folder_1"));
-    assert!(f1.is_dir());
-    let f2 = crate::creation::create_subfolder(&dir).unwrap();
-    assert!(f2.ends_with("folder_2"));
-    assert!(f2.is_dir());
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn create_form_file_creates_valid_form() {
     let dir = std::env::temp_dir().join("crawrad-test-create-form");
     let _ = std::fs::remove_dir_all(&dir);

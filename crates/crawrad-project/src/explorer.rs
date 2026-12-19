@@ -519,7 +519,7 @@ fn push_member_file_rows(out: &mut Vec<Row>, member: &Path, view: &View, lines: 
         let dir = l.path.parent().unwrap_or(Path::new("")).to_path_buf();
         if folder.as_deref() != Some(dir.as_path()) {
             if let Some(label) = model::folder_label(&dir) {
-                out.push(Box::new(Caption::new(label, CHILD)));
+                out.push(Box::new(Caption::new(label, CHILD).at(dir.clone())));
             }
             folder = Some(dir);
         }
@@ -699,17 +699,6 @@ pub fn target_folder(base: Option<&Path>, p: Option<&Path>) -> PathBuf {
         let base = resolve_path(base, Path::new(""));
         let src = base.join("src");
         if src.exists() { src } else { base }
-    }
-}
-
-/// Deletes a file or a whole folder.
-pub fn delete_path(target: &Path) -> std::io::Result<()> {
-    if target.is_file() {
-        std::fs::remove_file(target)
-    } else if target.is_dir() {
-        std::fs::remove_dir_all(target)
-    } else {
-        Ok(())
     }
 }
 

@@ -233,6 +233,8 @@ mod editor_signature;
 mod extension_views;
 #[path = "ide_app/form_check.rs"]
 mod form_check;
+#[path = "ide_app/name_prompt.rs"]
+mod name_prompt;
 #[path = "ide_app/notes_panel.rs"]
 mod notes_panel;
 #[path = "ide_app/problems.rs"]
@@ -987,6 +989,8 @@ pub struct IdeApp {
     rail_rects: Vec<(Panel, Rect)>,
     #[rust]
     explorer_context_target: ExplorerTarget,
+    #[rust]
+    name_prompt: Option<crawrad_project::name_prompt::NamePrompt>,
     /// The last project line clicked, and when: a second click soon after on
     /// the same line activates it instead of folding it again (owner, 13/11).
     #[rust]
