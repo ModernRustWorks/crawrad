@@ -226,3 +226,38 @@ my_app/
         │   └── state.rs
         └── main.rs
 ```
+
+## Pong
+
+A complete Pong to read and change: Title, Playing and Game Over scenes. Each choice explains the idea behind it — keys read every frame, collisions, the state you own and the condition that ends the match.
+
+Platforms: Windows, Linux, macOS, WebAssembly.
+
+Options (`options` of `project.create`; the default in bold):
+
+- **Players** (`players`): **`two`** Two players, one keyboard (W/S and ↑/↓) · `computer` You against the computer (W/S or ↑/↓). Every frame, OnUpdate asks which keys are held down (ctx.down) and moves the paddles. Against the computer, the right paddle follows the ball itself — a little slower than the ball, so it can be beaten.
+- **Points to win** (`win_score`): `3` 3 points · **`5`** 5 points · `7` 7 points · `11` 11 points. The score lives in State, the struct you own. The transition "If someone_won" leaves Playing for Game Over on the frame that function answers true.
+- **Ball speed** (`ball_speed`): `slow` Slow · **`normal`** Normal · `fast` Fast. Speeds are constants at the top of playing.rs, ready to change by hand. OnCollide ball × paddle bounces the ball and makes it 5% faster on every hit.
+
+Files created for a project named `my_app` (a Cargo workspace with the project inside it):
+
+```text
+my_app/
+├── Cargo.toml   (workspace)
+├── .gitignore
+└── my_app/
+    ├── app.rc
+    ├── build.rs
+    ├── Cargo.toml
+    ├── icon.ico
+    ├── icon.png
+    ├── my_app.crawflow
+    └── src/
+        ├── game/
+        │   ├── flow.rs
+        │   ├── game_over.rs
+        │   ├── mod.rs
+        │   ├── playing.rs
+        │   └── state.rs
+        └── main.rs
+```

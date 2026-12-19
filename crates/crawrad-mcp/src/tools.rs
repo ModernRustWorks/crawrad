@@ -118,7 +118,7 @@ pub fn build_tools_list_with_registry(
     // 6. Project creation tool
     list.push(ToolDefinition {
         name: "project.create".to_string(),
-        description: "Create a new CrawRAD project from template: gui_app, console_app, library_crate, wasm_app, multi_platform_app, mobile_app, multiwindow_app, package_plugin, custom_template, game_app".to_string(),
+        description: "Create a new CrawRAD project from template: gui_app, console_app, library_crate, wasm_app, multi_platform_app, mobile_app, multiwindow_app, package_plugin, custom_template, game_app, game_pong".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -132,7 +132,7 @@ pub fn build_tools_list_with_registry(
                 },
                 "template": {
                     "type": "string",
-                    "description": "Template ID: 'gui_app', 'console_app', 'library_crate', 'wasm_app', 'multi_platform_app', 'mobile_app', 'multiwindow_app', 'package_plugin', 'custom_template', or 'game_app'"
+                    "description": "Template ID: 'gui_app', 'console_app', 'library_crate', 'wasm_app', 'multi_platform_app', 'mobile_app', 'multiwindow_app', 'package_plugin', 'custom_template', 'game_app', or 'game_pong'"
                 },
                 "git_init": {
                     "type": "boolean",
@@ -141,6 +141,10 @@ pub fn build_tools_list_with_registry(
                 "framework": {
                     "type": "string",
                     "description": "UI framework for GUI projects: 'makepad' (default), 'egui' or 'slint'. The name is matched against the framework catalogue, case-insensitively, and an unknown one is refused with the valid names listed"
+                },
+                "options": {
+                    "type": "object",
+                    "description": "Answers for a template's options (its wizard), e.g. {\"players\":\"computer\",\"win_score\":\"7\"}. Omitted options take their default; the Pong template (template \"game_pong\") has players (two|computer), win_score (3|5|7|11) and ball_speed (slow|normal|fast)."
                 }
             },
             "required": ["name", "folder"]

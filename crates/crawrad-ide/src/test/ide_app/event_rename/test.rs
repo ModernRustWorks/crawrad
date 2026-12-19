@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde_json::{Value, json};
 
 use crate::ide_app::IdeApp;
-use crate::ide_app::dialogs::new_project::create_project_template;
 use crate::ide_app::mcp_host::McpServer;
 use crate::ide_app::source::Center;
+use crawrad_project::project_template::create_project_template;
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(1);
 

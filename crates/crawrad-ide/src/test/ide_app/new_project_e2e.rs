@@ -10,8 +10,8 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 
-use crate::ide_app::dialogs::new_project::create_project_template;
 use crate::ide_app::mcp_host::McpServer;
+use crawrad_project::project_template::create_project_template;
 
 fn get_shared_target_dir() -> PathBuf {
     std::env::current_dir()
