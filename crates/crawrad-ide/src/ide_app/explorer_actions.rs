@@ -27,11 +27,14 @@ impl IdeApp {
     }
 
     pub(crate) fn membro(&self) -> Option<std::path::PathBuf> {
-        let host = self.host.active_file();
-        let flow = self.flow_doc.as_ref().map(|d| d.path.as_path());
-        host.or(flow)
+        (self.explorer_document().as_deref())
             .and_then(crawrad_project::workspace::document_member)
             .or_else(|| self.code_file_place().2)
+    }
+
+    fn explorer_document(&self) -> Option<std::path::PathBuf> {
+        let flow = self.flow_doc.as_ref().map(|d| d.path.as_path());
+        self.host.active_file().or(flow).map(|p| p.to_path_buf())
     }
 
     #[note("ide-app-explorer-actions-ideapp-code-file-place")]
@@ -65,11 +68,9 @@ impl IdeApp {
 
     #[note("ide-app-explorer-actions-ideapp-raiz")]
     pub(crate) fn raiz(&self) -> Option<std::path::PathBuf> {
+        let (_, desktop, _, root) = self.code_file_place();
         let host = self.host.active_file().and_then(explorer::group_root_of);
-        host.or_else(|| {
-            let (_, desktop, _, root) = self.code_file_place();
-            root.or(desktop)
-        })
+        host.or(root).or(desktop)
     }
 
     #[note("ide-app-explorer-actions-ideapp-nome-do-pacote")]
@@ -159,13 +160,12 @@ impl IdeApp {
     #[note("ide-app-explorer-actions-ideapp-linhas-do-explorer")]
     pub(super) fn linhas_do_explorer(&mut self) -> Vec<explorer::Row> {
         let raiz = self.raiz();
-        let documento = self.host.active_file().map(|p| p.to_path_buf());
+        let documento = self.explorer_document();
         let membro = self.membro();
         let plano = self.plano_de_geracao();
         let timeline_open = self
             .folds
-            .sections(documento.as_deref(), membro.as_deref())
-            .timeline;
+            .timeline_open(documento.as_deref(), membro.as_deref());
         let timeline_lines = if timeline_open {
             self.timeline_lines()
         } else {
@@ -292,7 +292,7 @@ impl IdeApp {
         cx: &mut Cx,
         comando: crawrad_actions::ExplorerCommand,
     ) {
-        let documento = self.host.active_file().map(|p| p.to_path_buf());
+        let documento = self.explorer_document();
         let membro = self.membro();
         match comando {
             crawrad_actions::ExplorerCommand::ToggleFolder(pasta) => {
