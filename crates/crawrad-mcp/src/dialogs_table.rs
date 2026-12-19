@@ -69,6 +69,20 @@ pub const RENAME: DialogSpec = DialogSpec {
     ],
 };
 
+#[note("dialogs-table-name")]
+pub const NAME: DialogSpec = DialogSpec {
+    name: "name",
+    root: ["name_dialog", "dlg"],
+    controls: &[
+        one("rename_title", ControlKind::Label),
+        one("rename_what", ControlKind::Label),
+        one("rename_input", ControlKind::Text),
+        one("rename_preview", ControlKind::Label),
+        one("rename_ok", ControlKind::Button),
+        one("rename_cancel", ControlKind::Button),
+    ],
+};
+
 #[note("dialogs-table-component-rename")]
 pub const COMPONENT_RENAME: DialogSpec = DialogSpec {
     name: "component_rename",
@@ -547,10 +561,11 @@ pub const SAVE_TEMPLATE: DialogSpec = DialogSpec {
 };
 
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 29] = [
+pub const GENERATED: [DialogSpec; 30] = [
     ITEMS,
     LINES,
     RENAME,
+    NAME,
     COMPONENT_RENAME,
     ACTIONS,
     STANDARD,

@@ -544,20 +544,6 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
     (!missing.is_empty()).then(|| missing.join("; "))
 }
 
-/// Creates the next free `unit_N.rs` in the folder.
-pub fn create_unit_file(folder: &Path) -> Result<PathBuf, std::io::Error> {
-    std::fs::create_dir_all(folder)?;
-    let mut idx = 1;
-    let mut dest = folder.join(format!("unit_{idx}.rs"));
-    while dest.exists() {
-        idx += 1;
-        dest = folder.join(format!("unit_{idx}.rs"));
-    }
-    let content = format!("//! Unit unit_{idx}.\n\npub fn setup() {{\n    //\n}}\n");
-    std::fs::write(&dest, content)?;
-    Ok(dest)
-}
-
 /// Creates the next free form in the folder.
 /// A form that was created, and whether its code could be generated with it.
 ///
@@ -610,18 +596,6 @@ pub fn create_form_file(
         path: dest,
         warning,
     })
-}
-
-/// Creates the next free subfolder in the folder.
-pub fn create_subfolder(folder: &Path) -> Result<PathBuf, std::io::Error> {
-    let mut idx = 1;
-    let mut dest = folder.join(format!("folder_{idx}"));
-    while dest.exists() {
-        idx += 1;
-        dest = folder.join(format!("folder_{idx}"));
-    }
-    std::fs::create_dir_all(&dest)?;
-    Ok(dest)
 }
 
 #[cfg(test)]

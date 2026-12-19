@@ -10,6 +10,7 @@ impl IdeApp {
         self.atender_lines(cx, actions);
         self.handle_color(cx, actions);
         self.atender_rename(cx, actions);
+        self.answer_name_prompt(cx, actions);
         self.atender_component_rename(cx, actions);
         self.atender_actions(cx, actions);
         self.atender_standard(cx, actions);
