@@ -5,7 +5,9 @@ fn main() {
         .nth(1)
         // The example lives inside the MEMBER now: the open folder is the group, and
         // the `.crawform` sits next to the `.rs` it generates (ADR 0017, Amendment 1).
-        .unwrap_or_else(|| "examples/getting-started/calculator/calculator/src/form_main.crawform".into());
+        .unwrap_or_else(|| {
+            "examples/getting-started/calculator/calculator/src/form_main.crawform".into()
+        });
     let saida = std::env::args()
         .nth(2)
         .unwrap_or_else(|| "target/gerado".into());
