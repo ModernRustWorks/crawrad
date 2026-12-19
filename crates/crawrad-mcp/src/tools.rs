@@ -118,7 +118,7 @@ pub fn build_tools_list_with_registry(
     // 6. Project creation tool
     list.push(ToolDefinition {
         name: "project.create".to_string(),
-        description: "Create a new CrawRAD project from template: gui_app, console_app, library_crate, wasm_app, multi_platform_app, mobile_app, multiwindow_app, package_plugin, custom_template, game_app, game_pong".to_string(),
+        description: "Create a new CrawRAD project from template: gui_app, console_app, library_crate, wasm_app, multi_platform_app, mobile_app, multiwindow_app, package_plugin, custom_template, game_app, game_pong, game_racer".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -132,7 +132,7 @@ pub fn build_tools_list_with_registry(
                 },
                 "template": {
                     "type": "string",
-                    "description": "Template ID: 'gui_app', 'console_app', 'library_crate', 'wasm_app', 'multi_platform_app', 'mobile_app', 'multiwindow_app', 'package_plugin', 'custom_template', 'game_app', or 'game_pong'"
+                    "description": "Template ID: 'gui_app', 'console_app', 'library_crate', 'wasm_app', 'multi_platform_app', 'mobile_app', 'multiwindow_app', 'package_plugin', 'custom_template', 'game_app', 'game_pong', or 'game_racer'"
                 },
                 "git_init": {
                     "type": "boolean",
@@ -144,7 +144,7 @@ pub fn build_tools_list_with_registry(
                 },
                 "options": {
                     "type": "object",
-                    "description": "Answers for a template's options (its wizard), e.g. {\"players\":\"computer\",\"win_score\":\"7\"}. Omitted options take their default; the Pong template (template \"game_pong\") has players (two|computer), win_score (3|5|7|11) and ball_speed (slow|normal|fast)."
+                    "description": "Answers for a template's options (its wizard), e.g. {\"players\":\"computer\",\"win_score\":\"7\"}. Omitted options take their default; the Pong template (template \"game_pong\") has players (two|computer), win_score (3|5|7|11) and ball_speed (slow|normal|fast); the Road Racer template (template \"game_racer\") has traffic (light|normal|heavy) and start_time (60|90|120)."
                 }
             },
             "required": ["name", "folder"]

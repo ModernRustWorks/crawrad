@@ -56,6 +56,7 @@ pub mod pong_template;
 pub mod profile;
 pub mod project_options;
 pub mod project_template;
+pub mod racer_template;
 pub mod rail;
 pub mod recover;
 pub mod reference;

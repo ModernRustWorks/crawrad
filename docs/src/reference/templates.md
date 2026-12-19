@@ -261,3 +261,37 @@ my_app/
         │   └── state.rs
         └── main.rs
 ```
+
+## Road Racer
+
+A road racer to read and change: the road is drawn every frame from a few numbers (curve, distance, camera), the traffic is a list you update, and every checkpoint buys time and opens a new region: dusk, ice, desert and night. Each choice explains the idea behind it.
+
+Platforms: Windows, Linux, macOS, WebAssembly.
+
+Options (`options` of `project.create`; the default in bold):
+
+- **Traffic** (`traffic`): `light` Light: a car every few seconds · **`normal`** Normal · `heavy` Heavy: weave through it. The traffic is a Vec of cars in State. Each frame they move forward, the ones you passed are dropped, and new ones are added far ahead. This choice is just how often a new one appears.
+- **Time** (`start_time`): **`60`** 60 seconds · `90` 90 seconds · `120` 120 seconds. The clock is a number in State that OnUpdate lowers by ctx.dt every frame. Each checkpoint adds seconds; when it reaches zero, the transition "If time_up" leaves Driving for Finish.
+
+Files created for a project named `my_app` (a Cargo workspace with the project inside it):
+
+```text
+my_app/
+├── Cargo.toml   (workspace)
+├── .gitignore
+└── my_app/
+    ├── app.rc
+    ├── build.rs
+    ├── Cargo.toml
+    ├── icon.ico
+    ├── icon.png
+    ├── my_app.crawflow
+    └── src/
+        ├── game/
+        │   ├── driving.rs
+        │   ├── finish.rs
+        │   ├── flow.rs
+        │   ├── mod.rs
+        │   └── state.rs
+        └── main.rs
+```

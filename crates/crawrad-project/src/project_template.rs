@@ -274,6 +274,22 @@ pub const TEMPLATES: &[TemplateDef] = &[
         families: &[PlatformFamily::Desktop, PlatformFamily::Web],
         options: crate::pong_template::PONG_OPTIONS,
     },
+    TemplateDef {
+        id: "game_racer",
+        name: "Road Racer",
+        subtitle: "A road in perspective, traffic and a clock, built from your choices.",
+        icon: "🏎",
+        categories: &[TemplateCategory::Games],
+        base_type: ProjectType::Gui,
+        platforms_badge: "⊞ 🐧 🍎 🌐",
+        platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS    🌐 WebAssembly",
+        description: "A road racer to read and change: the road is drawn every frame from a few numbers (curve, distance, camera), the traffic is a list you update, and every checkpoint buys time and opens a new region: dusk, ice, desert and night. Each choice explains the idea behind it.",
+        supports_framework: false,
+        tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n├── {name}.crawflow\n└── src/\n    ├── game/\n    │   ├── driving.rs\n    │   ├── finish.rs\n    │   ├── flow.rs\n    │   ├── mod.rs\n    │   └── state.rs\n    └── main.rs",
+        app_icon: true,
+        families: &[PlatformFamily::Desktop, PlatformFamily::Web],
+        options: crate::racer_template::RACER_OPTIONS,
+    },
 ];
 
 /// What the New Project dialog says in place of the framework list.
@@ -618,6 +634,9 @@ fn write_package(
         }
         "game_pong" => {
             crate::pong_template::write_pong_template(folder, name, &manifest, &options.answers)?;
+        }
+        "game_racer" => {
+            crate::racer_template::write_racer_template(folder, name, &manifest, &options.answers)?;
         }
         _ => {
             // gui_app, custom_template, and any fallback
