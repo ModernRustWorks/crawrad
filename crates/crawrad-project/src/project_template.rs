@@ -363,14 +363,8 @@ pub fn create_project_template_with_options(
     // the project goes inside it, in `<folder>/<name>/<name>/` — one `target/` and one
     // `Cargo.lock` for every project added later.
     let workspace_root = folder.join(name);
-    if workspace_root.exists()
-        && let Ok(entries) = std::fs::read_dir(&workspace_root)
-        && entries.count() > 0
-    {
-        return Err(format!(
-            "The folder '{}' already exists and is not empty.",
-            workspace_root.display()
-        ));
+    if let Some(refusal) = crate::workspace::workspace_root_refusal(folder, name) {
+        return Err(refusal);
     }
     refuse_a_platform_the_framework_cannot_reach(template_id, &options)?;
     refuse_old_toolchain(folder, template_id, &options)?;
@@ -383,11 +377,11 @@ pub fn create_project_template_with_options(
     let manifest = crate::workspace::workspace_manifest(name);
     std::fs::write(workspace_root.join(crate::workspace::MANIFEST), manifest)
         .map_err(|e| format!("Failed to write the workspace's Cargo.toml: {e}"))?;
-    write_file(&workspace_root, ".gitignore", "/target\n")?;
+    merge_gitignore(&workspace_root, "/target\n")?;
     let root = workspace_root.join(name);
     write_package(&root, name, template_id, &options)?;
 
-    if git_init {
+    if git_init && !workspace_root.join(".git").exists() {
         let _ = crawrad_os::process::no_console("git")
             .arg("init")
             .current_dir(&workspace_root)
@@ -395,6 +389,32 @@ pub fn create_project_template_with_options(
     }
 
     Ok(root)
+}
+
+/// Appends only missing lines from `template_content` to an existing `.gitignore`
+/// while preserving existing content and order, and ending with a newline.
+fn merge_gitignore(folder: &Path, template_content: &str) -> Result<(), String> {
+    let path = folder.join(".gitignore");
+    if !path.exists() {
+        return write_file(folder, ".gitignore", template_content);
+    }
+    let mut existing =
+        std::fs::read_to_string(&path).map_err(|e| format!("Failed to read .gitignore: {e}"))?;
+    for line in template_content.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || existing.lines().any(|l| l.trim() == trimmed) {
+            continue;
+        }
+        if !existing.is_empty() && !existing.ends_with('\n') {
+            existing.push('\n');
+        }
+        existing.push_str(line);
+        existing.push('\n');
+    }
+    if !existing.is_empty() && !existing.ends_with('\n') {
+        existing.push('\n');
+    }
+    write_file(folder, ".gitignore", existing)
 }
 
 /// **The platform families a template produces**, by its id.
@@ -1116,6 +1136,17 @@ pub enum Primary {
 }
 
 impl NewProjectDraft {
+    /// Asks again whether the chosen folder can take the project, after the
+    /// name or the folder changed: an unwritable folder, or a workspace
+    /// folder that already has files of its own (a fresh repository does not
+    /// count), refuses before `Create` is pressed.
+    pub fn refresh_folder_refusal(&mut self) {
+        let name = name_or_default(&self.nome);
+        let adding = self.add_to.is_some();
+        self.folder_refusal =
+            crate::workspace::new_project_folder_refusal(self.pasta.as_deref(), &name, adding);
+    }
+
     /// Decides what the primary button does in the current dialog state.
     #[note("project-template-newprojectdraft-primary")]
     pub fn primary(&self) -> Primary {

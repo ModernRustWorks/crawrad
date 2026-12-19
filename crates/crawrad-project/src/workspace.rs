@@ -2347,12 +2347,94 @@ pub fn location_phrase(
         return unwritable.to_string();
     }
     match folder {
-        Some(p) => format!(
-            "Will create project `{shown_name}` inside `{}`",
-            p.display()
-        ),
+        Some(p) => {
+            let target = p.join(shown_name);
+            if target.join(".git").exists() && repository_files_only(&target) {
+                format!(
+                    "Will create project `{shown_name}` in the existing repository `{}` (its README, LICENSE and .gitignore are kept)",
+                    target.display()
+                )
+            } else {
+                format!(
+                    "Will create project `{shown_name}` inside `{}`",
+                    p.display()
+                )
+            }
+        }
         None => format!("Will create project `{shown_name}` (Select destination folder)"),
     }
+}
+
+/// Returns `true` when `dir` exists and every entry in it is a starter
+/// repository file (`.git`, `.github`, `.gitignore`, `.gitattributes`,
+/// `README*`, `LICENSE*` / `LICENCE*` / `COPYING*`, `.project`, `.editorconfig`),
+/// or when `dir` is empty.
+pub fn repository_files_only(dir: &Path) -> bool {
+    if !dir.is_dir() {
+        return false;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries {
+        let Ok(entry) = entry else {
+            return false;
+        };
+        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+            return false;
+        };
+        if !is_repository_starter_entry(&name) {
+            return false;
+        }
+    }
+    true
+}
+
+fn is_repository_starter_entry(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        ".git" | ".github" | ".gitignore" | ".gitattributes" | ".project" | ".editorconfig"
+    ) {
+        return true;
+    }
+    let upper = name.to_ascii_uppercase();
+    upper == "README"
+        || upper.starts_with("README.")
+        || upper.starts_with("LICENSE")
+        || upper.starts_with("LICENCE")
+        || upper.starts_with("COPYING")
+}
+
+/// Refusal for `folder.join(name)` before creating a workspace: `None` when it
+/// does not exist or holds only repository files; otherwise a message saying
+/// it already has files of its own.
+pub fn workspace_root_refusal(folder: &Path, name: &str) -> Option<String> {
+    let target = folder.join(name);
+    if !target.exists() || repository_files_only(&target) {
+        return None;
+    }
+    Some(format!(
+        "The folder '{}' already exists and has files of its own: pick another name or folder.",
+        target.display()
+    ))
+}
+
+/// Combined folder refusal for New Project: checks parent writability first,
+/// then `workspace_root_refusal` when creating a new workspace.
+pub fn new_project_folder_refusal(
+    folder: Option<&Path>,
+    name: &str,
+    adding_to_workspace: bool,
+) -> Option<String> {
+    let folder = folder?;
+    if let Some(r) = folder_refusal(Some(folder)) {
+        return Some(r);
+    }
+    if !adding_to_workspace {
+        return workspace_root_refusal(folder, name);
+    }
+    None
 }
 
 /// Why this folder cannot take a project, as one sentence, or `None`.

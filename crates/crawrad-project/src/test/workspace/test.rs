@@ -2251,3 +2251,90 @@ fn project_entry_resolves_game_console_and_empty_workspaces() {
     assert_eq!(project_entry(&empty), None);
     let _ = std::fs::remove_dir_all(&empty);
 }
+
+#[test]
+fn repository_files_only_accepts_starter_repo_files_and_rejects_others() {
+    let base = std::env::temp_dir().join(format!("crawrad-repo-only-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+
+    // Empty directory is true.
+    assert!(repository_files_only(&base));
+
+    // Standard repository starter files: .git + README.md + LICENSE + .gitignore -> true.
+    std::fs::create_dir_all(base.join(".git")).unwrap();
+    std::fs::write(base.join("README.md"), "hello").unwrap();
+    std::fs::write(base.join("LICENSE"), "MIT").unwrap();
+    std::fs::write(base.join(".gitignore"), "/build\n").unwrap();
+    assert!(repository_files_only(&base));
+
+    // Case-insensitive README and LICENSE-MIT variants -> true.
+    let variant = base.join("variant");
+    std::fs::create_dir_all(&variant).unwrap();
+    std::fs::write(variant.join("readme.MD"), "hi").unwrap();
+    std::fs::write(variant.join("LICENSE-MIT"), "MIT").unwrap();
+    assert!(repository_files_only(&variant));
+    let _ = std::fs::remove_dir_all(&variant);
+
+    // With Cargo.toml -> false.
+    let with_cargo =
+        std::env::temp_dir().join(format!("crawrad-repo-cargo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&with_cargo);
+    std::fs::create_dir_all(&with_cargo).unwrap();
+    std::fs::write(with_cargo.join("README.md"), "hello").unwrap();
+    std::fs::write(with_cargo.join("Cargo.toml"), "[package]\n").unwrap();
+    assert!(!repository_files_only(&with_cargo));
+    let _ = std::fs::remove_dir_all(&with_cargo);
+
+    // With src/ -> false.
+    std::fs::create_dir_all(base.join("src")).unwrap();
+    assert!(!repository_files_only(&base));
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn workspace_root_refusal_allows_missing_or_repo_only_and_refuses_other_files() {
+    let base = std::env::temp_dir().join(format!("crawrad-ws-refusal-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+
+    // Missing folder -> None.
+    assert_eq!(workspace_root_refusal(&base, "missing_app"), None);
+
+    // Repo-only folder -> None.
+    let repo = base.join("repo_app");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::write(repo.join("README.md"), "hello").unwrap();
+    assert_eq!(workspace_root_refusal(&base, "repo_app"), None);
+
+    // Folder with notes.txt -> Some(message containing "has files of its own").
+    let own = base.join("own_app");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("notes.txt"), "private").unwrap();
+    let msg =
+        workspace_root_refusal(&base, "own_app").expect("should refuse folder with notes.txt");
+    assert!(msg.contains("has files of its own"), "{msg}");
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn location_phrase_describes_existing_repository_when_target_holds_repo_files() {
+    let base = std::env::temp_dir().join(format!("crawrad-loc-phrase-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let repo = base.join("my_repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::write(repo.join("README.md"), "hello").unwrap();
+
+    let phrase = location_phrase(None, None, None, Some(&base), "my_repo");
+    assert_eq!(
+        phrase,
+        format!(
+            "Will create project `my_repo` in the existing repository `{}` (its README, LICENSE and .gitignore are kept)",
+            repo.display()
+        )
+    );
+
+    let _ = std::fs::remove_dir_all(&base);
+}
