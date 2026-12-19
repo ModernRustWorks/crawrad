@@ -1,6 +1,6 @@
 //! Interactive `.crawflow` diagram canvas and scene events panel.
 
-use crawrad_flow_view::{FlowEdit, FlowPicture};
+use crawrad_flow_view::{FlowEdit, FlowPicture, PORT_RADIUS, pill_width};
 use crawrad_note::note;
 use makepad_widgets::*;
 
@@ -36,6 +36,22 @@ live_design! {
         }
         draw_text: { color: #dfe1e5, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }
         text: ""
+    }
+
+    FlowField = <TextInput> {
+        width: Fill, height: 26.0,
+        padding: { left: 6.0, right: 6.0, top: 4.0, bottom: 4.0 },
+        draw_bg: {
+            color: #1e2022,
+            border_color_1: #3a3f4b,
+            border_color_2: #4fc3f7,
+            border_size: 1.0,
+            border_radius: 1.0,
+        }
+        draw_text: {
+            color: #e6e7e8,
+            text_style: <THEME_FONT_BOLD> { font_size: 10.5 }
+        }
     }
 
     pub CrawradFlowView = <CrawradFlowViewBase> {
@@ -90,21 +106,13 @@ live_design! {
                 text: ""
             }
 
-            edt_scene_name = <TextInput> {
-                width: Fill, height: 26.0,
-                empty_text: "Scene name"
-                padding: { left: 6.0, right: 6.0, top: 4.0, bottom: 4.0 },
-                draw_bg: {
-                    color: #1e2022,
-                    border_color_1: #3a3f4b,
-                    border_color_2: #4fc3f7,
-                    border_size: 1.0,
-                    border_radius: 1.0,
-                }
-                draw_text: {
-                    color: #e6e7e8,
-                    text_style: <THEME_FONT_BOLD> { font_size: 10.5 }
-                }
+            name_box = <View> {
+                width: Fill, height: Fit,
+                edt_scene_name = <FlowField> { empty_text: "Scene name" }
+            }
+            trigger_box = <View> {
+                width: Fill, height: Fit, visible: false,
+                edt_trigger = <FlowField> { empty_text: "Key Space · After 3 s · If handler" }
             }
 
             actions_row = <View> {
@@ -124,7 +132,7 @@ live_design! {
                     color: #6e7684,
                     text_style: <THEME_FONT_REGULAR> { font_size: 8.5 }
                 }
-                text: "Double-click a scene or an event to open its code."
+                text: "Drag from a scene's dot to another scene to connect them. Double-click an event to open its code — an empty one gets a handler first."
             }
         }
     }
@@ -150,6 +158,13 @@ struct NodeDrag {
     start: DVec2,
     orig: (f64, f64),
     moved: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct LinkDrag {
+    from: usize,
+    pointer: (f64, f64),
+    hover: Option<usize>,
 }
 
 /// Interactive flow diagram canvas and scene events column.
@@ -196,8 +211,10 @@ pub struct CrawradFlowView {
     #[rust]
     node_drag: Option<NodeDrag>,
     #[rust]
-    /// The events column's rows as drawn, with the handler each one opens.
-    event_rows: Vec<(Rect, String)>,
+    link_drag: Option<LinkDrag>,
+    #[rust]
+    /// The events column's rows as drawn: `(rect, label, handler)`.
+    event_rows: Vec<(Rect, String, Option<String>)>,
 }
 
 /// Clamps canvas pan `(pan_x, pan_y)` so the picture never leaves the viewport.
@@ -226,19 +243,58 @@ impl CrawradFlowView {
             .picture
             .selected
             .and_then(|i| self.picture.nodes.get(i));
-        let scene_name = selected_node.map_or("", |n| n.title.as_str());
-        self.view
-            .text_input(id!(events_col.edt_scene_name))
-            .set_text(cx, scene_name);
-        let can_make_start = selected_node.is_some_and(|n| !n.start);
-        let start_color = if can_make_start {
-            vec4(0.875, 0.882, 0.898, 1.0)
+        let selected_arrow = self
+            .picture
+            .selected_arrow
+            .and_then(|i| self.picture.arrows.get(i));
+        if let Some(arrow) = selected_arrow {
+            let label = arrow.label.clone();
+            self.view
+                .view(id!(events_col.name_box))
+                .set_visible(cx, false);
+            self.view
+                .view(id!(events_col.trigger_box))
+                .set_visible(cx, true);
+            let trigger_input = self
+                .view
+                .text_input(id!(events_col.trigger_box.edt_trigger));
+            trigger_input.set_text(cx, &label);
+            self.view
+                .button(id!(events_col.actions_row.btn_make_start))
+                .apply_over(cx, live! { visible: false });
+            self.view.label(id!(events_col.lbl_hint)).set_text(
+                cx,
+                "Key Space \u{00b7} After 3 s \u{00b7} If handler_name \u{2014} Enter applies.",
+            );
         } else {
-            vec4(0.369, 0.392, 0.447, 1.0)
-        };
-        self.view
-            .button(id!(events_col.actions_row.btn_make_start))
-            .apply_over(cx, live! { draw_text: { color: (start_color) } });
+            let scene_name = selected_node.map_or("", |n| n.title.as_str());
+            let name_input = self
+                .view
+                .text_input(id!(events_col.name_box.edt_scene_name));
+            self.view
+                .view(id!(events_col.name_box))
+                .set_visible(cx, true);
+            name_input.set_text(cx, scene_name);
+            self.view
+                .view(id!(events_col.trigger_box))
+                .set_visible(cx, false);
+            let can_make_start = selected_node.is_some_and(|n| !n.start);
+            let start_color = if can_make_start {
+                vec4(0.875, 0.882, 0.898, 1.0)
+            } else {
+                vec4(0.369, 0.392, 0.447, 1.0)
+            };
+            self.view
+                .button(id!(events_col.actions_row.btn_make_start))
+                .apply_over(
+                    cx,
+                    live! { visible: true, draw_text: { color: (start_color) } },
+                );
+            self.view.label(id!(events_col.lbl_hint)).set_text(
+                cx,
+                "Drag from a scene's dot to another scene to connect them. Double-click an event to open its code \u{2014} an empty one gets a handler first.",
+            );
+        }
         self.redraw(cx);
     }
 
@@ -274,22 +330,45 @@ impl CrawradFlowView {
         }
 
         // 2. Arrow lines BEFORE the boxes: a line that passes a box goes behind it.
-        self.draw_line.cor = vec4(0.541, 0.576, 0.651, 1.0); // #8a93a6
-        self.draw_arrow.cor = vec4(0.541, 0.576, 0.651, 1.0);
+        let normal_arrow = vec4(0.541, 0.576, 0.651, 1.0); // #8a93a6
+        let active_arrow = vec4(0.310, 0.765, 0.969, 1.0); // #4fc3f7
+        self.draw_line.cor = normal_arrow;
+        self.draw_arrow.cor = normal_arrow;
         let arrows = std::mem::take(&mut self.picture.arrows);
-        for arrow in &arrows {
+        let sel_arrow = self.picture.selected_arrow;
+        for (idx, arrow) in arrows.iter().enumerate() {
+            if sel_arrow != Some(idx) {
+                self.draw_polyline(cx, rect, &arrow.points);
+            }
+        }
+        if let Some(sel) = sel_arrow
+            && let Some(arrow) = arrows.get(sel)
+        {
+            self.draw_line.cor = active_arrow;
+            self.draw_arrow.cor = active_arrow;
             self.draw_polyline(cx, rect, &arrow.points);
         }
         self.picture.arrows = arrows;
+        self.draw_line.cor = normal_arrow;
+        self.draw_arrow.cor = normal_arrow;
         if let Some(start) = self.picture.nodes.iter().find(|n| n.start) {
             let cy = start.rect.y + start.rect.h * 0.5;
             let from_x = start.rect.x - START_OFFSET_X + START_RADIUS;
             self.draw_polyline(cx, rect, &[(from_x, cy), (start.rect.x, cy)]);
         }
+        if let Some(drag) = self.link_drag
+            && let Some(from_node) = self.picture.nodes.get(drag.from)
+        {
+            self.draw_line.cor = active_arrow;
+            self.draw_arrow.cor = active_arrow;
+            self.draw_polyline(cx, rect, &[from_node.port(), drag.pointer]);
+        }
 
         // Scene boxes
         for (idx, node) in self.picture.nodes.iter().enumerate() {
-            let selected = self.picture.selected == Some(idx);
+            let on_scene = self.picture.selected_arrow.is_none();
+            let selected = (on_scene && self.picture.selected == Some(idx))
+                || self.link_drag.is_some_and(|d| d.hover == Some(idx));
             let bx = rect.pos.x + node.rect.x - self.pan_x;
             let by = rect.pos.y + node.rect.y - self.pan_y;
             if bx + node.rect.w < rect.pos.x
@@ -317,7 +396,7 @@ impl CrawradFlowView {
             );
         }
 
-        // 3. Start circle (its line went under the boxes with the arrows)
+        // 3. Start circle + node ports (after boxes, before pills)
         if let Some(start_node) = self.picture.nodes.iter().find(|n| n.start) {
             let cy = start_node.rect.y + start_node.rect.h * 0.5;
             let cx_circle = start_node.rect.x - START_OFFSET_X;
@@ -337,17 +416,41 @@ impl CrawradFlowView {
                 },
             );
         }
+        for (idx, node) in self.picture.nodes.iter().enumerate() {
+            let (px, py) = node.port();
+            let sx = rect.pos.x + px - self.pan_x;
+            let sy = rect.pos.y + py - self.pan_y;
+            self.draw_pill.fundo = if self.picture.selected == Some(idx) {
+                vec4(0.310, 0.765, 0.969, 1.0) // #4fc3f7
+            } else {
+                vec4(0.541, 0.576, 0.651, 1.0) // #8a93a6, like the Start dot
+            };
+            self.draw_pill.borda = vec4(0.541, 0.576, 0.651, 1.0);
+            self.draw_pill.espessura = 1.0;
+            self.draw_pill.raio = (PORT_RADIUS * 2.0) as f32;
+            self.draw_pill.draw_abs(
+                cx,
+                Rect {
+                    pos: dvec2(sx - PORT_RADIUS, sy - PORT_RADIUS),
+                    size: dvec2(PORT_RADIUS * 2.0, PORT_RADIUS * 2.0),
+                },
+            );
+        }
 
         // 4. Label pills (on top of arrow lines)
-        for arrow in &self.picture.arrows {
+        for (idx, arrow) in self.picture.arrows.iter().enumerate() {
             if arrow.label.is_empty() {
                 continue;
             }
             let lx = rect.pos.x + arrow.label_at.0 - self.pan_x;
             let ly = rect.pos.y + arrow.label_at.1 - self.pan_y;
-            let pill_w = (arrow.label.chars().count() as f64) * 6.8 + PILL_PAD_X * 2.0;
+            let pill_w = pill_width(&arrow.label);
             self.draw_pill.fundo = vec4(0.169, 0.184, 0.220, 1.0); // #2b2f38
-            self.draw_pill.borda = vec4(0.227, 0.247, 0.294, 1.0); // #3a3f4b
+            self.draw_pill.borda = if self.picture.selected_arrow == Some(idx) {
+                vec4(0.310, 0.765, 0.969, 1.0) // #4fc3f7
+            } else {
+                vec4(0.227, 0.247, 0.294, 1.0) // #3a3f4b
+            };
             self.draw_pill.espessura = 1.0;
             self.draw_pill.raio = 8.0;
             self.draw_pill.draw_abs(
@@ -385,7 +488,7 @@ impl CrawradFlowView {
         }
         self.draw_body.color = vec4(0.788, 0.808, 0.847, 1.0); // #c9ced8
         for arrow in &self.picture.arrows {
-            let pill_w = (arrow.label.chars().count() as f64) * 6.8 + PILL_PAD_X * 2.0;
+            let pill_w = pill_width(&arrow.label);
             let (x, y) = (
                 arrow.label_at.0 - pill_w * 0.5 + PILL_PAD_X,
                 arrow.label_at.1 - 6.5,
@@ -397,6 +500,9 @@ impl CrawradFlowView {
     /// The selected scene's events, drawn in the column under its title.
     fn draw_event_rows(&mut self, cx: &mut Cx2d) {
         self.event_rows.clear();
+        if self.picture.selected_arrow.is_some() {
+            return;
+        }
         let area = self.view.view(id!(events_col.events_rows)).area().rect(cx);
         let rows = self.picture.events().to_vec();
         for (i, row) in rows.iter().enumerate() {
@@ -409,14 +515,6 @@ impl CrawradFlowView {
                 Some(h) => {
                     self.draw_handler.color = vec4(0.310, 0.765, 0.969, 1.0); // #4fc3f7
                     self.draw_handler.draw_abs(cx, dvec2(x, y + 5.0), h);
-                    let size = dvec2(area.size.x, EVENT_ROW_H);
-                    self.event_rows.push((
-                        Rect {
-                            pos: dvec2(area.pos.x, y),
-                            size,
-                        },
-                        h.clone(),
-                    ));
                 }
                 None => {
                     self.draw_handler.color = vec4(0.369, 0.392, 0.447, 1.0); // #5e6472
@@ -424,6 +522,14 @@ impl CrawradFlowView {
                         .draw_abs(cx, dvec2(x, y + 5.0), "\u{2014}");
                 }
             }
+            self.event_rows.push((
+                Rect {
+                    pos: dvec2(area.pos.x, y),
+                    size: dvec2(area.size.x, EVENT_ROW_H),
+                },
+                row.label.clone(),
+                row.handler.clone(),
+            ));
         }
     }
 
@@ -510,15 +616,24 @@ impl Widget for CrawradFlowView {
             .view
             .button(id!(events_col.actions_row.btn_delete_scene))
             .clicked(&child_actions)
-            && let Some(sel) = self.picture.selected
         {
-            cx.widget_action(
-                self.widget_uid(),
-                &scope.path,
-                FlowViewAction::Edit(FlowEdit::Remove(sel)),
-            );
+            if let Some(i) = self.picture.selected_arrow {
+                cx.widget_action(
+                    self.widget_uid(),
+                    &scope.path,
+                    FlowViewAction::Edit(FlowEdit::Disconnect(i)),
+                );
+            } else if let Some(sel) = self.picture.selected {
+                cx.widget_action(
+                    self.widget_uid(),
+                    &scope.path,
+                    FlowViewAction::Edit(FlowEdit::Remove(sel)),
+                );
+            }
         }
-        let name_input = self.view.text_input(id!(events_col.edt_scene_name));
+        let name_input = self
+            .view
+            .text_input(id!(events_col.name_box.edt_scene_name));
         if name_input.returned(&child_actions).is_some()
             && let Some(sel) = self.picture.selected
             && let Some(node) = self.picture.nodes.get(sel)
@@ -532,6 +647,22 @@ impl Widget for CrawradFlowView {
                 );
             }
         }
+        let trigger_input = self
+            .view
+            .text_input(id!(events_col.trigger_box.edt_trigger));
+        if trigger_input.returned(&child_actions).is_some()
+            && let Some(i) = self.picture.selected_arrow
+            && let Some(arrow) = self.picture.arrows.get(i)
+        {
+            let text = trigger_input.text();
+            if text != arrow.label {
+                cx.widget_action(
+                    self.widget_uid(),
+                    &scope.path,
+                    FlowViewAction::Edit(FlowEdit::Retrigger(i, text)),
+                );
+            }
+        }
 
         let canvas_area = self.view.view(id!(canvas_pane)).area();
         let rect = canvas_area.rect(cx);
@@ -539,7 +670,14 @@ impl Widget for CrawradFlowView {
             Hit::FingerDown(fe) if fe.is_primary_hit() => {
                 let cx_pt = fe.abs.x - rect.pos.x + self.pan_x;
                 let cy_pt = fe.abs.y - rect.pos.y + self.pan_y;
-                if let Some(idx) = self.picture.node_at(cx_pt, cy_pt) {
+                if let Some(from) = self.picture.port_at(cx_pt, cy_pt) {
+                    self.link_drag = Some(LinkDrag {
+                        from,
+                        pointer: (cx_pt, cy_pt),
+                        hover: None,
+                    });
+                    self.redraw(cx);
+                } else if let Some(idx) = self.picture.node_at(cx_pt, cy_pt) {
                     let action = if fe.tap_count == 2 {
                         self.node_drag = None;
                         FlowViewAction::Open(idx, None)
@@ -556,15 +694,32 @@ impl Widget for CrawradFlowView {
                         });
                         let mut picture = std::mem::take(&mut self.picture);
                         picture.select(idx);
+                        picture.selected_arrow = None;
                         self.set_picture(cx, picture);
                         FlowViewAction::Selected(idx)
                     };
                     cx.widget_action(self.widget_uid(), &scope.path, action);
+                } else if let Some(i) = self.picture.arrow_at(cx_pt, cy_pt) {
+                    cx.widget_action(
+                        self.widget_uid(),
+                        &scope.path,
+                        FlowViewAction::Edit(FlowEdit::SelectTransition(i)),
+                    );
                 } else {
                     self.dragging = true;
                     self.drag_start = fe.abs;
                     self.pan_start = (self.pan_x, self.pan_y);
                 }
+            }
+            Hit::FingerMove(fe) if self.link_drag.is_some() => {
+                let cx_pt = fe.abs.x - rect.pos.x + self.pan_x;
+                let cy_pt = fe.abs.y - rect.pos.y + self.pan_y;
+                let hover = self.picture.node_at(cx_pt, cy_pt);
+                if let Some(ref mut drag) = self.link_drag {
+                    drag.pointer = (cx_pt, cy_pt);
+                    drag.hover = hover;
+                }
+                self.redraw(cx);
             }
             Hit::FingerMove(fe) if self.node_drag.is_some() => {
                 if let Some(ref mut drag) = self.node_drag {
@@ -598,6 +753,16 @@ impl Widget for CrawradFlowView {
             }
             Hit::FingerUp(_) => {
                 self.dragging = false;
+                if let Some(drag) = self.link_drag.take() {
+                    if let Some(to) = drag.hover {
+                        cx.widget_action(
+                            self.widget_uid(),
+                            &scope.path,
+                            FlowViewAction::Edit(FlowEdit::Connect(drag.from, to)),
+                        );
+                    }
+                    self.redraw(cx);
+                }
                 if let Some(drag) = self.node_drag.take()
                     && drag.moved
                     && let Some(node) = self.picture.nodes.get(drag.index)
@@ -633,10 +798,19 @@ impl Widget for CrawradFlowView {
         if let Hit::FingerDown(fe) = event.hits(cx, column)
             && fe.is_primary_hit()
             && fe.tap_count == 2
-            && let Some((_, h)) = self.event_rows.iter().find(|(r, _)| r.contains(fe.abs))
+            && let Some((_, label, handler)) =
+                self.event_rows.iter().find(|(r, _, _)| r.contains(fe.abs))
         {
-            let action = FlowViewAction::Open(scene, Some(h.clone()));
-            cx.widget_action(self.widget_uid(), &scope.path, action);
+            let action = match handler {
+                Some(h) => FlowViewAction::Open(scene, Some(h.clone())),
+                None if matches!(label.as_str(), "OnEnter" | "OnUpdate" | "OnExit") => {
+                    FlowViewAction::Edit(FlowEdit::Wire(scene, label.clone()))
+                }
+                None => FlowViewAction::None,
+            };
+            if action != FlowViewAction::None {
+                cx.widget_action(self.widget_uid(), &scope.path, action);
+            }
         }
     }
 

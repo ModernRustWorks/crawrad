@@ -95,5 +95,39 @@ fn flow_tools_add_rename_move_transition_and_undo() {
         .unwrap();
     assert_eq!(redone["transitions"].as_array().unwrap().len(), 5);
 
+    let bad_set = run(
+        Some(&mut doc),
+        "flow.set_trigger",
+        &json!({ "index": 4, "trigger": { "Bogus": 1 } }),
+    )
+    .unwrap()
+    .unwrap_err();
+    assert!(bad_set.contains(r#"{"Key":"Space"}"#), "{bad_set}");
+
+    let updated = run(
+        Some(&mut doc),
+        "flow.set_trigger",
+        &json!({ "index": 4, "trigger": { "Condition": "bonus_ready" } }),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(updated["transitions"][4]["trigger"], "If bonus_ready");
+
+    let wired = run(
+        Some(&mut doc),
+        "flow.wire_event",
+        &json!({ "scene": "Bonus", "event": "OnEnter" }),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(wired["handler"], "bonus_on_enter");
+    let file = wired["file"].as_str().unwrap().replace('\\', "/");
+    assert!(file.ends_with("src/game/bonus.rs"), "{file}");
+    let code = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        code.contains("fn bonus_on_enter"),
+        "the stub is generated:\n{code}"
+    );
+
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }

@@ -141,6 +141,43 @@ pub fn definitions() -> Vec<ToolDefinition> {
             "[Operation: Write] Redoes the last undone edit to the open flow and writes the file",
             json!({ "type": "object", "properties": {} }),
         ),
+        def(
+            "flow.set_trigger",
+            "[Operation: Write] Replaces the trigger on transition at 0-based `index` ({\"Key\":\"Space\"}, {\"Timer\":2.5}, or {\"Condition\":\"handler_name\"})",
+            json!({
+                "type": "object",
+                "properties": {
+                    "index": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "0-based transition index"
+                    },
+                    "trigger": {
+                        "type": "object",
+                        "description": "Trigger object: {\"Key\":\"Space\"}, {\"Timer\":2.5}, or {\"Condition\":\"handler_name\"}"
+                    }
+                },
+                "required": ["index", "trigger"]
+            }),
+        ),
+        def(
+            "flow.wire_event",
+            "[Operation: Write] Wires `OnEnter`, `OnUpdate`, or `OnExit` on `scene`, returning `{handler, file}`",
+            json!({
+                "type": "object",
+                "properties": {
+                    "scene": {
+                        "type": "string",
+                        "description": "Scene name"
+                    },
+                    "event": {
+                        "type": "string",
+                        "description": "Event label: OnEnter, OnUpdate, or OnExit"
+                    }
+                },
+                "required": ["scene", "event"]
+            }),
+        ),
     ]
 }
 

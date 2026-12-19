@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::say_on_status"
 tags: []
-signature: "fn say_on_status (& mut self , cx : & mut Cx , message : String)"
+signature: "pub (super) fn say_on_status (& mut self , cx : & mut Cx , message : String)"
 ---
 
 Puts `message` on the status bar and redraws the chat and the window.

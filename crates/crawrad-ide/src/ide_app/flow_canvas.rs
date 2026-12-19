@@ -29,16 +29,16 @@ impl IdeApp {
             return;
         };
         view.selected(actions).inspect(|i| doc.select(*i));
-        match view.edit(actions).map(|e| doc.edit(e)) {
-            Some(Ok(())) => view.set_picture(cx, doc.picture()),
-            Some(Err(said)) => self.status = Some(said),
-            None => {}
-        }
-        let opened = view.open(actions).map(|(s, h)| doc.target(s, h));
+        let opened = match view.edit(actions).map(|e| doc.edit(e)) {
+            Some(edited) => edited
+                .inspect(|_| view.set_picture(cx, doc.picture()))
+                .transpose(),
+            None => view.open(actions).map(|(s, h)| doc.target(s, h)),
+        };
         match opened {
             Some(Ok((file, Some(handler)))) => _ = self.open_unit_at_handler(cx, file, &handler),
             Some(Ok((file, None))) => self.abrir_no_editor(cx, file),
-            Some(Err(said)) => self.status = Some(said),
+            Some(Err(said)) => self.say_on_status(cx, said),
             None => {}
         }
     }
@@ -52,7 +52,7 @@ impl IdeApp {
     pub(super) fn flow_history(&mut self, cx: &mut Cx, undo: bool) {
         match self.flow_doc.as_mut().map(|doc| doc.step(undo)) {
             Some(Ok(Some(picture))) => self.flow_widget().set_picture(cx, picture),
-            Some(Err(said)) => self.status = Some(said),
+            Some(Err(said)) => self.say_on_status(cx, said),
             _ => {}
         }
     }

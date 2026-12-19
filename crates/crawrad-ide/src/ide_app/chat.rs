@@ -1082,7 +1082,7 @@ impl IdeApp {
     }
 
     #[note("ide-app-chat-ideapp-say-on-status")]
-    fn say_on_status(&mut self, cx: &mut Cx, message: String) {
+    pub(super) fn say_on_status(&mut self, cx: &mut Cx, message: String) {
         self.status = Some(message);
         self.sincronizar(cx);
         self.painel(Panel::Chat).redraw(cx);

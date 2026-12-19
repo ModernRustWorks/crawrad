@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 
 use crawrad_flow_view::{FlowEdit, FlowPicture};
 use crawrad_game::{
-    Flow, add_scene, move_scene, picture, remove_scene, rename_scene, scene_events, scene_file,
-    set_start,
+    Flow, add_scene, add_transition, move_scene, next_free_trigger, parse_trigger, picture,
+    remove_scene, remove_transition, rename_scene, scene_events, scene_file, set_start,
+    set_trigger, wire_event,
 };
 use crawrad_note::note;
 
@@ -16,6 +17,7 @@ pub struct FlowDoc {
     pub path: PathBuf,
     pub flow: Flow,
     pub selected: Option<usize>,
+    selected_transition: Option<usize>,
     undo: Vec<Flow>,
     redo: Vec<Flow>,
 }
@@ -33,6 +35,7 @@ impl FlowDoc {
             path: path.to_path_buf(),
             flow,
             selected,
+            selected_transition: None,
             undo: Vec::new(),
             redo: Vec::new(),
         })
@@ -58,12 +61,12 @@ impl FlowDoc {
         Ok(out)
     }
 
-    /// Applies a widget [`FlowEdit`] to the document and persists it to disk.
+    /// Applies a canvas [`FlowEdit`]; a wired event answers the file to open.
     ///
     /// # Errors
-    /// Returns an error if the scene index is out of range or the underlying edit fails.
+    /// Returns an error if the index is out of range or the underlying edit fails.
     #[note("flow-doc-edit")]
-    pub fn edit(&mut self, e: FlowEdit) -> Result<(), String> {
+    pub fn edit(&mut self, e: FlowEdit) -> Result<Option<(PathBuf, Option<String>)>, String> {
         match e {
             FlowEdit::AddScene => {
                 // In view: at the left, under every box (the next column is often off-screen).
@@ -75,7 +78,8 @@ impl FlowDoc {
                     move_scene(flow, &name, 120.0, y).map(|()| name)
                 })?;
                 self.selected = self.flow.scenes.iter().position(|s| s.name == name);
-                Ok(())
+                self.selected_transition = None;
+                Ok(None)
             }
             FlowEdit::Rename(i, new_name) => {
                 let old = self.scene_name(i)?.to_string();
@@ -84,19 +88,64 @@ impl FlowDoc {
                 if was_selected {
                     self.selected = self.flow.scenes.iter().position(|s| s.name == new_name);
                 }
-                Ok(())
+                self.selected_transition = None;
+                Ok(None)
             }
             FlowEdit::Remove(i) => {
                 let name = self.scene_name(i)?.to_string();
-                self.change(|flow| remove_scene(flow, &name))
+                self.change(|flow| remove_scene(flow, &name))?;
+                self.selected_transition = None;
+                Ok(None)
             }
             FlowEdit::MakeStart(i) => {
                 let name = self.scene_name(i)?.to_string();
-                self.change(|flow| set_start(flow, &name))
+                self.change(|flow| set_start(flow, &name))?;
+                self.selected_transition = None;
+                Ok(None)
             }
             FlowEdit::Move(i, x, y) => {
                 let name = self.scene_name(i)?.to_string();
-                self.change(|flow| move_scene(flow, &name, x, y))
+                self.change(|flow| move_scene(flow, &name, x, y))?;
+                self.selected_transition = None;
+                Ok(None)
+            }
+            FlowEdit::Connect(a, b) => {
+                let from = self.scene_name(a)?.to_string();
+                let to = self.scene_name(b)?.to_string();
+                let idx = self.change(|flow| {
+                    let tr = next_free_trigger(flow, &from, &to);
+                    add_transition(flow, &from, &to, tr)
+                })?;
+                self.selected_transition = Some(idx);
+                Ok(None)
+            }
+            FlowEdit::SelectTransition(i) => {
+                if i >= self.flow.transitions.len() {
+                    return Err(format!("no transition at index {i}"));
+                }
+                self.selected_transition = Some(i);
+                Ok(None)
+            }
+            FlowEdit::Retrigger(i, text) => {
+                let trigger = parse_trigger(&text)?;
+                self.change(|flow| set_trigger(flow, i, trigger))?;
+                Ok(None)
+            }
+            FlowEdit::Disconnect(i) => {
+                self.change(|flow| remove_transition(flow, i))?;
+                self.selected_transition = None;
+                Ok(None)
+            }
+            FlowEdit::Wire(scene, event) => {
+                let name = self.scene_name(scene)?.to_string();
+                let handler = self.change(|flow| wire_event(flow, &name, &event))?;
+                let member = self.path.parent().unwrap_or_else(|| Path::new(""));
+                if let Some(Err(why)) = crawrad_project::generator::generate_game(member) {
+                    return Err(format!(
+                        "{why} — the handler is in the flow; Run generates it"
+                    ));
+                }
+                Ok(Some(self.target(scene, Some(handler))?))
             }
         }
     }
@@ -174,12 +223,20 @@ impl FlowDoc {
                     .iter()
                     .position(|s| s.name == self.flow.start)
             });
+        if self
+            .selected_transition
+            .is_some_and(|i| i >= self.flow.transitions.len())
+        {
+            self.selected_transition = None;
+        }
     }
 
     /// Computes the layout picture for the current selection.
     #[note("flow-doc-picture")]
     pub fn picture(&self) -> FlowPicture {
-        picture(&self.flow, self.selected)
+        let mut pic = picture(&self.flow, self.selected);
+        pic.selected_arrow = self.selected_transition.filter(|&i| i < pic.arrows.len());
+        pic
     }
 
     /// Selects scene `i` if it is in range; ignores out-of-range indices.
@@ -187,6 +244,7 @@ impl FlowDoc {
     pub fn select(&mut self, i: usize) {
         if i < self.flow.scenes.len() {
             self.selected = Some(i);
+            self.selected_transition = None;
         }
     }
 
@@ -276,13 +334,18 @@ impl FlowDoc {
                     "from": tr.from,
                     "to": tr.to,
                     "label": arrow.label,
+                    "trigger": arrow.label,
                 })
             })
             .collect();
+        let selected_transition = self
+            .selected_transition
+            .filter(|&i| i < self.flow.transitions.len());
         serde_json::json!({
             "file": self.path.display().to_string(),
             "start": self.flow.start,
             "selected": selected,
+            "selected_transition": selected_transition,
             "scenes": scenes,
             "transitions": transitions,
         })

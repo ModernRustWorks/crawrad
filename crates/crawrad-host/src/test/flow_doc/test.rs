@@ -119,3 +119,96 @@ fn edits_write_disk_refuse_safely_and_round_trip_undo_redo() {
 
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
+
+#[test]
+fn connect_select_retrigger_and_disconnect_transitions() {
+    use crawrad_flow_view::FlowEdit;
+    use crawrad_game::{Key, Trigger};
+
+    let path = temp_flow_file("transitions", PONG_FLOW);
+    let mut doc = FlowDoc::open(&path).expect("open pong flow");
+
+    // Connect picks Key Space then Key Enter for a second drag on the same pair, and selects it.
+    assert_eq!(doc.edit(FlowEdit::Connect(0, 2)).unwrap(), None);
+    let first_idx = doc.flow.transitions.len() - 1;
+    assert_eq!(
+        doc.flow.transitions[first_idx].trigger,
+        Trigger::Key(Key::Space)
+    );
+    assert_eq!(doc.picture().selected_arrow, Some(first_idx));
+
+    assert_eq!(doc.edit(FlowEdit::Connect(0, 2)).unwrap(), None);
+    let second_idx = doc.flow.transitions.len() - 1;
+    assert_eq!(
+        doc.flow.transitions[second_idx].trigger,
+        Trigger::Key(Key::Enter)
+    );
+    assert_eq!(doc.picture().selected_arrow, Some(second_idx));
+
+    // SelectTransition writes nothing and leaves undo stack untouched.
+    let before_bytes = std::fs::read(&path).unwrap();
+    assert_eq!(doc.edit(FlowEdit::SelectTransition(0)).unwrap(), None);
+    assert_eq!(std::fs::read(&path).unwrap(), before_bytes);
+    assert_eq!(doc.picture().selected_arrow, Some(0));
+    assert_eq!(doc.describe()["selected_transition"], 0);
+
+    // Retrigger updates trigger; bad text leaves file unchanged and lists forms.
+    assert_eq!(
+        doc.edit(FlowEdit::Retrigger(second_idx, "After 3 s".into()))
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        doc.flow.transitions[second_idx].trigger,
+        Trigger::Timer(3.0)
+    );
+
+    let before_bad = std::fs::read(&path).unwrap();
+    let err = doc
+        .edit(FlowEdit::Retrigger(second_idx, "bad".into()))
+        .unwrap_err();
+    assert!(
+        err.contains("Key Space") && err.contains("After 3 s"),
+        "{err}"
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), before_bad);
+
+    // Disconnect removes the transition and clears selection.
+    assert_eq!(doc.edit(FlowEdit::Disconnect(second_idx)).unwrap(), None);
+    assert_eq!(doc.picture().selected_arrow, None);
+    assert_eq!(doc.flow.transitions.len(), first_idx + 1);
+
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
+#[test]
+fn wire_event_generates_game_and_returns_scene_file_and_handler() {
+    use crawrad_flow_view::FlowEdit;
+
+    let dir = std::env::temp_dir().join(format!("crawrad_flow_doc_wire_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src/game")).unwrap();
+    std::fs::write(
+        dir.join("Cargo.toml"),
+        "[package]\nname = \"wiregame\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    let flow = r#"{"version":1,"start":"Title","scenes":[{"name":"Title"}]}"#;
+    let flow_path = dir.join("wiregame.crawflow");
+    std::fs::write(&flow_path, flow).unwrap();
+
+    let mut doc = FlowDoc::open(&flow_path).expect("open starter flow");
+    let target = doc
+        .edit(FlowEdit::Wire(0, "OnEnter".into()))
+        .expect("wire OnEnter")
+        .expect("returns target");
+    assert_eq!(target.1.as_deref(), Some("title_on_enter"));
+    assert!(target.0.exists(), "scene file should be generated");
+    let code = std::fs::read_to_string(&target.0).unwrap();
+    assert!(
+        code.contains("fn title_on_enter"),
+        "expected fn title_on_enter in:\n{code}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

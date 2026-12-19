@@ -78,6 +78,7 @@ pub fn family_purpose(family: &str) -> &'static str {
         "event" => "Component event handler inspection and navigation.",
         "explorer" => "Project tree and file explorer navigation.",
         "file" => "File operations, opening, saving, closing, and tab management.",
+        "flow" => "Flow diagram editing for .crawflow games.",
         "form" => "Form file operations and form creation.",
         "help" => "IDE documentation and help resources.",
         "ide" => "Global IDE actions and command invocation.",

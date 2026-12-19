@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crawrad_game::{
     Trigger, add_scene, add_transition, move_scene, remove_scene, remove_transition, rename_scene,
-    scene_file, set_start,
+    scene_file, set_start, set_trigger, wire_event,
 };
 use crawrad_note::note;
 use serde_json::Value;
@@ -76,12 +76,26 @@ fn dispatch(doc: &mut FlowDoc, name: &str, args: &Value) -> Result<Value, String
         "flow.add_transition" => {
             let from = req_str(args, "from")?;
             let to = req_str(args, "to")?;
-            let trigger_val = args
-                .get("trigger")
-                .ok_or_else(|| format!("`trigger` is required — {TRIGGER_HELP}"))?;
-            let trigger: Trigger = serde_json::from_value(trigger_val.clone())
-                .map_err(|_| TRIGGER_HELP.to_string())?;
+            let trigger = parse_trigger_arg(args)?;
             doc.change(|flow| add_transition(flow, from, to, trigger))?;
+        }
+        "flow.set_trigger" => {
+            let idx = req_usize(args, "index")?;
+            let trigger = parse_trigger_arg(args)?;
+            doc.change(|flow| set_trigger(flow, idx, trigger))?;
+        }
+        "flow.wire_event" => {
+            let scene = req_str(args, "scene")?;
+            let event = req_str(args, "event")?;
+            let at = doc.flow.scenes.iter().position(|s| s.name == scene);
+            // An unknown scene is refused by `wire_event` with the list of scenes.
+            let Some(at) = at else {
+                return doc.change(|flow| wire_event(flow, scene, event).map(|_| Value::Null));
+            };
+            let opened = doc.edit(crawrad_flow_view::FlowEdit::Wire(at, event.to_string()))?;
+            let (file, handler) = opened.ok_or("the event was not wired")?;
+            let file = file.display().to_string();
+            return Ok(serde_json::json!({ "handler": handler, "file": file }));
         }
         "flow.remove_transition" => {
             let idx = req_usize(args, "index")?;
@@ -106,6 +120,13 @@ fn dispatch(doc: &mut FlowDoc, name: &str, args: &Value) -> Result<Value, String
         out["note"] = Value::String(n);
     }
     Ok(out)
+}
+
+fn parse_trigger_arg(args: &Value) -> Result<Trigger, String> {
+    let trigger_val = args
+        .get("trigger")
+        .ok_or_else(|| format!("`trigger` is required — {TRIGGER_HELP}"))?;
+    serde_json::from_value(trigger_val.clone()).map_err(|_| TRIGGER_HELP.to_string())
 }
 
 fn req_str<'a>(args: &'a Value, key: &str) -> Result<&'a str, String> {
