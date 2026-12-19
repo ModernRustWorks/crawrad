@@ -594,3 +594,36 @@ fn draft_primary_wizard_flow_back_keeps_answers_and_template_switch_drops_them()
     assert!(pong.wizard.is_none());
     assert!(pong.answers.is_empty());
 }
+
+#[test]
+fn creating_project_in_existing_repo_keeps_readme_license_and_merges_gitignore() {
+    let base = std::env::temp_dir().join(format!("crawrad-existing-repo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let ws_root = base.join("my_repo");
+    std::fs::create_dir_all(ws_root.join(".git")).unwrap();
+    std::fs::write(ws_root.join("README.md"), b"hello").unwrap();
+    std::fs::write(ws_root.join("LICENSE"), b"MIT").unwrap();
+    std::fs::write(ws_root.join(".gitignore"), "/build\n").unwrap();
+
+    let member = create_or_add(
+        None,
+        &base,
+        "my_repo",
+        "console_app",
+        true,
+        crawrad_codegen::AlvoGerador::Makepad,
+    )
+    .expect("creating a project inside a fresh repository should succeed");
+
+    assert_eq!(std::fs::read(ws_root.join("README.md")).unwrap(), b"hello");
+    assert_eq!(std::fs::read(ws_root.join("LICENSE")).unwrap(), b"MIT");
+    assert_eq!(
+        std::fs::read_to_string(ws_root.join(".gitignore")).unwrap(),
+        "/build\n/target\n"
+    );
+    assert!(ws_root.join("Cargo.toml").is_file());
+    assert_eq!(member, ws_root.join("my_repo"));
+    assert!(member.join("Cargo.toml").is_file());
+
+    let _ = std::fs::remove_dir_all(&base);
+}

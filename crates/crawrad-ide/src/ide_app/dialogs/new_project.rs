@@ -2,7 +2,7 @@
 //! draw/handle pair of each dialog lives together (who changes one changes both).
 
 use super::super::*;
-use crawrad_project::workspace::{folder_refusal, install_folder, location_phrase};
+use crawrad_project::workspace::{install_folder, location_phrase};
 use crawrad_project::workspace_edit::WorkspaceStep as Step;
 use crawrad_project::{
     creation, custom_templates, frameworks, installed_templates, project_template, workspace,
@@ -17,7 +17,6 @@ use makepad_code_editor::custom_templates_view::{
     CustomTemplatesAction, CustomTemplatesViewWidgetRefExt,
 };
 use makepad_code_editor::options_wizard_view::*;
-use std::collections::HashSet;
 use std::path::PathBuf;
 
 pub const NP_TITULO: &str = "New Project";
@@ -49,15 +48,13 @@ impl IdeApp {
             return;
         }
 
-        let pasta_padrao =
-            workspace::initial_project_parent(self.welcome.first().map(PathBuf::as_path));
-        let mut favs = HashSet::new();
-        if let Some(idx) = project_template::template_index("gui_app") {
-            favs.insert(idx);
-        }
-        if let Some(idx) = project_template::template_index("multiwindow_app") {
-            favs.insert(idx);
-        }
+        let pasta = add_to.clone().or_else(|| {
+            workspace::initial_project_parent(self.welcome.first().map(PathBuf::as_path))
+        });
+        let favs = ["gui_app", "multiwindow_app"]
+            .into_iter()
+            .filter_map(project_template::template_index)
+            .collect();
 
         self.novo_projeto = Some(NovoProjetoDados {
             categoria_filtro: project_template::TemplateCategory::Desktop.row(),
@@ -65,7 +62,7 @@ impl IdeApp {
             busca: String::new(),
             framework: crawrad_codegen::AlvoGerador::Makepad,
             nome: "my_app".to_string(),
-            pasta: add_to.clone().or(pasta_padrao),
+            pasta,
             git_init: true,
             favoritos: favs,
             opt_example: true,
@@ -79,6 +76,7 @@ impl IdeApp {
             wizard: None,
             answers: Default::default(),
         });
+        (self.novo_projeto.iter_mut()).for_each(NovoProjetoDados::refresh_folder_refusal);
         self.np_recusa = None;
         self.refresh(cx);
     }
@@ -430,7 +428,11 @@ impl IdeApp {
             &nome_exibicao,
         );
         dlg.label(id!(np_recusa)).set_text(cx, &frase);
-        Self::habilitar(cx, &dlg.widget(id!(np_escolher)), recusa.is_none());
+        Self::habilitar(
+            cx,
+            &dlg.widget(id!(np_escolher)),
+            recusa.is_none() && dados.folder_refusal.is_none(),
+        );
     }
 
     #[note("ide-app-dialogs-new-project-ideapp-atender-novo-projeto")]
@@ -508,24 +510,21 @@ impl IdeApp {
         if let Some(t) = dlg.text_input(id!(np_nome)).changed(actions) {
             dados.nome = t;
             self.np_recusa = None;
+            dados.refresh_folder_refusal();
             mudou = true;
         }
 
         // Manual location
         if let Some(t) = dlg.text_input(id!(np_loc)).changed(actions) {
-            let path = if t.trim().is_empty() {
-                None
-            } else {
-                Some(PathBuf::from(t.trim()))
-            };
+            let path = (!t.trim().is_empty()).then(|| PathBuf::from(t.trim()));
             // SAY IT WHILE IT IS BEING TYPED. Editing the path to a protected
             // place used to be answered on `Create` and not before, so the label
             // promised "Will create project `x` inside `C:\Windows\System32`"
             // right up to the moment it could not. Asked here and not in the
             // draw, because `changed` fires once per edit and the answer costs
             // one directory created and removed.
-            dados.folder_refusal = folder_refusal(path.as_deref());
             dados.pasta = path;
+            dados.refresh_folder_refusal();
             mudou = true;
         }
 
@@ -535,8 +534,8 @@ impl IdeApp {
                 .set_title("Select Project Location")
                 .pick_folder()
         {
-            dados.folder_refusal = folder_refusal(Some(pasta.as_path()));
             dados.pasta = Some(pasta);
+            dados.refresh_folder_refusal();
             mudou = true;
         }
 
@@ -610,7 +609,8 @@ impl IdeApp {
         // Create Project, or the wizard's next step
         let pelo_enter = dlg.text_input(id!(np_nome)).returned(actions).is_some();
         if dlg.button(id!(np_escolher)).clicked(actions) || pelo_enter {
-            if dados.press_primary() == project_template::Primary::Create {
+            let free = dados.folder_refusal.is_none();
+            if dados.press_primary() == project_template::Primary::Create && free {
                 return self.execute_project_creation(cx, &dados);
             }
             mudou = true;
