@@ -1,7 +1,7 @@
 use makepad_widgets::{KeyCode, dvec2, vec4};
 
 use crate::game::{
-    Ctx, Entity, Key, Look, TouchMapper, key_from_makepad, letterbox, parse_hex_color,
+    Ctx, Entity, Key, Look, Sketch, TouchMapper, key_from_makepad, letterbox, parse_hex_color,
     touch_stick_keys,
 };
 
@@ -138,4 +138,61 @@ fn ctx_test_helpers_set_keys() {
     assert!(with_space.pressed(Key::Space));
     assert!(with_space.down(Key::Space));
     assert!(!with_space.pressed(Key::Enter));
+}
+
+#[test]
+fn entity_quad_computes_bounding_box_and_rect_sets_box() {
+    let color = vec4(0.2, 0.4, 0.6, 1.0);
+    let corners = [
+        (300.0, 200.0),
+        (500.0, 200.0),
+        (650.0, 450.0),
+        (150.0, 450.0),
+    ];
+    let quad = Entity::quad(corners, color);
+    assert_eq!(quad.x, 150.0);
+    assert_eq!(quad.y, 200.0);
+    assert_eq!(quad.w, 500.0);
+    assert_eq!(quad.h, 250.0);
+    assert!(quad.visible);
+    assert_eq!(quad.look, Look::Quad { corners, color });
+
+    let rect = Entity::rect(10.0, 20.0, 30.0, 40.0, color);
+    assert_eq!(rect.x, 10.0);
+    assert_eq!(rect.y, 20.0);
+    assert_eq!(rect.w, 30.0);
+    assert_eq!(rect.h, 40.0);
+    assert!(rect.visible);
+    assert_eq!(rect.look, Look::Box(color));
+}
+
+#[test]
+fn sketch_preserves_order_looks_and_clears() {
+    let mut sketch = Sketch::default();
+    assert!(sketch.shapes().is_empty());
+
+    let c1 = vec4(1.0, 0.0, 0.0, 1.0);
+    let c2 = vec4(0.0, 1.0, 0.0, 1.0);
+    let c3 = vec4(0.0, 0.0, 1.0, 1.0);
+    let corners = [(10.0, 10.0), (40.0, 10.0), (50.0, 30.0), (0.0, 30.0)];
+
+    sketch.rect(5.0, 6.0, 7.0, 8.0, c1);
+    sketch.quad(corners, c2);
+    sketch.text(12.0, 14.0, "LAP 1", 20.0, c3);
+
+    let shapes = sketch.shapes();
+    assert_eq!(shapes.len(), 3);
+    assert_eq!(shapes[0].look, Look::Box(c1));
+    assert_eq!(shapes[1].look, Look::Quad { corners, color: c2 });
+    assert_eq!(
+        shapes[2].look,
+        Look::Text {
+            text: "LAP 1".to_string(),
+            size: 20.0,
+            color: c3,
+        }
+    );
+
+    sketch.clear();
+    assert!(sketch.shapes().is_empty());
 }

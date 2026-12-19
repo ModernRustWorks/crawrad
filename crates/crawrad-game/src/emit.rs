@@ -184,7 +184,7 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
     out.push('\n');
     out.push_str("use makepad_widgets::*;\n");
     out.push_str(
-        "use crawrad_runtime_makepad::game::{Ctx, Entity, GameViewWidgetRefExt, Key, Look, parse_hex_color};\n",
+        "use crawrad_runtime_makepad::game::{Ctx, Entity, GameViewWidgetRefExt, Key, Look, Sketch, parse_hex_color};\n",
     );
     out.push_str("use super::state::State;\n\n");
 
@@ -211,6 +211,7 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
     out.push_str("pub struct World {\n");
     out.push_str("    pub scene: Scene,\n");
     out.push_str("    pub time_in_scene: f64,\n");
+    out.push_str("    pub sketch: Sketch,\n");
     for scene in &flow.scenes {
         let field = to_snake_case(&scene.name);
         let _ = writeln!(out, "    pub {field}: {}World,", scene.name);
@@ -227,8 +228,8 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
     out.push_str("    pub fn new() -> Self {\n");
     out.push_str("        Self {\n");
     let _ = writeln!(out, "            scene: Scene::{},", flow.start);
-    out.push_str("            time_in_scene: 0.0,");
-    out.push('\n');
+    out.push_str("            time_in_scene: 0.0,\n");
+    out.push_str("            sketch: Sketch::default(),\n");
     for scene in &flow.scenes {
         let field = to_snake_case(&scene.name);
         let _ = writeln!(out, "            {field}: {}World {{", scene.name);
@@ -302,6 +303,7 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
     // step()
     out.push_str("/// One frame: the current scene's handlers, then the move to the next scene.\n");
     out.push_str("pub fn step(world: &mut World, state: &mut State, ctx: &Ctx) {\n");
+    out.push_str("    world.sketch.clear();\n");
     out.push_str("    world.time_in_scene += ctx.dt;\n");
     // `if` / `else if` rather than `match`: clippy calls a one-arm match an
     // equality check, and a learner's project must open without warnings.
@@ -380,7 +382,8 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
 
     // entities()
     out.push_str("pub fn entities(world: &World) -> Vec<&Entity> {\n");
-    out.push_str("    match world.scene {\n");
+    out.push_str("    let mut all: Vec<&Entity> = world.sketch.shapes().iter().collect();\n");
+    out.push_str("    all.extend(match world.scene {\n");
     for scene in &flow.scenes {
         let scene_snake = to_snake_case(&scene.name);
         let refs: Vec<String> = scene
@@ -395,7 +398,8 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
             refs.join(", ")
         );
     }
-    out.push_str("    }\n");
+    out.push_str("    });\n");
+    out.push_str("    all\n");
     out.push_str("}\n\n");
 
     // live_design! + App

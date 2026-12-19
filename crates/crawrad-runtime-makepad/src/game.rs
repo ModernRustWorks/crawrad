@@ -4,6 +4,9 @@ use crawrad_note::note;
 use makepad_widgets::makepad_platform::event::{TouchPoint, TouchState};
 use makepad_widgets::*;
 
+/// The colour type of `Look` and `Sketch`, so a game needs only `game::*`.
+pub use makepad_widgets::Vec4;
+
 /// Logical playfield width in pixels.
 #[note("game-field-width")]
 pub const FIELD_WIDTH: f64 = 800.0;
@@ -20,6 +23,36 @@ live_design! {
     use link::widgets::*;
     use link::theme::*;
 
+    pub DrawGameQuad = {{DrawGameQuad}} {
+        fn pixel(self) -> vec4 {
+            let p = self.pos * self.rect_size;
+            let e0 = self.c1 - self.c0;
+            let e1 = self.c2 - self.c1;
+            let e2 = self.c3 - self.c2;
+            let e3 = self.c0 - self.c3;
+            let v0 = p - self.c0;
+            let v1 = p - self.c1;
+            let v2 = p - self.c2;
+            let v3 = p - self.c3;
+            let d0 = (e0.x * v0.y - e0.y * v0.x) / max(length(e0), 0.0001);
+            let d1 = (e1.x * v1.y - e1.y * v1.x) / max(length(e1), 0.0001);
+            let d2 = (e2.x * v2.y - e2.y * v2.x) / max(length(e2), 0.0001);
+            let d3 = (e3.x * v3.y - e3.y * v3.x) / max(length(e3), 0.0001);
+            // A triangle is a quad with two equal corners: that edge has no
+            // side, so it must not limit the distance (it read as half-opaque).
+            let k0 = step(length(e0), 0.001) * 100000.0;
+            let k1 = step(length(e1), 0.001) * 100000.0;
+            let k2 = step(length(e2), 0.001) * 100000.0;
+            let k3 = step(length(e3), 0.001) * 100000.0;
+            let pos_d = min(min(d0 + k0, d1 + k1), min(d2 + k2, d3 + k3));
+            let neg_d = min(min(k0 - d0, k1 - d1), min(k2 - d2, k3 - d3));
+            let sd = max(pos_d, neg_d);
+            let alpha = clamp(sd + 0.5, 0.0, 1.0);
+            let a = self.color.w * alpha;
+            return vec4(self.color.x * a, self.color.y * a, self.color.z * a, a);
+        }
+    }
+
     pub GameViewBase = {{GameView}} {}
 
     pub GameView = <GameViewBase> {
@@ -27,12 +60,31 @@ live_design! {
         height: Fill,
         show_bg: true,
         draw_bg: { color: #0b0d12ff }
-        draw_box: { color: #ffffffff }
+        draw_quad: { color: #ffffffff }
         draw_text: {
             color: #ffffffff,
             text_style: <THEME_FONT_REGULAR> { font_size: 24.0 }
         }
     }
+}
+
+/// GPU shader that draws an anti-aliased convex quad from four corner offsets.
+#[note("game-draw-quad")]
+#[derive(Live, LiveHook, LiveRegister)]
+#[repr(C)]
+pub struct DrawGameQuad {
+    #[deref]
+    pub draw_super: DrawQuad,
+    #[live]
+    pub color: Vec4,
+    #[live]
+    pub c0: Vec2,
+    #[live]
+    pub c1: Vec2,
+    #[live]
+    pub c2: Vec2,
+    #[live]
+    pub c3: Vec2,
 }
 
 /// Visual appearance of a game entity.
@@ -41,6 +93,11 @@ live_design! {
 pub enum Look {
     /// Solid colored rectangle.
     Box(Vec4),
+    /// Solid colored convex quad with corners in logical playfield coordinates.
+    Quad {
+        corners: [(f64, f64); 4],
+        color: Vec4,
+    },
     /// Text label with font size and color.
     Text {
         text: String,
@@ -83,6 +140,92 @@ impl Entity {
     #[note("game-entity-center")]
     pub fn center(&self) -> (f64, f64) {
         (self.x + self.w * 0.5, self.y + self.h * 0.5)
+    }
+
+    /// Creates a visible quad entity whose bounding box encloses `corners`.
+    #[note("game-entity-quad")]
+    pub fn quad(corners: [(f64, f64); 4], color: Vec4) -> Entity {
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+        for (px, py) in corners {
+            min_x = min_x.min(px);
+            min_y = min_y.min(py);
+            max_x = max_x.max(px);
+            max_y = max_y.max(py);
+        }
+        Entity {
+            x: min_x,
+            y: min_y,
+            w: (max_x - min_x).max(0.0),
+            h: (max_y - min_y).max(0.0),
+            visible: true,
+            look: Look::Quad { corners, color },
+        }
+    }
+
+    /// Creates a visible solid-colored rectangle entity.
+    #[note("game-entity-rect")]
+    pub fn rect(x: f64, y: f64, w: f64, h: f64, color: Vec4) -> Entity {
+        Entity {
+            x,
+            y,
+            w,
+            h,
+            visible: true,
+            look: Look::Box(color),
+        }
+    }
+}
+
+/// Per-frame transient shapes drawn behind declared scene entities.
+#[note("game-sketch")]
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sketch {
+    shapes: Vec<Entity>,
+}
+
+impl Sketch {
+    /// Removes all shapes queued for the current frame.
+    #[note("game-sketch-clear")]
+    pub fn clear(&mut self) {
+        self.shapes.clear();
+    }
+
+    /// Appends a convex quad shape to the frame sketch.
+    #[note("game-sketch-quad")]
+    pub fn quad(&mut self, corners: [(f64, f64); 4], color: Vec4) {
+        self.shapes.push(Entity::quad(corners, color));
+    }
+
+    /// Appends a solid rectangle shape to the frame sketch.
+    #[note("game-sketch-rect")]
+    pub fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, color: Vec4) {
+        self.shapes.push(Entity::rect(x, y, w, h, color));
+    }
+
+    /// Appends a text label shape to the frame sketch.
+    #[note("game-sketch-text")]
+    pub fn text(&mut self, x: f64, y: f64, text: impl Into<String>, size: f64, color: Vec4) {
+        self.shapes.push(Entity {
+            x,
+            y,
+            w: 0.0,
+            h: 0.0,
+            visible: true,
+            look: Look::Text {
+                text: text.into(),
+                size,
+                color,
+            },
+        });
+    }
+
+    /// Returns the queued shapes in draw order from back to front.
+    #[note("game-sketch-shapes")]
+    pub fn shapes(&self) -> &[Entity] {
+        &self.shapes
     }
 }
 
@@ -319,7 +462,7 @@ pub struct GameView {
     // Disabled controls refuse input; see `enabled::crawrad_disabled`.
     pub disabled: bool,
     #[live]
-    draw_box: DrawColor,
+    draw_quad: DrawGameQuad,
     #[live]
     draw_text: DrawText,
     #[rust]
@@ -358,6 +501,17 @@ impl Widget for GameView {
         let rect = self.view.area().rect(cx);
         if rect.size.x > 0.0 && rect.size.y > 0.0 {
             let (ox, oy, scale) = letterbox(rect.size.x, rect.size.y);
+            // Nothing a game draws leaves its playfield for the side bars.
+            let field = Rect {
+                pos: rect.pos + dvec2(ox, oy),
+                size: dvec2(rect.size.x - ox * 2.0, rect.size.y - oy * 2.0),
+            };
+            let clip = Layout {
+                clip_x: true,
+                clip_y: true,
+                ..Layout::default()
+            };
+            cx.begin_turtle(Walk::abs_rect(field), clip);
             for entity in &self.entities {
                 if !entity.visible {
                     continue;
@@ -367,9 +521,36 @@ impl Widget for GameView {
                 let w = entity.w * scale;
                 let h = entity.h * scale;
                 match &entity.look {
+                    // A box is a quad of the same shader: Makepad batches by shader,
+                    // and two shaders would lose the draw order (a car behind the road).
                     Look::Box(color) => {
-                        self.draw_box.color = *color;
-                        self.draw_box.draw_abs(
+                        let (fw, fh) = (w as f32, h as f32);
+                        self.draw_quad.c0 = vec2(0.0, 0.0);
+                        self.draw_quad.c1 = vec2(fw, 0.0);
+                        self.draw_quad.c2 = vec2(fw, fh);
+                        self.draw_quad.c3 = vec2(0.0, fh);
+                        self.draw_quad.color = *color;
+                        self.draw_quad.draw_abs(
+                            cx,
+                            Rect {
+                                pos: dvec2(x, y),
+                                size: dvec2(w, h),
+                            },
+                        );
+                    }
+                    Look::Quad { corners, color } => {
+                        let corner_px = |c: (f64, f64)| {
+                            vec2(
+                                ((c.0 - entity.x) * scale) as f32,
+                                ((c.1 - entity.y) * scale) as f32,
+                            )
+                        };
+                        self.draw_quad.c0 = corner_px(corners[0]);
+                        self.draw_quad.c1 = corner_px(corners[1]);
+                        self.draw_quad.c2 = corner_px(corners[2]);
+                        self.draw_quad.c3 = corner_px(corners[3]);
+                        self.draw_quad.color = *color;
+                        self.draw_quad.draw_abs(
                             cx,
                             Rect {
                                 pos: dvec2(x, y),
@@ -384,6 +565,7 @@ impl Widget for GameView {
                     }
                 }
             }
+            cx.end_turtle();
         }
         step
     }

@@ -124,3 +124,21 @@ fn emit_refuses_invalid_flow() {
     };
     assert!(emit(&invalid, "bad_game").is_err());
 }
+
+#[test]
+fn emit_flow_includes_sketch_clear_and_ordering() {
+    let flow = pong_flow();
+    let files = emit(&flow, "pong").expect("emit pong");
+    let flow_rs = files
+        .iter()
+        .find(|f| f.caminho == Path::new("src/game/flow.rs"))
+        .expect("flow.rs emitted");
+
+    assert!(flow_rs.conteudo.contains("pub sketch: Sketch,"));
+    assert!(flow_rs.conteudo.contains(
+        "pub fn step(world: &mut World, state: &mut State, ctx: &Ctx) {\n    world.sketch.clear();"
+    ));
+    assert!(flow_rs.conteudo.contains(
+        "pub fn entities(world: &World) -> Vec<&Entity> {\n    let mut all: Vec<&Entity> = world.sketch.shapes().iter().collect();\n    all.extend(match world.scene {"
+    ));
+}
