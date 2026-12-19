@@ -130,3 +130,48 @@ fn create_answering_writes_pong_files_and_refuses_bad_option_before_mkdir() {
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The generated files are meant to be read: they must already be what
+/// `rustfmt` writes (a `\` line continuation once ate every indentation).
+#[test]
+fn every_generated_file_is_already_rustfmt_clean() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let formatted = |source: &str| {
+        let mut child = Command::new("rustfmt")
+            .args(["--edition", "2024", "--emit", "stdout"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("rustfmt comes with the toolchain");
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(source.as_bytes())
+            .unwrap();
+        String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
+    };
+    for players in ["two", "computer"] {
+        for win_score in ["3", "5", "7", "11"] {
+            for ball_speed in ["slow", "normal", "fast"] {
+                let mut given = Answers::new();
+                given.insert("players".into(), players.into());
+                given.insert("win_score".into(), win_score.into());
+                given.insert("ball_speed".into(), ball_speed.into());
+                let answers = resolve_answers(PONG_OPTIONS, &given).unwrap();
+                for source in [
+                    pong_playing_rs(&answers),
+                    pong_game_over_rs(&answers),
+                    pong_state_rs(),
+                ] {
+                    assert_eq!(
+                        formatted(&source),
+                        source,
+                        "{players} {win_score} {ball_speed}"
+                    );
+                }
+            }
+        }
+    }
+}
