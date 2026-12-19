@@ -1,7 +1,7 @@
 //! The class icon strip texture for the Makepad shell.
 //!
-//! Uploads the strip `crawrad_project::icon_strip` rasterizes on the CPU as one
-//! horizontal texture, cached by DPI and by the set of third-party icons.
+//! Uploads the grid `crawrad_project::icon_strip` rasterizes on the CPU as one
+//! texture, cached by DPI and by the set of third-party icons.
 
 use crawrad_ir::icon::IconStep;
 use crawrad_note::note;
@@ -60,12 +60,8 @@ impl super::IdeApp {
         let window = self.window_id(cx);
         let dpi = cx.windows[window].window_geom.dpi_factor;
         let dpi = if dpi > 0.0 { dpi } else { 1.0 };
-        let extra = self
-            .designer
-            .registry
-            .as_deref()
-            .map(extra_icons)
-            .unwrap_or_default();
+        let registry = self.designer.registry.as_deref();
+        let extra = registry.map(extra_icons).unwrap_or_default();
         self.class_icon_strip.texture(cx, dpi, extra)
     }
 }
