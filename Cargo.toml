@@ -46,6 +46,7 @@ members = [
     "crates/crawrad-dbprobe",
     "crates/crawrad-data-explorer",
     "crates/crawrad-data-view",
+    "crates/crawrad-flow-view",
 
     # A SUITE DE COMPONENTES — a "biblioteca de componentes" desta casa. Ver `components/README.md`.
     "components/datagrid",
@@ -120,6 +121,7 @@ crawrad-project = { path = "crates/crawrad-project", version = "0.1.0" }
 crawrad-host = { path = "crates/crawrad-host", version = "0.1.0" }
 crawrad-data-explorer = { path = "crates/crawrad-data-explorer", version = "0.1.0" }
 crawrad-data-view = { path = "crates/crawrad-data-view", version = "0.1.0" }
+crawrad-flow-view = { path = "crates/crawrad-flow-view", version = "0.1.0" }
 datagrid = { path = "components/datagrid", version = "0.1.0" }
 rustls-graviola = "0.4"
 serde = { version = "1.0", features = ["derive"] }

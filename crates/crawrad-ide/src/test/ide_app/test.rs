@@ -66,6 +66,7 @@ const PALETTE: &str = concat!(
     include_str!("../../../../crawrad-runtime-makepad/src/check_list.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/segment_list.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/history_panel.rs"),
+    include_str!("../../../../crawrad-runtime-makepad/src/flow_view.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/welcome.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/diff_view.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/column_splitter.rs"),

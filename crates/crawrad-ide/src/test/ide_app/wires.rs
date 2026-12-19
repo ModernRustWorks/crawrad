@@ -1173,7 +1173,8 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
          the same unit opens in two tabs"
     );
     assert!(
-        c.contains("self.abrir_no_editor(cx,unidade.clone());"),
+        method_body("abrir_no_codigo").contains("self.open_unit_at_handler(cx,unidade,handler);")
+            && method_body("open_unit_at_handler").contains("self.abrir_no_editor(cx,unit);"),
         "the double click link stopped opening the unit through the single port \
          (ADR 0015)"
     );
@@ -1814,9 +1815,9 @@ fn wiring_an_event_generates_without_pruning_other_empty_handlers() {
 
     let open_in_code = method_body("abrir_no_codigo");
     let creation_path = open_in_code
-        .split("ifcriado{")
+        .split("ifmissing{")
         .nth(1)
-        .and_then(|rest| rest.split("local=achar(&unidade);").next())
+        .and_then(|rest| rest.split("letlanded=").next())
         .expect("creation path disappeared from `abrir_no_codigo` in link.rs");
     assert!(
         creation_path.contains("self.gerar_projeto(cx,EmptyHandlers::Keep);"),

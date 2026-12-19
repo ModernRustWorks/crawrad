@@ -2193,7 +2193,7 @@ fn every_colour_scheme_is_reachable_and_one_of_them_is_light() {
 }
 
 #[test]
-fn fallback_entry_file_prefers_game_files_when_crawflow_present() {
+fn fallback_entry_file_prefers_crawflow_when_present() {
     let root = std::env::temp_dir().join(format!("crawrad-ws-fallback-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let game_dir = root.join("src/game");
@@ -2205,15 +2205,24 @@ fn fallback_entry_file_prefers_game_files_when_crawflow_present() {
     std::fs::write(game_dir.join("playing.rs"), "// playing\n").unwrap();
     assert_eq!(fallback_entry_file(&root), Some(root.join("src/main.rs")));
 
-    // With a *.crawflow file, it prefers src/game/playing.rs, then src/game/state.rs.
-    std::fs::write(root.join("demo.crawflow"), "{}").unwrap();
-    assert_eq!(
-        fallback_entry_file(&root),
-        Some(game_dir.join("playing.rs"))
-    );
+    // With a *.crawflow file, it returns that .crawflow file.
+    let flow_path = root.join("demo.crawflow");
+    std::fs::write(&flow_path, "{}").unwrap();
+    assert_eq!(fallback_entry_file(&root), Some(flow_path));
 
-    std::fs::remove_file(game_dir.join("playing.rs")).unwrap();
-    assert_eq!(fallback_entry_file(&root), Some(game_dir.join("state.rs")));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn document_member_recognizes_crawflow_at_member_root() {
+    let root = std::env::temp_dir().join(format!("crawrad-ws-doc-member-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join(MANIFEST), "[package]\nname = \"pong\"\n").unwrap();
+    let flow_path = root.join("pong.crawflow");
+    std::fs::write(&flow_path, "{}").unwrap();
+
+    assert_eq!(document_member(&flow_path), Some(root.clone()));
 
     let _ = std::fs::remove_dir_all(&root);
 }

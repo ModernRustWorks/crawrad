@@ -183,6 +183,8 @@ live_design! {
                 canvas = <DesignCanvas> { scroll_x: <CrawradScrollBar> {} scroll_y: <CrawradScrollBar> {} }
             }
 
+            flow_container = <View> { visible: false, width: Fill, height: Fill, flow_view = <CrawradFlowView> {} }
+
             // Code editor container for F12 / Code tab
             code_container = <View> {
                 visible: false,

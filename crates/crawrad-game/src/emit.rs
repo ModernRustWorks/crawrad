@@ -171,9 +171,8 @@ fn emit_scene_rs(flow: &Flow, scene: &Scene) -> Option<Arquivo> {
     out.push_str(HANDLER_ANCHOR);
     out.push('\n');
 
-    let mod_name = to_snake_case(&scene.name);
     Some(Arquivo {
-        caminho: PathBuf::from(format!("src/game/{mod_name}.rs")),
+        caminho: PathBuf::from(crate::picture::scene_file(&scene.name)),
         conteudo: out,
         dono: Dono::Usuario,
         adicoes,
@@ -526,7 +525,7 @@ app_main!(App);
     }
 }
 
-fn to_snake_case(name: &str) -> String {
+pub(crate) fn to_snake_case(name: &str) -> String {
     let mut out = String::with_capacity(name.len() + 4);
     let mut prev_lower_or_digit = false;
     for ch in name.chars() {

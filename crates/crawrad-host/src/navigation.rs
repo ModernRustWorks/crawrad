@@ -351,6 +351,23 @@ impl PousoCodigo {
     }
 }
 
+/// Where the caret lands on `handler` in `unit`, and what the status bar says.
+#[note("navigation-land-on-handler")]
+pub fn land_on_handler(unit: &Path, handler: &str) -> (Option<PousoCodigo>, String) {
+    let found = crawrad_project::source::find_handler_landing(unit, handler);
+    let shown = unit.display();
+    let landing = found.map(|l| match l.selection {
+        Some((s, e)) => PousoCodigo::selection(l.line, s, e),
+        None => PousoCodigo::cursor(l.line, l.col),
+    });
+    let said = match found {
+        Some(l) => format!("{handler} — {shown}:{}:{}", l.line, l.col),
+        // The ADR 0015 case: the user renamed the `fn` by hand.
+        None => format!("{handler} is not in {shown}"),
+    };
+    (landing, said)
+}
+
 #[cfg(test)]
 #[path = "test/navigation/test.rs"]
 mod tests;

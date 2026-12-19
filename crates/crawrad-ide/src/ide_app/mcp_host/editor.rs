@@ -45,10 +45,7 @@ impl McpServer {
     ) -> ToolCallResult {
         let path_str = match crawrad_mcp::edit::resolve_path(args, app.host.active_file()) {
             Ok(p) => p,
-            Err((code, said)) => {
-                self.record_audit("editor.get_buffer_content", args, "error");
-                return ToolCallResult::error_text(code, said);
-            }
+            Err(e) => return self.failed("editor.get_buffer_content", args, e),
         };
         let path_buf = PathBuf::from(&path_str);
         let predicted = app
@@ -70,10 +67,7 @@ impl McpServer {
         let ckey = canonical_key(path_str);
         let text = match host.read_text(path, &ckey) {
             Ok(text) => text,
-            Err((code, said)) => {
-                self.record_audit(tool, args, "error");
-                return ToolCallResult::error_text(code, said);
-            }
+            Err(e) => return self.failed(tool, args, e),
         };
         let hash = hex_sha256(text.as_bytes());
         self.session_read_hashes.insert(ckey, hash.clone());
@@ -90,10 +84,7 @@ impl McpServer {
         let path_str =
             match crawrad_mcp::edit::resolve_path(args, app.active_file_path().as_deref()) {
                 Ok(p) => p,
-                Err((code, said)) => {
-                    self.record_audit(tool, args, "error");
-                    return ToolCallResult::error_text(code, said);
-                }
+                Err(e) => return self.failed(tool, args, e),
             };
         let pending = app.has_pending_diff_review(std::path::Path::new(&path_str));
         if let Some(busy) = self.review_busy(pending, tool, args, &path_str) {
@@ -112,10 +103,7 @@ impl McpServer {
         let current = current.unwrap_or_default();
         let after = match crawrad_mcp::edit::splice(&current, args) {
             Ok(after) => after,
-            Err((code, said)) => {
-                self.record_audit(tool, args, "error");
-                return ToolCallResult::error_text(code, said);
-            }
+            Err(e) => return self.failed(tool, args, e),
         };
         let lines = crawrad_mcp::edit::edit_lines_summary(&path_str, &after);
         let gate = !self.disable_diff_review_gate;
@@ -126,6 +114,17 @@ impl McpServer {
             gate,
         );
         self.answer_edit(tool, args, (&path_str, &after), landed, lines)
+    }
+
+    /// Audits a refusal as an error and answers it.
+    fn failed(
+        &mut self,
+        tool: &str,
+        args: &Value,
+        (code, said): (impl Into<String>, impl Into<String>),
+    ) -> ToolCallResult {
+        self.record_audit(tool, args, "error");
+        ToolCallResult::error_text(code, said)
     }
 
     #[note("ide-app-mcp-host-editor-mcpserver-review-busy")]
@@ -154,10 +153,7 @@ impl McpServer {
     ) -> ToolCallResult {
         let review = match landed {
             Ok(review) => review,
-            Err(e) => {
-                self.record_audit(tool, args, "error");
-                return ToolCallResult::error_text("diff-review-error", e);
-            }
+            Err(e) => return self.failed(tool, args, ("diff-review-error", e)),
         };
         self.record_audit(tool, args, "applied");
         if let Some(review) = review {

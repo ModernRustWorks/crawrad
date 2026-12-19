@@ -9,6 +9,8 @@ authors.workspace = true
 
 [dependencies]
 crawrad = { workspace = true }
+crawrad-flow-view = { workspace = true }
+crawrad-game = { workspace = true }
 crawrad-note = { workspace = true }
 crawrad-doc = { workspace = true }
 crawrad-ir = { workspace = true }

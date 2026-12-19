@@ -118,7 +118,7 @@ pub fn build_tools_list_with_registry(
     // 6. Project creation tool
     list.push(ToolDefinition {
         name: "project.create".to_string(),
-        description: "Create a new CrawRAD project from template: gui_app, console_app, library_crate, wasm_app, mobile_app, multiwindow_app, package_plugin, custom_template".to_string(),
+        description: "Create a new CrawRAD project from template: gui_app, console_app, library_crate, wasm_app, multi_platform_app, mobile_app, multiwindow_app, package_plugin, custom_template, game_app".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -132,7 +132,7 @@ pub fn build_tools_list_with_registry(
                 },
                 "template": {
                     "type": "string",
-                    "description": "Template ID: 'gui_app', 'console_app', 'library_crate', 'wasm_app', 'mobile_app', 'multiwindow_app', 'package_plugin', or 'custom_template'"
+                    "description": "Template ID: 'gui_app', 'console_app', 'library_crate', 'wasm_app', 'multi_platform_app', 'mobile_app', 'multiwindow_app', 'package_plugin', 'custom_template', or 'game_app'"
                 },
                 "git_init": {
                     "type": "boolean",
@@ -637,6 +637,15 @@ pub fn build_tools_list_with_registry(
     list.push(ToolDefinition {
         name: "view.get_status_bar".to_string(),
         description: "[Operation: Read] The status bar's cells as drawn: `errors` and `warnings` (rust-analyzer's live count over every file, the same the Explorer colours by; the last build's before the server speaks; `—` before either), `lsp`, `target`, `message`, `selection`, `nodes`, `rev`, `zoom`, `framework`. Does not change the view".to_string(),
+        input_schema: json!({
+            "type": "object",
+            "properties": {}
+        }),
+    });
+
+    list.push(ToolDefinition {
+        name: "view.get_flow".to_string(),
+        description: "[Operation: Read] Returns the open .crawflow flow diagram (file, start, selected, scenes, transitions). Does not change the view".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}

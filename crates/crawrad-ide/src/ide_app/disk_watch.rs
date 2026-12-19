@@ -35,14 +35,7 @@ impl IdeApp {
                     if r.active {
                         let (line, byte) = self.cursor_do_code_view(cx);
                         self.show_center(cx, self.host.center());
-                        self.pousar_cursor(
-                            cx,
-                            &crate::ide_app::PousoCodigo {
-                                linha: line,
-                                start_byte: byte,
-                                end_byte: byte,
-                            },
-                        );
+                        self.pousar_cursor(cx, &crate::ide_app::PousoCodigo::at(line, byte));
                         self.lsp_notificar_salvamento(&r.path);
                         self.status = Some(format!("{} reloaded — changed on disk", r.name));
                     }

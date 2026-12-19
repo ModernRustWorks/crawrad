@@ -28,7 +28,9 @@ impl IdeApp {
 
     pub(crate) fn membro(&self) -> Option<std::path::PathBuf> {
         let host = self.host.active_file();
-        host.and_then(crawrad_project::workspace::document_member)
+        let flow = self.flow_doc.as_ref().map(|d| d.path.as_path());
+        host.or(flow)
+            .and_then(crawrad_project::workspace::document_member)
             .or_else(|| self.code_file_place().2)
     }
 

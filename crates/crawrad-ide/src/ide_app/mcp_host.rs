@@ -119,26 +119,21 @@ impl McpServer {
         params: Value,
         id: Value,
     ) -> JsonRpcResponse {
-        match method.as_str() {
-            "initialize" => {
-                self.record_audit("initialize", &params, "applied");
-                JsonRpcResponse::success(id, crawrad_mcp::protocol::initialize_result())
-            }
-            "notifications/initialized" => {
-                self.record_audit("notifications/initialized", &params, "applied");
-                JsonRpcResponse::success(id, json!({}))
-            }
-            "tools/list" => {
-                self.record_audit("tools/list", &params, "applied");
-                let result = tools_list_result(Some(app.capabilities()));
-                JsonRpcResponse::success(id, result)
-            }
+        let answer = match method.as_str() {
+            "initialize" => Some(crawrad_mcp::protocol::initialize_result()),
+            "notifications/initialized" => Some(json!({})),
+            "tools/list" => Some(tools_list_result(Some(app.capabilities()))),
             "tools/call" => {
                 let call_result = self.handle_tools_call(app, cx, &params);
-                JsonRpcResponse::success(id, json!(call_result))
+                return JsonRpcResponse::success(id, json!(call_result));
             }
-            _ => {
-                self.record_audit(&method, &params, "error");
+            _ => None,
+        };
+        let outcome = if answer.is_some() { "applied" } else { "error" };
+        self.record_audit(&method, &params, outcome);
+        match answer {
+            Some(result) => JsonRpcResponse::success(id, result),
+            None => {
                 JsonRpcResponse::error(id, -32601, format!("Method not found: '{method}'"), None)
             }
         }
@@ -197,6 +192,7 @@ impl McpServer {
             "editor.get_hover" => Some(app.hover_json()),
             "view.get_dialog" => Some(app.dialog_json(cx)),
             "view.get_status_bar" => Some(app.status_bar_json()),
+            "view.get_flow" => Some(crawrad_host::flow_doc::view_answer(app.flow_doc.as_ref())),
             "view.get_terminal" => Some(app.terminal.snapshot()),
             "terminal.send" => Some(app.terminal.send_json(args)),
             "view.get_history" => Some(app.history_tab_json(cx)),
@@ -515,34 +511,20 @@ impl McpServer {
                 text: app.editor_text(),
             };
 
-            if let Err((refusal, outcome)) = action_tool::check_action_enabled(&action, &ctx) {
-                self.record_audit(name, args, outcome);
-                return refusal;
+            if let Err(refused) = action_tool::check_action_enabled(&action, &ctx) {
+                return self.audited(name, args, refused);
             }
 
-            let snap_antes = action_tool::StateSnapshot::capture(
-                app.doc(),
-                app.center().as_str(),
-                app.is_editor_dirty(),
-            );
-
+            let snap_antes = app.action_snapshot();
             let efeito = (action.execute)(&ctx);
-
-            match app.apply_effect(cx, efeito) {
-                Ok(()) => {
-                    let snap_depois = action_tool::StateSnapshot::capture(
-                        app.doc(),
-                        app.center().as_str(),
-                        app.is_editor_dirty(),
-                    );
-                    self.record_audit(name, args, "applied");
-                    action_tool::format_action_result(name, &snap_antes, &snap_depois)
-                }
-                Err(e) => {
-                    self.record_audit(name, args, "error");
-                    ToolCallResult::error_text("effect-error", e)
-                }
-            }
+            let answer = match app.apply_effect(cx, efeito) {
+                Ok(()) => (
+                    action_tool::format_action_result(name, &snap_antes, &app.action_snapshot()),
+                    "applied",
+                ),
+                Err(e) => (ToolCallResult::error_text("effect-error", e), "error"),
+            };
+            self.audited(name, args, answer)
         } else if let Some(cap_id) = app.capabilities().resolve_id(name) {
             let crawrad_args = convert_json_args_to_crawrad(args);
             let active_view = match app.center() {
@@ -552,7 +534,7 @@ impl McpServer {
             };
             let author = crawrad_actions::Author::Agent(format!("mcp-{}", self.session_id));
 
-            match app.dispatch_capability(&cap_id, crawrad_args, author, active_view) {
+            let answer = match app.dispatch_capability(&cap_id, crawrad_args, author, active_view) {
                 Ok(efeito) => {
                     let mut ext_result = app
                         .execute_extension_command_with_args(&cap_id, Some(args.clone()))
@@ -572,17 +554,18 @@ impl McpServer {
                         .collect();
                     let status_msg = efeito.status.clone();
                     let _ = app.apply_effect(cx, efeito);
-                    self.record_audit(name, args, "applied");
-                    action_tool::format_capability_result(&cap_id, status_msg, ext_result, &msgs)
+                    let said = action_tool::format_capability_result(
+                        &cap_id, status_msg, ext_result, &msgs,
+                    );
+                    (said, "applied")
                 }
-                Err(cap_err) => {
-                    self.record_audit(name, args, "rejected");
-                    action_tool::format_capability_error(cap_err)
-                }
-            }
+                Err(cap_err) => (action_tool::format_capability_error(cap_err), "rejected"),
+            };
+            self.audited(name, args, answer)
         } else {
-            self.record_audit(name, args, "error");
-            ToolCallResult::error_text("unknown-tool", format!("Unknown tool: '{name}'"))
+            let said =
+                ToolCallResult::error_text("unknown-tool", format!("Unknown tool: '{name}'"));
+            self.audited(name, args, (said, "error"))
         }
     }
     /// What is waiting in the editor, so the caller can decide knowing what it decides.
@@ -611,27 +594,25 @@ impl McpServer {
         let tool = review_tool::tool_name(accept);
         let path = review_tool::path_asked(args).or_else(|| app.any_reviewed_path());
         let Some(path) = path else {
-            self.record_audit(tool, args, "rejected");
-            return review_tool::no_review(None);
+            return self.audited(tool, args, (review_tool::no_review(None), "rejected"));
         };
+        let shown = path.display().to_string();
         if !app.has_pending_diff_review(&path) {
-            self.record_audit(tool, args, "rejected");
-            return review_tool::no_review(Some(&path.display().to_string()));
+            return self.audited(
+                tool,
+                args,
+                (review_tool::no_review(Some(&shown)), "rejected"),
+            );
         }
-        let outcome = match accept {
+        let answer = match accept {
             true => app.accept_diff_review(cx, &path),
             false => app.reject_diff_review(cx, &path),
         };
-        match outcome {
-            Ok(_) => {
-                self.record_audit(tool, args, "applied");
-                review_tool::decided(&path.display().to_string(), accept)
-            }
-            Err(e) => {
-                self.record_audit(tool, args, "error");
-                review_tool::failed(e)
-            }
-        }
+        let answer = match answer {
+            Ok(_) => (review_tool::decided(&shown, accept), "applied"),
+            Err(e) => (review_tool::failed(e), "error"),
+        };
+        self.audited(tool, args, answer)
     }
 
     #[note("ide-app-mcp-host-mcpserver-wrong-view")]
@@ -679,14 +660,10 @@ impl McpServer {
         }
         let ckey = canonical_key(path_str);
         // Section C: Verify read before edit
-        if let Err((refusal, outcome)) = crawrad_mcp::edit::verify_read_before_edit(
-            &self.session_read_hashes,
-            &ckey,
-            path_str,
-            base_hash,
-        ) {
-            self.record_audit("code.edit", args, outcome);
-            return refusal;
+        let hashes = &self.session_read_hashes;
+        let read = crawrad_mcp::edit::verify_read_before_edit(hashes, &ckey, path_str, base_hash);
+        if let Err(refused) = read {
+            return self.audited("code.edit", args, refused);
         }
         let current = app.host.read_text(std::path::Path::new(path_str), &ckey);
         let edit = (current.unwrap_or_default(), content.to_string());
@@ -697,13 +674,12 @@ impl McpServer {
 
     fn tool_form_read(&mut self, host: &HostModel) -> ToolCallResult {
         let center = host.center().as_str();
-        match crawrad_mcp::form_json::form_read_answer(host.doc(), center, host.is_dirty()) {
-            Ok(res) => {
-                self.record_audit("form.read", &json!({}), "applied");
-                res
-            }
-            Err(refused) => self.audited("form.read", &json!({}), refused),
-        }
+        let answer = crawrad_mcp::form_json::form_read_answer(host.doc(), center, host.is_dirty());
+        self.audited(
+            "form.read",
+            &json!({}),
+            answer.map_or_else(|r| r, |res| (res, "applied")),
+        )
     }
 
     fn tool_project_info(&mut self, host: &HostModel) -> ToolCallResult {

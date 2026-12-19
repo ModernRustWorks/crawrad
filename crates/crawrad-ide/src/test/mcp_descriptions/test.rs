@@ -83,3 +83,26 @@ fn new_project_dialog_cards_match_templates_len() {
         .expect("NEW_PROJECT describes np_c{i}_fav");
     assert_eq!(fav_spec.count, TEMPLATES.len());
 }
+
+/// An agent only asks for the templates `project.create` names: one left out
+/// of the description is a template no agent can create.
+#[test]
+fn project_create_names_every_template() {
+    use crawrad_project::project_template::TEMPLATES;
+
+    let tools = crawrad_mcp::tools::build_tools_list();
+    let create = tools
+        .iter()
+        .find(|t| t.name == "project.create")
+        .expect("project.create is a tool");
+    let template = create.input_schema["properties"]["template"]["description"]
+        .as_str()
+        .expect("the template argument documents itself");
+    for def in TEMPLATES {
+        assert!(
+            create.description.contains(def.id) && template.contains(def.id),
+            "project.create does not name the template `{}`",
+            def.id
+        );
+    }
+}
