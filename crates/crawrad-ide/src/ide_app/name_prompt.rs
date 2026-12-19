@@ -24,10 +24,9 @@ impl IdeApp {
             for (id, text) in ids.into_iter().zip(p.labels()) {
                 dlg.widget(id).set_text(cx, &text);
             }
-            let input = dlg.text_input(id!(rename_input));
-            input.set_visible(cx, p.takes_name());
+            dlg.view(id!(rename_field)).set_visible(cx, p.takes_name());
             if p.focus {
-                input.set_text(cx, &p.text);
+                dlg.text_input(id!(rename_input)).set_text(cx, &p.text);
             }
         }
         self.ui.redraw(cx);

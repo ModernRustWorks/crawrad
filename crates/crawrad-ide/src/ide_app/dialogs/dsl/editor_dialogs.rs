@@ -160,7 +160,7 @@ live_design! {
                     <CrawradDialogBody> {
                         height: Fit,
                         rename_what = <CrawradLabel> { text: "" }
-                        rename_input = <CrawradCampoDenso> { width: Fill }
+                        rename_field = <View> { width: Fill, height: Fit, rename_input = <CrawradCampoDenso> { width: Fill } }
                         rename_preview = <CrawradLabelMuted> { width: Fill, text: "" }
                     }
                     <CrawradDialogFooter> {
