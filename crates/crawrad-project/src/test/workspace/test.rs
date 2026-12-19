@@ -2226,3 +2226,28 @@ fn document_member_recognizes_crawflow_at_member_root() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn project_entry_resolves_game_console_and_empty_workspaces() {
+    // Workspace with one game member -> returns the member's .crawflow.
+    let game_ws = group("crawrad_ws_entry_game", &["my_game"]);
+    let flow = game_ws.join("my_game").join("my_game.crawflow");
+    std::fs::write(&flow, "{}").unwrap();
+    std::fs::write(game_ws.join("my_game/src/main.rs"), "fn main() {}\n").unwrap();
+    assert_eq!(project_entry(&game_ws), Some(flow));
+    let _ = std::fs::remove_dir_all(&game_ws);
+
+    // Workspace with a console member -> returns the member's src/main.rs.
+    let console_ws = group("crawrad_ws_entry_console", &["cli"]);
+    let main_rs = console_ws.join("cli/src/main.rs");
+    std::fs::write(&main_rs, "fn main() {}\n").unwrap();
+    assert_eq!(project_entry(&console_ws), Some(main_rs));
+    let _ = std::fs::remove_dir_all(&console_ws);
+
+    // Empty folder -> None.
+    let empty = std::env::temp_dir().join(format!("crawrad_ws_entry_empty_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&empty);
+    std::fs::create_dir_all(&empty).unwrap();
+    assert_eq!(project_entry(&empty), None);
+    let _ = std::fs::remove_dir_all(&empty);
+}

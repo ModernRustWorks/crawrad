@@ -132,6 +132,79 @@ fn sources_on_disk(member: &Path) -> Vec<String> {
         .collect()
 }
 
+/// Lists a game member's files with ownership from its flow.
+#[note("explorer-model-game-lines")]
+pub fn game_lines(member: &Path) -> Vec<Line> {
+    let plan: Vec<Arquivo> = crate::workspace::member_flows(member)
+        .into_iter()
+        .next()
+        .and_then(|flow_path| std::fs::read_to_string(flow_path).ok())
+        .and_then(|text| crawrad_game::Flow::from_json(&text).ok())
+        .and_then(|flow| {
+            let crate_name = crate::generator::package_name_in(member).replace('-', "_");
+            crawrad_game::emit(&flow, &crate_name).ok()
+        })
+        .unwrap_or_default();
+
+    let planned: BTreeSet<&Path> = plan.iter().map(|a| a.caminho.as_path()).collect();
+    let mut lines: Vec<Line> = plan
+        .iter()
+        .map(|a| Line {
+            path: a.caminho.clone(),
+            owner: Some(a.dono),
+            state: if member.join(&a.caminho).is_file() {
+                FileState::OnDisk
+            } else {
+                FileState::Pending
+            },
+        })
+        .collect();
+
+    if member.join(MANIFEST).is_file() {
+        lines.push(Line {
+            path: PathBuf::from(MANIFEST),
+            owner: Some(Dono::Usuario),
+            state: FileState::User,
+        });
+    }
+
+    for path in recursive_sources_on_disk(member) {
+        if planned.contains(path.as_path()) {
+            continue;
+        }
+        lines.push(Line {
+            path,
+            owner: Some(Dono::Usuario),
+            state: FileState::User,
+        });
+    }
+
+    lines.sort_by(|a, b| a.path.cmp(&b.path));
+    lines
+}
+
+fn recursive_sources_on_disk(member: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![member.join("src")];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.is_file()
+                && path.extension().and_then(|e| e.to_str()) == Some("rs")
+                && let Ok(rel) = path.strip_prefix(member)
+            {
+                out.push(rel.to_path_buf());
+            }
+        }
+    }
+    out
+}
+
 // -------------------------------------------------------------------- the group
 
 #[note("explorer-model-membernode")]

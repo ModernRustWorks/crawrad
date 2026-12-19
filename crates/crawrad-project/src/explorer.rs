@@ -64,6 +64,7 @@ pub use rows::CHILD;
 
 use rows::caption::Caption;
 use rows::file::File;
+use rows::flow::Flow;
 use rows::form::Form;
 use rows::group::{GroupName, GroupPath};
 use rows::legend::Legend;
@@ -98,6 +99,10 @@ pub const CAPTION_WORKSPACE: &str = "Workspace";
 
 #[note("explorer-caption-forms")]
 pub const CAPTION_FORMS: &str = "Forms";
+
+/// The caption above the game flow of a member.
+#[note("explorer-caption-game")]
+pub const CAPTION_GAME: &str = "Game";
 
 #[note("explorer-caption-legend")]
 pub const CAPTION_LEGEND: &str = "What the badges mean";
@@ -465,6 +470,17 @@ fn member_body(out: &mut Vec<Row>, m: &model::MemberNode, view: &View, lines: &[
                 view.document.is_some_and(|d| model::same_location(d, f)),
             )));
         }
+    } else {
+        let flows = workspace::member_flows(&m.folder);
+        if !flows.is_empty() {
+            out.push(Box::new(Caption::new(CAPTION_GAME, CHILD)));
+            for f in &flows {
+                out.push(Box::new(Flow::new(f, model::name_of(f))));
+            }
+            let game = model::game_lines(&m.folder);
+            push_member_file_rows(out, &m.folder, view, &game);
+            return;
+        }
     }
 
     // **The decision is not taken here.** `member_files` answers "may
@@ -489,6 +505,10 @@ fn member_body(out: &mut Vec<Row>, m: &model::MemberNode, view: &View, lines: &[
         Err(model::Silence::Empty) => return,
     };
 
+    push_member_file_rows(out, &m.folder, view, lines);
+}
+
+fn push_member_file_rows(out: &mut Vec<Row>, member: &Path, view: &View, lines: &[model::Line]) {
     out.push(Box::new(Summary::new(model::summary(lines), CHILD)));
 
     // Grouped by folder and nothing more: one level of grouping says where the
@@ -503,7 +523,7 @@ fn member_body(out: &mut Vec<Row>, m: &model::MemberNode, view: &View, lines: &[
             }
             folder = Some(dir);
         }
-        let that_path = m.folder.join(&l.path);
+        let that_path = member.join(&l.path);
         let problems = Problems::of(view.problems, &that_path);
         let unsaved = view.unsaved.contains(&problems::key(&that_path));
         let file = File::new(&l.path, l.state, l.owner, CHILD)
@@ -620,6 +640,7 @@ pub fn sample_rows() -> Vec<Row> {
             "form_main.crawform",
             true,
         )),
+        Box::new(Flow::new(Path::new("game.crawflow"), "game.crawflow")),
         Box::new(Summary::new("1 file", CHILD)),
         Box::new(Section::new(CAPTION_LEGEND, false, ACTION_TOGGLE_LEGEND)),
         Box::new(Section::new(CAPTION_LEGEND, true, ACTION_TOGGLE_LEGEND)),
