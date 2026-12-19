@@ -7,14 +7,14 @@ author:
 created: 
 title: "FlowDoc::edit"
 tags: []
-signature: "pub fn edit(& mut self , e : FlowEdit) -> Result < () , String >"
+signature: "pub fn edit(& mut self , e : FlowEdit) -> Result < Option < (PathBuf , Option < String >) > , String >"
 ---
 
-Applies a widget `FlowEdit` to the document and persists it to disk.
+Applies a canvas `FlowEdit`; a wired event answers the file to open.
 
 # Errors
 
-Returns an error if the scene index is out of range or the underlying edit fails.
+Returns an error if the index is out of range or the underlying edit fails.
 
 # Examples
 
@@ -24,5 +24,6 @@ use crawrad_flow_view::FlowEdit;
 use crawrad_host::flow_doc::FlowDoc;
 
 let mut doc = FlowDoc::open(Path::new("game.crawflow")).unwrap();
-let _ = doc.edit(FlowEdit::AddScene);
+let target = doc.edit(FlowEdit::AddScene).unwrap();
+assert!(target.is_none());
 ```

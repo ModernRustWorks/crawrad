@@ -18,6 +18,6 @@ Returns the MCP tool definitions for `flow.*` operations in catalogue order.
 use crawrad_mcp::flow_tool::definitions;
 
 let defs = definitions();
-assert_eq!(defs.len(), 9);
+assert_eq!(defs.len(), 11);
 assert_eq!(defs[0].name, "flow.add_scene");
 ```

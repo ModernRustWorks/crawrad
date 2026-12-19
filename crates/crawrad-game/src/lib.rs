@@ -9,7 +9,8 @@ pub mod picture;
 pub mod validate;
 
 pub use edit::{
-    add_scene, add_transition, move_scene, remove_scene, remove_transition, rename_scene, set_start,
+    add_scene, add_transition, move_scene, next_free_trigger, parse_trigger, remove_scene,
+    remove_transition, rename_scene, set_start, set_trigger, wire_event,
 };
 pub use emit::{dependencies, emit};
 pub use flow::{

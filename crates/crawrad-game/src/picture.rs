@@ -88,6 +88,7 @@ pub fn picture(flow: &Flow, selected: Option<usize>) -> FlowPicture {
         nodes,
         arrows,
         selected: selected.filter(|&i| i < flow.scenes.len()),
+        selected_arrow: None,
         scene_events,
     };
     pic.route_arrows();

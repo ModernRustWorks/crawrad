@@ -1,4 +1,4 @@
-use crate::{FlowArrow, FlowNode, FlowPicture, FlowRect};
+use crate::{FlowArrow, FlowNode, FlowPicture, FlowRect, PORT_RADIUS, pill_width};
 
 #[test]
 fn rect_contains_includes_edges_and_excludes_outside() {
@@ -193,4 +193,86 @@ fn backward_arrow_runs_under_a_box_standing_in_its_way() {
         "the run at y={run_y} crosses the box at 300..360"
     );
     assert_eq!(pic.arrows[0].label_at.1, run_y);
+}
+
+#[test]
+fn port_at_hits_within_radius_plus_margin_and_misses_outside() {
+    let pic = FlowPicture {
+        nodes: vec![FlowNode {
+            rect: FlowRect {
+                x: 100.0,
+                y: 50.0,
+                w: 200.0,
+                h: 80.0,
+            },
+            title: "Title".into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let (px, py) = pic.nodes[0].port();
+    assert_eq!((px, py), (300.0, 90.0));
+    assert_eq!(pic.port_at(px, py), Some(0));
+    assert_eq!(pic.port_at(px + PORT_RADIUS + 2.5, py), Some(0));
+    assert_eq!(pic.port_at(px + PORT_RADIUS + 4.0, py), None);
+}
+
+#[test]
+fn arrow_at_hits_pill_or_line_and_misses_far_away() {
+    let pic = FlowPicture {
+        nodes: vec![
+            FlowNode {
+                title: "Title".into(),
+                ..Default::default()
+            },
+            FlowNode {
+                title: "Play".into(),
+                ..Default::default()
+            },
+        ],
+        arrows: vec![FlowArrow {
+            from: 0,
+            to: 1,
+            points: vec![(100.0, 100.0), (300.0, 100.0)],
+            label: "Key Space".into(),
+            label_at: (200.0, 100.0),
+        }],
+        ..Default::default()
+    };
+    assert_eq!(pill_width("Key Space"), 9.0 * 6.8 + 16.0);
+    // Pill hit (within 20px height, outside 5px line tolerance).
+    assert_eq!(pic.arrow_at(200.0, 108.0), Some(0));
+    // Line hit away from the pill.
+    assert_eq!(pic.arrow_at(120.0, 104.0), Some(0));
+    // Far away miss.
+    assert_eq!(pic.arrow_at(120.0, 130.0), None);
+}
+
+#[test]
+fn transition_title_and_panel_title_reflect_selected_arrow() {
+    let mut pic = FlowPicture {
+        nodes: vec![
+            FlowNode {
+                title: "Title".into(),
+                ..Default::default()
+            },
+            FlowNode {
+                title: "Play".into(),
+                ..Default::default()
+            },
+        ],
+        arrows: vec![FlowArrow {
+            from: 0,
+            to: 1,
+            ..Default::default()
+        }],
+        selected: Some(0),
+        selected_arrow: Some(0),
+        ..Default::default()
+    };
+    assert_eq!(pic.transition_title(), "Transition Title \u{2192} Play");
+    assert_eq!(pic.panel_title(), "Transition Title \u{2192} Play");
+    pic.selected_arrow = None;
+    assert_eq!(pic.transition_title(), "");
+    assert_eq!(pic.panel_title(), "Title Scene");
 }

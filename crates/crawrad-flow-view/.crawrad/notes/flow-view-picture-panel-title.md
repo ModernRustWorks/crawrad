@@ -10,7 +10,7 @@ tags: []
 signature: "pub fn panel_title(& self) -> String"
 ---
 
-The events column's title: `"<Scene> Scene"`, or empty with no selection.
+The side column's title for the selected transition or scene.
 
 # Examples
 

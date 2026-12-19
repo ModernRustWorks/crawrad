@@ -281,7 +281,7 @@ pub(crate) fn is_upper_camel(name: &str) -> bool {
     first.is_ascii_uppercase() && chars.all(|c| c.is_ascii_alphanumeric()) && !is_rust_keyword(name)
 }
 
-fn is_snake_case(name: &str) -> bool {
+pub(crate) fn is_snake_case(name: &str) -> bool {
     let mut chars = name.chars();
     let Some(first) = chars.next() else {
         return false;

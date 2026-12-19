@@ -1,5 +1,6 @@
 use crate::edit::{
-    add_scene, add_transition, move_scene, remove_scene, remove_transition, rename_scene, set_start,
+    add_scene, add_transition, move_scene, next_free_trigger, parse_trigger, remove_scene,
+    remove_transition, rename_scene, set_start, set_trigger, wire_event,
 };
 use crate::flow::{Flow, Key, Scene, Transition, Trigger};
 
@@ -98,4 +99,141 @@ fn add_and_remove_transition_validate_and_reject_duplicates() {
 
     let err = remove_transition(&mut flow, 9).unwrap_err();
     assert!(err.contains("0..1"), "{err}");
+}
+
+#[test]
+fn set_trigger_validates_index_timer_and_duplicates() {
+    let mut flow = sample_flow();
+    add_transition(&mut flow, "Title", "Playing", Trigger::Timer(2.0)).unwrap();
+
+    set_trigger(&mut flow, 1, Trigger::Timer(5.0)).unwrap();
+    assert_eq!(flow.transitions[1].trigger, Trigger::Timer(5.0));
+
+    // Setting to the same trigger it already has is allowed.
+    set_trigger(&mut flow, 1, Trigger::Timer(5.0)).unwrap();
+
+    // Duplicate of another transition is refused.
+    let dup = set_trigger(&mut flow, 1, Trigger::Key(Key::Space)).unwrap_err();
+    assert!(dup.contains("already exists"), "{dup}");
+
+    let bad_timer = set_trigger(&mut flow, 1, Trigger::Timer(0.0)).unwrap_err();
+    assert!(bad_timer.contains("greater than 0"), "{bad_timer}");
+
+    let oob = set_trigger(&mut flow, 9, Trigger::Key(Key::Enter)).unwrap_err();
+    assert!(oob.contains("0..2"), "{oob}");
+}
+
+#[test]
+fn parse_trigger_accepts_all_forms_and_round_trips_labels() {
+    use crate::picture::picture;
+
+    assert_eq!(
+        parse_trigger("Key Space").unwrap(),
+        Trigger::Key(Key::Space)
+    );
+    assert_eq!(parse_trigger("  space ").unwrap(), Trigger::Key(Key::Space));
+    assert_eq!(
+        parse_trigger("KEY enter").unwrap(),
+        Trigger::Key(Key::Enter)
+    );
+    assert_eq!(parse_trigger("After 3 s").unwrap(), Trigger::Timer(3.0));
+    assert_eq!(parse_trigger("after 2.5s").unwrap(), Trigger::Timer(2.5));
+    assert_eq!(parse_trigger("Timer 3").unwrap(), Trigger::Timer(3.0));
+    assert_eq!(parse_trigger("3 s").unwrap(), Trigger::Timer(3.0));
+    assert_eq!(
+        parse_trigger("If ball_lost").unwrap(),
+        Trigger::Condition("ball_lost".into())
+    );
+    assert_eq!(
+        parse_trigger("condition game_over").unwrap(),
+        Trigger::Condition("game_over".into())
+    );
+
+    // Round-trip every label form produced by picture().
+    let mut flow = sample_flow();
+    add_transition(&mut flow, "Title", "Playing", Trigger::Timer(3.0)).unwrap();
+    add_transition(&mut flow, "Title", "Playing", Trigger::Timer(2.5)).unwrap();
+    add_transition(
+        &mut flow,
+        "Title",
+        "Playing",
+        Trigger::Condition("won_round".into()),
+    )
+    .unwrap();
+    let pic = picture(&flow, None);
+    for (tr, arrow) in flow.transitions.iter().zip(pic.arrows.iter()) {
+        assert_eq!(
+            parse_trigger(&arrow.label).unwrap(),
+            tr.trigger,
+            "{}",
+            arrow.label
+        );
+    }
+
+    for bad in [
+        "",
+        "Key Unknown",
+        "After 0 s",
+        "After -2 s",
+        "If BadName",
+        "If fn",
+    ] {
+        let err = parse_trigger(bad).unwrap_err();
+        assert!(
+            err.contains("Key Space") && err.contains("After 3 s"),
+            "{bad}: {err}"
+        );
+    }
+}
+
+#[test]
+fn next_free_trigger_skips_used_triggers() {
+    let mut flow = sample_flow();
+    assert_eq!(
+        next_free_trigger(&flow, "Title", "Playing"),
+        Trigger::Key(Key::Enter)
+    );
+    add_transition(&mut flow, "Title", "Playing", Trigger::Key(Key::Enter)).unwrap();
+    assert_eq!(
+        next_free_trigger(&flow, "Title", "Playing"),
+        Trigger::Timer(2.0)
+    );
+    add_transition(&mut flow, "Title", "Playing", Trigger::Timer(2.0)).unwrap();
+    assert_eq!(
+        next_free_trigger(&flow, "Title", "Playing"),
+        Trigger::Timer(3.0)
+    );
+    // Different pair starts fresh at Key(Space).
+    assert_eq!(
+        next_free_trigger(&flow, "Playing", "Title"),
+        Trigger::Key(Key::Space)
+    );
+}
+
+#[test]
+fn wire_event_sets_handler_is_idempotent_and_validates() {
+    let mut flow = sample_flow();
+    assert_eq!(
+        wire_event(&mut flow, "Title", "OnEnter").unwrap(),
+        "title_on_enter"
+    );
+    assert_eq!(flow.scenes[0].on_enter.as_deref(), Some("title_on_enter"));
+
+    // Idempotent when already wired.
+    flow.scenes[0].on_update = Some("custom_tick".into());
+    assert_eq!(
+        wire_event(&mut flow, "Title", "OnUpdate").unwrap(),
+        "custom_tick"
+    );
+
+    assert_eq!(
+        wire_event(&mut flow, "Playing", "OnExit").unwrap(),
+        "playing_on_exit"
+    );
+
+    let bad_scene = wire_event(&mut flow, "Nope", "OnEnter").unwrap_err();
+    assert!(bad_scene.contains("Title, Playing"), "{bad_scene}");
+
+    let bad_ev = wire_event(&mut flow, "Title", "OnKey Space").unwrap_err();
+    assert!(bad_ev.contains("OnEnter, OnUpdate and OnExit"), "{bad_ev}");
 }

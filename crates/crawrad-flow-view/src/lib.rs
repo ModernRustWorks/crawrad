@@ -10,6 +10,18 @@ use crawrad_note::note;
 const BACKWARD_DROP: f64 = 30.0;
 const SELF_LOOP_RISE: f64 = 28.0;
 const LABEL_STACK_DY: f64 = 20.0;
+const PILL_PAD_X: f64 = 8.0;
+const PILL_HEIGHT: f64 = 20.0;
+
+/// Radius of each scene box's right-edge transition port in canvas pixels.
+#[note("flow-view-port-radius")]
+pub const PORT_RADIUS: f64 = 5.0;
+
+/// Width of an arrow's trigger pill in canvas pixels.
+#[note("flow-view-pill-width")]
+pub fn pill_width(label: &str) -> f64 {
+    (label.chars().count() as f64) * 6.8 + PILL_PAD_X * 2.0
+}
 
 /// Axis-aligned rectangle in flow canvas coordinates.
 #[note("flow-view-rect")]
@@ -51,6 +63,11 @@ pub enum FlowEdit {
     Remove(usize),
     MakeStart(usize),
     Move(usize, f64, f64),
+    Connect(usize, usize),
+    SelectTransition(usize),
+    Retrigger(usize, String),
+    Disconnect(usize),
+    Wire(usize, String),
 }
 
 /// One row in the right-hand scene events list.
@@ -68,8 +85,17 @@ pub struct FlowPicture {
     pub nodes: Vec<FlowNode>,
     pub arrows: Vec<FlowArrow>,
     pub selected: Option<usize>,
+    pub selected_arrow: Option<usize>,
     /// The events of every scene, by node index.
     pub scene_events: Vec<Vec<FlowEventRow>>,
+}
+
+impl FlowNode {
+    /// Center of the transition port on the middle of the node's right edge.
+    #[note("flow-view-node-port")]
+    pub fn port(&self) -> (f64, f64) {
+        (self.rect.x + self.rect.w, self.rect.y + self.rect.h * 0.5)
+    }
 }
 
 impl FlowRect {
@@ -89,11 +115,26 @@ impl FlowPicture {
         }
     }
 
-    /// The events column's title: `"<Scene> Scene"`, or empty with no selection.
+    /// The side column's title for the selected transition or scene.
     #[note("flow-view-picture-panel-title")]
     pub fn panel_title(&self) -> String {
+        if self.selected_arrow.is_some() {
+            return self.transition_title();
+        }
         let node = self.selected.and_then(|i| self.nodes.get(i));
         node.map_or_else(String::new, |n| format!("{} Scene", n.title))
+    }
+
+    /// Title `"Transition <From> → <To>"` for `selected_arrow`, or empty.
+    #[note("flow-view-picture-transition-title")]
+    pub fn transition_title(&self) -> String {
+        let Some(arrow) = self.selected_arrow.and_then(|i| self.arrows.get(i)) else {
+            return String::new();
+        };
+        let (Some(from), Some(to)) = (self.nodes.get(arrow.from), self.nodes.get(arrow.to)) else {
+            return String::new();
+        };
+        format!("Transition {} \u{2192} {}", from.title, to.title)
     }
 
     /// The selected scene's events, or none.
@@ -107,6 +148,41 @@ impl FlowPicture {
     #[note("flow-view-picture-node-at")]
     pub fn node_at(&self, x: f64, y: f64) -> Option<usize> {
         self.nodes.iter().rposition(|n| n.rect.contains(x, y))
+    }
+
+    /// The node whose port is within `PORT_RADIUS + 3.0` of `(x, y)`, topmost first.
+    #[note("flow-view-picture-port-at")]
+    pub fn port_at(&self, x: f64, y: f64) -> Option<usize> {
+        let limit = PORT_RADIUS + 3.0;
+        self.nodes.iter().rposition(|n| {
+            let (px, py) = n.port();
+            (x - px).hypot(y - py) <= limit
+        })
+    }
+
+    /// The arrow whose label pill or line is hit at `(x, y)`, topmost first.
+    #[note("flow-view-picture-arrow-at")]
+    pub fn arrow_at(&self, x: f64, y: f64) -> Option<usize> {
+        if let Some(i) = self.arrows.iter().rposition(|a| {
+            if a.label.is_empty() {
+                return false;
+            }
+            let w = pill_width(&a.label);
+            FlowRect {
+                x: a.label_at.0 - w * 0.5,
+                y: a.label_at.1 - PILL_HEIGHT * 0.5,
+                w,
+                h: PILL_HEIGHT,
+            }
+            .contains(x, y)
+        }) {
+            return Some(i);
+        }
+        self.arrows.iter().rposition(|a| {
+            a.points
+                .windows(2)
+                .any(|seg| point_to_segment_dist(x, y, seg[0], seg[1]) <= 5.0)
+        })
     }
 
     /// The size the canvas needs to show every node and arrow, plus a 60 px margin.
@@ -148,6 +224,18 @@ impl FlowPicture {
             arrow.label_at = label_at;
         }
     }
+}
+
+fn point_to_segment_dist(px: f64, py: f64, a: (f64, f64), b: (f64, f64)) -> f64 {
+    let dx = b.0 - a.0;
+    let dy = b.1 - a.1;
+    let len_sq = dx * dx + dy * dy;
+    if len_sq <= f64::EPSILON {
+        return (px - a.0).hypot(py - a.1);
+    }
+    let t = ((px - a.0) * dx + (py - a.1) * dy) / len_sq;
+    let t = t.clamp(0.0, 1.0);
+    (px - (a.0 + t * dx)).hypot(py - (a.1 + t * dy))
 }
 
 fn route_arrow(
