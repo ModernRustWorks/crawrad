@@ -519,7 +519,7 @@ fn push_member_file_rows(out: &mut Vec<Row>, member: &Path, view: &View, lines: 
         let dir = l.path.parent().unwrap_or(Path::new("")).to_path_buf();
         if folder.as_deref() != Some(dir.as_path()) {
             if let Some(label) = model::folder_label(&dir) {
-                out.push(Box::new(Caption::new(label, CHILD)));
+                out.push(Box::new(Caption::new(label, CHILD).at(dir.clone())));
             }
             folder = Some(dir);
         }

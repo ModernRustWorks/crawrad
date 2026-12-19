@@ -1,7 +1,7 @@
 //! Unit tests for pure Explorer operations.
 
 use super::{Folds, delete_path, resolve_path, target_folder};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[test]
 fn resolve_path_returns_base_for_empty() {
@@ -182,6 +182,17 @@ fn explorer_rows_for_game_member_show_game_caption_flow_and_files() {
         out.iter().any(|r| r.template() == "Summary"),
         "Summary row missing"
     );
+    // A right-click on a folder line acts on that folder, not on the member's root.
+    let folder = out
+        .iter()
+        .find(|r| r.template() == "Caption" && r.text() == "src/game/")
+        .expect("src/game/ line missing");
+    assert_eq!(
+        folder.item_target(),
+        Some((PathBuf::from("src/game"), true))
+    );
+    let game = out.iter().find(|r| r.text() == CAPTION_GAME).unwrap();
+    assert_eq!(game.item_target(), None);
     assert!(
         out.iter()
             .any(|r| r.template() == "Caption" && r.text() == "src/game/"),
