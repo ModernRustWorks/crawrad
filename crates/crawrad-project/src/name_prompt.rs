@@ -11,6 +11,8 @@ pub enum NameAsk {
     NewFile(PathBuf),
     NewFolder(PathBuf),
     Rename(PathBuf),
+    /// Not a name: the same dialog asks before deleting, with no field.
+    Delete(PathBuf),
 }
 
 /// What one round of the dialog's events came to.
@@ -39,17 +41,19 @@ impl NamePrompt {
             NameAsk::NewFile(f) => NameAsk::NewFile(tidy(&f)),
             NameAsk::NewFolder(f) => NameAsk::NewFolder(tidy(&f)),
             NameAsk::Rename(p) => NameAsk::Rename(tidy(&p)),
+            NameAsk::Delete(p) => NameAsk::Delete(tidy(&p)),
         };
         let text = match &ask {
             NameAsk::NewFile(_) => "new_file.rs".to_string(),
             NameAsk::NewFolder(_) => "new_folder".to_string(),
-            NameAsk::Rename(p) => file_name(p),
+            NameAsk::Rename(p) | NameAsk::Delete(p) => file_name(p),
         };
+        let focus = !matches!(ask, NameAsk::Delete(_));
         Self {
             ask,
             text,
             message: String::new(),
-            focus: true,
+            focus,
         }
     }
 
@@ -58,7 +62,13 @@ impl NamePrompt {
             NameAsk::NewFile(_) => "New File",
             NameAsk::NewFolder(_) => "New Folder",
             NameAsk::Rename(_) => "Rename",
+            NameAsk::Delete(_) => "Delete",
         }
+    }
+
+    /// Whether the dialog shows the name field: Delete only asks yes or no.
+    pub fn takes_name(&self) -> bool {
+        !matches!(self.ask, NameAsk::Delete(_))
     }
 
     /// The line above the field.
@@ -67,12 +77,17 @@ impl NamePrompt {
             NameAsk::NewFile(f) => format!("File name, inside {}", f.display()),
             NameAsk::NewFolder(f) => format!("Folder name, inside {}", f.display()),
             NameAsk::Rename(p) => format!("Rename `{}` to", file_name(p)),
+            NameAsk::Delete(p) if p.is_dir() => {
+                format!("Delete the folder `{}` and everything in it?", file_name(p))
+            }
+            NameAsk::Delete(p) => format!("Delete `{}`?", file_name(p)),
         }
     }
 
     pub fn primary(&self) -> &'static str {
         match self.ask {
             NameAsk::Rename(_) => "Rename",
+            NameAsk::Delete(_) => "Delete",
             _ => "Create",
         }
     }
@@ -88,11 +103,15 @@ impl NamePrompt {
             }
             NameAsk::NewFolder(_) => "A path like `assets/sounds` creates both folders".into(),
             NameAsk::Rename(_) => "The item stays in its folder".into(),
+            NameAsk::Delete(_) => "It is deleted from the disk: this cannot be undone".into(),
         }
     }
 
     /// Where the typed name leads, or why it cannot lead anywhere.
     pub fn destination(&self) -> Result<PathBuf, String> {
+        if let NameAsk::Delete(p) = &self.ask {
+            return Ok(p.clone());
+        }
         let name = self.text.trim();
         if name.is_empty() {
             return Err("Type a name".into());
@@ -109,6 +128,7 @@ impl NamePrompt {
                 p.parent().map(Path::to_path_buf).unwrap_or_default()
             }
             NameAsk::Rename(_) => return Err("Rename takes a name, not a path".into()),
+            NameAsk::Delete(_) => unreachable!("answered above"),
         };
         let dest = tidy(&base.join(rel));
         if dest.exists() {
@@ -130,6 +150,8 @@ impl NamePrompt {
             }
             NameAsk::NewFolder(_) => std::fs::create_dir_all(&dest).map_err(io)?,
             NameAsk::Rename(from) => std::fs::rename(from, &dest).map_err(io)?,
+            NameAsk::Delete(p) if p.is_dir() => std::fs::remove_dir_all(p).map_err(io)?,
+            NameAsk::Delete(p) => std::fs::remove_file(p).map_err(io)?,
         }
         Ok(dest)
     }
@@ -164,6 +186,7 @@ impl NamePrompt {
     pub fn done(&self, path: &Path) -> String {
         let verb = match self.ask {
             NameAsk::Rename(_) => "Renamed to",
+            NameAsk::Delete(_) => "Deleted",
             _ => "Created",
         };
         format!("{verb} {}", path.display())

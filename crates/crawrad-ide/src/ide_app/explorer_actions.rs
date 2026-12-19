@@ -257,20 +257,6 @@ impl IdeApp {
         self.status = Some(format!("Copied relative path: {text}"));
     }
 
-    pub(super) fn apagar_item(&mut self, cx: &mut Cx, p: &std::path::Path) {
-        let target = self.resolver_caminho_do_explorer(p);
-        match explorer::delete_path(&target) {
-            Ok(()) => {
-                self.status = Some(format!("Deleted {}", target.display()));
-                self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
-                self.ui.redraw(cx);
-            }
-            Err(e) => {
-                self.status = Some(format!("Failed to delete {}: {e}", target.display()));
-            }
-        }
-    }
-
     #[note("ide-app-explorer-actions-ideapp-aplicar-dobra-do-explorer")]
     pub(super) fn aplicar_dobra_do_explorer(
         &mut self,
@@ -302,7 +288,10 @@ impl IdeApp {
                 let target = self.resolver_caminho_do_explorer(&p);
                 self.ask_name(cx, crawrad_project::name_prompt::NameAsk::Rename(target));
             }
-            Cmd::Delete(p) => self.apagar_item(cx, &p),
+            Cmd::Delete(p) => {
+                let target = self.resolver_caminho_do_explorer(&p);
+                self.ask_name(cx, crawrad_project::name_prompt::NameAsk::Delete(target));
+            }
             Cmd::Refresh => self.status = Some("Explorer refreshed".into()),
             Cmd::CollapseAll => {
                 self.folds.collapse_all(d, m);

@@ -1,6 +1,6 @@
 //! Unit tests for pure Explorer operations.
 
-use super::{Folds, delete_path, resolve_path, target_folder};
+use super::{Folds, resolve_path, target_folder};
 use std::path::{Path, PathBuf};
 
 #[test]
@@ -55,20 +55,6 @@ fn folds_sections_returns_consistent_state() {
     assert!(!s.outline);
     assert!(!s.timeline);
     assert!(!s.dependencies);
-}
-
-#[test]
-fn delete_path_removes_file_and_dir() {
-    let tmp = std::env::temp_dir().join("crawrad_test_delete_path");
-    let _ = std::fs::remove_dir_all(&tmp);
-    let _ = std::fs::create_dir_all(&tmp);
-    let file = tmp.join("test.txt");
-    let _ = std::fs::write(&file, "hello");
-    assert!(file.exists());
-    assert!(delete_path(&file).is_ok());
-    assert!(!file.exists());
-    assert!(delete_path(&tmp).is_ok());
-    assert!(!tmp.exists());
 }
 
 #[test]

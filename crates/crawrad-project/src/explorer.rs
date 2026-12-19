@@ -702,17 +702,6 @@ pub fn target_folder(base: Option<&Path>, p: Option<&Path>) -> PathBuf {
     }
 }
 
-/// Deletes a file or a whole folder.
-pub fn delete_path(target: &Path) -> std::io::Result<()> {
-    if target.is_file() {
-        std::fs::remove_file(target)
-    } else if target.is_dir() {
-        std::fs::remove_dir_all(target)
-    } else {
-        Ok(())
-    }
-}
-
 /// Shows the path in the system's file manager.
 pub fn reveal_in_file_manager(target: &Path) {
     #[cfg(windows)]

@@ -134,3 +134,31 @@ fn the_path_shown_and_made_has_one_kind_of_separator() {
     assert!(!p.what().contains(other), "{}", p.what());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn delete_asks_first_and_only_deletes_when_confirmed() {
+    let dir = scratch("delete");
+    let file = dir.join("gone.rs");
+    std::fs::write(&file, "").unwrap();
+    let mut p = NamePrompt::new(NameAsk::Delete(file.clone()));
+    assert!(!p.takes_name() && !p.focus);
+    assert_eq!((p.title(), p.primary()), ("Delete", "Delete"));
+    assert_eq!(p.what(), "Delete `gone.rs`?");
+    assert!(p.hint().contains("cannot be undone"));
+    assert_eq!(p.answer(None, false, false), Answer::Open);
+    assert_eq!(p.answer(None, true, false), Answer::Closed);
+    assert!(file.exists(), "nothing is deleted before the button");
+    let done = format!("Deleted {}", file.display());
+    assert_eq!(
+        p.answer(None, false, true),
+        Answer::Done(file.clone(), done)
+    );
+    assert!(!file.exists());
+    let folder = dir.join("sub");
+    std::fs::create_dir_all(folder.join("deep")).unwrap();
+    let p = NamePrompt::new(NameAsk::Delete(folder.clone()));
+    assert_eq!(p.what(), "Delete the folder `sub` and everything in it?");
+    p.apply().unwrap();
+    assert!(!folder.exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
