@@ -296,7 +296,9 @@ fn center_tab_strip_uses_same_views() {
     // THIS form, through the SAME path as `F12` — a second path
     // would open two tabs for the same file.
     assert!(
-        c.contains("Some(form)=>self.abrir_no_editor(cx,source::unit_path(&form)),"),
+        c.contains(
+            "matchcrawrad_host::flow_doc::code_tab_file(center,flow,self.host.active_file())"
+        ) && c.contains("Some(unit)=>self.abrir_no_editor(cx,unit),"),
         "footer `Code` stopped opening form unit through single \
          gateway. With a second gateway, same unit opens in two tabs"
     );

@@ -25,6 +25,7 @@ pub mod editor_chords;
 pub mod editor_footer;
 pub mod editor_tabs;
 pub mod find;
+pub mod flow_doc;
 pub mod history;
 pub mod history_view;
 pub mod hover_card;
@@ -75,6 +76,8 @@ pub enum ViewCenter {
     Translations,
     /// The Welcome page: the recent projects, with no form in front.
     Welcome,
+    /// The game flow canvas of a `.crawflow` file.
+    Flow,
 }
 
 impl ViewCenter {
@@ -98,9 +101,12 @@ impl ViewCenter {
         use crawrad_project::source::CenterView;
         match self {
             Self::Code | Self::History => CenterView::Code,
-            Self::FormSource | Self::Design | Self::Sizes | Self::Translations | Self::Welcome => {
-                CenterView::FormSource
-            }
+            Self::FormSource
+            | Self::Design
+            | Self::Sizes
+            | Self::Translations
+            | Self::Welcome
+            | Self::Flow => CenterView::FormSource,
         }
     }
 
@@ -114,6 +120,7 @@ impl ViewCenter {
             Self::Sizes => "sizes",
             Self::Translations => "translations",
             Self::Welcome => "welcome",
+            Self::Flow => "flow",
         }
     }
 
@@ -126,7 +133,8 @@ impl ViewCenter {
             | Self::History
             | Self::Sizes
             | Self::Translations
-            | Self::Welcome => "Design",
+            | Self::Welcome
+            | Self::Flow => "Design",
         }
     }
 
@@ -139,7 +147,19 @@ impl ViewCenter {
             | Self::History
             | Self::Sizes
             | Self::Translations
-            | Self::Welcome => Self::Code,
+            | Self::Welcome
+            | Self::Flow => Self::Code,
+        }
+    }
+
+    /// Where the Design tab leads: the form source stays, a flow with no form
+    /// stays the flow (its own tab lights "Design" too), anything else designs.
+    #[note("viewcenter-design-tab")]
+    pub fn design_tab(self, flow_only: bool) -> Self {
+        match self {
+            Self::FormSource => Self::FormSource,
+            _ if flow_only => Self::Flow,
+            _ => Self::Design,
         }
     }
 
@@ -152,7 +172,8 @@ impl ViewCenter {
             | Self::History
             | Self::Sizes
             | Self::Translations
-            | Self::Welcome => Self::FormSource,
+            | Self::Welcome
+            | Self::Flow => Self::FormSource,
         }
     }
 }

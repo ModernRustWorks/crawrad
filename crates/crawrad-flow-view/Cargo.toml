@@ -1,0 +1,16 @@
+[package]
+name = "crawrad-flow-view"
+publish = false
+version = "0.1.0"
+description = "Plain view-model types for the .crawflow flow canvas"
+edition.workspace = true
+# Permissive, like the widget crate that draws these types (`crawrad-runtime-makepad`):
+# plain data only, so the GPL model crate never reaches the runtime.
+license = "MIT OR Apache-2.0"
+authors.workspace = true
+
+[dependencies]
+crawrad-note.workspace = true
+
+[lints]
+workspace = true

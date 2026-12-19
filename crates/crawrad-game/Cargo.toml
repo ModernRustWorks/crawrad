@@ -9,6 +9,7 @@ authors.workspace = true
 
 [dependencies]
 crawrad-codegen.workspace = true
+crawrad-flow-view.workspace = true
 crawrad-note.workspace = true
 serde.workspace = true
 serde_json.workspace = true

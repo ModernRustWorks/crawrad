@@ -6,6 +6,12 @@ use crawrad_note::note;
 impl IdeApp {
     // --- ACTIONS — everything goes through the `crawrad-actions` catalog ---
 
+    /// What an action changed is told by comparing two of these.
+    pub(crate) fn action_snapshot(&self) -> crawrad_mcp::action_tool::StateSnapshot {
+        let (doc, center) = (self.doc(), self.center().as_str());
+        crawrad_mcp::action_tool::StateSnapshot::capture(doc, center, self.is_editor_dirty())
+    }
+
     #[note("ide-app-host-api-ideapp-projeto-contexto")]
     pub fn projeto_contexto(&self) -> crawrad_actions::Project {
         let cargo_target = self.alvo_do_cargo();

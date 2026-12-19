@@ -146,6 +146,7 @@ pub fn view_read_message(name: &str) -> Option<&'static str> {
         "editor.get_hover" => Some("Hover card read."),
         "view.get_dialog" => Some("Dialog read."),
         "view.get_status_bar" => Some("Status bar read."),
+        "view.get_flow" => Some("Flow read."),
         "view.get_terminal" => Some("Terminal read."),
         "terminal.send" => Some("Typed into the terminal."),
         "view.get_history" => Some("History view read."),

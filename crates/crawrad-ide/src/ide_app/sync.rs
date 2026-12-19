@@ -336,22 +336,18 @@ impl IdeApp {
     #[note("ide-app-sync-ideapp-show-center")]
     pub(super) fn show_center(&mut self, cx: &mut Cx, nova: source::Center) {
         self.host.set_center(nova);
-        let (design_on, text_on) = (matches!(nova, Center::Design), nova.is_text());
-        let welcome = matches!(nova, Center::Welcome);
-        let shown: [(&[LiveId], bool); 12] = [
+        let is = |c: Center| nova == c;
+        let (design_on, text_on, welcome) =
+            (is(Center::Design), nova.is_text(), is(Center::Welcome));
+        let shown: [(&[LiveId], bool); 13] = [
             (id!(designer_row.designer_canvas), design_on),
+            (id!(designer_row.flow_container), is(Center::Flow)),
             (id!(designer_row.code_container), text_on),
-            (
-                id!(designer_row.history_container),
-                matches!(nova, Center::History),
-            ),
-            (
-                id!(designer_row.sizes_container),
-                matches!(nova, Center::Sizes),
-            ),
+            (id!(designer_row.history_container), is(Center::History)),
+            (id!(designer_row.sizes_container), is(Center::Sizes)),
             (
                 id!(designer_row.translations_container),
-                matches!(nova, Center::Translations),
+                is(Center::Translations),
             ),
             (id!(designer_row.welcome_container), welcome),
             (id!(center_tabs_bar), !welcome),

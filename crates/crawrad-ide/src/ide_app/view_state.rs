@@ -212,6 +212,10 @@ impl IdeApp {
 
     #[note("ide-app-view-state-ideapp-abrir-no-editor")]
     pub(crate) fn abrir_no_editor(&mut self, cx: &mut Cx, arquivo: std::path::PathBuf) {
+        if arquivo.extension().and_then(|e| e.to_str()) == Some("crawflow") {
+            self.open_flow(cx, &arquivo);
+            return;
+        }
         self.switch_tab(cx, |a| _ = a.open(arquivo));
         self.show_center(cx, Center::Code);
     }

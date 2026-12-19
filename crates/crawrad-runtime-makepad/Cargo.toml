@@ -9,6 +9,7 @@ authors.workspace = true
 
 [dependencies]
 crawrad-note = { workspace = true }
+crawrad-flow-view.workspace = true
 datagrid.workspace = true
 crawrad-ir.workspace = true
 crawrad-runtime.workspace = true

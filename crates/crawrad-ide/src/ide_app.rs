@@ -164,6 +164,8 @@ mod effects;
 mod events;
 #[path = "ide_app/explorer_actions.rs"]
 mod explorer_actions;
+#[path = "ide_app/flow_canvas.rs"]
+mod flow_canvas;
 #[path = "ide_app/history.rs"]
 mod history;
 #[path = "ide_app/host_api.rs"]
@@ -835,6 +837,8 @@ pub struct IdeApp {
     /// The History tab: its file, the copy compared and the block in focus.
     #[rust]
     history: HistoryTab,
+    #[rust]
+    flow_doc: Option<crawrad_host::flow_doc::FlowDoc>,
     /// The folders of the Welcome page's rows, in the order drawn.
     #[rust]
     welcome: Vec<PathBuf>,

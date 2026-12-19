@@ -31,19 +31,9 @@ impl IdeApp {
         if !jump.inherited {
             return self.abrir_no_codigo(cx, &jump.name);
         }
-        let Some(unit) = self.host.inherited_base_unit() else {
-            return;
-        };
-        let text = std::fs::read_to_string(&unit).unwrap_or_default();
-        let found = crawrad_codegen::elo::localizar_handler(&text, &jump.name);
-        self.abrir_no_editor(cx, unit.clone());
-        self.pouso_pendente = found
-            .as_ref()
-            .map(|d| PousoCodigo::cursor(d.linha, d.coluna));
-        self.status = Some(match found {
-            Some(d) => format!("{} — {}:{}", jump.name, unit.display(), d.linha),
-            None => format!("{} is not in {}", jump.name, unit.display()),
-        });
+        if let Some(unit) = self.host.inherited_base_unit() {
+            self.open_unit_at_handler(cx, unit, &jump.name);
+        }
     }
 
     pub(super) fn rename_handler_in_code(
@@ -242,6 +232,13 @@ impl IdeApp {
         self.abrir_no_codigo(cx, &elo.handler);
     }
 
+    pub(super) fn open_unit_at_handler(&mut self, cx: &mut Cx, unit: PathBuf, h: &str) -> bool {
+        let (landing, said) = crawrad_host::navigation::land_on_handler(&unit, h);
+        self.abrir_no_editor(cx, unit);
+        (self.pouso_pendente, self.status) = (landing, Some(said));
+        landing.is_some()
+    }
+
     #[note("ide-app-link-ideapp-abrir-no-codigo")]
     pub(super) fn abrir_no_codigo(&mut self, cx: &mut Cx, handler: &str) {
         let Some(caminho) = self.host.active_file().map(|p| p.to_path_buf()) else {
@@ -249,18 +246,8 @@ impl IdeApp {
             return;
         };
         let unidade = source::unit_path(&caminho);
-        let achar = |u: &std::path::Path| {
-            source::find_handler_landing(u, handler).map(|l| {
-                let landing = match l.selection {
-                    Some((s, e)) => crate::ide_app::PousoCodigo::selection(l.line, s, e),
-                    None => crate::ide_app::PousoCodigo::cursor(l.line, l.col),
-                };
-                (landing, l.line, l.col)
-            })
-        };
-        let mut local = achar(&unidade);
-        let criado = local.is_none();
-        if criado {
+        let missing = source::find_handler_landing(&unidade, handler).is_none();
+        if missing {
             self.gerar_projeto(cx, EmptyHandlers::Keep);
             if self
                 .status
@@ -269,21 +256,14 @@ impl IdeApp {
             {
                 return;
             }
-            local = achar(&unidade);
         }
-        self.abrir_no_editor(cx, unidade.clone());
-        self.pouso_pendente = local.as_ref().map(|(p, _, _)| *p);
-        self.status = Some(match local {
-            Some((_, l_num, c_num)) => format!(
-                "{}{handler} — {}:{}:{}",
-                if criado { "created " } else { "" },
-                unidade.display(),
-                l_num,
-                c_num
-            ),
-            // The ADR 0015 case: the user renamed the `fn` by hand.
-            None => format!("{handler} is not in {}", unidade.display()),
-        });
+        let landed = self.open_unit_at_handler(cx, unidade, handler);
+        if missing
+            && landed
+            && let Some(s) = self.status.as_mut()
+        {
+            s.insert_str(0, "created ");
+        }
     }
 
     #[note("ide-app-link-ideapp-pousar-cursor")]

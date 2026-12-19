@@ -106,6 +106,13 @@ name = "crawrad-component"
 version = "0.1.0"
 
 [[package]]
+name = "crawrad-flow-view"
+version = "0.1.0"
+dependencies = [
+ "crawrad-note",
+]
+
+[[package]]
 name = "crawrad-ir"
 version = "0.1.0"
 dependencies = [
@@ -159,6 +166,7 @@ name = "crawrad-runtime-makepad"
 version = "0.1.0"
 dependencies = [
  "crawrad-component",
+ "crawrad-flow-view",
  "crawrad-ir",
  "crawrad-note",
  "crawrad-os",

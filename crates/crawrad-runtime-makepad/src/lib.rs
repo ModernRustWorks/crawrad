@@ -59,6 +59,7 @@ pub mod drop_list;
 pub mod edit;
 pub mod enabled;
 pub mod events;
+pub mod flow_view;
 pub mod game;
 pub mod glyph;
 pub mod grid_scroll;
@@ -114,6 +115,10 @@ pub use diff_view::{
     CrawradDiffView, CrawradDiffViewRef, CrawradDiffViewWidgetExt, CrawradDiffViewWidgetRefExt,
     DiffRowKind, DiffViewRow,
 };
+pub use flow_view::{
+    CrawradFlowView, CrawradFlowViewRef, CrawradFlowViewWidgetExt, CrawradFlowViewWidgetRefExt,
+    FlowViewAction,
+};
 pub use history_panel::{
     CrawradHistoryPanel, CrawradHistoryPanelRef, CrawradHistoryPanelWidgetExt,
     CrawradHistoryPanelWidgetRefExt, HistoryEntryView, HistoryMode, HistoryPanelAction,
@@ -161,6 +166,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::dialogs::live_design(cx);
     crate::diff_view::live_design(cx);
     crate::drawer::live_design(cx);
+    crate::flow_view::live_design(cx);
     crate::game::live_design(cx);
     crate::icon::live_design(cx);
     crate::history_panel::live_design(cx);

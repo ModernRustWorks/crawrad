@@ -56,6 +56,7 @@ impl MatchEvent for IdeApp {
         self.handle_designer_actions(cx, actions);
         self.handle_panels_actions(cx, actions);
         self.handle_history_actions(cx, actions);
+        self.flow_actions(cx, actions);
         self.handle_welcome_actions(cx, actions);
         self.handle_chat_actions(cx, actions);
         self.handle_terminal_actions(cx, actions);

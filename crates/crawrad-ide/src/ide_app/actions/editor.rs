@@ -41,17 +41,15 @@ impl IdeApp {
                 }
             } else if i == 1 && self.host.center() == crawrad_host::ViewCenter::Code {
             } else if i == 1 {
-                match self.host.active_file().map(|p| p.to_path_buf()) {
-                    Some(form) => self.abrir_no_editor(cx, source::unit_path(&form)),
+                let (center, flow) = (self.host.center(), self.flow_doc.as_ref());
+                match crawrad_host::flow_doc::code_tab_file(center, flow, self.host.active_file()) {
+                    Some(unit) => self.abrir_no_editor(cx, unit),
                     None => self.show_center(cx, Center::Code),
                 }
             } else {
                 self.abas.show_design();
-                let volta = if self.host.center() == Center::FormSource {
-                    Center::FormSource
-                } else {
-                    Center::Design
-                };
+                let flow_only = self.flow_doc.is_some() && self.host.doc().is_none();
+                let volta = self.host.center().design_tab(flow_only);
                 self.show_center(cx, volta);
             }
         }

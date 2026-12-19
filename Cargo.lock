@@ -1293,6 +1293,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "crawrad-flow-view"
+version = "0.1.0"
+dependencies = [
+ "crawrad-note",
+]
+
+[[package]]
 name = "crawrad-framing"
 version = "0.1.0"
 dependencies = [
@@ -1306,6 +1313,7 @@ name = "crawrad-game"
 version = "0.1.0"
 dependencies = [
  "crawrad-codegen",
+ "crawrad-flow-view",
  "crawrad-note",
  "serde",
  "serde_json",
@@ -1320,6 +1328,8 @@ dependencies = [
  "crawrad-dap",
  "crawrad-data-explorer",
  "crawrad-doc",
+ "crawrad-flow-view",
+ "crawrad-game",
  "crawrad-ir",
  "crawrad-note",
  "crawrad-os",
@@ -1545,6 +1555,7 @@ dependencies = [
  "crawrad-component",
  "crawrad-designer",
  "crawrad-doc",
+ "crawrad-flow-view",
  "crawrad-ir",
  "crawrad-note",
  "crawrad-os",
