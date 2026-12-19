@@ -35,6 +35,11 @@ pub struct NamePrompt {
 
 impl NamePrompt {
     pub fn new(ask: NameAsk) -> Self {
+        let ask = match ask {
+            NameAsk::NewFile(f) => NameAsk::NewFile(tidy(&f)),
+            NameAsk::NewFolder(f) => NameAsk::NewFolder(tidy(&f)),
+            NameAsk::Rename(p) => NameAsk::Rename(tidy(&p)),
+        };
         let text = match &ask {
             NameAsk::NewFile(_) => "new_file.rs".to_string(),
             NameAsk::NewFolder(_) => "new_folder".to_string(),
@@ -105,7 +110,7 @@ impl NamePrompt {
             }
             NameAsk::Rename(_) => return Err("Rename takes a name, not a path".into()),
         };
-        let dest = base.join(rel);
+        let dest = tidy(&base.join(rel));
         if dest.exists() {
             return Err(format!("`{name}` already exists here"));
         }
@@ -163,6 +168,11 @@ impl NamePrompt {
         };
         format!("{verb} {}", path.display())
     }
+}
+
+/// The same path with one kind of separator: `a\b/c` becomes `a\b\c` on Windows.
+fn tidy(p: &Path) -> PathBuf {
+    p.components().collect()
 }
 
 fn file_name(p: &Path) -> String {

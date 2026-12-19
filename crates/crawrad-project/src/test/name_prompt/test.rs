@@ -116,3 +116,21 @@ fn a_round_of_events_types_refuses_and_then_creates() {
     assert_eq!(p.answer(None, true, true), Answer::Closed);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn the_path_shown_and_made_has_one_kind_of_separator() {
+    let dir = scratch("separators");
+    let mixed = PathBuf::from(format!("{}/sub", dir.display()));
+    std::fs::create_dir_all(&mixed).unwrap();
+    let p = typed(NameAsk::NewFile(mixed), "a/b.rs");
+    let made = p.destination().unwrap();
+    let main = std::path::MAIN_SEPARATOR;
+    let other = if main == '/' { '\\' } else { '/' };
+    assert!(
+        !made.to_string_lossy().contains(other),
+        "{}",
+        made.display()
+    );
+    assert!(!p.what().contains(other), "{}", p.what());
+    std::fs::remove_dir_all(dir).unwrap();
+}
