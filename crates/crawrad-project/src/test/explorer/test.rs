@@ -70,3 +70,129 @@ fn delete_path_removes_file_and_dir() {
     assert!(delete_path(&tmp).is_ok());
     assert!(!tmp.exists());
 }
+
+#[test]
+fn game_lines_lists_template_files_with_generator_and_user_ownership() {
+    use crate::explorer_model::{FileState, game_lines};
+    use crawrad_codegen::Dono;
+
+    let tmp = std::env::temp_dir().join(format!("crawrad_test_game_lines_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let member = crate::project_template::create_project_template(
+        &tmp,
+        "my_game",
+        "game_app",
+        false,
+        crawrad_codegen::AlvoGerador::Makepad,
+    )
+    .expect("create game_app template");
+
+    let extra = member.join("src/game/extra.rs");
+    std::fs::write(&extra, "pub fn helper() {}\n").expect("write extra.rs");
+
+    let lines = game_lines(&member);
+    let find = |rel: &str| lines.iter().find(|l| l.path == Path::new(rel)).cloned();
+
+    let cargo = find("Cargo.toml").expect("Cargo.toml in game_lines");
+    assert_eq!(cargo.owner, Some(Dono::Usuario));
+    assert_eq!(cargo.state, FileState::User);
+
+    for generated in ["src/main.rs", "src/game/mod.rs", "src/game/flow.rs"] {
+        let line = find(generated).unwrap_or_else(|| panic!("{generated} missing"));
+        assert_eq!(line.owner, Some(Dono::Gerador), "{generated} owner");
+        assert_eq!(line.state, FileState::OnDisk, "{generated} state");
+    }
+
+    let state = find("src/game/state.rs").expect("src/game/state.rs missing");
+    assert_eq!(state.owner, Some(Dono::Usuario));
+    assert_eq!(state.state, FileState::OnDisk);
+
+    let extra_line = find("src/game/extra.rs").expect("src/game/extra.rs missing");
+    assert_eq!(extra_line.owner, Some(Dono::Usuario));
+    assert_eq!(extra_line.state, FileState::User);
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn explorer_rows_for_game_member_show_game_caption_flow_and_files() {
+    use super::{Activation, CAPTION_FORMS, CAPTION_GAME, ProblemMap, View, model, rows};
+    use std::collections::BTreeSet;
+
+    let tmp = std::env::temp_dir().join(format!("crawrad_test_game_rows_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let member = crate::project_template::create_project_template(
+        &tmp,
+        "my_game",
+        "game_app",
+        false,
+        crawrad_codegen::AlvoGerador::Makepad,
+    )
+    .expect("create game_app template");
+    let ws_root = tmp.join("my_game");
+
+    let mut folds = BTreeSet::new();
+    folds.insert(member.clone());
+    let problems = ProblemMap::new();
+    let unsaved = BTreeSet::new();
+    let view = View {
+        root: Some(&ws_root),
+        document: None,
+        plan: &None,
+        folds: &folds,
+        problems: &problems,
+        unsaved: &unsaved,
+        legend_open: false,
+        open_editors_open: false,
+        outline_open: false,
+        timeline_open: false,
+        dependencies_open: false,
+        timeline: None,
+    };
+
+    let out = rows(&view);
+    assert!(
+        out.iter()
+            .any(|r| r.template() == "Caption" && r.text() == CAPTION_GAME),
+        "missing Game caption"
+    );
+    assert!(
+        !out.iter()
+            .any(|r| r.template() == "Caption" && r.text() == CAPTION_FORMS),
+        "Forms caption should not appear for a game member"
+    );
+    assert!(
+        !out.iter().any(|r| r.text() == model::NO_DESIGN),
+        "No form here yet should not appear for a game member"
+    );
+
+    let flow_row = out
+        .iter()
+        .find(|r| r.text() == "my_game.crawflow")
+        .expect(".crawflow row missing");
+    assert_eq!(
+        flow_row.activation(),
+        Activation::Run(
+            "editor.open",
+            crawrad_actions::Args::text("path", member.join("my_game.crawflow").to_string_lossy()),
+        )
+    );
+
+    assert!(
+        out.iter().any(|r| r.template() == "Summary"),
+        "Summary row missing"
+    );
+    assert!(
+        out.iter()
+            .any(|r| r.template() == "Caption" && r.text() == "src/game/"),
+        "src/game/ folder caption missing"
+    );
+    for expected in ["Cargo.toml", "main.rs", "mod.rs", "flow.rs", "state.rs"] {
+        assert!(
+            out.iter().any(|r| r.text() == expected),
+            "expected file row `{expected}` missing"
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}

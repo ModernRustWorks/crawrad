@@ -743,8 +743,7 @@ impl IdeApp {
         let (registry, notice) = crawrad_project::installed::open_project(raiz);
         self.designer.registry = Some(registry);
         self.close_current_project(cx);
-        let doc = workspace::documents_in(raiz).into_iter().next();
-        match doc {
+        match workspace::documents_in(raiz).into_iter().next() {
             Some(d) => {
                 self.abrir_formulario(cx, &d);
                 self.show_center(cx, self.centro_das_abas());
@@ -752,12 +751,13 @@ impl IdeApp {
             None => {
                 // No form in it: the form open before must not stay the document.
                 self.host.set_doc(None);
-                match workspace::fallback_entry_file(raiz) {
+                match workspace::project_entry(raiz) {
+                    Some(p) if workspace::is_flow(&p) => self.open_flow(cx, &p),
                     Some(entry) => {
                         self.host.set_active_file(Some(entry.clone()));
                         self.abrir_no_editor(cx, entry);
                     }
-                    None => self.host.set_active_file(Some(raiz.to_path_buf())),
+                    None => self.host.set_active_file(None), // never the folder
                 }
                 self.status = Some(format!("{} is ready", raiz.display()));
             }

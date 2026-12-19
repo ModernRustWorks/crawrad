@@ -2390,6 +2390,13 @@ pub fn initial_project_parent(welcome_first: Option<&Path>) -> Option<PathBuf> {
         install_folder().as_deref(),
     )
 }
+/// Whether `path` is a game's flow (`.crawflow`, in any letter case).
+#[note("workspace-is-flow")]
+pub fn is_flow(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("crawflow"))
+}
 
 /// Returns the preferred entry file under `root` when one exists.
 pub fn fallback_entry_file(root: &Path) -> Option<PathBuf> {
@@ -2416,4 +2423,41 @@ pub fn fallback_entry_file(root: &Path) -> Option<PathBuf> {
     }
     let lib_rs = root.join("src").join("lib.rs");
     lib_rs.exists().then_some(lib_rs)
+}
+
+/// Returns the entry file to open for a workspace or standalone project.
+#[note("workspace-project-entry")]
+pub fn project_entry(root: &Path) -> Option<PathBuf> {
+    let candidates: Vec<PathBuf> = std::iter::once(root.to_path_buf())
+        .chain(members(root))
+        .filter_map(|dir| fallback_entry_file(&dir))
+        .filter(|p| p.is_file())
+        .collect();
+    candidates
+        .iter()
+        .find(|p| {
+            p.extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("crawflow"))
+        })
+        .cloned()
+        .or_else(|| candidates.into_iter().next())
+}
+
+pub(crate) fn member_flows(member: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = std::fs::read_dir(member)
+        .ok()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_file()
+                && p.extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("crawflow"))
+        })
+        .collect();
+    found.sort();
+    found
 }
