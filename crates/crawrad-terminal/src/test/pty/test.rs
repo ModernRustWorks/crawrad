@@ -843,3 +843,48 @@ fn send_types_into_the_shown_shell_and_snapshot_reads_it() {
             .contains("no session row 7")
     );
 }
+
+/// **Shells opened at the same moment all end when their sessions close**
+/// (#375). One at a time they did; opened in parallel, as the test suite opens
+/// them, some stayed running after their session was gone -- each holding the
+/// folder it started in busy, so a finished worktree could not be deleted.
+#[cfg(windows)]
+#[test]
+fn shells_opened_together_all_end_when_closed() {
+    let pids: Vec<u32> = (0..8)
+        .map(|_| {
+            std::thread::spawn(|| {
+                let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+                    .expect("the shell has to start");
+                let pid = term.shell_pid.expect("the session knows its shell");
+                drop(term);
+                pid
+            })
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|t| t.join().expect("the thread ends"))
+        .collect();
+    let running = |pid: u32| {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+            .output()
+            .expect("tasklist runs");
+        String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut left: Vec<u32> = pids.clone();
+    while !left.is_empty() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        left.retain(|&pid| running(pid));
+    }
+    for pid in &left {
+        let _ = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/F"])
+            .output();
+    }
+    assert!(
+        left.is_empty(),
+        "shells {left:?} of {pids:?} outlived their sessions"
+    );
+}
