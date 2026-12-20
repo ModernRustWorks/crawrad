@@ -303,8 +303,18 @@ pub enum OpenDestination {
 }
 
 /// Evaluates unsaved changes guard and resolves the target destination for `project.open`.
+///
+/// A `Cargo.toml` names its project: it opens the folder that holds it, as
+/// `project.open_folder` does. It used to open as text, and the answer said
+/// "Opened" while the Explorer still showed no folder.
 pub fn plan_open(args: &Value, has_unsaved_changes: bool) -> Result<OpenDestination, Answer> {
     let target_path = check_open_path(args)?;
+    let target_path = match target_path.file_name() {
+        Some(name) if name == "Cargo.toml" && target_path.is_file() => target_path
+            .parent()
+            .map_or(target_path.clone(), std::path::Path::to_path_buf),
+        _ => target_path,
+    };
     if target_path.is_dir() && has_unsaved_changes {
         return Err(unsaved_changes_refusal());
     }
@@ -371,9 +381,19 @@ pub fn check_create_guards(
     Ok(parsed)
 }
 
-/// Shapes the success message after opening a project destination.
-pub fn open_destination_result(path: &Path) -> ToolCallResult {
-    ToolCallResult::success_text(format!("Opened '{}' in the IDE.", path.display()))
+/// The answer after `project.open`: it says WHAT was opened and where, so an
+/// agent can tell a project from a file shown as text.
+pub fn open_destination_result(dest: &OpenDestination) -> ToolCallResult {
+    let (kind, path) = match dest {
+        OpenDestination::Project(p) => ("the project folder", p),
+        OpenDestination::Form(p) => ("the form", p),
+        OpenDestination::File(p) => ("the file in the code editor", p),
+    };
+    let path = path.display().to_string().replace('\\', "/");
+    ToolCallResult::success_json(
+        json!({ "opened": kind, "path": path }),
+        format!("Opened {kind} '{path}'."),
+    )
 }
 
 #[cfg(test)]

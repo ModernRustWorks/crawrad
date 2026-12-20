@@ -158,3 +158,31 @@ fn project_read_tools_return_parseable_json_content() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// #353: a `Cargo.toml` opens the project that holds it, and the answer says
+/// what was opened; any other file still opens in the editor, and says so.
+#[test]
+fn project_open_on_a_manifest_opens_its_folder_and_says_so() {
+    use super::{OpenDestination, open_destination_result, plan_open};
+    let root = scratch("open_manifest");
+    std::fs::write(root.join("Cargo.toml"), "[workspace]\n").unwrap();
+    std::fs::write(root.join("notes.txt"), "x").unwrap();
+    let manifest = root.join("Cargo.toml").display().to_string();
+    let dest = plan_open(&json!({ "path": manifest }), false).expect("opens");
+    assert_eq!(dest, OpenDestination::Project(root.clone()));
+    let said = open_destination_result(&dest);
+    let ToolContent::Text { text } = &said.content[0] else {
+        panic!("expected text content");
+    };
+    assert!(text.starts_with("Opened the project folder"), "{text}");
+
+    let note = root.join("notes.txt").display().to_string();
+    let dest = plan_open(&json!({ "path": note }), false).expect("opens");
+    assert_eq!(dest, OpenDestination::File(root.join("notes.txt")));
+    let said = open_destination_result(&dest);
+    let ToolContent::Text { text } = &said.content[0] else {
+        panic!("expected text content");
+    };
+    assert!(text.contains("in the code editor"), "{text}");
+    let _ = std::fs::remove_dir_all(&root);
+}
