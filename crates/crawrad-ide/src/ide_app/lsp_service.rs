@@ -715,21 +715,18 @@ impl IdeApp {
         let Some(ref lsp) = self.lsp else {
             return;
         };
-
         let params_lista = lsp.poll_diagnostics();
         let enc = lsp.position_encoding();
         if params_lista.is_empty() {
             return;
         }
-
-        let arquivo_ativo = self.editavel.clone();
-
-        for params in params_lista {
-            let caminho_diag = crawrad_lsp::uri_to_path(&params.uri);
-
-            // Apply decorations to active CodeView
-            if arquivo_ativo.is_some() && arquivo_ativo == caminho_diag {
-                self.decorate(cx, &params.diagnostics, enc);
+        if let Some(active) = self.abas.active_file().map(Path::to_path_buf) {
+            for params in params_lista {
+                if let Some(diag_path) = crawrad_lsp::uri_to_path(&params.uri)
+                    && crawrad_project::diagnostics_model::same_file(&active, &diag_path)
+                {
+                    self.decorate(cx, &params.diagnostics, enc);
+                }
             }
         }
         // the Explorer's colours and the bar's count follow what was published
