@@ -12,18 +12,19 @@ impl IdeApp {
         let file = self.abas.active_file().map(std::path::Path::to_path_buf);
         let published = lsp
             .as_ref()
-            .zip(file)
-            .and_then(|(l, f)| l.diagnostics_of(&f));
+            .zip(file.as_deref())
+            .and_then(|(l, f)| l.diagnostics_of(f));
         if let (Some(diags), Some(lsp)) = (published, lsp) {
             return self.decorate(cx, &diags, lsp.position_encoding());
         }
-        let Some(ref diags) = self.diagnosticos else {
-            return;
-        };
-        let Some(name) = self.abas.active_file().and_then(|f| f.file_name()) else {
-            return;
-        };
-        let marks = crawrad_project::diagnostics_model::marks_in(diags, &name.to_string_lossy());
+        let marks = self
+            .diagnosticos
+            .as_deref()
+            .zip(file.as_deref())
+            .map(|(diags, f)| {
+                crawrad_project::diagnostics_model::marks_in(diags, &self.raiz_do_projeto(), f)
+            })
+            .unwrap_or_default();
         let vista = self.code_view();
         let Some(mut cv) = vista.borrow_mut::<makepad_code_editor::code_view::CodeView>() else {
             return;

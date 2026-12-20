@@ -1,6 +1,9 @@
 //! `project.build`'s subcommand, and the required parameters of a tool.
 
-use super::{compiler_messages, dependencies, form_unit, required, subcommand, summary};
+use super::{
+    check_args, compiler_messages, dependencies, form_unit, non_json_output, required, run_args,
+    subcommand, summary, why_it_failed,
+};
 use serde_json::json;
 
 #[test]
@@ -62,4 +65,111 @@ fn the_form_unit_names_its_struct() {
     let unit = form_unit("FormA");
     assert!(unit.contains("pub struct FormA {"));
     assert!(unit.contains("impl FormA {"));
+}
+
+#[test]
+fn check_args_covers_all_targets_with_json() {
+    let args = check_args();
+    assert!(args.contains(&"check"));
+    assert!(args.contains(&"--all-targets"));
+    assert!(args.contains(&"--message-format=json"));
+}
+
+#[test]
+fn run_args_passes_json_format_before_release() {
+    assert_eq!(
+        run_args("test", false),
+        vec!["test", "--message-format=json"]
+    );
+    assert_eq!(
+        run_args("build", true),
+        vec!["build", "--message-format=json", "--release"]
+    );
+}
+
+#[test]
+fn non_json_output_keeps_test_runner_lines() {
+    let stdout = b"{\"reason\":\"compiler-artifact\"}\nrunning 1 test\ntest a ... FAILED\n";
+    assert_eq!(non_json_output(stdout), "running 1 test\ntest a ... FAILED");
+}
+
+#[test]
+fn why_it_failed_orders_errors_before_warnings() {
+    let diagnostics = vec![
+        json!({
+            "level": "warning",
+            "message": "unused variable",
+            "file": "src/warn.rs",
+            "line": 12,
+            "column": 9
+        }),
+        json!({
+            "level": "error",
+            "message": "first error",
+            "file": "src/a.rs",
+            "line": 3,
+            "column": 5
+        }),
+        json!({
+            "level": "error",
+            "message": "second error",
+            "file": "src/b.rs",
+            "line": 7,
+            "column": 1
+        }),
+    ];
+    let text = why_it_failed(&diagnostics, "");
+    assert_eq!(
+        text,
+        "src/a.rs:3:5: error: first error\n\
+         src/b.rs:7:1: error: second error\n\
+         src/warn.rs:12:9: warning: unused variable"
+    );
+}
+
+#[test]
+fn why_it_failed_caps_at_twenty_diagnostics_with_remainder_count() {
+    let diagnostics: Vec<_> = (1..=25)
+        .map(|i| {
+            json!({
+                "level": "error",
+                "message": format!("err {i}"),
+                "file": "src/lib.rs",
+                "line": i,
+                "column": 1
+            })
+        })
+        .collect();
+    let text = why_it_failed(&diagnostics, "");
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 21);
+    assert_eq!(lines[0], "src/lib.rs:1:1: error: err 1");
+    assert_eq!(lines[19], "src/lib.rs:20:1: error: err 20");
+    assert_eq!(lines[20], "... and 5 more");
+}
+
+#[test]
+fn why_it_failed_keeps_panicking_test_output_when_no_diagnostics() {
+    let output = "\
+running 1 test
+test it_works ... FAILED
+
+failures:
+
+---- it_works stdout ----
+thread 'it_works' panicked at src/lib.rs:10:5:
+assertion `left == right` failed
+  left: 1
+ right: 2
+";
+    let text = why_it_failed(&[], output);
+    assert!(text.contains("thread 'it_works' panicked at src/lib.rs:10:5:"));
+    assert!(text.contains("test it_works ... FAILED"));
+    assert!(text.contains("assertion `left == right` failed"));
+}
+
+#[test]
+fn why_it_failed_returns_empty_for_empty_failure() {
+    assert_eq!(why_it_failed(&[], ""), "");
+    assert_eq!(why_it_failed(&[], "   \n  "), "");
 }

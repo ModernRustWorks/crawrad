@@ -686,15 +686,15 @@ impl McpServer {
     }
 
     fn tool_project_info(&mut self, host: &HostModel) -> ToolCallResult {
-        let root = host.workspace_root().map(|p| p.display().to_string());
-        let active = host.active_file().map(|p| p.display().to_string());
-        let open: Vec<String> = host
-            .open_file_paths()
-            .into_iter()
-            .map(|p| p.display().to_string())
-            .collect();
+        let member = host.workspace_root();
+        let group = host
+            .active_file()
+            .and_then(crawrad_project::explorer::group_root_of);
+        let roots = (group.as_deref().or(member.as_deref()), member.as_deref());
+        let (open, center) = (host.open_file_paths(), host.center().as_str());
         self.record_audit("project.info", &json!({}), "applied");
-        project_tool::workspace_info(root, active, host.center().as_str(), host.is_dirty(), open)
+        let file = host.active_file();
+        project_tool::workspace_info_answer(roots, file, center, host.is_dirty(), &open).0
     }
 
     fn tool_project_create(
