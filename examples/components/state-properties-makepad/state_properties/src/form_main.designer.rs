@@ -11,6 +11,7 @@ use crawrad_runtime::prelude::*;
 use makepad_widgets::KeyCode;
 use crate::form_main::FormMainData;
 use crawrad_runtime_makepad::combo_box::CrawradComboBoxWidgetRefExt;
+use crawrad_runtime_makepad::slider::SlidByHand;
 use crawrad_runtime_makepad::list::CrawradListBoxWidgetRefExt;
 use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
 use crawrad_runtime_makepad::list_view::CrawradListViewWidgetRefExt;
@@ -1694,6 +1695,7 @@ live_design! {
                     text: "", precision: 0,
                     min: 0.0, max: 10.0, step: 1.0, default: 0.0,
                     axis: Horizontal,
+                    text_input: { width: 0.0, height: 0.0, empty_text: "", draw_text: { color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000, color_empty: #0000, color_empty_hover: #0000 } }
                 }
             }
             progress_bar1 = <View> {
@@ -3566,7 +3568,7 @@ impl MatchEvent for App {
         if self.form.toggle1.enabled && !self.form.toggle1.readonly && let Some(_val) = self.ui.check_box(id!(toggle1)).changed(actions) {
             self.form.toggle1.checked = _val;
         }
-        if self.form.track_bar1.enabled && !self.form.track_bar1.readonly && let Some(_val) = self.ui.slider(id!(track_bar1)).slided(actions) {
+        if self.form.track_bar1.enabled && !self.form.track_bar1.readonly && let Some(_val) = self.ui.slider(id!(track_bar1)).slid_by_hand(actions) {
             self.form.track_bar1.position = _val.round() as i64;
         }
         if self.form.scroll_bar1.enabled {

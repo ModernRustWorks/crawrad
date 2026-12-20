@@ -133,3 +133,68 @@ fn egui_ignores_the_makepad_look() {
         "egui codegen output must be identical with or without `makepad.look`"
     );
 }
+
+/// **A TrackBar shows no value, in any look** (#378): the classic one and
+/// Slint's draw none, and Makepad's slider drew its position in a box beside
+/// the bar -- raw milliseconds, in the Video Studio's player.
+#[test]
+fn no_makepad_look_shows_the_value() {
+    let doc = Document::new("form_main", "Form");
+    let reg = Registry::builtin();
+    for look in [None, Some("Box"), Some("Round")] {
+        let mut node = Node::new("tb_1", "TrackBar");
+        node.set_name("tb_1");
+        if let Some(l) = look {
+            node.props
+                .insert("makepad.look".to_string(), Value::Enum(l.to_string()));
+        }
+        let dsl = TrackBarCodegen
+            .emit_dsl(&doc, &reg, &node, 0.0, 0.0, 150.0, 32.0)
+            .expect("emit_dsl");
+        assert!(
+            dsl.contains("text_input: { width: 0.0, height: 0.0, empty_text"),
+            "look {look:?} keeps the value box: {dsl}"
+        );
+        assert!(
+            dsl.contains("color: #0000") && dsl.contains("color_focus: #0000"),
+            "look {look:?} draws the value: {dsl}"
+        );
+    }
+}
+
+/// **egui's slider shows no value either** (#378).
+#[test]
+fn egui_shows_no_value() {
+    let reg = Registry::builtin();
+    let files = crate::GeradorRxp
+        .gerar(&form_with_track_bar(None), "app", &reg)
+        .expect("generating the egui form");
+    let code: String = files.iter().map(|f| f.conteudo.as_str()).collect();
+    let sliders: Vec<&str> = code
+        .lines()
+        .filter(|l| l.contains("egui::Slider::new("))
+        .collect();
+    assert!(!sliders.is_empty(), "no slider generated");
+    assert!(
+        sliders.iter().all(|l| l.contains(".show_value(false)")),
+        "a slider shows its value: {sliders:?}"
+    );
+}
+
+/// **Only a drag moves the bar** (#378): a number typed into the slider's
+/// hidden value box (`TextSlide`) is not a change, measured live: it moved
+/// the bar before this.
+#[test]
+fn a_typed_value_does_not_move_the_bar() {
+    let doc = Document::new("form_main", "Form");
+    let mut node = Node::new("tb_1", "TrackBar");
+    node.set_name("tb_1");
+    let code = TrackBarCodegen
+        .emit_actions(&doc, &node, "tb_1", &[])
+        .expect("emit_actions");
+    assert!(code.contains(".slid_by_hand(actions)"), "{code}");
+    assert!(
+        !code.contains(".slided(actions)"),
+        "TextSlide still counts: {code}"
+    );
+}

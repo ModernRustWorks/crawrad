@@ -95,7 +95,7 @@ impl ComponentDrawing for Desenho {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        let (track, fill, value) = parts(r, &c.props);
+        let (track, fill, _) = parts(r, &c.props);
         match look_parts(r, &c.props) {
             Some((outer, filled, radius)) => {
                 p.rounded_box(outer, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, radius);
@@ -107,13 +107,7 @@ impl ComponentDrawing for Desenho {
                 p.stroke(fill, MAKEPAD_TEXT_DIM);
             }
         }
-        let text = value.to_string();
-        let w = p.measure(&text).x + 2.0;
-        let at = Rect {
-            pos: dvec2(r.pos.x + r.size.x - w, r.pos.y),
-            size: dvec2(w, r.size.y - 4.0),
-        };
-        p.write_caption(at, &text, MAKEPAD_TEXT_DIM, false);
+        // no value beside the bar: the app draws none either (#378)
     }
 }
 
