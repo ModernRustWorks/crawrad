@@ -67,6 +67,12 @@ impl MatchEvent for IdeApp {
 impl AppMain for IdeApp {
     #[note("ide-app-events-ideapp-handle-event")]
     fn handle_event(&mut self, cx: &mut Cx, event: &Event) {
+        // The graphics driver restarted: save the unsaved work, reopen (#363).
+        #[cfg(windows)]
+        if let Some(why) = makepad_widgets::makepad_platform::os::d3d11::device_lost() {
+            let edits = self.host.editor_edits();
+            crawrad_project::reopen::after_device_lost(why, &self.recover, edits);
+        }
         let escalado = self.com_ponteiro_na_escala(cx, event);
         let event = escalado.as_ref().unwrap_or(event);
         if self.pointer_outside_modal(cx, event) {
@@ -93,7 +99,7 @@ impl AppMain for IdeApp {
             self.initial_sync = false;
             self.reabrir_no_canvas(cx);
             if self.status.is_none() {
-                self.status = crawrad_project::installed::refusal_notice();
+                self.status = crawrad_project::reopen::startup_notice();
             }
             self.sincronizar(cx);
             self.montar_cromo(cx);

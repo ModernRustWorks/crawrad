@@ -975,6 +975,12 @@ impl HostModel {
         &self.editor_buffers
     }
 
+    #[note("hostmodel-editor-edits")]
+    pub fn editor_edits(&self) -> impl Iterator<Item = (&Path, &str)> {
+        let buffers = self.editor_buffers.iter();
+        buffers.map(|(file, text)| (file.as_path(), text.as_str()))
+    }
+
     #[note("hostmodel-editor-buffers-mut")]
     pub fn editor_buffers_mut(&mut self) -> &mut BTreeMap<PathBuf, String> {
         &mut self.editor_buffers
