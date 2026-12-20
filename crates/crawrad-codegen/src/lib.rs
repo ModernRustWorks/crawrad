@@ -118,10 +118,20 @@ pub struct Arquivo {
     pub adicoes: Vec<Adicao>,
 }
 
+#[note("addition-kind")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AdditionKind {
+    #[default]
+    Function,
+    Struct,
+}
+
 #[note("adicao")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Adicao {
-    /// The name of the `fn` that this addition brings.
+    /// Whether this addition declares a handler `fn` or a form data `struct`.
+    pub kind: AdditionKind,
+    /// The name of the `fn` or `struct` that this addition brings.
     ///
     /// The addition is skipped when it is **already defined** in the file — and
     /// what answers that is `elo`, which masks comments and strings before
@@ -484,17 +494,22 @@ fn migrar_rename(raiz: &Path, arquivos: &[Arquivo]) -> Result<Vec<(PathBuf, Path
     // The module entered this when it ceased to be named `ui`. The fixed name
     // resulted in two `mod ui` in the same `main.rs` as soon as a second
     // form existed — immediate collision, and a name that did not say what it belonged to.
-    let texto = std::fs::read_to_string(&de).map_err(|e| Erro::Io {
+    let text = std::fs::read_to_string(&de).map_err(|e| Erro::Io {
         caminho: de.display().to_string(),
         fonte: e,
     })?;
-    let texto = trocar_palavra(&texto, &tipo_do_form(&velho), &tipo_do_form(&novo));
-    let texto = trocar_palavra(
-        &texto,
+    let text = trocar_palavra(&text, &tipo_do_form(&velho), &tipo_do_form(&novo));
+    let text = trocar_palavra(
+        &text,
+        &format!("{}Data", tipo_do_form(&velho)),
+        &format!("{}Data", tipo_do_form(&novo)),
+    );
+    let text = trocar_palavra(
+        &text,
         &format!("{velho}_designer"),
         &format!("{novo}_designer"),
     );
-    gravar(&para, &texto)?;
+    gravar(&para, &text)?;
     std::fs::remove_file(&de).map_err(|e| Erro::Io {
         caminho: de.display().to_string(),
         fonte: e,
@@ -691,6 +706,7 @@ fn crescer_e_podar(
     let ligados: Vec<&str> = arquivo
         .adicoes
         .iter()
+        .filter(|a| a.kind == AdditionKind::Function)
         .map(|a| a.nome_da_fn.as_str())
         .collect();
     let (final_, podados) = crate::rxp::podar(&grown, &ligados, &vizinhas);
@@ -709,9 +725,16 @@ fn migrar_handlers_renomeados(
     generated_before: &str,
 ) -> String {
     let mut text = atual.to_string();
-    let bound: Vec<&str> = adicoes.iter().map(|a| a.nome_da_fn.as_str()).collect();
+    let bound: Vec<&str> = adicoes
+        .iter()
+        .filter(|a| a.kind == AdditionKind::Function)
+        .map(|a| a.nome_da_fn.as_str())
+        .collect();
 
     for addition in adicoes {
+        if addition.kind != AdditionKind::Function {
+            continue;
+        }
         let handler_name = &addition.nome_da_fn;
         if crate::elo::localizar_handler(&text, handler_name).is_some() {
             continue;
@@ -924,33 +947,63 @@ fn neighbours_editing(
     Ok(fontes)
 }
 
+fn insert_after_mark(source: &mut String, mark: &str, text: &str) -> bool {
+    if let Some(pos) = source.find(mark) {
+        source.insert_str(pos + mark.len(), text);
+        return true;
+    }
+    let crlf_mark = mark.replace('\n', "\r\n");
+    if let Some(pos) = source.find(&crlf_mark) {
+        source.insert_str(pos + crlf_mark.len(), &text.replace('\n', "\r\n"));
+        return true;
+    }
+    false
+}
+
 #[note("crescido")]
 fn crescido(atual: &str, adicoes: &[Adicao]) -> String {
     let mut novo = atual.to_string();
     for a in adicoes {
         // THE SAME question that navigation asks, and that is what matters: whatever
-        // decides whether the handler exists and whatever finds where it is cannot have
+        // decides whether the item exists and whatever finds where it is cannot have
         // different criteria.
-        if crate::elo::localizar_handler(&novo, &a.nome_da_fn).is_some() {
+        let already_defined = match a.kind {
+            AdditionKind::Function => crate::elo::localizar_handler(&novo, &a.nome_da_fn).is_some(),
+            AdditionKind::Struct => crate::elo::localizar_struct(&novo, &a.nome_da_fn).is_some(),
+        };
+        if already_defined {
             continue;
         }
-        // The marker changed language when the generated code became
-        // entirely English, and it may be in CRLF — what answers both
-        // is [`crate::rxp::marca_em`]. Not finding the anchor sends the
-        // handler to the end of the file: loses nothing, but splits the `impl`
-        // in two.
-        match (&a.ancora, crate::rxp::marca_em(&novo)) {
-            (Some(anc), Some((pos, crlf))) => {
-                // THE BLOCK FOLLOWS THE FILE'S LINE ENDINGS. A `\n` snippet
-                // inside a `\r\n` file makes the unit mixed, and the
-                // next editor normalizes the whole thing — an entire file
-                // `git diff` because of a three-line handler.
-                match crlf {
-                    true => novo.insert_str(pos, &anc.texto.replace('\n', "\r\n")),
-                    false => novo.insert_str(pos, &anc.texto),
+        match a.kind {
+            AdditionKind::Function => {
+                // The marker changed language when the generated code became
+                // entirely English, and it may be in CRLF — what answers both
+                // is [`crate::rxp::marca_em`]. Not finding the anchor sends the
+                // handler to the end of the file: loses nothing, but splits the `impl`
+                // in two.
+                match (&a.ancora, crate::rxp::marca_em(&novo)) {
+                    (Some(anc), Some((pos, crlf))) => {
+                        // THE BLOCK FOLLOWS THE FILE'S LINE ENDINGS. A `\n` snippet
+                        // inside a `\r\n` file makes the unit mixed, and the
+                        // next editor normalizes the whole thing — an entire file
+                        // `git diff` because of a three-line handler.
+                        match crlf {
+                            true => novo.insert_str(pos, &anc.texto.replace('\n', "\r\n")),
+                            false => novo.insert_str(pos, &anc.texto),
+                        }
+                    }
+                    _ => novo.push_str(&a.texto),
                 }
             }
-            _ => novo.push_str(&a.texto),
+            AdditionKind::Struct => {
+                if !a
+                    .ancora
+                    .as_ref()
+                    .is_some_and(|anc| insert_after_mark(&mut novo, &anc.marca, &anc.texto))
+                {
+                    novo.push_str(&a.texto);
+                }
+            }
         }
     }
     novo
@@ -1315,3 +1368,7 @@ mod project_forms_test;
 #[cfg(test)]
 #[path = "test/tab_bar_toast_appbar/test.rs"]
 mod tab_bar_toast_appbar_test;
+
+#[cfg(test)]
+#[path = "test/form_data/test.rs"]
+mod form_data_test;

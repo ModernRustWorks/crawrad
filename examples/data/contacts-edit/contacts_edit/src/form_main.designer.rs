@@ -8,6 +8,7 @@ const _: &str = CRAWRAD_GENERATED_BY;
 
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
+use crate::form_main::FormMainData;
 use crawrad_binding::DatasetAdapter;
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 
@@ -1262,6 +1263,7 @@ pub struct FormMain {
     pub btn_post: Button,
     pub btn_delete: Button,
     pub btn_cancel: Button,
+    pub data: FormMainData,
 }
 
 impl std::ops::Deref for FormMain {
@@ -1331,6 +1333,7 @@ visible: true,
             btn_post: Button { visible: true, enabled: true, text: "btn_post".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             btn_delete: Button { visible: true, enabled: true, text: "btn_delete".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             btn_cancel: Button { visible: true, enabled: true, text: "btn_cancel".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            data: Default::default(),
         }
     }
 }

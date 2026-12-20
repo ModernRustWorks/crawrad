@@ -62,6 +62,17 @@ pub fn localizar_handler(fonte: &str, nome: &str) -> Option<Local> {
         .map(|(_, byte)| local_de(fonte, byte))
 }
 
+#[note("link-localizar-struct")]
+pub fn localizar_struct(fonte: &str, nome: &str) -> Option<Local> {
+    if nome.is_empty() {
+        return None;
+    }
+    definicoes_de(fonte, "struct")
+        .into_iter()
+        .find(|(n, _)| n == nome)
+        .map(|(_, byte)| local_de(fonte, byte))
+}
+
 #[note("link-handlers-do-arquivo")]
 pub fn handlers_do_arquivo(fonte: &str) -> Vec<(String, Local)> {
     definicoes(fonte)
@@ -185,6 +196,10 @@ pub fn citado_fora(fonte: &str, nome: &str, dono: Range<usize>) -> bool {
 
 #[note("link-definicoes")]
 fn definicoes(fonte: &str) -> Vec<(String, usize)> {
+    definicoes_de(fonte, "fn")
+}
+
+fn definicoes_de(fonte: &str, keyword: &str) -> Vec<(String, usize)> {
     let mascara = mascarar(fonte);
     // The mask replaces **entire regions** with spaces, so the output
     // remains valid UTF-8; the fallback exists solely to avoid `unwrap`.
@@ -192,11 +207,11 @@ fn definicoes(fonte: &str) -> Vec<(String, usize)> {
 
     let mut achados = Vec::new();
     let mut i = 0;
-    while let Some(passo) = codigo[i..].find("fn") {
+    while let Some(passo) = codigo[i..].find(keyword) {
         let kw = i + passo;
-        i = kw + 2;
+        i = kw + keyword.len();
 
-        // `fn` must be a whole word. Without this, a `self.fnord` field
+        // The keyword must be a whole word. Without this, a `self.fnord` field
         // or a `Confn` type becomes a declaration.
         if codigo[..kw]
             .chars()

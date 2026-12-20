@@ -400,6 +400,9 @@ fn ui_rs_inner(
          \x20       // on it in the designer and this fills in.\n\
          \x20       let _ = ui;\n"
     };
+    // The programmer's data is declared in their own file, another module:
+    // the designer names it from there (#372).
+    let data_use = format!("use crate::{}::{tipo}Data;\n", identificador(raiz.name())?);
     let (base_campo, base_padrao, base_show, base_deref, base_use) = match doc.inherits() {
         Some(base_name) => {
             let base_id = identificador(base_name)?;
@@ -464,7 +467,8 @@ fn ui_rs_inner(
                 "\nimpl Default for {tipo} {{\n\
                  \x20   fn default() -> Self {{\n\
                  \x20       Self {{\n\
-                 {base_padrao}{padroes}\x20       }}\n\
+                 {base_padrao}{padroes}\x20           data: Default::default(),\n\
+                 \x20       }}\n\
                  \x20   }}\n\
                  }}\n"
             ),
@@ -878,6 +882,7 @@ fn ui_rs_inner(
          \n\
          use eframe::egui;\n\
          {hooks_use}\
+         {data_use}\
          {base_use}\
          {estados}\
          {ancoragem}\
@@ -896,7 +901,8 @@ fn ui_rs_inner(
          {fired_enum}\
          {derive_padrao}\
          pub struct {tipo} {{\n\
-         {base_campo}{campos}}}\n\
+         {base_campo}{campos}\x20   pub data: {tipo}Data,\n\
+         }}\n\
          {impl_padrao}\
          \n\
          impl {tipo} {{\n\

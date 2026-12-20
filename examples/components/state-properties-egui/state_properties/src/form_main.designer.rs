@@ -12,6 +12,7 @@ pub const CRAWRAD_GENERATED_BY: &str = "crawrad-codegen 0.1.0 (target: egui, for
 const _: &str = CRAWRAD_GENERATED_BY;
 
 use eframe::egui;
+use crate::form_main::FormMainData;
 
 /// A `Badge` on the form: a pill label (#500).
 #[derive(Clone, Debug)]
@@ -4505,6 +4506,7 @@ pub struct FormMain {
     pub radio_group1: RadioGroup,
     pub timer1: Timer,
     crawrad_tab: CrawradTabOrder,
+    pub data: FormMainData,
 }
 
 impl Default for FormMain {
@@ -4561,6 +4563,7 @@ impl Default for FormMain {
             radio_group1: RadioGroup { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "RadioGroup".to_string(), items: Strings::from_slice(RADIO_GROUP1_ITEMS), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             timer1: Timer { enabled: true, interval: 1000, next_due: None },
             crawrad_tab: CrawradTabOrder::default(),
+            data: Default::default(),
         }
     }
 }

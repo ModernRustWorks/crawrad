@@ -9,6 +9,7 @@ const _: &str = CRAWRAD_GENERATED_BY;
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
 use makepad_widgets::KeyCode;
+use crate::form_main::FormMainData;
 use crawrad_runtime_makepad::combo_box::CrawradComboBoxWidgetRefExt;
 use crawrad_runtime_makepad::list::CrawradListBoxWidgetRefExt;
 use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
@@ -3339,6 +3340,7 @@ pub struct FormMain {
     pub date_time_picker1: DateTimePicker,
     pub radio_group1: RadioGroup,
     pub timer1: Timer,
+    pub data: FormMainData,
 }
 
 impl std::ops::Deref for FormMain {
@@ -3439,6 +3441,7 @@ visible: true,
             date_time_picker1: DateTimePicker { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, kind: "dtkDate".to_string(), date_time: "2000-01-01".to_string(), min_date: "".to_string(), max_date: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, shown: "01/01/2000".to_string() },
             radio_group1: RadioGroup { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "RadioGroup".to_string(), items: Strings::from_slice(&["Option 1", "Option 2", "Option 3"]), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             timer1: Timer { enabled: true, interval_ms: 1000 },
+            data: Default::default(),
         }
     }
 }

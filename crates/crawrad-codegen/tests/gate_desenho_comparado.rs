@@ -603,6 +603,9 @@ const ARQUIVO_DO_USUARIO: &str = r##"//! Arquivo do usuário — escrito à mão
 
 use crate::form_main_designer::FormMain;
 
+#[derive(Default)]
+pub struct FormMainData {}
+
 impl FormMain {}
 
 #[cfg(test)]

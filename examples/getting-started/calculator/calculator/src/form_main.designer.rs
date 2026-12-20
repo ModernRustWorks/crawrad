@@ -8,6 +8,7 @@ const _: &str = CRAWRAD_GENERATED_BY;
 
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
+use crate::form_main::FormMainData;
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 
 /// The form's font size, for a control whose `ParentFont` is on; 0 = the theme's.
@@ -908,6 +909,7 @@ pub struct FormMain {
     pub btn_0: Button,
     pub btn_equals: Button,
     pub btn_add: Button,
+    pub data: FormMainData,
 }
 
 impl std::ops::Deref for FormMain {
@@ -953,6 +955,7 @@ impl Default for FormMain {
             btn_0: Button { visible: true, enabled: true, text: "0".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             btn_equals: Button { visible: true, enabled: true, text: "=".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             btn_add: Button { visible: true, enabled: true, text: "+".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            data: Default::default(),
         }
     }
 }

@@ -1045,3 +1045,28 @@ pub mod parenting {
         !matches!(node.props.get(key), Some(Value::Bool(false)))
     }
 }
+
+/// Returns the `<Type>Data` struct declaration for a form's user file.
+pub(crate) fn form_data_struct(form_type: &str) -> String {
+    format!(
+        "/// Your own data for this form: add the fields your handlers share, and\n\
+         /// read them as `self.data.<field>`. CrawRAD never touches this struct.\n\
+         #[derive(Default)]\n\
+         pub struct {form_type}Data {{}}\n"
+    )
+}
+
+/// Returns the `Adicao` that inserts `<Type>Data` after `use crate::<form>_designer::*;`.
+pub(crate) fn form_data_addition(form: &str, form_type: &str) -> crate::Adicao {
+    let decl = form_data_struct(form_type);
+    let block = format!("\n{decl}");
+    crate::Adicao {
+        kind: crate::AdditionKind::Struct,
+        nome_da_fn: format!("{form_type}Data"),
+        texto: block.clone(),
+        ancora: Some(crate::Ancora {
+            marca: format!("use crate::{form}_designer::*;\n"),
+            texto: block,
+        }),
+    }
+}
