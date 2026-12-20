@@ -16,32 +16,159 @@ pub fn subcommand(args: &Value) -> &'static str {
     }
 }
 
+#[note("cargo-tool-run-args")]
+pub fn run_args(command: &str, release: bool) -> Vec<String> {
+    let mut argv = vec![command.to_string(), "--message-format=json".to_string()];
+    if release {
+        argv.push("--release".to_string());
+    }
+    argv
+}
+
+#[note("cargo-tool-check-args")]
+pub fn check_args() -> &'static [&'static str] {
+    &["check", "--all-targets", "--message-format=json"]
+}
+
+#[note("cargo-tool-non-json-output")]
+pub fn non_json_output(stdout: &[u8]) -> String {
+    String::from_utf8_lossy(stdout)
+        .lines()
+        .filter(|l| serde_json::from_str::<Value>(l).is_err())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn format_diagnostic(d: &Value) -> String {
+    let file = d
+        .get("file")
+        .and_then(Value::as_str)
+        .or_else(|| d.pointer("/spans/0/file_name").and_then(Value::as_str))
+        .unwrap_or("<unknown>");
+    let line = d
+        .get("line")
+        .and_then(Value::as_u64)
+        .or_else(|| d.pointer("/spans/0/line_start").and_then(Value::as_u64))
+        .unwrap_or(0);
+    let column = d
+        .get("column")
+        .and_then(Value::as_u64)
+        .or_else(|| d.pointer("/spans/0/column_start").and_then(Value::as_u64))
+        .unwrap_or(0);
+    let level = d.get("level").and_then(Value::as_str).unwrap_or("info");
+    let message = d.get("message").and_then(Value::as_str).unwrap_or("");
+    format!("{file}:{line}:{column}: {level}: {message}")
+}
+
+#[note("cargo-tool-why-it-failed")]
+pub fn why_it_failed(diagnostics: &[Value], output: &str) -> String {
+    let errors: Vec<&Value> = diagnostics
+        .iter()
+        .filter(|d| d.get("level").and_then(Value::as_str) == Some("error"))
+        .collect();
+    if !errors.is_empty() {
+        let warnings: Vec<&Value> = diagnostics
+            .iter()
+            .filter(|d| d.get("level").and_then(Value::as_str) == Some("warning"))
+            .collect();
+        let total = errors.len() + warnings.len();
+        let mut lines: Vec<String> = errors
+            .into_iter()
+            .chain(warnings)
+            .take(20)
+            .map(format_diagnostic)
+            .collect();
+        if total > 20 {
+            lines.push(format!("... and {} more", total - 20));
+        }
+        return lines.join("\n");
+    }
+
+    let all: Vec<&str> = output.lines().filter(|l| !l.trim().is_empty()).collect();
+    if all.is_empty() {
+        return String::new();
+    }
+    let important: Vec<&str> = all
+        .iter()
+        .copied()
+        .filter(|l| {
+            l.contains("panicked")
+                || l.contains("FAILED")
+                || l.contains("error")
+                || l.contains("Error")
+                || l.contains("assert")
+        })
+        .collect();
+    let chosen = if important.is_empty() {
+        &all[..]
+    } else {
+        &important[..]
+    };
+    let start = chosen.len().saturating_sub(30);
+    chosen[start..].join("\n")
+}
+
+fn failure_output(test_output: &str, stderr: &str) -> String {
+    match (test_output.is_empty(), stderr.trim().is_empty()) {
+        (true, true) => String::new(),
+        (false, true) => test_output.to_string(),
+        (true, false) => stderr.to_string(),
+        (false, false) => format!("{test_output}\n{stderr}"),
+    }
+}
+
+fn append_failure(
+    first_line: String,
+    success: bool,
+    diagnostics: &[Value],
+    output: &str,
+) -> String {
+    if success {
+        return first_line;
+    }
+    let why = why_it_failed(diagnostics, output);
+    if why.is_empty() {
+        first_line
+    } else {
+        format!("{first_line}\n{why}")
+    }
+}
+
 #[note("cargo-tool-run")]
 pub fn run(dir: &Path, args: &Value) -> Result<(Value, String, bool), String> {
     let command = subcommand(args);
-    let mut cmd = crawrad_os::process::no_console("cargo");
-    cmd.arg(command);
-    if args
+    let release = args
         .get("release")
         .and_then(Value::as_bool)
-        .unwrap_or(false)
-    {
-        cmd.arg("--release");
-    }
-    cmd.current_dir(dir);
-    let output = cmd
-        .output()
-        .map_err(|e| format!("Failed to run cargo: {e}"))?;
+        .unwrap_or(false);
+    let argv = run_args(command, release);
+    let arg_refs: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let output = cargo(dir, &arg_refs).map_err(|e| format!("Failed to run cargo: {e}"))?;
     let success = output.status.success();
     let code = output.status.code().unwrap_or(-1);
+    let diagnostics: Vec<Value> = compiler_messages(&output.stdout)
+        .iter()
+        .map(summary)
+        .collect();
+    let diagnostics_count = diagnostics.len();
+    let test_output = non_json_output(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let combined = failure_output(&test_output, &stderr);
     let answer = json!({
         "success": success,
         "exit_code": code,
-        "stdout": String::from_utf8_lossy(&output.stdout),
-        "stderr": String::from_utf8_lossy(&output.stderr),
+        "diagnostics": diagnostics,
+        "diagnostics_count": diagnostics_count,
+        "test_output": test_output,
+        "stderr": stderr,
         "directory": dir.display().to_string()
     });
-    let said = format!("cargo {command} finished with exit code {code}");
+    let said = append_failure(
+        format!("cargo {command} finished with exit code {code}"),
+        success,
+        &diagnostics,
+        &combined,
+    );
     Ok((answer, said, success))
 }
 
@@ -97,48 +224,60 @@ pub fn summary(msg: &Value) -> Value {
 
 #[note("cargo-tool-check")]
 pub fn check(dir: &Path) -> Ran {
-    let out = cargo(dir, &["check", "--message-format=json"])
-        .map_err(|e| format!("Failed to run cargo check: {e}"))?;
+    let out = cargo(dir, check_args()).map_err(|e| format!("Failed to run cargo check: {e}"))?;
     let diagnostics = compiler_messages(&out.stdout);
+    let summaries: Vec<Value> = diagnostics.iter().map(summary).collect();
     let (success, n) = (out.status.success(), diagnostics.len());
+    let stderr = String::from_utf8_lossy(&out.stderr);
     let answer = json!({
         "success": success,
         "exit_code": out.status.code().unwrap_or(-1),
         "diagnostics": diagnostics,
         "diagnostics_count": n,
-        "raw_stderr": String::from_utf8_lossy(&out.stderr),
+        "raw_stderr": stderr,
     });
-    let said = format!("cargo check finished (diagnostics: {n}, success: {success}).");
+    let said = append_failure(
+        format!("cargo check finished (diagnostics: {n}, success: {success})."),
+        success,
+        &summaries,
+        &stderr,
+    );
     Ok((answer, said, success))
 }
 
 #[note("cargo-tool-build")]
 pub fn build(dir: &Path, args: &Value) -> Ran {
     let release = args.get("release").and_then(Value::as_bool) == Some(true);
-    let argv: &[&str] = if release {
-        &["build", "--release"]
-    } else {
-        &["build"]
-    };
-    let out = cargo(dir, argv).map_err(|e| format!("Failed to run cargo build: {e}"))?;
+    let argv = run_args("build", release);
+    let arg_refs: Vec<&str> = argv.iter().map(String::as_str).collect();
+    let out = cargo(dir, &arg_refs).map_err(|e| format!("Failed to run cargo build: {e}"))?;
     let (success, code) = (out.status.success(), out.status.code().unwrap_or(-1));
+    let diagnostics: Vec<Value> = compiler_messages(&out.stdout).iter().map(summary).collect();
+    let diagnostics_count = diagnostics.len();
+    let test_output = non_json_output(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let combined = failure_output(&test_output, &stderr);
     let answer = json!({
         "success": success,
         "exit_code": code,
-        "stdout": String::from_utf8_lossy(&out.stdout),
-        "stderr": String::from_utf8_lossy(&out.stderr),
+        "diagnostics": diagnostics,
+        "diagnostics_count": diagnostics_count,
+        "test_output": test_output,
+        "stderr": stderr,
     });
-    Ok((
-        answer,
+    let said = append_failure(
         format!("cargo build finished with exit code {code}."),
         success,
-    ))
+        &diagnostics,
+        &combined,
+    );
+    Ok((answer, said, success))
 }
 
 #[note("cargo-tool-diagnostics")]
 pub fn diagnostics(dir: &Path) -> Ran {
-    let out = cargo(dir, &["check", "--message-format=json"])
-        .map_err(|e| format!("Failed to collect diagnostics: {e}"))?;
+    let out =
+        cargo(dir, check_args()).map_err(|e| format!("Failed to collect diagnostics: {e}"))?;
     let diagnostics: Vec<Value> = compiler_messages(&out.stdout).iter().map(summary).collect();
     let n = diagnostics.len();
     let answer = json!({ "diagnostics": diagnostics, "count": n });

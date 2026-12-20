@@ -170,7 +170,7 @@ pub fn build_tools_list_with_registry(
     // 8. Project build / check tool
     list.push(ToolDefinition {
         name: "project.build".to_string(),
-        description: "[Operation: Execute] Run cargo check, build, or test in the active workspace and return output, errors, and status".to_string(),
+        description: "[Operation: Execute] Run cargo check, build, or test in the active workspace and return output, errors, and status; failures come back with the compiler's errors".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -1167,7 +1167,7 @@ pub fn build_tools_list_with_registry(
     // --- 4. Build, Run & Diagnostics (build.* and run.*) ---
     list.push(ToolDefinition {
         name: "build.check".to_string(),
-        description: "[Operation: Execute] Runs 'cargo check --message-format=json' in the active project and returns structured compiler messages".to_string(),
+        description: "[Operation: Execute] Runs 'cargo check --all-targets --message-format=json' in the active project across all targets (lib, bins, tests, examples) and returns structured compiler messages".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}
@@ -1190,7 +1190,7 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "build.get_diagnostics".to_string(),
-        description: "[Operation: Execute] Runs static analysis via rustc / cargo check and returns list of errors and warnings with file/line/column locations".to_string(),
+        description: "[Operation: Execute] Runs static analysis via rustc / cargo check across all targets (lib, bins, tests, examples) and returns list of errors and warnings with file/line/column locations".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}
