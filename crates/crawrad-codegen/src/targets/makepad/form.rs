@@ -631,6 +631,12 @@ fn form_designer_rs_inner(
     };
     let base_has_wired = !base_wired_events.is_empty();
 
+    // The programmer's data is declared in their own file, another module:
+    // the designer names it from there (#372).
+    let data_use = format!(
+        "use crate::{}::{form_type}Data;\n",
+        identificador(root.name())?
+    );
     let base_use = match doc.inherits() {
         Some(base_name) => {
             let base_id = identificador(base_name)?;
@@ -773,6 +779,7 @@ fn form_designer_rs_inner(
                  \x20       Self {{\n\
                  \x20           base: {base_init},\n\
                  {default_fields}\
+                 \x20           data: Default::default(),\n\
                  \x20       }}\n\
                  \x20   }}\n\
                  }}\n"
@@ -1142,6 +1149,7 @@ fn form_designer_rs_inner(
          \n\
          use makepad_widgets::*;\n\
          use crawrad_runtime::prelude::*;\n\
+         {data_use}\
          {base_use}\
          {app_uses}\
          {is_pushed_const}\
@@ -1188,6 +1196,7 @@ fn form_designer_rs_inner(
          pub struct {form_type} {{\n\
          \x20   pub base: {base_type},\n\
          {fields}\
+         \x20   pub data: {form_type}Data,\n\
          }}\n\
          \n\
          impl std::ops::Deref for {form_type} {{\n\

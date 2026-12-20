@@ -271,7 +271,8 @@ fn stubs_gera_bloco_para_on_enter_e_on_exit() {
 
     assert!(form_rs.conteudo.contains("pub fn Button1Enter(&mut self)"));
     assert!(form_rs.conteudo.contains("pub fn Button1Exit(&mut self)"));
-    assert_eq!(form_rs.adicoes.len(), 2);
+    // the two handlers, and the form's data struct (#372)
+    assert_eq!(form_rs.adicoes.len(), 3);
     assert!(
         form_rs
             .adicoes

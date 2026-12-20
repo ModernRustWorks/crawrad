@@ -310,7 +310,9 @@ fn campos_que_o_desenho_ignora(alvo: &Alvo) -> std::collections::BTreeSet<String
         .filter_map(|l| l.strip_prefix("pub ")?.strip_suffix(','))
         .filter_map(|l| l.split_once(": "))
         .map(|(n, t)| (n.to_string(), t.to_string()))
-        .filter(|(n, _)| n != "base" && campos_do_form.contains(n))
+        // `base` is the form's own base; `data` is the programmer's, declared
+        // in their file and drawn by nobody (#372). Neither is a component.
+        .filter(|(n, _)| n != "base" && n != "data" && campos_do_form.contains(n))
         .collect();
 
     assert!(

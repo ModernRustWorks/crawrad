@@ -8,6 +8,7 @@ const _: &str = CRAWRAD_GENERATED_BY;
 
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
+use crate::form_main::FormMainData;
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 
 /// The form's font size, for a control whose `ParentFont` is on; 0 = the theme's.
@@ -677,6 +678,7 @@ pub struct FormMain {
     pub edit1: Edit,
     pub button1: Button,
     pub label2: Label,
+    pub data: FormMainData,
 }
 
 impl std::ops::Deref for FormMain {
@@ -709,6 +711,7 @@ impl Default for FormMain {
             edit1: Edit { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             button1: Button { visible: true, enabled: true, text: "Greet".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             label2: Label { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            data: Default::default(),
         }
     }
 }

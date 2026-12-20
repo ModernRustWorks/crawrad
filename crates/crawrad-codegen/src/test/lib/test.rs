@@ -1303,6 +1303,10 @@ fn o_bom_sai_e_mais_nada_muda_no_arquivo_do_usuario() {
         "\n",
         "use crate::form_main_designer::FormMain;\n",
         "\n",
+        // already there, so regenerating has nothing to add (#372)
+        "#[derive(Default)]\n",
+        "pub struct FormMainData {}\n",
+        "\n",
         "impl FormMain {\n",
         "    /// Grava as configurações do usuário.   \n",
         "\tpub fn btn_okClick(&mut self) {\n",

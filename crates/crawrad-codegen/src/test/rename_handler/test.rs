@@ -11,6 +11,7 @@ fn renaming_component_renames_handler_preserving_body_and_adds_no_second_fn() {
 "#;
 
     let additions = vec![Adicao {
+        kind: crate::AdditionKind::Function,
         nome_da_fn: "btn_save_click".to_string(),
         texto: "\nimpl FormMain {\n    /// `btn_save.on_click`\n    pub fn btn_save_click(&mut self) {\n        \n    }\n}\n".to_string(),
         ancora: None,
@@ -46,6 +47,7 @@ fn two_orphan_candidates_results_in_no_rename_and_new_stub_added() {
 "#;
 
     let additions = vec![Adicao {
+        kind: crate::AdditionKind::Function,
         nome_da_fn: "btn_save_click".to_string(),
         texto: "\nimpl FormMain {\n    /// `btn_save.on_click`\n    pub fn btn_save_click(&mut self) {\n        \n    }\n}\n".to_string(),
         ancora: None,
@@ -75,6 +77,7 @@ fn candidate_cited_in_neighbour_is_not_renamed() {
 "#;
 
     let additions = vec![Adicao {
+        kind: crate::AdditionKind::Function,
         nome_da_fn: "btn_save_click".to_string(),
         texto: "\nimpl FormMain {\n    /// `btn_save.on_click`\n    pub fn btn_save_click(&mut self) {\n        \n    }\n}\n".to_string(),
         ancora: None,
@@ -103,6 +106,7 @@ fn legacy_named_candidate_is_renamed() {
 "#;
 
     let additions = vec![Adicao {
+        kind: crate::AdditionKind::Function,
         nome_da_fn: "btn_saveClick".to_string(),
         texto: "\nimpl FormMain {\n    /// `btn_save.on_click`\n    pub fn btn_saveClick(&mut self) {\n        \n    }\n}\n".to_string(),
         ancora: None,
@@ -137,6 +141,7 @@ fn renaming_handler_keeps_body_under_new_name() {
 "#;
 
     let additions = vec![Adicao {
+        kind: crate::AdditionKind::Function,
         nome_da_fn: "save_click".to_string(),
         texto: "\nimpl FormMain {\n    /// `btn_ok.on_click`\n    pub fn save_click(&mut self) {\n        \n    }\n}\n".to_string(),
         ancora: None,
@@ -171,6 +176,7 @@ fn renamed_handler_cited_by_neighbour_is_not_moved() {
 "#;
 
     let additions = vec![Adicao {
+        kind: crate::AdditionKind::Function,
         nome_da_fn: "save_click".to_string(),
         texto: "\nimpl FormMain {\n    /// `btn_ok.on_click`\n    pub fn save_click(&mut self) {\n        \n    }\n}\n".to_string(),
         ancora: None,
@@ -196,6 +202,7 @@ fn handler_renamed_by_hand_is_not_moved() {
 }
 "#;
     let additions = vec![Adicao {
+        kind: crate::AdditionKind::Function,
         nome_da_fn: "btn_ok_click".to_string(),
         texto: "\nimpl FormMain {\n    /// `btn_ok.on_click`\n    pub fn btn_ok_click(&mut self) {\n        \n    }\n}\n".to_string(),
         ancora: None,

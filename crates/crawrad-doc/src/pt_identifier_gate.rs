@@ -40,7 +40,10 @@ use std::path::Path;
 /// LOWERED on 10/12/2026 from 2,053 to 2,051. The MCP Servers dialog went --
 /// nothing could open it -- and `draw_mcp` and `atender_mcp` left with it.
 /// The gate demands equality, so the count falls by the two names.
-pub const MAX_PT_IDENTIFIERS: usize = 2_038;
+/// LOWERED on 20/12/2026 from 2,038 to 2,035. The form-rename migration
+/// (#372) renames the data struct too, and its four `texto` bindings became
+/// one `text` on the way past.
+pub const MAX_PT_IDENTIFIERS: usize = 2_035;
 
 /// Maximum allowed Portuguese directory and file paths across `crates/` and `components/`.
 pub const MAX_PT_PATHS: usize = 10;

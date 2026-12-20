@@ -8,6 +8,7 @@ const _: &str = CRAWRAD_GENERATED_BY;
 
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
+use crate::form_main::FormMainData;
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 // This file is EMITTED VERBATIM into the user's project. Everything in it —
 // comments included — ends up in front of whoever opens the generated code, so
@@ -702,6 +703,7 @@ pub struct FormMain {
     pub conn1: portadb_crawrad::Connection,
     pub dst1: portadb_crawrad::Dataset,
     pub grid1: Grid,
+    pub data: FormMainData,
 }
 
 impl std::ops::Deref for FormMain {
@@ -756,6 +758,7 @@ visible: true,
     cells: Default::default(),
     ..Default::default()
 },
+            data: Default::default(),
         }
     }
 }

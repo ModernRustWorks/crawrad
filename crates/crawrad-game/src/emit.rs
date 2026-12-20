@@ -128,6 +128,7 @@ fn emit_scene_rs(flow: &Flow, scene: &Scene) -> Option<Arquivo> {
         };
         stubs.push(sig_and_body.clone());
         adicoes.push(Adicao {
+            kind: crawrad_codegen::AdditionKind::Function,
             nome_da_fn: name.to_string(),
             texto: format!("\n{sig_and_body}\n"),
             ancora: Some(Ancora {
