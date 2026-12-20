@@ -526,6 +526,7 @@ fn write_package(
             &options.extra_dependencies,
         )
     };
+    let title = window_title(name);
     match template_id {
         "console_app" => {
             let toml = manifest(options.framework, false, false);
@@ -576,7 +577,7 @@ fn write_package(
                 crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
             write_file(folder, "src/main.rs", main_rs)?;
             // A form, like the desktop app: the generated main shows it in the browser.
-            write_starter_form(folder, options.framework)?;
+            write_starter_form(folder, options.framework, &title)?;
         }
         "multi_platform_app" => {
             // A desktop app in every respect -- a form, a window, the crab in
@@ -593,7 +594,7 @@ fn write_package(
             let main_rs =
                 crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
             write_file(folder, "src/main.rs", main_rs)?;
-            write_starter_form(folder, options.framework)?;
+            write_starter_form(folder, options.framework, &title)?;
         }
         "mobile_app" => {
             let mut toml = manifest(options.framework, true, options.use_binding);
@@ -601,7 +602,7 @@ fn write_package(
                 template_id,
             )));
             write_file(folder, "Cargo.toml", toml)?;
-            write_starter_form_sized(folder, options.framework, Some((390.0, 844.0)))?;
+            write_starter_form_sized(folder, options.framework, Some((390.0, 844.0)), &title)?;
         }
         "multiwindow_app" => {
             let toml = manifest(options.framework, true, options.use_binding);
@@ -636,7 +637,7 @@ fn write_package(
                 crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
             write_file(folder, "src/main.rs", main_rs)?;
             if template_id == "gui_app" {
-                write_starter_form(folder, options.framework)?;
+                write_starter_form(folder, options.framework, &title)?;
             } else if let Some(app_rs) =
                 crawrad_codegen::scaffold::scaffold_app_rs(options.framework, name, template_id)
             {
@@ -873,22 +874,25 @@ fn write_app_icon(folder: &Path) -> Result<(), String> {
 fn write_starter_form(
     member: &std::path::Path,
     framework: crawrad_codegen::AlvoGerador,
+    title: &str,
 ) -> Result<(), String> {
-    write_starter_form_sized(member, framework, None)
+    write_starter_form_sized(member, framework, None, title)
 }
 
 fn write_starter_form_sized(
     member: &std::path::Path,
     framework: crawrad_codegen::AlvoGerador,
     size: Option<(f32, f32)>,
+    title: &str,
 ) -> Result<(), String> {
     let mut doc = crate::templates::Template::default_template()
         .document(&crawrad_registry::Registry::builtin())
         .ok_or("the blank form template is not in the catalogue")?;
-    if let Some((w, h)) = size
-        && let Some(root) = doc.node_mut(&doc.root.clone())
-    {
-        root.set_rect(crawrad_ir::Rect::new(0.0, 0.0, w, h));
+    if let Some(root) = doc.node_mut(&doc.root.clone()) {
+        if let Some((w, h)) = size {
+            root.set_rect(crawrad_ir::Rect::new(0.0, 0.0, w, h));
+        }
+        root.set_text(title);
     }
     doc.save(member.join("src").join("form_main.crawform"))
         .map_err(|e| format!("Failed to write src/form_main.crawform: {e}"))?;
@@ -1051,6 +1055,31 @@ pub fn name_or_default(typed: &str) -> String {
     match typed.trim() {
         "" => DEFAULT_PROJECT_NAME.to_string(),
         n => n.to_string(),
+    }
+}
+
+/// Converts a project name into a human-readable window title for its starter form.
+pub fn window_title(project_name: &str) -> String {
+    let parts: Vec<String> = project_name
+        .split(['-', '_', ' '])
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => {
+                    let mut titled = String::with_capacity(part.len());
+                    titled.extend(first.to_uppercase());
+                    titled.push_str(chars.as_str());
+                    titled
+                }
+                None => String::new(),
+            }
+        })
+        .collect();
+    if parts.is_empty() {
+        "Form1".to_string()
+    } else {
+        parts.join(" ")
     }
 }
 
