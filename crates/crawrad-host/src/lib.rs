@@ -892,17 +892,25 @@ impl HostModel {
     }
 
     #[note("hostmodel-open-files-json")]
-    pub fn open_files_json(&self) -> serde_json::Value {
-        let active = self.active_file();
-        let mut files: Vec<serde_json::Value> = self
-            .open_file_paths()
-            .iter()
-            .map(|p| serde_json::json!({ "path": p.display().to_string(),
-                                          "is_active": active == Some(p.as_path()), "is_dirty": true }))
+    pub fn open_files_json(&self, tabs: &editor_tabs::EditorTabs) -> serde_json::Value {
+        let front = match self.center().is_text() {
+            true => tabs.active_file(),
+            false => self.active_file(),
+        };
+        let mut open: Vec<&Path> = tabs.files().iter().map(PathBuf::as_path).collect();
+        let more = self.editor_buffers.keys().map(PathBuf::as_path);
+        open.extend(more.chain(self.active_file()).chain(tabs.module_unit()));
+        let mut seen = std::collections::BTreeSet::new();
+        open.retain(|p| seen.insert(*p));
+        let files: Vec<serde_json::Value> = (open.into_iter())
+            .map(|p| {
+                serde_json::json!({
+                    "path": p.display().to_string().replace('\\', "/"),
+                    "is_active": front == Some(p),
+                    "is_dirty": self.buffer(p).is_some(),
+                })
+            })
             .collect();
-        if let Some(a) = active.filter(|a| self.buffer(a).is_none()) {
-            files.push(serde_json::json!({ "path": a.display().to_string(), "is_active": true, "is_dirty": false }));
-        }
         let count = files.len();
         serde_json::json!({ "open_files": files, "count": count })
     }

@@ -363,7 +363,7 @@ pub fn build_tools_list_with_registry(
     // --- 2. Code Editor & Buffer (editor.*) ---
     list.push(ToolDefinition {
         name: "editor.get_active_file".to_string(),
-        description: "[Operation: Read] Identifies the active file and tab in the code editor, along with dirty/editable status; `tab_file` is the tab in front, `read_only` whether it takes typing (toolchain and downloaded crates do not), `caret` its line (1-based) and byte, `status` the status bar's sentence (e.g. a refused Format Document)".to_string(),
+        description: "[Operation: Read] Identifies the active file in front (`path`: `tab_file` when `center_view` is `\"code\"` and a tab is open, else the open form; paths use forward slashes), along with `form` (the open form path or null), `tab_file` (the code editor tab in front, if any), dirty/editable status, `read_only` whether it takes typing (toolchain and downloaded crates do not), `caret` its line (1-based) and byte, `status` the status bar's sentence (e.g. a refused Format Document)".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}

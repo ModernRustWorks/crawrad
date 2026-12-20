@@ -319,7 +319,9 @@ impl McpServer {
                 return self.tool_editor_get_selection(&app.host, selected);
             }
             "editor.open_file" => return self.tool_editor_open_file(app, cx, args),
-            "editor.list_open_files" => return self.tool_editor_list_open_files(&app.host),
+            "editor.list_open_files" => {
+                return self.tool_editor_list_open_files(&app.host, &app.abas);
+            }
             "view.get_open_menu" => {
                 self.record_audit(name, args, "applied");
                 let (rows, sub_rows) = (app.menu_rows(), app.submenu_rows());

@@ -242,3 +242,62 @@ fn a_real_merge_conflict_is_read_and_resolved_but_not_staged() {
     call(&mut sc, "scm.stage", json!({ "paths": ["a.rs"] })).expect("staged");
     assert_eq!(sc.status().conflicted().len(), 0);
 }
+
+#[test]
+fn run_in_refreshes_git_after_disk_changes() {
+    let r = repo("refresh-disk");
+    let mut sc = opened(&r);
+    assert_eq!(sc.status().changes.len(), 0);
+
+    // Modify a file on disk AFTER the initial open.
+    std::fs::write(r.0.join("a.rs"), "one\ntwo\nchanged\n").expect("edit");
+    let (res, wrote) = run_in(&mut sc, &r.0, "scm.stage", &json!({ "paths": ["a.rs"] }))
+        .expect("a Source Control tool");
+    let staged = res.expect("run_in refreshes before staging");
+    assert!(wrote);
+    assert_eq!(staged["staged"], 1, "{staged}");
+}
+
+#[test]
+fn stage_accepts_a_file_inside_an_untracked_folder() {
+    let r = repo("untracked-folder");
+    let nested_dir = r.0.join("avs-capture/src/test/pacing");
+    std::fs::create_dir_all(&nested_dir).expect("mkdir");
+    std::fs::write(nested_dir.join("test.rs"), "fn ok() {}\n").expect("write");
+
+    let mut sc = opened(&r);
+    assert!(
+        sc.status()
+            .changes
+            .iter()
+            .any(|c| c.path == "avs-capture/src/test/pacing/")
+            || sc.status().changes.iter().any(|c| c.path == "avs-capture/")
+    );
+
+    let (res, _) = run_in(
+        &mut sc,
+        &r.0,
+        "scm.stage",
+        &json!({ "paths": ["avs-capture/src/test/pacing/test.rs"] }),
+    )
+    .expect("a Source Control tool");
+    let staged = res.expect("file inside untracked folder is accepted");
+    assert_eq!(staged["staged"], 1, "{staged}");
+}
+
+#[test]
+fn view_json_reads_rows_from_model_even_without_drawn_rects() {
+    let r = repo("view-json");
+    std::fs::write(r.0.join("a.rs"), "one\ntwo\nthree\n").expect("edit");
+    let mut sc = SourceControl::default();
+    ready(&mut sc, &r.0).expect("ready");
+
+    let json = view_json(&sc, &[]);
+    assert_eq!(json["branch"], json!("main"));
+    let rows = json["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 2, "heading + a.rs: {json}");
+    assert_eq!(rows[0]["head"], json!(true));
+    assert_eq!(rows[1]["head"], json!(false));
+    assert_eq!(rows[1]["text"], json!("a.rs"));
+    assert!(rows[1]["rect"].is_null());
+}

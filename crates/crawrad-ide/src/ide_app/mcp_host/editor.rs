@@ -207,8 +207,12 @@ impl McpServer {
         crawrad_mcp::project_tool::open_file_result(path_str)
     }
 
-    pub(super) fn tool_editor_list_open_files(&mut self, host: &HostModel) -> ToolCallResult {
-        let files = host.open_files_json();
+    pub(super) fn tool_editor_list_open_files(
+        &mut self,
+        host: &HostModel,
+        tabs: &crawrad_host::editor_tabs::EditorTabs,
+    ) -> ToolCallResult {
+        let files = host.open_files_json(tabs);
         self.record_audit("editor.list_open_files", &json!({}), "applied");
         crawrad_mcp::edit::open_files_result(files)
     }

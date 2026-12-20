@@ -1,5 +1,6 @@
 //! External file change detection and watcher management.
 
+use makepad_code_editor::code_view::CodeView;
 use std::path::{Path, PathBuf};
 
 use crawrad_actions::Panel;
@@ -73,14 +74,29 @@ impl IdeApp {
         self.update_disk_change_bar(cx);
     }
 
+    /// Drops the unsaved edits of the file in front, whether or not the disk
+    /// copy changed meanwhile (#365): the action says it discards them.
     pub(super) fn reload_from_disk(&mut self, cx: &mut Cx) {
-        let Some((path, name)) = self.conflict_on_active() else {
+        let front = self
+            .abas
+            .active_file()
+            .filter(|p| self.host.buffer(p).is_some());
+        let Some(path) = front.map(Path::to_path_buf) else {
+            self.status = Some("the file in front has no unsaved edits".into());
             return;
         };
+        let name = file_name(&path);
         self.host.remove_buffer(&path);
-        self.disk.clear_conflict();
+        if self.disk.conflict() == Some(&path) {
+            self.disk.clear_conflict();
+        }
         self.change_tracker.forget(&path);
         self.show_center(cx, self.host.center());
+        // `set_text` skips a text equal to the one the view was given, and
+        // the disk text is that one when only the typing changed it.
+        if let Some(mut view) = self.code_view().borrow_mut::<CodeView>() {
+            view.replace_text(cx, &self.texto_na_vista);
+        }
         self.redraw_editor_tabs(cx);
         self.lsp_notificar_salvamento(&path);
         self.status = Some(format!(

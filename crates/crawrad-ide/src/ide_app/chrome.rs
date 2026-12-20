@@ -701,29 +701,10 @@ impl IdeApp {
     }
 
     pub(crate) fn measured_toolbox_rects(&self, cx: &Cx) -> Vec<(usize, [f64; 4])> {
-        // Prefer rects captured during the draw loop if available.
-        if !self.toolbox_rects.is_empty() {
-            return (self.toolbox_rects.iter())
-                .filter(|(_, r)| r.size.x > 0.0 && r.size.y > 0.0)
-                .map(|(i, r)| (*i, xywh(*r)))
-                .collect();
-        }
-        // Fallback for when reading occurs before a full draw frame has completed:
-        // inspect items already instantiated in the portal list.
-        let list = self
-            .painel(Panel::Components)
-            .portal_list(id!(toolbox_palette.toolbox_list));
-        let rows = self.linhas_da_paleta();
-        let mut rects = Vec::new();
-        for i in 0..rows.len() {
-            if let Some((_, item)) = list.get_item(i) {
-                let r = item.area().rect(cx);
-                if r.size.x > 0.0 && r.size.y > 0.0 {
-                    rects.push((i, xywh(r)));
-                }
-            }
-        }
-        rects
+        let panel = self.painel(Panel::Components);
+        let list = panel.portal_list(id!(toolbox_palette.toolbox_list));
+        let count = self.linhas_da_paleta().len();
+        crawrad_runtime_makepad::segment_list::drawn_rects(cx, &list, count, &self.toolbox_rects)
     }
 
     #[note("ide-app-chrome-ideapp-toolbox-json")]
@@ -746,26 +727,10 @@ impl IdeApp {
     }
 
     pub(crate) fn measured_inspector_rects(&self, cx: &Cx) -> Vec<(usize, [f64; 4])> {
-        if !self.inspector_rects.is_empty() {
-            return (self.inspector_rects.iter())
-                .filter(|(_, r)| r.size.x > 0.0 && r.size.y > 0.0)
-                .map(|(i, r)| (*i, xywh(*r)))
-                .collect();
-        }
-        let list = self
-            .painel(Panel::Inspector)
-            .portal_list(id!(inspector_panel.inspector_list));
-        let rows = self.linhas_do_inspector();
-        let mut rects = Vec::new();
-        for i in 0..rows.len() {
-            if let Some((_, item)) = list.get_item(i) {
-                let r = item.area().rect(cx);
-                if r.size.x > 0.0 && r.size.y > 0.0 {
-                    rects.push((i, xywh(r)));
-                }
-            }
-        }
-        rects
+        let panel = self.painel(Panel::Inspector);
+        let list = panel.portal_list(id!(inspector_panel.inspector_list));
+        let count = self.linhas_do_inspector().len();
+        crawrad_runtime_makepad::segment_list::drawn_rects(cx, &list, count, &self.inspector_rects)
     }
 
     pub(crate) fn inspector_json(&self, cx: &Cx) -> serde_json::Value {

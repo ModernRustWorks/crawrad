@@ -60,6 +60,8 @@ pub struct EditorTabs {
     files: Vec<PathBuf>,
     /// `None` is the Design tab — see the module header.
     active: Option<usize>,
+    /// The last code tab that was in front, so closing the last form returns to it.
+    last_active: Option<usize>,
     /// Each file's caret (0-based line, byte) when it last left the front.
     carets: std::collections::BTreeMap<PathBuf, (usize, usize)>,
     /// Active module unit file when viewing a form's code, without adding to `files`.
@@ -129,6 +131,7 @@ impl EditorTabs {
             }
         };
         self.active = Some(i);
+        self.last_active = Some(i);
         i
     }
 
@@ -136,8 +139,42 @@ impl EditorTabs {
     pub fn activate(&mut self, i: usize) {
         if i < self.files.len() {
             self.active = Some(i);
+            self.last_active = Some(i);
             self.module_unit = None;
         }
+    }
+
+    /// Brings the last active code tab back to the front, if any code file is open.
+    #[note("editor-tabs-editortabs-activate-last")]
+    pub fn activate_last(&mut self) -> bool {
+        if self.active.is_some() {
+            self.module_unit = None;
+            return true;
+        }
+        let idx = self
+            .last_active
+            .filter(|&i| i < self.files.len())
+            .or_else(|| self.files.len().checked_sub(1));
+        if let Some(i) = idx {
+            self.active = Some(i);
+            self.last_active = Some(i);
+            self.module_unit = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Which tab comes to the front after the form in front changed: the
+    /// Design tab while a form is open, else the last code tab. `true` when
+    /// it is a code tab.
+    #[note("editor-tabs-editortabs-front-after-form")]
+    pub fn front_after_form(&mut self, form_open: bool) -> bool {
+        if !form_open && self.activate_last() {
+            return true;
+        }
+        self.show_design();
+        false
     }
 
     #[note("editor-tabs-editortabs-remember-caret")]
@@ -174,6 +211,14 @@ impl EditorTabs {
             Some(_) if i > 0 => Some(i - 1),
             Some(_) => None,
         };
+        self.last_active = match self.last_active {
+            None => None,
+            Some(a) if a < i => Some(a),
+            Some(a) if a > i => Some(a - 1),
+            Some(_) if i < self.files.len() => Some(i),
+            Some(_) if i > 0 => Some(i - 1),
+            Some(_) => None,
+        };
     }
 
     #[note("editor-tabs-editortabs-retain")]
@@ -189,6 +234,7 @@ impl EditorTabs {
     pub fn close_all(&mut self) {
         self.files.clear();
         self.active = None;
+        self.last_active = None;
         self.module_unit = None;
     }
 
