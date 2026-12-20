@@ -738,29 +738,25 @@ impl McpServer {
     }
 
     fn tool_project_open(&mut self, app: &mut IdeApp, cx: &mut Cx, args: &Value) -> ToolCallResult {
-        let target_path = match project_tool::check_open_path(args) {
-            Ok(path) => path,
+        use project_tool::OpenDestination as Open;
+        let dest = match project_tool::plan_open(args, app.has_anything_to_save()) {
+            Ok(dest) => dest,
             Err(refused) => return self.audited("project.open", args, refused),
         };
-
-        if target_path.is_dir() && app.has_anything_to_save() {
-            return self.audited(
-                "project.open",
-                args,
-                project_tool::unsaved_changes_refusal(),
-            );
+        match &dest {
+            Open::Project(dir) => {
+                sync_workspace_mcp_config(dir, &self.instance_id);
+                app.open_created_project(cx, dir);
+            }
+            Open::Form(form) if !app.abrir_formulario(cx, form) => {
+                let said = format!("The form '{}' could not be opened.", form.display());
+                return ToolCallResult::error_text("form-not-opened", said);
+            }
+            Open::Form(_) => {}
+            Open::File(file) => app.abrir_no_editor(cx, file.clone()),
         }
-        if target_path.is_dir() {
-            sync_workspace_mcp_config(&target_path, &self.instance_id);
-            app.open_created_project(cx, &target_path);
-        } else if target_path.extension().is_some_and(|ext| ext == "crawform") {
-            let _ = app.abrir_formulario(cx, &target_path);
-        } else {
-            app.abrir_no_editor(cx, target_path.clone());
-        }
-
         self.record_audit("project.open", args, "applied");
-        ToolCallResult::success_text(format!("Opened '{}' in the IDE.", target_path.display()))
+        project_tool::open_destination_result(&dest)
     }
 
     fn running_pid(&mut self, app_run: &crawrad_project::app_run::AppRun) -> Option<u32> {
