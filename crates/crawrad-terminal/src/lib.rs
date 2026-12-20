@@ -320,8 +320,13 @@ pub struct ShellRow {
 
 impl TerminalModel {}
 
-/// **The folder a new shell starts in**: the open file's, else the
-/// project's, else the current one.
+/// **The folder a new shell starts in**: the project's, else the open
+/// file's, else the current one.
+///
+/// The project first, as Build and Run use it (and as VS Code's New
+/// Terminal does): starting in the open file's folder put a shell in
+/// another member's `src/`, where `cargo run -p <member>` still works but
+/// every relative path the person types is wrong.
 ///
 /// # Examples
 ///
@@ -329,7 +334,8 @@ impl TerminalModel {}
 /// use std::path::Path;
 /// use crawrad_terminal::start_folder;
 /// let file = Path::new("proj/src/main.rs");
-/// assert_eq!(start_folder(Some(file), Some(Path::new("proj"))), "proj/src");
+/// assert_eq!(start_folder(Some(file), Some(Path::new("proj"))), "proj");
+/// assert_eq!(start_folder(Some(file), None), "proj/src");
 /// assert_eq!(start_folder(None, Some(Path::new("proj"))), "proj");
 /// assert_eq!(start_folder(None, None), ".");
 /// ```
@@ -337,9 +343,8 @@ pub fn start_folder(
     open_file: Option<&std::path::Path>,
     project: Option<&std::path::Path>,
 ) -> String {
-    open_file
-        .and_then(std::path::Path::parent)
-        .or(project)
+    project
+        .or_else(|| open_file.and_then(std::path::Path::parent))
         .map(|p| p.display().to_string())
         .unwrap_or_else(|| ".".to_string())
 }
