@@ -119,6 +119,11 @@ pub struct LiveTerminal {
     term: Arc<FairMutex<Term<Deaf>>>,
     notifier: Notifier,
     size: GridSize,
+    /// The shell in a tree that dies with this session (#375): closing the
+    /// pseudoconsole alone left a shell closed right after it opened running.
+    _shell: Option<crawrad_os::tree::ProcessTree>,
+    #[cfg(test)]
+    shell_pid: Option<u32>,
 }
 
 impl LiveTerminal {
@@ -152,6 +157,12 @@ impl LiveTerminal {
         };
         let pty = tty::new(&options, window, 0)
             .map_err(|e| format!("{} could not be started: {e}", shell.display_name()))?;
+        #[cfg(target_os = "windows")]
+        let shell_pid = pty.child_watcher().pid().map(std::num::NonZeroU32::get);
+        #[cfg(not(target_os = "windows"))]
+        let shell_pid = Some(pty.child().id());
+        let shell_tree =
+            shell_pid.and_then(|pid| crawrad_os::tree::ProcessTree::adopt_pid(pid).ok());
         let term = Arc::new(FairMutex::new(Term::new(Config::default(), &size, Deaf)));
         let loop_ = EventLoop::new(Arc::clone(&term), Deaf, pty, false, false)
             .map_err(|e| format!("the terminal could not be started: {e}"))?;
@@ -161,6 +172,9 @@ impl LiveTerminal {
             term,
             notifier,
             size,
+            _shell: shell_tree,
+            #[cfg(test)]
+            shell_pid,
         })
     }
 

@@ -36,6 +36,9 @@ mod win {
         JobObjectBasicAccountingInformation, JobObjectExtendedLimitInformation,
         QueryInformationJobObject, SetInformationJobObject, TerminateJobObject,
     };
+    pub use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE,
+    };
 }
 
 impl ProcessTree {
@@ -43,6 +46,21 @@ impl ProcessTree {
     #[cfg(target_os = "windows")]
     pub fn adopt(child: &Child) -> std::io::Result<Self> {
         use std::os::windows::io::AsRawHandle;
+        use win::*;
+        let tree = Self::new_job()?;
+        // SAFETY: `job` is ours; the process handle belongs to `child`, alive
+        // for the call.
+        match unsafe {
+            AssignProcessToJobObject(tree.job as HANDLE, child.as_raw_handle() as HANDLE)
+        } {
+            0 => Err(std::io::Error::last_os_error()),
+            _ => Ok(tree),
+        }
+    }
+
+    /// An anonymous job that kills what is in it when its handle closes.
+    #[cfg(target_os = "windows")]
+    fn new_job() -> std::io::Result<Self> {
         use win::*;
         // SAFETY: no attributes and no name: an anonymous job owned by us.
         let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
@@ -63,14 +81,37 @@ impl ProcessTree {
                 std::mem::size_of_val(&limits) as u32,
             )
         };
-        // SAFETY: `job` is ours; the process handle belongs to `child`, alive
-        // for the call.
-        if set == 0
-            || unsafe { AssignProcessToJobObject(job, child.as_raw_handle() as HANDLE) } == 0
-        {
+        match set {
+            0 => Err(std::io::Error::last_os_error()),
+            _ => Ok(tree),
+        }
+    }
+
+    #[note("tree-processtree-adopt-pid")]
+    #[cfg(target_os = "windows")]
+    pub fn adopt_pid(pid: u32) -> std::io::Result<Self> {
+        use win::*;
+        // SAFETY: a handle asked for by pid, closed below whatever happens.
+        let process = unsafe { OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid) };
+        if process.is_null() {
             return Err(std::io::Error::last_os_error());
         }
-        Ok(tree)
+        // SAFETY: the job is ours and `process` is open until the close.
+        let adopted = Self::new_job().and_then(|tree| {
+            match unsafe { AssignProcessToJobObject(tree.job as HANDLE, process) } {
+                0 => Err(std::io::Error::last_os_error()),
+                _ => Ok(tree),
+            }
+        });
+        // SAFETY: opened above, closed once.
+        unsafe { CloseHandle(process) };
+        adopted
+    }
+
+    #[note("tree-processtree-adopt-pid-2")]
+    #[cfg(not(target_os = "windows"))]
+    pub fn adopt_pid(pid: u32) -> std::io::Result<Self> {
+        Ok(Self { pid })
     }
 
     #[note("tree-processtree-adopt-2")]
