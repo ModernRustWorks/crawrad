@@ -151,6 +151,11 @@ pub(super) const PATCHES: &[Patch] = &[
         marker: "pub fn release_closed_screens",
         breaks: "Back with a drop-down open leaves the whole app deaf to the pointer (#313)",
     },
+    Patch {
+        file: "src/os/windows/d3d11.rs",
+        marker: "CRAWRAD: device lost",
+        breaks: "a graphics driver restart (TDR) kills the IDE and its unsaved work (#363)",
+    },
 ];
 
 /// The stamp that says which fork commit this tree was materialized from.

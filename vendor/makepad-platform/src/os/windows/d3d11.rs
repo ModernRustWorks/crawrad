@@ -20,6 +20,7 @@ use crate::{
     },  
     windows::{
         core::{
+            HRESULT,
             PCSTR,
             //ComInterface,
             Interface,
@@ -104,6 +105,9 @@ use crate::{
                     IDXGIFactory2,
                     IDXGIResource,
                     DXGI_MWA_NO_ALT_ENTER,
+                    DXGI_ERROR_DEVICE_HUNG,
+                    DXGI_ERROR_DEVICE_REMOVED,
+                    DXGI_ERROR_DEVICE_RESET,
                     IDXGISwapChain1,
                     CreateDXGIFactory2,
                     DXGI_SWAP_CHAIN_DESC1,
@@ -132,6 +136,45 @@ use crate::{
         },
     },
 };
+
+// CRAWRAD: device lost -- record GPU driver restart (TDR) instead of panicking (#363).
+static DEVICE_LOST: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn device_lost() -> Option<&'static str> {
+    DEVICE_LOST.get().map(String::as_str)
+}
+
+fn is_device_lost_hr(hr: HRESULT) -> bool {
+    hr == DXGI_ERROR_DEVICE_REMOVED
+        || hr == DXGI_ERROR_DEVICE_RESET
+        || hr == DXGI_ERROR_DEVICE_HUNG
+}
+
+fn note_device_lost(device: &ID3D11Device, hr: HRESULT) -> bool {
+    if !is_device_lost_hr(hr) {
+        return false;
+    }
+    // `GetDeviceRemovedReason` answers through `Result`: the reason is the error's code.
+    let reason = unsafe { device.GetDeviceRemovedReason() }.err().map_or(0, |e| e.code().0 as u32);
+    DEVICE_LOST.get_or_init(|| {
+        format!(
+            "the graphics driver restarted (DXGI 0x{:08X}, reason 0x{:08X})",
+            hr.0 as u32, reason
+        )
+    });
+    true
+}
+
+// A TDR cannot be caused on demand, and this is how the recovery path is proved.
+fn simulate_device_lost_at() -> Option<u64> {
+    static SIMULATE_AT: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    *SIMULATE_AT.get_or_init(|| {
+        std::env::var("CRAWRAD_SIMULATE_DEVICE_LOST")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .filter(|&n| n > 0)
+    })
+}
 
 impl Cx {
     
@@ -412,6 +455,9 @@ impl Cx {
     }
     
     pub fn draw_pass_to_window(&mut self, pass_id: PassId, vsync: bool, d3d11_window: &mut D3d11Window, d3d11_cx: &D3d11Cx) {
+        if device_lost().is_some() {
+            return;
+        }
         // let time1 = Cx::profile_time_ns();
         let draw_list_id = self.passes[pass_id].main_draw_list_id.unwrap();
         
@@ -600,6 +646,9 @@ impl D3d11Window {
     
     
     pub fn resize_buffers(&mut self, d3d11_cx: &D3d11Cx) {
+        if device_lost().is_some() {
+            return;
+        }
         if self.alloc_size == self.window_geom.inner_size {
             return
         }
@@ -609,17 +658,35 @@ impl D3d11Window {
         
         unsafe {
             let wg = &self.window_geom;
-            self.swap_chain.ResizeBuffers(
+            if let Err(err) = self.swap_chain.ResizeBuffers(
                 2,
                 (wg.inner_size.x * wg.dpi_factor) as u32,
                 (wg.inner_size.y * wg.dpi_factor) as u32,
                 DXGI_FORMAT_B8G8R8A8_UNORM,
                 0
-            ).unwrap();
+            ) {
+                if note_device_lost(&d3d11_cx.device, err.code()) {
+                    return;
+                }
+                panic!("ResizeBuffers failed: {err:?}");
+            }
             
-            let swap_texture = self.swap_chain.GetBuffer(0).unwrap();
+            let swap_texture = match self.swap_chain.GetBuffer(0) {
+                Ok(tex) => tex,
+                Err(err) => {
+                    if note_device_lost(&d3d11_cx.device, err.code()) {
+                        return;
+                    }
+                    panic!("GetBuffer failed: {err:?}");
+                }
+            };
             let mut render_target_view = None;
-            d3d11_cx.device.CreateRenderTargetView(&swap_texture, None, Some(&mut render_target_view)).unwrap();
+            if let Err(err) = d3d11_cx.device.CreateRenderTargetView(&swap_texture, None, Some(&mut render_target_view)) {
+                if note_device_lost(&d3d11_cx.device, err.code()) {
+                    return;
+                }
+                panic!("CreateRenderTargetView failed: {err:?}");
+            }
             
             self.swap_texture = Some(swap_texture);
             self.render_target_view = render_target_view;
@@ -627,7 +694,34 @@ impl D3d11Window {
     }
     
     pub fn present(&mut self, vsync: bool) {
-        unsafe {self.swap_chain.Present(if vsync {1}else {0}, 0).unwrap()};
+        static PRESENT_CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = PRESENT_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        if simulate_device_lost_at() == Some(n) {
+            DEVICE_LOST.get_or_init(|| {
+                format!(
+                    "the graphics driver restarted (DXGI 0x{:08X}, simulated by CRAWRAD_SIMULATE_DEVICE_LOST)",
+                    DXGI_ERROR_DEVICE_REMOVED.0 as u32
+                )
+            });
+            return;
+        }
+        let hr = unsafe { self.swap_chain.Present(if vsync { 1 } else { 0 }, 0) };
+        if hr.is_err() {
+            let handled = unsafe { self.swap_chain.GetDevice::<ID3D11Device>() }
+                .is_ok_and(|device| note_device_lost(&device, hr));
+            if !handled {
+                if is_device_lost_hr(hr) {
+                    DEVICE_LOST.get_or_init(|| {
+                        format!(
+                            "the graphics driver restarted (DXGI 0x{:08X}, reason unknown)",
+                            hr.0 as u32
+                        )
+                    });
+                } else {
+                    hr.ok().unwrap();
+                }
+            }
+        }
     }
     
 }
