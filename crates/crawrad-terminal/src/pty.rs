@@ -122,7 +122,7 @@ pub struct LiveTerminal {
     /// The shell in a tree that dies with this session (#375): closing the
     /// pseudoconsole alone left a shell closed right after it opened running.
     _shell: Option<crawrad_os::tree::ProcessTree>,
-    #[cfg(test)]
+    #[cfg(all(test, windows))]
     shell_pid: Option<u32>,
 }
 
@@ -173,7 +173,7 @@ impl LiveTerminal {
             notifier,
             size,
             _shell: shell_tree,
-            #[cfg(test)]
+            #[cfg(all(test, windows))]
             shell_pid,
         })
     }
