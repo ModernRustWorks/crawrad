@@ -313,11 +313,11 @@ impl IdeApp {
     /// Another form came to the front, or none is left: the canvas, the
     /// Inspector and the Explorer follow it.
     pub(super) fn front_form_changed(&mut self, cx: &mut Cx) {
-        self.abas.show_design();
         self.design_language = None;
         self.design_locale = None;
         self.reabrir_no_canvas(cx);
-        self.show_center(cx, Center::Design);
+        let code = self.abas.front_after_form(self.host.doc().is_some());
+        self.show_center(cx, if code { Center::Code } else { Center::Design });
         self.sincronizar(cx);
         self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
     }

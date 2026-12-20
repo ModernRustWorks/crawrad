@@ -154,7 +154,9 @@ impl IdeApp {
         self.refresh_change_bars(cx);
     }
 
-    pub(super) fn source_control_json(&self, cx: &Cx) -> serde_json::Value {
+    pub(super) fn source_control_json(&mut self, cx: &Cx) -> serde_json::Value {
+        let root = self.raiz_do_projeto();
+        let _ = scm::ready(&mut self.source_control, &root);
         let view = self.sc_view();
         let rects = drawn_rects(
             cx,
@@ -162,6 +164,6 @@ impl IdeApp {
             view.rows_count(),
             &view.captured_rects(),
         );
-        serde_json::from_str(&view.rows_json_with_rects(&rects)).unwrap_or_default()
+        scm::view_json(&self.source_control, &rects)
     }
 }

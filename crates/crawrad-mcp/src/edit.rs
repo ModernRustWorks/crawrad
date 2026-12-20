@@ -148,19 +148,28 @@ pub struct ActiveFileParams<'a> {
 
 #[note("edit-active-file-json")]
 pub fn active_file_json(params: ActiveFileParams<'_>) -> (Value, String) {
+    let slash = |s: &str| s.replace('\\', "/");
+    let form = params.path.map(slash);
+    let tab_file = params.tab_file.map(slash);
+    let path = if params.center_view == "code" {
+        tab_file.clone().or_else(|| form.clone())
+    } else {
+        form.clone()
+    };
     let caret = params
         .caret
         .map(|(line, byte)| serde_json::json!({ "line": line, "byte": byte }));
-    let said = match params.path {
+    let said = match path.as_deref() {
         Some(p) => format!("Active editor file: '{p}' (dirty: {})", params.is_dirty),
         None => "No file is currently active in the editor.".to_string(),
     };
     let json = serde_json::json!({
-        "path": params.path,
+        "path": path,
+        "form": form,
         "is_dirty": params.is_dirty,
         "is_editable": params.is_editable,
         "center_view": params.center_view,
-        "tab_file": params.tab_file,
+        "tab_file": tab_file,
         "read_only": params.read_only,
         "caret": caret,
         "status": params.status,

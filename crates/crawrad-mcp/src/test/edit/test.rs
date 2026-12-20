@@ -236,3 +236,87 @@ fn editor_read_tools_return_parseable_json_content_with_documented_fields() {
     assert_eq!(open_payload["count"], json!(1));
     assert_eq!(open_payload["files"][0]["path"], json!("src/main.rs"));
 }
+
+#[test]
+fn active_file_result_puts_tab_file_in_front_when_code_and_normalizes_slashes() {
+    let code_with_tab = active_file_result(ActiveFileParams {
+        path: Some("E:/proj\\src\\form_main.crawform"),
+        is_dirty: false,
+        is_editable: true,
+        center_view: "code",
+        tab_file: Some("E:/proj\\README.md"),
+        read_only: false,
+        caret: Some((1, 0)),
+        status: None,
+        breadcrumb: vec![],
+        disk_changed: false,
+        deleted_on_disk: false,
+    });
+    let payload = content_json(&code_with_tab);
+    assert_eq!(payload["path"], json!("E:/proj/README.md"));
+    assert_eq!(payload["tab_file"], json!("E:/proj/README.md"));
+    assert_eq!(payload["form"], json!("E:/proj/src/form_main.crawform"));
+
+    let design_with_tab = active_file_result(ActiveFileParams {
+        path: Some("E:/proj\\src\\form_main.crawform"),
+        is_dirty: false,
+        is_editable: false,
+        center_view: "design",
+        tab_file: Some("E:/proj\\README.md"),
+        read_only: true,
+        caret: None,
+        status: None,
+        breadcrumb: vec![],
+        disk_changed: false,
+        deleted_on_disk: false,
+    });
+    let design_payload = content_json(&design_with_tab);
+    assert_eq!(
+        design_payload["path"],
+        json!("E:/proj/src/form_main.crawform")
+    );
+    assert_eq!(
+        design_payload["form"],
+        json!("E:/proj/src/form_main.crawform")
+    );
+
+    let code_without_tab = active_file_result(ActiveFileParams {
+        path: Some("E:/proj\\src\\form_main.crawform"),
+        is_dirty: false,
+        is_editable: false,
+        center_view: "code",
+        tab_file: None,
+        read_only: true,
+        caret: None,
+        status: None,
+        breadcrumb: vec![],
+        disk_changed: false,
+        deleted_on_disk: false,
+    });
+    let no_tab_payload = content_json(&code_without_tab);
+    assert_eq!(
+        no_tab_payload["path"],
+        json!("E:/proj/src/form_main.crawform")
+    );
+    assert_eq!(
+        no_tab_payload["form"],
+        json!("E:/proj/src/form_main.crawform")
+    );
+
+    let neither = active_file_result(ActiveFileParams {
+        path: None,
+        is_dirty: false,
+        is_editable: false,
+        center_view: "design",
+        tab_file: None,
+        read_only: true,
+        caret: None,
+        status: None,
+        breadcrumb: vec![],
+        disk_changed: false,
+        deleted_on_disk: false,
+    });
+    let neither_payload = content_json(&neither);
+    assert!(neither_payload["path"].is_null());
+    assert!(neither_payload["form"].is_null());
+}
