@@ -627,3 +627,33 @@ fn creating_project_in_existing_repo_keeps_readme_license_and_merges_gitignore()
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn window_title_formats_project_names_and_falls_back_to_form1() {
+    assert_eq!(window_title("aefos-video-studio"), "Aefos Video Studio");
+    assert_eq!(window_title("my_app"), "My App");
+    assert_eq!(window_title("dusk_drive"), "Dusk Drive");
+    assert_eq!(window_title("Calc2"), "Calc2");
+    assert_eq!(window_title("a--b"), "A B");
+    assert_eq!(window_title(""), "Form1");
+}
+
+#[test]
+fn new_gui_app_sets_starter_form_caption_from_project_name() {
+    let base = std::env::temp_dir().join(format!("crawrad-form-caption-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let member = create_or_add(
+        None,
+        &base,
+        "aefos-video-studio",
+        "gui_app",
+        false,
+        crawrad_codegen::AlvoGerador::Makepad,
+    )
+    .unwrap();
+    let form = member.join("src").join("form_main.crawform");
+    let doc = crawrad_ir::Document::load(&form).expect("the starter form is on disk and opens");
+    let root = doc.node(&doc.root).expect("form has a root node");
+    assert_eq!(root.text(), Some("Aefos Video Studio"));
+    let _ = std::fs::remove_dir_all(&base);
+}
