@@ -87,6 +87,7 @@ pub mod screens;
 pub mod segment_list;
 pub mod shape;
 pub mod size_preview_view;
+pub mod slider;
 pub mod speed;
 pub mod split;
 pub mod status;

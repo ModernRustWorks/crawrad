@@ -267,7 +267,7 @@ fn a_track_bar_is_a_slider_that_moves_and_reports() {
     assert!(block("tb_v").contains("axis: Vertical"));
     for want in [
         "self.ui.slider(id!(tb_h)).set_value(cx, self.form.tb_h.position as f64);",
-        "let Some(_val) = self.ui.slider(id!(tb_h)).slided(actions) {",
+        "let Some(_val) = self.ui.slider(id!(tb_h)).slid_by_hand(actions) {",
         "self.form.tb_h.position = _val.round() as i64;",
     ] {
         assert!(code.contains(want), "{want}\n{code}");

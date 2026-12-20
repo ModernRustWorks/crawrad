@@ -6,7 +6,7 @@
 //! dragging it writes the position back and calls `OnChange`
 //! (`SliderRef::slided`, `:2894`). It used to be a painted bar that never moved.
 
-use super::codegen::MakepadComponentCodegen;
+use super::codegen::{AppState, MakepadComponentCodegen};
 use crate::identificador;
 use crate::targets::makepad::layout;
 use crate::targets::makepad::state;
@@ -79,12 +79,22 @@ impl MakepadComponentCodegen for TrackBarCodegen {
             Some(h) => format!("            self.form.{}();\n", identificador(&h)?),
             None => String::new(),
         };
+        // Only a drag moves the bar (`slid_by_hand`, #378): a number typed
+        // into the hidden value box does not, and the next sync puts the
+        // slider back on `position`.
         Ok(format!(
-            "        if let Some(_val) = self.ui.slider(id!({field})).slided(actions) {{\n\
+            "        if let Some(_val) = self.ui.slider(id!({field})).slid_by_hand(actions) {{\n\
              \x20           self.form.{field}.position = _val.round() as i64;\n\
              {on_change}\
              \x20       }}\n"
         ))
+    }
+
+    fn app_state(&self, _node: &Node, _field: &str) -> Result<Option<AppState>, crate::Erro> {
+        Ok(Some(AppState {
+            uses: "use crawrad_runtime_makepad::slider::SlidByHand;\n".to_string(),
+            ..AppState::default()
+        }))
     }
 
     fn emit_dsl(
@@ -118,6 +128,12 @@ impl MakepadComponentCodegen for TrackBarCodegen {
         } else {
             ""
         };
+        // A TrackBar shows no value, as the classic one and Slint's do not
+        // (#378): the slider's value box takes no room, draws nothing and
+        // a number typed into it is not taken (see `emit_actions`).
+        const NO_VALUE: &str = "text_input: { width: 0.0, height: 0.0, empty_text: \"\", \
+             draw_text: { color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, \
+             color_disabled: #0000, color_empty: #0000, color_empty_hover: #0000 } }";
         Ok(format!(
             // The `<View>` carries the geometry and takes the visibility; the
             // slider keeps the component's own id. Makepad's sliders never
@@ -131,6 +147,7 @@ impl MakepadComponentCodegen for TrackBarCodegen {
              \x20                   text: \"\", precision: 0,\n\
              \x20                   min: {min:.1}, max: {max:.1}, step: 1.0, default: {position:.1},\n\
              \x20                   axis: {axis},{label}\n\
+             \x20                   {NO_VALUE}\n\
              \x20               }}\n\
              \x20           }}\n"
         ))

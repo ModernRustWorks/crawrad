@@ -217,7 +217,7 @@ pub const BINDINGS: &[(&str, &str, Binding)] = &[
         Binding {
             accessor: "slider",
             part: "",
-            query: "slided",
+            query: "slid_by_hand",
             shape: Shape::Value,
             writeback: Some("position = _val.round() as i64"),
         },

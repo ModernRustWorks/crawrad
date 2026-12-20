@@ -5494,9 +5494,9 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                     readonly_track_bar(ui, r, self.track_bar1.position, lo, hi, vertical)
                 } else {
                     let slider = if vertical {
-                        egui::Slider::new(&mut self.track_bar1.position, hi..=lo).vertical()
+                        egui::Slider::new(&mut self.track_bar1.position, hi..=lo).vertical().show_value(false)
                     } else {
-                        egui::Slider::new(&mut self.track_bar1.position, lo..=hi)
+                        egui::Slider::new(&mut self.track_bar1.position, lo..=hi).show_value(false)
                     };
                     ui.put(r, slider)
                 };
