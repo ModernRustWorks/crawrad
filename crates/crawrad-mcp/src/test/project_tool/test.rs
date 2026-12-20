@@ -103,8 +103,9 @@ fn project_info_content_contains_all_documented_fields() {
         PathBuf::from("/workspace/demo/src/form_main.crawform"),
         PathBuf::from("/workspace/demo/src/form_main.rs"),
     ];
+    let member = PathBuf::from("/workspace/demo/app");
     let (res, outcome) = workspace_info_answer(
-        Some(root.as_path()),
+        (Some(root.as_path()), Some(member.as_path())),
         Some(active.as_path()),
         "design",
         true,
@@ -113,7 +114,8 @@ fn project_info_content_contains_all_documented_fields() {
     assert_eq!(outcome, "applied");
     assert!(!res.is_error);
     let payload = content_json(&res);
-    assert_eq!(payload["workspace_root"], json!(root.display().to_string()));
+    assert_eq!(payload["workspace_root"], json!("/workspace/demo"));
+    assert_eq!(payload["active_member"], json!("/workspace/demo/app"));
     assert_eq!(payload["active_file"], json!(active.display().to_string()));
     assert_eq!(payload["center_view"], json!("design"));
     assert_eq!(payload["is_dirty"], json!(true));
