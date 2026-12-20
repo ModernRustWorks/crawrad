@@ -20,7 +20,7 @@ re-uploads on the next sync.
 
 ```rust,no_run
 // Makepad Cx and WidgetRef require the Makepad application runtime.
-use makepad_widgets::{live_id, Cx, WidgetRef};
+use makepad_widgets::{live_id, Cx, LiveId, WidgetRef};
 use crawrad_runtime_makepad::picture::{show_frame, FrameShown, Shown};
 
 fn update_frame(cx: &mut Cx, ui: &WidgetRef, shown: &mut FrameShown, bytes_shown: &mut Shown) {
