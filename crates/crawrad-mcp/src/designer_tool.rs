@@ -147,6 +147,15 @@ pub fn add_component(d: &mut impl Designer, args: &Value) -> Answer {
         }
         None => None,
     };
+    // One step, or none: a key the class lacks is refused before anything is
+    // added, teaching the keys it has (#373).
+    let props = args.get("properties").and_then(Value::as_object);
+    let keys = d.prop_keys(class);
+    let mut unknown = props.into_iter().flatten();
+    let unknown = unknown.find_map(|(k, _)| crate::properties::unknown_key(class, &keys, k));
+    if let Some(why) = unknown {
+        return error("property-refused", format!("{why}. Nothing was added."));
+    }
     let mut add = json!({ "class": class });
     if let Some(p) = &parent_id {
         add["parent"] = json!(p);
@@ -174,16 +183,14 @@ pub fn add_component(d: &mut impl Designer, args: &Value) -> Answer {
     if let Some(custom) = custom {
         let rename = json!({ "node": new_id.clone(), "name": custom });
         if let Err(e) = d.run("component.rename", &rename) {
-            return error("rename-error", e);
+            return error("rename-error", take_back(d, &new_id, e));
         }
         name = custom.to_string();
     }
-    if let Some(props) = args.get("properties").and_then(Value::as_object) {
-        for (k, v) in props {
-            let set = json!({ "nodes": [new_id.clone()], "key": k, "value": v });
-            if let Err(e) = d.run("component.set_property", &set) {
-                return error("set-property-error", e);
-            }
+    for (k, v) in props.into_iter().flatten() {
+        let set = json!({ "nodes": [new_id.clone()], "key": k, "value": v });
+        if let Err(e) = d.run("component.set_property", &set) {
+            return error("set-property-error", take_back(d, &new_id, e));
         }
     }
 
@@ -206,6 +213,18 @@ pub fn add_component(d: &mut impl Designer, args: &Value) -> Answer {
     });
     let said = format!("Added {class} component '{new_id}' (rev {rev}).");
     (ToolCallResult::success_json(data, said), "applied")
+}
+
+/// A step after the add failed: the component goes, so the call changed
+/// nothing, and the answer says so (#373).
+fn take_back(d: &mut impl Designer, added: &str, why: String) -> String {
+    if let Some(doc) = d.doc_mut() {
+        doc.select_one(added);
+    }
+    match d.run("edit.delete", &json!({})) {
+        Ok(()) => format!("{why}. Nothing was added: '{added}' was taken back."),
+        Err(e) => format!("{why}. '{added}' was added and could not be taken back: {e}"),
+    }
 }
 
 #[note("designer-tool-set-component-properties")]

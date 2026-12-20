@@ -6201,13 +6201,15 @@ fn component_actions() -> Vec<Action> {
                 // gained here is the caller receiving `` `on_clik` is not an event
                 // of Button `` instead of a handler that never fires. Closing the
                 // hole belongs to the events module, not to this turn.
-                let known = c
-                    .registry
-                    .get(&node.class)
-                    .is_some_and(|d| d.events.iter().any(|e| e.name == event));
-                if !known {
-                    return Effect::none()
-                        .with_status(format!("`{event}` is not an event of {}", node.class));
+                let events: Vec<&str> = (c.registry.get(&node.class))
+                    .map(|d| d.events.iter().map(|e| e.name).collect())
+                    .unwrap_or_default();
+                if !events.contains(&event) {
+                    // The refusal names the events there are (#373).
+                    let class = &node.class;
+                    let them = events.join(", ");
+                    let said = format!("`{event}` is not an event of {class}; its events: {them}");
+                    return Effect::none().with_status(said);
                 }
 
                 // Absent and empty say the SAME thing, and that is what the Inspector
