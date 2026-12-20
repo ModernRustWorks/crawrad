@@ -4349,3 +4349,49 @@ fn pagination_linked_to_list_emits_infinite_scroll_and_appending() {
         }
     }
 }
+
+#[test]
+fn image_emits_frame_shown_state_and_show_frame_sync() {
+    let reg = crawrad_registry::Registry::builtin();
+    let mut doc = Document::new("Form1", "Form");
+    doc.node_mut("Form1")
+        .unwrap()
+        .set_rect(Rect::new(0.0, 0.0, 640.0, 480.0));
+
+    let img = reg
+        .instantiate("Image", "image1", Rect::new(16.0, 16.0, 320.0, 240.0))
+        .expect("Image");
+    doc.add_child("Form1", img).unwrap();
+
+    let files = GeradorMakepad.gerar(&doc, "app_img", &reg).unwrap();
+    let designer = files
+        .iter()
+        .find(|f| f.caminho.to_str() == Some("src/Form1.designer.rs"))
+        .unwrap();
+    let code = &designer.conteudo;
+
+    assert!(
+        code.contains("use crawrad_runtime_makepad::picture::Shown as CrawradPictureShown;"),
+        "{code}"
+    );
+    assert!(
+        code.contains("use crawrad_runtime_makepad::picture::FrameShown as CrawradFrameShown;"),
+        "{code}"
+    );
+    assert!(
+        code.contains("pub image1_shown: CrawradPictureShown,"),
+        "{code}"
+    );
+    assert!(
+        code.contains("pub image1_frame: CrawradFrameShown,"),
+        "{code}"
+    );
+    assert!(
+        code.contains("crawrad_runtime_makepad::picture::show(cx, &self.ui, id!(image1), self.form.image1.picture.bytes(), &mut self.image1_shown);"),
+        "{code}"
+    );
+    assert!(
+        code.contains("crawrad_runtime_makepad::picture::show_frame(cx, &self.ui, id!(image1), self.form.image1.picture.frame(), &mut self.image1_frame, &mut self.image1_shown);"),
+        "{code}"
+    );
+}

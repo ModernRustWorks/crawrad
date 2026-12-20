@@ -19,6 +19,14 @@ pub struct Shown {
     fingerprint: Option<u64>,
 }
 
+#[note("picture-frame-shown")]
+#[derive(Default)]
+pub struct FrameShown {
+    version: Option<u64>,
+    texture: Option<Texture>,
+    size: (u32, u32),
+}
+
 #[note("picture-kind")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -62,6 +70,55 @@ pub fn show(cx: &mut Cx, ui: &WidgetRef, path: &[LiveId], bytes: &[u8], shown: &
         Some(Kind::Jpeg) => img.load_jpg_from_data(cx, bytes),
         None => Ok(()),
     };
+    ui.widget(path).redraw(cx);
+}
+
+#[note("picture-show-frame")]
+pub fn show_frame(
+    cx: &mut Cx,
+    ui: &WidgetRef,
+    path: &[LiveId],
+    frame: Option<(u32, u32, u64, &[u32])>,
+    shown: &mut FrameShown,
+    bytes_shown: &mut Shown,
+) {
+    let Some((w, h, version, pixels)) = frame else {
+        if shown.version.is_some() {
+            ui.widget(path).image(id!(img)).set_texture(cx, None);
+            shown.version = None;
+            shown.texture = None;
+            shown.size = (0, 0);
+            // Reset the bytes fingerprint so the static PNG/JPEG picture
+            // re-uploads on the next sync after a live frame is cleared.
+            *bytes_shown = Shown::default();
+            ui.widget(path).redraw(cx);
+        }
+        return;
+    };
+
+    if shown.version == Some(version) {
+        return;
+    }
+
+    let texture = match shown.texture.take() {
+        Some(tex) if shown.size == (w, h) => tex,
+        _ => Texture::new_with_format(
+            cx,
+            TextureFormat::VecBGRAu8_32 {
+                width: w as usize,
+                height: h as usize,
+                data: None,
+                updated: TextureUpdated::Empty,
+            },
+        ),
+    };
+    texture.put_back_vec_u32(cx, pixels.to_vec(), None);
+    ui.widget(path)
+        .image(id!(img))
+        .set_texture(cx, Some(texture.clone()));
+    shown.version = Some(version);
+    shown.size = (w, h);
+    shown.texture = Some(texture);
     ui.widget(path).redraw(cx);
 }
 

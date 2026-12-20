@@ -740,7 +740,7 @@ pub fn literal_da_peca(v: &crawrad_ir::Value) -> Option<String> {
             if p.is_empty() {
                 if let Some(src) = &p.source {
                     Some(format!(
-                        "Picture {{ bytes: Vec::new(), source: Some({}.to_string()) }}",
+                        "Picture::empty().with_source({})",
                         crate::literal(src)
                     ))
                 } else {
@@ -752,10 +752,7 @@ pub fn literal_da_peca(v: &crawrad_ir::Value) -> Option<String> {
                     Some(s) => format!("Some({}.to_string())", crate::literal(s)),
                     None => "None".to_string(),
                 };
-                Some(format!(
-                    "Picture {{ bytes: {}, source: {} }}",
-                    bytes_lit, src_lit
-                ))
+                Some(format!("Picture::new({}, {})", bytes_lit, src_lit))
             }
         }
         _ => None,
