@@ -100,14 +100,13 @@ pub struct Diagnostic {
 }
 
 #[note("diagnostics-model-marks-in")]
-pub fn marks_in(diags: &[Diagnostic], name: &str) -> Vec<(usize, usize, bool)> {
+pub fn marks_in(diags: &[Diagnostic], root: &Path, file: &Path) -> Vec<(usize, usize, bool)> {
     diags
         .iter()
         .filter_map(|d| {
             let at = d.location.as_ref()?;
-            let named = at.file.file_name().and_then(|n| n.to_str()) == Some(name);
             let error = d.severity == Severity::Error;
-            named.then(|| {
+            same_file(&root.join(&at.file), file).then(|| {
                 (
                     at.line.saturating_sub(1),
                     at.column.saturating_sub(1),
@@ -317,7 +316,8 @@ fn suffix_after(full: &Path, base: &Path) -> Option<PathBuf> {
     Some(c.collect())
 }
 
-fn same_file(a: &Path, b: &Path) -> bool {
+#[note("diagnostics-model-same-file")]
+pub fn same_file(a: &Path, b: &Path) -> bool {
     suffix_after(a, b).is_some_and(|r| r.as_os_str().is_empty())
 }
 
