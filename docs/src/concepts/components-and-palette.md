@@ -10,6 +10,21 @@ Most components are visible in the running app. Some are not — a data
 connection, an action list, an image list. They still sit on the form at design
 time, drawn as a small icon, so you can select them and set their properties.
 
+## Live pixels on an `Image`
+
+An `Image` can display a live BGRA pixel buffer (`0xAARRGGBB`, top-down,
+`bgra.len() == width * height`) without encoding PNG or JPEG bytes each frame.
+Call `set_pixels` from an event handler (such as a `Timer`'s `OnTimer`), and
+call `clear_pixels` to return to the static `Picture` bytes:
+
+```rust
+/// `timer1.on_timer`
+fn timer1_timer(&mut self) {
+    let pixels = vec![0xFF20_80FF; 320 * 240];
+    self.image1.picture.set_pixels(320, 240, pixels);
+}
+```
+
 ## Installing more components
 
 A component can come as a **package**: a Rust crate with a `manifest.json` that

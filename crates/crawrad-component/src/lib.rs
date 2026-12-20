@@ -77,7 +77,7 @@ pub use fraction::fraction;
 pub use manifest::{GENERATED_NOTICE, SDK};
 pub use pieces::{
     Anchors, BusyTiming, Collection, Color, Cursor, DateTime, Edges, FilePath, Font, Key, KeyCode,
-    ModalResult, Picture, Shortcut, Strings, anchored,
+    ModalResult, Picture, Pixels, Shortcut, Strings, anchored,
 };
 
 #[cfg(test)]
