@@ -421,7 +421,7 @@ impl McpServer {
         }
         // 6. Project & Build tools
         if let Some(a) = project_tool::dispatch_workspace(name, app.host.workspace_root(), args)
-            .or_else(|| run_tool::dispatch_build(name, app.host.workspace_root(), args))
+            .or_else(|| run_tool::dispatch_build(name, app.host.cargo_root(), args))
         {
             return self.audited(name, args, a);
         }

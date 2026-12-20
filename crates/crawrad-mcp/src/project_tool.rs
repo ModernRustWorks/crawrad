@@ -294,9 +294,6 @@ pub fn dispatch_workspace(name: &str, root: Option<PathBuf>, args: &Value) -> Op
         "project.get_tree" => Some(get_tree(root, args)),
         "project.get_dependencies" => Some(get_dependencies(root)),
         "project.add_dependency" => Some(add_dependency_in_project(root, args)),
-        "project.build" => Some(crate::run_tool::in_project(root, |d| {
-            cargo_tool::run(d, args)
-        })),
         _ => None,
     }
 }

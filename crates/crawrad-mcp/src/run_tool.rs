@@ -175,12 +175,15 @@ pub fn diagnostics_in_project(root: Option<PathBuf>) -> Answer {
     in_project(root, cargo_tool::diagnostics)
 }
 
-/// Dispatches build verification, full build, and diagnostics tools.
+/// Dispatches build verification, full build, and diagnostics tools. `root`
+/// is where cargo runs: the workspace's, so the active project
+/// (`default-members`) is what gets built.
 pub fn dispatch_build(name: &str, root: Option<PathBuf>, args: &Value) -> Option<Answer> {
     match name {
         "build.check" => Some(check_in_project(root)),
         "build.build" => Some(build_in_project(root, args)),
         "build.get_diagnostics" => Some(diagnostics_in_project(root)),
+        "project.build" => Some(in_project(root, |d| cargo_tool::run(d, args))),
         _ => None,
     }
 }
