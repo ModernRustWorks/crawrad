@@ -65,8 +65,8 @@ impl IdeApp {
             pasta,
             git_init: true,
             favoritos: favs,
-            opt_example: true,
-            opt_livereload: true,
+            opt_example: false,
+            opt_livereload: false,
             opt_menu: false,
             opt_tracing: false,
             fonte_templates: 0,
@@ -396,18 +396,18 @@ impl IdeApp {
             campo_nome.set_text(cx, &dados.nome);
         }
 
-        let pasta_str = dados
-            .pasta
-            .as_ref()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default();
+        let pasta_str =
+            (dados.pasta.as_deref()).map_or_else(String::new, |p| p.display().to_string());
         let campo_loc = dlg.text_input(id!(np_loc));
         if campo_loc.text() != pasta_str {
             campo_loc.set_text(cx, &pasta_str);
         }
 
-        dlg.check_box(id!(np_git_init))
-            .set_active(cx, dados.git_init);
+        // Inside a repository no new one is made: the box says so (#368).
+        let in_repo = (dados.pasta.as_deref()).is_some_and(workspace::inside_git_repository);
+        let git_box = dlg.check_box(id!(np_git_init));
+        git_box.set_active(cx, dados.git_init && !in_repo);
+        git_box.set_text(workspace::git_box_label(in_repo));
 
         dlg.button(id!(np_tpl_source)).set_text(
             cx,

@@ -371,7 +371,7 @@ live_design! {
                                     width: Fill, height: Fit,
                                     flow: Down, spacing: 3.0,
                                     <CrawradLabel> {
-                                        text: "Template options"
+                                        text: "Template options (not wired yet)"
                                         draw_text: {
                                             color: (CRAWRAD_TEXTO_ENFASE)
                                             text_style: <THEME_FONT_BOLD> { font_size: 9.5 }
@@ -380,10 +380,10 @@ live_design! {
                                     <View> {
                                         width: Fill, height: Fit,
                                         flow: Down, spacing: 3.0,
-                                        np_opt_example = <CrawradOptionCheck> { text: "Include example UI (counter app)" }
-                                        np_opt_livereload = <CrawradOptionCheck> { text: "Use Makepad live-reload (dev mode)" }
-                                        np_opt_menu = <CrawradOptionCheck> { text: "Add basic application menu" }
-                                        np_opt_tracing = <CrawradOptionCheck> { text: "Enable tracing (logging)" }
+                                        np_opt_example = <CrawradOptionCheck> { text: "Include example UI (counter app) - not yet" }
+                                        np_opt_livereload = <CrawradOptionCheck> { text: "Use Makepad live-reload (dev mode) - not yet" }
+                                        np_opt_menu = <CrawradOptionCheck> { text: "Add basic application menu - not yet" }
+                                        np_opt_tracing = <CrawradOptionCheck> { text: "Enable tracing (logging) - not yet" }
                                     }
                                 }
                             }

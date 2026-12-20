@@ -76,6 +76,17 @@ fn the_structure_preview_is_what_create_writes() {
             .collect();
         want.sort();
         assert_eq!(drawn, want, "Add Project, {}", tpl.id);
+
+        // A template that offers a framework writes it: the dialog draws the
+        // crate beside `Cargo.toml` and names its button after it (#368). One
+        // that offers none may still be bound to one (the game is Makepad).
+        let manifest = std::fs::read_to_string(workspace.join(&added).join("Cargo.toml"));
+        let writes = manifest.unwrap().contains("makepad-widgets");
+        assert!(
+            !tpl.supports_framework || writes,
+            "offers a framework it does not write: {}",
+            tpl.id
+        );
     }
     let _ = std::fs::remove_dir_all(&base);
 }
