@@ -2338,3 +2338,50 @@ fn location_phrase_describes_existing_repository_when_target_holds_repo_files() 
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// **No repository inside another (#368).** A `.git` anywhere above counts,
+/// a folder or a worktree's file; a plain folder is outside.
+#[test]
+fn inside_git_repository_looks_all_the_way_up() {
+    let base = std::env::temp_dir().join(format!("crawrad-inside-git-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (repo, worktree, plain) = (base.join("repo"), base.join("wt"), base.join("plain"));
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::create_dir_all(repo.join("a/b")).unwrap();
+    std::fs::create_dir_all(&worktree).unwrap();
+    std::fs::write(worktree.join(".git"), "gitdir: elsewhere").unwrap();
+    std::fs::create_dir_all(&plain).unwrap();
+    assert!(inside_git_repository(&repo.join("a/b")));
+    assert!(inside_git_repository(&worktree));
+    let outside = !base.ancestors().any(|a| a.join(".git").exists());
+    assert_eq!(
+        inside_git_repository(&plain),
+        !outside,
+        "the temp folder itself"
+    );
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// **New Project inside a repository makes no second one (#368).**
+#[test]
+fn new_project_in_a_repository_subfolder_makes_no_nested_repository() {
+    let base = std::env::temp_dir().join(format!("crawrad-nested-git-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(base.join(".git")).unwrap();
+    let parent = base.join("sub");
+    std::fs::create_dir_all(&parent).unwrap();
+    let makepad = crawrad_codegen::AlvoGerador::Makepad;
+    let made = crate::project_template::create_project_template(
+        &parent,
+        "inner",
+        "console_app",
+        true,
+        makepad,
+    );
+    assert!(made.is_ok(), "{made:?}");
+    assert!(
+        !parent.join("inner").join(".git").exists(),
+        "a repository nested in another"
+    );
+    let _ = std::fs::remove_dir_all(&base);
+}

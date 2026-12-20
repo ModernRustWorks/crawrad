@@ -140,7 +140,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
         description: "Creates a reusable Rust crate structured for sharing components, models, and business logic across projects. Includes crawrad.toml manifest and unit tests.",
-        supports_framework: true,
+        supports_framework: false,
         tree_format: "{name}/\n├── Cargo.toml\n├── crawrad.toml\n└── src/\n    └── lib.rs",
         app_icon: false,
         families: &[PlatformFamily::Desktop],
@@ -220,7 +220,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
         description: "Extends CrawRAD IDE with custom component palettes, visual inspectors, code generator backends, and tooling integrations.",
-        supports_framework: true,
+        supports_framework: false,
         tree_format: "{name}/\n├── Cargo.toml\n├── plugin.toml\n└── src/\n    └── lib.rs",
         app_icon: false,
         families: &[PlatformFamily::Desktop],
@@ -381,7 +381,8 @@ pub fn create_project_template_with_options(
     let root = workspace_root.join(name);
     write_package(&root, name, template_id, &options)?;
 
-    if git_init && !workspace_root.join(".git").exists() {
+    // Never a repository inside another: the folder may sit deep in one (#368).
+    if git_init && !crate::workspace::inside_git_repository(&workspace_root) {
         let _ = crawrad_os::process::no_console("git")
             .arg("init")
             .current_dir(&workspace_root)

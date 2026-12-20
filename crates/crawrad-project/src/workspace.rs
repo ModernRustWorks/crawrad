@@ -2303,6 +2303,22 @@ pub fn package_name_from_manifest(cargo_toml: &str) -> Option<String> {
     None
 }
 
+/// Whether `folder` is inside a git repository: a `.git` on the way up,
+/// a folder or a file (a worktree's).
+#[note("workspace-inside-git-repository")]
+pub fn inside_git_repository(folder: &Path) -> bool {
+    folder.ancestors().any(|at| at.join(".git").exists())
+}
+
+/// The New Project's git box: what it does at this location.
+#[note("workspace-git-box-label")]
+pub fn git_box_label(inside_a_repository: bool) -> &'static str {
+    match inside_a_repository {
+        true => "Already in a git repository",
+        false => "Create git repository",
+    }
+}
+
 #[cfg(test)]
 #[path = "test/workspace/test.rs"]
 mod tests;
