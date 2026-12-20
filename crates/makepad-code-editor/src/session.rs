@@ -526,7 +526,7 @@ impl CodeSession {
     }
 
     pub fn paste(&self, text: Text) {
-        self.document.edit_selections(
+        self.document.edit_selections_verbatim(
             self.id,
             EditKind::Other,
             &self.selection_state.borrow().selections,
@@ -545,7 +545,7 @@ impl CodeSession {
     }
 
     pub fn paste_grouped(&self, text: Text, group: u64) {
-        self.document.edit_selections(
+        self.document.edit_selections_verbatim(
             self.id,
             EditKind::Group(group),
             &self.selection_state.borrow().selections,
