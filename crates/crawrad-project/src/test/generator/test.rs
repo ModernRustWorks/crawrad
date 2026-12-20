@@ -465,10 +465,16 @@ fn a_new_project_is_born_with_its_code() {
     // rule belongs to `escrever`, and it applies with or without a pre-pass.
     std::fs::write(user_file(&root), "// written by hand\n").expect("the user's file");
     generate_for_new_project(&root, &doc).expect("the second generation");
-    assert_eq!(
-        read(&user_file(&root)),
-        "// written by hand\n",
-        "creating over an existing folder overwrote the user's file"
+    // It only GROWS: what the person wrote stays first and untouched, and the
+    // form's data struct it lacked is added after it (#372).
+    let grown = read(&user_file(&root));
+    assert!(
+        grown.starts_with("// written by hand\n"),
+        "creating over an existing folder overwrote the user's file: {grown}"
+    );
+    assert!(
+        grown.contains("pub struct FormMainData {}"),
+        "the user's file did not gain the form's data struct: {grown}"
     );
     let _ = std::fs::remove_dir_all(&root);
 }
