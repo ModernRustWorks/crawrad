@@ -1088,6 +1088,17 @@ impl HostModel {
         forms
     }
 
+    /// The folder cargo runs in: the workspace's, where `default-members`
+    /// (the active project) applies; the member's when it is in no
+    /// workspace. Running cargo in a member's folder builds that member only,
+    /// whatever project is active: Build and Test went to the open form's
+    /// crate while another was active.
+    pub fn cargo_root(&self) -> Option<PathBuf> {
+        let file = self.active_path.as_deref();
+        file.and_then(crawrad_project::explorer::group_root_of)
+            .or_else(|| self.workspace_root())
+    }
+
     pub fn workspace_root(&self) -> Option<PathBuf> {
         let mut cur = self.active_path.as_ref()?.as_path();
         if cur.is_file()
@@ -1431,3 +1442,7 @@ mod data_tool_test;
 #[cfg(test)]
 #[path = "test/data_connect/test.rs"]
 mod data_connect_test;
+
+#[cfg(test)]
+#[path = "test/cargo_root/test.rs"]
+mod cargo_root_test;
