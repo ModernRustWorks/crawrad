@@ -152,15 +152,21 @@ pub fn created(made: &Result<PathBuf, String>, name: &str, template: &str) -> An
 }
 
 /// Builds the workspace and buffer status summary for `project.info`.
+///
+/// `workspace_root` is the folder of the workspace `Cargo.toml`, where cargo
+/// runs and `[patch]` lives; `active_member` the member Run and Generate
+/// work on. It used to give the member under the root's name.
 pub fn workspace_info(
-    root: Option<String>,
+    (root, member): (Option<String>, Option<String>),
     active_file: Option<String>,
     center_view: &str,
     is_dirty: bool,
     open_buffers: Vec<String>,
 ) -> ToolCallResult {
+    let slashes = |p: Option<String>| p.map(|p| p.replace('\\', "/"));
     let result = json!({
-        "workspace_root": root,
+        "workspace_root": slashes(root),
+        "active_member": slashes(member),
         "active_file": active_file,
         "center_view": center_view,
         "is_dirty": is_dirty,
@@ -171,16 +177,20 @@ pub fn workspace_info(
 
 /// Builds the audited answer pair for `project.info` from raw host paths.
 pub fn workspace_info_answer(
-    root: Option<&Path>,
+    (root, member): (Option<&Path>, Option<&Path>),
     active_file: Option<&Path>,
     center_view: &str,
     is_dirty: bool,
     open_files: &[PathBuf],
 ) -> Answer {
-    let r = root.map(|p| p.display().to_string());
-    let a = active_file.map(|p| p.display().to_string());
+    let text = |p: Option<&Path>| p.map(|p| p.display().to_string());
+    let a = text(active_file);
     let o = open_files.iter().map(|p| p.display().to_string()).collect();
-    (workspace_info(r, a, center_view, is_dirty, o), "applied")
+    let roots = (text(root), text(member));
+    (
+        workspace_info(roots, a, center_view, is_dirty, o),
+        "applied",
+    )
 }
 
 /// Parses arguments for `project.create_file`.
