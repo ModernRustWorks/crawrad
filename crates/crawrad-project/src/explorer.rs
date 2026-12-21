@@ -490,8 +490,15 @@ fn member_body(out: &mut Vec<Row>, m: &model::MemberNode, view: &View, lines: &[
     // another.
     let lines = match model::member_files(m, view.plan, lines, !forms.is_empty()) {
         Ok(l) => l,
+        // No plan to say who owns what: the files are still there, and the
+        // Explorer shows them (#409). The sentence only when there is none.
         Err(model::Silence::Phrase(s)) => {
-            out.push(Box::new(Note::new(s, false, CHILD)));
+            let plain = model::plain_lines(&m.folder);
+            if plain.is_empty() {
+                out.push(Box::new(Note::new(s, false, CHILD)));
+            } else {
+                push_member_file_rows(out, &m.folder, view, &plain);
+            }
             return;
         }
         Err(model::Silence::CannotPlan(e)) => {
