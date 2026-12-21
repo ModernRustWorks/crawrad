@@ -2943,6 +2943,22 @@ fn set_property_refuses_key_not_declared_by_class() {
     );
 }
 
+#[test]
+fn set_property_with_an_unknown_key_is_a_refusal() {
+    let (d, r, a) = scenario();
+    let action = by_id("component.set_property").expect("action is in catalogue");
+    let args = Args::texts("nodes", ["Button1"])
+        .and("key", Value::Str("caption".into()))
+        .and("value", Value::Str("OK".into()));
+    let effect = (action.execute)(&ctx_with(&d, &r, &a, args));
+    assert!(effect.refused);
+    let status = effect.status.unwrap_or_default();
+    assert!(
+        status.contains("has no property 'caption'"),
+        "unexpected refusal status: {status}"
+    );
+}
+
 /// `Checked` and `State` say the same thing twice; setting one sets the
 /// other in the same transaction (one undo), and only on a CheckBox.
 #[test]
