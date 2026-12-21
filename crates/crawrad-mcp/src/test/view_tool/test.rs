@@ -199,3 +199,27 @@ fn form_check_and_view_reads_return_parseable_json_content() {
     assert_eq!(shown_parsed["panel"], json!("inspector"));
     assert_eq!(shown_parsed["label"], json!("Object Inspector"));
 }
+
+#[test]
+fn terminal_send_with_no_shell_is_refused_with_its_why() {
+    let answer = json!({ "sent": false, "error": "no shell is open: terminal.new opens one" });
+    let res = view_read_result("terminal.send", answer).expect("terminal.send is a view tool");
+    assert!(
+        res.is_error,
+        "nothing was typed, so it must not answer success"
+    );
+    let ToolContent::Text { text } = &res.content[0] else {
+        panic!("expected text content");
+    };
+    assert!(
+        text.contains("terminal.new opens one"),
+        "the why reaches the agent: {text}"
+    );
+}
+
+#[test]
+fn terminal_send_that_typed_is_still_success() {
+    let res = view_read_result("terminal.send", json!({ "sent": true, "to": "pwsh" }))
+        .expect("terminal.send is a view tool");
+    assert!(!res.is_error);
+}
