@@ -159,3 +159,82 @@ fn every_drawn_class_carries_its_rect_on_the_widget_named_after_it() {
     }
     assert!(checked > 30, "only {checked} classes measured");
 }
+
+#[test]
+fn an_anchored_paint_box_paints_at_its_live_size() {
+    use crate::Gerador;
+    use crate::targets::makepad::GeradorMakepad;
+
+    let reg = Registry::builtin();
+
+    let mut d = form();
+    add(
+        &mut d,
+        "form_main",
+        "PaintBox",
+        "pbx",
+        &[("anchors", anchors(true, true, true, true))],
+    );
+    d.node_mut("pbx")
+        .unwrap()
+        .events
+        .insert("on_paint".into(), "pbx_paint".into());
+
+    let files = GeradorMakepad.gerar(&d, "meu_app", &reg).unwrap();
+    let designer = &files
+        .iter()
+        .find(|f| f.caminho.ends_with("form_main.designer.rs"))
+        .unwrap()
+        .conteudo;
+
+    assert!(
+        designer.contains("pub pbx_size: Option<DVec2>,"),
+        "missing pbx_size field:\n{designer}"
+    );
+    assert!(
+        designer.contains("self.pbx_size = Some(dvec2(w, h));"),
+        "missing pbx_size update in anchors:\n{designer}"
+    );
+    assert!(
+        designer.contains("self.sync_ui(cx);"),
+        "missing self.sync_ui(cx);:\n{designer}"
+    );
+    assert!(
+        designer.contains("Canvas::new(self.pbx_size.map_or("),
+        "missing live size in Canvas::new:\n{designer}"
+    );
+
+    let mut d_btn = form();
+    add(
+        &mut d_btn,
+        "form_main",
+        "Button",
+        "btn",
+        &[("anchors", anchors(true, true, true, true))],
+    );
+    let files_btn = GeradorMakepad.gerar(&d_btn, "meu_app", &reg).unwrap();
+    let designer_btn = &files_btn
+        .iter()
+        .find(|f| f.caminho.ends_with("form_main.designer.rs"))
+        .unwrap()
+        .conteudo;
+
+    let mut d_plain = form();
+    add(&mut d_plain, "form_main", "Button", "btn", &[]);
+    let files_plain = GeradorMakepad.gerar(&d_plain, "meu_app", &reg).unwrap();
+    let designer_plain = &files_plain
+        .iter()
+        .find(|f| f.caminho.ends_with("form_main.designer.rs"))
+        .unwrap()
+        .conteudo;
+
+    assert!(
+        !designer_btn.contains("_size = Some("),
+        "unexpected _size assignment for plain Button:\n{designer_btn}"
+    );
+    assert_eq!(
+        designer_btn.matches("self.sync_ui(cx);").count(),
+        designer_plain.matches("self.sync_ui(cx);").count(),
+        "anchored Button should not add self.sync_ui(cx); inside anchors:\n{designer_btn}"
+    );
+}

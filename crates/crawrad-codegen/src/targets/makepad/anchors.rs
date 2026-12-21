@@ -26,6 +26,7 @@ pub fn anchors_call(
         return Ok(String::new());
     };
     let mut places = String::new();
+    let mut has_paint_box = false;
     for n in emitted {
         if !reg.get(&n.class).is_some_and(|d| d.visual) || is_inside_container(doc, reg, &n.id) {
             continue;
@@ -42,16 +43,35 @@ pub fn anchors_call(
             "            crawrad_runtime_makepad::anchors::place(cx, &self.ui.widget(id!({f})), ({:.1}, {:.1}, {:.1}, {:.1}), crawrad_runtime_makepad::anchors::{anchors}, grown);\n",
             r.x, r.y, r.w, r.h
         ));
+        if n.class == "PaintBox"
+            && crate::targets::makepad::layout::handler(n, "on_paint").is_some()
+        {
+            has_paint_box = true;
+            places.push_str(&format!(
+                "            {{\n\
+                 \x20               let (_, _, w, h) = crawrad_runtime_makepad::anchors::rect(({:.1}, {:.1}, {:.1}, {:.1}), crawrad_runtime_makepad::anchors::{anchors}, grown);\n\
+                 \x20               self.{f}_size = Some(dvec2(w, h));\n\
+                 \x20           }}\n",
+                r.x, r.y, r.w, r.h
+            ));
+        }
     }
     if places.is_empty() {
         return Ok(String::new());
     }
+    let resync = if has_paint_box {
+        "            // The paint boxes draw again at their new size.\n\
+         \x20           self.sync_ui(cx);\n"
+    } else {
+        ""
+    };
     Ok(format!(
         "        // The form's controls follow the window by their Anchors.\n\
          \x20       if let Event::WindowGeomChange(e) = event {{\n\
          \x20           let caption = self.ui.view(id!(caption_bar)).visible();\n\
          \x20           let grown = crawrad_runtime_makepad::anchors::grown(crawrad_runtime_makepad::anchors::on_screen(&e.new_geom), caption, dvec2({:.1}, {:.1}));\n\
          {places}\
+         {resync}\
          \x20           self.ui.redraw(cx);\n\
          \x20       }}\n",
         form.w, form.h

@@ -193,8 +193,8 @@ pub fn form_events_for_screen(
                  {}",
                 super::components::paint_box::canvas_to_box(
                     &format!("self.form.{f}(&mut canvas);"),
-                    form_w,
-                    form_h,
+                    &format!("{form_w:.1}"),
+                    &format!("{form_h:.1}"),
                     "crawrad_form_paint",
                 )
                 .replace("        ", "                ")
