@@ -241,7 +241,7 @@ impl IdeApp {
                 return Err(super::diff_review::REVIEW_PENDING.into());
             }
             let bytes = super::editor_footer::file_encoding(Some(path)).to_bytes(text);
-            std::fs::write(path, bytes).map_err(|e| e.to_string())
+            crawrad_host::document::write_creating_folders(path, &bytes).map_err(|e| e.to_string())
         });
         for (path, outcome) in &report {
             if outcome.is_ok() {

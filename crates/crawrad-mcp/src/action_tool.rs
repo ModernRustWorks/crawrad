@@ -17,6 +17,10 @@ pub struct StateSnapshot {
     pub selection: Option<Vec<crawrad_ir::NodeId>>,
     pub center_view: String,
     pub is_dirty: bool,
+    /// Whether a dialog is open. An action that opens one has asked a
+    /// question, and the answer must say so: "no change" there sent agents
+    /// on to commands the open dialog then refused (#411).
+    pub dialog_open: bool,
 }
 
 impl StateSnapshot {
@@ -27,6 +31,7 @@ impl StateSnapshot {
             selection: doc.map(|d| d.selection().to_vec()),
             center_view: center_view.to_string(),
             is_dirty,
+            dialog_open: false,
         }
     }
 }
@@ -93,6 +98,22 @@ pub fn format_action_result(
     before: &StateSnapshot,
     after: &StateSnapshot,
 ) -> ToolCallResult {
+    if after.dialog_open && !before.dialog_open {
+        return ToolCallResult::success_json(
+            json!({
+                "action": name,
+                "mutated": false,
+                "dialog_opened": true,
+                "revision": after.revision,
+                "center_view": after.center_view,
+            }),
+            format!(
+                "Action '{name}' opened a dialog, and it owns the IDE until it closes: \
+                 view.get_dialog lists its controls, dialog.set_field fills one, \
+                 dialog.press presses one."
+            ),
+        );
+    }
     let mudou = before.revision != after.revision
         || before.selection != after.selection
         || before.center_view != after.center_view
@@ -268,3 +289,7 @@ pub fn finish_capability_messages(
         "applied",
     )
 }
+
+#[cfg(test)]
+#[path = "test/action_tool/test.rs"]
+mod action_tool_test;
