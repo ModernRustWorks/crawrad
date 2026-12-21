@@ -193,3 +193,54 @@ fn explorer_rows_for_game_member_show_game_caption_flow_and_files() {
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn a_member_without_a_plan_still_lists_every_file_it_has() {
+    use crate::explorer_model::{FileState, plain_lines};
+    use crawrad_codegen::Dono;
+
+    // #409: a library crate showed "No form here yet." over a dozen files.
+    let member = std::env::temp_dir().join(format!("crawrad_test_plain_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&member);
+    for f in [
+        "Cargo.toml",
+        "src/lib.rs",
+        "src/form_main/view.rs",
+        "src/form_main.designer.rs",
+        "tests/round_trip.rs",
+        "src/notes.txt",
+    ] {
+        let p = member.join(f);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, "").unwrap();
+    }
+
+    let lines = plain_lines(&member);
+    let paths: Vec<String> = lines
+        .iter()
+        .map(|l| l.path.to_string_lossy().replace('\\', "/"))
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "Cargo.toml",
+            "src/form_main.designer.rs",
+            "src/lib.rs",
+            "src/form_main/view.rs",
+            "tests/round_trip.rs"
+        ]
+    );
+    let designer = &lines[1];
+    // One caption per folder: `src/` is not split by `src/form_main/`.
+    assert_eq!(
+        (designer.owner, designer.state),
+        (Some(Dono::Gerador), FileState::OnDisk)
+    );
+    assert!(
+        lines
+            .iter()
+            .filter(|l| l.path != designer.path)
+            .all(|l| l.owner == Some(Dono::Usuario) && l.state == FileState::User)
+    );
+    let _ = std::fs::remove_dir_all(&member);
+}

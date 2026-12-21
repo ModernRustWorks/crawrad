@@ -94,8 +94,7 @@ pub fn intersect(plan: &[Arquivo], member: &Path) -> Vec<Line> {
         });
     }
 
-    for name in sources_on_disk(member) {
-        let path = PathBuf::from("src").join(&name);
+    for path in recursive_sources_on_disk(member) {
         if planned.contains(path.as_path()) {
             continue;
         }
@@ -104,7 +103,10 @@ pub fn intersect(plan: &[Arquivo], member: &Path) -> Vec<Line> {
         // the next `Generate`. Any other `.rs` in `src/` belongs to the user — and
         // since Amendment 1 of ADR 0017 the folder is shared, so this stopped being
         // a rare case to become the normal case.
-        let (state, owner) = if name.ends_with(crawrad_codegen::SUFIXO_GERADO) {
+        let (state, owner) = if path
+            .to_str()
+            .is_some_and(|p| p.ends_with(crawrad_codegen::SUFIXO_GERADO))
+        {
             (FileState::Stale, None)
         } else {
             (FileState::User, Some(Dono::Usuario))
@@ -115,21 +117,46 @@ pub fn intersect(plan: &[Arquivo], member: &Path) -> Vec<Line> {
     // Order by path, and not by generator order: the panel groups by folder
     // immediately following, and an out-of-order list would make the same folder
     // appear twice.
-    lines.sort_by(|a, b| a.path.cmp(&b.path));
+    sort_by_folder(&mut lines);
     lines
 }
 
-#[note("explorer-model-sources-on-disk")]
-fn sources_on_disk(member: &Path) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(member.join("src")) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .filter(|e| e.path().is_file())
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| n.ends_with(".rs"))
-        .collect()
+/// A member's files when there is no generation plan to say who owns them:
+/// a library crate, or a form crate whose form is not the open one (#409).
+/// `Cargo.toml`, `build.rs` and every `.rs` under `src/`, `tests/`,
+/// `examples/` and `benches/`; a `*.designer.rs` is the generator's, every
+/// other file the user's.
+#[note("explorer-model-plain-lines")]
+pub fn plain_lines(member: &Path) -> Vec<Line> {
+    let mut lines: Vec<Line> = [MANIFEST, "build.rs"]
+        .into_iter()
+        .filter(|f| member.join(f).is_file())
+        .map(|f| Line {
+            path: PathBuf::from(f),
+            owner: Some(Dono::Usuario),
+            state: FileState::User,
+        })
+        .collect();
+    for path in rust_files_under(member, &["src", "tests", "examples", "benches"]) {
+        let generated = path
+            .to_str()
+            .is_some_and(|p| p.ends_with(crawrad_codegen::SUFIXO_GERADO));
+        lines.push(Line {
+            path,
+            owner: Some(if generated {
+                Dono::Gerador
+            } else {
+                Dono::Usuario
+            }),
+            state: if generated {
+                FileState::OnDisk
+            } else {
+                FileState::User
+            },
+        });
+    }
+    sort_by_folder(&mut lines);
+    lines
 }
 
 /// Lists a game member's files with ownership from its flow.
@@ -179,13 +206,28 @@ pub fn game_lines(member: &Path) -> Vec<Line> {
         });
     }
 
-    lines.sort_by(|a, b| a.path.cmp(&b.path));
+    sort_by_folder(&mut lines);
     lines
 }
 
+/// Folder first, then name: every folder's files sit together, so the panel,
+/// which writes a folder caption each time the folder changes, writes each
+/// one once. Sorting by the whole path would put `src/a/x.rs` between
+/// `src/a.rs` and `src/b.rs`, and `src/` would be captioned twice.
+fn sort_by_folder(lines: &mut [Line]) {
+    lines.sort_by(|a, b| {
+        (a.path.parent(), a.path.file_name()).cmp(&(b.path.parent(), b.path.file_name()))
+    });
+}
+
 fn recursive_sources_on_disk(member: &Path) -> Vec<PathBuf> {
+    rust_files_under(member, &["src"])
+}
+
+/// Every `.rs` under the member's `roots`, relative to the member.
+fn rust_files_under(member: &Path, roots: &[&str]) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    let mut stack = vec![member.join("src")];
+    let mut stack: Vec<PathBuf> = roots.iter().map(|r| member.join(r)).collect();
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
