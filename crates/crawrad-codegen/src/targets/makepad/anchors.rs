@@ -43,6 +43,12 @@ pub fn anchors_call(
             "            crawrad_runtime_makepad::anchors::place(cx, &self.ui.widget(id!({f})), ({:.1}, {:.1}, {:.1}, {:.1}), crawrad_runtime_makepad::anchors::{anchors}, grown);\n",
             r.x, r.y, r.w, r.h
         ));
+        if n.class == "SpeedButton" || n.class == "BitBtn" {
+            places.push_str(&format!(
+                "            crawrad_runtime_makepad::anchors::place_glyph(cx, &self.ui.widget(id!({f}_glyph)), ({:.1}, {:.1}, {:.1}, {:.1}), crawrad_runtime_makepad::anchors::{anchors}, grown);\n",
+                r.x, r.y, r.w, r.h
+            ));
+        }
         if n.class == "PaintBox"
             && crate::targets::makepad::layout::handler(n, "on_paint").is_some()
         {

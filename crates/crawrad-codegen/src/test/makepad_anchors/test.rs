@@ -238,3 +238,31 @@ fn an_anchored_paint_box_paints_at_its_live_size() {
         "anchored Button should not add self.sync_ui(cx); inside anchors:\n{designer_btn}"
     );
 }
+
+#[test]
+fn an_anchored_speed_button_carries_its_glyph() {
+    let mut d = form();
+    add(
+        &mut d,
+        "form_main",
+        "SpeedButton",
+        "sbt",
+        &[("anchors", anchors(true, false, false, true))],
+    );
+    let c = call(&d);
+    assert!(
+        c.contains("anchors::place_glyph(cx, &self.ui.widget(id!(sbt_glyph))"),
+        "{c}"
+    );
+
+    let mut d_btn = form();
+    add(
+        &mut d_btn,
+        "form_main",
+        "Button",
+        "btn",
+        &[("anchors", anchors(true, false, false, true))],
+    );
+    let c_btn = call(&d_btn);
+    assert!(!c_btn.contains("place_glyph"), "{c_btn}");
+}
