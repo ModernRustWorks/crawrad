@@ -747,7 +747,7 @@ pub fn literal_da_peca(v: &crawrad_ir::Value) -> Option<String> {
                     Some("Picture::empty()".to_string())
                 }
             } else {
-                let bytes_lit = format!("vec!{:?}", p.bytes);
+                let bytes_lit = format!("{}.to_vec()", byte_string(&p.bytes));
                 let src_lit = match &p.source {
                     Some(s) => format!("Some({}.to_string())", crate::literal(s)),
                     None => "None".to_string(),
@@ -757,6 +757,25 @@ pub fn literal_da_peca(v: &crawrad_ir::Value) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// Bytes as ONE byte-string literal: rustfmt never splits it, so a picture
+/// is one line of `designer.rs` and a changed picture one line of a diff
+/// (#398). Printable ASCII stays itself; everything else is `\xNN`.
+#[note("targets-shared-byte-string")]
+pub fn byte_string(bytes: &[u8]) -> String {
+    let mut s = String::with_capacity(bytes.len() * 3 + 3);
+    s.push_str("b\"");
+    for &b in bytes {
+        match b {
+            b'"' => s.push_str("\\\""),
+            b'\\' => s.push_str("\\\\"),
+            0x20..=0x7e => s.push(b as char),
+            _ => s.push_str(&format!("\\x{b:02x}")),
+        }
+    }
+    s.push('"');
+    s
 }
 
 #[note("targets-shared-look-consts")]
