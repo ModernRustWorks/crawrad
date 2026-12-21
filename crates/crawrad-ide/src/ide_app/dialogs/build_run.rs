@@ -37,13 +37,13 @@ impl IdeApp {
             .set_text(cx, c.current_action.as_deref().unwrap_or(""));
         dlg.label(id!(run_counter))
             .set_text(cx, c.counter.as_deref().unwrap_or(""));
+        // The track always shows: hiding it left a hole (#403).
         let bar_view = dlg.view(id!(run_bar));
-        bar_view.set_visible(cx, c.fraction.is_some());
-        if let Some(f) = c.fraction {
-            let w = (bar_view.area().rect(cx).size.x * f).max(2.0);
-            dlg.view(id!(run_bar.bar))
-                .apply_over(cx, live! { width: (w), height: Fill });
-        }
+        let w = c
+            .fraction
+            .map_or(0.0, |f| (bar_view.area().rect(cx).size.x * f).max(2.0));
+        dlg.view(id!(run_bar.bar))
+            .apply_over(cx, live! { width: (w), height: Fill });
         dlg.label(id!(run_output)).set_text(cx, &c.output_path);
         dlg.label(id!(run_elapsed)).set_text(cx, &c.elapsed);
         dlg.button(id!(run_cancel)).set_text(cx, c.button_label);
