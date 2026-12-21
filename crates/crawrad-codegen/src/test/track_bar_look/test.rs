@@ -198,3 +198,34 @@ fn a_typed_value_does_not_move_the_bar() {
         "TextSlide still counts: {code}"
     );
 }
+
+#[test]
+fn the_range_follows_the_form_at_run_time() {
+    let reg = Registry::builtin();
+    let files = crate::GeradorMakepad
+        .gerar(&form_with_track_bar(None), "app", &reg)
+        .expect("generating the makepad form");
+    let designer = files
+        .iter()
+        .find(|f| f.caminho.to_string_lossy().ends_with(crate::SUFIXO_GERADO))
+        .expect("makepad designer file");
+    let code = &designer.conteudo;
+    assert!(
+        code.contains("apply_over(cx, live! { min: (self.form."),
+        "missing apply_over min in designer code: {code}"
+    );
+    assert!(
+        code.contains("max: (self.form."),
+        "missing apply_over max in designer code: {code}"
+    );
+    let apply_idx = code
+        .find("self.ui.slider(id!(track_bar1)).apply_over(cx, live! { min: (self.form.")
+        .expect("apply_over for track_bar1");
+    let set_idx = code
+        .find("self.ui.slider(id!(track_bar1)).set_value(cx, self.form.")
+        .expect("set_value for track_bar1");
+    assert!(
+        apply_idx < set_idx,
+        "apply_over ({apply_idx}) must come before set_value ({set_idx})"
+    );
+}
