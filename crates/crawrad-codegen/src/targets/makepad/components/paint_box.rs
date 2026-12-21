@@ -62,8 +62,8 @@ impl MakepadComponentCodegen for PaintBoxCodegen {
                 .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 0.0, 0.0));
             out.push_str(&canvas_to_box(
                 &format!("self.form.{h}(&mut canvas);"),
-                rect.w,
-                rect.h,
+                &format!("self.{field}_size.map_or({:.1}, |s| s.x as f32)", rect.w),
+                &format!("self.{field}_size.map_or({:.1}, |s| s.y as f32)", rect.h),
                 field,
             ));
         }
@@ -71,12 +71,15 @@ impl MakepadComponentCodegen for PaintBoxCodegen {
     }
 
     #[crawrad_note::note("targets-makepad-components-paint-box-paintboxcodegen-app-state")]
-    fn app_state(&self, node: &Node, _field: &str) -> Result<Option<AppState>, crate::Erro> {
+    fn app_state(&self, node: &Node, field: &str) -> Result<Option<AppState>, crate::Erro> {
         if layout::handler(node, "on_paint").is_none() {
             return Ok(None);
         }
         Ok(Some(AppState {
             uses: "use crawrad_runtime_makepad::paint::CrawradPaintBoxWidgetRefExt;\n".to_string(),
+            // The size its Anchors gave it, set by the anchors block; `None`
+            // until the window first moves or resizes, which means the design size.
+            field: format!("    #[rust]\n    pub {field}_size: Option<DVec2>,\n"),
             ..AppState::default()
         }))
     }
@@ -115,10 +118,10 @@ impl MakepadComponentCodegen for PaintBoxCodegen {
 }
 
 #[crawrad_note::note("targets-makepad-components-paint-box-canvas-to-box")]
-pub fn canvas_to_box(call: &str, w: f32, h: f32, path: &str) -> String {
+pub fn canvas_to_box(call: &str, w: &str, h: &str, path: &str) -> String {
     format!(
         "        {{\n\
-         \x20           let mut canvas = Canvas::new({w:.1}, {h:.1});\n\
+         \x20           let mut canvas = Canvas::new({w}, {h});\n\
          \x20           {call}\n\
          \x20           use crawrad_runtime_makepad::paint::Command;\n\
          \x20           let commands = canvas.commands().iter().map(|c| match c {{\n\
