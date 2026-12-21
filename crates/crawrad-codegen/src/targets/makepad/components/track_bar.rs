@@ -54,16 +54,18 @@ impl MakepadComponentCodegen for TrackBarCodegen {
         if fields.is_empty() {
             return String::new();
         }
-        // the range and the orientation are the design's (the DSL); the
-        // position follows the form at run time
+        // the orientation is the design's (the DSL); the range and the
+        // position follow the form at run time, the range first so the
+        // position lands inside it
         let reads = fields
             .iter()
-            .filter(|(f, _)| f != "position")
+            .filter(|(f, _)| f != "position" && f != "min" && f != "max")
             .map(|(f, _)| format!("&self.form.{field}.{f}"))
             .collect::<Vec<_>>()
             .join(", ");
         format!(
-            "        self.ui.slider(id!({field})).set_value(cx, self.form.{field}.position as f64);\n\
+            "        self.ui.slider(id!({field})).apply_over(cx, live! {{ min: (self.form.{field}.min as f64), max: (self.form.{field}.max as f64) }});\n\
+             \x20       self.ui.slider(id!({field})).set_value(cx, self.form.{field}.position as f64);\n\
              \x20       let _ = ({reads});\n"
         )
     }

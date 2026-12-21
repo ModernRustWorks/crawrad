@@ -2759,8 +2759,9 @@ impl App {
         }
         self.ui.widget(id!(track_bar1_vis)).set_visible(cx, self.form.track_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(track_bar1), self.form.track_bar1.enabled);
+        self.ui.slider(id!(track_bar1)).apply_over(cx, live! { min: (self.form.track_bar1.min as f64), max: (self.form.track_bar1.max as f64) });
         self.ui.slider(id!(track_bar1)).set_value(cx, self.form.track_bar1.position as f64);
-        let _ = (&self.form.track_bar1.enabled, &self.form.track_bar1.visible, &self.form.track_bar1.hint, &self.form.track_bar1.show_hint, &self.form.track_bar1.cursor, &self.form.track_bar1.popup_menu, &self.form.track_bar1.readonly, &self.form.track_bar1.min, &self.form.track_bar1.max, &self.form.track_bar1.orientation, &self.form.track_bar1.page_size);
+        let _ = (&self.form.track_bar1.enabled, &self.form.track_bar1.visible, &self.form.track_bar1.hint, &self.form.track_bar1.show_hint, &self.form.track_bar1.cursor, &self.form.track_bar1.popup_menu, &self.form.track_bar1.readonly, &self.form.track_bar1.orientation, &self.form.track_bar1.page_size);
         self.ui.widget(id!(progress_bar1)).set_visible(cx, self.form.progress_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(progress_bar1), self.form.progress_bar1.enabled);
         self.ui.widget(id!(progress_bar1_dim)).set_visible(cx, self.form.progress_bar1.visible && !self.form.progress_bar1.enabled);
