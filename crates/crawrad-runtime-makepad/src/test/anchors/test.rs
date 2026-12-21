@@ -89,5 +89,13 @@ fn elsewhere_maximized_keeps_its_size() {
 fn the_glyph_rides_a_button_that_moved_down() {
     let button = (10.0, 352.0, 32.0, 32.0);
     let anchored = rect(button, a(true, false, false, true), dvec2(0.0, 200.0));
-    assert_eq!(glyph_origin(anchored), (15.0, 560.0));
+    assert_eq!(glyph_origin(anchored, false), (15.0, 560.0));
+}
+
+#[test]
+fn a_glyph_with_no_caption_sits_in_the_middle_of_its_button() {
+    // #406: a 32 px icon-only button, a 16 px glyph: 8 px each side.
+    assert_eq!(glyph_origin((10.0, 352.0, 32.0, 32.0), true), (18.0, 360.0));
+    // Narrower than the glyph: never left of the button.
+    assert_eq!(glyph_origin((10.0, 0.0, 12.0, 16.0), true), (10.0, 0.0));
 }

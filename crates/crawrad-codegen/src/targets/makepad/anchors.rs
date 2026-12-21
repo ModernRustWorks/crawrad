@@ -44,9 +44,15 @@ pub fn anchors_call(
             r.x, r.y, r.w, r.h
         ));
         if n.class == "SpeedButton" || n.class == "BitBtn" {
+            // Centred when there is no caption beside it (#406).
+            let caption = if n.class == "BitBtn" {
+                crate::targets::makepad::components::bit_btn::bit_btn_caption_and_modal_result(n).0
+            } else {
+                crate::targets::makepad::layout::text(n)
+            };
             places.push_str(&format!(
-                "            crawrad_runtime_makepad::anchors::place_glyph(cx, &self.ui.widget(id!({f}_glyph)), ({:.1}, {:.1}, {:.1}, {:.1}), crawrad_runtime_makepad::anchors::{anchors}, grown);\n",
-                r.x, r.y, r.w, r.h
+                "            crawrad_runtime_makepad::anchors::place_glyph(cx, &self.ui.widget(id!({f}_glyph)), ({:.1}, {:.1}, {:.1}, {:.1}), crawrad_runtime_makepad::anchors::{anchors}, grown, {});\n",
+                r.x, r.y, r.w, r.h, caption.is_empty()
             ));
         }
         if n.class == "PaintBox"

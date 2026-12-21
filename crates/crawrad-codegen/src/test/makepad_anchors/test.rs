@@ -254,6 +254,22 @@ fn an_anchored_speed_button_carries_its_glyph() {
         c.contains("anchors::place_glyph(cx, &self.ui.widget(id!(sbt_glyph))"),
         "{c}"
     );
+    // The new button carries a caption, so its glyph stays beside it...
+    assert!(c.contains("grown, false);"), "{c}");
+    // ...and an icon-only one has it centred (#406).
+    let mut bare = form();
+    add(
+        &mut bare,
+        "form_main",
+        "SpeedButton",
+        "sbt",
+        &[
+            ("anchors", anchors(true, false, false, true)),
+            ("text", crawrad_ir::Value::Str(String::new())),
+        ],
+    );
+    let c = call(&bare);
+    assert!(c.contains("grown, true);"), "{c}");
 
     let mut d_btn = form();
     add(
