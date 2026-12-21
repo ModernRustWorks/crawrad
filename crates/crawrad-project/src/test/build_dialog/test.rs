@@ -17,7 +17,10 @@ fn title_shows_spinner_and_action_when_running() {
 #[test]
 fn current_action_displays_compiling_crate_when_running() {
     let mut progress = BuildProgress::new("Running", "clientes", "cargo build -p clientes");
-    assert_eq!(dialog_current_action(&progress), None);
+    assert_eq!(
+        dialog_current_action(&progress),
+        Some("Starting cargo…".to_string())
+    );
 
     progress.feed(
         crawrad_os::process::Pipe::Stderr,
@@ -189,4 +192,20 @@ fn dialog_content_aggregates_snapshot_correctly() {
     assert_eq!(content.button_label, "Cancel");
     assert!(content.should_stay_open);
     assert!(content.is_running);
+}
+
+#[test]
+fn units_already_built_are_said_in_words_and_never_as_a_bare_number() {
+    let mut progress = BuildProgress::new("Running", "clientes", "cargo build -p clientes");
+    for _ in 0..3 {
+        progress.feed(
+            crawrad_os::process::Pipe::Stdout,
+            r#"{"reason":"compiler-artifact","fresh":true}"#,
+        );
+    }
+    assert_eq!(
+        dialog_current_action(&progress),
+        Some("Reusing 3 compiled units…".to_string())
+    );
+    assert_eq!(dialog_counter(&progress), None, "no bare number");
 }

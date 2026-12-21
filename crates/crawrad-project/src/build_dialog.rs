@@ -61,9 +61,17 @@ pub fn dialog_current_action(progress: &BuildProgress) -> Option<String> {
     if !progress.is_running() {
         return None;
     }
-    progress.current().map(|curr| {
-        let action = progress.current_action().unwrap_or("Compiling");
-        format!("{action} {curr}")
+    // Cargo says nothing on stderr while it walks the units already built:
+    // only their JSON artifacts arrive. The line says so, never blank (#403).
+    Some(match progress.current() {
+        Some(curr) => {
+            let action = progress.current_action().unwrap_or("Compiling");
+            format!("{action} {curr}")
+        }
+        None if progress.done() > 0 => {
+            format!("Reusing {} compiled units…", progress.done())
+        }
+        None => "Starting cargo…".to_string(),
     })
 }
 
@@ -74,13 +82,11 @@ pub fn dialog_counter(progress: &BuildProgress) -> Option<String> {
     if !progress.is_running() {
         return None;
     }
-    if let Some(total) = progress.total() {
-        Some(format!("{} / {total}", progress.done()))
-    } else if progress.done() > 0 {
-        Some(format!("{}", progress.done()))
-    } else {
-        None
-    }
+    // Only `done / total`: a bare number means nothing on its own, and the
+    // count before cargo knows the total is in the action line (#403).
+    progress
+        .total()
+        .map(|total| format!("{} / {total}", progress.done()))
 }
 
 /// Returns the progress bar fraction (0.0 to 1.0).
