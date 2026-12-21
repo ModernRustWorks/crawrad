@@ -208,7 +208,7 @@ fn an_image_draws_its_picture_with_the_fit_its_switches_ask_for() {
     assert!(block("img_fill").contains("fit: Stretch"));
     assert!(
         block("img_fit").contains("fit: Smallest")
-            && block("img_fit").contains("align: { x: 0.5, y: 0.5 }")
+            && block("img_fit").contains("flow: Overlay, align: { x: 0.5, y: 0.5 }")
     );
     for want in [
         "use crawrad_runtime_makepad::picture::Shown as CrawradPictureShown;",

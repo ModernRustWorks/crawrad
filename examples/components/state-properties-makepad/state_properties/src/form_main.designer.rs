@@ -1836,7 +1836,7 @@ live_design! {
             image1 = <View> {
                 margin: {left: 20, top: 650}
                 width: 230, height: 105
-                align: { x: 0.0, y: 0.0 }
+                flow: Overlay, align: { x: 0.0, y: 0.0 }
                 img = <Image> { width: Fit, height: Fit, fit: Size }
             }
             shape1 = <View> {

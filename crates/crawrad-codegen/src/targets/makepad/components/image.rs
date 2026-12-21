@@ -5,6 +5,8 @@
 //! the generated `App` remembers what is shown so the bytes are decoded only
 //! when the picture changes. `stretch` / `proportional` / `center` choose the
 //! fit and the alignment from the design values.
+//! The box flows `Overlay`: in `Flow::Right` Makepad does not move an Image
+//! that narrowed itself while drawing, so `center` left it top-left (#399).
 
 use super::codegen::{AppState, MakepadComponentCodegen};
 use super::util;
@@ -128,7 +130,7 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
         "            {name} = <View> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
-         \x20               align: {align}\n\
+         \x20               flow: Overlay, align: {align}\n\
          \x20               img = <Image> {{ {size}, fit: {fit} }}\n\
          \x20           }}\n"
     ));
