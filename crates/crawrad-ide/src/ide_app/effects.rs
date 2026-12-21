@@ -117,6 +117,12 @@ impl IdeApp {
         cx: &mut Cx,
         efeito: crawrad_actions::Effect,
     ) -> Result<(), String> {
+        // A refusal changes nothing: the action's own why goes to the bar and
+        // back to the caller (the MCP answers it as an error, #390).
+        if efeito.refused {
+            self.status = efeito.status.clone();
+            return Err(efeito.status.unwrap_or_default());
+        }
         let mut err_res = Ok(());
         let antes = self
             .host
@@ -174,9 +180,7 @@ impl IdeApp {
                 self.status = Some(self.host.refresh_schema_snapshot(self.membro().as_deref()))
             }
             Some(FileEffect::NewProject) => self.after_saving(cx, AfterSaving::NewProject),
-            Some(FileEffect::OpenProject(p)) => {
-                self.after_saving(cx, AfterSaving::OpenProject(p));
-            }
+            Some(FileEffect::OpenProject(p)) => self.after_saving(cx, AfterSaving::OpenProject(p)),
             Some(FileEffect::OpenForm(p)) => self.open_form_file(cx, p),
             Some(FileEffect::OpenBaseForm) => {
                 let base = self
@@ -224,12 +228,8 @@ impl IdeApp {
             }
             Some(FileEffect::NewInheritedForm) => self.open_inherit_form(cx),
             Some(FileEffect::NewComponent) => self.open_new_component(cx),
-            Some(FileEffect::NewForm) => {
-                self.criar_novo_formulario(cx, None);
-            }
-            Some(FileEffect::NewFile) => {
-                self.create_new_file(cx, None);
-            }
+            Some(FileEffect::NewForm) => self.criar_novo_formulario(cx, None),
+            Some(FileEffect::NewFile) => self.create_new_file(cx, None),
             Some(FileEffect::Recover(f)) => self.answer_recovery(cx, f, false),
             Some(FileEffect::DiscardRecovery(f)) => self.answer_recovery(cx, f, true),
             Some(FileEffect::OpenInTab(rel)) => self.abrir_aba_relativa(cx, &rel),
