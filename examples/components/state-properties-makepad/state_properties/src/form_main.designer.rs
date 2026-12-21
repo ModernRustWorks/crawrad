@@ -1579,7 +1579,7 @@ live_design! {
             // the SYSTEM title, this is the label Makepad paints.
             // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow
             // window it leaves no room and the title is not drawn at all.
-            caption_bar = { caption_label = { label = { text: "Form1", margin: {left: 0} } } },
+            caption_bar = { caption_label = { label = { text: "Form1", margin: {left: 0} } }, windows_buttons = { max = <CrawradCaptionMax> {}, close = <CrawradCaptionClose> {} } },
             pass: {clear_color: (CRAWRAD_COLOR_FORM_BG)},
             body = <View> {
                 flow: Overlay,
@@ -3837,6 +3837,10 @@ impl AppMain for App {
         }
         let text_box_key = crawrad_runtime_makepad::keys::text_box_enter(cx, &[self.ui.widget(id!(memo1))], &[self.ui.widget(id!(edit1)), self.ui.widget(id!(mask_edit1)), self.ui.widget(id!(date_time_picker1_edit))], event);
         let event = text_box_key.as_ref().unwrap_or(event);
+        crawrad_runtime_makepad::window::keep_off_taskbar();
+        if let Event::WindowGeomChange(e) = event {
+            crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
         // the focus moves a pass after it is asked for: the ring
         // round the open tab follows it then
         if let Event::KeyFocus(_) | Event::KeyFocusLost(_) = event {

@@ -48,7 +48,16 @@ png = { workspace = true, optional = true }
 # processes.
 [features]
 default = ["full"]
+# What a generated app needs to maximize within the work area (#405), and no
+# more: the window helpers below, without `full`'s clipboard, keyring, watcher.
+window = [
+    "windows-sys/Win32_Graphics_Dwm",
+    "windows-sys/Win32_System_Threading",
+    "windows-sys/Win32_UI_Shell",
+    "windows-sys/Win32_UI_WindowsAndMessaging",
+]
 full = [
+    "window",
     "dep:arboard",
     "dep:keyring",
     "dep:notify",

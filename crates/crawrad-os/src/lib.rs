@@ -205,7 +205,7 @@ pub fn place_main_window(rect: ScreenRect) -> bool {
 }
 
 #[note("disable-window-rounding")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(target_os = "windows")]
 pub fn disable_window_rounding() -> bool {
     use windows_sys::Win32::Graphics::Dwm::{
@@ -238,14 +238,14 @@ pub fn disable_window_rounding() -> bool {
 }
 
 #[note("disable-window-rounding-2")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(not(target_os = "windows"))]
 pub fn disable_window_rounding() -> bool {
     false
 }
 
 #[note("prepare-main-window")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(target_os = "windows")]
 pub fn prepare_main_window() -> bool {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -330,7 +330,7 @@ pub fn prepare_main_window() -> bool {
 }
 
 #[note("prepare-main-window-2")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(not(target_os = "windows"))]
 pub fn prepare_main_window() -> bool {
     false
@@ -362,7 +362,7 @@ pub fn nudge_resize() -> bool {
 }
 
 #[note("main-window")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(target_os = "windows")]
 fn main_window() -> Option<windows_sys::Win32::Foundation::HWND> {
     use windows_sys::Win32::Foundation::{HWND, LPARAM};

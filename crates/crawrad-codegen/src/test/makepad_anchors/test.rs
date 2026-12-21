@@ -266,3 +266,25 @@ fn an_anchored_speed_button_carries_its_glyph() {
     let c_btn = call(&d_btn);
     assert!(!c_btn.contains("place_glyph"), "{c_btn}");
 }
+
+#[test]
+fn every_main_window_behaves_like_a_windows_window() {
+    // #404/#405: no anchors, nothing on the form -- still a real window.
+    use crate::Gerador;
+    use crate::targets::makepad::GeradorMakepad;
+    let reg = Registry::builtin();
+    let files = GeradorMakepad.gerar(&form(), "meu_app", &reg).unwrap();
+    let designer = &files
+        .iter()
+        .find(|f| f.caminho.ends_with("form_main.designer.rs"))
+        .unwrap()
+        .conteudo;
+    for want in [
+        "max = <CrawradCaptionMax> {}",
+        "close = <CrawradCaptionClose> {}",
+        "crawrad_runtime_makepad::window::keep_off_taskbar();",
+        "crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);",
+    ] {
+        assert!(designer.contains(want), "missing `{want}`:\n{designer}");
+    }
+}

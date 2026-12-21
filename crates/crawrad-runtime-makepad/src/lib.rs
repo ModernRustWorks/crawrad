@@ -27,6 +27,7 @@ pub fn rgba_to_vec4(c: [f32; 4]) -> makepad_widgets::Vec4 {
 
 pub mod breadcrumb;
 pub mod canvas;
+pub mod caption;
 pub mod chips;
 pub mod components;
 pub mod designer;
