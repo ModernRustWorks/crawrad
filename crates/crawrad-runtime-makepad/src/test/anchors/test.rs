@@ -84,3 +84,10 @@ fn elsewhere_maximized_keeps_its_size() {
     let g = geom(true, dvec2(-7.0, -7.0), dvec2(1934.0, 1094.0), 1.0);
     assert_eq!(trimmed(&g, false), dvec2(1934.0, 1094.0));
 }
+
+#[test]
+fn the_glyph_rides_a_button_that_moved_down() {
+    let button = (10.0, 352.0, 32.0, 32.0);
+    let anchored = rect(button, a(true, false, false, true), dvec2(0.0, 200.0));
+    assert_eq!(glyph_origin(anchored), (15.0, 560.0));
+}

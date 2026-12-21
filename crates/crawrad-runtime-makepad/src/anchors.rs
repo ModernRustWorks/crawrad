@@ -81,6 +81,30 @@ pub fn place(
     );
 }
 
+/// Puts a button's glyph view where `glyph` puts it at design time — 5 px in
+/// from the button's left edge, centred on its height — but on the button's
+/// anchored rect, so the picture moves with its button (#393).
+#[note("anchors-place-glyph")]
+pub fn place_glyph(
+    cx: &mut Cx,
+    glyph: &WidgetRef,
+    button: (f64, f64, f64, f64),
+    a: Anchors,
+    grown: DVec2,
+) {
+    let (left, top) = glyph_origin(rect(button, a, grown));
+    glyph.apply_over(cx, live! { margin: { left: (left), top: (top) } });
+}
+
+/// Where a 16 px glyph sits on a button rect: 5 px in, centred on the height.
+#[note("anchors-glyph-origin")]
+pub fn glyph_origin(button: (f64, f64, f64, f64)) -> (f64, f64) {
+    let (x, y, _, h) = button;
+    (x + 5.0, y + ((h - GLYPH_SIDE) / 2.0).max(0.0))
+}
+
+const GLYPH_SIDE: f64 = 16.0;
+
 #[cfg(test)]
 #[path = "test/anchors/test.rs"]
 mod tests;
