@@ -110,22 +110,29 @@ impl MakepadComponentCodegen for MenuItemCodegen {
 
     fn emit_sync(&self, doc: &Document, node: &Node, field: &str) -> String {
         let f = field;
+        let is_sep = crate::targets::makepad::menus::is_separator(node);
+        let on_bar = !is_sep
+            && doc
+                .parent_of(&node.id)
+                .and_then(|p| doc.node(p))
+                .is_some_and(|p| p.class == "MainMenu");
+        let vis = if is_sep || on_bar {
+            f.to_string()
+        } else {
+            format!("{f}_row")
+        };
         let shown = format!(
-            "        if self.ui.widget(id!({f})).visible() != self.form.{f}.visible {{\n\
-             \x20           self.ui.widget(id!({f})).set_visible(cx, self.form.{f}.visible);\n\
+            "        if self.ui.widget(id!({vis})).visible() != self.form.{f}.visible {{\n\
+             \x20           self.ui.widget(id!({vis})).set_visible(cx, self.form.{f}.visible);\n\
              \x20       }}\n"
         );
         // a separator is a line: whether it is there is all it shows
-        if crate::targets::makepad::menus::is_separator(node) {
+        if is_sep {
             return format!(
                 "{shown}\
                  \x20       let _ = (&self.form.{f}.text, self.form.{f}.checked, &self.form.{f}.shortcut, self.form.{f}.enabled);\n"
             );
         }
-        let on_bar = doc
-            .parent_of(&node.id)
-            .and_then(|p| doc.node(p))
-            .is_some_and(|p| p.class == "MainMenu");
         // in a list the check mark has its room even when absent, so the
         // captions line up; on the bar it takes none
         let text = if on_bar {
@@ -134,12 +141,25 @@ impl MakepadComponentCodegen for MenuItemCodegen {
             )
         } else if crate::targets::makepad::menus::items_of(doc, node).is_empty() {
             format!(
-                "let text = crawrad_runtime_makepad::menu::caption(&self.form.{f}.text, self.form.{f}.checked, &self.form.{f}.shortcut.to_string());"
+                "let text = crawrad_runtime_makepad::menu::label(&self.form.{f}.text, self.form.{f}.checked);"
             )
         } else {
             // an item with items of its own says it opens a sub-menu
             format!(
-                "let text = crawrad_runtime_makepad::menu::caption(&self.form.{f}.text, self.form.{f}.checked, &self.form.{f}.shortcut.to_string()) + \"  \\u{{203A}}\";"
+                "let text = crawrad_runtime_makepad::menu::label(&self.form.{f}.text, self.form.{f}.checked) + \"  \\u{{203A}}\";"
+            )
+        };
+        let key_sync = if on_bar {
+            String::new()
+        } else {
+            format!(
+                "        {{\n\
+                 \x20           let key = self.form.{f}.shortcut.to_string();\n\
+                 \x20           let l = self.ui.label(id!({f}_key));\n\
+                 \x20           if l.text() != key {{\n\
+                 \x20               l.set_text(cx, &key);\n\
+                 \x20           }}\n\
+                 \x20       }}\n"
             )
         };
         format!(
@@ -150,6 +170,7 @@ impl MakepadComponentCodegen for MenuItemCodegen {
              \x20               b.set_text(cx, &text);\n\
              \x20           }}\n\
              \x20       }}\n\
+             {key_sync}\
              {shown}\
              \x20       crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({f}), self.form.{f}.enabled);\n"
         )
