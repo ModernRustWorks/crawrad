@@ -1,9 +1,7 @@
 use crate::action_tool::{StateSnapshot, format_action_result};
 
 fn snapshot(dialog_open: bool) -> StateSnapshot {
-    let mut s = StateSnapshot::capture(None, "code", false);
-    s.dialog_open = dialog_open;
-    s
+    StateSnapshot::capture(None, "code", false, dialog_open)
 }
 
 /// An action that opens a dialog has asked a question: "no change" sent an

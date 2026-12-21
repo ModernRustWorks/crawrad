@@ -16,9 +16,6 @@ impl IdeApp {
         crawrad_host::navigation::editable_file(
             self.host.center() == Center::Code,
             aberto,
-            // A file the IDE holds in memory is editable before it reaches
-            // the disk: `project.create_file` proposes a new one, and a tab
-            // left read-only could never be saved (#411).
             aberto.is_some_and(|p| p.is_file() || self.host.buffer(p).is_some()),
             crawrad_codegen::SUFIXO_GERADO,
         )

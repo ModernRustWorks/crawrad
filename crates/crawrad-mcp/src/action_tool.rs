@@ -25,13 +25,18 @@ pub struct StateSnapshot {
 
 impl StateSnapshot {
     /// Captures a snapshot of the current document revision, selection, view, and dirty flag.
-    pub fn capture(doc: Option<&crawrad_doc::Doc>, center_view: &str, is_dirty: bool) -> Self {
+    pub fn capture(
+        doc: Option<&crawrad_doc::Doc>,
+        center_view: &str,
+        is_dirty: bool,
+        dialog_open: bool,
+    ) -> Self {
         Self {
             revision: doc.map(|d| d.revision()),
             selection: doc.map(|d| d.selection().to_vec()),
             center_view: center_view.to_string(),
             is_dirty,
-            dialog_open: false,
+            dialog_open,
         }
     }
 }
@@ -247,6 +252,7 @@ pub fn plan_action_execution(
         ctx.doc,
         if is_design { "design" } else { "code" },
         ctx.editor_dirty,
+        modal_open,
     );
     let effect = (action.execute)(ctx);
     Ok((effect, snap_antes))
@@ -263,7 +269,7 @@ pub fn finish_action_execution(
 ) -> Answer {
     match applied {
         Ok(()) => {
-            let snap_depois = StateSnapshot::capture(doc, center_view, is_dirty);
+            let snap_depois = StateSnapshot::capture(doc, center_view, is_dirty, false);
             (
                 format_action_result(name, snap_antes, &snap_depois),
                 "applied",

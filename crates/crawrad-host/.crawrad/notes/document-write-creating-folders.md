@@ -17,6 +17,11 @@ live in a folder that does not exist yet. Saving it must not fail with
 "the system cannot find the path specified" while the New Folder dialog
 itself promises that `assets/sounds` creates both folders (#411).
 
+# Errors
+
+What creating a missing folder or writing the file returned: no
+permission, a full disk, or a file standing where a folder should be.
+
 # Examples
 
 ```rust
