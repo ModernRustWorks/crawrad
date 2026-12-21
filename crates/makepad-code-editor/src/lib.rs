@@ -199,3 +199,7 @@ mod data_tree_view_test;
 #[cfg(test)]
 #[path = "test/data_grid_view/test.rs"]
 mod data_grid_view_test;
+
+#[cfg(test)]
+#[path = "test/text_line_endings/test.rs"]
+mod text_line_endings_test;
