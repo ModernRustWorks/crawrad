@@ -62,6 +62,10 @@ fn an_anchored_control_is_placed_on_every_geometry_change() {
     );
     assert!(c.contains("dvec2(640.0, 420.0)"), "the design size:\n{c}");
     assert!(
+        c.contains("crawrad_runtime_makepad::anchors::grown(crawrad_runtime_makepad::anchors::on_screen(&e.new_geom), caption,"),
+        "{c}"
+    );
+    assert!(
         c.contains("place(cx, &self.ui.widget(id!(edt)), (20.0, 30.0, 100.0, 24.0), crawrad_runtime_makepad::anchors::Anchors { left: true, top: true, right: true, bottom: true }, grown)"),
         "{c}"
     );

@@ -50,7 +50,7 @@ pub fn anchors_call(
         "        // The form's controls follow the window by their Anchors.\n\
          \x20       if let Event::WindowGeomChange(e) = event {{\n\
          \x20           let caption = self.ui.view(id!(caption_bar)).visible();\n\
-         \x20           let grown = crawrad_runtime_makepad::anchors::grown(e.new_geom.inner_size, caption, dvec2({:.1}, {:.1}));\n\
+         \x20           let grown = crawrad_runtime_makepad::anchors::grown(crawrad_runtime_makepad::anchors::on_screen(&e.new_geom), caption, dvec2({:.1}, {:.1}));\n\
          {places}\
          \x20           self.ui.redraw(cx);\n\
          \x20       }}\n",
