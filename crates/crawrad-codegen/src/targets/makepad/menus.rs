@@ -150,14 +150,21 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
         out.push_str("                }\n");
     }
     for l in lists(doc, emitted)? {
-        // wide enough for the longest caption and its shortcut
-        let longest = l
+        // wide enough for both columns: the longest caption and the longest shortcut
+        let longest_caption = l
             .items
             .iter()
-            .map(|i| caption(i).chars().count() + shortcut_text(i).chars().count())
+            .map(|i| caption(i).chars().count())
             .max()
             .unwrap_or(0);
-        let width = (longest as f32 * 7.5 + 64.0).max(140.0);
+        let longest_shortcut = l
+            .items
+            .iter()
+            .map(|i| shortcut_text(i).chars().count())
+            .max()
+            .unwrap_or(0);
+        let width =
+            (longest_caption as f32 * 7.5 + longest_shortcut as f32 * 7.5 + 72.0).max(140.0);
         out.push_str(&format!(
             "                {} = <RoundedView> {{\n\
              \x20                   visible: false,\n\
@@ -181,15 +188,29 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
                 ));
             } else {
                 out.push_str(&format!(
-                    "                    {f} = <ButtonFlatter> {{\n\
+                    "                    {f}_row = <View> {{\n\
                      \x20                       width: Fill, height: 24.0,\n\
-                     \x20                       align: {{ x: 0.0, y: 0.5 }},\n\
-                     \x20                       padding: {{ left: 6.0, right: 10.0 }},\n\
-                     \x20                       draw_text: {{ text_style: {{ font_size: 9.0 }} }}\n\
-                     \x20                       draw_bg: {{ color_hover: (CRAWRAD_COLOR_MENU_HOVER), color_down: (CRAWRAD_COLOR_MENU_DOWN), color_focus: #0000, color_disabled: #0000 }}\n\
-                     \x20                       text: \"{}\"\n\
+                     \x20                       flow: Overlay,\n\
+                     \x20                       {f} = <ButtonFlatter> {{\n\
+                     \x20                           width: Fill, height: Fill,\n\
+                     \x20                           align: {{ x: 0.0, y: 0.5 }},\n\
+                     \x20                           padding: {{ left: 6.0, right: 10.0 }},\n\
+                     \x20                           draw_text: {{ text_style: {{ font_size: 9.0 }} }}\n\
+                     \x20                           draw_bg: {{ color_hover: (CRAWRAD_COLOR_MENU_HOVER), color_down: (CRAWRAD_COLOR_MENU_DOWN), color_focus: #0000, color_disabled: #0000 }}\n\
+                     \x20                           text: \"{}\"\n\
+                     \x20                       }}\n\
+                     \x20                       <View> {{\n\
+                     \x20                           width: Fill, height: Fill,\n\
+                     \x20                           align: {{ x: 1.0, y: 0.5 }},\n\
+                     \x20                           padding: {{ right: 12.0 }},\n\
+                     \x20                           {f}_key = <Label> {{\n\
+                     \x20                               draw_text: {{ color: #9aa0ab, text_style: {{ font_size: 9.0 }} }}\n\
+                     \x20                               text: \"{}\"\n\
+                     \x20                           }}\n\
+                     \x20                       }}\n\
                      \x20                   }}\n",
-                    escaped(&caption(i))
+                    escaped(&caption(i)),
+                    escaped(&shortcut_text(i))
                 ));
             }
         }
@@ -339,3 +360,7 @@ pub fn popup_open(doc: &Document, emitted: &[&Node], field: &str) -> Result<Opti
         close_lists(&lists, &[], 24)
     )))
 }
+
+#[cfg(test)]
+#[path = "../../test/makepad_menu_keys/test.rs"]
+mod tests;

@@ -20,6 +20,14 @@ pub fn caption(text: &str, checked: bool, shortcut: &str) -> String {
     }
 }
 
+/// What a list item's button shows: the check mark's room and the caption,
+/// without the shortcut, which has its own column (`{item}_key`).
+#[note("menu-label")]
+pub fn label(text: &str, checked: bool) -> String {
+    let mark = if checked { "\u{2713} " } else { "    " };
+    format!("{mark}{}", without_accelerator(text))
+}
+
 #[note("menu-entry")]
 pub fn entry(text: &str, checked: bool, shortcut: &str) -> String {
     let text = without_accelerator(text);
