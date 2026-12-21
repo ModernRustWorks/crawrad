@@ -743,6 +743,21 @@ fn picture_survives_the_file() {
 }
 
 #[test]
+fn a_picked_picture_keeps_its_bytes_through_the_file() {
+    let png_header = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+    let pic = Picture::from_bytes(png_header.clone()).with_source("add.png");
+    let val = Value::Picture(pic);
+
+    let json = serde_json::to_string(&val).unwrap();
+    assert!(json.contains("\"source\":\"add.png\""));
+    assert!(json.contains("data:image/png;base64,"));
+
+    let back: Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, val);
+    assert_eq!(back.as_picture().unwrap().bytes, png_header);
+}
+
+#[test]
 fn visual_inheritance_serializes_and_deserializes() {
     let doc = Document::new_inherited("form_cliente", "Form", "form_base");
     assert_eq!(doc.inherits(), Some("form_base"));

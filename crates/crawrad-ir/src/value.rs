@@ -1581,6 +1581,14 @@ impl Picture {
         let bytes = decode_b64(payload)?;
         Some(Self::from_bytes(bytes))
     }
+
+    fn data_uri(&self) -> String {
+        format!(
+            "data:image/{};base64,{}",
+            self.format.as_str(),
+            self.to_base64()
+        )
+    }
 }
 
 impl std::fmt::Display for Picture {
@@ -1620,17 +1628,19 @@ impl Serialize for Picture {
     where
         S: serde::Serializer,
     {
-        if self.is_empty() && self.source.is_none() {
-            serializer.serialize_str("")
-        } else if let Some(src) = &self.source {
-            serializer.serialize_str(src)
-        } else {
-            let b64 = self.to_base64();
-            serializer.serialize_str(&format!(
-                "data:image/{};base64,{}",
-                self.format.as_str(),
-                b64
-            ))
+        use serde::ser::SerializeMap;
+
+        match (self.is_empty(), &self.source) {
+            (true, None) => serializer.serialize_str(""),
+            // The form carries its pictures, so a picture picked from a file survives reopening the form.
+            (false, Some(src)) => {
+                let mut map = serializer.serialize_map(Some(2))?;
+                map.serialize_entry("source", src)?;
+                map.serialize_entry("data", &self.data_uri())?;
+                map.end()
+            }
+            (false, None) => serializer.serialize_str(&self.data_uri()),
+            (true, Some(src)) => serializer.serialize_str(src),
         }
     }
 }
