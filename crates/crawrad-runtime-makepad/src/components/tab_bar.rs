@@ -182,19 +182,6 @@ fn icon_steps_for(name: &str) -> &'static [IconStep] {
     }
 }
 
-/// The bar's `Color`, when it does not take the form's.
-fn own_color(c: &MakepadCtl) -> Option<[f32; 4]> {
-    if !matches!(c.props.get("parent_color"), Some(Value::Bool(false))) {
-        return None;
-    }
-    match c.props.get("color") {
-        Some(Value::Color(own)) if own.a > 0 => {
-            Some([own.r, own.g, own.b, own.a].map(|channel| f32::from(channel) / 255.0))
-        }
-        _ => None,
-    }
-}
-
 fn extract_tabs(c: &MakepadCtl) -> Vec<(String, String)> {
     if let Some(Value::List(items)) = c.props.get("tabs") {
         let out: Vec<(String, String)> = items
@@ -231,7 +218,7 @@ impl ComponentDrawing for Drawing {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        let background = own_color(c).unwrap_or(BG_COLOR);
+        let background = super::own_color(c).unwrap_or(BG_COLOR);
         p.rounded_box(r, background, background, 0.0);
         p.stroke(
             Rect {

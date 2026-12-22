@@ -1802,7 +1802,8 @@ fn test_slint_slice3_components() {
     assert!(sc.contains("width: 220.0px;"), "Card width missing");
     assert!(sc.contains("height: 140.0px;"), "Card height missing");
     assert!(
-        sc.contains("border-radius: 8px;"),
+        sc.contains("in-out property <length> crd_box_corner_radius: 8px;")
+            && sc.contains("border-radius: root.crd_box_corner_radius;"),
         "Card border-radius missing"
     );
     assert!(
@@ -1810,7 +1811,9 @@ fn test_slint_slice3_components() {
         "Card background missing"
     );
     assert!(
-        sc.contains("border-color: Palette.border;"),
+        sc.contains(
+            "border-color: root.crd_box_own_border ? root.crd_box_border_color : Palette.border;"
+        ),
         "Card border-color missing"
     );
     assert!(sc.contains("text: \"Card Title\";"), "Card title missing");

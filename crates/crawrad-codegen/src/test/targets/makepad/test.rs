@@ -539,7 +539,7 @@ fn panel_groupbox_combobox_emitem_dsl_correto_e_acoes() {
         .expect("designer");
 
     // Styled Panel with paper and centered label
-    assert!(designer_rs.conteudo.contains("panel1 = <View>"));
+    assert!(designer_rs.conteudo.contains("panel1 = <CrawradFormPanel>"));
     assert!(
         designer_rs
             .conteudo
@@ -1045,9 +1045,12 @@ fn o_gerador_makepad_aninha_filhos_em_containers_e_sincroniza_sem_apply_over() {
         .expect("designer");
 
     // 1. The child button is nested inside the panel1 block in the Makepad DSL
-    assert!(designer_rs.conteudo.contains("panel1 = <View>"));
+    assert!(designer_rs.conteudo.contains("panel1 = <CrawradFormPanel>"));
     assert!(designer_rs.conteudo.contains("button_pnl = <Button>"));
-    let pnl_idx = designer_rs.conteudo.find("panel1 = <View>").unwrap();
+    let pnl_idx = designer_rs
+        .conteudo
+        .find("panel1 = <CrawradFormPanel>")
+        .unwrap();
     let btn_idx = designer_rs.conteudo.find("button_pnl = <Button>").unwrap();
     assert!(btn_idx > pnl_idx, "button must be contained in the panel");
 

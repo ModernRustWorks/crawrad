@@ -19,7 +19,7 @@
 
 use std::collections::BTreeMap;
 
-use crawrad_ir::{NodeId, Rect as RectIr};
+use crawrad_ir::{NodeId, Rect as RectIr, Value};
 use makepad_widgets::Rect;
 
 use crate::MakepadCtl;
@@ -33,6 +33,33 @@ pub fn text_color(c: &MakepadCtl) -> [f32; 4] {
         MAKEPAD_TEXT
     } else {
         MAKEPAD_TEXT_DIM
+    }
+}
+
+#[note("components-drawing-own-color")]
+pub fn own_color(c: &MakepadCtl) -> Option<[f32; 4]> {
+    if matches!(c.props.get("parent_color"), Some(Value::Bool(false))) {
+        color_of(c, "color")
+    } else {
+        None
+    }
+}
+
+#[note("components-drawing-color-of")]
+pub fn color_of(c: &MakepadCtl, key: &str) -> Option<[f32; 4]> {
+    match c.props.get(key) {
+        Some(Value::Color(own)) if own.a > 0 => {
+            Some([own.r, own.g, own.b, own.a].map(|channel| f32::from(channel) / 255.0))
+        }
+        _ => None,
+    }
+}
+
+#[note("components-drawing-measure-of")]
+pub fn measure_of(c: &MakepadCtl, key: &str, default: i64) -> f32 {
+    match c.props.get(key) {
+        Some(Value::Int(i)) => (*i).max(0) as f32,
+        _ => default.max(0) as f32,
     }
 }
 
@@ -99,7 +126,7 @@ impl<'a> Scene<'a> {
             // painted a background would have had to remember a list it does
             // not own.
             if let Some(fill) = crate::components::desenho_de(&parent.class).fills_background() {
-                return fill;
+                return own_color(parent).unwrap_or(fill);
             }
             id = parent.base.parent.clone();
         }

@@ -59,6 +59,7 @@ pub use brush::{
 pub use crate::components::page_control::{
     ALTURA_DA_TIRA_DE_ABAS, LARGURA_DA_ABA, LARGURA_DO_MAIS, aba_i, plus_rectangle,
 };
+use crate::faces::Face;
 use crawrad_note::note;
 
 live_design! {
@@ -1280,6 +1281,26 @@ fn draw_adornments(p: &mut Brush, a: &Adornments) {
     }
 }
 
+/// The font a control paints with: its own, or the form's when `ParentFont`
+/// is on (or absent, with no font of its own).
+fn font_of<'a>(props: &'a BTreeMap<String, Value>, form: Option<&'a Font>) -> Option<&'a Font> {
+    let own = props.get("font").and_then(Value::as_font);
+    let parent = props.get("parent_font").and_then(Value::as_bool);
+    if own.is_none() && parent.is_none() {
+        return None;
+    }
+    if parent.unwrap_or(own.is_none()) {
+        form
+    } else {
+        own
+    }
+}
+
+#[note("canvas-effective-face")]
+pub fn effective_face(props: &BTreeMap<String, Value>, form: Option<&Font>) -> Face {
+    font_of(props, form).map_or(Face::Regular, |f| Face::of(f.bold, f.italic))
+}
+
 /// Resolves the effective font size and colour for a control.
 ///
 /// Returns `(size, color)`:
@@ -1291,25 +1312,7 @@ pub fn effective_font(
     props: &BTreeMap<String, Value>,
     form: Option<&Font>,
 ) -> (Option<f32>, Option<[f32; 4]>) {
-    let font_prop = props.get("font");
-    let parent_font_prop = props.get("parent_font");
-
-    if font_prop.is_none() && parent_font_prop.is_none() {
-        return (None, None);
-    }
-
-    let own_font = font_prop.and_then(Value::as_font);
-    let parent_font = parent_font_prop.and_then(Value::as_bool);
-
-    let use_form = match parent_font {
-        Some(true) => true,
-        Some(false) => false,
-        None => own_font.is_none(),
-    };
-
-    let font = if use_form { form } else { own_font };
-
-    let Some(font) = font else {
+    let Some(font) = font_of(props, form) else {
         return (None, None);
     };
 
@@ -1361,20 +1364,23 @@ pub(crate) fn paint_controls(
                 let own = content_clip_of(c, font_size).map(|x| p.na_tela(x));
                 paint_clipped(p, own, |p| {
                     let font_color = if c.enabled { font_color } else { None };
-                    p.with_font(font_size, font_color, |p| {
-                        // **WHAT IS DECLARED COMES FIRST, and order is the rule.**
-                        //
-                        // A class that says how it paints controls its own
-                        // painting: it is the third-party component of ADR 0036, which
-                        // until 18/09/2026 appeared as a dashed rectangle with the
-                        // name inside.
-                        //
-                        // Built-in declares nothing, so `pintar` returns
-                        // `false` and the usual chain continues intact —
-                        // `desenho_de` and, at the bottom, the dashed line.
-                        if !crate::components::declarado::pintar(p, c, r, &c.desenho) {
-                            desenho_de(&c.class).draw(p, c, r, &scene);
-                        }
+                    let face = effective_face(&c.props, form_font);
+                    p.with_face(face, |p| {
+                        p.with_font(font_size, font_color, |p| {
+                            // **WHAT IS DECLARED COMES FIRST, and order is the rule.**
+                            //
+                            // A class that says how it paints controls its own
+                            // painting: it is the third-party component of ADR 0036, which
+                            // until 18/09/2026 appeared as a dashed rectangle with the
+                            // name inside.
+                            //
+                            // Built-in declares nothing, so `pintar` returns
+                            // `false` and the usual chain continues intact —
+                            // `desenho_de` and, at the bottom, the dashed line.
+                            if !crate::components::declarado::pintar(p, c, r, &c.desenho) {
+                                desenho_de(&c.class).draw(p, c, r, &scene);
+                            }
+                        })
                     });
                 });
             }

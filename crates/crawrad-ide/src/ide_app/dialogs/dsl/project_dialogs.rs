@@ -56,7 +56,7 @@ live_design! {
         header = { visible: false }
         draw_bg: {
             color: (CRAWRAD_NOVO_CARD_BG),
-            border_radius: (CRAWRAD_RAIO),
+            border_radius: (CRAWRAD_RAIO * 2.0),
             border_color: (CRAWRAD_NOVO_CARD_BORDA),
             shadow_color: (CRAWRAD_TRANSPARENTE),
         }
@@ -196,7 +196,6 @@ live_design! {
                                 spacing: 6.0,
                                 padding: { right: 6.0 },
 
-                                // Top card
                                 <RoundedView> {
                                     width: Fill, height: Fit,
                                     flow: Right, align: { y: 0.5 },

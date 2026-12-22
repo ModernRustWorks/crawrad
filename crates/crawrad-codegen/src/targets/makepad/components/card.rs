@@ -48,7 +48,8 @@ impl MakepadComponentCodegen for CardCodegen {
             "        // the Card is the palette's `CrawradFormCard` widget, as in the IDE\n\
              \x20       let card = self.ui.crawrad_form_card(id!({field}));\n\
              \x20       card.set_header(cx, &self.form.{field}.text, &self.form.{field}.subtitle, self.form.{field}.show_header);\n\
-             \x20       card.set_look(cx, self.form.{field}.corner_radius, self.form.{field}.elevation);\n"
+             \x20       card.set_look(cx, self.form.{field}.corner_radius, self.form.{field}.elevation);\n\
+             \x20       card.set_border(cx, self.form.{field}.border_width, self.form.{field}.border_color.to_f32());\n"
         )
     }
 

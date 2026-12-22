@@ -517,6 +517,10 @@ impl CrawradListView {
                         .apply_over(cx, live! { draw_text: { text_style: { font_size: (s) } } });
                 }
             }
+            for idx in 0..num_cols.min(8) {
+                let label = cols.view(&[cell_id(idx)]).widget(id!(lbl));
+                crate::faces::apply(cx, &label, look.face);
+            }
             if look.background[3] > 0.0 {
                 let [r, g, b, a] = look.background;
                 let c = vec4(r, g, b, a);

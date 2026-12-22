@@ -8,9 +8,8 @@
 //! size of 0 means *the theme's own*, and a colour with alpha 0 the parent's: nothing is
 //! applied, and an unstyled form looks as it always did.
 //!
-//! Makepad 1.0.0 has no font loading by name, and bold or italic are fixed
-//! `text_style` resources, so the size and the text colour are what reach
-//! the screen here.
+//! Makepad 1.0.0 has no font loading by name, so the family a `Font` names is
+//! not used; its bold and italic are the theme's own faces ([`crate::faces`]).
 //!
 //! # The text colour, per kind of widget
 //!
@@ -29,6 +28,11 @@ pub fn font_size(cx: &mut Cx, widget: &WidgetRef, size: f32) {
         let s = size as f64;
         widget.apply_over(cx, live! { draw_text: { text_style: { font_size: (s) } } });
     }
+}
+
+#[note("look-font-face")]
+pub fn font_face(cx: &mut Cx, widget: &WidgetRef, bold: bool, italic: bool) {
+    crate::faces::apply(cx, widget, crate::faces::Face::of(bold, italic));
 }
 
 #[note("look-background")]

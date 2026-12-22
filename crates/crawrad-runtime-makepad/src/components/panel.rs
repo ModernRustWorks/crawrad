@@ -5,7 +5,7 @@ use makepad_widgets::{Rect, dvec2};
 use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::components::comum::*;
-use crate::components::{ComponentDrawing, Scene, text_color};
+use crate::components::{ComponentDrawing, Scene, color_of, measure_of, own_color, text_color};
 
 #[crawrad_note::note("components-panel-classe")]
 pub const CLASSE: &str = "Panel";
@@ -20,7 +20,11 @@ impl ComponentDrawing for Desenho {
 
     #[crawrad_note::note("components-panel-desenho-draw")]
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        caixa_de_superficie(p, r);
+        let border = color_of(c, "border_color").unwrap_or(MAKEPAD_PANEL_BORDER);
+        let width = p.medida(measure_of(c, "border_width", 1));
+        let radius = p.medida(measure_of(c, "corner_radius", 0));
+        let fill = own_color(c).unwrap_or(MAKEPAD_PANEL);
+        p.outlined_box(r, fill, border, radius, width);
         if c.text.is_empty() {
             return;
         }

@@ -55,6 +55,7 @@ live_design! {
     use link::crawrad_dsl_main::*;
     use link::crawrad_dialogs::*;
 
+    IdeFaces = <CrawradFaces> {} // bold and italic, for the forms the designer draws
     IdeApp = {{IdeApp}} {
         // The Run dialog is NOT mounted here: a sibling of `body` never draws.
         // It lives inside `body` in `dsl_main.rs`, which is `Flow::Overlay`.

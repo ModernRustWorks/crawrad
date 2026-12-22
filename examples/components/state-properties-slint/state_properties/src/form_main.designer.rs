@@ -148,6 +148,10 @@ export component FormMainWindow inherits Window {
     in-out property <bool> paint_box1_visible: true;
     in-out property <bool> bevel1_enabled: true;
     in-out property <bool> bevel1_visible: true;
+    in-out property <length> panel1_border_width: 1px;
+    in-out property <length> panel1_corner_radius: 0px;
+    in-out property <bool> panel1_own_border: false;
+    in-out property <color> panel1_border_color: transparent;
     in-out property <bool> panel1_enabled: true;
     in-out property <bool> panel1_visible: true;
     in-out property <bool> group_box1_enabled: true;
@@ -155,6 +159,10 @@ export component FormMainWindow inherits Window {
     in-out property <bool> category_panel1_enabled: true;
     in-out property <bool> category_panel1_visible: true;
     in-out property <bool> category_panel1_collapsed: false;
+    in-out property <length> card1_border_width: 1px;
+    in-out property <length> card1_corner_radius: 8px;
+    in-out property <bool> card1_own_border: false;
+    in-out property <color> card1_border_color: transparent;
     in-out property <bool> card1_enabled: true;
     in-out property <bool> card1_visible: true;
     in-out property <int> page_control1_active_page: 0;
@@ -868,8 +876,9 @@ export component FormMainWindow inherits Window {
             width: 230.0px;
             height: 120.0px;
             background: Palette.control-background;
-            border-width: 1px;
-            border-color: Palette.border;
+            border-radius: root.panel1_corner_radius;
+            border-width: root.panel1_border_width;
+            border-color: root.panel1_own_border ? root.panel1_border_color : Palette.border;
             clip: true;
         }
         group_box1 := GroupBox {
@@ -915,10 +924,10 @@ export component FormMainWindow inherits Window {
             x: 1320.0px; y: 138.0px;
             width: 230.0px;
             height: 140.0px;
-            border-radius: 8px;
             background: Palette.alternate-background;
-            border-width: 1px;
-            border-color: Palette.border;
+            border-radius: root.card1_corner_radius;
+            border-width: root.card1_border_width;
+            border-color: root.card1_own_border ? root.card1_border_color : Palette.border;
             clip: true;
             Rectangle {
                 x: 0px;
@@ -1537,6 +1546,8 @@ pub struct Card {
     pub show_hint: bool,
     pub cursor: Cursor,
     pub popup_menu: String,
+    pub border_width: i64,
+    pub border_color: Color,
     pub font: Font,
     pub parent_font: bool,
     pub color: Color,
@@ -1978,6 +1989,8 @@ pub struct Panel {
     pub cursor: Cursor,
     pub popup_menu: String,
     pub border_width: i64,
+    pub border_color: Color,
+    pub corner_radius: i64,
     pub font: Font,
     pub parent_font: bool,
     pub color: Color,
@@ -2323,10 +2336,10 @@ impl Default for FormMain {
             shape1: Shape { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape: "Rectangle".to_string(), pen_width: 1, brush_color: Color::rgba(255, 255, 255, 255), pen_color: Color::rgba(0, 0, 0, 255) },
             paint_box1: PaintBox { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
             bevel1: Bevel { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },
-            panel1: Panel { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), border_width: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            panel1: Panel { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), border_width: 1, border_color: Color::rgba(0, 0, 0, 0), corner_radius: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             group_box1: GroupBox { visible: true, enabled: true, text: "GroupBox".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             category_panel1: CategoryPanel { visible: true, enabled: true, text: "CategoryPanel".to_string(), collapsed: false, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            card1: Card { visible: true, enabled: true, text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, elevation: 1, show_header: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            card1: Card { visible: true, enabled: true, text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, elevation: 1, show_header: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), border_width: 1, border_color: Color::rgba(0, 0, 0, 0), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             page_control1: PageControl { visible: true, enabled: true, active_page: 0, active_tab: 0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), tab_position: "tpTop".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             scroll_box1: ScrollBox { visible: true, enabled: true, auto_scroll: true, horz_scroll_bar: true, vert_scroll_bar: true, border_width: 1, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), color: Color::rgba(0, 0, 0, 0), parent_color: true },
             splitter1: Splitter { visible: true, enabled: true, min_size: 30, auto_snap: true, beveled: true, offset: 0.0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
@@ -2686,6 +2699,13 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
                          window.set_bevel1_visible(app_guard.form.bevel1.visible);
                      }
         if let Ok(app_guard) = app.lock() {
+            let c = app_guard.form.panel1.border_color;
+            window.set_panel1_border_width(app_guard.form.panel1.border_width.max(0) as f32);
+            window.set_panel1_corner_radius(app_guard.form.panel1.corner_radius.max(0) as f32);
+            window.set_panel1_own_border(c.a > 0);
+            window.set_panel1_border_color(slint::Color::from_argb_u8(c.a, c.r, c.g, c.b));
+        }
+        if let Ok(app_guard) = app.lock() {
                          window.set_panel1_enabled(app_guard.form.panel1.enabled);
                      }
         if let Ok(app_guard) = app.lock() {
@@ -2706,6 +2726,13 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
         if let Ok(app_guard) = app.lock() {
                          window.set_category_panel1_collapsed(app_guard.form.category_panel1.collapsed);
                      }
+        if let Ok(app_guard) = app.lock() {
+            let c = app_guard.form.card1.border_color;
+            window.set_card1_border_width(app_guard.form.card1.border_width.max(0) as f32);
+            window.set_card1_corner_radius(app_guard.form.card1.corner_radius.max(0) as f32);
+            window.set_card1_own_border(c.a > 0);
+            window.set_card1_border_color(slint::Color::from_argb_u8(c.a, c.r, c.g, c.b));
+        }
         if let Ok(app_guard) = app.lock() {
                          window.set_card1_enabled(app_guard.form.card1.enabled);
                      }

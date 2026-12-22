@@ -30,7 +30,7 @@ live_design! {
         draw_bg: {
             color: (CRAWRAD_COLOR_CHROME_BG)
             uniform border_radius: 8.0
-            uniform border_size: 1.0
+            uniform edge_width: 1.0
             uniform border_color: (CRAWRAD_COLOR_CHROME_BORDER)
             uniform shadow_color: #00000033
             uniform shadow_radius: 4.0
@@ -46,24 +46,33 @@ live_design! {
                 self.rect_size2 = self.rect_size + 2.0 * vec2(self.shadow_radius);
                 self.rect_size3 = self.rect_size2 + abs(self.shadow_offset);
                 self.rect_pos2 = self.rect_pos - vec2(self.shadow_radius) + min_offset;
-                self.sdf_rect_size = self.rect_size2 - vec2(self.shadow_radius * 2.0 + self.border_size * 2.0)
-                self.sdf_rect_pos = -min_offset + vec2(self.border_size + self.shadow_radius);
+                self.sdf_rect_size = self.rect_size2 - vec2(self.shadow_radius * 2.0 + self.edge_width * 2.0)
+                self.sdf_rect_pos = -min_offset + vec2(self.edge_width + self.shadow_radius);
                 self.rect_shift = -min_offset;
                 return self.clip_and_transform_vertex(self.rect_pos2, self.rect_size3)
             }
             fn pixel(self) -> vec4 {
                 let sdf = Sdf2d::viewport(self.pos * self.rect_size3)
-                sdf.box(self.sdf_rect_pos.x, self.sdf_rect_pos.y, self.sdf_rect_size.x, self.sdf_rect_size.y, max(1.0, self.border_radius))
-                if sdf.shape > -1.0 {
+                let edge = self.edge_width;
+                let at = self.sdf_rect_pos - vec2(edge);
+                let size = self.sdf_rect_size + vec2(edge * 2.0);
+                // `Sdf2d::box` rounds by twice the radius it is given
+                sdf.box(at.x, at.y, size.x, size.y, max(1.0, self.border_radius * 0.5))
+                // no elevation is no shadow: a blur of zero divides by zero
+                if self.shadow_radius > 0.0 && sdf.shape > -1.0 {
                     let m = self.shadow_radius;
                     let o = self.shadow_offset + self.rect_shift;
-                    let v = GaussShadow::rounded_box_shadow(vec2(m) + o, self.rect_size2 + o, self.pos * (self.rect_size3 + vec2(m)), self.shadow_radius * 0.5, self.border_radius * 2.0);
+                    let v = GaussShadow::rounded_box_shadow(vec2(m) + o, self.rect_size2 + o, self.pos * (self.rect_size3 + vec2(m)), self.shadow_radius * 0.5, self.border_radius);
                     sdf.clear(self.shadow_color * v)
                 }
-                sdf.fill_keep(self.color)
-                if self.border_size > 0.0 {
-                    sdf.stroke(self.border_color, self.border_size)
+                // two fills, never a stroke: `Sdf2d` strokes to both sides of
+                // the shape, so a width of 1 would come out as 2
+                if edge > 0.0 {
+                    sdf.fill(self.border_color)
+                    let inner = max(1.0, (self.border_radius - edge) * 0.5);
+                    sdf.box(at.x + edge, at.y + edge, size.x - edge * 2.0, size.y - edge * 2.0, inner)
                 }
+                sdf.fill(self.color)
                 return sdf.result
             }
         }
@@ -193,6 +202,23 @@ impl CrawradFormCardRef {
                 shadow_radius: (blur),
             } },
         );
+    }
+
+    #[crawrad_note::note("card-crawformcardref-set-border")]
+    pub fn set_border(&self, cx: &mut Cx, width: i64, color: [f32; 4]) {
+        let Some(mut inner) = self.borrow_mut() else {
+            return;
+        };
+        let width = width.max(0) as f64;
+        inner
+            .view
+            .apply_over(cx, live! { draw_bg: { edge_width: (width) } });
+        if color[3] > 0.0 {
+            let c = vec4(color[0], color[1], color[2], color[3]);
+            inner
+                .view
+                .apply_over(cx, live! { draw_bg: { border_color: (c) } });
+        }
     }
 
     #[crawrad_note::note("card-crawformcardref-set-header")]

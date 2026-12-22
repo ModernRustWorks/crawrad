@@ -18,6 +18,8 @@ pub fn card() -> ComponentDesc {
             Props::caption("Card"),
             Props::subtitle(""),
             Props::corner_radius(8),
+            Props::border_width(1),
+            Props::border_color(),
             Props::elevation(1),
             Props::show_header(true),
         ],
