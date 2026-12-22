@@ -26,7 +26,7 @@ const LINE: f64 = 1.0;
 
 /// The frame's lines, in the box's own coordinates: the three plain sides and
 /// the top, in two pieces when a caption `caption` (width, height) sits on it.
-fn lines(size: DVec2, caption: Option<DVec2>) -> Vec<Rect> {
+pub(crate) fn lines(size: DVec2, caption: Option<DVec2>) -> Vec<Rect> {
     let line = |x: f64, y: f64, w: f64, h: f64| Rect {
         pos: dvec2(x, y),
         size: dvec2(w.max(0.0), h.max(0.0)),

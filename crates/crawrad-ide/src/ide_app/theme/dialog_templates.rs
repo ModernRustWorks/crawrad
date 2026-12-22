@@ -124,7 +124,7 @@ live_design! {
 
     pub CrawradLinesText = <CrawradTextInput> {
         width: Fill, height: Fill,
-        label_align: { x: 0.0, y: 0.0 },
+        label_align: { x: 0.0, y: 0.0 }, flow: RightWrap,
         padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_ESPACO_S), top: (CRAWRAD_ESPACO_S), bottom: (CRAWRAD_ESPACO_S) }
         draw_text: {
             text_style: <THEME_FONT_CODE> { font_size: (CRAWRAD_FONTE_MONO) }

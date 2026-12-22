@@ -287,7 +287,7 @@ live_design! {
         width: Fill, height: 24.0,
         margin: 0.,
         empty_text: ""
-        label_align: { x: 0.0, y: 0.5 },
+        flow: Right, align: { y: 0.5 }, // a wrapping field ignores `align`
         padding: { left: (CRAWRAD_ESPACO_M), right: (CRAWRAD_ESPACO_M), top: (CRAWRAD_TEXTO_NO_CAMPO), bottom: 0. }
         draw_bg: {
             color_dither: 0.0

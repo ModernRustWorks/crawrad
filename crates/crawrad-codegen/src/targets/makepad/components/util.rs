@@ -203,6 +203,10 @@ pub fn catalogue_inits(node: &Node, desc: &ComponentDesc, by_hand: &[&str]) -> V
     inits
 }
 
+/// The outline of a list on a form, the one the designer draws. The padding
+/// keeps the rows inside it.
+pub(crate) const FIELD_EDGE: &str = "padding: 1.0, draw_bg: { edge_color: (CRAWRAD_COLOR_BORDER) }";
+
 #[cfg(test)]
 #[path = "../../../test/makepad_catalogue_fields/test.rs"]
 mod tests;

@@ -1,6 +1,7 @@
 //! Makepad component implementation for `ListView` and `ListColumn`.
 
 use super::codegen::{AppState, MakepadComponentCodegen};
+use super::util::FIELD_EDGE;
 use crate::identificador;
 use crate::targets::makepad::layout;
 use crate::targets::makepad::state;
@@ -236,6 +237,7 @@ impl MakepadComponentCodegen for ListViewCodegen {
         let name = identificador(node.name())?;
         Ok(format!(
             "            {name} = <CrawradListView> {{\n\
+             \x20               {FIELD_EDGE}\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20           }}\n"

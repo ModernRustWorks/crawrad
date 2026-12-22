@@ -144,7 +144,7 @@ fn delete_asks_first_and_only_deletes_when_confirmed() {
     assert!(!p.takes_name() && !p.focus);
     assert_eq!((p.title(), p.primary()), ("Delete", "Delete"));
     assert_eq!(p.what(), "Delete `gone.rs`?");
-    assert!(p.hint().contains("cannot be undone"));
+    assert!(p.hint().contains(crawrad_os::trash::PLACE));
     assert_eq!(p.answer(None, false, false), Answer::Open);
     assert_eq!(p.answer(None, true, false), Answer::Closed);
     assert!(file.exists(), "nothing is deleted before the button");

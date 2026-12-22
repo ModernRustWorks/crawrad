@@ -660,6 +660,8 @@ pub mod splash_window;
 #[cfg(feature = "full")]
 pub mod tasks;
 #[cfg(feature = "full")]
+pub mod trash;
+#[cfg(feature = "full")]
 pub mod tree;
 #[cfg(feature = "full")]
 pub mod watch;

@@ -46,7 +46,7 @@ live_design! {
                         flow: Down,
                         spacing: (CRAWRAD_ESPACO_M),
                         mem_subtitle = <CrawradLabelMuted> { width: Fill, height: Fit, text: "Global instructions and context shared with all AI tools and sessions." }
-                        mem_input = <CrawradTextInput> {
+                        mem_input = <CrawradLinesText> {
                             width: Fill, height: 160.0,
                             empty_text: "Enter global instructions for AI..."
                         }
@@ -185,7 +185,7 @@ live_design! {
                             note_tab_hint = <CrawradLabelMuted> { width: Fill, height: Fit, text: "" }
                         }
                         note_editor = <View> { width: Fill, height: Fit,
-                            note_content_input = <CrawradTextInput> {
+                            note_content_input = <CrawradLinesText> {
                                 width: Fill, height: 220.0,
                                 empty_text: "Note content in Markdown (architecture, context, reasoning)..."
                             }

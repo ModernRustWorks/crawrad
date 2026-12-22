@@ -463,57 +463,14 @@ live_design! {
             }
         }
 
-        splitter: <Splitter> {
+        splitter: <CrawradGripSplitter> {
             size: 4.0,
             draw_bg: {
                 color: (CRAWRAD_GROUND)
                 color_hover: (CRAWRAD_SPLITTER_HOVER)
                 color_drag: (CRAWRAD_SPLITTER_DRAG)
-                uniform dot_color: (CRAWRAD_TEXTO_TERCIARIO)
-                uniform dot_color_active: (CRAWRAD_SPLITTER_HOVER)
-
-                fn pixel(self) -> vec4 {
-                    let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                    sdf.clear(self.color);
-
-                    let mid_x = self.rect_size.x * 0.5;
-                    let mid_y = self.rect_size.y * 0.5;
-                    let active = max(self.hover, self.drag);
-                    let dt_color = mix(self.dot_color, self.dot_color_active, active);
-
-                    // Three discreet dots in the middle of the splitter (modern-editor resize grip)
-                    if self.is_vertical > 0.5 {
-                        // Vertical splitter between columns (is_vertical = 1.0 in Makepad): 3 dots aligned vertically
-                        sdf.circle(mid_x, mid_y - 8.0, 1.8);
-                        sdf.circle(mid_x, mid_y, 1.8);
-                        sdf.circle(mid_x, mid_y + 8.0, 1.8);
-                    } else {
-                        // Horizontal splitter between rows (is_vertical = 0.0 in Makepad): 3 dots aligned horizontally
-                        sdf.circle(mid_x - 8.0, mid_y, 1.8);
-                        sdf.circle(mid_x, mid_y, 1.8);
-                        sdf.circle(mid_x + 8.0, mid_y, 1.8);
-                    }
-                    sdf.fill(dt_color);
-
-                    // Rust orange visual highlight on mouse hover or drag (entire continuous bar)
-                    if self.drag > 0.0 {
-                        if self.is_vertical > 0.5 {
-                            sdf.rect(mid_x - 1.0, 0.0, 2.0, self.rect_size.y);
-                        } else {
-                            sdf.rect(0.0, mid_y - 1.0, self.rect_size.x, 2.0);
-                        }
-                        sdf.fill(self.color_drag);
-                    } else if self.hover > 0.0 {
-                        if self.is_vertical > 0.5 {
-                            sdf.rect(mid_x - 1.0, 0.0, 2.0, self.rect_size.y);
-                        } else {
-                            sdf.rect(0.0, mid_y - 1.0, self.rect_size.x, 2.0);
-                        }
-                        sdf.fill(self.color_hover);
-                    }
-
-                    return sdf.result;
-                }
+                dot_color: (CRAWRAD_TEXTO_TERCIARIO)
+                dot_color_active: (CRAWRAD_SPLITTER_HOVER)
             }
         }
 

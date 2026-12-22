@@ -332,7 +332,11 @@ fn page_control_emite_tabs_header_e_pages_body_sem_conflito_de_tabsheet() {
     assert!(designer_rs.conteudo.contains("tabs_header = <View>"));
     assert!(designer_rs.conteudo.contains("text: \"First Tab\""));
     assert!(designer_rs.conteudo.contains("text: \"Second Tab\""));
-    assert!(designer_rs.conteudo.contains("pages_body = <View>"));
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("pages_body = <CrawradFormPanel>")
+    );
 
     // TabSheet must not emit a stray <View> overlapping the form
     assert!(!designer_rs.conteudo.contains("tab_sheet1 = <View>"));
