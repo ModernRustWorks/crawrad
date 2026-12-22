@@ -205,6 +205,8 @@ Class `Card` · born as `card1` · targets: all
 | Caption | text | Card | Appearance |
 | Subtitle | text | — | Appearance |
 | CornerRadius | whole number 0..100 | 8 | Appearance |
+| BorderWidth | whole number 0..20 | 1 | Appearance |
+| BorderColor | color | #00000000 | Appearance |
 | Elevation | whole number 0..3 | 1 | Appearance |
 | ShowHeader | true / false | true | Appearance |
 | Font | font | (default) | Appearance |
@@ -1779,6 +1781,8 @@ Class `Panel` · born as `panel1` · targets: all
 | TabOrder | whole number 0..1000 | 0 | Behavior |
 | Caption | text | — | Appearance |
 | BorderWidth | whole number 0..20 | 1 | Appearance |
+| BorderColor | color | #00000000 | Appearance |
+| CornerRadius | whole number 0..100 | 0 | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 | Color | color | #00000000 | Appearance |

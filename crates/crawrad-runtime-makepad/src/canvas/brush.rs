@@ -25,6 +25,7 @@ use super::{
 };
 use crate::Transformacao;
 use crate::components::comum::*;
+use crate::faces::Face;
 use crawrad_note::note;
 
 #[note("canvas-brush-contentline")]
@@ -266,6 +267,8 @@ pub struct Mark {
     pub text: Option<String>,
     /// The font size in points, or None for the theme font.
     pub font_size: Option<f32>,
+    /// The face a text was written in.
+    pub face: Face,
 }
 
 #[note("canvas-brush-probe-char-width")]
@@ -322,6 +325,7 @@ impl Probe {
             border,
             text: text.map(str::to_string),
             font_size,
+            face: Face::Regular,
         });
     }
 
@@ -369,6 +373,7 @@ pub struct Brush<'a, 'b, 'c> {
     probe_atlas: Option<PictureAtlas>,
     font_size: Option<f32>,
     font_color: Option<[f32; 4]>,
+    face: Face,
     /// The light page: every role colour goes through
     /// [`light_page_ink`] before it reaches a shader.
     light: bool,
@@ -384,6 +389,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
             probe_atlas: None,
             font_size: None,
             font_color: None,
+            face: Face::Regular,
             light: false,
         }
     }
@@ -410,6 +416,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
             probe_atlas: Some(PictureAtlas::new()),
             font_size: None,
             font_color: None,
+            face: Face::Regular,
             light: false,
         }
     }
@@ -461,6 +468,11 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                     Some(text),
                     font_size,
                 );
+                if layer == Layer::Text
+                    && let Some(mark) = probe.marks.last_mut()
+                {
+                    mark.face = self.face;
+                }
             }
             Surface::Gpu { cx, p } => match layer {
                 Layer::BadgeText => {
@@ -521,6 +533,21 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
             && let Some(prev) = prev_gpu_size
         {
             p.text.text_style.font_size = prev;
+        }
+    }
+
+    #[note("canvas-brush-brush-with-face")]
+    pub fn with_face(&mut self, face: Face, paint: impl FnOnce(&mut Self)) {
+        let previous = std::mem::replace(&mut self.face, face);
+        let family = match &mut self.s {
+            Surface::Gpu { cx, p } if face != previous => crate::faces::family(cx, face)
+                .map(|family| std::mem::replace(&mut p.text.text_style.font_family, family)),
+            _ => None,
+        };
+        paint(self);
+        self.face = previous;
+        if let (Surface::Gpu { p, .. }, Some(family)) = (&mut self.s, family) {
+            p.text.text_style.font_family = family;
         }
     }
 
@@ -675,6 +702,26 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
     #[note("canvas-brush-brush-inset")]
     pub fn inset(&self, r: Rect) -> Rect {
         shrink(r, self.medida(4.0).max(2.0))
+    }
+
+    #[note("canvas-brush-brush-outlined-box")]
+    pub fn outlined_box(
+        &mut self,
+        r: Rect,
+        fill: [f32; 4],
+        border: [f32; 4],
+        radius: f64,
+        width: f64,
+    ) {
+        if width <= 0.0 {
+            self.rounded_box(r, fill, fill, radius);
+            return;
+        }
+        self.rounded_box(r, border, border, radius);
+        let inner = shrink(r, width);
+        if inner != r {
+            self.rounded_box(inner, fill, fill, (radius - width).max(0.0));
+        }
     }
 
     #[note("canvas-brush-brush-rounded-box")]

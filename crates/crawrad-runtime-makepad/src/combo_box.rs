@@ -721,6 +721,15 @@ crate::palette::palette_glue!(CrawradComboBoxRef, enabled);
 impl crate::palette::TakesLook for CrawradComboBox {
     // the colours are the look's at draw time (`draw_walk`); only the font is kept
     fn take_look(&mut self, cx: &mut Cx, look: ListLook) {
+        crate::faces::dress(
+            cx,
+            look.face,
+            [&mut self.draw_text, &mut self.draw_text_selected],
+        );
+        let over = crate::faces::over(cx, look.face);
+        if !over.is_empty() {
+            self.text_input.apply_over(cx, &over);
+        }
         if look.font_size > 0.0 {
             self.draw_text.text_style.font_size = look.font_size;
             self.draw_text_selected.text_style.font_size = look.font_size;

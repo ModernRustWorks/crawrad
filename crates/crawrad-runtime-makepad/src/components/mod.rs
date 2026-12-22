@@ -97,7 +97,7 @@ pub mod tree_view;
 
 pub use comum::*;
 use crawrad_note::note;
-pub use drawing::{ComponentDrawing, Scene, text_color};
+pub use drawing::{ComponentDrawing, Scene, color_of, measure_of, own_color, text_color};
 
 #[note("components-desenhos")]
 static DESENHOS: &[&'static dyn ComponentDrawing] = &[

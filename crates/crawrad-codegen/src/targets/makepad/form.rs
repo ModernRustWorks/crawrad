@@ -525,7 +525,9 @@ fn form_designer_rs_inner(
     // The form's font size and colour, for ParentFont / ParentColor
     // The inherited controls Makepad draws here read the constants too
     let looked: Vec<&Node> = inherited.iter().chain(emitted).copied().collect();
-    event_items.push_str(&crate::targets::shared::look_consts(doc, reg, &looked));
+    let font_consts = crate::targets::shared::look_consts(doc, reg, &looked);
+    event_items.push_str(&font_consts);
+    event_items.push_str(&crate::targets::shared::face_consts(doc, &font_consts));
     // The form's OnPaint draws on a box under every control (the
     // first child of the body, so the controls are drawn over it)
     if super::layout::handler(root, "on_paint").is_some() {
@@ -1174,6 +1176,9 @@ fn form_designer_rs_inner(
          \x20   use link::theme::*;\n\
          {screen_links}\
          {shaders}\
+         \n\
+         \x20   // the bold and italic fonts, loaded with the application\n\
+         \x20   AppFaces = <CrawradFaces> {{}}\n\
          \n\
          \x20   App = {{{{App}}}} {{\n\
          {ui_dsl}\n\

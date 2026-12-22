@@ -148,6 +148,7 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
          \x20               width: {w}, height: {h}\n\
          \x20               {name}_text = <Label> {{\n\
          \x20                   width: Fill, height: Fill\n\
+         \x20                   padding: 0\n\
          \x20                   text: \"{caption_esc}\"\n\
          \x20               }}\n\
          \x20           }}\n"

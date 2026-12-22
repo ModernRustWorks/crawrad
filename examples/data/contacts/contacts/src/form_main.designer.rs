@@ -601,6 +601,9 @@ live_design! {
     use link::widgets::*;
     use link::theme::*;
 
+    // the bold and italic fonts, loaded with the application
+    AppFaces = <CrawradFaces> {}
+
     App = {{App}} {
         ui: <Window> {
             window: {inner_size: vec2(640.0, 420.0), title: "Contacts"},

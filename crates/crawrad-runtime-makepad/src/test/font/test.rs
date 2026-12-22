@@ -9,6 +9,7 @@ use crawrad_runtime::Runtime;
 use crate::MakepadRuntime;
 use crate::Transformacao;
 use crate::canvas::{Brush, Layer, Mark, Probe, effective_font, paint_controls};
+use crate::faces::Face;
 
 const BOX: (f32, f32, f32, f32) = (10.0, 10.0, 200.0, 120.0);
 
@@ -384,4 +385,95 @@ fn canvas_probe_wrapped_cell_produces_two_text_marks_on_two_lines() {
         cell_marks[0].rect.pos.y,
         cell_marks[1].rect.pos.y
     );
+}
+
+fn written(marks: &[Mark], text: &str) -> Mark {
+    let found = marks.iter().find(|m| m.text.as_deref() == Some(text));
+    found.cloned().expect("the text is on the canvas")
+}
+
+#[test]
+fn a_label_is_written_in_its_own_face_or_in_the_forms() {
+    let mut bold = Font::new("Segoe UI", 12.0);
+    bold.bold = true;
+    let own = [
+        ("text", Value::Str("Title".into())),
+        ("parent_font", Value::Bool(false)),
+        ("font", Value::Font(bold.clone())),
+    ];
+    let marks = probe_form_control(&[], "Label", &own).expect("own font");
+    assert_eq!(written(&marks, "Title").face, Face::Bold);
+
+    let inherited = [
+        ("text", Value::Str("Title".into())),
+        ("parent_font", Value::Bool(true)),
+    ];
+    let marks = probe_form_control(&[("font", Value::Font(bold))], "Label", &inherited);
+    let marks = marks.expect("the form's font");
+    assert_eq!(written(&marks, "Title").face, Face::Bold);
+    let marks = probe_form_control(&[], "Label", &inherited).expect("no font at all");
+    assert_eq!(written(&marks, "Title").face, Face::Regular);
+}
+
+#[test]
+fn a_label_sits_where_its_alignment_and_layout_say() {
+    let at = |alignment: &str, layout: &str| {
+        let props = [
+            ("text", Value::Str("Title".into())),
+            ("alignment", Value::Enum(alignment.into())),
+            ("layout", Value::Enum(layout.into())),
+        ];
+        written(
+            &probe_form_control(&[], "Label", &props).expect("a label"),
+            "Title",
+        )
+        .rect
+    };
+    let first = at("taLeftJustify", "tlTop");
+    assert_eq!((first.pos.x, first.pos.y), (10.0, 10.0));
+    let last = at("taRightJustify", "tlBottom");
+    assert_eq!(last.pos.x + last.size.x, 210.0);
+    assert_eq!(last.pos.y + last.size.y, 130.0);
+    let middle = at("taCenter", "tlCenter");
+    assert_eq!(middle.pos.x + middle.size.x / 2.0, 110.0);
+    assert_eq!(middle.pos.y + middle.size.y / 2.0, 70.0);
+}
+
+#[test]
+fn a_label_that_wraps_takes_as_many_lines_as_it_needs() {
+    let text = "one two three four five six seven eight nine ten";
+    let props = [
+        ("text", Value::Str(text.into())),
+        ("word_wrap", Value::Bool(true)),
+    ];
+    let marks = probe_form_control(&[], "Label", &props).expect("a label");
+    let lines: Vec<&str> = marks.iter().filter_map(|m| m.text.as_deref()).collect();
+    assert!(lines.len() > 1, "{lines:?}");
+    assert_eq!(lines.join(" "), text);
+}
+
+#[test]
+fn a_container_paints_its_own_colours_and_outline() {
+    let red = Color::rgb(255, 0, 0);
+    let blue = Color::rgb(0, 0, 255);
+    for class in ["Panel", "Card"] {
+        let props = [
+            ("text", Value::Str(String::new())),
+            ("elevation", Value::Int(0)),
+            ("show_header", Value::Bool(false)),
+            ("parent_color", Value::Bool(false)),
+            ("color", Value::Color(red)),
+            ("border_color", Value::Color(blue)),
+            ("border_width", Value::Int(3)),
+        ];
+        let boxes: Vec<Mark> = probe_form_control(&[], class, &props)
+            .expect("a container")
+            .into_iter()
+            .filter(|m| m.layer == Layer::Box)
+            .collect();
+        assert_eq!(boxes.len(), 2, "{class}");
+        assert_eq!(boxes[0].color, [0.0, 0.0, 1.0, 1.0], "{class}");
+        assert_eq!(boxes[1].color, [1.0, 0.0, 0.0, 1.0], "{class}");
+        assert_eq!(boxes[1].rect.size.x, 194.0, "{class}");
+    }
 }

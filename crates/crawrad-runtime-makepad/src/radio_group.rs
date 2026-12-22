@@ -60,6 +60,7 @@ pub struct GroupState {
     /// The text's size and colour; 0 and alpha 0 mean the theme's.
     pub font_size: f32,
     pub text: [u8; 4],
+    pub face: crate::faces::Face,
 }
 
 impl Default for GroupState {
@@ -72,6 +73,7 @@ impl Default for GroupState {
             enabled: true,
             font_size: 0.0,
             text: [0; 4],
+            face: crate::faces::Face::Regular,
         }
     }
 }
@@ -283,6 +285,7 @@ impl Widget for CrawradRadioGroup {
             9.0
         };
         self.draw_text.text_style.font_size = size;
+        crate::faces::dress(cx, self.state.face, [&mut self.draw_text]);
         let caption_w = self
             .draw_text
             .layout(

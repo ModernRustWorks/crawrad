@@ -16,6 +16,11 @@ const CRAWRAD_FORM_FONT_SIZE: f32 = 0.0;
 /// The form's text colour, the same way; alpha 0 = the theme's.
 const CRAWRAD_FORM_FONT_COLOR: [u8; 4] = [0, 0, 0, 0];
 
+/// The form's font is bold, for a control whose `ParentFont` is on.
+const CRAWRAD_FORM_FONT_BOLD: bool = false;
+/// The form's font is italic, the same way.
+const CRAWRAD_FORM_FONT_ITALIC: bool = false;
+
 // This file is EMITTED VERBATIM into the user's project. Everything in it --
 // comments included -- ends up in front of whoever opens the generated code, so
 // it is English from the first line (ADR 0030). The house rationale, in
@@ -454,6 +459,9 @@ live_design! {
     use link::widgets::*;
     use link::theme::*;
 
+    // the bold and italic fonts, loaded with the application
+    AppFaces = <CrawradFaces> {}
+
     App = {{App}} {
         ui: <Window> {
             window: {inner_size: vec2(640.0, 420.0), title: "Web Greeter"},
@@ -482,6 +490,7 @@ live_design! {
                 width: 240, height: 20
                 label1_text = <Label> {
                     width: Fill, height: Fill
+                    padding: 0
                     text: "What is your name?"
                 }
             }
@@ -505,6 +514,7 @@ live_design! {
                 width: 400, height: 20
                 label2_text = <Label> {
                     width: Fill, height: Fill
+                    padding: 0
                     text: ""
                 }
             }
@@ -564,8 +574,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.label1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.label1.font.size, self.form.label1.font.color) };
+            let (bold, italic) = if self.form.label1.parent_font { (CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { (self.form.label1.font.bold, self.form.label1.font.italic) };
             let text = self.ui.widget(id!(label1.label1_text));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::look::font_face(cx, &text, bold, italic);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
@@ -594,8 +606,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.edit1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.edit1.font.size, self.form.edit1.font.color) };
+            let (bold, italic) = if self.form.edit1.parent_font { (CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { (self.form.edit1.font.bold, self.form.edit1.font.italic) };
             let text = self.ui.widget(id!(edit1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::look::font_face(cx, &text, bold, italic);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
@@ -624,8 +638,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.button1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.button1.font.size, self.form.button1.font.color) };
+            let (bold, italic) = if self.form.button1.parent_font { (CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { (self.form.button1.font.bold, self.form.button1.font.italic) };
             let text = self.ui.widget(id!(button1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::look::font_face(cx, &text, bold, italic);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
@@ -642,8 +658,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.label2.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.label2.font.size, self.form.label2.font.color) };
+            let (bold, italic) = if self.form.label2.parent_font { (CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { (self.form.label2.font.bold, self.form.label2.font.italic) };
             let text = self.ui.widget(id!(label2.label2_text));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::look::font_face(cx, &text, bold, italic);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {

@@ -53,6 +53,15 @@ fn font_from_plain_object_and_from_tagged_form() {
     let expected = Font::new("Arial", 12.0).bold(true);
     assert_eq!(res, Value::Font(expected));
 
+    // Its colour as every colour property takes it
+    let mut coloured = std::collections::BTreeMap::new();
+    coloured.insert("name".to_string(), Value::Str("Arial".into()));
+    coloured.insert("size".to_string(), Value::Float(12.0));
+    coloured.insert("color".to_string(), Value::Str("#CF3A22".into()));
+    let res = coerce_to_property(&Value::Map(coloured), &desc, &ir, &reg).unwrap();
+    let expected = Font::new("Arial", 12.0).color(Color::rgb(0xCF, 0x3A, 0x22));
+    assert_eq!(res, Value::Font(expected));
+
     // Tagged form: {"t": "Font", "v": {"name": "Arial", "size": 14.0}}
     let mut inner_map = std::collections::BTreeMap::new();
     inner_map.insert("name".into(), Value::Str("Arial".into()));

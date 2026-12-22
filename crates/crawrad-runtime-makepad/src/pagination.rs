@@ -672,7 +672,16 @@ impl CrawradPagination {
 crate::palette::palette_glue!(CrawradPaginationRef, enabled);
 
 impl crate::palette::TakesLook for CrawradPagination {
-    fn take_look(&mut self, _cx: &mut Cx, look: ListLook) {
+    fn take_look(&mut self, cx: &mut Cx, look: ListLook) {
+        crate::faces::dress(
+            cx,
+            look.face,
+            [
+                &mut self.draw_text,
+                &mut self.draw_current,
+                &mut self.draw_disabled,
+            ],
+        );
         if look.font_size > 0.0 {
             self.draw_text.text_style.font_size = look.font_size;
             self.draw_current.text_style.font_size = look.font_size;

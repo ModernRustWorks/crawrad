@@ -115,8 +115,10 @@ pub fn whole_look(f: &str, widget: &str) -> String {
         "        // the font and colours, the list's own or the form's\n\
          \x20       {{\n\
          \x20           let (font_size, text) = if self.form.{f}.parent_font {{ (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) }} else {{ (self.form.{f}.font.size, self.form.{f}.font.color) }};\n\
+         \x20           let (bold, italic) = if self.form.{f}.parent_font {{ (CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) }} else {{ (self.form.{f}.font.bold, self.form.{f}.font.italic) }};\n\
+         \x20           let face = crawrad_runtime_makepad::faces::Face::of(bold, italic);\n\
          \x20           let background = if self.form.{f}.parent_color {{ [0.0; 4] }} else {{ self.form.{f}.color.to_f32() }};\n\
-         \x20           self.ui.{widget}(id!({f})).set_look(cx, crawrad_runtime_makepad::list::ListLook {{ font_size, text, background }});\n\
+         \x20           self.ui.{widget}(id!({f})).set_look(cx, crawrad_runtime_makepad::list::ListLook {{ font_size, text, background, face }});\n\
          \x20       }}\n"
     )
 }
@@ -147,12 +149,14 @@ fn styled(
         s.push_str(&format!(
             "        // the font, the control's own or the form's\n\
              \x20       {{\n\
-             \x20           let (size, color) = if self.form.{f}.parent_font {{ (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) }} else {{ (self.form.{f}.font.size, self.form.{f}.font.color) }};\n"
+             \x20           let (size, color) = if self.form.{f}.parent_font {{ (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) }} else {{ (self.form.{f}.font.size, self.form.{f}.font.color) }};\n\
+             \x20           let (bold, italic) = if self.form.{f}.parent_font {{ (CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) }} else {{ (self.form.{f}.font.bold, self.form.{f}.font.italic) }};\n"
         ));
         for (path, states) in &paths {
             s.push_str(&format!(
                 "            let text = self.ui.widget(id!({path}));\n\
                  \x20           crawrad_runtime_makepad::look::font_size(cx, &text, size);\n\
+                 \x20           crawrad_runtime_makepad::look::font_face(cx, &text, bold, italic);\n\
                  \x20           crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::{states});\n"
             ));
         }

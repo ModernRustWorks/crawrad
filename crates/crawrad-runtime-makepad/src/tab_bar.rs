@@ -341,7 +341,8 @@ impl Widget for CrawradTabBar {
 crate::palette::palette_glue!(CrawradTabBarRef, enabled);
 
 impl crate::palette::TakesLook for CrawradTabBar {
-    fn take_look(&mut self, _cx: &mut Cx, look: ListLook) {
+    fn take_look(&mut self, cx: &mut Cx, look: ListLook) {
+        crate::faces::dress(cx, look.face, [&mut self.draw_text]);
         self.draw_text.text_style.font_size = look.font_size;
     }
 }

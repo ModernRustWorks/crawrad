@@ -461,7 +461,8 @@ impl CrawradMultiSelect {
 crate::palette::palette_glue!(CrawradMultiSelectRef, enabled);
 
 impl crate::palette::TakesLook for CrawradMultiSelect {
-    fn take_look(&mut self, _cx: &mut Cx, look: ListLook) {
+    fn take_look(&mut self, cx: &mut Cx, look: ListLook) {
+        crate::faces::dress(cx, look.face, [&mut self.draw_text]);
         if look.font_size > 0.0 {
             self.draw_text.text_style.font_size = look.font_size;
         }

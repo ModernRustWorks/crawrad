@@ -58,6 +58,7 @@ pub(crate) const TEMA_COMPLETO: &str = concat!(
 /// generated apps share, not by the shell's theme.
 const PALETTE: &str = concat!(
     include_str!("../../../../crawrad-runtime-makepad/src/borderless.rs"),
+    include_str!("../../../../crawrad-runtime-makepad/src/faces.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/list.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/card.rs"),
     include_str!("../../../../crawrad-runtime-makepad/src/breadcrumb.rs"),
@@ -154,6 +155,20 @@ pub(crate) fn create_test_ide_app() -> (Cx, super::IdeApp) {
 
     let app = super::IdeApp::new_main(&mut cx).expect("instantiate headless IdeApp");
     (cx, app)
+}
+
+/// The designer draws a form's bold and italic text with fonts no part of the
+/// shell names, so the shell's main document has to load them.
+#[test]
+fn the_ide_loads_the_four_faces_a_form_can_ask_for() {
+    use crawrad_runtime_makepad::faces::{Face, family, over};
+
+    let (mut cx, _app) = create_test_ide_app();
+    for face in [Face::Regular, Face::Bold, Face::Italic, Face::BoldItalic] {
+        assert!(!over(&mut cx, face).is_empty(), "{face:?} is not loaded");
+        assert!(family(&mut cx, face).is_some());
+    }
+    assert_ne!(family(&mut cx, Face::Bold), family(&mut cx, Face::Regular));
 }
 
 #[test]

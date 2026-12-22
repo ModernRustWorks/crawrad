@@ -117,6 +117,8 @@ pub struct Card {
     pub text: String,
     pub subtitle: String,
     pub corner_radius: i64,
+    pub border_width: i64,
+    pub border_color: Color,
     pub elevation: i64,
     pub show_header: bool,
     pub font: Font,
@@ -640,6 +642,8 @@ pub struct Panel {
     pub popup_menu: String,
     pub text: String,
     pub border_width: f32,
+    pub border_color: Color,
+    pub corner_radius: i64,
     pub font: Font,
     pub parent_font: bool,
     pub color: Color,
@@ -4546,10 +4550,10 @@ impl Default for FormMain {
             shape1: Shape { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape_kind: "Rectangle".to_string(), pen_width: 1, brush_color: Color { r: 255, g: 255, b: 255, a: 255 }, pen_color: Color { r: 0, g: 0, b: 0, a: 255 } },
             paint_box1: PaintBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
             bevel1: Bevel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },
-            panel1: Panel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "".to_string(), border_width: 1.0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
+            panel1: Panel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "".to_string(), border_width: 1.0, border_color: Color { r: 0, g: 0, b: 0, a: 0 }, corner_radius: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             group_box1: GroupBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "GroupBox".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             category_panel1: CategoryPanel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "CategoryPanel".to_string(), collapsed: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            card1: Card { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, elevation: 1, show_header: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
+            card1: Card { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, border_width: 1, border_color: Color { r: 0, g: 0, b: 0, a: 0 }, elevation: 1, show_header: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             page_control1: PageControl { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), active_page: 0, tab_position: "tpTop".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             scroll_box1: ScrollBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), auto_scroll: true, horz_scroll_bar: true, vert_scroll_bar: true, border_width: 1, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             splitter1: Splitter { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min_size: 30, auto_snap: true, beveled: true, offset: 0.0 },
@@ -6542,10 +6546,17 @@ let clicked = ui
             } else {
                 ui.visuals().extreme_bg_color
             };
-            ui.painter().rect_filled(r, 2.0, fill);
+            let own = self.panel1.border_color;
+            let outline = if own.a > 0 {
+                egui::Color32::from_rgba_unmultiplied(own.r, own.g, own.b, own.a)
+            } else {
+                outline
+            };
+            let radius = self.panel1.corner_radius as f32;
+            ui.painter().rect_filled(r, radius, fill);
             ui.painter().rect_stroke(
                 r,
-                2.0,
+                radius,
                 egui::Stroke::new(self.panel1.border_width, outline),
                 egui::StrokeKind::Inside,
             );
@@ -6656,6 +6667,12 @@ let clicked = ui
         if self.card1.visible {
             let font = ui.style().override_font_id.clone().unwrap_or_else(|| egui::TextStyle::Button.resolve(ui.style()));
             ui.add_enabled_ui(self.card1.enabled, |ui| {
+                let mut visuals = ui.visuals().clone();
+                visuals.window_stroke.width = self.card1.border_width as f32;
+                let own = self.card1.border_color;
+                if own.a > 0 {
+                    visuals.window_stroke.color = egui::Color32::from_rgba_unmultiplied(own.r, own.g, own.b, own.a);
+                }
                 paint_card(
                     ui.painter(),
                     r,
@@ -6664,7 +6681,7 @@ let clicked = ui
                     self.card1.corner_radius as f32,
                     self.card1.elevation,
                     self.card1.show_header,
-                    ui.visuals(),
+                    &visuals,
                     font,
                 );
             });

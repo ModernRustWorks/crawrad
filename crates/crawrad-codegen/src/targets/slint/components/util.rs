@@ -390,6 +390,60 @@ pub fn border_radius_px(node: &Node, fallback: f32) -> String {
     }
 }
 
+/// The root properties behind a container's outline and corners: the form's
+/// code changes them while the app runs.
+pub fn outline_properties(node: &Node, radius: i64) -> Vec<String> {
+    let name = crate::identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+    let whole = |key: &str, default: i64| match node.props.get(key) {
+        Some(Value::Int(i)) => (*i).max(0),
+        _ => default,
+    };
+    let (own, color) = match node.props.get("border_color") {
+        Some(Value::Color(c)) if c.a > 0 => (true, c.to_hex()),
+        _ => (false, "transparent".to_string()),
+    };
+    vec![
+        format!(
+            "in-out property <length> {name}_border_width: {}px;",
+            whole("border_width", 1)
+        ),
+        format!(
+            "in-out property <length> {name}_corner_radius: {}px;",
+            whole("corner_radius", radius)
+        ),
+        format!("in-out property <bool> {name}_own_border: {own};"),
+        format!("in-out property <color> {name}_border_color: {color};"),
+    ]
+}
+
+/// Pushes what [`outline_properties`] declares, as the form holds it now.
+pub fn outline_sync(field: &str) -> String {
+    format!(
+        "        if let Ok(app_guard) = app.lock() {{\n\
+         \x20           let c = app_guard.form.{field}.border_color;\n\
+         \x20           window.set_{field}_border_width(app_guard.form.{field}.border_width.max(0) as f32);\n\
+         \x20           window.set_{field}_corner_radius(app_guard.form.{field}.corner_radius.max(0) as f32);\n\
+         \x20           window.set_{field}_own_border(c.a > 0);\n\
+         \x20           window.set_{field}_border_color(slint::Color::from_argb_u8(c.a, c.r, c.g, c.b));\n\
+         \x20       }}\n"
+    )
+}
+
+/// The lines of the rectangle that draws the outline; a radius written for
+/// slint alone (`slint.border-radius`) wins over `CornerRadius`.
+pub fn outline_lines(node: &Node, name: &str) -> String {
+    let radius = if node.props.contains_key("slint.border-radius") {
+        border_radius_px(node, 0.0)
+    } else {
+        format!("root.{name}_corner_radius")
+    };
+    format!(
+        "            border-radius: {radius};\n\
+         \x20           border-width: root.{name}_border_width;\n\
+         \x20           border-color: root.{name}_own_border ? root.{name}_border_color : Palette.border;\n"
+    )
+}
+
 /// Helper that formats an optional single event handler call inside an action block.
 pub fn format_handler_call(node: &Node, event: &str) -> Result<String, crate::Erro> {
     if let Some(h) = layout::event_handler(node, event) {

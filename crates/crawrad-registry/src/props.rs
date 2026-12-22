@@ -917,6 +917,17 @@ impl Props {
         )
     }
 
+    #[note("props-props-border-color")]
+    pub fn border_color() -> PropDesc {
+        PropDesc::new_typed(
+            "border_color",
+            "BorderColor",
+            Value::Color(crawrad_ir::Color::transparent()),
+            Category::Appearance,
+            PropKind::Color,
+        )
+    }
+
     #[note("props-props-active-page")]
     pub fn active_page(default: i64) -> PropDesc {
         PropDesc::new_typed(

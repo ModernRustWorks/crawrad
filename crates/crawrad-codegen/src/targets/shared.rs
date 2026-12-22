@@ -815,6 +815,24 @@ pub fn look_consts(
     s
 }
 
+#[note("targets-shared-face-consts")]
+pub fn face_consts(doc: &crawrad_ir::Document, code: &str) -> String {
+    if !code.contains("CRAWRAD_FORM_FONT_SIZE") {
+        return String::new();
+    }
+    let font = doc.node(&doc.root).and_then(|r| r.props.get("font"));
+    let (bold, italic) = match font {
+        Some(crawrad_ir::Value::Font(f)) => (f.bold, f.italic),
+        _ => (false, false),
+    };
+    format!(
+        "\n/// The form's font is bold, for a control whose `ParentFont` is on.\n\
+         const CRAWRAD_FORM_FONT_BOLD: bool = {bold};\n\
+         /// The form's font is italic, the same way.\n\
+         const CRAWRAD_FORM_FONT_ITALIC: bool = {italic};\n"
+    )
+}
+
 #[note("targets-shared-with-show-hint-const")]
 pub fn with_show_hint_const(doc: &crawrad_ir::Document, code: String) -> String {
     if !code.contains("CRAWRAD_FORM_SHOW_HINT &&") {

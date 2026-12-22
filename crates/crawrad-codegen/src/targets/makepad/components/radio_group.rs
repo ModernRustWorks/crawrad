@@ -68,6 +68,7 @@ impl MakepadComponentCodegen for RadioGroupCodegen {
             "{forget}        // what the form holds now, its font the control's own or the form's\n\
              \x20       {{\n\
              \x20           let (font_size, text) = if self.form.{field}.parent_font {{ (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) }} else {{ (self.form.{field}.font.size, self.form.{field}.font.color) }};\n\
+             \x20           let (bold, italic) = if self.form.{field}.parent_font {{ (CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) }} else {{ (self.form.{field}.font.bold, self.form.{field}.font.italic) }};\n\
              \x20           self.ui.crawrad_radio_group(id!({field})).set_state(cx, crawrad_runtime_makepad::radio_group::GroupState {{\n\
              \x20               caption: self.form.{field}.text.clone(),\n\
              \x20               items: self.form.{field}.items.to_vec(),\n\
@@ -76,6 +77,7 @@ impl MakepadComponentCodegen for RadioGroupCodegen {
              \x20               enabled: self.form.{field}.enabled,\n\
              \x20               font_size,\n\
              \x20               text,\n\
+             \x20               face: crawrad_runtime_makepad::faces::Face::of(bold, italic),\n\
              \x20           }});\n\
              \x20       }}\n"
         )
