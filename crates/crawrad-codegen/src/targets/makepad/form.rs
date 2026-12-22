@@ -389,6 +389,16 @@ fn form_designer_rs_inner(
         Some(crawrad_ir::Value::Enum(s)) if s == "wsMinimized" => Some("MinimizeWindow"),
         _ => None,
     };
+    // Maximized within the work area (#405): tried on every event until the
+    // window is there to take it -- the first geometry event comes before
+    // the window is visible, and the next may already be a maximize. The
+    // maximize button shows the restore glyph while maximized (#404).
+    app.handle.push_str(
+        "        crawrad_runtime_makepad::window::keep_off_taskbar();\n\
+         \x20       if let Event::WindowGeomChange(e) = event {\n\
+         \x20           crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);\n\
+         \x20       }\n",
+    );
     // The form's controls follow the window by their Anchors
     app.handle
         .push_str(&super::anchors::anchors_call(reg, doc, emitted)?);
@@ -808,7 +818,7 @@ fn form_designer_rs_inner(
              \x20           // the SYSTEM title, this is the label Makepad paints.\n\
              \x20           // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow\n\
              \x20           // window it leaves no room and the title is not drawn at all.\n\
-             \x20           caption_bar = {{ caption_label = {{ label = {{ text: {titulo}, margin: {{left: 0}} }} }} }},\n\
+             \x20           caption_bar = {{ caption_label = {{ label = {{ text: {titulo}, margin: {{left: 0}} }} }}, windows_buttons = {{ max = <CrawradCaptionMax> {{}}, close = <CrawradCaptionClose> {{}} }} }},\n\
              \x20           pass: {{clear_color: {bg_color}}},\n\
              \x20           body = <View> {{\n\
              \x20               flow: Overlay,\n\

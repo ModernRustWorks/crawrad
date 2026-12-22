@@ -81,3 +81,21 @@ pub fn followed(event: &Event, maximized: &mut bool, restore_to: &mut Option<Scr
 #[cfg(test)]
 #[path = "test/window/test.rs"]
 mod tests;
+
+/// Maximized, the window covers the monitor's WORK area: not the taskbar,
+/// and not the frame overhang Windows adds to a borderless window, which
+/// pushed the caption's Close button off the screen (#405). Installs, once,
+/// the same handling the IDE's window has (`crawrad_os::prepare_main_window`);
+/// the system's own maximize — the caption button, a double-click, Win+Up —
+/// then lands in the work area. `false` until the window exists.
+#[note("window-keep-off-taskbar")]
+pub fn keep_off_taskbar() -> bool {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static DONE: AtomicBool = AtomicBool::new(false);
+    if DONE.load(Ordering::SeqCst) {
+        return true;
+    }
+    let done = crawrad_os::prepare_main_window();
+    DONE.store(done, Ordering::SeqCst);
+    done
+}

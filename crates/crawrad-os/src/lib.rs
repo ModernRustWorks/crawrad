@@ -205,7 +205,7 @@ pub fn place_main_window(rect: ScreenRect) -> bool {
 }
 
 #[note("disable-window-rounding")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(target_os = "windows")]
 pub fn disable_window_rounding() -> bool {
     use windows_sys::Win32::Graphics::Dwm::{
@@ -238,14 +238,14 @@ pub fn disable_window_rounding() -> bool {
 }
 
 #[note("disable-window-rounding-2")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(not(target_os = "windows"))]
 pub fn disable_window_rounding() -> bool {
     false
 }
 
 #[note("prepare-main-window")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(target_os = "windows")]
 pub fn prepare_main_window() -> bool {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -330,7 +330,7 @@ pub fn prepare_main_window() -> bool {
 }
 
 #[note("prepare-main-window-2")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(not(target_os = "windows"))]
 pub fn prepare_main_window() -> bool {
     false
@@ -362,30 +362,37 @@ pub fn nudge_resize() -> bool {
 }
 
 #[note("main-window")]
-#[cfg(feature = "full")]
+#[cfg(any(feature = "full", feature = "window"))]
 #[cfg(target_os = "windows")]
 fn main_window() -> Option<windows_sys::Win32::Foundation::HWND> {
     use windows_sys::Win32::Foundation::{HWND, LPARAM};
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumThreadWindows, GW_OWNER, GetWindow, IsWindowVisible,
+        EnumThreadWindows, GW_OWNER, GWL_STYLE, GetWindow, GetWindowLongW, IsWindowVisible,
+        WS_THICKFRAME,
     };
     use windows_sys::core::BOOL;
 
-    let mut found: Vec<HWND> = Vec::new();
+    // Each unowned window of this thread, and whether it is visible.
+    let mut found: Vec<(HWND, bool)> = Vec::new();
 
     // SAFETY: the callback receives the `LPARAM` this call passes, and nothing
     // else touches it for the duration — `EnumThreadWindows` is synchronous.
     unsafe extern "system" fn collect_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
-        // SAFETY: `lparam` is the `&mut Vec<HWND>` handed to
+        // SAFETY: `lparam` is the `&mut Vec<(HWND, bool)>` handed to
         // `EnumThreadWindows` just below, alive for the whole enumeration.
-        let out = unsafe { &mut *(lparam as *mut Vec<HWND>) };
-        // Visible and unowned — the top-level window, not a tooltip, not a
-        // modal dialog, not the invisible message window a toolkit may keep.
+        let out = unsafe { &mut *(lparam as *mut Vec<(HWND, bool)>) };
+        // Unowned — the top-level window, not a tooltip, not a modal dialog.
+        // A sizing frame tells a real window from the invisible message
+        // window a toolkit may keep, and lets the main window be found
+        // BEFORE it is shown (#405): an idle app gets no event after that,
+        // and a window first found while it maximizes is found too late.
+        // SAFETY: both only read the state of the valid `hwnd` Windows passed in.
         let visible = unsafe { IsWindowVisible(hwnd) } != 0;
         let unowned = unsafe { GetWindow(hwnd, GW_OWNER) }.is_null();
-        if visible && unowned {
-            out.push(hwnd);
+        let sizable = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & WS_THICKFRAME != 0;
+        if unowned && (visible || sizable) {
+            out.push((hwnd, visible));
         }
         1
     }
@@ -395,11 +402,18 @@ fn main_window() -> Option<windows_sys::Win32::Foundation::HWND> {
         EnumThreadWindows(
             GetCurrentThreadId(),
             Some(collect_window),
-            &mut found as *mut Vec<HWND> as LPARAM,
+            &mut found as *mut Vec<(HWND, bool)> as LPARAM,
         );
     }
-    match found.len() {
-        1 => Some(found[0]),
+    // The one visible window; while none is shown yet, the one sizable window.
+    let shown: Vec<HWND> = found.iter().filter(|(_, v)| *v).map(|(h, _)| *h).collect();
+    let pick = if shown.is_empty() {
+        found.iter().map(|(h, _)| *h).collect()
+    } else {
+        shown
+    };
+    match pick.len() {
+        1 => Some(pick[0]),
         _ => None,
     }
 }

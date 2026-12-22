@@ -465,7 +465,7 @@ live_design! {
             // the SYSTEM title, this is the label Makepad paints.
             // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow
             // window it leaves no room and the title is not drawn at all.
-            caption_bar = { caption_label = { label = { text: "Web Greeter", margin: {left: 0} } } },
+            caption_bar = { caption_label = { label = { text: "Web Greeter", margin: {left: 0} } }, windows_buttons = { max = <CrawradCaptionMax> {}, close = <CrawradCaptionClose> {} } },
             pass: {clear_color: (CRAWRAD_COLOR_FORM_BG)},
             body = <View> {
                 flow: Overlay,
@@ -769,6 +769,10 @@ impl AppMain for App {
         }
         let text_box_key = crawrad_runtime_makepad::keys::text_box_enter(cx, &[], &[self.ui.widget(id!(edit1))], event);
         let event = text_box_key.as_ref().unwrap_or(event);
+        crawrad_runtime_makepad::window::keep_off_taskbar();
+        if let Event::WindowGeomChange(e) = event {
+            crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
         // ---- THE CONTROLS' POINTER, FOCUS AND KEYBOARD EVENTS --
         // Observed, not taken: the widgets still get this event below.
         {

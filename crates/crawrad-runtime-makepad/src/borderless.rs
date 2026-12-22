@@ -46,4 +46,58 @@ live_design! {
             }
         }
     }
+
+    // A generated window's caption buttons, drawn like the IDE's (#404):
+    // see `caption.rs`.
+    pub CrawradCaptionMax = <DesktopButton> {
+        draw_bg: {
+            button_type: WindowsMax,
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                sdf.rect(0.0, 0.0, self.rect_size.x, self.rect_size.y);
+                sdf.fill(mix(#0000, #ffffff1f, max(self.hover, self.down)));
+                let c = self.rect_size * 0.5;
+                let mark = mix(self.color, self.color_hover, self.hover);
+                match self.button_type {
+                    DesktopButtonType::WindowsMaxToggled => {
+                        // Front square, then the back one's visible corner.
+                        sdf.rect(c.x - 5.5, c.y - 2.5, 8.0, 8.0);
+                        sdf.stroke(mark, 1.0);
+                        sdf.move_to(c.x - 2.5, c.y - 2.5);
+                        sdf.line_to(c.x - 2.5, c.y - 5.5);
+                        sdf.line_to(c.x + 5.5, c.y - 5.5);
+                        sdf.line_to(c.x + 5.5, c.y + 2.5);
+                        sdf.line_to(c.x + 2.5, c.y + 2.5);
+                        sdf.stroke(mark, 1.0);
+                        return sdf.result;
+                    }
+                    DesktopButtonType::WindowsMax => {
+                        sdf.rect(c.x - 4.5, c.y - 4.5, 9.0, 9.0);
+                        sdf.stroke(mark, 1.0);
+                        return sdf.result;
+                    }
+                }
+                return sdf.result;
+            }
+        }
+    }
+
+    pub CrawradCaptionClose = <DesktopButton> {
+        draw_bg: {
+            button_type: WindowsClose,
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let on = max(self.hover, self.down);
+                sdf.rect(0.0, 0.0, self.rect_size.x, self.rect_size.y);
+                sdf.fill(mix(#0000, #c42b1c, on));
+                let c = self.rect_size * 0.5;
+                sdf.move_to(c.x - 4.5, c.y - 4.5);
+                sdf.line_to(c.x + 4.5, c.y + 4.5);
+                sdf.move_to(c.x + 4.5, c.y - 4.5);
+                sdf.line_to(c.x - 4.5, c.y + 4.5);
+                sdf.stroke(mix(self.color, #fff, on), 1.0);
+                return sdf.result;
+            }
+        }
+    }
 }
