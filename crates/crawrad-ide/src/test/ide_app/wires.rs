@@ -1837,3 +1837,21 @@ fn wiring_an_event_generates_without_pruning_other_empty_handlers() {
         "Inspector double-click creation path must not prune empty handlers (issue #316)"
     );
 }
+
+/// A dialog's drop-down is filled through `drive::fill_drop`, which keeps the
+/// items an agent reads and picks by. `set_labels` alone shows them to a person
+/// and tells the agent the list is empty.
+#[test]
+fn a_dialogs_drop_down_is_filled_where_an_agent_can_read_it() {
+    let dialogs = concat!(env!("CARGO_MANIFEST_DIR"), "/src/ide_app/dialogs");
+    let mut read = 0;
+    for file in std::fs::read_dir(dialogs).expect("the dialogs' folder") {
+        let path = file.expect("a file").path();
+        if path.extension().is_some_and(|e| e == "rs") {
+            let code = std::fs::read_to_string(&path).expect("a source");
+            assert!(!code.contains(".set_labels("), "{}", path.display());
+            read += 1;
+        }
+    }
+    assert!(read > 5, "only {read} dialogs were read");
+}

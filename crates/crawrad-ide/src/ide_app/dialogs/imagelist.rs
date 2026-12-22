@@ -64,15 +64,12 @@ impl IdeApp {
         Self::habilitar(cx, &dlg.widget(id!(iml_replace)), tem_sel);
         Self::habilitar(cx, &dlg.widget(id!(iml_delete)), tem_sel);
         Self::habilitar(cx, &dlg.widget(id!(iml_clear)), !vazia);
-        let combo = dlg.drop_down(id!(iml_size));
-        let opcoes: Vec<String> = image_list_editor::SIZES
+        let sizes: Vec<String> = image_list_editor::SIZES
             .iter()
             .map(|s| format!("{s}x{s}"))
             .collect();
-        combo.set_labels(cx, opcoes.clone());
-        if let Some(i) = opcoes.iter().position(|o| *o == medida) {
-            combo.set_selected_item(cx, i);
-        }
+        let at = sizes.iter().position(|o| *o == medida);
+        crawrad_runtime_makepad::drive::fill_drop(cx, &dlg, id!(iml_size), sizes, at);
 
         // The PREVIEW of the selected image — and what it says when there is none.
         match escolhida {

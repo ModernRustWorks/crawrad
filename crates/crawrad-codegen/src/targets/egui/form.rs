@@ -863,7 +863,7 @@ fn ui_rs_inner(
     let hooks_use = if doc
         .nodes
         .values()
-        .any(|n| reg.get(&n.class).and_then(|d| d.inherits) == Some("SpinEdit"))
+        .any(|n| crate::heirs::own_desc(reg, n).and_then(|d| d.inherits) == Some("SpinEdit"))
     {
         "use crawrad_runtime::SpinEditHooks;\n"
     } else {
