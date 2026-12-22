@@ -83,6 +83,21 @@ pub const NAME: DialogSpec = DialogSpec {
     ],
 };
 
+#[note("dialogs-table-clone")]
+pub const CLONE: DialogSpec = DialogSpec {
+    name: "clone",
+    root: ["clone_dialog", "dlg"],
+    controls: &[
+        one("clone_title", ControlKind::Label),
+        one("clone_url", ControlKind::Text),
+        one("clone_folder", ControlKind::Text),
+        one("clone_browse", ControlKind::Button),
+        one("clone_says", ControlKind::Label),
+        one("clone_ok", ControlKind::Button),
+        one("clone_cancel", ControlKind::Button),
+    ],
+};
+
 #[note("dialogs-table-component-rename")]
 pub const COMPONENT_RENAME: DialogSpec = DialogSpec {
     name: "component_rename",
@@ -561,11 +576,12 @@ pub const SAVE_TEMPLATE: DialogSpec = DialogSpec {
 };
 
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 30] = [
+pub const GENERATED: [DialogSpec; 31] = [
     ITEMS,
     LINES,
     RENAME,
     NAME,
+    CLONE,
     COMPONENT_RENAME,
     ACTIONS,
     STANDARD,

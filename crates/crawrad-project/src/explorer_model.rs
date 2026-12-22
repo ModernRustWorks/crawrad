@@ -367,8 +367,6 @@ pub enum Silence {
     /// The member is the active one, but the plan could not be assembled — the same
     /// error that `Generate` would yield.
     CannotPlan(String),
-    /// No open document in the entire IDE. Today the shell does not reach here.
-    Empty,
 }
 
 #[note("explorer-model-no-plan-with-design")]
@@ -384,26 +382,27 @@ pub fn member_files<'a>(
     lines: &'a [Line],
     has_design: bool,
 ) -> Result<&'a [Line], Silence> {
-    if !m.active {
-        return Err(Silence::Phrase(if has_design {
+    match plan {
+        Some(Ok(_)) if m.active => Ok(lines),
+        Some(Err(e)) if m.active => Err(Silence::CannotPlan(e.to_string())),
+        // The active member has no plan either when what is open is code: a
+        // plain Rust project, a cloned repository (#350).
+        _ => Err(Silence::Phrase(if has_design {
             NO_PLAN_WITH_DESIGN
         } else {
             NO_DESIGN
-        }));
-    }
-    match plan {
-        Some(Ok(_)) => Ok(lines),
-        Some(Err(e)) => Err(Silence::CannotPlan(e.to_string())),
-        // Active member without plan does not exist: active IS the one with the open
-        // document, and with an open document `generation_plan` returns something.
-        None => Err(Silence::Empty),
+        })),
     }
 }
 
 #[note("explorer-model-summary")]
 pub fn summary(lines: &[Line]) -> String {
     let count = |e: FileState| lines.iter().filter(|l| l.state == e).count();
-    let planned = lines.len() - count(FileState::Stale) - count(FileState::User);
+    // With nothing planned (a plain Rust project) the user's files are the count.
+    let planned = match lines.len() - count(FileState::Stale) - count(FileState::User) {
+        0 => count(FileState::User),
+        planned => planned,
+    };
     let mut parts = vec![format!(
         "{planned} file{}",
         if planned == 1 { "" } else { "s" }

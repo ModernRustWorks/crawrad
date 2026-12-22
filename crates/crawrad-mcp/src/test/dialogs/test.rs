@@ -372,8 +372,9 @@ fn every_dialog_has_a_distinct_root() {
     // dialog it cannot press a button in, which is why this number is
     // written down rather than counted. Thirty-two since #303 added
     // `save_template`, thirty-three since the Explorer's `name` dialog
-    // (New File, New Folder, Rename and Delete ask in it).
-    assert_eq!(roots.len(), 33);
+    // (New File, New Folder, Rename and Delete ask in it), thirty-four
+    // since Clone Repository (#350).
+    assert_eq!(roots.len(), 34);
 }
 
 /// **Every dialog the shell declares has a row in the table.**

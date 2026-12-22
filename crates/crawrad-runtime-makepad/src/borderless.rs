@@ -165,4 +165,139 @@ live_design! {
             }
         }
     }
+
+    // A title bar's button: the background answers the pointer, and `mark` picks
+    // the drawing over it: 1 minimize, 2 maximize, 3 restore, 4 close.
+    pub CrawradTitleButton = <Button> {
+        margin: 0., padding: 0.,
+        text: "",
+        draw_bg: {
+            uniform mark: 1.0
+            uniform color_mark: #ccc
+            uniform color_mark_hover: #fff
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let back = mix(self.color, self.color_hover, max(self.hover, self.down));
+                let ink = mix(self.color_mark, self.color_mark_hover, self.hover);
+                sdf.rect(0.0, 0.0, self.rect_size.x, self.rect_size.y);
+                sdf.fill(back);
+                let c = self.rect_size * 0.5;
+                if self.mark < 1.5 {
+                    sdf.move_to(c.x - 5.0, c.y);
+                    sdf.line_to(c.x + 5.0, c.y);
+                } else if self.mark < 2.5 {
+                    sdf.rect(c.x - 4.5, c.y - 4.5, 9.0, 9.0);
+                } else if self.mark < 3.5 {
+                    // the back square, then the front one covering its corner
+                    sdf.rect(c.x - 2.5, c.y - 5.5, 8.0, 8.0);
+                    sdf.stroke(ink, 1.0);
+                    sdf.rect(c.x - 5.5, c.y - 2.5, 8.0, 8.0);
+                    sdf.fill_keep(back);
+                } else {
+                    sdf.move_to(c.x - 4.5, c.y - 4.5);
+                    sdf.line_to(c.x + 4.5, c.y + 4.5);
+                    sdf.move_to(c.x + 4.5, c.y - 4.5);
+                    sdf.line_to(c.x - 4.5, c.y + 4.5);
+                }
+                sdf.stroke(ink, 1.0);
+                return sdf.result;
+            }
+        }
+    }
+
+    // A microphone that turns to `color_recording` while it listens.
+    pub CrawradMicrophoneButton = <Button> {
+        width: 24.0, height: 26.0,
+        padding: 0.,
+        align: { x: 0.5, y: 0.5 }
+        draw_bg: {
+            instance recording: 0.0
+            uniform color_recording: #f00
+
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let ic = mix(
+                    mix(self.color, self.color_hover, self.hover),
+                    self.color_recording,
+                    self.recording
+                );
+                let mid_x = self.rect_size.x * 0.5;
+                let mid_y = self.rect_size.y * 0.5;
+
+                // 1. Central microphone capsule
+                sdf.box(mid_x - 3.0, mid_y - 7.0, 6.0, 10.0, 3.0);
+                sdf.fill(ic);
+
+                // 2. U-cradle
+                sdf.move_to(mid_x - 5.5, mid_y - 2.5);
+                sdf.line_to(mid_x - 5.5, mid_y + 0.5);
+                sdf.line_to(mid_x - 3.0, mid_y + 4.5);
+                sdf.line_to(mid_x + 3.0, mid_y + 4.5);
+                sdf.line_to(mid_x + 5.5, mid_y + 0.5);
+                sdf.line_to(mid_x + 5.5, mid_y - 2.5);
+                sdf.stroke(ic, 1.3);
+
+                // 3. Vertical stem
+                sdf.move_to(mid_x, mid_y + 4.5);
+                sdf.line_to(mid_x, mid_y + 8.5);
+                sdf.stroke(ic, 1.3);
+
+                // 4. Horizontal base
+                sdf.move_to(mid_x - 3.5, mid_y + 8.5);
+                sdf.line_to(mid_x + 3.5, mid_y + 8.5);
+                sdf.stroke(ic, 1.3);
+
+                return sdf.result;
+            }
+        }
+    }
+
+    // A round button; `disabled` paints it with `color_disabled`.
+    pub CrawradRoundButton = <Button> {
+        draw_bg: {
+            instance disabled: 0.0
+            uniform color_disabled: #555
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let base = mix(
+                    mix(self.color, self.color_hover, self.hover),
+                    self.color_down,
+                    self.down
+                );
+                let c = mix(base, self.color_disabled, self.disabled);
+                let r = min(self.rect_size.x, self.rect_size.y) * 0.5;
+                sdf.circle(self.rect_size.x * 0.5, self.rect_size.y * 0.5, r - 0.5);
+                sdf.fill(c);
+                return sdf.result;
+            }
+        }
+    }
+
+    // A side bar's button: a frame under the pointer or while `active`, and a
+    // `color_bar` mark at its left edge when active.
+    pub CrawradEdgeMarkButton = <Button> {
+        draw_bg: {
+            instance active: 0.0
+            uniform color_bar: #888
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                // **The selected one keeps the frame the mouse draws.**
+                // The frame used to appear under the cursor and vanish on
+                // the click that selected it, so nothing on the rail said
+                // where you were: the owner had to open a panel to find
+                // out which one was open.
+                let lit = max(max(self.hover, self.down), self.active);
+                let r = self.border_radius;
+                sdf.box(0.5, 0.5, self.rect_size.x - 1.0, self.rect_size.y - 1.0, r);
+                sdf.fill(mix(self.color, self.color_hover, lit));
+
+                // Active tab indicator bar on the left (modern-editor style):
+                if self.active > 0.5 {
+                    sdf.box(0.5, 6.0, 2.5, self.rect_size.y - 12.0, 1.0);
+                    sdf.fill(self.color_bar);
+                }
+                return sdf.result;
+            }
+        }
+    }
 }

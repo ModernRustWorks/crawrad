@@ -200,6 +200,8 @@ pub(crate) use class_icon_strip::ClassIconStrip;
 pub(crate) mod dialogs;
 pub(crate) use dialogs as dialogos;
 pub(crate) use dialogs::AfterSaving;
+#[path = "ide_app/clone_repo.rs"]
+mod clone_repo;
 #[path = "ide_app/component_rename.rs"]
 mod component_rename;
 #[path = "ide_app/debug.rs"]
@@ -992,6 +994,8 @@ pub struct IdeApp {
     explorer_context_target: ExplorerTarget,
     #[rust]
     name_prompt: Option<crawrad_project::name_prompt::NamePrompt>,
+    #[rust]
+    clone_repo: Option<crawrad_project::clone_repo::CloneRepo>,
     /// The last project line clicked, and when: a second click soon after on
     /// the same line activates it instead of folding it again (owner, 13/11).
     #[rust]

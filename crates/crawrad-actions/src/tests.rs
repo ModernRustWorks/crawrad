@@ -1050,6 +1050,8 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     "project.open_editor",
     // The Welcome page's commands are what is done with no form open
     "project.open_folder",
+    // Cloning is how a project starts when nothing is open.
+    "scm.clone",
     "file.open_form",
     "project.forget_recent",
     "file.recover_unsaved",

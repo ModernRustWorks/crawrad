@@ -1133,6 +1133,12 @@ pub enum FileEffect {
     /// which first launch, folder without form and `Reload` of a
     /// file vanished from disk already stop.
     Close,
+    /// Clone a repository and open it (#350). With both, git starts at once;
+    /// otherwise the dialog asks for what is missing.
+    CloneRepository {
+        url: Option<String>,
+        folder: Option<PathBuf>,
+    },
     /// Add a project to the open workspace: with a `name`, create it at
     /// once from `template` (the agent's way); without one, open the dialog.
     AddProject {
@@ -2090,6 +2096,44 @@ fn base_catalogue() -> Vec<Action> {
                     ctx.args.as_text("path").map(PathBuf::from),
                 )),
                 ..Default::default()
+            },
+        },
+        Action {
+            id: "scm.clone",
+            label: "Clone Repository...",
+            hint: "Clone a git repository into a folder and open it",
+            group: "File",
+            place: Place::TOP,
+            shortcut: None,
+            params: &[
+                Param {
+                    name: "url",
+                    kind: ParamKind::String,
+                    description: "The repository's address; without it, the dialog asks",
+                    list: false,
+                    required: false,
+                    domain: None,
+                },
+                Param {
+                    name: "folder",
+                    kind: ParamKind::String,
+                    description: "The folder to clone into: the project takes a folder of its own inside it, named after the repository. With `url` and `folder` the clone starts at once; read `view.get_dialog` for how far it is, and it closes when the project opens",
+                    list: false,
+                    required: false,
+                    domain: None,
+                },
+            ],
+            view: ViewAffinity::Any,
+            enabled: Need::Nothing.only(),
+            execute: |ctx| {
+                let given = |name| ctx.args.as_text(name).filter(|t| !t.trim().is_empty());
+                Effect {
+                    file: Some(FileEffect::CloneRepository {
+                        url: given("url").map(Into::into),
+                        folder: given("folder").map(PathBuf::from),
+                    }),
+                    ..Default::default()
+                }
             },
         },
         Action {

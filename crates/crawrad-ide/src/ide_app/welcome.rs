@@ -83,6 +83,7 @@ impl IdeApp {
         match self.welcome_page().clicked(actions) {
             Some(Click::NewProject) => self.execute_action(cx, "project.new"),
             Some(Click::OpenFolder) => self.execute_action(cx, "project.open_folder"),
+            Some(Click::Clone) => self.execute_action(cx, "scm.clone"),
             Some(Click::OpenForm) => self.execute_action(cx, "file.open_form"),
             Some(Click::Open(i)) => {
                 if let Some(f) = folder(i, self) {
