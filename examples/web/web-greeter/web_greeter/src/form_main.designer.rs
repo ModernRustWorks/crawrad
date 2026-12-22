@@ -540,7 +540,7 @@ live_design! {
                         <RoundedView> {
                             width: Fit, height: Fit,
                             padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },
-                            draw_bg: { color: #2b2d33, border_size: 1.0, border_color: #4a4d55, border_radius: 3.0 }
+                            draw_bg: { color: #2b2e31, border_size: 1.0, border_color: #4a4e52, border_radius: 3.0 }
                             tooltip_label = <Label> {
                                 width: Fit,
                                 draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }, color: #e4e5e8 }
@@ -787,6 +787,9 @@ impl AppMain for App {
         }
         let text_box_key = crawrad_runtime_makepad::keys::text_box_enter(cx, &[], &[self.ui.widget(id!(edit1))], event);
         let event = text_box_key.as_ref().unwrap_or(event);
+        if let Event::Startup = event {
+            crawrad_runtime_makepad::caption::make_room(cx, &self.ui, dvec2(640.0, 420.0));
+        }
         crawrad_runtime_makepad::window::keep_off_taskbar();
         if let Event::WindowGeomChange(e) = event {
             crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);

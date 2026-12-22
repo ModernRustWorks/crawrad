@@ -65,6 +65,7 @@ pub mod flow_view;
 pub mod game;
 pub mod glyph;
 pub mod grid_scroll;
+pub mod group_frame;
 pub mod history_panel;
 pub mod icon;
 pub mod keys;
@@ -175,6 +176,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::flow_view::live_design(cx);
     crate::game::live_design(cx);
     crate::icon::live_design(cx);
+    crate::group_frame::live_design(cx);
     crate::history_panel::live_design(cx);
     crate::welcome::live_design(cx);
     crate::list::live_design(cx);

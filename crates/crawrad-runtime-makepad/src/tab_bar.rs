@@ -126,7 +126,7 @@ live_design! {
             color: #2d2e32
         }
         draw_border: {
-            color: #3a3c41
+            color: #3a3d40
         }
         draw_icon: {
             color: #a5a8ad,
@@ -272,7 +272,7 @@ impl Widget for CrawradTabBar {
         };
         self.draw_bg.draw_abs(cx, rect);
 
-        self.draw_border.color = vec4(0.227, 0.235, 0.255, alpha); // #3a3c41
+        self.draw_border.color = vec4(0.227, 0.235, 0.255, alpha); // #3a3d40
         self.draw_border.draw_abs(
             cx,
             Rect {

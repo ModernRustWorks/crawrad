@@ -21,10 +21,10 @@ live_design! {
     pub CrawradStringGrid = <CrawradStringGridBase> {
         width: Fill, height: Fill,
         draw_color: {
-            color: #181825
+            color: #17181a
         }
         draw_text: {
-            color: #cdd6f4,
+            color: #dfe1e4,
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         editor: <TextInput> {

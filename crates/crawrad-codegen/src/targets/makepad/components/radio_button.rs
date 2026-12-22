@@ -79,7 +79,8 @@ pub fn emit_default(node: &Node) -> String {
 
 pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
     format!(
-        "        if let Some(mut inner) = self.ui.radio_button(id!({field})).borrow_mut() {{\n\
+        "        self.ui.radio_button(id!({field})).set_text(cx, &self.form.{field}.text);\n\
+         \x20       if let Some(mut inner) = self.ui.radio_button(id!({field})).borrow_mut() {{\n\
          \x20           let is_active = inner.animator_in_state(cx, id!(active.on));\n\
          \x20           if is_active != self.form.{field}.checked {{\n\
          \x20               let state = if self.form.{field}.checked {{ id!(active.on) }} else {{ id!(active.off) }};\n\
@@ -172,7 +173,7 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
          \x20               width: Fit, height: Fit\n\
          \x20               {name} = <RadioButton> {{\n\
          \x20                   {pos}\n\
-         \x20                   width: {w}, height: {h}\n\
+         \x20                   width: {w}, height: {h}, align: {{ y: 0.5 }}\n\
          \x20                   text: \"{caption_esc}\"\n\
          \x20               }}\n\
          \x20           }}\n"

@@ -44,9 +44,9 @@ impl ComponentDrawing for Drawing {
 
         let current_bg = [0.204, 0.353, 0.584, alpha]; // #345a95 selection fill
         let current_fg = [0.933, 0.945, 0.965, alpha]; // #eef1f6
-        let outline_col = [0.259, 0.278, 0.353, alpha]; // #42475a
-        let text_fg = [0.804, 0.839, 0.957, alpha]; // #cdd6f4
-        let disabled_arrow_fg = [0.424, 0.439, 0.525, alpha]; // #6c7086
+        let outline_col = [0.486, 0.506, 0.529, alpha]; // #7c8187
+        let text_fg = [0.875, 0.882, 0.894, alpha]; // #dfe1e4
+        let disabled_arrow_fg = [0.486, 0.506, 0.525, alpha]; // #7c8186
 
         let cell_h = PAGINATION_CELL.min(r.size.y as f32);
 

@@ -35,7 +35,7 @@ live_design! {
         style: "bsText",
         segment_color: #45464b,
         current_color: #e0612b,
-        chevron_text: #cdd6f4,
+        chevron_text: #dfe1e4,
         chevron_current_text: #ffffff,
         draw_block: <DrawChevronBlock> {}
         draw_text: {
@@ -359,7 +359,7 @@ impl Widget for CrawradBreadcrumb {
                 if look.font_size > 0.0 {
                     self.draw_current.text_style.font_size = look.font_size;
                 }
-                let mut color = vec4(0.804, 0.839, 0.957, alpha); // #cdd6f4
+                let mut color = vec4(0.875, 0.882, 0.894, alpha); // #dfe1e4
                 if look.text[3] > 0 {
                     color = vec4(
                         f32::from(look.text[0]) / 255.0,
@@ -397,7 +397,7 @@ impl Widget for CrawradBreadcrumb {
                     if look.font_size > 0.0 {
                         self.draw_separator.text_style.font_size = look.font_size;
                     }
-                    self.draw_separator.color = vec4(0.424, 0.439, 0.525, alpha); // #6c7086
+                    self.draw_separator.color = vec4(0.486, 0.506, 0.525, alpha); // #7c8186
                     self.draw_separator.draw_abs(cx, sep_pos, &sep_str);
                 }
             }

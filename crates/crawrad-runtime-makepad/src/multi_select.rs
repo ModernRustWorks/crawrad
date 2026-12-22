@@ -23,7 +23,7 @@ live_design! {
         draw_tick: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
         draw_field: {
             color: (CRAWRAD_COLOR_INPUT_BG),
-            border_color: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color: (CRAWRAD_COLOR_BORDER),
             radius: 2.0
         }
         draw_list_bg: {

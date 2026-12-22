@@ -189,7 +189,7 @@ pub fn emit_dsl(
          \x20               content_width: {cw}, content_height: {ch}\n\
          \x20               flow: Overlay\n\
          \x20               show_bg: true\n\
-         \x20               draw_bg: {{ color: {BACKGROUND}, border_size: {bw}.0, border_color: (CRAWRAD_COLOR_SCROLL_BORDER) }}\n\
+         \x20               draw_bg: {{ color: {BACKGROUND}, border_size: {bw}.0, border_color: (CRAWRAD_COLOR_CHROME_BORDER) }}\n\
          \x20               scroll_bars: <CrawradScrollBars> {{\n\
          \x20                   show_scroll_x: {horz}\n\
          \x20                   show_scroll_y: {vert}\n\

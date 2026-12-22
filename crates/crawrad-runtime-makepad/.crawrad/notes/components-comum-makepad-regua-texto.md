@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_REGUA_TEXTO"
 tags: []
-signature: "pub const MAKEPAD_REGUA_TEXTO : [f32 ; 4] = rgb (0xC8 , 0xCE , 0xE4)"
+signature: "pub const MAKEPAD_REGUA_TEXTO : [f32 ; 4] = rgb (0xCD , 0xD0 , 0xD3)"
 ---
 
 The number written on the ruler. Mirrors RXP's `REGUA_TEXTO`.

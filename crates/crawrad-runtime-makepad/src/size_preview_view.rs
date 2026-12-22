@@ -150,7 +150,7 @@ live_design! {
             width: Fit, height: Fit,
             show_bg: true,
             draw_bg: {
-                color: #252538,
+                color: #242424,
                 border_color: #3a3e42,
                 border_size: 1.0,
                 // 6 px card corner: Makepad's RoundedView draws twice the border_radius
@@ -285,7 +285,7 @@ live_design! {
                         let d = length(m - vec2(4.0, 4.0));
                         let dot = clamp(1.0 - (d - 0.5), 0.0, 1.0);
                         let bg = vec4(0.114, 0.122, 0.125, 1.0);
-                        let grid = vec4(0.478, 0.498, 0.604, 0.35);
+                        let grid = vec4(0.451, 0.471, 0.490, 0.35);
                         return mix(bg, grid, dot);
                     }
                 }
@@ -389,7 +389,7 @@ live_design! {
                 margin: { left: 40.0, top: 44.0 },
                 show_bg: true,
                 draw_bg: {
-                    color: #252538,
+                    color: #242424,
                     border_color: #4a4f54,
                     border_size: 1.0,
                     // 6 px card corner: Makepad's RoundedView draws twice the border_radius

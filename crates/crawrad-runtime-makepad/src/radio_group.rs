@@ -100,7 +100,7 @@ pub fn cells(w: f32, h: f32, n: usize, columns: i64) -> Vec<(f32, f32, f32, f32)
 
 #[crawrad_note::note("radio-group-commands")]
 pub fn commands(state: &GroupState, w: f32, h: f32, caption_w: f32) -> Vec<Command> {
-    commands_with_theme(state, w, h, caption_w, [0xcd, 0xd6, 0xf4, 0xff])
+    commands_with_theme(state, w, h, caption_w, [0xdf, 0xe1, 0xe4, 0xff])
 }
 
 /// Builds the paint commands for a [`CrawradRadioGroup`] using `theme_text` as
@@ -117,17 +117,17 @@ pub fn commands_with_theme(
         if light {
             [0x64, 0x74, 0x8b, 0xff]
         } else {
-            [0x7f, 0x84, 0x9c, 0xff]
+            [0x7c, 0x81, 0x87, 0xff]
         }
     } else if light {
         [0x94, 0xa3, 0xb8, 0xff]
     } else {
-        [0x45, 0x47, 0x5a, 0xff]
+        [0x4a, 0x4e, 0x52, 0xff]
     };
     let circle_fill = if light {
         [0xff, 0xff, 0xff, 0xff]
     } else {
-        [0x18, 0x18, 0x25, 0xff]
+        [0x17, 0x18, 0x1a, 0xff]
     };
     let text = if state.text[3] > 0 {
         state.text
@@ -136,7 +136,7 @@ pub fn commands_with_theme(
     } else if light {
         [0x94, 0xa3, 0xb8, 0xff]
     } else {
-        [0x6c, 0x70, 0x86, 0xff]
+        [0x7c, 0x81, 0x86, 0xff]
     };
     let size = if state.font_size > 0.0 {
         state.font_size

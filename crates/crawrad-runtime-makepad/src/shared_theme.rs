@@ -36,16 +36,16 @@ pub const fn role_rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
 }
 
 /// The face of a component — its background.
-pub const ROLE_SURFACE: [f32; 4] = role_rgb(0x3B, 0x3B, 0x54);
+pub const ROLE_SURFACE: [f32; 4] = role_rgb(0x30, 0x33, 0x36);
 
 /// Its outline.
-pub const ROLE_BORDER: [f32; 4] = role_rgb(0x92, 0x97, 0xB5);
+pub const ROLE_BORDER: [f32; 4] = role_rgb(0x7C, 0x81, 0x87);
 
 /// The main text.
-pub const ROLE_TEXT: [f32; 4] = role_rgb(0xCD, 0xD6, 0xF4);
+pub const ROLE_TEXT: [f32; 4] = role_rgb(0xDF, 0xE1, 0xE4);
 
 /// Secondary text — a caption, a hint, whatever matters less.
-pub const ROLE_TEXT_DIM: [f32; 4] = role_rgb(0xA6, 0xAD, 0xC8);
+pub const ROLE_TEXT_DIM: [f32; 4] = role_rgb(0xA7, 0xAB, 0xB0);
 
 /// The house accent: selection, focus, whatever asks to be looked at.
 pub const ROLE_ACCENT: [f32; 4] = role_rgb(0x89, 0xB4, 0xFA);

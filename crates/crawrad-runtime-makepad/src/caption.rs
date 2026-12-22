@@ -6,6 +6,9 @@
 //! `borderless.rs` with the other small variants of Makepad's widgets: they keep
 //! Makepad's widget and its clicks, and draw a hover background, a red Close
 //! and both glyphs. [`show_maximized`] picks the glyph from the window's state.
+//!
+//! The bar is drawn inside the window, so [`make_room`] opens the window that
+//! much taller than the form (#420).
 
 use crawrad_note::note;
 use makepad_widgets::*;
@@ -23,3 +26,26 @@ pub fn show_maximized(cx: &mut Cx, ui: &WidgetRef, maximized: bool) {
     }
     button.redraw(cx);
 }
+
+/// Opens the window with the whole form visible under its title bar (#420).
+///
+/// Where Makepad draws the bar itself (Windows), it takes its height from the
+/// window's own content. Called at `Event::Startup`, before the window exists.
+#[note("caption-make-room")]
+pub fn make_room(cx: &mut Cx, ui: &WidgetRef, form: DVec2) {
+    let size = opening_size(form, ui.view(id!(caption_bar)).visible());
+    ui.apply_over(cx, live! { window: { inner_size: (size) } });
+}
+
+fn opening_size(form: DVec2, caption: bool) -> DVec2 {
+    let bar = if caption {
+        crate::anchors::CAPTION_BAR
+    } else {
+        0.0
+    };
+    dvec2(form.x, form.y + bar)
+}
+
+#[cfg(test)]
+#[path = "test/caption/test.rs"]
+mod tests;

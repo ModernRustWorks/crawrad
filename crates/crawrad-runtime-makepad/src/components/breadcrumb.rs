@@ -120,7 +120,7 @@ impl ComponentDrawing for Drawing {
                     let fg = if is_current {
                         [1.0, 1.0, 1.0, alpha]
                     } else {
-                        [0.804, 0.839, 0.957, alpha]
+                        [0.875, 0.882, 0.894, alpha]
                     };
                     p.write(text_r, it, fg, false);
                 }
@@ -132,8 +132,8 @@ impl ComponentDrawing for Drawing {
         let positions = breadcrumb_layout(&widths, sep_w, BREADCRUMB_GAP);
 
         let link_fg = [0.537, 0.706, 0.980, alpha]; // #89b4fa
-        let current_fg = [0.804, 0.839, 0.957, alpha]; // #cdd6f4
-        let sep_fg = [0.424, 0.439, 0.525, alpha]; // #6c7086
+        let current_fg = [0.875, 0.882, 0.894, alpha]; // #dfe1e4
+        let sep_fg = [0.486, 0.506, 0.525, alpha]; // #7c8186
 
         let count = items.len();
         p.with_clip(r, |p| {

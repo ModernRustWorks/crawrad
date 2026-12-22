@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_REGUA_FUNDO"
 tags: []
-signature: "pub const MAKEPAD_REGUA_FUNDO : [f32 ; 4] = rgb (0x2B , 0x2B , 0x3E)"
+signature: "pub const MAKEPAD_REGUA_FUNDO : [f32 ; 4] = rgb (0x2B , 0x2D , 0x2F)"
 ---
 
 The ruler strip. Mirrors RXP's `REGUA_FUNDO`.

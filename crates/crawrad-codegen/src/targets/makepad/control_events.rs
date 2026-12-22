@@ -529,7 +529,7 @@ pub const TOOLTIP_DSL: &str = "                crawrad_tooltip = <Tooltip> {\n\
      \x20                       <RoundedView> {\n\
      \x20                           width: Fit, height: Fit,\n\
      \x20                           padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },\n\
-     \x20                           draw_bg: { color: #2b2d33, border_size: 1.0, border_color: #4a4d55, border_radius: 3.0 }\n\
+     \x20                           draw_bg: { color: #2b2e31, border_size: 1.0, border_color: #4a4e52, border_radius: 3.0 }\n\
      \x20                           tooltip_label = <Label> {\n\
      \x20                               width: Fit,\n\
      \x20                               draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }, color: #e4e5e8 }\n\

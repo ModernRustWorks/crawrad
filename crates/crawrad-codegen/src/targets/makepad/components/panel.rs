@@ -100,7 +100,8 @@ pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
          \x20           self.form.{field}.border_width,\n\
          \x20           self.form.{field}.corner_radius,\n\
          \x20           self.form.{field}.border_color.to_f32(),\n\
-         \x20       );\n"
+         \x20       );\n\
+         \x20       self.ui.label(id!({field}.label)).set_text(cx, &self.form.{field}.text);\n"
     )
 }
 

@@ -398,10 +398,10 @@ impl CrawradListView {
                 if self.grid_lines {
                     cell.apply_over(
                         cx,
-                        live! { draw_bg: { color: (vec4(0.125, 0.125, 0.188, 1.0)), line_color: (vec4(0.220, 0.220, 0.290, 1.0)) } },
+                        live! { draw_bg: { color: (vec4(0.137, 0.149, 0.157, 1.0)), line_color: (vec4(0.227, 0.243, 0.255, 1.0)) } },
                     );
                 } else {
-                    cell.apply_over(cx, live! { draw_bg: { color: (vec4(0.125, 0.125, 0.188, 1.0)), line_color: (vec4(0.0, 0.0, 0.0, 0.0)) } });
+                    cell.apply_over(cx, live! { draw_bg: { color: (vec4(0.137, 0.149, 0.157, 1.0)), line_color: (vec4(0.0, 0.0, 0.0, 0.0)) } });
                 }
                 cell.label(id!(lbl)).set_text(cx, caption);
             } else {
@@ -450,7 +450,7 @@ impl CrawradListView {
                 if self.grid_lines {
                     cell.apply_over(
                         cx,
-                        live! { show_bg: true, draw_bg: { line_color: (vec4(0.169, 0.169, 0.231, 1.0)) } },
+                        live! { show_bg: true, draw_bg: { line_color: (vec4(0.165, 0.173, 0.180, 1.0)) } },
                     );
                 } else {
                     cell.apply_over(cx, live! { show_bg: false, draw_bg: { line_color: (vec4(0.0, 0.0, 0.0, 0.0)) } });
@@ -477,7 +477,7 @@ impl CrawradListView {
                     );
                 }
             } else {
-                let norm_bg = vec4(0.094, 0.094, 0.145, 1.0); // #181825
+                let norm_bg = vec4(0.090, 0.094, 0.102, 1.0); // #17181a
                 btn.apply_over(
                     cx,
                     live! { draw_bg: { color: (norm_bg), color_hover: (norm_bg), color_focus: (norm_bg) } },
@@ -492,7 +492,7 @@ impl CrawradListView {
                 for idx in 1..num_cols.min(8) {
                     cols.view(&[cell_id(idx)]).label(id!(lbl)).apply_over(
                         cx,
-                        live! { draw_text: { color: (vec4(0.804, 0.839, 0.957, 1.0)) } },
+                        live! { draw_text: { color: (vec4(0.875, 0.882, 0.894, 1.0)) } },
                     );
                 }
             }
@@ -502,7 +502,7 @@ impl CrawradListView {
                 let [r, g, b, a] = look.text.map(|v| f32::from(v) / 255.0);
                 vec4(r, g, b, a)
             } else {
-                vec4(0.804, 0.839, 0.957, 1.0) // #cdd6f4
+                vec4(0.875, 0.882, 0.894, 1.0) // #dfe1e4
             };
             for idx in 0..num_cols.min(8) {
                 cols.view(&[cell_id(idx)])

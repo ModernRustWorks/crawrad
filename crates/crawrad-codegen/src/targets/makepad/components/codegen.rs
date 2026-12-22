@@ -182,10 +182,17 @@ use crawrad_note::note;
 /// emitter writes into the DSL.
 #[crawrad_note::note("targets-makepad-components-codegen-own-colour-or")]
 pub fn own_colour_or(node: &Node, chrome: &str) -> Option<String> {
-    if crate::targets::shared::parenting::paints_own_background(node)
-        && let Some(crawrad_ir::Value::Color(c)) = node.props.get("color")
-    {
-        return Some(crate::targets::shared::dsl_colour(&c.to_hex()));
+    own_colour(node).or_else(|| Some(chrome.to_string()))
+}
+
+/// The colour the control was given, and none when it shows what is behind it.
+pub(crate) fn own_colour(node: &Node) -> Option<String> {
+    match node.props.get("color") {
+        Some(crawrad_ir::Value::Color(c))
+            if crate::targets::shared::parenting::paints_own_background(node) =>
+        {
+            Some(crate::targets::shared::dsl_colour(&c.to_hex()))
+        }
+        _ => None,
     }
-    Some(chrome.to_string())
 }

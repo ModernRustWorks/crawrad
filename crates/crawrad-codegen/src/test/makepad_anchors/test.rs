@@ -300,6 +300,7 @@ fn every_main_window_behaves_like_a_windows_window() {
         "close = <CrawradCaptionClose> {}",
         "crawrad_runtime_makepad::window::keep_off_taskbar();",
         "crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);",
+        "crawrad_runtime_makepad::caption::make_room(cx, &self.ui, dvec2(",
     ] {
         assert!(designer.contains(want), "missing `{want}`:\n{designer}");
     }

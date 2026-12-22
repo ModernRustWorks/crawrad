@@ -198,7 +198,7 @@ live_design! {
     // (`os/windows/d3d11.rs`, the same loop as in `os/apple/metal.rs:109-111`).
     //
     // Measured here: with grid and background on the SAME `DrawColor`, the grid
-    // dots appeared ON TOP of every component — `#7a7f9a` inside
+    // dots appeared ON TOP of every component — `#7c8085` inside
     // `Button` and inside `Edit`, counted pixel by pixel in the screenshot. It was a good
     // part of the "dirty look".
     //

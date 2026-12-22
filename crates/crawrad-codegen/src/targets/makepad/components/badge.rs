@@ -197,12 +197,12 @@ impl MakepadComponentCodegen for BadgeCodegen {
 
         // Hex colors for static DSL to avoid `vec4(..)` in live_design
         let (bg_hex, fg_hex) = match effective_kind {
-            "bkDefault" => ("#383847", "#f2f2fa"),
-            "bkPrimary" => ("#3a598c", "#f2f2fa"),
-            "bkInfo" => ("#2e80b8", "#f2f2fa"),
-            "bkWarning" => ("#d18c26", "#1a1a26"),
-            "bkDanger" => ("#cc3838", "#f2f2fa"),
-            _ => ("#3a598c", "#f2f2fa"),
+            "bkDefault" => ("#3a3e41", "#f3f4f5"),
+            "bkPrimary" => ("#3a598c", "#f3f4f5"),
+            "bkInfo" => ("#2e80b8", "#f3f4f5"),
+            "bkWarning" => ("#d18c26", "#17181a"),
+            "bkDanger" => ("#cc3838", "#f3f4f5"),
+            _ => ("#3a598c", "#f3f4f5"),
         };
 
         // Makepad rounds with twice the radius (`Sdf2d::box`): a quarter of the

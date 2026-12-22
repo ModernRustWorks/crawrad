@@ -29,12 +29,12 @@ live_design! {
             }
         }
         color_field: (CRAWRAD_COLOR_INPUT_BG),
-        color_field_border: (CRAWRAD_COLOR_SCROLL_BORDER),
+        color_field_border: (CRAWRAD_COLOR_BORDER),
         color_field_border_open: (CRAWRAD_COLOR_TAB_ACTIVE_FG),
         color_item_text: (CRAWRAD_COLOR_TEXT_MAIN),
         draw_field: {
             color: (CRAWRAD_COLOR_INPUT_BG),
-            border_color: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color: (CRAWRAD_COLOR_BORDER),
             radius: 2.0
         }
         draw_list_bg: {
