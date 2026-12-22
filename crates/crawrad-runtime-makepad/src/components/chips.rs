@@ -44,10 +44,10 @@ impl ComponentDrawing for Drawing {
         let positions = chips_layout(&widths, r.size.x as f32, CHIP_HEIGHT, CHIP_GAP);
 
         let sel_bg = [0.227, 0.349, 0.549, alpha]; // #3a598c
-        let unsel_bg = [0.192, 0.192, 0.251, alpha]; // #313140
+        let unsel_bg = [0.188, 0.200, 0.212, alpha]; // #303336
         let sel_fg = [1.0, 1.0, 1.0, alpha];
-        let unsel_fg = [0.804, 0.839, 0.957, alpha]; // #cdd6f4
-        let remove_fg = [0.424, 0.439, 0.525, alpha]; // #6c7086
+        let unsel_fg = [0.875, 0.882, 0.894, alpha]; // #dfe1e4
+        let remove_fg = [0.486, 0.506, 0.525, alpha]; // #7c8186
 
         for (i, (&(x, y), it)) in positions.iter().zip(items.iter()).enumerate() {
             if y + CHIP_HEIGHT > r.size.y as f32 {

@@ -1691,13 +1691,13 @@ live_design! {
                 width: Fit, height: Fit
                 radio_button1 = <RadioButton> {
                     margin: {left: 1060, top: 435}
-                    width: 230, height: 44
+                    width: 230, height: 44, align: { y: 0.5 }
                     text: "radio_button1"
                 }
             }
             toggle1 = <Toggle> {
                 margin: {left: 20, top: 194}
-                width: 230, height: 44
+                width: 230, height: 44, align: { y: 0.5 }
                 text: "Toggle"
             }
             track_bar1_vis = <View> {
@@ -1803,7 +1803,7 @@ live_design! {
                     padding: 0, margin: 0
                     draw_text: {
                         text_style: <THEME_FONT_REGULAR> { font_size: 9.0 },
-                        color: #f2f2fa,
+                        color: #f3f4f5,
                     }
                     text: "New"
                 }
@@ -1959,9 +1959,8 @@ live_design! {
                 width: 230, height: 120
                 flow: Overlay
                 show_bg: true
-                draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
-                title = <Label> {
-                    margin: {left: 8.0, top: 4.0}
+                draw_bg: { color: #0000 }
+                title = <CrawradGroupFrame> {
                     text: "GroupBox"
                 }
             }
@@ -2049,7 +2048,7 @@ live_design! {
                 content_width: 0, content_height: 0
                 flow: Overlay
                 show_bg: true
-                draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT), border_size: 1.0, border_color: (CRAWRAD_COLOR_SCROLL_BORDER) }
+                draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT), border_size: 1.0, border_color: (CRAWRAD_COLOR_CHROME_BORDER) }
                 scroll_bars: <CrawradScrollBars> {
                     show_scroll_x: true
                     show_scroll_y: true
@@ -2159,7 +2158,8 @@ live_design! {
                 margin: {left: 280, top: 488}
                 width: 230, height: 44
                 flow: Overlay, align: { x: 0.0, y: 0.5 }
-                color_box1_list = <DropDown> { width: Fill, height: Fill, margin: 0.0, align: { x: 0.0, y: 0.5 }, padding: { top: 0.0, bottom: 0.0, left: 24.0, right: 22.5 }, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"] }
+                color_box1_face = <RoundedView> { width: Fill, height: Fill, draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG), border_radius: (THEME_CORNER_RADIUS) } }
+                color_box1_list = <DropDown> { width: Fill, height: Fill, margin: 0.0, draw_bg: { color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000 }, align: { x: 0.0, y: 0.5 }, padding: { top: 0.0, bottom: 0.0, left: 24.0, right: 22.5 }, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"] }
                 color_box1_swatch = <RoundedView> { width: 14.0, height: 14.0, margin: { left: 5.0 }, show_bg: true, draw_bg: { color: #000, border_radius: 2.0 } }
             }
             date_time_picker1 = <View> {
@@ -2430,7 +2430,7 @@ live_design! {
                         <RoundedView> {
                             width: Fit, height: Fit,
                             padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },
-                            draw_bg: { color: #2b2d33, border_size: 1.0, border_color: #4a4d55, border_radius: 3.0 }
+                            draw_bg: { color: #2b2e31, border_size: 1.0, border_color: #4a4e52, border_radius: 3.0 }
                             tooltip_label = <Label> {
                                 width: Fit,
                                 draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }, color: #e4e5e8 }
@@ -2762,6 +2762,7 @@ impl App {
             crawrad_runtime_makepad::look::font_face(cx, &text, bold, italic);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Toggle);
         }
+        self.ui.radio_button(id!(radio_button1)).set_text(cx, &self.form.radio_button1.text);
         if let Some(mut inner) = self.ui.radio_button(id!(radio_button1)).borrow_mut() {
             let is_active = inner.animator_in_state(cx, id!(active.on));
             if is_active != self.form.radio_button1.checked {
@@ -3095,6 +3096,7 @@ impl App {
             self.form.panel1.corner_radius,
             self.form.panel1.border_color.to_f32(),
         );
+        self.ui.label(id!(panel1.label)).set_text(cx, &self.form.panel1.text);
         self.ui.widget(id!(group_box1)).set_visible(cx, self.form.group_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(group_box1), self.form.group_box1.enabled);
         self.ui.widget(id!(group_box1_dim)).set_visible(cx, self.form.group_box1.visible && !self.form.group_box1.enabled);
@@ -3111,6 +3113,7 @@ impl App {
             let rgba = if self.form.group_box1.parent_color { [0.0; 4] } else { self.form.group_box1.color.to_f32() };
             crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(group_box1)), rgba, false);
         }
+        self.ui.widget(id!(group_box1.title)).set_text(cx, &self.form.group_box1.text);
         self.ui.widget(id!(category_panel1)).set_visible(cx, self.form.category_panel1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(category_panel1), self.form.category_panel1.enabled);
         self.ui.widget(id!(category_panel1_dim)).set_visible(cx, self.form.category_panel1.visible && !self.form.category_panel1.enabled);
@@ -3923,6 +3926,9 @@ impl AppMain for App {
         }
         let text_box_key = crawrad_runtime_makepad::keys::text_box_enter(cx, &[self.ui.widget(id!(memo1))], &[self.ui.widget(id!(edit1)), self.ui.widget(id!(mask_edit1)), self.ui.widget(id!(date_time_picker1_edit))], event);
         let event = text_box_key.as_ref().unwrap_or(event);
+        if let Event::Startup = event {
+            crawrad_runtime_makepad::caption::make_room(cx, &self.ui, dvec2(1580.0, 872.0));
+        }
         crawrad_runtime_makepad::window::keep_off_taskbar();
         if let Event::WindowGeomChange(e) = event {
             crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);

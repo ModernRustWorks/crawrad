@@ -91,7 +91,7 @@ pub fn scaffold_app_rs(alvo: AlvoGerador, nome: &str, template_id: &str) -> Opti
                         }}\n            \
                         inspector_window = <Window> {{\n                \
                             window: {{ inner_size: vec2(360.0, 500.0), title: \"Inspector\" }},\n                \
-                            pass: {{ clear_color: #x26262e }},\n                \
+                            pass: {{ clear_color: #x26282a }},\n                \
                             body = <View> {{\n                    \
                                 width: Fill, height: Fill,\n                    \
                                 flow: Down, padding: 12.0,\n                    \

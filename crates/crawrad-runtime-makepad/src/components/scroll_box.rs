@@ -5,7 +5,7 @@ use makepad_widgets::Rect;
 use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::components::bar::{Bars, ScrollBarState, paint_inner_bars};
-use crate::components::comum::{MAKEPAD_BORDER, MAKEPAD_WIDGET_INPUT};
+use crate::components::comum::{MAKEPAD_PANEL_BORDER, MAKEPAD_SCROLL_SURFACE};
 use crate::components::{ComponentDrawing, Scene};
 use crawrad_note::note;
 
@@ -22,14 +22,14 @@ impl ComponentDrawing for Desenho {
 
     #[note("components-scroll-box-desenho-draw")]
     fn draw(&self, p: &mut Brush, _c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
+        p.rounded_box(r, MAKEPAD_SCROLL_SURFACE, MAKEPAD_PANEL_BORDER, 2.0);
     }
 
     /// It fills its own rectangle, so it is what shows behind a control
     /// standing on it -- the floating label of #33 cuts the field's border in
     /// this colour.
     fn fills_background(&self) -> Option<[f32; 4]> {
-        Some(MAKEPAD_WIDGET_INPUT)
+        Some(MAKEPAD_SCROLL_SURFACE)
     }
 
     fn draws_over_children(&self) -> bool {

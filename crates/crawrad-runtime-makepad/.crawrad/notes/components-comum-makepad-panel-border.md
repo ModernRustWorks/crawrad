@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_PANEL_BORDER"
 tags: []
-signature: "pub const MAKEPAD_PANEL_BORDER : [f32 ; 4] = rgb (0x6E , 0x72 , 0x90)"
+signature: "pub const MAKEPAD_PANEL_BORDER : [f32 ; 4] = rgb (0x56 , 0x5A , 0x5F)"
 ---
 
 The border of a container. Mirrors RXP's `PAINEL_BORDA`.

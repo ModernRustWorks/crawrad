@@ -28,7 +28,7 @@ live_design! {
         width: Fill, height: Fill,
         draw_cell: {
             color: #00000000,
-            border_color: (CRAWRAD_COLOR_SCROLL_BORDER)
+            border_color: (CRAWRAD_COLOR_BORDER)
         }
         draw_cell_current: {
             color: #3a598c,
@@ -466,8 +466,8 @@ impl Widget for CrawradPagination {
         }
 
         let mut current_fg = vec4(1.0, 1.0, 1.0, alpha);
-        let mut normal_fg = vec4(0.804, 0.839, 0.957, alpha); // #cdd6f4
-        let disabled_fg = vec4(0.424, 0.439, 0.525, alpha); // #6c7086
+        let mut normal_fg = vec4(0.875, 0.882, 0.894, alpha); // #dfe1e4
+        let disabled_fg = vec4(0.486, 0.506, 0.525, alpha); // #7c8186
 
         if look.text[3] > 0 {
             let custom_fg = vec4(

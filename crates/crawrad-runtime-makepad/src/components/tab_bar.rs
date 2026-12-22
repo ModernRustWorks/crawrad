@@ -15,7 +15,7 @@ pub const CLASS: &str = "TabBar";
 pub struct Drawing;
 
 const BG_COLOR: [f32; 4] = [0.176, 0.180, 0.196, 1.0]; // #2d2e32
-const BORDER_COLOR: [f32; 4] = [0.227, 0.235, 0.255, 1.0]; // #3a3c41
+const BORDER_COLOR: [f32; 4] = [0.227, 0.235, 0.255, 1.0]; // #3a3d40
 const ACCENT_COLOR: [f32; 4] = [1.0, 0.541, 0.333, 1.0]; // #ff8a55
 const INACTIVE_COLOR: [f32; 4] = [0.647, 0.659, 0.678, 1.0]; // #a5a8ad
 

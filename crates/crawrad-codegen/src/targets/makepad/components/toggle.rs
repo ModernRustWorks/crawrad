@@ -94,7 +94,7 @@ impl MakepadComponentCodegen for ToggleCodegen {
         Ok(format!(
             "            {name} = <Toggle> {{\n\
              \x20               {pos}\n\
-             \x20               width: {w}, height: {h}\n\
+             \x20               width: {w}, height: {h}, align: {{ y: 0.5 }}\n\
              \x20               text: \"{caption}\"\n\
              \x20           }}\n"
         ))

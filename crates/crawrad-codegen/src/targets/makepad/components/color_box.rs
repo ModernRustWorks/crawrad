@@ -116,7 +116,9 @@ impl MakepadComponentCodegen for ColorBoxCodegen {
         //
         // It is now `flow: Overlay`, the idiom already proven on the makepad
         // SpinEdit: the `DropDown` takes the whole control and keeps its own
-        // theme surface, and the swatch paints OVER it, inside its left edge.
+        // outline, and the swatch paints OVER it, inside its left edge. The
+        // face is a view of its own below: makepad draws the chevron UNDER the
+        // drop-down's fill, so only a clear fill shows it.
         // In an Overlay the later child draws above the earlier one, so the
         // field is emitted first. The `DropDown`'s own padding is
         // `<THEME_MSPACE_1> { left: (THEME_SPACE_2), right: 22.5 }`
@@ -135,7 +137,8 @@ impl MakepadComponentCodegen for ColorBoxCodegen {
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Overlay, align: {{ x: 0.0, y: 0.5 }}\n\
-             \x20               {name}_list = <DropDown> {{ width: Fill, height: Fill, margin: 0.0, align: {{ x: 0.0, y: 0.5 }}, padding: {{ top: 0.0, bottom: 0.0, left: {label_left:.1}, right: 22.5 }}, labels: [{labels}] }}\n\
+             \x20               {name}_face = <RoundedView> {{ width: Fill, height: Fill, draw_bg: {{ color: (CRAWRAD_COLOR_INPUT_BG), border_radius: (THEME_CORNER_RADIUS) }} }}\n\
+             \x20               {name}_list = <DropDown> {{ width: Fill, height: Fill, margin: 0.0, draw_bg: {{ color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000 }}, align: {{ x: 0.0, y: 0.5 }}, padding: {{ top: 0.0, bottom: 0.0, left: {label_left:.1}, right: 22.5 }}, labels: [{labels}] }}\n\
              \x20               {name}_swatch = <RoundedView> {{ width: {SWATCH:.1}, height: {SWATCH:.1}, margin: {{ left: {GUTTER:.1} }}, show_bg: true, draw_bg: {{ color: #000, border_radius: 2.0 }} }}\n\
              \x20           }}\n"
         ))

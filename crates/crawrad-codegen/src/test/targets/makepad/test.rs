@@ -549,12 +549,7 @@ fn panel_groupbox_combobox_emitem_dsl_correto_e_acoes() {
 
     // Styled GroupBox with header
     assert!(designer_rs.conteudo.contains("group_box1 = <View>"));
-    assert!(
-        designer_rs
-            .conteudo
-            .contains("draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }")
-    );
-    assert!(designer_rs.conteudo.contains("title = <Label>"));
+    assert!(designer_rs.conteudo.contains("title = <CrawradGroupFrame>"));
     assert!(designer_rs.conteudo.contains("text: \"Personal Data\""));
 
     // the ComboBox is our own widget: items and selection come from the form
@@ -3895,7 +3890,6 @@ fn the_patch_takes_the_colour_of_what_the_app_paints_behind_the_field() {
     // container's own emitter wrote into the DSL
     for (class, fill) in [
         ("Panel", components::panel::BACKGROUND),
-        ("GroupBox", components::group_box::BACKGROUND),
         ("ScrollBox", components::scroll_box::BACKGROUND),
     ] {
         let src = edit_with_label_inside(class);
@@ -3911,6 +3905,12 @@ fn the_patch_takes_the_colour_of_what_the_app_paints_behind_the_field() {
              match nothing"
         );
     }
+
+    // a GroupBox paints nothing of its own (#420): what shows is the form
+    assert_eq!(
+        patch(&edit_with_label_inside("GroupBox")),
+        crate::targets::makepad::drawing::FORM_BG_COLOR
+    );
 }
 
 /// The same field, but inside a container of the given class.

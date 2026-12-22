@@ -414,11 +414,8 @@ fn cobrar(alvo: &Alvo) {
 /// shifts to the runtime crate. **Fixing eighteen
 /// fields within an architecture being phased out means paying twice.**
 ///
-/// So the number stays visible as the metric: **9 today, zero in the end.**
+/// So the number stays visible as the metric: **6 today, zero in the end.**
 const DIVIDA_MAKEPAD: &[&str] = &[
-    "GroupBox.text",
-    "Panel.text",
-    "RadioButton.text",
     "ScrollBar.large_change",
     "ScrollBox.auto_scroll",
     "ScrollBox.horz_scroll_bar",
@@ -518,7 +515,7 @@ fn every_state_field_is_read_by_the_drawing_makepad() {
 
     assert_eq!(
         medida.len(),
-        9,
+        6,
         "Makepad debt changed size and both checks above \
          passed — this only happens if the sweep stopped measuring"
     );

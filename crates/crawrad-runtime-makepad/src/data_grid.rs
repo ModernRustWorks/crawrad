@@ -35,16 +35,16 @@ live_design! {
             color_down: #18181f,
             color_empty: #18181f,
             border_radius: 3.0,
-            border_color_1: #4a4e5a,
-            border_color_1_hover: #4a4e5a,
+            border_color_1: #4a4e52,
+            border_color_1_hover: #4a4e52,
             border_color_1_focus: #7aa7ff,
-            border_color_1_down: #4a4e5a,
-            border_color_1_empty: #4a4e5a,
-            border_color_2: #4a4e5a,
-            border_color_2_hover: #4a4e5a,
+            border_color_1_down: #4a4e52,
+            border_color_1_empty: #4a4e52,
+            border_color_2: #4a4e52,
+            border_color_2_hover: #4a4e52,
             border_color_2_focus: #7aa7ff,
-            border_color_2_down: #4a4e5a,
-            border_color_2_empty: #4a4e5a,
+            border_color_2_down: #4a4e52,
+            border_color_2_empty: #4a4e52,
         }
         draw_text: {
             color: #dfe1e5,
@@ -59,14 +59,14 @@ live_design! {
             color_hover: #26282b,
             color_down: #2e436b,
             color_focus: #18181f,
-            border_color_1: #4a4e5a,
-            border_color_2: #4a4e5a,
-            border_color_1_hover: #4a4e5a,
-            border_color_2_hover: #4a4e5a,
-            border_color_1_down: #4a4e5a,
-            border_color_2_down: #4a4e5a,
-            border_color_1_focus: #4a4e5a,
-            border_color_2_focus: #4a4e5a,
+            border_color_1: #4a4e52,
+            border_color_2: #4a4e52,
+            border_color_1_hover: #4a4e52,
+            border_color_2_hover: #4a4e52,
+            border_color_1_down: #4a4e52,
+            border_color_2_down: #4a4e52,
+            border_color_1_focus: #4a4e52,
+            border_color_2_focus: #4a4e52,
             border_radius: 3.0
         }
         draw_text: {
@@ -80,22 +80,22 @@ live_design! {
         visible: false,
         width: Fill, height: 22.0,
         draw_bg: {
-            color: #1e1e2e,
+            color: #1f2123,
             color_hover: #2e436b,
             color_down: #24324a,
-            color_focus: #1e1e2e,
-            border_color_1: #45475a,
-            border_color_2: #45475a,
+            color_focus: #1f2123,
+            border_color_1: #4a4e52,
+            border_color_2: #4a4e52,
             border_color_1_hover: #7aa7ff,
             border_color_2_hover: #7aa7ff,
             border_color_1_down: #7aa7ff,
             border_color_2_down: #7aa7ff,
-            border_color_1_focus: #45475a,
-            border_color_2_focus: #45475a,
+            border_color_1_focus: #4a4e52,
+            border_color_2_focus: #4a4e52,
             border_radius: 2.0
         }
         draw_text: {
-            color: #cdd6f4,
+            color: #dfe1e4,
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         text: ""
@@ -108,7 +108,7 @@ live_design! {
         visible: false,
         width: Fill, height: 22.0,
         show_bg: true,
-        draw_bg: { color: #1e1e2e }
+        draw_bg: { color: #1f2123 }
         btn = <Button> {
             width: Fill, height: Fill,
             margin: 0.0,
@@ -130,7 +130,7 @@ live_design! {
                 border_radius: 0.0
             }
             draw_text: {
-                color: #cdd6f4,
+                color: #dfe1e4,
                 text_style: <THEME_FONT_CODE> { font_size: 9.0 }
             }
             text: ""
@@ -164,7 +164,7 @@ live_design! {
     BoxedView = <View> {
         show_bg: true,
         draw_bg: {
-            instance border_color: #6e7290
+            instance border_color: #4a4e52
             fn pixel(self) -> vec4 {
                 let px = self.pos * self.rect_size;
                 if px.x < 1.0 || px.y < 1.0 || px.x > self.rect_size.x - 1.0 || px.y > self.rect_size.y - 1.0 {
@@ -196,7 +196,7 @@ live_design! {
             width: 14.0, height: 14.0,
             flow: Overlay,
             align: { x: 0.5, y: 0.5 },
-            draw_bg: { color: #181825 }
+            draw_bg: { color: #17181a }
             cb_check = <View> {
                 visible: false,
                 width: 8.0, height: 8.0,
@@ -211,7 +211,7 @@ live_design! {
             width: Fill, height: 16.0,
             flow: Overlay,
             align: { x: 0.5, y: 0.5 },
-            draw_bg: { color: #181825 }
+            draw_bg: { color: #17181a }
             // The fill grows from the LEFT edge (the track's centre align is for the label).
             pb_fill_row = <View> {
                 width: Fill, height: Fill,
@@ -226,7 +226,7 @@ live_design! {
                 width: Fit, height: Fit,
                 align: { x: 0.5, y: 0.5 },
                 draw_text: {
-                    color: #cdd6f4,
+                    color: #dfe1e4,
                     text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                 }
                 text: ""
@@ -659,13 +659,13 @@ live_design! {
                     visible: false,
                     width: 160.0, height: 200.0,
                     flow: Overlay,
-                    draw_bg: { border_color: #45475a, color: #1e1e2e }
+                    draw_bg: { border_color: #4a4e52, color: #1f2123 }
 
                     lbl_loading = <Label> {
                         width: Fill, height: Fit,
                         padding: 8.0,
                         draw_text: {
-                            color: #cdd6f4,
+                            color: #dfe1e4,
                             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                         }
                         text: ""
@@ -677,7 +677,7 @@ live_design! {
                             width: Fill, height: 22.0, margin: { left: 6.0 },
                             align: { x: 0.0, y: 0.5 },
                             draw_text: {
-                                color: #cdd6f4,
+                                color: #dfe1e4,
                                 text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                             }
                         }
@@ -909,7 +909,7 @@ live_design! {
                 // has no `visible`: the box hides it all.
                 lookup_box = <BoxedView> { visible: false, width: Fill, height: Fit, flow: Down,
                     padding: 1.0,
-                    draw_bg: { color: #1e1e2e, border_color: #4a5470 }
+                    draw_bg: { color: #1f2123, border_color: #4a5470 }
                     lookup_header = <Label> {
                         // 16 + the 4 of padding = LOOKUP_LINE_HEIGHT: padding adds to a fixed height.
                         width: Fill, height: 16.0,
@@ -950,7 +950,7 @@ live_design! {
                             flow: Down,
                             padding: { left: 2.0, right: 2.0 },
                             show_bg: true,
-                            draw_bg: { color: #262838 }
+                            draw_bg: { color: #282b2e }
                             lk_thumb = <View> {
                                 width: Fill, height: 20.0,
                                 show_bg: true,
@@ -3626,7 +3626,7 @@ impl Widget for CrawradDataGrid {
                                             let bg = if start + idx == lookup_list.highlighted {
                                                 vec4(0.18, 0.263, 0.42, 1.0)
                                             } else {
-                                                vec4(0.118, 0.118, 0.18, 1.0)
+                                                vec4(0.122, 0.129, 0.137, 1.0)
                                             };
                                             row.apply_over(cx, live! { draw_bg: { color: (bg) } });
                                         }

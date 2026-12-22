@@ -127,7 +127,7 @@ pub fn apply(cx: &mut Cx, drawer: &WidgetRef, side: &str) {
         cx,
         live! {
             draw_bg: {
-                color: (vec4(0.184, 0.184, 0.271, 1.0)),
+                color: (vec4(0.165, 0.173, 0.180, 1.0)),
             }
         },
     );

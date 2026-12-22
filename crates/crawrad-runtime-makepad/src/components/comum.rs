@@ -5,7 +5,7 @@
 //! The visual contract here is `crawrad-runtime-egui` (the RXP), and behind
 //! it a classic RAD IDE. However, RXP paints on a LIGHT paper (`PAPEL`,
 //! `#F0F0F0`) and this canvas paints on a DARK paper
-//! ([`MAKEPAD_PAPER`], `#252538`) — copying the hex from there would yield black
+//! ([`MAKEPAD_PAPER`], `#242424`) — copying the hex from there would yield black
 //! text on near-black. ADR 0013 already answers this: the shared
 //! drawing *"does not freeze any color"*.
 //!
@@ -38,16 +38,16 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
 pub const MAKEPAD_BG: [f32; 4] = rgb(0x1D, 0x1F, 0x20);
 
 #[note("components-comum-makepad-paper")]
-pub const MAKEPAD_PAPER: [f32; 4] = rgb(0x25, 0x25, 0x38);
+pub const MAKEPAD_PAPER: [f32; 4] = rgb(0x24, 0x24, 0x24);
 
 #[note("components-comum-makepad-grid")]
-pub const MAKEPAD_GRID: [f32; 4] = rgb(0x7A, 0x7F, 0x9A);
+pub const MAKEPAD_GRID: [f32; 4] = rgb(0x73, 0x78, 0x7D);
 
 #[note("components-comum-makepad-grid-faint")]
-pub const MAKEPAD_GRID_FAINT: [f32; 4] = rgb(0x52, 0x55, 0x6B);
+pub const MAKEPAD_GRID_FAINT: [f32; 4] = rgb(0x52, 0x56, 0x5A);
 
 #[note("components-comum-makepad-snap-pointer")]
-pub const MAKEPAD_SNAP_POINTER: [f32; 4] = rgb(0x9A, 0x9E, 0xB5);
+pub const MAKEPAD_SNAP_POINTER: [f32; 4] = rgb(0x9E, 0xA2, 0xA6);
 
 #[note("components-comum-makepad-snap")]
 pub const MAKEPAD_SNAP: [f32; 4] = rgb(0xDE, 0x5A, 0x2B);
@@ -80,16 +80,21 @@ pub const fn snap_button_look(on: bool) -> [[f32; 4]; 3] {
 pub const MAKEPAD_WIDGET: [f32; 4] = crate::shared_theme::ROLE_SURFACE;
 
 #[note("components-comum-makepad-widget-input")]
-pub const MAKEPAD_WIDGET_INPUT: [f32; 4] = rgb(0x18, 0x18, 0x25);
+pub const MAKEPAD_WIDGET_INPUT: [f32; 4] = rgb(0x17, 0x18, 0x1A);
 
 #[note("components-comum-makepad-border")]
 pub const MAKEPAD_BORDER: [f32; 4] = crate::shared_theme::ROLE_BORDER;
 
+/// What a ScrollBox paints behind its children: a step below the form, so the
+/// fields on it still read as fields (#420).
+#[note("components-comum-makepad-scroll-surface")]
+pub const MAKEPAD_SCROLL_SURFACE: [f32; 4] = rgb(0x1F, 0x21, 0x23);
+
 #[note("components-comum-makepad-panel")]
-pub const MAKEPAD_PANEL: [f32; 4] = rgb(0x2F, 0x2F, 0x45);
+pub const MAKEPAD_PANEL: [f32; 4] = rgb(0x2A, 0x2C, 0x2E);
 
 #[note("components-comum-makepad-panel-border")]
-pub const MAKEPAD_PANEL_BORDER: [f32; 4] = rgb(0x6E, 0x72, 0x90);
+pub const MAKEPAD_PANEL_BORDER: [f32; 4] = rgb(0x56, 0x5A, 0x5F);
 
 #[note("components-comum-makepad-selection")]
 pub const MAKEPAD_SELECTION: [f32; 4] = rgb(0x3A, 0x5A, 0x8C);
@@ -110,13 +115,13 @@ pub const MAKEPAD_TEXT_DIM: [f32; 4] = crate::shared_theme::ROLE_TEXT_DIM;
 // is one step LIGHTER than its dark surface, and here as well.
 
 #[note("components-comum-makepad-regua-fundo")]
-pub const MAKEPAD_REGUA_FUNDO: [f32; 4] = rgb(0x2B, 0x2B, 0x3E);
+pub const MAKEPAD_REGUA_FUNDO: [f32; 4] = rgb(0x2B, 0x2D, 0x2F);
 
 #[note("components-comum-makepad-regua-traco")]
-pub const MAKEPAD_REGUA_TRACO: [f32; 4] = rgb(0x8A, 0x8F, 0xA8);
+pub const MAKEPAD_REGUA_TRACO: [f32; 4] = rgb(0x8D, 0x91, 0x96);
 
 #[note("components-comum-makepad-regua-texto")]
-pub const MAKEPAD_REGUA_TEXTO: [f32; 4] = rgb(0xC8, 0xCE, 0xE4);
+pub const MAKEPAD_REGUA_TEXTO: [f32; 4] = rgb(0xCD, 0xD0, 0xD3);
 
 #[note("components-comum-makepad-regua-ponteiro")]
 pub const MAKEPAD_REGUA_PONTEIRO: [f32; 4] = MAKEPAD_ACCENT;
@@ -243,7 +248,7 @@ pub const MAKEPAD_NAO_VISUAL_TEXTO: [f32; 4] = rgb(0x20, 0x40, 0x60);
 // reason is fundamental, not taste: the top three paint the BADGE, which carries its
 // own light background and therefore reads over any canvas; the name is written
 // directly onto the form's PAPER. RXP's paper is light and this one is dark
-// (`MAKEPAD_PAPER`, #252538) — #404040 from there would end up black on near-black,
+// (`MAKEPAD_PAPER`, #242424) — #404040 from there would end up black on near-black,
 // unreadable. What the name IS in both is "secondary text", and the token serving
 // that role in this theme is `MAKEPAD_TEXT_DIM`.
 pub const MAKEPAD_NOME_NAO_VISUAL: [f32; 4] = MAKEPAD_TEXT_DIM;

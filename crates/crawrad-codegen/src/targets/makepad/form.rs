@@ -389,6 +389,15 @@ fn form_designer_rs_inner(
         Some(crawrad_ir::Value::Enum(s)) if s == "wsMinimized" => Some("MinimizeWindow"),
         _ => None,
     };
+    // The title bar is drawn inside the window: the form keeps its height (#420).
+    if is_main {
+        app.handle.push_str(&format!(
+            "        if let Event::Startup = event {{\n\
+             \x20           crawrad_runtime_makepad::caption::make_room(cx, &self.ui, dvec2({:.1}, {:.1}));\n\
+             \x20       }}\n",
+            rect_form.w, rect_form.h
+        ));
+    }
     // Maximized within the work area (#405): tried on every event until the
     // window is there to take it -- the first geometry event comes before
     // the window is visible, and the next may already be a maximize. The
@@ -1355,7 +1364,7 @@ pub fn background_behind(doc: &Document, node_id: &str) -> String {
         // The question is NOT the RAD `ParentColor` one. A `Panel` with
         // `ParentColor` on still paints its own chrome in the generated app,
         // and a field on it has THAT behind it -- measured in pixels on
-        // 06/12/2026, when the patch came out #242424 over a #252538 panel.
+        // 06/12/2026, when the patch came out #242424 over a purple panel.
         // So the class answers, with the same constant its emitter writes.
         if let Some(codegen) = super::components::for_class(&n.class)
             && let Some(fill) = codegen.fills_background(n)

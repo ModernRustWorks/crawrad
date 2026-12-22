@@ -231,19 +231,19 @@ fn disabled_text_is_dimmed_but_never_painted_in_a_surface_colour() {
 }
 
 /// The component colours moved from the emitters to the theme (#313) so that
-/// the browser could have light ones. On the dark theme they are the numbers
-/// the emitters always wrote.
+/// the browser could have light ones. The dark ones are one neutral family
+/// (#420): the purple the emitters wrote sat beside Makepad's grey.
 #[test]
-fn the_dark_component_colours_are_the_ones_the_emitters_wrote() {
+fn the_dark_component_colours_are_the_neutral_ones() {
     let dark = include_str!("../../theme_dark.rs");
     for (name, colour) in [
         ("FORM_BG", "#242424"),
-        ("PANEL_BG", "#252538"),
-        ("SURFACE_ALT", "#1e1e2e"),
-        ("INPUT_BG", "#181825"),
-        ("BORDER", "#3b3b4f"),
+        ("PANEL_BG", "#2a2c2e"),
+        ("SURFACE_ALT", "#1f2123"),
+        ("INPUT_BG", "#17181a"),
+        ("BORDER", "#7c8187"),
         ("TAB_ACTIVE_FG", "#89b4fa"),
-        ("TOOL_BAR_BG", "#2d3139"),
+        ("TOOL_BAR_BG", "#2a2c2e"),
         ("TOAST_BG", "#f0f1f3"),
     ] {
         let line = format!("pub CRAWRAD_COLOR_{name} = {colour}\n");
@@ -268,4 +268,36 @@ fn both_themes_name_the_same_component_colours() {
     let light = names(include_str!("../../theme_light.rs"));
     assert!(!dark.is_empty());
     assert_eq!(dark, light);
+}
+
+/// What the designer paints a control nobody coloured with is what the
+/// application's theme gives it (#420).
+#[test]
+fn the_designer_paints_with_the_colours_of_the_apps_theme() {
+    let theme = include_str!("../../theme_dark.rs");
+    for (token, role) in [
+        (MAKEPAD_PAPER, "CRAWRAD_COLOR_FORM_BG"),
+        (MAKEPAD_WIDGET, "THEME_COLOR_OUTSET"),
+        (MAKEPAD_WIDGET, "CRAWRAD_COLOR_BTN_BG"),
+        (MAKEPAD_WIDGET_INPUT, "THEME_COLOR_INSET"),
+        (MAKEPAD_WIDGET_INPUT, "CRAWRAD_COLOR_INPUT_BG"),
+        (MAKEPAD_BORDER, "THEME_COLOR_BEVEL_OUTSET_1"),
+        (MAKEPAD_BORDER, "THEME_COLOR_BEVEL_INSET_1"),
+        (MAKEPAD_BORDER, "CRAWRAD_COLOR_BORDER"),
+        (MAKEPAD_PANEL, "CRAWRAD_COLOR_PANEL_BG"),
+        (MAKEPAD_PANEL, "CRAWRAD_COLOR_CHROME_BG"),
+        (MAKEPAD_PANEL, "CRAWRAD_COLOR_TOOL_BAR_BG"),
+        (MAKEPAD_PANEL, "CRAWRAD_COLOR_STATUS_BAR_BG"),
+        (MAKEPAD_SCROLL_SURFACE, "CRAWRAD_COLOR_SURFACE_ALT"),
+        (MAKEPAD_PANEL_BORDER, "CRAWRAD_COLOR_CHROME_BORDER"),
+        (MAKEPAD_TEXT, "THEME_COLOR_LABEL_INNER"),
+        (MAKEPAD_TEXT, "THEME_COLOR_LABEL_OUTER"),
+        (MAKEPAD_TEXT, "THEME_COLOR_TEXT"),
+        (MAKEPAD_TEXT, "CRAWRAD_COLOR_TEXT_MAIN"),
+        (MAKEPAD_TEXT_DIM, "CRAWRAD_COLOR_MUTED_TEXT"),
+    ] {
+        let [r, g, b, _] = token.map(|v| (v * 255.0).round() as u8);
+        let line = format!("pub {role} = #{r:02x}{g:02x}{b:02x}\n");
+        assert!(theme.contains(&line), "the theme has no `{}`", line.trim());
+    }
 }
