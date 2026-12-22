@@ -218,7 +218,7 @@ pub fn pending_review_result(
     answer["additions"] = json!(additions);
     answer["deletions"] = json!(deletions);
     let said = format!(
-        "Edit proposed for '{path_str}' (predicted hash: {predicted_hash}). Awaiting human review in editor."
+        "Edit proposed for '{path_str}' (predicted hash: {predicted_hash}). Awaiting review in the editor: review.accept lands it in the editor's buffer, then file.save writes it to disk (review.reject drops it)."
     );
     ToolCallResult::success_json(answer, said)
 }

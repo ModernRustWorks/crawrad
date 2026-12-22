@@ -4,7 +4,7 @@
 //! to type into, and the three things that had to come with turning the flag off —
 //! is in the shell module notes, under *The editor is an editor*.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use super::*;
 use {super::source::Center, crate::ide_app::tema::rgba_to_vec4};
@@ -16,7 +16,7 @@ impl IdeApp {
         crawrad_host::navigation::editable_file(
             self.host.center() == Center::Code,
             aberto,
-            aberto.is_some_and(Path::is_file),
+            aberto.is_some_and(|p| p.is_file() || self.host.buffer(p).is_some()),
             crawrad_codegen::SUFIXO_GERADO,
         )
     }
@@ -266,7 +266,7 @@ impl IdeApp {
             return false;
         };
         let bytes = self.encoding_na_vista.to_bytes(&texto);
-        match std::fs::write(&arquivo, bytes) {
+        match crawrad_host::document::write_creating_folders(&arquivo, &bytes) {
             Ok(()) => {
                 self.host.remove_buffer(&arquivo);
                 self.base_na_vista = texto.clone();
