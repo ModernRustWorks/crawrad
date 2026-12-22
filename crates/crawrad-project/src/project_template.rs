@@ -394,7 +394,7 @@ pub fn create_project_template_with_options(
 
 /// Appends only missing lines from `template_content` to an existing `.gitignore`
 /// while preserving existing content and order, and ending with a newline.
-fn merge_gitignore(folder: &Path, template_content: &str) -> Result<(), String> {
+pub(crate) fn merge_gitignore(folder: &Path, template_content: &str) -> Result<(), String> {
     let path = folder.join(".gitignore");
     if !path.exists() {
         return write_file(folder, ".gitignore", template_content);
@@ -650,7 +650,11 @@ fn write_package(
     if app_icon {
         write_app_icon(folder)?;
     }
-    patch_group_platform(folder)
+    patch_group_platform(folder)?;
+    // Before the first commit can take the paths. A failure leaves them, the
+    // project builds here all the same, and Generate retries and reports it.
+    let _ = crate::generator::pin_crates(folder);
+    Ok(())
 }
 
 pub(crate) fn starter_game_flow() -> crawrad_game::Flow {

@@ -199,14 +199,24 @@ pub fn lib_rs(draft: &ComponentDraft) -> String {
     let mut out = String::new();
     out.push_str("use crawrad_component_derive::Component;\n\n");
     out.push_str(&format!("/// The `{name}` component.\n"));
-    out.push_str("#[derive(Component, Debug, Clone, PartialEq)]\n");
+    // A derived `Default` starts every field empty, so it only serves when
+    // that is what the draft asks for; otherwise it is written out below.
+    let starts_empty = draft.props.iter().all(|prop| {
+        let value = format_default_for_attr(&prop.ty, &prop.default);
+        matches!(value.as_str(), "\"\"" | "0" | "0.0" | "false")
+    });
+    let default = if starts_empty { "Default, " } else { "" };
+    out.push_str(&format!(
+        "#[derive(Component, {default}Debug, Clone, PartialEq)]\n"
+    ));
     let prefix = name.to_lowercase();
     out.push_str(&format!(
         "#[crawrad(inherits = \"{base}\", palette = \"My components\", prefix = \"{prefix}\", size = (120.0, 24.0))]\n"
     ));
 
     if draft.props.is_empty() {
-        out.push_str(&format!("pub struct {name} {{\n}}\n"));
+        out.push_str(&format!("pub struct {name} {{}}\n"));
+        out.push_str(&hooks(draft));
         return out;
     }
 
@@ -230,7 +240,39 @@ pub fn lib_rs(draft: &ComponentDraft) -> String {
         out.push_str(&format!("    pub {p_name}: {p_ty},\n"));
     }
     out.push_str("}\n");
+    if !starts_empty {
+        out.push_str(&format!(
+            "\nimpl Default for {name} {{\n    fn default() -> Self {{\n        Self {{\n"
+        ));
+        for prop in &draft.props {
+            let value = format_default_for_attr(&prop.ty, &prop.default);
+            let value = match prop.ty.as_str() {
+                "String" => format!("{value}.into()"),
+                _ => value,
+            };
+            out.push_str(&format!("            {}: {value},\n", prop.name.trim()));
+        }
+        out.push_str("        }\n    }\n}\n");
+    }
+    out.push_str(&hooks(draft));
     out
+}
+
+/// The base whose generated code calls back into the component.
+const HOOKED_BASE: &str = "SpinEdit";
+
+/// What the app calls on a component that inherits [`HOOKED_BASE`]: how the
+/// value is shown, read and followed. Empty for any other base.
+fn hooks(draft: &ComponentDraft) -> String {
+    if draft.base != HOOKED_BASE {
+        return String::new();
+    }
+    format!(
+        "\n/// How the value is shown (`display`), read (`parse`) and followed (`changed`).\n\
+         /// Each one already works; write the ones you want different.\n\
+         impl crawrad_runtime::SpinEditHooks for {} {{}}\n",
+        draft.name
+    )
 }
 
 fn format_default_for_attr(ty: &str, default: &str) -> String {
@@ -284,6 +326,13 @@ pub fn cargo_toml(draft: &ComponentDraft) -> String {
     };
     let component = sdk("crawrad-component");
     let derive = sdk("crawrad-component-derive");
+    let runtime = match draft.base == HOOKED_BASE {
+        true => format!(
+            "crawrad-runtime = {{ path = \"{}\" }}\n",
+            sdk("crawrad-runtime")
+        ),
+        false => String::new(),
+    };
     format!(
         r#"[package]
 name = "{crate_name}"
@@ -291,13 +340,12 @@ version = "0.1.0"
 edition = "2024"
 description = "{desc}"
 
-# Its own workspace: it lives inside the project folder but builds on its own.
 [workspace]
 
 [dependencies]
 crawrad-component = {{ path = "{component}" }}
 crawrad-component-derive = {{ path = "{derive}" }}
-
+{runtime}
 [lints.rust]
 unsafe_code = "forbid"
 "#
@@ -392,6 +440,11 @@ pub fn write(draft: &ComponentDraft, dir: &Path) -> Result<Vec<PathBuf>, String>
     let manifest_path = dir.join("manifest.json");
     std::fs::write(&manifest_path, manifest_content)
         .map_err(|e| format!("Failed to write '{}': {e}", manifest_path.display()))?;
+    if draft.scope == ComponentScope::Project {
+        crate::workspace::join_workspace(dir)?;
+    }
+    // Best effort: with the paths it had, it still builds on this machine.
+    let _ = crate::generator::pin_crates(dir);
 
     Ok(vec![cargo_path, lib_path, manifest_path])
 }

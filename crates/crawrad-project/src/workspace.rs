@@ -76,6 +76,40 @@ pub fn workspace_manifest(first_member: &str) -> String {
     )
 }
 
+/// Makes a component of the project part of the project's Cargo workspace.
+///
+/// One that says `[workspace]` itself is a second root inside the first, and
+/// Cargo refuses to build an app that depends on it ("multiple workspace
+/// roots"). `exclude` does not help: the folder is inside a member's. Only an
+/// empty `[workspace]` goes, the one the wizard used to write. Answers whether
+/// the component's manifest changed.
+///
+/// # Errors
+///
+/// When the component's manifest cannot be read as TOML or written.
+pub fn join_workspace(component: &Path) -> Result<bool, String> {
+    let above = component.ancestors().skip(1);
+    if !above.into_iter().any(is_workspace_root) {
+        return Ok(false);
+    }
+    let manifest = component.join(MANIFEST);
+    let fail = |e: String| format!("{}: {e}", manifest.display());
+    let text = std::fs::read_to_string(&manifest).map_err(|e| fail(e.to_string()))?;
+    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e| fail(format!("{e}")))?;
+    let own = doc.get("workspace").and_then(toml_edit::Item::as_table);
+    if !own.is_some_and(toml_edit::Table::is_empty) {
+        return Ok(false);
+    }
+    doc.remove("workspace");
+    std::fs::write(&manifest, doc.to_string()).map_err(|e| fail(e.to_string()))?;
+    Ok(true)
+}
+
+/// Whether `folder`'s manifest starts a Cargo workspace.
+pub(crate) fn is_workspace_root(folder: &Path) -> bool {
+    std::fs::read_to_string(folder.join(MANIFEST)).is_ok_and(|t| t.contains("[workspace]"))
+}
+
 #[note("workspace-workspace-list")]
 pub fn workspace_list(cargo_toml: &str, key: &str) -> Vec<String> {
     let mut in_workspace = false;
