@@ -22,7 +22,8 @@ impl ComponentDrawing for Desenho {
     // the value hierarchy required by the owner — without it the button and the text
     // field were the same dark rectangle.
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET, MAKEPAD_BORDER, 3.0);
+        let radius = p.medida(FIELD_RADIUS as f32);
+        p.rounded_box(r, MAKEPAD_WIDGET, MAKEPAD_BORDER, radius);
         let dentro = p.inset(r);
         p.write_caption(dentro, &c.text, text_color(c), true);
     }

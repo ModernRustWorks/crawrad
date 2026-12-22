@@ -70,7 +70,7 @@ impl ComponentDrawing for Drawing {
                 size: dvec2(box_size, box_size),
             };
 
-            p.rounded_box(check_rect, bg, border, 2.0);
+            p.rounded_box(check_rect, bg, border, 3.0);
 
             if checked.iter().any(|c| c == it) {
                 p.check(check_rect, text_col);

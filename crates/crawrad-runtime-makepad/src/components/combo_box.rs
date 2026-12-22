@@ -10,8 +10,21 @@ use crate::components::{ComponentDrawing, Scene, text_color};
 #[crawrad_note::note("components-combo-box-classe")]
 pub const CLASSE: &str = "ComboBox";
 
-#[crawrad_note::note("components-combo-box-largura-do-botao")]
-pub const LARGURA_DO_BOTAO: f32 = 16.0;
+/// The arrow of a field that opens a list, where the app draws it; answers its
+/// left edge, which is where the field's text has to stop.
+pub(crate) fn caret(p: &mut Brush, r: Rect, color: [f32; 4]) -> f64 {
+    let (w, h, from_right) = CARET;
+    let left = r.pos.x + r.size.x - p.medida(from_right);
+    let middle = dvec2(left + p.medida(w) * 0.5, r.pos.y + r.size.y * 0.5);
+    // the canvas's arrow fills 0.62 of its box across and half of it along
+    let size = dvec2(p.medida(w) / 0.62, p.medida(h) * 2.0);
+    let area = Rect {
+        pos: middle - size * 0.5,
+        size,
+    };
+    p.arrow(area, dvec2(0.0, 1.0), color);
+    left
+}
 
 #[crawrad_note::note("components-combo-box-desenho")]
 pub struct Desenho;
@@ -19,6 +32,10 @@ pub struct Desenho;
 impl ComponentDrawing for Desenho {
     fn class_name(&self) -> &'static str {
         CLASSE
+    }
+
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
     }
 
     // Closed, as it starts: the recessed field, the chosen item, and the arrow
@@ -35,21 +52,11 @@ impl ComponentDrawing for Desenho {
         // hangs on the frame. It floats over a chosen item and sits inside
         // the box while nothing is chosen.
         crate::components::edit::draw_field_frame(p, c, r, &escolhido, scene, true);
-        let lado = p.medida(LARGURA_DO_BOTAO).min(r.size.x * 0.5).max(6.0);
-        let botao = Rect {
-            pos: dvec2(r.pos.x + r.size.x - lado - 1.0, r.pos.y + 1.0),
-            size: dvec2(lado, (r.size.y - 2.0).max(1.0)),
-        };
-        p.rounded_box(botao, MAKEPAD_WIDGET, MAKEPAD_BORDER, 2.0);
-        p.arrow(
-            crate::components::bar::centered_square(botao),
-            dvec2(0.0, 1.0),
-            MAKEPAD_TEXT,
-        );
+        let left = caret(p, r, text_color(c));
         let dentro = p.inset(r);
         let campo = Rect {
             pos: dentro.pos,
-            size: dvec2((botao.pos.x - dentro.pos.x - 2.0).max(0.0), dentro.size.y),
+            size: dvec2((left - dentro.pos.x - 2.0).max(0.0), dentro.size.y),
         };
         p.write(campo, &escolhido, text_color(c), false);
     }

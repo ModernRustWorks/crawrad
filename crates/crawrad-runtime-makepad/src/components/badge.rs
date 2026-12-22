@@ -30,6 +30,10 @@ impl ComponentDrawing for Drawing {
         CLASS
     }
 
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
+    }
+
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
         let count = match c.props.get("count") {
             Some(Value::Int(i)) => *i,

@@ -166,6 +166,12 @@ pub trait ComponentDrawing: Sync {
     #[note("components-drawing-componentdrawing-draw")]
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene);
 
+    /// The size the app's widget writes in when nobody chose a font, for a
+    /// class that does not write in the theme's.
+    fn own_points(&self) -> Option<f32> {
+        None
+    }
+
     #[note("components-drawing-componentdrawing-clips-to-own-box")]
     fn clips_to_own_box(&self) -> bool {
         true

@@ -81,6 +81,8 @@ pub struct Content<'a> {
     pub color: [f32; 4],
     /// Which line is chosen, if any.
     pub selected: Option<usize>,
+    /// Are these the rows of a tree, which mark branches and leaves?
+    pub tree: bool,
 }
 
 #[note("canvas-brush-lines-that-fit")]
@@ -885,7 +887,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
 
     #[note("canvas-brush-brush-write-in-badge")]
     pub fn write_in_badge(&mut self, area: Rect, text: &str, c: [f32; 4], centered: bool) {
-        if text.is_empty() || area.size.x < 4.0 {
+        if text.is_empty() || area.size.x < 1.0 {
             return;
         }
         let size = self.measure_on(Layer::BadgeText, text);
@@ -1021,7 +1023,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
 
     #[note("canvas-brush-brush-write-aligned")]
     pub fn write_aligned(&mut self, area: Rect, text: &str, c: [f32; 4], alignment: &str) {
-        if text.is_empty() || area.size.x < 4.0 {
+        if text.is_empty() || area.size.x < 1.0 {
             return;
         }
         let text = prefix_that_fits(text, area.size.x, |t| self.measure(t).x);
@@ -1065,7 +1067,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
 
     #[note("canvas-brush-brush-write-into")]
     fn write_into(&mut self, area: Rect, text: &str, c: [f32; 4], centered: bool) -> Option<Rect> {
-        if text.is_empty() || area.size.x < 4.0 {
+        if text.is_empty() || area.size.x < 1.0 {
             return None;
         }
         // The app clips a caption at its box: the designer shows the same.
@@ -1088,8 +1090,8 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
     pub fn content(&mut self, area: Rect, ct: &Content) {
         let line_height = self.medida(ct.line_height).max(6.0);
         let fit = lines_that_fit(area.size.y as f32, line_height as f32);
-        let indent_per_level = self.medida(15.0).max(4.0);
-        let marker = self.medida(12.0).max(4.0);
+        let indent_per_level = self.medida(TREE_INDENT).max(4.0);
+        let triangle = self.medida(TREE_INDENT).max(4.0);
         for (i, l) in ct.lines.iter().take(fit).enumerate() {
             let top = area.pos.y + line_height * i as f64;
             if ct.selected == Some(i) {
@@ -1108,52 +1110,31 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                 );
             }
             let indent = indent_per_level * l.level as f64;
+            // A tree marks its rows as the app does: a triangle that says
+            // whether the branch is open, a bullet on what has no children.
+            let marker = if l.branch { triangle } else { 0.0 };
             let x = area.pos.x + indent;
             if l.branch {
-                self.expand_marker(
-                    Rect {
-                        pos: dvec2(x, top + (line_height - marker) * 0.5),
-                        size: dvec2(marker, marker),
-                    },
-                    ct.color,
-                    l.expanded,
-                );
+                let square = Rect {
+                    pos: dvec2(x - triangle * 0.12, top + (line_height - triangle) * 0.5),
+                    size: dvec2(triangle, triangle),
+                };
+                let tip = if l.expanded {
+                    dvec2(0.0, 1.0)
+                } else {
+                    dvec2(1.0, 0.0)
+                };
+                self.arrow(square, tip, ct.color);
             }
             let line = Rect {
                 pos: dvec2(x + marker, top),
                 size: dvec2((area.size.x - indent - marker).max(0.0), line_height),
             };
-            self.write(line, &l.text, ct.color, false);
-        }
-    }
-
-    #[note("canvas-brush-brush-expand-marker")]
-    fn expand_marker(&mut self, r: Rect, c: [f32; 4], expanded: bool) {
-        let frame = shrink(r, (r.size.x * 0.15).max(1.0));
-        self.rounded_box(frame, MAKEPAD_WIDGET_INPUT, c, 1.0);
-        let stroke = self.medida(1.0).max(1.0);
-        let gap = (frame.size.x * 0.25).max(1.0);
-        self.stroke(
-            Rect {
-                pos: dvec2(
-                    frame.pos.x + gap,
-                    frame.pos.y + (frame.size.y - stroke) * 0.5,
-                ),
-                size: dvec2((frame.size.x - gap * 2.0).max(1.0), stroke),
-            },
-            c,
-        );
-        if !expanded {
-            self.stroke(
-                Rect {
-                    pos: dvec2(
-                        frame.pos.x + (frame.size.x - stroke) * 0.5,
-                        frame.pos.y + gap,
-                    ),
-                    size: dvec2(stroke, (frame.size.y - gap * 2.0).max(1.0)),
-                },
-                c,
-            );
+            if ct.tree && !l.branch {
+                self.write(line, &format!("• {}", l.text), ct.color, false);
+            } else {
+                self.write(line, &l.text, ct.color, false);
+            }
         }
     }
 

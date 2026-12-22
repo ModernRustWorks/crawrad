@@ -50,19 +50,33 @@ impl ComponentDrawing for Desenho {
         // on the box: measuring on the box caused the last line to be clipped **without** the
         // bar appearing, which is the worst of both worlds — content disappears and
         // nothing indicates that it exists.
-        let cabem = lines_that_fit(p.inset(caixa).size.y as f32, altura);
+        let cabem = lines_that_fit(text_area(p, caixa).size.y as f32, altura);
         let barras = scroll_bars_of(p, c, &linhas, caixa, linhas.len() > cabem);
         let sobrou = paint_inner_bars(p, caixa, barras, 0.0);
-        let dentro = p.inset(sobrou);
+        let dentro = text_area(p, sobrou);
         p.content(
             dentro,
             &Content {
+                tree: false,
                 lines: &linhas,
                 line_height: ALTURA_DA_LINHA,
                 color: text_color(c),
                 selected: None,
             },
         );
+    }
+}
+
+/// Where the lines go inside the frame: as Makepad's `TextInput` pads them,
+/// 6 from the field's side and 3 from its top, one of each being the frame.
+fn text_area(p: &Brush, inner: Rect) -> Rect {
+    let (side, top) = (p.medida(5.0), p.medida(2.0));
+    Rect {
+        pos: inner.pos + makepad_widgets::dvec2(side, top),
+        size: makepad_widgets::dvec2(
+            (inner.size.x - side * 2.0).max(0.0),
+            (inner.size.y - top * 2.0).max(0.0),
+        ),
     }
 }
 

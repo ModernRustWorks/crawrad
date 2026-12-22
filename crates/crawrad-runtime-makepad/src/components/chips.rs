@@ -20,6 +20,10 @@ impl ComponentDrawing for Drawing {
         CLASS
     }
 
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
+    }
+
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
         let items: Vec<String> = match c.props.get("items") {
             Some(v) => crawrad_ir::Item::list_from(v)

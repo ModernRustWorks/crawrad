@@ -27,6 +27,10 @@
 use crawrad_ir::Rect;
 use crawrad_note::note;
 
+pub use crate::shared_geometry::{
+    CARET, FIELD_RADIUS, PICKER_ICON, ROW_TEXT_INSET, SPIN_STEPS, TREE_INDENT,
+};
+
 #[note("components-comum-rgb")]
 pub const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]

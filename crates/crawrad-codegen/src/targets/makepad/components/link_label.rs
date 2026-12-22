@@ -47,8 +47,8 @@ impl MakepadComponentCodegen for LinkLabelCodegen {
     fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
         format!(
             "        // the caption follows `text`\n\
-             \x20       if self.ui.link_label(id!({field})).text() != self.form.{field}.text {{\n\
-             \x20           self.ui.link_label(id!({field})).set_text(cx, &self.form.{field}.text);\n\
+             \x20       if self.ui.link_label(id!({field}_link)).text() != self.form.{field}.text {{\n\
+             \x20           self.ui.link_label(id!({field}_link)).set_text(cx, &self.form.{field}.text);\n\
              \x20       }}\n"
         )
     }
@@ -65,7 +65,7 @@ impl MakepadComponentCodegen for LinkLabelCodegen {
             None => String::new(),
         };
         Ok(format!(
-            "        if self.ui.link_label(id!({field})).clicked(actions) {{\n\
+            "        if self.ui.link_label(id!({field}_link)).clicked(actions) {{\n\
              \x20           crawrad_runtime::shell::open_url(&self.form.{field}.url);\n\
              {call}\
              \x20       }}\n"
@@ -88,10 +88,16 @@ impl MakepadComponentCodegen for LinkLabelCodegen {
             .replace('\\', "\\\\")
             .replace('"', "\\\"");
         Ok(format!(
-            "            {name} = <LinkLabel> {{\n\
+            "            {name} = <View> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
-             \x20               text: \"{caption}\"\n\
+             \x20               align: {{ y: 0.5 }}\n\
+             \x20               {name}_link = <LinkLabel> {{\n\
+             \x20                   margin: 0.0\n\
+             \x20                   draw_text: {{ color: (CRAWRAD_COLOR_LINK), color_focus: (CRAWRAD_COLOR_LINK), color_hover: (CRAWRAD_COLOR_LINK_HOVER), color_down: (CRAWRAD_COLOR_LINK_HOVER) }}\n\
+             \x20                   draw_bg: {{ color: (CRAWRAD_COLOR_LINK), color_focus: (CRAWRAD_COLOR_LINK), color_hover: (CRAWRAD_COLOR_LINK_HOVER), color_down: (CRAWRAD_COLOR_LINK_HOVER) }}\n\
+             \x20                   text: \"{caption}\"\n\
+             \x20               }}\n\
              \x20           }}\n"
         ))
     }

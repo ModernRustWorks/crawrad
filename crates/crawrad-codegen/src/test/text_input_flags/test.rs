@@ -177,7 +177,7 @@ fn a_progress_bar_is_sized_to_its_position() {
         "crawrad_runtime_makepad::progress::fraction(",
         "self.form.pb_load.position,",
         "let vertical = self.form.pb_load.orientation == \"Vertical\";",
-        "crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(pb_load), fraction, vertical, 200.0, 32.0);",
+        "crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(pb_load), fraction, vertical, 198.0, 30.0);",
     ] {
         assert!(code.contains(want), "{want}\n{code}");
     }
@@ -297,4 +297,17 @@ fn the_form_takes_the_keyboard_back_from_a_disabled_control() {
         declared < handled && handled < release,
         "declared, then handled, then released:\n{code}"
     );
+}
+
+/// **A clicked link stays a link**: a click gives it the focus, and Makepad's
+/// focused, hovered and pressed colours are a plain label's.
+#[test]
+fn a_link_keeps_its_colour_in_every_state() {
+    let code = designer(&[("LinkLabel", "lnk_site", &[])]);
+    let dsl = &code[code.find("lnk_site_link = <LinkLabel>").expect("its DSL")..];
+    let dsl = &dsl[..dsl.find("text: \"").expect("its caption")];
+    for state in ["color", "color_focus", "color_hover", "color_down"] {
+        let want = format!("{state}: (CRAWRAD_COLOR_LINK");
+        assert_eq!(dsl.matches(&want).count(), 2, "{want}\n{dsl}");
+    }
 }

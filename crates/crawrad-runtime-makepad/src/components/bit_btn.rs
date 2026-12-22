@@ -19,8 +19,13 @@ impl ComponentDrawing for Desenho {
         CLASSE
     }
 
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
+    }
+
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET, MAKEPAD_BORDER, 3.0);
+        let radius = p.medida(FIELD_RADIUS as f32);
+        p.rounded_box(r, MAKEPAD_WIDGET, MAKEPAD_BORDER, radius);
         let dentro = glyph_room(p, c, p.inset(r));
         p.write_caption(dentro, &c.text, text_color(c), true);
     }

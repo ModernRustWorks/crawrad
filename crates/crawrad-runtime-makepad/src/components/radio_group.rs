@@ -25,6 +25,10 @@ impl ComponentDrawing for Drawing {
         CLASS
     }
 
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
+    }
+
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
         // the frame and the caption are the group box's
         super::group_box::Desenho.draw(p, c, r, scene);

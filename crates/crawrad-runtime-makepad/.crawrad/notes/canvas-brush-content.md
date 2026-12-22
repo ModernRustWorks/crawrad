@@ -28,6 +28,7 @@ let content = Content {
     line_height: 18.0,
     color: [0.0, 0.0, 0.0, 1.0],
     selected: None,
+    tree: false,
 };
 assert_eq!(content.line_height, 18.0);
 ```

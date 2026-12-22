@@ -24,7 +24,7 @@ live_design! {
         draw_field: {
             color: (CRAWRAD_COLOR_INPUT_BG),
             border_color: (CRAWRAD_COLOR_BORDER),
-            radius: 2.0
+            radius: (THEME_CORNER_RADIUS)
         }
         draw_list_bg: {
             color: (CRAWRAD_COLOR_SURFACE_ALT),

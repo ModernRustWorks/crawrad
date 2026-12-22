@@ -21,6 +21,10 @@ impl ComponentDrawing for Drawing {
         CLASS
     }
 
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
+    }
+
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
         let alpha = if c.enabled { 1.0 } else { 0.5 };
         let mut bg = MAKEPAD_WIDGET_INPUT;
@@ -31,19 +35,12 @@ impl ComponentDrawing for Drawing {
         text_col[3] *= alpha;
 
         // 1. Field background and border
-        p.rounded_box(r, bg, border, 2.0);
+        let radius = p.medida(FIELD_RADIUS as f32);
+        p.rounded_box(r, bg, border, radius);
 
         // 2. Chevron indicator at the right
         let chevron_w = 20.0f64;
-        let chevron_rect = Rect {
-            pos: dvec2(r.pos.x + r.size.x - chevron_w, r.pos.y),
-            size: dvec2(chevron_w, r.size.y),
-        };
-        p.arrow(
-            crate::components::bar::centered_square(chevron_rect),
-            dvec2(0.0, 1.0),
-            text_col,
-        );
+        super::combo_box::caret(p, r, text_col);
 
         // 3. Summary text
         let items: Vec<String> = c.itens.iter().map(|it| it.text.clone()).collect();

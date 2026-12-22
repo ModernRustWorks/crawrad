@@ -65,6 +65,7 @@ impl MakepadComponentCodegen for ColorBoxCodegen {
              \x20           {{\n\
              \x20               self.ui.drop_down(id!({field}_list)).set_selected_item(cx, i);\n\
              \x20           }}\n\
+             \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_caret), self.form.{field}.enabled);\n\
              \x20       }}\n"
         )
     }
@@ -138,8 +139,9 @@ impl MakepadComponentCodegen for ColorBoxCodegen {
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Overlay, align: {{ x: 0.0, y: 0.5 }}\n\
              \x20               {name}_face = <RoundedView> {{ width: Fill, height: Fill, draw_bg: {{ color: (CRAWRAD_COLOR_INPUT_BG), border_radius: (THEME_CORNER_RADIUS) }} }}\n\
-             \x20               {name}_list = <DropDown> {{ width: Fill, height: Fill, margin: 0.0, draw_bg: {{ color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000 }}, align: {{ x: 0.0, y: 0.5 }}, padding: {{ top: 0.0, bottom: 0.0, left: {label_left:.1}, right: 22.5 }}, labels: [{labels}] }}\n\
+             \x20               {name}_list = <DropDown> {{ width: Fill, height: Fill, margin: 0.0, draw_bg: {{ color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000, arrow_color: #0000, arrow_color_hover: #0000, arrow_color_focus: #0000, arrow_color_down: #0000, arrow_color_disabled: #0000 }}, align: {{ x: 0.0, y: 0.5 }}, padding: {{ top: 0.0, bottom: 0.0, left: {label_left:.1}, right: 22.5 }}, labels: [{labels}], popup_menu: {{ draw_bg: {{ color_dither: 0.0, color: (CRAWRAD_COLOR_SURFACE_ALT), border_size: 1.0, border_color_1: (CRAWRAD_COLOR_POPUP_BORDER), border_color_2: (CRAWRAD_COLOR_POPUP_BORDER) }} }} }}\n\
              \x20               {name}_swatch = <RoundedView> {{ width: {SWATCH:.1}, height: {SWATCH:.1}, margin: {{ left: {GUTTER:.1} }}, show_bg: true, draw_bg: {{ color: #000, border_radius: 2.0 }} }}\n\
+             \x20               {name}_arrow = <View> {{ width: Fill, height: Fill, align: {{ x: 1.0, y: 0.5 }}, padding: {{ right: 8.0 }}, {name}_caret = <CrawradIconChevronDown> {{ width: 10.7, height: 9.4 }} }}\n\
              \x20           }}\n"
         ))
     }

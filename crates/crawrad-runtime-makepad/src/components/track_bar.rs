@@ -103,8 +103,8 @@ impl ComponentDrawing for Desenho {
                 p.rounded_box(filled, MAKEPAD_TEXT_DIM, MAKEPAD_TEXT_DIM, inner);
             }
             None => {
-                p.stroke(track, MAKEPAD_WIDGET);
-                p.stroke(fill, MAKEPAD_TEXT_DIM);
+                p.stroke(track, MAKEPAD_BORDER);
+                p.stroke(fill, MAKEPAD_TEXT);
             }
         }
         // no value beside the bar: the app draws none either (#378)
