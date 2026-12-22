@@ -794,9 +794,10 @@ fn with_project_locales(
         .filter(|f| f.caminho == Path::new("src/main.rs"))
     {
         if !f.conteudo.contains("mod locales;") {
-            if let Some(pos) = f.conteudo.find("pub mod ") {
-                f.conteudo.insert_str(pos, "mod locales;\n\n");
-            } else if let Some(pos) = f.conteudo.find("fn main()") {
+            // before `fn main()`, never before the first `pub mod`: a Makepad
+            // main writes `#[path = "…designer.rs"]` over its designer module,
+            // and a line slipped in between takes the attribute (#414)
+            if let Some(pos) = f.conteudo.find("fn main()") {
                 f.conteudo.insert_str(pos, "mod locales;\n\n");
             } else {
                 f.conteudo.insert_str(0, "mod locales;\n");

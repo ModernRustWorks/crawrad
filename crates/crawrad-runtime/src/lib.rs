@@ -19,6 +19,7 @@ pub mod dialogs;
 pub mod file_dialog;
 pub mod form;
 pub mod grid;
+pub mod language;
 pub mod link;
 pub mod list_selection;
 // The EditMask engine and the DateTimePicker values live in

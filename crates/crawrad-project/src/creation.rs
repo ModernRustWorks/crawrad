@@ -531,6 +531,17 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
             missing.push(format!("`cargo add` for `{}` failed: {e}", dep.nome()));
         }
     }
+    // A project with `locales/*.toml` gets a `src/locales.rs` that asks the
+    // system its language through `sys-locale` (#414).
+    if !crate::locales::read_all(destination).is_empty() {
+        for dep in missing_dependencies(&manifest, crawrad_codegen::locale_dependencies()) {
+            let mut args = vec!["add".to_string()];
+            args.extend(dep.args_cargo_add());
+            if let Err(e) = cargo_with_output(&args, destination) {
+                missing.push(format!("`cargo add` for `{}` failed: {e}", dep.nome()));
+            }
+        }
+    }
     for c in crawrad_codegen::classes_de_terceiro(doc, &inst.catalog) {
         if let Some(p) = inst.origin.get(c) {
             let args = ["add", "--path", &p.to_string_lossy()].map(String::from);
