@@ -820,6 +820,76 @@ fn the_makepad_project_is_born_without_a_warning() {
     );
 }
 
+/// A Makepad project that ships languages compiles clean: the form's
+/// `set_language`, the start line and the title bar's sync, with the
+/// generated `src/locales.rs` and `sys-locale` (#414).
+#[test]
+#[ignore = "builds a real project; run with --ignored"]
+fn a_translated_makepad_project_is_born_clean() {
+    let dest: PathBuf =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/gate-translated-makepad/app");
+    prepare_makepad_project(&dest);
+    let (ok, out) = cargo(&dest, &["add", "sys-locale@0.3", "--offline"]);
+    if !ok {
+        let (ok, online) = cargo(&dest, &["add", "sys-locale@0.3"]);
+        assert!(ok, "the `cargo add` of sys-locale failed:\n{out}\n{online}");
+    }
+    limpar_src(&dest);
+
+    let mut doc = form("form_main");
+    let root = doc.root.clone();
+    doc.node_mut(&root).expect("the root").set_text("Studio");
+    let mut button = Node::new("btn_ok", "Button");
+    button.set_name("btn_ok");
+    button.set_rect(Rect::new(10.0, 10.0, 80.0, 24.0));
+    button.set_text("OK \"now\"");
+    doc.add_child("form_main", button).expect("the button");
+
+    let files = {
+        let _scope = crawrad_codegen::LocalesScope::new(true);
+        crawrad_codegen::GeradorMakepad
+            .gerar(&doc, "gate_limpo", &Registry::builtin())
+            .expect("generate the translated form")
+    };
+    crawrad_codegen::escrever(&dest, &files).expect("write the project");
+    let locales = crawrad_codegen::locales::locales_module(&[(
+        "pt-BR".to_string(),
+        vec![
+            (
+                "form_main.btn_ok.text".to_string(),
+                "Agora \"ok\" — ç".to_string(),
+                "OK \"now\"".to_string(),
+            ),
+            (
+                "form_main.form_main.text".to_string(),
+                "Estúdio".to_string(),
+                "Studio".to_string(),
+            ),
+        ],
+    )]);
+    std::fs::write(dest.join("src/locales.rs"), locales).expect("write src/locales.rs");
+    let main_rs = dest.join("src/main.rs");
+    let main = std::fs::read_to_string(&main_rs).expect("the main");
+    // where the project generator puts it: before `fn main()`
+    let main = main.replacen("fn main()", "mod locales;\n\nfn main()", 1);
+    std::fs::write(&main_rs, main).expect("mod locales");
+
+    let designer =
+        std::fs::read_to_string(dest.join("src/form_main.designer.rs")).expect("designer");
+    assert!(
+        designer.contains("pub fn set_language(&mut self, lang: &str)")
+            && designer.contains("\"form_main.btn_ok.text\"")
+            && designer.contains("crawrad_runtime::language::current()"),
+        "the Makepad form does not carry its languages:\n{designer}"
+    );
+
+    let (ok, out) = cargo(&dest, &["clippy", "--all-targets", "--", "-D", "warnings"]);
+    assert!(
+        ok,
+        "the translated Makepad project was born with a warning:\n{out}"
+    );
+}
+
 /// Two forms in one Makepad project: the main one hosts the screens, the other
 /// is pushed over it. Neither may be born with a warning, and a `push` written
 /// by the user must resolve from the main form's module.

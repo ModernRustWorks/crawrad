@@ -297,7 +297,7 @@ fn form_designer_rs_inner(
     // Tab first, so the text box rule never sees a Tab it moved
     let text_box_enter =
         super::tab_order::tab_key_call(reg, doc, emitted)? + &text_box_enter_call(emitted)?;
-    let on_create_call = eventos.on_create.clone();
+    let on_create_call = format!("{}{}", super::language::start_line(), eventos.on_create);
 
     // The form's own Color, unless it is transparent (= the theme's)
     let form_color = match root.props.get("color") {
@@ -1196,6 +1196,7 @@ fn form_designer_rs_inner(
          \x20   pub fn sync_ui(&mut self, cx: &mut Cx) {{\n\
          {sync_lines}\
          {sync_dialog_line}\
+         {caption_sync}\
          \x20       self.ui.redraw(cx);\n\
          \x20   }}\n\
          }}\n\
@@ -1234,6 +1235,7 @@ fn form_designer_rs_inner(
          {impl_default}\
          {push_method}\
          {metodos_form}\
+         {language_impl}\
          \n\
          {live_register}\
          \n\
@@ -1248,6 +1250,9 @@ fn form_designer_rs_inner(
          {app_impl}\n\
          {app_main_call}",
         app_main_call = if is_main { "\napp_main!(App);\n" } else { "" },
+        caption_sync = super::language::caption_sync_line(is_main, root),
+        language_impl =
+            super::language::set_language_impl(doc, reg, root, form_type, emitted, base)?,
         event_items = event_items,
         event_field = eventos.field,
         app_uses = app.uses,

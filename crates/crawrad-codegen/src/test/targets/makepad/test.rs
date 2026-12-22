@@ -4396,3 +4396,49 @@ fn image_emits_frame_shown_state_and_show_frame_sync() {
         "{code}"
     );
 }
+
+/// A project that ships languages gives each Makepad form a `set_language`
+/// over its texts, starts it in the app's language and keeps the title bar
+/// in step; a project without them gets none of it (#414).
+#[test]
+fn a_translated_makepad_form_switches_language_while_running() {
+    let mut doc = Document::new("form_main", "Form");
+    {
+        let form = doc.node_mut("form_main").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 640.0, 480.0));
+        form.set_name("form_main");
+        form.set_text("Studio");
+    }
+    let mut btn = Node::new("btn_rec", "Button");
+    btn.set_name("btn_rec");
+    btn.set_text("Record");
+    let _ = doc.add_child("form_main", btn);
+    let reg = crawrad_registry::Registry::builtin();
+    let designer = |locales: bool| {
+        let _scope = crate::LocalesScope::new(locales);
+        GeradorMakepad
+            .gerar(&doc, "studio", &reg)
+            .unwrap()
+            .into_iter()
+            .find(|f| f.caminho.ends_with("form_main.designer.rs"))
+            .unwrap()
+            .conteudo
+    };
+
+    let code = designer(true);
+    assert!(code.contains("pub fn set_language(&mut self, lang: &str)"));
+    assert!(code.contains(
+        "self.btn_rec.text = crate::locales::text(lang, \"form_main.btn_rec.text\").unwrap_or(\"Record\").to_string();"
+    ));
+    assert!(code.contains(
+        "Form::base_mut(self).title = crate::locales::text(lang, \"form_main.form_main.text\").unwrap_or(\"Studio\").to_string();"
+    ));
+    assert!(code.contains("crawrad_runtime::language::set_current(lang);"));
+    assert!(code.contains("self.form.set_language(&crawrad_runtime::language::current().unwrap_or_else(crate::locales::language));"));
+    assert!(code.contains(
+        "self.ui.label(id!(caption_label.label)).set_text(cx, &Form::base(&self.form).title);"
+    ));
+
+    let plain = designer(false);
+    assert!(!plain.contains("set_language") && !plain.contains("crate::locales"));
+}
