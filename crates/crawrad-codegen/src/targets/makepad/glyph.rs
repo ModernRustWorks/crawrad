@@ -23,8 +23,12 @@ pub fn tool_bar_of(doc: &Document, node: &Node) -> Result<Option<String>, Erro> 
 }
 
 #[note("targets-makepad-glyph-dsl")]
-pub fn dsl(field: &str, x: f32, y: f32, h: f32) -> String {
-    let left = x + 5.0;
+pub fn dsl(field: &str, (x, y, w, h): (f32, f32, f32, f32), centred: bool) -> String {
+    let left = if centred {
+        x + ((w - SIDE) / 2.0).max(0.0)
+    } else {
+        x + 5.0
+    };
     let top = y + ((h - SIDE) / 2.0).max(0.0);
     format!(
         "            {field}_glyph = <View> {{\n\

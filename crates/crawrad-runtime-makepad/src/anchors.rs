@@ -91,16 +91,23 @@ pub fn place_glyph(
     button: (f64, f64, f64, f64),
     a: Anchors,
     grown: DVec2,
+    centred: bool,
 ) {
-    let (left, top) = glyph_origin(rect(button, a, grown));
+    let (left, top) = glyph_origin(rect(button, a, grown), centred);
     glyph.apply_over(cx, live! { margin: { left: (left), top: (top) } });
 }
 
-/// Where a 16 px glyph sits on a button rect: 5 px in, centred on the height.
+/// Where a 16 px glyph sits on a button rect: 5 px in beside a caption, or
+/// centred when the button has none (#406); always centred on the height.
 #[note("anchors-glyph-origin")]
-pub fn glyph_origin(button: (f64, f64, f64, f64)) -> (f64, f64) {
-    let (x, y, _, h) = button;
-    (x + 5.0, y + ((h - GLYPH_SIDE) / 2.0).max(0.0))
+pub fn glyph_origin(button: (f64, f64, f64, f64), centred: bool) -> (f64, f64) {
+    let (x, y, w, h) = button;
+    let left = if centred {
+        x + ((w - GLYPH_SIDE) / 2.0).max(0.0)
+    } else {
+        x + 5.0
+    };
+    (left, y + ((h - GLYPH_SIDE) / 2.0).max(0.0))
 }
 
 const GLYPH_SIDE: f64 = 16.0;
