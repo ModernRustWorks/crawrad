@@ -4,6 +4,7 @@ project.add                              x    x       x       x    x        x
 project.add_existing                     x    x       x       x    x        x    
 project.set_active                       x    x       x       x    x        x    
 project.open_folder                      x    x       x       x    x        x    
+scm.clone                                x    x       x       x    x        x    
 file.open_form                           x    x       x       x    x        x    
 project.forget_recent                    x    x       x       x    x        x    
 file.new_form                            x    x       x       x    x        x    

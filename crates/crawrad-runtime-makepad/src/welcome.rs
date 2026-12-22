@@ -192,6 +192,7 @@ live_design! {
                     <WelcomeHeading> { text: "Start" }
                     btn_new_project = <WelcomeLink> { text: "New Project…" }
                     btn_open_folder = <WelcomeLink> { text: "Open Folder…" }
+                    btn_clone = <WelcomeLink> { text: "Clone Repository…" }
                     btn_open_form = <WelcomeLink> { text: "Open Form…" }
                 }
 
@@ -288,6 +289,8 @@ pub struct WelcomeRowView {
 pub enum WelcomeAction {
     NewProject,
     OpenFolder,
+    /// Clone a repository and open it (#350).
+    Clone,
     OpenForm,
     /// The recent row at this index.
     Open(usize),
@@ -436,6 +439,7 @@ impl CrawradWelcomePage {
             ("welcome_close", id!(btn_close)),
             ("welcome_new_project", id!(btn_new_project)),
             ("welcome_open_folder", id!(btn_open_folder)),
+            ("welcome_clone", id!(btn_clone)),
             ("welcome_open_form", id!(btn_open_form)),
             ("welcome_empty_new_project", id!(btn_empty_new)),
             ("welcome_empty_open_folder", id!(btn_empty_open)),
@@ -468,6 +472,9 @@ impl CrawradWelcomePage {
             || self.view.button(id!(btn_empty_open)).clicked(actions)
         {
             return Some(WelcomeAction::OpenFolder);
+        }
+        if self.view.button(id!(btn_clone)).clicked(actions) {
+            return Some(WelcomeAction::Clone);
         }
         if self.view.button(id!(btn_open_form)).clicked(actions) {
             return Some(WelcomeAction::OpenForm);

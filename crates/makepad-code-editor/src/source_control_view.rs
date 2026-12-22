@@ -58,6 +58,8 @@ pub enum SourceControlAction {
     None,
     /// Ask git again.
     Refresh,
+    /// No repository here: clone one (#350).
+    Clone,
     /// The commit message changed.
     Message(String),
     /// Commit what is staged, the plain way.
@@ -699,6 +701,18 @@ live_design! {
         }
         <View> { width: Fill, height: 1.0, show_bg: true, draw_bg: { color: #2b2e30 } }
         empty = <ScMuted> { margin: { left: 12.0, top: 10.0 } }
+        // Where there is no repository, the way to have one (#350).
+        clone_repo = <Button> {
+            visible: false,
+            margin: { left: 12.0, top: 8.0 },
+            text: "Clone Repository..."
+            draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 8.5 } color: #e7e7ea }
+            draw_bg: {
+                border_radius: 4.0, border_size: 1.0,
+                color: #2b2b2d, color_hover: #343437, color_down: #3a3a3d,
+                border_color_1: #4d4f52, border_color_2: #4d4f52
+            }
+        }
         list = <PortalList> {
             width: Fill, height: Fill,
             scroll_bar: <ScrollBar> {}
@@ -706,6 +720,9 @@ live_design! {
         }
     }
 }
+
+/// The branch the model names when the folder is in no repository.
+const NO_REPOSITORY: &str = "(no repository)";
 
 /// The rows of the remote menu, in order.
 ///
@@ -1112,6 +1129,9 @@ impl SourceControlView {
         let bar = self.view.view(id!(question_bar));
         bar.set_visible(cx, !question.is_empty());
         bar.label(id!(question)).set_text(cx, &question);
+        self.view
+            .button(id!(clone_repo))
+            .set_visible(cx, branch == NO_REPOSITORY);
         let label = self.view.label(id!(empty));
         label.set_text(cx, &empty);
         label.set_visible(cx, !empty.is_empty());
@@ -1137,6 +1157,9 @@ impl SourceControlView {
         }
         if self.view.button(id!(header.refresh)).clicked(actions) {
             return SourceControlAction::Refresh;
+        }
+        if self.view.button(id!(clone_repo)).clicked(actions) {
+            return SourceControlAction::Clone;
         }
         if self.view.button(id!(header.branch_open)).clicked(actions) {
             return SourceControlAction::BranchMenu;

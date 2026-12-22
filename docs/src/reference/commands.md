@@ -10,6 +10,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Add Project... | — | — | Create a new project inside the open workspace, and list it as a member | `project.add` |
 | Add Existing Project... | — | — | List a project folder inside the workspace as one of its members | `project.add_existing` |
 | Open Project... | — | — | Open a project folder — the one named, or the folder picker | `project.open_folder` |
+| Clone Repository... | — | — | Clone a git repository into a folder and open it | `scm.clone` |
 | Open Form... | — | — | Open a form (.crawform) — the one named, or the file picker | `file.open_form` |
 | Remove from Recent | — | — | Take a folder out of the recent projects — the list, never the disk | `project.forget_recent` |
 | New Form... | — | — | Create a new form (.crawform) in the current project | `file.new_form` |

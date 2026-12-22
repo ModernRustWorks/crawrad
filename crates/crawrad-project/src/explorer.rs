@@ -509,7 +509,6 @@ fn member_body(out: &mut Vec<Row>, m: &model::MemberNode, view: &View, lines: &[
             )));
             return;
         }
-        Err(model::Silence::Empty) => return,
     };
 
     push_member_file_rows(out, &m.folder, view, lines);

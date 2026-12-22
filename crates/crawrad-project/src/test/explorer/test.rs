@@ -244,3 +244,37 @@ fn a_member_without_a_plan_still_lists_every_file_it_has() {
     );
     let _ = std::fs::remove_dir_all(&member);
 }
+
+/// A cloned repository opens on its `main.rs`: active, with no form to plan from.
+#[test]
+fn a_plain_rust_project_that_is_active_lists_its_files() {
+    let root = std::env::temp_dir().join(format!("crawrad_test_active_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("Cargo.toml"), "[package]\nname = \"plain\"\n").unwrap();
+    std::fs::write(root.join("src/main.rs"), "fn main() {}").unwrap();
+
+    let member = crate::explorer_model::MemberNode {
+        folder: root.clone(),
+        active: true,
+        is_default: false,
+    };
+    let mut folds = Folds::default();
+    let (problems, unsaved) = (Default::default(), Default::default());
+    let view = super::View::from_sections(
+        Some(&root),
+        None,
+        &None,
+        folds.sections(None, None),
+        &problems,
+        &unsaved,
+        None,
+    );
+    let mut rows = Vec::new();
+    super::member_body(&mut rows, &member, &view, &[]);
+    let shown = super::rows_json(&rows, &[]).to_string();
+    for name in ["2 files", "Cargo.toml", "main.rs"] {
+        assert!(shown.contains(name), "{name} is missing: {shown}");
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}

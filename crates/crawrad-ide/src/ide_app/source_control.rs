@@ -49,6 +49,7 @@ impl IdeApp {
         let answer = match self.sc_view().action(actions) {
             SourceControlAction::None => return,
             SourceControlAction::Refresh => return self.refresh_source_control(cx),
+            SourceControlAction::Clone => return self.execute_action(cx, "scm.clone"),
             SourceControlAction::Message(text) => {
                 self.source_control.message = text;
                 Ok(())

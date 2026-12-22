@@ -170,6 +170,35 @@ live_design! {
                     }
                 }
             }
+            // CLONE REPOSITORY (#350): the address, the folder, and how far git is.
+            pub CrawradCloneDialog = <CrawradDialogVeil> {
+                cursor: Default,
+                margin: { top: 34.0 },
+                dlg = <CrawradDialog> {
+                    width: 580.0, height: Fit,
+                    <CrawradDialogTitleBar> {
+                        clone_title = <CrawradDialogTitle> { text: "Clone Repository" }
+                    }
+                    <CrawradDialogBody> {
+                        height: Fit,
+                        <CrawradLabel> { text: "Repository address" }
+                        clone_url = <CrawradCampoDenso> { width: Fill, empty_text: "https://github.com/owner/project.git" }
+                        <CrawradLabel> { text: "Clone into the folder" }
+                        <View> {
+                            width: Fill, height: Fit,
+                            flow: Right, spacing: 6.0,
+                            clone_folder = <CrawradCampoDenso> { width: Fill }
+                            clone_browse = <CrawradButton> { text: "Browse..." }
+                        }
+                        clone_says = <CrawradLabelMuted> { width: Fill, height: Fit, draw_text: { wrap: Word }, text: "" }
+                    }
+                    <CrawradDialogFooter> {
+                        <CrawradFiller> {}
+                        clone_ok = <CrawradDialogPrimaryButton> { text: "Clone" }
+                        clone_cancel = <CrawradDialogButton> { text: "Cancel" }
+                    }
+                }
+            }
             // "Rename everywhere" confirm card.
             pub CrawradComponentRenameDialog = <CrawradDialogVeil> {
                 // A cursor makes the veil claim the pointer: a click beside

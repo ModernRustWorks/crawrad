@@ -13,6 +13,7 @@ pub mod build_run;
 pub mod build_settings;
 pub mod cargo_template;
 pub mod chrome_icons;
+pub mod clone_repo;
 pub mod code_templates;
 pub mod codicons;
 pub mod color_scheme_file;

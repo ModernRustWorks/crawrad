@@ -181,6 +181,9 @@ impl IdeApp {
             }
             Some(FileEffect::NewProject) => self.after_saving(cx, AfterSaving::NewProject),
             Some(FileEffect::OpenProject(p)) => self.after_saving(cx, AfterSaving::OpenProject(p)),
+            Some(FileEffect::CloneRepository { url, folder }) => {
+                self.ask_clone(cx, url, folder);
+            }
             Some(FileEffect::OpenForm(p)) => self.open_form_file(cx, p),
             Some(FileEffect::OpenBaseForm) => {
                 let base = self

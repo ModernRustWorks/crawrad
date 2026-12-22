@@ -408,6 +408,7 @@ pub CrawradMainUi = <Window> {
             // RENAME SYMBOL: the new name, then the preview.
             rename_dialog = <CrawradRenameDialog> {}
             name_dialog = <CrawradRenameDialog> {}
+            clone_dialog = <CrawradCloneDialog> {}
             component_rename_dialog = <CrawradComponentRenameDialog> {}
             actions_dialog = <CrawradActionsDialog> {}
             standard_dialog = <CrawradStandardDialog> {}
