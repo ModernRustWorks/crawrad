@@ -544,6 +544,11 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
     }
     for c in crawrad_codegen::classes_de_terceiro(doc, &inst.catalog) {
         if let Some(p) = inst.origin.get(c) {
+            if p.starts_with(destination.parent().unwrap_or(destination))
+                && let Err(e) = workspace::join_workspace(p)
+            {
+                missing.push(e);
+            }
             let args = ["add", "--path", &p.to_string_lossy()].map(String::from);
             if let Err(e) = cargo_with_output(&args, destination) {
                 missing.push(format!("`cargo add --path` for `{c}` failed: {e}"));
@@ -552,6 +557,8 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
             missing.push(format!("`{c}` has no crate to depend on"));
         }
     }
+    // What `cargo add` wrote by path is pinned like the rest (#355).
+    missing.extend(generator::pin_crates(destination));
     (!missing.is_empty()).then(|| missing.join("; "))
 }
 

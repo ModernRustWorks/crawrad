@@ -363,8 +363,8 @@ impl IdeApp {
                 .set_text(cx, chosen.summary);
             dlg.label(id!(np_fw_det_platforms))
                 .set_text(cx, chosen.platforms);
-            dlg.label(id!(np_fw_det_crate))
-                .set_text(cx, &format!("Cargo.toml: {}", chosen.crate_dep));
+            let crates = crawrad_project::pinned_source::detail(chosen.crate_dep);
+            dlg.label(id!(np_fw_det_crate)).set_text(cx, &crates);
             if with_fw {
                 dlg.label(id!(np_det_sub))
                     .set_text(cx, &tpl.subtitle.replace("Makepad", fw_name));

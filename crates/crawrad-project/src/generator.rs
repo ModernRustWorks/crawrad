@@ -678,7 +678,20 @@ pub fn refresh_owned_dependencies(member_dir: &Path) -> Vec<String> {
             failed.push(manifest.display().to_string());
         }
     }
+    failed.extend(pin_crates(member_dir));
     failed
+}
+
+/// Moves the CrawRAD paths of a project to the public, pinned crates (#355).
+/// Answers what went wrong; the project then keeps the paths and still builds.
+///
+/// The tests of this crate ask [`crate::pinned_source`] directly: what version
+/// is public depends on the checkout they run in.
+pub(crate) fn pin_crates(member_dir: &Path) -> Option<String> {
+    if cfg!(test) {
+        return None;
+    }
+    crate::pinned_source::pin(member_dir, crate::pinned_source::of_this_ide()?).err()
 }
 
 /// The manifest text with the IDE-owned `path` values pointing at this IDE's

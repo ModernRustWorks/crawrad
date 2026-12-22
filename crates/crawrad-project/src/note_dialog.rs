@@ -962,6 +962,8 @@ impl NoteDialogModel {
                 let note_crate = crawrad_codegen::dependencies::caminho_local_crate("crawrad-note");
                 let added = with_crawrad_note_dependency(&manifest, crate_dir, &note_crate)
                     .map(|updated| std::fs::write(&cargo_toml_path, updated));
+                // Unpinned it still builds here, and the next generation retries.
+                let _ = crate::generator::pin_crates(crate_dir);
                 self.status = Some(match added {
                     Some(Err(err)) => format!(
                         "Saved: {} · Could not add crawrad-note to Cargo.toml ({err}): add it to [dependencies] by hand.",

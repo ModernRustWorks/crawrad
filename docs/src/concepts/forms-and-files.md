@@ -33,3 +33,17 @@ handler, it is yours like the rest of the file.
 The project manifest is created by Cargo, not by the IDE, and it belongs to
 you. You add dependencies to it the normal Cargo way. CrawRAD reads it, for
 example to find out which [target](targets.md) the project uses.
+
+### Where the CrawRAD crates come from
+
+A generated project uses a few crates of CrawRAD, such as `crawrad-runtime`.
+Its `Cargo.toml` names them by the public repository, pinned to one version, so
+anyone who clones your project can build it.
+
+On your machine the IDE builds them from the copy it came with. It says so in
+the workspace's `.cargo/config.toml`, which it writes and keeps out of git. If
+your project already has that file in git, the IDE leaves the paths as they are.
+
+- The first build downloads the pinned source once, even with the local copy.
+- `Cargo.lock` records the local copies. A build server that runs Cargo with
+  `--locked` has to refresh the lock first.

@@ -53,6 +53,7 @@ pub mod package_manager;
 pub mod package_rows;
 pub mod page_look;
 pub mod panic_report;
+pub mod pinned_source;
 pub mod platforms;
 pub mod pong_template;
 pub mod profile;
