@@ -153,6 +153,7 @@ live_design! {
                                 width: 460.0, height: Fill,
                                 flow: Down,
                                 spacing: 6.0,
+                                np_none = <View> { visible: false, width: Fill, height: Fit, <CrawradLabelMuted> { text: "No template matches this search." } }
                                 // One card per template: the texts come from `TEMPLATES` at runtime.
                                 np_card_0 = <NpCard> { <NpCardIconBox> { np_c0_icon = <NpCardIcon> {} } <NpCardBody> {
                                     <NpCardHead> { np_c0_title = <NpCardTitle> {} np_c0_fav = <NpCardFav> {} } np_c0_desc = <NpCardDesc> {}

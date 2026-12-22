@@ -22,6 +22,71 @@ live_design! {
         }
     }
 
+    // A splitter with a three-dot grip in its middle; the whole bar lights up
+    // while the pointer is over it or dragging. Its users give it their colours.
+    pub CrawradGripSplitter = <Splitter> {
+        draw_bg: {
+            uniform dot_color: #888
+            uniform dot_color_active: #aaa
+
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                sdf.clear(self.color);
+
+                let mid_x = self.rect_size.x * 0.5;
+                let mid_y = self.rect_size.y * 0.5;
+                let active = max(self.hover, self.drag);
+                let dt_color = mix(self.dot_color, self.dot_color_active, active);
+
+                // Three discreet dots in the middle of the splitter (modern-editor resize grip)
+                if self.is_vertical > 0.5 {
+                    // Vertical splitter between columns (is_vertical = 1.0 in Makepad): 3 dots aligned vertically
+                    sdf.circle(mid_x, mid_y - 8.0, 1.8);
+                    sdf.circle(mid_x, mid_y, 1.8);
+                    sdf.circle(mid_x, mid_y + 8.0, 1.8);
+                } else {
+                    // Horizontal splitter between rows (is_vertical = 0.0 in Makepad): 3 dots aligned horizontally
+                    sdf.circle(mid_x - 8.0, mid_y, 1.8);
+                    sdf.circle(mid_x, mid_y, 1.8);
+                    sdf.circle(mid_x + 8.0, mid_y, 1.8);
+                }
+                sdf.fill(dt_color);
+
+                // Rust orange visual highlight on mouse hover or drag (entire continuous bar)
+                if self.drag > 0.0 {
+                    if self.is_vertical > 0.5 {
+                        sdf.rect(mid_x - 1.0, 0.0, 2.0, self.rect_size.y);
+                    } else {
+                        sdf.rect(0.0, mid_y - 1.0, self.rect_size.x, 2.0);
+                    }
+                    sdf.fill(self.color_drag);
+                } else if self.hover > 0.0 {
+                    if self.is_vertical > 0.5 {
+                        sdf.rect(mid_x - 1.0, 0.0, 2.0, self.rect_size.y);
+                    } else {
+                        sdf.rect(0.0, mid_y - 1.0, self.rect_size.x, 2.0);
+                    }
+                    sdf.fill(self.color_hover);
+                }
+
+                return sdf.result;
+            }
+        }
+    }
+
+    // The fill of a list's box: `edge_color` outlines it on a form (#420);
+    // inside the IDE's own dialogs it stays clear.
+    pub CrawradEdgedFill = {{DrawColor}} {
+        instance edge_color: #0000
+        fn pixel(self) -> vec4 {
+            let at = self.pos * self.rect_size;
+            let far = self.rect_size - at;
+            let near = min(min(at.x, at.y), min(far.x, far.y));
+            let ink = mix(self.color, self.edge_color, step(near, 1.0) * self.edge_color.w);
+            return vec4(ink.xyz * ink.w, ink.w);
+        }
+    }
+
     // A button that draws no border in any state; its users give it their own colours.
     pub CrawradBorderlessButton = <Button> {
         draw_bg: {

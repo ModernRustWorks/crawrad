@@ -401,8 +401,6 @@ impl CrawradWelcomePage {
         self.forget_areas = vec![Area::Empty; rows.len()];
         let empty = rows.is_empty();
         self.view.view(id!(recent_box)).set_visible(cx, true);
-        self.view.label(id!(lbl_recent_help)).set_visible(cx, true);
-        self.view.label(id!(lbl_recent_note)).set_visible(cx, true);
         self.view.view(id!(empty_row)).set_visible(cx, empty);
         self.view
             .portal_list(id!(recent_list))

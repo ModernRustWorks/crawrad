@@ -46,6 +46,7 @@ fn cargo(dest: &Path, args: &[&str]) -> (bool, String) {
         // found, in the CI run of the change that fixed the first.
         .env("SLINT_STYLE", "fluent")
         .env_remove("CARGO_TARGET_DIR")
+        .envs(comum::gate_target_env(dest))
         .env_remove("RUSTFLAGS")
         .current_dir(dest)
         .output()
@@ -117,7 +118,10 @@ fn state_properties_doc() -> Document {
 
 fn binary_path(group: &Path, profile: &str) -> PathBuf {
     let exe_name = format!("{CRATE_NAME}{}", std::env::consts::EXE_SUFFIX);
-    group.join("target").join(profile).join(exe_name)
+    comum::gate_target(group)
+        .unwrap_or_else(|| group.join("target"))
+        .join(profile)
+        .join(exe_name)
 }
 
 fn drain_pipe(mut reader: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<String> {

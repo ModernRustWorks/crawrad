@@ -6,8 +6,8 @@ use makepad_widgets::*;
 
 use crate::canvas::rgba;
 use crate::components::comum::{
-    MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, MAKEPAD_SELECTION, MAKEPAD_TEXT, MAKEPAD_TEXT_DIM,
-    MAKEPAD_WIDGET_INPUT,
+    MAKEPAD_BORDER, MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, MAKEPAD_SELECTION, MAKEPAD_TEXT,
+    MAKEPAD_TEXT_DIM, MAKEPAD_WIDGET_INPUT,
 };
 use crate::events::ClickRecord;
 
@@ -281,6 +281,12 @@ impl Widget for CrawradStringGrid {
             if std::mem::take(&mut self.focus_editor) {
                 self.editor.set_key_focus(cx);
             }
+        }
+
+        // The outline, over the cells, as the designer draws it (#420).
+        self.draw_color.color = rgba(MAKEPAD_BORDER);
+        for line in crate::group_frame::lines(rect.size, None) {
+            self.draw_color.draw_abs(cx, line.translate(rect.pos));
         }
 
         cx.end_turtle();

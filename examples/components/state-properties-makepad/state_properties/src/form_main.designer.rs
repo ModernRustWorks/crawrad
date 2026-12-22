@@ -1757,19 +1757,23 @@ live_design! {
                 }
             }
             list_box1 = <CrawradListBox> {
+                padding: 1.0, draw_bg: { edge_color: (CRAWRAD_COLOR_BORDER) }
                 margin: {left: 20, top: 256}
                 width: 230, height: 96
                 list = { row = { height: 18.0 } row_selected = { height: 18.0 } }
             }
             check_list_box1 = <CrawradCheckListBox> {
+                padding: 1.0, draw_bg: { edge_color: (CRAWRAD_COLOR_BORDER) }
                 margin: {left: 280, top: 736}
                 width: 230, height: 120
             }
             list_view1 = <CrawradListView> {
+                padding: 1.0, draw_bg: { edge_color: (CRAWRAD_COLOR_BORDER) }
                 margin: {left: 800, top: 194}
                 width: 230, height: 150
             }
             tree_view1 = <CrawradListBox> {
+                padding: 1.0, draw_bg: { edge_color: (CRAWRAD_COLOR_BORDER) }
                 margin: {left: 1060, top: 559}
                 width: 230, height: 160
                 list = { row = { height: 17.0 } row_selected = { height: 17.0 } }
@@ -2002,7 +2006,7 @@ live_design! {
                     width: Fill, height: 24.0
                     flow: Right
                     show_bg: true
-                    draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
+                    draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
                     tab_0_cell = <View> {
                         width: 92.0, height: 24.0
                         flow: Overlay
@@ -2034,12 +2038,12 @@ live_design! {
                     tab_scroll_left = <Button> { visible: false, width: 16.0, height: 24.0, padding: {left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}, draw_bg: { border_radius: 0.0, color: (CRAWRAD_COLOR_TAB_INACTIVE_BG) }, draw_text: { color: (CRAWRAD_COLOR_TAB_INACTIVE_FG) }, text: "<" }
                     tab_scroll_right = <Button> { visible: false, width: 16.0, height: 24.0, padding: {left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}, draw_bg: { border_radius: 0.0, color: (CRAWRAD_COLOR_TAB_INACTIVE_BG) }, draw_text: { color: (CRAWRAD_COLOR_TAB_INACTIVE_FG) }, text: ">" }
                 }
-                pages_body = <View> {
+                pages_body = <CrawradFormPanel> {
                     margin: { top: 24.0 }
                     width: Fill, height: 176
                     flow: Overlay
                     show_bg: true
-                    draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
+                    draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), edge_width: 1.0 }
                 }
             }
             scroll_box1 = <CrawradScrollBox> {

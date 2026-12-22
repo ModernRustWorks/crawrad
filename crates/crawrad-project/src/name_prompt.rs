@@ -103,7 +103,7 @@ impl NamePrompt {
             }
             NameAsk::NewFolder(_) => "A path like `assets/sounds` creates both folders".into(),
             NameAsk::Rename(_) => "The item stays in its folder".into(),
-            NameAsk::Delete(_) => "It is deleted from the disk: this cannot be undone".into(),
+            NameAsk::Delete(_) => format!("It goes to {}", crawrad_os::trash::PLACE),
         }
     }
 
@@ -150,8 +150,7 @@ impl NamePrompt {
             }
             NameAsk::NewFolder(_) => std::fs::create_dir_all(&dest).map_err(io)?,
             NameAsk::Rename(from) => std::fs::rename(from, &dest).map_err(io)?,
-            NameAsk::Delete(p) if p.is_dir() => std::fs::remove_dir_all(p).map_err(io)?,
-            NameAsk::Delete(p) => std::fs::remove_file(p).map_err(io)?,
+            NameAsk::Delete(p) => discard(p).map_err(io)?,
         }
         Ok(dest)
     }
@@ -202,6 +201,18 @@ fn file_name(p: &Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+/// The tests of this crate run on the developer's machine: they delete for
+/// real, and leave the Recycle Bin alone.
+fn discard(item: &Path) -> std::io::Result<()> {
+    if cfg!(not(test)) {
+        crawrad_os::trash::move_to_trash(item)
+    } else if item.is_dir() {
+        std::fs::remove_dir_all(item)
+    } else {
+        std::fs::remove_file(item)
+    }
 }
 
 #[cfg(test)]

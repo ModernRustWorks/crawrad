@@ -125,6 +125,7 @@ fn cargo(dest: &Path, args: &[&str]) -> (bool, String) {
     let out = Command::new(env!("CARGO"))
         .args(args)
         .env_remove("CARGO_TARGET_DIR")
+        .envs(comum::gate_target_env(dest))
         .env_remove("RUSTFLAGS")
         .current_dir(dest)
         .output()

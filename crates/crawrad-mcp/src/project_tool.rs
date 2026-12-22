@@ -70,6 +70,17 @@ pub fn create_form(root: Option<PathBuf>, args: &Value) -> (Answer, Option<PathB
     )
 }
 
+/// The tests of this crate delete for real and leave the Recycle Bin alone.
+fn discard(file: &Path) -> std::io::Result<()> {
+    if file.is_dir() {
+        Err(std::io::Error::other("it is a folder, not a file"))
+    } else if cfg!(test) {
+        std::fs::remove_file(file)
+    } else {
+        crawrad_os::trash::move_to_trash(file)
+    }
+}
+
 #[note("project-tool-delete-file")]
 pub fn delete_file(root: Option<&Path>, args: &Value) -> (Answer, Option<PathBuf>) {
     let Some(path_str) = cargo_tool::nonempty(args, "path") else {
@@ -83,13 +94,17 @@ pub fn delete_file(root: Option<&Path>, args: &Value) -> (Answer, Option<PathBuf
             None,
         );
     }
-    if let Err(e) = std::fs::remove_file(&target) {
+    if let Err(e) = discard(&target) {
         return (
             io_error(format!("Failed to delete file '{path_str}': {e}")),
             None,
         );
     }
-    let said = format!("File '{}' deleted.", target.display());
+    let said = format!(
+        "File '{}' moved to {}.",
+        target.display(),
+        crawrad_os::trash::PLACE
+    );
     let data = json!({ "deleted_path": target.display().to_string(), "status": "deleted" });
     (
         (ToolCallResult::success_json(data, said), "applied"),

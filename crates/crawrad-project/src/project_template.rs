@@ -1027,7 +1027,8 @@ pub fn structure_preview_with_framework(
     tree
 }
 
-/// Whether built-in template `def` at `idx` matches the active category filter and search query.
+/// Whether built-in template `def` at `idx` is listed: a search looks through
+/// every category (#348), and without one the open category decides.
 pub fn template_matches(
     idx: usize,
     def: &TemplateDef,
@@ -1035,17 +1036,31 @@ pub fn template_matches(
     favorites: &std::collections::HashSet<usize>,
     query: &str,
 ) -> bool {
-    let match_cat = if category_filter == 0 {
+    if !query.is_empty() {
+        return [def.name, def.subtitle, def.description, def.platforms_badge]
+            .iter()
+            .any(|text| text.to_lowercase().contains(query));
+    }
+    if category_filter == 0 {
         favorites.contains(&idx)
     } else {
         template_in_category(category_filter, def)
+    }
+}
+
+#[note("project-template-template-for-search")]
+pub fn template_for_search(selected: usize, query: &str) -> Option<usize> {
+    let query = query.trim().to_lowercase();
+    let none = std::collections::HashSet::new();
+    let listed = |i: usize| {
+        TEMPLATES
+            .get(i)
+            .is_some_and(|def| template_matches(i, def, 0, &none, &query))
     };
-    let match_busca = query.is_empty()
-        || def.name.to_lowercase().contains(query)
-        || def.subtitle.to_lowercase().contains(query)
-        || def.description.to_lowercase().contains(query)
-        || def.platforms_badge.to_lowercase().contains(query);
-    match_cat && match_busca
+    if query.is_empty() || listed(selected) {
+        return Some(selected);
+    }
+    (0..TEMPLATES.len()).find(|&i| listed(i))
 }
 
 #[note("project-template-default-project-name")]
@@ -1318,6 +1333,13 @@ impl NewProjectDraft {
             answers,
             ..Default::default()
         }
+    }
+
+    #[note("project-template-newprojectdraft-search-finds")]
+    pub fn search_finds(&self) -> bool {
+        self.fonte_templates == 1
+            || self.wizard.is_some()
+            || template_for_search(self.template_selecionado, &self.busca).is_some()
     }
 
     /// Selects template `index`, dropping any open wizard and saved answers.

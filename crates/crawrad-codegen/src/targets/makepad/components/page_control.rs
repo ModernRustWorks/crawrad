@@ -9,7 +9,7 @@ use crawrad_ir::{Document, Node, Value};
 /// What this class paints behind the children it holds (#33): the
 /// floating label's patch is cut out of exactly this colour, so the
 /// emitter below and `fills_background` must never drift apart.
-pub const BACKGROUND: &str = "(CRAWRAD_COLOR_SURFACE_ALT)";
+pub const BACKGROUND: &str = "(CRAWRAD_COLOR_PANEL_BG)";
 
 pub struct PageControlCodegen;
 
@@ -442,7 +442,7 @@ pub fn emit_dsl(
          \x20                   width: Fill, height: 24.0\n\
          \x20                   flow: Right\n\
          \x20                   show_bg: true\n\
-         \x20                   draw_bg: {{ color: {BACKGROUND} }}\n"
+         \x20                   draw_bg: {{ color: (CRAWRAD_COLOR_FORM_BG) }}\n"
     ));
 
     let active = match node.props.get("active_page") {
@@ -509,12 +509,12 @@ pub fn emit_dsl(
         (pages_top, (h - 24.0).max(0.0))
     };
     dsl.push_str(&format!(
-        "                pages_body = <View> {{\n\
+        "                pages_body = <CrawradFormPanel> {{\n\
          \x20                   margin: {{ top: {pages_body_top:.1} }}\n\
          \x20                   width: Fill, height: {client_h}\n\
          \x20                   flow: Overlay\n\
          \x20                   show_bg: true\n\
-         \x20                   draw_bg: {{ color: (CRAWRAD_COLOR_FORM_BG) }}\n"
+         \x20                   draw_bg: {{ color: {BACKGROUND}, edge_width: 1.0 }}\n"
     ));
 
     let tab_nodes: Vec<&Node> = node

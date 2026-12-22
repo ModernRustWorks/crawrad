@@ -1080,7 +1080,7 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "project.delete_file".to_string(),
-        description: "[Operation: Write] Deletes a file from the workspace project and closes any open editor buffers for it".to_string(),
+        description: "[Operation: Write] Moves a file of the workspace project to the Recycle Bin (the Trash on Linux and macOS) and closes any open editor buffers for it".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {

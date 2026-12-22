@@ -1,6 +1,7 @@
 //! Makepad component implementation for `CheckListBox`.
 
 use super::codegen::{AppState, MakepadComponentCodegen};
+use super::util::FIELD_EDGE;
 use crate::identificador;
 use crate::targets::makepad::{layout, state};
 use crawrad_ir::{Document, Item, Node};
@@ -118,6 +119,7 @@ impl MakepadComponentCodegen for CheckListBoxCodegen {
         let name = identificador(node.name())?;
         Ok(format!(
             "            {name} = <CrawradCheckListBox> {{\n\
+             \x20               {FIELD_EDGE}\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20           }}\n"

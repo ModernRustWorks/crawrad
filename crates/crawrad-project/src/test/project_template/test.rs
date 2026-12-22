@@ -416,6 +416,29 @@ fn template_matches_and_framework_preview_work() {
 }
 
 #[test]
+fn a_search_looks_through_every_category_and_moves_the_choice() {
+    // #348: `pong` typed with the Desktop category open found nothing.
+    let none = std::collections::HashSet::new();
+    let pong = TEMPLATES
+        .iter()
+        .position(|t| t.name.to_lowercase().contains("pong"))
+        .expect("the catalogue has Pong");
+    for category in 0..6 {
+        assert!(template_matches(
+            pong,
+            &TEMPLATES[pong],
+            category,
+            &none,
+            "pong"
+        ));
+    }
+    assert_eq!(template_for_search(0, " Pong "), Some(pong));
+    assert_eq!(template_for_search(pong, "pong"), Some(pong));
+    assert_eq!(template_for_search(3, ""), Some(3));
+    assert_eq!(template_for_search(0, "zzz-missing"), None);
+}
+
+#[test]
 fn mobile_app_writes_lib_rs_platforms_and_no_fake_icon() {
     let base = std::env::temp_dir().join(format!("crawrad-mobile-tpl-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);

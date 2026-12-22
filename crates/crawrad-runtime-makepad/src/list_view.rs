@@ -36,7 +36,7 @@ live_design! {
         width: Fill, height: Fill,
         flow: Down,
         show_bg: true,
-        draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
+        draw_bg: <CrawradEdgedFill> { color: (CRAWRAD_COLOR_INPUT_BG) }
 
         header = <View> {
             visible: true,

@@ -57,13 +57,14 @@ live_design! {
     link widgets;
     use link::widgets::*;
     use link::theme::*;
+    use crate::borderless::*;
 
     pub CrawradCheckListBoxBase = {{CrawradCheckListBox}} {}
 
     pub CrawradCheckListBox = <CrawradCheckListBoxBase> {
         width: Fill, height: Fill,
         show_bg: true,
-        draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
+        draw_bg: <CrawradEdgedFill> { color: (CRAWRAD_COLOR_INPUT_BG) }
         draw_detail: {
             color: (CRAWRAD_COLOR_TAB_INACTIVE_FG)
             text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }

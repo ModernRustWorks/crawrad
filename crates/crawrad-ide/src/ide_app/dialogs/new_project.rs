@@ -321,7 +321,10 @@ impl IdeApp {
 
         // Column 3: Details Panel
         let nome_exibicao = project_template::name_or_default(&dados.nome);
-        dlg.view(id!(np_det_scroll)).set_visible(cx, !is_custom);
+        let found = dados.search_finds();
+        dlg.view(id!(np_det_scroll))
+            .set_visible(cx, !is_custom && found);
+        dlg.view(id!(np_none)).set_visible(cx, !found);
         if is_custom {
             if let Some(custom) = &dados.custom {
                 dlg.custom_templates_view(id!(np_custom))
@@ -431,7 +434,7 @@ impl IdeApp {
         Self::habilitar(
             cx,
             &dlg.widget(id!(np_escolher)),
-            recusa.is_none() && dados.folder_refusal.is_none(),
+            recusa.is_none() && dados.folder_refusal.is_none() && found,
         );
     }
 
@@ -452,6 +455,11 @@ impl IdeApp {
 
         // Search
         if let Some(t) = dlg.text_input(id!(np_busca)).changed(actions) {
+            if let Some(i) = project_template::template_for_search(dados.template_selecionado, &t)
+                && i != dados.template_selecionado
+            {
+                dados.select_template(i);
+            }
             dados.busca = t;
             mudou = true;
         }
@@ -462,8 +470,11 @@ impl IdeApp {
             .as_crawrad_list_box()
             .selected(actions);
         if let Some(i) = picked {
+            // a search ignores the category: choosing one leaves the search
+            dados.busca.clear();
             let custom = dados.custom.as_mut().filter(|_| dados.fonte_templates == 1);
-            mudou |= custom_templates::pick_category(custom, &mut dados.categoria_filtro, i);
+            custom_templates::pick_category(custom, &mut dados.categoria_filtro, i);
+            mudou = true;
         }
 
         // Favorite stars on cards
@@ -610,6 +621,9 @@ impl IdeApp {
         let pelo_enter = dlg.text_input(id!(np_nome)).returned(actions).is_some();
         if dlg.button(id!(np_escolher)).clicked(actions) || pelo_enter {
             let free = dados.folder_refusal.is_none();
+            if !dados.search_finds() {
+                return;
+            }
             if dados.press_primary() == project_template::Primary::Create && free {
                 return self.execute_project_creation(cx, &dados);
             }

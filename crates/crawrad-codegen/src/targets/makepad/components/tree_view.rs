@@ -1,6 +1,7 @@
 //! Makepad component implementation for `TreeView`.
 
 use super::codegen::{AppState, MakepadComponentCodegen};
+use super::util::FIELD_EDGE;
 use super::util::{self, FIELD_ENABLED, FIELD_SELECTED, FIELD_VISIBLE};
 use crate::identificador;
 use crate::targets::makepad::layout;
@@ -298,6 +299,7 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     let row = format!("{TREE_ROW_HEIGHT:.1}");
     Ok(format!(
         "            {name} = <CrawradListBox> {{\n\
+         \x20               {FIELD_EDGE}\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
          \x20               list = {{ row = {{ height: {row} }} row_selected = {{ height: {row} }} }}\n\
