@@ -523,7 +523,10 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
     // there rewrites the user's line (it adds `version = "0.1.0"`).
     for dep in missing_dependencies(
         &manifest,
-        crawrad_codegen::component_dependencies(doc, target),
+        crawrad_codegen::component_dependencies(
+            &crawrad_codegen::heirs::as_bases(doc, &inst.catalog),
+            target,
+        ),
     ) {
         let mut args = vec!["add".to_string()];
         args.extend(dep.args_cargo_add());

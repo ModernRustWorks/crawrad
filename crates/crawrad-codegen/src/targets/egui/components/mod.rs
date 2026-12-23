@@ -174,8 +174,7 @@ pub fn emitir_componente(ctx: &ContextoEmissao) -> Result<ResultadoComponente, E
     let effective = ctx.reg.effective_class(&ctx.node.class);
     if let Some(comp) = for_class_name(effective) {
         let mut res = comp.emit(ctx)?;
-        if let Some(desc) = ctx.reg.get(&ctx.node.class)
-            && desc.inherits.is_some()
+        if let Some(desc) = crate::heirs::own_desc(ctx.reg, ctx.node)
             && !desc.crate_module.is_empty()
         {
             let ext_type = format!("{}::{}", desc.crate_module, desc.class);

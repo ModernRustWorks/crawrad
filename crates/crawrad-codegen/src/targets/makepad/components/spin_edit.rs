@@ -68,7 +68,7 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         node: &Node,
         field: &str,
     ) -> String {
-        let is_inheriting = reg.get(&node.class).and_then(|d| d.inherits).is_some();
+        let is_inheriting = crate::heirs::own_desc(reg, node).is_some();
         emit_sync_inner(field, is_inheriting)
     }
 
@@ -90,7 +90,7 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         field: &str,
         _emitted: &[&Node],
     ) -> Result<String, crate::Erro> {
-        let is_inheriting = reg.get(&node.class).and_then(|d| d.inherits).is_some();
+        let is_inheriting = crate::heirs::own_desc(reg, node).is_some();
         emit_actions_inner(node, field, is_inheriting)
     }
 

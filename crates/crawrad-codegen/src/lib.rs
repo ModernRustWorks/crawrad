@@ -49,6 +49,7 @@ pub mod check;
 pub mod dependencies;
 pub mod emission;
 pub mod events;
+pub mod heirs;
 pub mod link;
 pub mod locales;
 pub mod project_forms;

@@ -464,7 +464,9 @@ impl NewComponentWizard {
     /// Initialises a new wizard dialog model.
     pub fn new(project_root: Option<&Path>) -> Self {
         let registry = crawrad_registry::Registry::builtin();
-        let mut native_classes: Vec<String> = registry.all().map(|d| d.class.to_string()).collect();
+        // What nobody can place on a form cannot be a base: a Field, the Form.
+        let placeable = registry.all().filter(|d| !d.palette.is_empty());
+        let mut native_classes: Vec<String> = placeable.map(|d| d.class.to_string()).collect();
         native_classes.sort();
 
         let base_index = native_classes

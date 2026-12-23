@@ -116,7 +116,7 @@ fn a_superseded_request_sends_cancel_request_and_returns() {
         started.elapsed() < Duration::from_secs(2),
         "waited for a held request"
     );
-    std::thread::sleep(Duration::from_millis(100));
+    wait_in_flight(&seen, "$/cancelRequest");
     let log = seen.lock().unwrap().clone();
     let id = log[0].rsplit(' ').next().unwrap().to_string();
     assert_eq!(

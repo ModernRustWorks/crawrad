@@ -244,7 +244,7 @@ fn form_designer_rs_inner(
         // because its type is EMITTED inside the user's project and not
         // imported from any crate — proving this is generation, not
         // disguised interpretation.
-        let is_inheriting = reg.get(&n.class).and_then(|d| d.inherits).is_some();
+        let is_inheriting = crate::heirs::own_desc(reg, n).is_some();
         let class_name = if is_inheriting {
             reg.effective_class(&n.class).to_string()
         } else {
@@ -272,7 +272,9 @@ fn form_designer_rs_inner(
         fields.push_str(&format!("    pub {field}: {class_name},\n"));
         default_fields.push_str(&format!("            {field}: {init},\n"));
 
-        if is_inheriting && let Some(desc) = components::terceiro(reg, &n.class) {
+        if let Some(desc) = crate::heirs::own_desc(reg, n)
+            && !desc.crate_module.is_empty()
+        {
             let ext_type = format!("{}::{}", desc.crate_module, desc.class);
             let ext_init =
                 crate::targets::makepad::components::third_party_literal(reg, doc, n, desc);
@@ -446,7 +448,7 @@ fn form_designer_rs_inner(
         .collect();
     for (doc, n, is_inherited) in synced {
         let field = identificador(n.name())?;
-        if reg.get(&n.class).and_then(|d| d.inherits) == Some("SpinEdit") {
+        if crate::heirs::own_desc(reg, n).and_then(|d| d.inherits) == Some("SpinEdit") {
             let hooks_use = "use crawrad_runtime::SpinEditHooks;\n";
             if !app.uses.contains(hooks_use) {
                 app.uses.push_str(hooks_use);
@@ -513,7 +515,7 @@ fn form_designer_rs_inner(
                 .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 80.0, 24.0));
             // The Shape is one Sdf2d shader in its draw_bg
             usa_shader |= n.class == "Shape";
-            let has_inherits = reg.get(&n.class).and_then(|d| d.inherits).is_some();
+            let has_inherits = crate::heirs::own_desc(reg, n).is_some();
             if !has_inherits
                 && let Some(desc) = components::terceiro(reg, &n.class)
                 && let Some(d) = super::declarado::desenho(&field, desc, r.w, r.h)
