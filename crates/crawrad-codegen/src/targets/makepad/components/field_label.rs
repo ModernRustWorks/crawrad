@@ -88,7 +88,7 @@ pub(crate) fn floating_label_dsl(
     points: f32,
     floats: bool,
 ) -> String {
-    use crawrad_component::text_line::{LABEL_INSET_X, LABEL_PAD_X, floating_label};
+    use crawrad_component::text_line::{LABEL_PAD_X, floating_label};
 
     let text_label = layout::str_val(node, "makepad.TextLabel").unwrap_or("");
     if text_label.is_empty() {
@@ -99,7 +99,7 @@ pub(crate) fn floating_label_dsl(
     let label_points = geometry.points;
     // The label's TEXT lines up with the field's own text, so its patch of
     // background starts its own padding to the left of that.
-    let label_x = x + LABEL_INSET_X - LABEL_PAD_X;
+    let label_x = x + crawrad_ir::text_margin(&node.props) - LABEL_PAD_X;
     let label_y = y + geometry.top;
     // The patch that cuts the border is the colour of what is BEHIND the
     // field. A patch in the wrong colour is worse than no patch.

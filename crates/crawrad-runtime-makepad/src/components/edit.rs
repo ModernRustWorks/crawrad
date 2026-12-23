@@ -102,7 +102,7 @@ pub fn draw_field_frame(
     };
     let floats = labelled && !label.is_empty() && !content.is_empty();
     if floats {
-        use crawrad_component::text_line::{LABEL_INSET_X, LABEL_PAD_X, floating_label};
+        use crawrad_component::text_line::{LABEL_PAD_X, floating_label};
         let g = floating_label(p.font_points());
         // The patch that cuts the border is the colour of what is BEHIND the
         // field, which on a canvas is the paper or the container that fills
@@ -111,7 +111,7 @@ pub fn draw_field_frame(
         // The label's TEXT lines up with the field's own text, 6 px in — the
         // INPUT's padding, not the canvas's 4 px inset — so the patch starts
         // its own padding to the left of that.
-        let x = r.pos.x + p.medida(LABEL_INSET_X - LABEL_PAD_X);
+        let x = r.pos.x + p.medida(crawrad_ir::text_margin(&c.props) - LABEL_PAD_X);
         let y = r.pos.y + p.medida(g.top);
         p.with_font(Some(g.points), Some(MAKEPAD_TEXT_DIM), |p| {
             let w = p.measure(label).x + 2.0 * p.medida(LABEL_PAD_X);
@@ -137,12 +137,9 @@ pub fn draw_field_frame(
     }
 }
 
-/// Where a field's text goes: Makepad's `TextInput` pads it by 6 at the sides.
-pub(crate) fn text_room(p: &Brush, r: Rect) -> Rect {
-    let (side, top) = (
-        p.medida(crawrad_component::text_line::LABEL_INSET_X),
-        p.medida(4.0),
-    );
+/// Where a field's text goes, `margin` away from its sides.
+pub(crate) fn text_room(p: &Brush, r: Rect, margin: f32) -> Rect {
+    let (side, top) = (p.medida(margin), p.medida(4.0));
     Rect {
         pos: dvec2(r.pos.x + side, r.pos.y + top),
         size: dvec2(
@@ -162,7 +159,7 @@ pub fn draw_text_box(
     labelled: bool,
 ) {
     draw_field_frame(p, c, r, text, scene, labelled);
-    let dentro = text_room(p, r);
+    let dentro = text_room(p, r, crawrad_ir::text_margin(&c.props));
 
     let alignment = match c.props.get("alignment") {
         Some(Value::Enum(s)) | Some(Value::Str(s)) => s.as_str(),

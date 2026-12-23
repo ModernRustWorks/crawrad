@@ -4465,3 +4465,27 @@ fn a_translated_makepad_form_switches_language_while_running() {
     let plain = designer(false);
     assert!(!plain.contains("set_language") && !plain.contains("crate::locales"));
 }
+
+/// `TextMargin` moves the text and, with it, the label that stands on the border.
+#[test]
+fn the_text_margin_moves_the_text_and_its_label() {
+    use crawrad_component::text_line::LABEL_PAD_X;
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+    let mut n = reg
+        .instantiate("Edit", "edt", Rect::new(8.0, 8.0, 200.0, 32.0))
+        .unwrap();
+    let label = crawrad_ir::Value::Str("Name".to_string());
+    n.props.insert("makepad.TextLabel".to_string(), label);
+    let margin = crawrad_ir::Value::Int(10);
+    n.props.insert("makepad.TextMargin".to_string(), margin);
+    let _ = doc.add_child("Form1", n);
+    let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+    let code: String = files.iter().map(|f| f.conteudo.as_str()).collect();
+    assert!(
+        code.contains("left: 10.0, right: 10.0 }"),
+        "the text stayed"
+    );
+    let label = format!("margin: {{left: {},", 8.0 + 10.0 - LABEL_PAD_X);
+    assert!(code.contains(&label), "the label stayed");
+}
