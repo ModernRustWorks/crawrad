@@ -28,6 +28,7 @@ pub mod field;
 pub mod icon;
 
 pub mod binding;
+pub mod bit_btn;
 pub mod char_case;
 pub mod contract;
 pub mod date_time;

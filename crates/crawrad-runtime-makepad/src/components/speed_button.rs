@@ -27,7 +27,7 @@ impl ComponentDrawing for Desenho {
         let face = if flat { [0.0; 4] } else { MAKEPAD_WIDGET };
         let radius = p.medida(FIELD_RADIUS as f32);
         p.rounded_box(r, face, MAKEPAD_BORDER, radius);
-        let dentro = super::bit_btn::glyph_room(p, c, p.inset(r));
+        let dentro = super::bit_btn::glyph_room(p, c, r, &c.text);
         p.write_caption(dentro, &c.text, text_color(c), true);
     }
 }
