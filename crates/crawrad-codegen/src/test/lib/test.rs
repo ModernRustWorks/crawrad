@@ -988,6 +988,11 @@ fn renaming_a_form_takes_its_own_modules_along() {
     )
     .unwrap();
     std::fs::write(root.join("src/form_main/parts/list.txt"), "FormMain").unwrap();
+    std::fs::write(
+        root.join("src/form_other.rs"),
+        "use crate::form_main_designer::FormMain;\n",
+    )
+    .unwrap();
 
     let mut d = documento();
     d.node_mut("form_main").unwrap().set_name("form_edit");
@@ -1003,6 +1008,11 @@ fn renaming_a_form_takes_its_own_modules_along() {
         std::fs::read_to_string(root.join("src/form_edit/parts/list.txt")).unwrap(),
         "FormMain",
         "only code is rewritten"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("src/form_other.rs")).unwrap(),
+        "use crate::form_edit_designer::FormEdit;\n",
+        "another form that opens this one still finds it"
     );
     let _ = std::fs::remove_dir_all(&root);
 }

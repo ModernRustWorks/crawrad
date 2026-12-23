@@ -162,3 +162,28 @@ fn delete_asks_first_and_only_deletes_when_confirmed() {
     assert!(!folder.exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn renaming_a_form_gives_it_the_name_and_not_only_the_file() {
+    let dir = scratch("form");
+    let old = dir.join("form_main.crawform");
+    let form = crawrad_ir::Document::new("form_main", "Form");
+    form.save(&old).unwrap();
+    for (name, why) in [
+        ("form_edit.rs", "A form keeps its `.crawform`"),
+        ("2nd form.crawform", "2nd form"),
+    ] {
+        let refused = typed(NameAsk::Rename(old.clone()), name).apply();
+        assert!(refused.unwrap_err().contains(why), "{name}");
+        assert!(old.exists());
+    }
+    let p = typed(NameAsk::Rename(old.clone()), "form_edit.crawform");
+    assert!(p.hint().contains("modules"), "{}", p.hint());
+    assert_eq!(p.left_behind(), [old.clone(), dir.join("form_main.rs")]);
+    let made = p.apply().unwrap();
+    assert_eq!(made, dir.join("form_edit.crawform"));
+    assert!(!old.exists());
+    let back = crawrad_ir::Document::load(&made).unwrap();
+    assert_eq!(back.node(&back.root).unwrap().name(), "form_edit");
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -680,6 +680,12 @@ pub fn sample_rows() -> Vec<Row> {
     ]
 }
 
+/// `p` as it is read from `base`, for the clipboard; whole when it is outside.
+pub fn relative_text(base: Option<&Path>, p: &Path) -> String {
+    let inside = base.and_then(|b| p.strip_prefix(b).ok());
+    inside.unwrap_or(p).display().to_string()
+}
+
 /// `p` joined to `base` when relative.
 pub fn resolve_path(base: Option<&Path>, p: &Path) -> PathBuf {
     let base = base.unwrap_or_else(|| Path::new("."));

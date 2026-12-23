@@ -94,12 +94,12 @@ impl McpServer {
     pub(super) fn tool_project_delete_file(
         &mut self,
         app: &mut IdeApp,
-        _cx: &mut Cx,
+        cx: &mut Cx,
         args: &Value,
     ) -> ToolCallResult {
         let (a, gone) = crawrad_mcp::project_tool::delete_file(app.raiz_projeto().as_deref(), args);
         if let Some(gone) = gone {
-            app.close_editor_buffer(&gone);
+            app.close_gone(cx, &[gone]);
         }
         self.audited("project.delete_file", args, a)
     }

@@ -102,6 +102,9 @@ impl NamePrompt {
                 "A path like `driving/scenery.rs` creates its folders too".into()
             }
             NameAsk::NewFolder(_) => "A path like `assets/sounds` creates both folders".into(),
+            NameAsk::Rename(ref p) if crate::form_file::is_form(p) => {
+                "The form's code and its modules get the new name too".into()
+            }
             NameAsk::Rename(_) => "The item stays in its folder".into(),
             NameAsk::Delete(_) => format!("It goes to {}", crawrad_os::trash::PLACE),
         }
@@ -149,10 +152,25 @@ impl NamePrompt {
                 std::fs::write(&dest, "").map_err(io)?;
             }
             NameAsk::NewFolder(_) => std::fs::create_dir_all(&dest).map_err(io)?,
+            NameAsk::Rename(from) if crate::form_file::is_form(from) => {
+                return crate::form_file::rename(from, &dest);
+            }
             NameAsk::Rename(from) => std::fs::rename(from, &dest).map_err(io)?,
             NameAsk::Delete(p) => discard(p).map_err(io)?,
         }
         Ok(dest)
+    }
+
+    /// The paths that are no longer there once this is done: what is open on them
+    /// has to close. A form takes the code beside it along.
+    pub fn left_behind(&self) -> Vec<PathBuf> {
+        match &self.ask {
+            NameAsk::Rename(p) if crate::form_file::is_form(p) => {
+                vec![p.clone(), p.with_extension("rs")]
+            }
+            NameAsk::Rename(p) | NameAsk::Delete(p) => vec![p.clone()],
+            NameAsk::NewFile(_) | NameAsk::NewFolder(_) => Vec::new(),
+        }
     }
 
     /// Title, line above the field, line under it, and the primary button.

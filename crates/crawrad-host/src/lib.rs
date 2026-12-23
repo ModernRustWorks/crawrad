@@ -513,6 +513,29 @@ impl HostModel {
             .is_some_and(|f| f.doc.revision() != f.saved_revision)
     }
 
+    /// Whether what is at `path`, a file or a folder, has work that is not on
+    /// disk; a form counts the code beside it.
+    pub fn has_unsaved(&self, path: &Path) -> bool {
+        let unit = path.with_extension("rs");
+        let is_form = path.extension().is_some_and(|e| e == "crawform");
+        let here = |p: &Path| p.starts_with(path) || (is_form && p == unit);
+        self.editor_buffers.keys().any(|p| here(p))
+            || (0..self.forms.len())
+                .any(|i| self.is_form_dirty(i) && self.forms[i].path.as_deref().is_some_and(here))
+    }
+
+    /// Lets go of what is open on `path`, a file or a folder that is no longer
+    /// there; `true` when a form was.
+    pub fn forget(&mut self, path: &Path) -> bool {
+        self.editor_buffers.retain(|p, _| !p.starts_with(path));
+        let gone = |f: &OpenForm| f.path.as_deref().is_some_and(|p| p.starts_with(path));
+        let mut any = false;
+        while let Some(i) = self.forms.iter().position(gone) {
+            any |= self.close_form(i);
+        }
+        any
+    }
+
     #[note("hostmodel-close-form")]
     pub fn close_form(&mut self, i: usize) -> bool {
         if i >= self.forms.len() {

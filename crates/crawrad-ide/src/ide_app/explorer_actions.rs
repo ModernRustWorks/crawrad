@@ -75,10 +75,7 @@ impl IdeApp {
 
     #[note("ide-app-explorer-actions-ideapp-nome-do-pacote")]
     pub(super) fn nome_do_pacote(&self) -> Option<String> {
-        let manifesto =
-            std::fs::read_to_string(self.membro()?.join(crawrad_project::workspace::MANIFEST))
-                .ok()?;
-        crawrad_project::workspace::package_name_from_manifest(&manifesto)
+        crawrad_project::workspace::package_name_at(&self.membro()?)
     }
 
     #[note("ide-app-explorer-actions-ideapp-alvo-do-cargo")]
@@ -214,12 +211,7 @@ impl IdeApp {
         let reg = crawrad_registry::Registry::builtin();
         match crawrad_project::creation::create_form_file(&pasta, &reg) {
             Ok(criado) => {
-                // The warning rides along: the form exists, and saying what did not
-                // come with it beats a bar that claims success over half a result.
-                self.status = Some(match criado.warning {
-                    Some(ref why) => format!("Created form {} — {why}", criado.path.display()),
-                    None => format!("Created form {}", criado.path.display()),
-                });
+                self.status = Some(criado.said());
                 self.abrir_formulario(cx, &criado.path);
             }
             Err(why) => self.status = Some(why),
@@ -239,22 +231,13 @@ impl IdeApp {
         self.status = Some(format!("Revealed: {}", target.display()));
     }
 
-    pub(super) fn copiar_caminho(&mut self, cx: &mut Cx, p: &std::path::Path) {
-        let target = self.resolver_caminho_do_explorer(p);
-        let text = target.display().to_string();
-        cx.copy_to_clipboard(&text);
-        self.status = Some(format!("Copied path: {text}"));
-    }
-
-    pub(super) fn copiar_caminho_relativo(&mut self, cx: &mut Cx, p: &std::path::Path) {
+    fn copy_path(&mut self, cx: &mut Cx, p: &std::path::Path, relative: bool) {
         let base = self.membro().or_else(|| self.raiz());
-        let rel = match base {
-            Some(ref r) => p.strip_prefix(r).unwrap_or(p),
-            None => p,
-        };
-        let text = rel.display().to_string();
+        let whole = self.resolver_caminho_do_explorer(p);
+        let text = explorer::relative_text(base.as_deref().filter(|_| relative), &whole);
         cx.copy_to_clipboard(&text);
-        self.status = Some(format!("Copied relative path: {text}"));
+        let what = if relative { "relative path" } else { "path" };
+        self.status = Some(format!("Copied {what}: {text}"));
     }
 
     #[note("ide-app-explorer-actions-ideapp-aplicar-dobra-do-explorer")]
@@ -282,11 +265,16 @@ impl IdeApp {
             Cmd::NewForm(p) => self.criar_novo_formulario(cx, Some(&p)),
             Cmd::NewFolder(p) => self.create_new_folder(cx, Some(&p)),
             Cmd::Reveal(p) => self.revelar_no_explorador(&p),
-            Cmd::CopyPath(p) => self.copiar_caminho(cx, &p),
-            Cmd::CopyRelativePath(p) => self.copiar_caminho_relativo(cx, &p),
+            Cmd::CopyPath(p) => self.copy_path(cx, &p, false),
+            Cmd::CopyRelativePath(p) => self.copy_path(cx, &p, true),
             Cmd::Rename(p) => {
-                let target = self.resolver_caminho_do_explorer(&p);
-                self.ask_name(cx, crawrad_project::name_prompt::NameAsk::Rename(target));
+                let item = self.resolver_caminho_do_explorer(&p);
+                let target = crawrad_project::source::form_path_of_unit(&item).unwrap_or(item);
+                if self.host.has_unsaved(&target) {
+                    self.status = Some(Self::TRABALHO_NAO_SALVO.into());
+                } else {
+                    self.ask_name(cx, crawrad_project::name_prompt::NameAsk::Rename(target));
+                }
             }
             Cmd::Delete(p) => {
                 let target = self.resolver_caminho_do_explorer(&p);
