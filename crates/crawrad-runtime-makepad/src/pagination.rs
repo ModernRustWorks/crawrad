@@ -292,6 +292,7 @@ pub struct CrawradPagination {
     linked: bool,
     #[rust]
     phone: bool,
+    #[area]
     #[rust]
     area: Area,
     /// Font size, text colour and background colour from the Inspector;

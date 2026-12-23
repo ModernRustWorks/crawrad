@@ -1437,6 +1437,8 @@ fn com_o_desenho(fonte: &str) -> String {
         canvas.set_fill_style([235, 235, 235, 255]);
         canvas.fill_text(\"OnPaint\", 6.0, 4.0);
         canvas.set_font_bold(true);
+        canvas.set_font_mono(true);
+        canvas.set_global_alpha(0.5);
         canvas.set_text_align(TextAlign::Right);
         canvas.fill_text_within(\"a caption with no room\", 6.0, 20.0, 60.0);
         canvas.draw_image([0x89, b'P', b'N', b'G'], 80.0, 4.0, 16.0, 16.0);

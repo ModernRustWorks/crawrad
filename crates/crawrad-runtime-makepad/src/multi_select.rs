@@ -162,6 +162,7 @@ pub struct CrawradMultiSelect {
     visible: bool,
     #[rust]
     visible_set: bool,
+    #[area]
     #[rust]
     area: Area,
     /// Font size, text colour and background colour from the Inspector.

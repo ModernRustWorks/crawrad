@@ -1,8 +1,8 @@
-//! **The four faces of the theme's font**: regular, bold, italic and bold
-//! italic, chosen at run time.
+//! **The faces a text can have**: the theme's font in regular, bold, italic and
+//! bold italic, and a monospaced one, chosen at run time.
 //!
 //! Makepad 1.0.0 has no "bold" switch: a face is another `font_family`
-//! resource, written in the DSL. This module declares the four and hands the chosen
+//! resource, written in the DSL. This module declares them and hands the chosen
 //! one to a widget that is already on screen, either through `apply_over`
 //! ([`apply`], any widget) or straight into a `DrawText` the caller owns
 //! ([`family`]).
@@ -25,7 +25,7 @@ live_design! {
     // The application's main document names this one (`<CrawradFaces> {}`):
     // Makepad loads only the font files that document reaches, and a face can
     // be chosen after the form is on screen. The CJK glyphs stay regular in
-    // all four, or every application would carry another 18 MB of font.
+    // all of them, or every application would carry another 18 MB of font.
     pub CrawradFaces = {
         regular = <THEME_FONT_REGULAR> {}
         bold = <THEME_FONT_REGULAR> { font_family: {
@@ -36,6 +36,9 @@ live_design! {
         } }
         bold_italic = <THEME_FONT_REGULAR> { font_family: {
             latin = font("crate://makepad_widgets/resources/IBMPlexSans-BoldItalic.ttf", -0.1, 0.0)
+        } }
+        mono = <THEME_FONT_REGULAR> { font_family: {
+            latin = font("crate://self/resources/LiberationMono-Regular.ttf", 0.0, 0.0)
         } }
     }
 }
@@ -48,9 +51,36 @@ pub enum Face {
     Bold,
     Italic,
     BoldItalic,
+    /// Every character as wide as the others: clocks, counters and code.
+    Mono,
+}
+
+/// Whether `name` is a font whose characters are all as wide.
+fn monospaced(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    [
+        "mono",
+        "courier",
+        "consolas",
+        "menlo",
+        "cascadia code",
+        "fira code",
+    ]
+    .iter()
+    .any(|known| name.contains(known))
 }
 
 impl Face {
+    /// The face a `Font` asks for. The family it names decides one thing, whether
+    /// the text is monospaced; the monospaced face has no bold and no italic.
+    pub fn of_font(name: &str, bold: bool, italic: bool) -> Self {
+        if monospaced(name) {
+            Self::Mono
+        } else {
+            Self::of(bold, italic)
+        }
+    }
+
     #[note("faces-face-of")]
     pub fn of(bold: bool, italic: bool) -> Self {
         match (bold, italic) {
@@ -85,7 +115,7 @@ struct FaceStyle {
 
 struct Faces {
     /// In the order of [`Face`].
-    styles: [FaceStyle; 4],
+    styles: [FaceStyle; 5],
     /// The widgets that left the theme's face, and the one each has now.
     changed: HashMap<WidgetUid, Face>,
 }
@@ -141,6 +171,7 @@ fn faces(cx: &mut Cx) -> &mut Faces {
             live_id!(bold),
             live_id!(italic),
             live_id!(bold_italic),
+            live_id!(mono),
         ]
         .map(|face| style_of(cx, face));
         cx.set_global(Faces {

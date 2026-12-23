@@ -112,3 +112,10 @@ fn box_filter_averages_correctly() {
     // Each component is averaged: 255 / 4 = 63 (0x3F)
     assert_eq!(dst[0], 0x3F3F3F3F);
 }
+
+#[test]
+fn a_transparent_picture_is_stored_with_its_colours_scaled() {
+    assert_eq!(premultiplied(0xFF12_3456), 0xFF12_3456, "opaque stays");
+    assert_eq!(premultiplied(0x00FF_FFFF), 0, "nothing to see, no colour");
+    assert_eq!(premultiplied(0x80FF_0000), 0x8080_0000);
+}

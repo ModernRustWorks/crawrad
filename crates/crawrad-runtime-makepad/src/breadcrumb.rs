@@ -166,6 +166,7 @@ pub struct CrawradBreadcrumb {
     #[live(true)]
     // Visibility toggle.
     pub visible: bool,
+    #[area]
     #[rust]
     area: Area,
     /// Font size, text colour and background colour from the Inspector;

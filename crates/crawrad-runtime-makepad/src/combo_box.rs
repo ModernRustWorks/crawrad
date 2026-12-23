@@ -220,6 +220,7 @@ pub struct CrawradComboBox {
     read_only: bool,
     #[rust]
     filtered_indices: Vec<usize>,
+    #[area]
     #[rust]
     area: Area,
     #[rust]

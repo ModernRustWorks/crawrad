@@ -219,6 +219,7 @@ pub struct CrawradRadioGroup {
     draw_text: DrawText,
     #[rust]
     state: GroupState,
+    #[area]
     #[rust]
     area: Area,
     #[live(false)]
@@ -314,6 +315,7 @@ impl Widget for CrawradRadioGroup {
                 shapes: &mut self.draw_paint,
                 text: &mut self.draw_text,
                 bold: None,
+                mono: None,
                 picture: None,
             },
             rect.pos,

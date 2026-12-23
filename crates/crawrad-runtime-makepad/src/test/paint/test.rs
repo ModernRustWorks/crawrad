@@ -1,6 +1,6 @@
 //! Where the text and the rows of an `OnPaint` go. Every letter here is 10 points wide.
 
-use super::{Command, Piece, place_row, place_text};
+use super::{Command, Ink, Layers, Piece, place_row, place_text};
 
 fn wide(text: &str) -> f64 {
     text.chars().count() as f64 * 10.0
@@ -50,6 +50,7 @@ fn every_picture_of_a_command_is_found() {
         bytes: icon.clone(),
         w,
         h,
+        alpha: 1.0,
     };
     let row = Command::Row {
         pieces: vec![image.clone(), Piece::Space(4.0), image],
@@ -61,6 +62,44 @@ fn every_picture_of_a_command_is_found() {
     };
     assert_eq!(row.pictures().count(), 2);
     let bytes = icon;
-    assert_eq!(Command::Image { bytes, x, y, w, h }.pictures().count(), 1);
+    assert_eq!(
+        Command::Image {
+            bytes,
+            x,
+            y,
+            w,
+            h,
+            alpha: 1.0
+        }
+        .pictures()
+        .count(),
+        1
+    );
     assert_eq!(Command::text("a", x, y, [0; 4], 12.0).pictures().count(), 0);
+}
+
+#[test]
+fn what_is_painted_later_is_drawn_over_what_came_before() {
+    let mut layers = Layers::default();
+    // a row's background and its words, twice: the second background must cover
+    // nothing of its own words, so all four open a draw call
+    let opened = [Ink::Shape, Ink::Regular, Ink::Shape, Ink::Regular].map(|i| layers.opens(i));
+    assert_eq!(opened, [true; 4]);
+}
+
+#[test]
+fn drawings_of_one_layer_share_a_draw_call() {
+    let mut layers = Layers::default();
+    let inks = [
+        (Ink::Shape, true),
+        (Ink::Shape, false),
+        (Ink::Regular, true),
+        (Ink::Bold, true),
+        (Ink::Regular, false),
+        (Ink::Picture, true),
+        (Ink::Regular, true),
+    ];
+    for (at, (ink, opens)) in inks.into_iter().enumerate() {
+        assert_eq!(layers.opens(ink), opens, "drawing {at}");
+    }
 }

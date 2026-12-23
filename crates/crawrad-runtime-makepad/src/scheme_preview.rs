@@ -79,6 +79,7 @@ pub struct CrawradSchemePreview {
     draw_rect: DrawPreviewRect,
     #[live]
     draw_text: DrawText,
+    #[area]
     #[rust]
     area: Area,
     #[rust]

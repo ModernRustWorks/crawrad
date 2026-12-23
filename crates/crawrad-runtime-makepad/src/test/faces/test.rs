@@ -11,6 +11,14 @@ fn each_pair_of_flags_is_a_face_of_its_own() {
 }
 
 #[test]
+fn a_monospaced_family_has_a_face_of_its_own() {
+    assert_eq!(Face::of_font("Courier New", true, false), Face::Mono);
+    assert_eq!(Face::of_font("JetBrains Mono", false, false), Face::Mono);
+    assert_eq!(Face::of_font("Segoe UI", true, false), Face::Bold);
+    assert_eq!(Face::of_font("", false, false), Face::Regular);
+}
+
+#[test]
 fn the_family_lands_inside_the_text_style_of_the_text() {
     let family = [
         LiveNode::from_id_value(live_id!(font_family), LiveValue::Object),

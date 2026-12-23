@@ -77,6 +77,7 @@ pub fn replay(canvas: &str, rect: &str) -> String {
          \x20               }})\n\
          \x20           }};\n\
          \x20           let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));\n\
+         \x20           let font = |size: f32, mono: bool| if mono {{ egui::FontId::monospace(size) }} else {{ egui::FontId::proportional(size) }};\n\
          \x20           for c in {canvas}.commands() {{\n\
          \x20               match c {{\n\
          \x20                   PaintCommand::Rect {{ x, y, w, h, radius, fill, stroke }} => {{\n\
@@ -89,8 +90,8 @@ pub fn replay(canvas: &str, rect: &str) -> String {
          \x20                   PaintCommand::Line {{ x0, y0, x1, y1, color, width }} => {{\n\
          \x20                       painter.line_segment([at(*x0, *y0), at(*x1, *y1)], egui::Stroke::new(*width, rgba(*color)));\n\
          \x20                   }}\n\
-         \x20                   PaintCommand::Text {{ text, x, y, color, size, bold: _, align, within }} => {{\n\
-         \x20                       let mut job = egui::text::LayoutJob::simple_singleline(text.clone(), egui::FontId::proportional(*size), rgba(*color));\n\
+         \x20                   PaintCommand::Text {{ text, x, y, color, size, bold: _, mono, align, within }} => {{\n\
+         \x20                       let mut job = egui::text::LayoutJob::simple_singleline(text.clone(), font(*size, *mono), rgba(*color));\n\
          \x20                       if let Some(w) = within {{\n\
          \x20                           job.wrap = egui::text::TextWrapping::truncate_at_width(*w);\n\
          \x20                       }}\n\
@@ -100,9 +101,9 @@ pub fn replay(canvas: &str, rect: &str) -> String {
          \x20                       painter.galley(at(left, *y), galley, rgba(*color));\n\
          \x20                   }}\n\
          \x20                   PaintCommand::Row {{ pieces, x, y, w, h, align }} => {{\n\
-         \x20                       let line = |text: &str, size: f32, color: [u8; 4]| painter.layout_no_wrap(text.to_string(), egui::FontId::proportional(size), rgba(color));\n\
+         \x20                       let line = |text: &str, size: f32, mono: bool, color: [u8; 4]| painter.layout_no_wrap(text.to_string(), font(size, mono), rgba(color));\n\
          \x20                       let wide = |p: &RowPiece| match p {{\n\
-         \x20                           RowPiece::Text {{ text, color, size, bold: _ }} => line(text, *size, *color).size().x,\n\
+         \x20                           RowPiece::Text {{ text, color, size, bold: _, mono }} => line(text, *size, *mono, *color).size().x,\n\
          \x20                           RowPiece::Image {{ w, .. }} => *w,\n\
          \x20                           RowPiece::Space(w) => *w,\n\
          \x20                       }};\n\
@@ -110,14 +111,14 @@ pub fn replay(canvas: &str, rect: &str) -> String {
          \x20                       let mut left = x + (w - pieces.iter().map(wide).sum::<f32>()).max(0.0) * part;\n\
          \x20                       for p in pieces {{\n\
          \x20                           match p {{\n\
-         \x20                               RowPiece::Text {{ text, color, size, bold: _ }} => {{\n\
-         \x20                                   let galley = line(text, *size, *color);\n\
+         \x20                               RowPiece::Text {{ text, color, size, bold: _, mono }} => {{\n\
+         \x20                                   let galley = line(text, *size, *mono, *color);\n\
          \x20                                   painter.galley(at(left, y + (h - galley.size().y) / 2.0), galley, rgba(*color));\n\
          \x20                               }}\n\
-         \x20                               RowPiece::Image {{ bytes, w: iw, h: ih }} => {{\n\
+         \x20                               RowPiece::Image {{ bytes, w: iw, h: ih, alpha }} => {{\n\
          \x20                                   if let Some(texture) = picture(bytes) {{\n\
          \x20                                       let rect = egui::Rect::from_min_size(at(left, y + (h - ih) / 2.0), egui::vec2(*iw, *ih));\n\
-         \x20                                       painter.image(texture.id(), rect, whole, egui::Color32::WHITE);\n\
+         \x20                                       painter.image(texture.id(), rect, whole, egui::Color32::WHITE.gamma_multiply(*alpha));\n\
          \x20                                   }}\n\
          \x20                               }}\n\
          \x20                               RowPiece::Space(_) => {{}}\n\
@@ -125,11 +126,11 @@ pub fn replay(canvas: &str, rect: &str) -> String {
          \x20                           left += wide(p);\n\
          \x20                       }}\n\
          \x20                   }}\n\
-         \x20                   PaintCommand::Image {{ bytes, x, y, w, h }} => {{\n\
+         \x20                   PaintCommand::Image {{ bytes, x, y, w, h, alpha }} => {{\n\
          \x20                       let texture = picture(bytes);\n\
          \x20                       if let Some(texture) = texture {{\n\
          \x20                           let rect = egui::Rect::from_min_size(at(*x, *y), egui::vec2(*w, *h));\n\
-         \x20                           painter.image(texture.id(), rect, whole, egui::Color32::WHITE);\n\
+         \x20                           painter.image(texture.id(), rect, whole, egui::Color32::WHITE.gamma_multiply(*alpha));\n\
          \x20                       }}\n\
          \x20                   }}\n\
          \x20               }}\n\

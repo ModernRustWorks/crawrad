@@ -5088,7 +5088,7 @@ fn on_paint_draws_on_a_canvas_on_both_targets() {
     );
     for (target, code) in [("egui", &egui), ("makepad", &makepad)] {
         assert!(
-            code.contains("PaintCommand::Image { bytes, x, y, w, h } =>"),
+            code.contains("PaintCommand::Image { bytes, x, y, w, h, alpha } =>"),
             "{target}: a picture is drawn"
         );
         assert!(

@@ -221,6 +221,7 @@ pub struct CrawradTabBar {
     active_tab: usize,
     #[rust]
     look: ListLook,
+    #[area]
     #[rust]
     area: Area,
     #[rust(true)]

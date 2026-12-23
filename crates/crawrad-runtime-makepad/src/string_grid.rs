@@ -66,6 +66,7 @@ pub struct CrawradStringGrid {
     draw_text: DrawText,
     #[live]
     editor: TextInput,
+    #[area]
     #[rust]
     area: Area,
     #[rust]

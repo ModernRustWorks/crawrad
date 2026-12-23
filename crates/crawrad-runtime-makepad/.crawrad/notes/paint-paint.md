@@ -24,7 +24,7 @@ use makepad_widgets::{dvec2, Cx2d, DrawText};
 use crawrad_runtime_makepad::paint::{paint, DrawPaint, Pens};
 
 fn render(cx: &mut Cx2d, draw_paint: &mut DrawPaint, draw_text: &mut DrawText) {
-    let pens = Pens { shapes: draw_paint, text: draw_text, bold: None, picture: None };
+    let pens = Pens { shapes: draw_paint, text: draw_text, bold: None, mono: None, picture: None };
     paint(cx, pens, dvec2(0.0, 0.0), &[]);
 }
 ```

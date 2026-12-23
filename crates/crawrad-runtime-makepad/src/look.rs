@@ -8,8 +8,9 @@
 //! size of 0 means *the theme's own*, and a colour with alpha 0 the parent's: nothing is
 //! applied, and an unstyled form looks as it always did.
 //!
-//! Makepad 1.0.0 has no font loading by name, so the family a `Font` names is
-//! not used; its bold and italic are the theme's own faces ([`crate::faces`]).
+//! Makepad 1.0.0 has no font loading by name, so the family a `Font` names
+//! only tells whether the text is monospaced; that one, the bold and the italic are
+//! the faces of [`crate::faces`].
 //!
 //! # The text colour, per kind of widget
 //!
@@ -47,6 +48,51 @@ pub fn background(cx: &mut Cx, widget: &WidgetRef, rgba: [f32; 4], show_bg: bool
     } else if show_bg {
         widget.apply_over(cx, live! { show_bg: false });
     }
+}
+
+/// `rgba` with `share` of white mixed in, or of black when it is below zero.
+fn tinted([r, g, b, a]: [f32; 4], share: f32) -> [f32; 4] {
+    let to = if share < 0.0 { 0.0 } else { 1.0 };
+    let mix = |channel: f32| channel + (to - channel) * share.abs();
+    [mix(r), mix(g), mix(b), a]
+}
+
+/// The outline of a button whose face is `rgba`. A dark face needs a lighter one to
+/// be seen on a dark form; a strong colour stands out by itself, and the theme's
+/// grey around it looked like dirt.
+pub fn button_edge(rgba: [f32; 4]) -> [f32; 4] {
+    let [r, g, b, _] = rgba;
+    let light = 0.299 * r + 0.587 * g + 0.114 * b;
+    if light < 0.25 {
+        tinted(rgba, 0.115)
+    } else {
+        rgba
+    }
+}
+
+/// Gives a button the face `rgba`: its own colour at rest, a little lighter under
+/// the pointer and darker when pressed. Only the colour at rest used to be written,
+/// so a red button turned the theme's grey under the pointer. An alpha of 0 keeps
+/// the theme's.
+pub fn button(cx: &mut Cx, widget: &WidgetRef, rgba: [f32; 4]) {
+    if rgba[3] == 0.0 {
+        return;
+    }
+    let [rest, over, down, edge] = [
+        rgba,
+        tinted(rgba, 0.08),
+        tinted(rgba, -0.15),
+        button_edge(rgba),
+    ]
+    .map(|[r, g, b, a]| vec4(r, g, b, a));
+    widget.apply_over(
+        cx,
+        live! { draw_bg: {
+            color: (rest), color_hover: (over), color_focus: (rest), color_down: (down),
+            border_color_1: (edge), border_color_1_focus: (edge),
+            border_color_1_hover: (edge), border_color_1_down: (edge)
+        } },
+    );
 }
 
 /// The browser page: a form with no colour of its own, whose theme
@@ -94,3 +140,7 @@ pub fn text_color(cx: &mut Cx, widget: &WidgetRef, rgba: [u8; 4], states: TextSt
         ),
     }
 }
+
+#[cfg(test)]
+#[path = "test/look/test.rs"]
+mod tests;
