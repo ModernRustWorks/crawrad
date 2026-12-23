@@ -412,7 +412,7 @@ live_design! {
                         color: #8d9093,
                         text_style: <THEME_FONT_REGULAR> { font_size: 9.5 }
                     }
-                    text: "English (from the form)"
+                    text: "English"
                 }
                 header_lang_0 = <LangHeader> {}
                 header_lang_1 = <LangHeader> {}

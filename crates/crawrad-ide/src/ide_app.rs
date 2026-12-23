@@ -1186,14 +1186,7 @@ impl IdeApp {
 
     /// Reads the project's locale codes from disk (`en` is the source, never a file).
     pub(crate) fn valid_languages(&self) -> Vec<String> {
-        let root = self.desktop_root.clone().or_else(|| self.raiz());
-        let mut codes = root
-            .as_deref()
-            .map(crawrad_project::locales::list_locales)
-            .unwrap_or_default();
-        codes.retain(|c| c != "en");
-        codes.sort();
-        codes
+        crawrad_project::locales::translated(self.locales_root().as_deref())
     }
 
     /// Chooses the Designer's preview language (`None`/`en` = the English source): reads the codes
@@ -1209,9 +1202,7 @@ impl IdeApp {
         if !self.language_codes.iter().any(|c| c == code) {
             return Err(self.language_codes.clone());
         }
-        let root = self.desktop_root.clone().or_else(|| self.raiz());
-        let entries = root
-            .as_deref()
+        let entries = (self.locales_root().as_deref())
             .map(|r| crawrad_project::locales::read_locale(r, code))
             .unwrap_or_default();
         self.design_locale = Some(crawrad_designer::translations::Locale::from_tuples(

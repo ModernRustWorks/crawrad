@@ -15,6 +15,7 @@ pub mod cargo_template;
 pub mod chrome_icons;
 pub mod clone_repo;
 pub mod code_templates;
+pub mod code_texts;
 pub mod codicons;
 pub mod color_scheme_file;
 pub mod creation;

@@ -341,6 +341,21 @@ mod tests;
 /// A locale as read from disk: its code and its `(key, text, from)` entries.
 pub type LocaleFile = (String, Vec<(String, String, String)>);
 
+/// The group of the texts said in the user's code, after the forms.
+pub const CODE_GROUP: &str = "Code";
+
+fn code_sources(code: Vec<(String, String)>) -> Vec<SourceText> {
+    code.into_iter()
+        .map(|(key, text)| SourceText {
+            label: key.clone(),
+            key,
+            node: String::new(),
+            prop: String::new(),
+            text,
+        })
+        .collect()
+}
+
 /// Every form's source texts and every locale of a project: what the Translations grid, the
 /// `strings.*` MCP tools and a commit all read, built once from the documents and the files.
 pub struct Workbook {
@@ -349,12 +364,21 @@ pub struct Workbook {
 }
 
 impl Workbook {
-    /// Collects the source texts of `docs` and turns the files into locales (in the given order).
-    pub fn new(docs: &[(String, Document)], reg: &Registry, files: Vec<LocaleFile>) -> Self {
-        let forms = docs
+    /// Collects the source texts of `docs` and of the user's code, as `(key, English)`,
+    /// and turns the files into locales (in the given order).
+    pub fn new(
+        docs: &[(String, Document)],
+        reg: &Registry,
+        files: Vec<LocaleFile>,
+        code: Vec<(String, String)>,
+    ) -> Self {
+        let mut forms: Vec<(String, Vec<SourceText>)> = docs
             .iter()
             .map(|(name, doc)| (name.clone(), source_texts(doc, name, reg)))
             .collect();
+        if !code.is_empty() {
+            forms.push((CODE_GROUP.to_string(), code_sources(code)));
+        }
         let locales = files
             .into_iter()
             .map(|(code, entries)| Locale::from_tuples(code, entries))

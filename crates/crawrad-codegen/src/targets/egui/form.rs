@@ -839,15 +839,15 @@ fn ui_rs_inner(
                     };
                     let key = crawrad_ir::text_key(&form_name, &node.id, prop);
                     lines.push_str(&format!(
-                        "        self.{node_name}.{field_name} = crate::locales::text(lang, {key:?}).unwrap_or({text:?}).to_string();\n"
+                        "        self.{node_name}.{field_name} = crate::locales::say({key:?}, {text:?}).to_string();\n"
                     ));
                 }
             }
         }
-        let param = if lines.is_empty() { "_lang" } else { "lang" };
         format!(
             "    /// Puts this form's texts in `lang`; a text with no translation stays in English.\n\
-             \x20   pub fn apply_language(&mut self, {param}: &str) {{\n\
+             \x20   pub fn apply_language(&mut self, lang: &str) {{\n\
+             \x20       crate::locales::set_current(lang);\n\
              {lines}\
              \x20   }}\n\
              \n\

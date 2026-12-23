@@ -20,12 +20,19 @@ impl IdeApp {
             .translations_view(id!(designer_row.translations_container.translations_panel))
     }
 
+    pub(super) fn locales_root(&self) -> Option<PathBuf> {
+        locales::project_of(
+            self.membro(),
+            self.desktop_root.clone().or_else(|| self.raiz()),
+        )
+    }
+
     /// The project's root and its forms' texts with every locale on disk.
     fn workbook(&self) -> (Option<PathBuf>, Workbook) {
-        let root = self.desktop_root.clone().or_else(|| self.raiz());
+        let root = self.locales_root();
         let reg = self.designer.registry.clone().unwrap_or_default();
-        let files = root.as_deref().map(locales::read_all).unwrap_or_default();
-        let book = Workbook::new(&self.host.project_forms(), &reg, files);
+        let (files, code) = root.as_deref().map(locales::read_texts).unwrap_or_default();
+        let book = Workbook::new(&self.host.project_forms(), &reg, files, code);
         (root, book)
     }
 
@@ -91,7 +98,7 @@ impl IdeApp {
     fn add_language_from_card(&mut self, cx: &mut Cx) {
         let panel = self.translations_panel();
         let code = panel.add_card_code();
-        let Some(root) = self.desktop_root.clone().or_else(|| self.raiz()) else {
+        let Some(root) = self.locales_root() else {
             return;
         };
         if !crawrad_designer::translations::valid_code(&code) {
