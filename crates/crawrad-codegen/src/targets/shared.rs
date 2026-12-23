@@ -1109,3 +1109,25 @@ pub(crate) fn form_data_addition(form: &str, form_type: &str) -> crate::Adicao {
         }),
     }
 }
+
+/// What a `BitBtn` shows and what it answers a modal form with, its `Kind` counted.
+pub fn bit_btn_caption_and_modal_result(node: &crawrad_ir::Node) -> (String, &'static str) {
+    use crawrad_ir::Value;
+    use crawrad_ir::bit_btn::{kind_caption, standard};
+    let kind = match node.props.get("kind") {
+        Some(Value::Enum(kind)) => kind.as_str(),
+        _ => "bkCustom",
+    };
+    let own = node.text().unwrap_or(node.name());
+    let caption = kind_caption(kind, own, node.name())
+        .map_or_else(|| crate::sem_acelerador(own), str::to_string);
+    let by_kind = standard(kind).map_or("mrNone", |(_, result)| result);
+    let result = match node.props.get("modal_result") {
+        Some(Value::Enum(own)) => ["mrOk", "mrCancel", "mrYes", "mrNo", "mrClose", "mrNone"]
+            .into_iter()
+            .find(|known| known == own)
+            .unwrap_or(by_kind),
+        _ => by_kind,
+    };
+    (caption, result)
+}

@@ -93,44 +93,7 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
     })
 }
 
-pub fn bit_btn_caption_and_modal_result(node: &crawrad_ir::Node) -> (String, &'static str) {
-    let kind = match node.props.get("kind") {
-        Some(crawrad_ir::Value::Enum(k)) => k.as_str(),
-        _ => "bkCustom",
-    };
-    let (std_caption, default_mr) = match kind {
-        "bkOK" => (Some("OK"), "mrOk"),
-        "bkCancel" => (Some("Cancel"), "mrCancel"),
-        "bkHelp" => (Some("Help"), "mrNone"),
-        "bkClose" => (Some("Close"), "mrClose"),
-        "bkYes" => (Some("Yes"), "mrYes"),
-        "bkNo" => (Some("No"), "mrNo"),
-        _ => (None, "mrNone"),
-    };
-    let text = if let Some(cap) = std_caption {
-        let raw = node.text();
-        if raw.is_none_or(|t| t.is_empty() || t == "BitBtn" || t == node.name()) {
-            cap.to_string()
-        } else {
-            crate::sem_acelerador(raw.unwrap_or(node.name()))
-        }
-    } else {
-        crate::sem_acelerador(node.text().unwrap_or(node.name()))
-    };
-    let mr = match node.props.get("modal_result") {
-        Some(crawrad_ir::Value::Enum(s)) => match s.as_str() {
-            "mrOk" => "mrOk",
-            "mrCancel" => "mrCancel",
-            "mrYes" => "mrYes",
-            "mrNo" => "mrNo",
-            "mrClose" => "mrClose",
-            "mrNone" => "mrNone",
-            _ => default_mr,
-        },
-        _ => default_mr,
-    };
-    (text, mr)
-}
+pub use crate::targets::shared::bit_btn_caption_and_modal_result;
 
 const ESTADO_BITBTN: StateText = StateText {
     head: r#"

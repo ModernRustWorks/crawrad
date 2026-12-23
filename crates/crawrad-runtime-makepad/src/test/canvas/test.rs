@@ -1728,6 +1728,55 @@ fn a_bit_btn_paints_the_first_glyph_in_its_slot() {
     );
 }
 
+/// A BitBtn of a standard kind shows that kind's caption, as in the app, until somebody
+/// writes one; its glyph then stands beside it.
+#[test]
+fn a_bit_btn_shows_the_caption_of_its_kind() {
+    let props = [
+        (
+            "glyph",
+            Value::Picture(crawrad_ir::Picture::from_bytes(PNG_8X4.to_vec())),
+        ),
+        ("num_glyphs", Value::Int(2)),
+        ("text", Value::Str(String::new())),
+        ("kind", Value::Enum("bkOK".into())),
+    ];
+    let painted = picture_marks("BitBtn", RectIr::new(10.0, 10.0, 96.0, 34.0), &props);
+    assert_eq!(
+        painted[0].pos.x, 15.0,
+        "beside the caption, not in the middle"
+    );
+}
+
+/// The designer puts the glyph where the app does: in the middle of a button with no
+/// caption, and at the left of one that has it.
+#[test]
+fn a_glyph_sits_on_the_canvas_where_the_app_puts_it() {
+    let square = |caption: &str| {
+        [
+            (
+                "glyph",
+                Value::Picture(crawrad_ir::Picture::from_bytes(PNG_8X4.to_vec())),
+            ),
+            ("num_glyphs", Value::Int(2)),
+            ("text", Value::Str(caption.into())),
+        ]
+    };
+    for class in ["SpeedButton", "BitBtn"] {
+        for (caption, width) in [("", 34.0), ("", 96.0), ("Cut", 96.0)] {
+            let rect = RectIr::new(10.0, 10.0, width, 34.0);
+            let painted = picture_marks(class, rect, &square(caption));
+            let button = (10.0, 10.0, f64::from(width), 34.0);
+            let (x, y) = crate::anchors::glyph_origin(button, caption.is_empty());
+            assert_eq!(
+                (painted[0].pos.x, painted[0].pos.y),
+                (x, y),
+                "{class} {caption:?} {width}"
+            );
+        }
+    }
+}
+
 #[test]
 fn overflow_adornment_draws_a_frame_with_pin_error_color() {
     let over = RectIr::new(10.0, 10.0, 50.0, 30.0);
