@@ -18,6 +18,7 @@ pub fn image() -> ComponentDesc {
             Props::center(false),
             Props::auto_size(false),
             Props::transparent(false),
+            Props::corner_radius(0),
         ],
     )
 }

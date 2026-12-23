@@ -115,6 +115,8 @@ live_design! {
         icon_clock_template: <CrawradIconClock> {}
         icon_back_template: <CrawradIconBack> {}
         tab_bar_template: <CrawradTabBar> {}
+        panel_template: <CrawradFormPanel> {}
+        picture_template: <CrawradPicture> {}
         toast_overlay_template: <CrawradToastOverlay> {}
         // The ScrollBox in the shape `scroll_box.rs` in the generator writes
         // (#314): its own widget, the theme's bars, the content size.
@@ -205,6 +207,10 @@ pub struct ProbeCanvas {
     #[live]
     tab_bar_template: Option<LivePtr>,
     #[live]
+    panel_template: Option<LivePtr>,
+    #[live]
+    picture_template: Option<LivePtr>,
+    #[live]
     toast_overlay_template: Option<LivePtr>,
     #[live]
     scroll_box_template: Option<LivePtr>,
@@ -250,6 +256,8 @@ fn probe_icons() {
         ("CrawradIconClock", probe.icon_clock_template),
         ("CrawradIconBack", probe.icon_back_template),
         ("CrawradTabBar", probe.tab_bar_template),
+        ("CrawradFormPanel", probe.panel_template),
+        ("CrawradPicture", probe.picture_template),
         ("CrawradToastOverlay", probe.toast_overlay_template),
         ("CrawradScrollBox", probe.scroll_box_template),
     ] {
@@ -326,6 +334,9 @@ fn collect_errors(text: &str) -> Vec<String> {
 fn register_probe(cx: &mut Cx) {
     crawrad_runtime_makepad::icon::live_design(cx);
     crawrad_runtime_makepad::tab_bar::live_design(cx);
+    crawrad_runtime_makepad::picture::live_design(cx);
+    crawrad_runtime_makepad::pages::live_design(cx);
+    crawrad_runtime_makepad::panel::live_design(cx);
     crawrad_runtime_makepad::toast::live_design(cx);
     crawrad_runtime_makepad::touch_scroll::live_design_bars(cx);
     crawrad_runtime_makepad::touch_scroll::live_design(cx);
@@ -343,6 +354,7 @@ fn prepare<W: LiveNew>(register: fn(&mut Cx)) -> Cx {
     crawrad_runtime_makepad::theme_dark::live_design(&mut cx);
     cx.link(live_id!(theme), live_id!(crawrad_theme_dark));
     // the crate's shared templates, registered first as `crate::live_design` does
+    crawrad_runtime_makepad::corners::live_design(&mut cx);
     crawrad_runtime_makepad::borderless::live_design(&mut cx);
     register(&mut cx);
 

@@ -60,6 +60,7 @@ fn marks_in(label: &str, text: &str, hint: &str, h: f32, inside: Option<&str>) -
         rt.modo,
         rt.form_rect,
         rt.form_font.as_ref(),
+        rt.paper(),
     );
     probe.marks().to_vec()
 }
@@ -94,6 +95,7 @@ fn marks_and_overhang(class: &str, props: &[(&str, &str)]) -> (Vec<Mark>, f32) {
         rt.modo,
         rt.form_rect,
         rt.form_font.as_ref(),
+        rt.paper(),
     );
     let ctl = rt
         .ctls

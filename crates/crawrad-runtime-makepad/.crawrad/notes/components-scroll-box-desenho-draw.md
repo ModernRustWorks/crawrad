@@ -7,7 +7,7 @@ author:
 created: 
 title: "Desenho::draw"
 tags: []
-signature: "fn draw (& self , p : & mut Brush , _c : & MakepadCtl , r : Rect , _scene : & Scene)"
+signature: "fn draw (& self , p : & mut Brush , c : & MakepadCtl , r : Rect , _scene : & Scene)"
 ---
 
 The container surface, which is sunken relative to the paper.

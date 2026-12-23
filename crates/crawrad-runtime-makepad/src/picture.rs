@@ -13,6 +13,32 @@
 use crawrad_note::note;
 use makepad_widgets::*;
 
+live_design! {
+    link widgets;
+    use link::widgets::*;
+    use link::shaders::*;
+
+    // An `<Image>` whose corners can be round
+    pub CrawradPicture = <Image> {
+        draw_bg: {
+            instance corner_radius: 0.0
+            fn pixel(self) -> vec4 {
+                let color = mix(self.get_color(), #3, self.async_load);
+                return Pal::premul(vec4(color.xyz, color.w * self.opacity))
+                    * CrawradCorners::cover(self.pos * self.rect_size, self.rect_size, self.corner_radius);
+            }
+        }
+    }
+}
+
+/// Rounds the corners of the picture shown by the `Image` at `path`.
+pub fn round(cx: &mut Cx, ui: &WidgetRef, path: &[LiveId], radius: i64) {
+    let radius = radius.max(0) as f64;
+    ui.widget(path)
+        .widget(id!(img))
+        .apply_over(cx, live! { draw_bg: { corner_radius: (radius) } });
+}
+
 #[note("picture-shown")]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Shown {

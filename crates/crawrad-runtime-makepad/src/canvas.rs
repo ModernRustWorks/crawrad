@@ -117,7 +117,8 @@ live_design! {
         // declaration the DSL gate catches.
         texture image: texture2d
         fn pixel(self) -> vec4 {
-            return sample2d(self.image, self.uv.xy + self.pos * self.uv.zw);
+            return sample2d(self.image, self.uv.xy + self.pos * self.uv.zw)
+                * CrawradCorners::cover(self.pos * self.rect_size, self.rect_size, self.radius);
         }
     }
 
@@ -385,6 +386,8 @@ pub struct DrawPicture {
     pub draw_super: DrawQuad,
     #[live]
     pub uv: Vec4,
+    #[live]
+    pub radius: f32,
 }
 
 #[derive(Live, LiveHook, LiveRegister)]
@@ -1348,8 +1351,9 @@ pub(crate) fn paint_controls(
     modo: crawrad_runtime::Mode,
     forma: RectIr,
     form_font: Option<&Font>,
+    paper: [f32; 4],
 ) {
-    let scene = Scene::new(ctls);
+    let scene = Scene::new(ctls).on_paper(paper);
     for passo in draw_program(&draw_order(ordem, ctls, modo), ctls) {
         let (Step::Paint(id) | Step::Overlay(id)) = passo;
         let Some(c) = ctls.get(id) else { continue };
@@ -1646,6 +1650,7 @@ impl Widget for DesignCanvas {
         let snap = self.rt.snap;
         let landing = self.rt.ghost.map(|(l, _)| l);
         let form_font = self.rt.form_font.clone();
+        let paper = self.rt.paper();
 
         let read_only = self.read_only;
         let page_look = self.page_look;
@@ -1670,7 +1675,7 @@ impl Widget for DesignCanvas {
         // BELOW the grid.
         let papel = p.na_tela(forma);
         p.set_light(page_look.light);
-        p.background(papel, MAKEPAD_PAPER);
+        p.background(papel, paper);
 
         if !pontos.is_empty() && !page_look.web {
             let lado = p.medida(1.0).max(1.0);
@@ -1699,10 +1704,18 @@ impl Widget for DesignCanvas {
         // puts the `ScrollBox` bar AFTER its children.
         if read_only {
             paint_clipped(&mut p, Some(papel), |p| {
-                paint_controls(p, &ctls, &ordem, modo, forma, form_font.as_ref());
+                paint_controls(p, &ctls, &ordem, modo, forma, form_font.as_ref(), paper);
             });
         } else {
-            paint_controls(&mut p, &ctls, &ordem, modo, forma, form_font.as_ref());
+            paint_controls(
+                &mut p,
+                &ctls,
+                &ordem,
+                modo,
+                forma,
+                form_font.as_ref(),
+                paper,
+            );
         }
 
         p.set_light(false);

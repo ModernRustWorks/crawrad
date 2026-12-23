@@ -7,7 +7,7 @@ use crate::canvas::{Brush, Content, ContentLine, lines_that_fit};
 use crate::components::bar::{bars_from_model, paint_inner_bars};
 use crate::components::comum::*;
 use crate::components::list_box::row_area;
-use crate::components::{ComponentDrawing, Scene, text_color};
+use crate::components::{ComponentDrawing, Scene, fill_of, text_color};
 
 #[note("components-tree-view-classe")]
 pub const CLASSE: &str = "TreeView";
@@ -35,7 +35,7 @@ impl ComponentDrawing for Desenho {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
+        p.rounded_box(r, fill_of(c, MAKEPAD_WIDGET_INPUT), MAKEPAD_BORDER, 2.0);
         let linhas = self.lines(c);
         // The bar stays INSIDE the rectangle and **flush against the border**, like
         // the screenshot of `TListBox` from a classic RAD IDE that the owner sent — which is why it measures

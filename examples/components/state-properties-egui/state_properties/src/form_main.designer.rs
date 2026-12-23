@@ -391,6 +391,7 @@ pub struct Image {
     pub center: bool,
     pub auto_size: bool,
     pub transparent: bool,
+    pub corner_radius: i64,
 }
 
 /// A `Label` on the form. The designer writes the initial values; from then
@@ -4546,7 +4547,7 @@ impl Default for FormMain {
             bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "bit_btn1".to_string(), glyph: Picture::empty(), num_glyphs: 1 },
             speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false },
             link_label1: LinkLabel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "link_label1".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            image1: Image { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false },
+            image1: Image { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false, corner_radius: 0 },
             shape1: Shape { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape_kind: "Rectangle".to_string(), pen_width: 1, brush_color: Color { r: 255, g: 255, b: 255, a: 255 }, pen_color: Color { r: 0, g: 0, b: 0, a: 255 } },
             paint_box1: PaintBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
             bevel1: Bevel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },
@@ -6404,7 +6405,7 @@ let clicked = ui
                             size = if self.image1.proportional { size * fit.x.min(fit.y) } else { r.size() };
                         }
                         let at = if self.image1.center { r.center() - size / 2.0 } else { r.min };
-                        let mut image = egui::Image::new((tex.id(), size));
+                        let mut image = egui::Image::new((tex.id(), size)).corner_radius(self.image1.corner_radius as f32);
                         if !self.image1.transparent {
                             image = image.bg_fill(ui.visuals().extreme_bg_color);
                         }

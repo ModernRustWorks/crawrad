@@ -190,7 +190,14 @@ fn a_progress_bar_is_sized_to_its_position() {
 fn an_image_draws_its_picture_with_the_fit_its_switches_ask_for() {
     let code = designer(&[
         ("Image", "img_plain", &[]),
-        ("Image", "img_fill", &[("stretch", Value::Bool(true))]),
+        (
+            "Image",
+            "img_fill",
+            &[
+                ("stretch", Value::Bool(true)),
+                ("corner_radius", Value::Int(6)),
+            ],
+        ),
         (
             "Image",
             "img_fit",
@@ -204,13 +211,18 @@ fn an_image_draws_its_picture_with_the_fit_its_switches_ask_for() {
         let s = &code[code.find(&format!("{name} = <View>")).expect(name)..];
         s[..s.find("\n            }").expect("its end")].to_string()
     };
-    assert!(block("img_plain").contains("img = <Image> { width: Fit, height: Fit, fit: Size }"));
+    assert!(
+        block("img_plain")
+            .contains("img = <CrawradPicture> { width: Fit, height: Fit, fit: Size }")
+    );
     assert!(block("img_fill").contains("fit: Stretch"));
     assert!(
         block("img_fit").contains("fit: Smallest")
             && block("img_fit").contains("flow: Overlay, align: { x: 0.5, y: 0.5 }")
     );
     for want in [
+        "corner_radius: 6",
+        "crawrad_runtime_makepad::picture::round(cx, &self.ui, id!(img_fill), self.form.img_fill.corner_radius);",
         "use crawrad_runtime_makepad::picture::Shown as CrawradPictureShown;",
         "pub img_fit_shown: CrawradPictureShown,",
         "crawrad_runtime_makepad::picture::show(cx, &self.ui, id!(img_fit), self.form.img_fit.picture.bytes(), &mut self.img_fit_shown);",

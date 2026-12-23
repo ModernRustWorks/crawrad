@@ -7,7 +7,7 @@ use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::canvas::atlas::fit_rect;
 use crate::components::comum::*;
-use crate::components::{ComponentDrawing, Scene};
+use crate::components::{ComponentDrawing, Scene, measure_of};
 use crawrad_note::note;
 
 #[note("components-image-classe")]
@@ -37,8 +37,9 @@ impl ComponentDrawing for Drawing {
             let img_w = p.medida(w as f32);
             let img_h = p.medida(h as f32);
             let target = fit_rect(r, img_w, img_h, stretch, proportional, center);
+            let radius = p.medida(measure_of(c, "corner_radius", 0));
             p.with_clip(r, |p| {
-                painted = p.picture(target, bytes);
+                painted = p.round_picture(target, bytes, radius);
             });
         }
 

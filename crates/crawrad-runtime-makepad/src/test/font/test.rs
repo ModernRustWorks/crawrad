@@ -44,6 +44,7 @@ fn probe_form_control(
         rt.modo,
         rt.form_rect,
         rt.form_font.as_ref(),
+        rt.paper(),
     );
     Ok(probe.marks().to_vec())
 }
@@ -287,6 +288,7 @@ fn test_probe_grid_column_title_font_and_cell_font() {
         rt.modo,
         rt.form_rect,
         rt.form_font.as_ref(),
+        rt.paper(),
     );
 
     let header_mark = probe
@@ -361,6 +363,7 @@ fn canvas_probe_wrapped_cell_produces_two_text_marks_on_two_lines() {
         rt.modo,
         rt.form_rect,
         rt.form_font.as_ref(),
+        rt.paper(),
     );
 
     let cell_marks: Vec<_> = probe

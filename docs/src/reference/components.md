@@ -533,6 +533,7 @@ Class `Image` · born as `image1` · targets: all
 | Center | true / false | false | Appearance |
 | AutoSize | true / false | false | Appearance |
 | Transparent | true / false | false | Appearance |
+| CornerRadius | whole number 0..100 | 0 | Appearance |
 
 #### Events
 
