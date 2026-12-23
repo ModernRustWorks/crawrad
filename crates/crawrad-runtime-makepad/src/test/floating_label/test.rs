@@ -148,24 +148,72 @@ fn the_room_above_comes_from_the_text_the_field_shows() {
     let _ = font_px(10.0);
 }
 
-/// **The canvas does not paint a label the application will not show** (#582).
-///
-/// The `DateTimePicker` draws through `draw_text_box` and would get the
-/// floating label for free, but its own emitter writes none — so on 06/12 it
-/// showed one on the canvas and nothing in the running app. Until #184 turns
-/// both sides on together, it carries none, and asks for no room either.
+/// Every boxed field paints its label on the border, with room above the box for it,
+/// and starts its text where `TextMargin` says: the application does both.
 #[test]
-fn the_date_field_carries_no_label_while_the_app_shows_none() {
-    let (marks, room) = marks_and_overhang("DateTimePicker", &[]);
-    let shown: Vec<_> = texts(&marks).into_iter().map(|t| t.0).collect();
-    assert!(
-        !shown.iter().any(|t| t == "Data de nascimento"),
-        "the canvas painted a label the generated application does not: {shown:?}"
+fn every_boxed_field_has_its_label_and_its_margin() {
+    let half = crawrad_component::text_line::floating_label(10.0).height / 2.0;
+    for class in ["Edit", "ComboBox", "SpinEdit", "DateTimePicker"] {
+        let (marks, room) = marks_and_overhang(class, &[("text", "Bia")]);
+        let found = texts(&marks);
+        assert!(
+            found.iter().any(|(text, ..)| text == "Data de nascimento"),
+            "{class} has no label: {found:?}"
+        );
+        assert!((room - half).abs() < 0.01, "{class} cuts its label: {room}");
+    }
+}
+
+/// The text of each field starts at `TextMargin`, whatever the zoom.
+#[test]
+fn the_text_of_each_field_starts_at_its_margin() {
+    for class in [
+        "Edit",
+        "ComboBox",
+        "MultiSelect",
+        "SpinEdit",
+        "DateTimePicker",
+    ] {
+        for (margin, zoom) in [(None, 1.0), (Some(14), 1.0), (Some(14), 2.0)] {
+            let left = text_left(class, margin, zoom);
+            let expected = (X + margin.unwrap_or(6) as f32) * zoom;
+            assert!(
+                (left - expected).abs() < 0.01,
+                "{class} {margin:?} at {zoom}: {left}"
+            );
+        }
+    }
+}
+
+fn text_left(class: &str, margin: Option<i64>, zoom: f32) -> f32 {
+    let mut doc = Document::new("form", "Form");
+    let reg = Registry::builtin();
+    let mut node = reg
+        .instantiate(class, "probe", Rect::new(X, Y, W, 24.0))
+        .expect("the catalogue instantiates the class");
+    node.props.insert("text".into(), Value::Str("Bia".into()));
+    if let Some(margin) = margin {
+        node.props.insert(
+            crawrad_ir::text_margin::TEXT_MARGIN.into(),
+            Value::Int(margin),
+        );
+    }
+    doc.add_child("form", node).expect("the form takes it");
+    let mut rt = MakepadRuntime::new();
+    rt.open(&doc).expect("the runtime opens the document");
+    let mut probe = Probe::default();
+    let mut p = Brush::probing(&mut probe, Transformacao::new(0.0, 0.0, zoom));
+    paint_controls(
+        &mut p,
+        &rt.ctls,
+        &rt.ordem,
+        rt.modo,
+        rt.form_rect,
+        rt.form_font.as_ref(),
+        rt.paper(),
     );
-    assert_eq!(
-        room, 0.0,
-        "a class with no label must not grow its clip upward"
-    );
+    let text = probe.marks().iter().find(|m| m.layer == Layer::Text);
+    text.expect("the field writes its text").rect.pos.x as f32
 }
 
 /// A field with no label draws exactly what it drew before #33.

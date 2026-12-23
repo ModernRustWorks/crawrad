@@ -28,7 +28,7 @@ use crawrad_ir::Rect;
 use crawrad_note::note;
 
 pub use crate::shared_geometry::{
-    CARET, FIELD_RADIUS, PICKER_ICON, ROW_TEXT_INSET, SPIN_STEPS, TREE_INDENT,
+    CARET, FIELD_RADIUS, PICKER_ICON, ROW_TEXT_INSET, SPIN_STEPS, SWATCH, SWATCH_GAP, TREE_INDENT,
 };
 
 #[note("components-comum-rgb")]

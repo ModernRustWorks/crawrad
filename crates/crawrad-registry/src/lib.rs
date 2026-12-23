@@ -790,6 +790,24 @@ impl ComponentDesc {
         self.props.iter().find(|p| p.key == key)
     }
 
+    /// The lists whose items are texts of the form, translated one by one. The rows
+    /// of a tree and of a ListView are data and stay as they are.
+    pub fn translatable_lists(&self) -> impl Iterator<Item = &'static str> + '_ {
+        let flat = |kind: &PropKind| {
+            matches!(
+                kind,
+                PropKind::Collection {
+                    hierarchical: false,
+                    ..
+                }
+            )
+        };
+        crawrad_ir::TRANSLATABLE_LISTS
+            .iter()
+            .copied()
+            .filter(move |list| self.prop(list).is_some_and(|prop| flat(&prop.kind)))
+    }
+
     #[note("componentdesc-answers-to")]
     pub fn answers_to(&self, capability: &str) -> bool {
         self.class == capability

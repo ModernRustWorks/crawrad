@@ -280,7 +280,9 @@ impl Widget for CrawradPaintBox {
             // Invisible, skip draw.
             return DrawStep::done();
         }
-        let rect = cx.walk_turtle_with_area(&mut self.area, walk);
+        // A turtle of its own cuts what is drawn at the sides of the box
+        cx.begin_turtle(walk, Layout::default());
+        let origin = cx.turtle().rect().pos;
         paint(
             cx,
             Pens {
@@ -290,9 +292,10 @@ impl Widget for CrawradPaintBox {
                 mono: Some(&mut self.draw_mono),
                 picture: Some(&mut self.draw_picture),
             },
-            rect.pos,
+            origin,
             &self.commands,
         );
+        cx.end_turtle_with_area(&mut self.area);
         DrawStep::done()
     }
 }

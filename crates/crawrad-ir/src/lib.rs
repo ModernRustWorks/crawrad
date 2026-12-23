@@ -51,7 +51,9 @@ pub use handler_name::{
 };
 pub use item::Item;
 pub use text_margin::text_margin;
-pub use translation_key::{TRANSLATABLE, text_key};
+pub use translation_key::{
+    LISTS_BY_TEXT, TRANSLATABLE, TRANSLATABLE_LISTS, item_prop, item_texts, text_key,
+};
 pub use value::{
     Color, Cursor, DateTime, Edges, FilePath, Font, ImageFormat, Key, ModalResult, Picture, Rect,
     Shortcut, Value,

@@ -119,6 +119,7 @@ fn cell_states_done_stale_and_missing() {
         label: "btn_ok.text".into(),
         node: "btn_ok".into(),
         prop: "text".into(),
+        item: None,
         text: "OK".into(),
     };
 
@@ -147,6 +148,7 @@ fn progress_counts_done_only() {
         label: "btn_save.text".into(),
         node: "btn_save".into(),
         prop: "text".into(),
+        item: None,
         text: "Save".into(),
     };
     let s2 = SourceText {
@@ -154,6 +156,7 @@ fn progress_counts_done_only() {
         label: "btn_cancel.text".into(),
         node: "btn_cancel".into(),
         prop: "text".into(),
+        item: None,
         text: "Cancel".into(),
     };
     let s3 = SourceText {
@@ -161,6 +164,7 @@ fn progress_counts_done_only() {
         label: "btn_help.text".into(),
         node: "btn_help".into(),
         prop: "text".into(),
+        item: None,
         text: "Help".into(),
     };
 
@@ -339,6 +343,7 @@ fn table_grouping_order_and_cells_order() {
         label: "btn_ok.text".into(),
         node: "btn_ok".into(),
         prop: "text".into(),
+        item: None,
         text: "OK".into(),
     };
     let s_settings = SourceText {
@@ -346,6 +351,7 @@ fn table_grouping_order_and_cells_order() {
         label: "btn_save.text".into(),
         node: "btn_save".into(),
         prop: "text".into(),
+        item: None,
         text: "Save".into(),
     };
 
@@ -396,6 +402,7 @@ fn table_filter_and_empty_group_dropped() {
         label: "btn_done.text".into(),
         node: "btn_done".into(),
         prop: "text".into(),
+        item: None,
         text: "Done".into(),
     };
     let s2 = SourceText {
@@ -403,6 +410,7 @@ fn table_filter_and_empty_group_dropped() {
         label: "btn_missing.text".into(),
         node: "btn_missing".into(),
         prop: "text".into(),
+        item: None,
         text: "Pending".into(),
     };
     let s_clean = SourceText {
@@ -410,6 +418,7 @@ fn table_filter_and_empty_group_dropped() {
         label: "lbl.text".into(),
         node: "lbl".into(),
         prop: "text".into(),
+        item: None,
         text: "Clean".into(),
     };
 
@@ -646,4 +655,37 @@ fn the_texts_of_the_code_come_after_the_forms_and_are_translated_alike() {
     assert_eq!(table[1].rows[1].cells, [CellState::Missing]);
     assert_eq!(book.source_text("app.yesterday"), Some("Yesterday"));
     assert_eq!(book.chips()[0].1, 1);
+}
+
+#[test]
+fn each_item_of_a_list_is_translated_and_what_names_it_follows() {
+    let mut doc = make_form();
+    add_control(&mut doc, "form_main", "clb_when", "CheckListBox");
+    let list = |texts: &[&str]| {
+        let items: Vec<_> = texts.iter().copied().map(crawrad_ir::Item::new).collect();
+        crawrad_ir::Item::list_to(&items)
+    };
+    let props = &mut doc.nodes.get_mut("clb_when").unwrap().props;
+    props.insert("items".into(), list(&["Morning", "Night"]));
+    props.insert("checked_items".into(), list(&["Night"]));
+    add_control(&mut doc, "form_main", "tree_1", "TreeView");
+    let props = &mut doc.nodes.get_mut("tree_1").unwrap().props;
+    props.insert("items".into(), list(&["A row of data"]));
+
+    let reg = Registry::builtin();
+    let sources = source_texts(&doc, "form_main", &reg);
+    let keys: Vec<_> = sources.iter().map(|s| (&*s.key, &*s.label)).collect();
+    assert_eq!(
+        keys,
+        [
+            ("form_main.clb_when.items.0", "clb_when.items.0"),
+            ("form_main.clb_when.items.1", "clb_when.items.1"),
+        ]
+    );
+    let mut pt = Locale::new("pt-BR");
+    pt.set("form_main.clb_when.items.1", "Noite", "Night");
+    let shown = localized(&doc, "form_main", &reg, &pt);
+    let props = &shown.node("clb_when").unwrap().props;
+    assert_eq!(props["items"], list(&["Morning", "Noite"]));
+    assert_eq!(props["checked_items"], list(&["Noite"]));
 }

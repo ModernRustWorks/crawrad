@@ -22,10 +22,7 @@ impl ComponentDrawing for Drawing {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
-        let value = match c.props.get("value") {
-            Some(Value::Int(v)) => v.to_string(),
-            _ => "0".to_string(),
-        };
+        let value = self.shown_text(c);
         // The BOX comes from the shared frame (#184), so this field gets the
         // floating label the `Edit` got in #33 without a line about labels
         // here. A SpinEdit always shows a number, so the label always floats.
@@ -54,6 +51,17 @@ impl ComponentDrawing for Drawing {
                 size,
             };
             p.arrow(square, dir, text_color(c));
+        }
+    }
+
+    fn carries_floating_label(&self) -> bool {
+        true
+    }
+
+    fn shown_text(&self, c: &MakepadCtl) -> String {
+        match c.props.get("value") {
+            Some(Value::Int(v)) => v.to_string(),
+            _ => "0".to_string(),
         }
     }
 }

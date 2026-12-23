@@ -7,11 +7,9 @@ use crate::identificador;
 use crate::targets::makepad::{layout, state};
 use crawrad_ir::{Document, Node};
 
-/// The swatch's side, and the gap between it and the field's left edge. The
-/// label's own left padding is `GUTTER + SWATCH + GUTTER`, so the colour name
-/// starts after the swatch instead of under it.
-const SWATCH: f32 = 14.0;
-const GUTTER: f32 = 5.0;
+// The label's own left padding is `GUTTER + SWATCH + GUTTER`, so the colour
+// name starts after the swatch instead of under it.
+use crate::targets::makepad::shared_geometry::{SWATCH, SWATCH_GAP as GUTTER};
 
 pub struct ColorBoxCodegen;
 

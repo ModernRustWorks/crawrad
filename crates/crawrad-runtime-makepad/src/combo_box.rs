@@ -185,6 +185,9 @@ pub struct CrawradComboBox {
     color_item_text: Vec4,
     #[live]
     sheet: ListSheet,
+    /// From the border of the field to its text.
+    #[live(8.0)]
+    text_margin: f64,
     /// What a phone's list is called at its top; empty, it has no title.
     #[live]
     sheet_title: String,
@@ -501,7 +504,7 @@ impl Widget for CrawradComboBox {
             );
             self.draw_text.draw_abs(
                 cx,
-                dvec2(field_rect.pos.x + 8.0, text_top as f64),
+                dvec2(field_rect.pos.x + self.text_margin, text_top as f64),
                 selected_text,
             );
         }

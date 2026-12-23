@@ -934,6 +934,62 @@ pub fn text_follows_selection(owner: &str) -> String {
     )
 }
 
+/// The lines of a form's `set_language` that put the items of `node` in the new
+/// language: those before the language changes, and those after. Renamed where
+/// they are, the items keep their order and the selection.
+pub(crate) fn list_language(
+    form: &str,
+    node: &crawrad_ir::Node,
+    desc: &crawrad_registry::ComponentDesc,
+    fields: &[(String, String)],
+) -> Result<(String, String), crate::Erro> {
+    let (mut before, mut after) = (String::new(), String::new());
+    let has = |field: &str| fields.iter().any(|(name, _)| name == field);
+    for list in desc.translatable_lists().filter(|list| has(list)) {
+        let texts = node.props.get(list).map(crawrad_ir::item_texts);
+        let texts = texts.unwrap_or_default();
+        if texts.is_empty() {
+            continue;
+        }
+        let owner = crate::identificador(node.name())?;
+        let names: Vec<String> = texts
+            .iter()
+            .map(|(index, text)| {
+                let part = crawrad_ir::item_prop(list, *index);
+                let key = crawrad_ir::text_key(form, &node.id, &part);
+                format!("({key:?}, {text:?})")
+            })
+            .collect();
+        before.push_str(&format!(
+            "        let {owner}_{list} = [{}].map(|(key, english)| (key, english, crate::locales::say(key, english)));\n",
+            names.join(", ")
+        ));
+        after.push_str(&format!(
+            "        let {owner}_{list} = {owner}_{list}.map(|(key, english, was)| [english, was, crate::locales::say(key, english)]);\n"
+        ));
+        let mut rename = |texts: String| {
+            after.push_str(&format!(
+                "        crawrad_runtime::language::rename({texts}, &{owner}_{list});\n"
+            ));
+        };
+        if list == "tabs" {
+            rename(format!(
+                "self.{owner}.tabs.iter_mut().map(|tab| &mut tab.text)"
+            ));
+            continue;
+        }
+        rename(format!("self.{owner}.{list}.iter_mut()"));
+        for by_text in crawrad_ir::LISTS_BY_TEXT.iter().filter(|list| has(list)) {
+            rename(format!("self.{owner}.{by_text}.iter_mut()"));
+        }
+        // The box of a combo shows the text of the item picked
+        if desc.class == "ComboBox" {
+            rename(format!("[&mut self.{owner}.text]"));
+        }
+    }
+    Ok((before, after))
+}
+
 #[note("targets-shared-rust-type-of")]
 pub fn rust_type_of(default: &crawrad_ir::Value) -> &'static str {
     match default {

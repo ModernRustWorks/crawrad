@@ -215,7 +215,7 @@ pub trait ComponentDrawing: Sync {
 
     /// **How far above its own box this class draws, in px** (#33).
     ///
-    /// Zero for everything but the three text fields, whose floating label
+    /// Zero for everything but the boxed fields, whose floating label
     /// sits ON the top border and so half outside the rectangle. The clip of
     /// the box's own content ([`crate::canvas::content_clip_of`]) grows by
     /// this much, and only upward: a field goes on cutting its content at its
@@ -235,10 +235,8 @@ pub trait ComponentDrawing: Sync {
     ///
     /// The switch is here, and not a list of class names somewhere, because
     /// it has to say the same thing as the GENERATOR: a class that paints a
-    /// label the application will not show makes the canvas lie (#582). That
-    /// is why the `DateTimePicker` answers `false` today even though it draws
-    /// through [`crate::components::edit::draw_text_box`] — it has an
-    /// emitter of its own, with no label in it yet (#184).
+    /// label the application will not show makes the canvas lie (#582), and
+    /// one that paints it and answers `false` has it cut at the box's edge.
     #[note("components-drawing-componentdrawing-carries-floating-label")]
     fn carries_floating_label(&self) -> bool {
         false

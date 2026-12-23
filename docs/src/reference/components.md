@@ -678,6 +678,7 @@ Class `MultiSelect` · born as `multi_select1` · targets: all
 | TextHint | text | Select… | Appearance |
 | DropDownCount | whole number 1..100 | 6 | Appearance |
 | BorderRadius | whole number 0..512 | 4 | Appearance |
+| TextMargin | whole number 0..200 | 6 | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 | Color | color | #00000000 | Appearance |
@@ -961,6 +962,7 @@ Class `SpinEdit` · born as `spin_edit1` · targets: all
 | Increment | whole number 1..2147483647 | 1 | Behavior |
 | EditorEnabled | true / false | true | Behavior |
 | TextLabel | text | — | Appearance |
+| TextMargin | whole number 0..200 | 6 | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 
@@ -1389,6 +1391,7 @@ Class `ComboBox` · born as `combo_box1` · targets: all
 | Sorted | true / false | false | Behavior |
 | DropDownCount | whole number 1..100 | 8 | Appearance |
 | TextLabel | text | — | Appearance |
+| TextMargin | whole number 0..200 | 6 | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 | Color | color | #00000000 | Appearance |
@@ -2039,6 +2042,7 @@ Class `DateTimePicker` · born as `date_time_picker1` · targets: all
 | MaxDate | text | — | Behavior |
 | BorderRadius | whole number 0..512 | 4 | Appearance |
 | TextLabel | text | — | Appearance |
+| TextMargin | whole number 0..200 | 6 | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 | Color | color | #00000000 | Appearance |

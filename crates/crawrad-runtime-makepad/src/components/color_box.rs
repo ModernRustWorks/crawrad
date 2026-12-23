@@ -27,9 +27,12 @@ impl ComponentDrawing for Drawing {
             Some(Value::Color(k)) => *k,
             _ => Color::STANDARD[0].1,
         };
-        let s = p.medida(14.0).min(r.size.y);
+        let s = p.medida(SWATCH).min(r.size.y);
         let swatch = Rect {
-            pos: dvec2(r.pos.x + p.medida(4.0), r.pos.y + (r.size.y - s) / 2.0),
+            pos: dvec2(
+                r.pos.x + p.medida(SWATCH_GAP),
+                r.pos.y + (r.size.y - s) / 2.0,
+            ),
             size: dvec2(s, s),
         };
         let fill = [chosen.r, chosen.g, chosen.b, chosen.a].map(|v| f32::from(v) / 255.0);
@@ -40,9 +43,9 @@ impl ComponentDrawing for Drawing {
             .map_or("Custom", |(n, _)| n);
         let arrow = p.medida(CARET.2).min(r.size.x);
         let caption = Rect {
-            pos: dvec2(swatch.pos.x + s + p.medida(4.0), r.pos.y),
+            pos: dvec2(swatch.pos.x + s + p.medida(SWATCH_GAP), r.pos.y),
             size: dvec2(
-                (r.pos.x + r.size.x - arrow - swatch.pos.x - s - p.medida(4.0)).max(0.0),
+                (r.pos.x + r.size.x - arrow - swatch.pos.x - s - p.medida(SWATCH_GAP)).max(0.0),
                 r.size.y,
             ),
         };

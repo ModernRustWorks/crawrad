@@ -47,15 +47,8 @@ impl ComponentDrawing for Drawing {
         }
     }
 
-    /// **No floating label here yet, and that is on purpose** (#184).
-    ///
-    /// This class draws through [`draw_text_box`], so it would get the label
-    /// for free — but it has an `emit_dsl` of its own, with no label in it.
-    /// Painting one here would make the canvas show what the application
-    /// does not, which is the lie #582 forbids. The two sides are turned on
-    /// together, in #184, or not at all.
     fn carries_floating_label(&self) -> bool {
-        false
+        true
     }
 
     fn shown_text(&self, c: &MakepadCtl) -> String {

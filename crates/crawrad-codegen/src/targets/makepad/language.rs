@@ -26,6 +26,7 @@ pub(crate) fn set_language_impl(
         return Ok(String::new());
     }
     let form_name = identificador(root.name())?;
+    let mut before = String::new();
     let mut lines = String::new();
     if doc.inherits().is_some() {
         lines.push_str("        self.base.set_language(lang);\n");
@@ -70,12 +71,16 @@ pub(crate) fn set_language_impl(
                 "        self.{node_name}.{field} = crate::locales::say({key:?}, {text:?}).to_string();\n"
             ));
         }
+        let (were, now) = crate::targets::shared::list_language(&form_name, node, desc, &fields)?;
+        before.push_str(&were);
+        lines.push_str(&now);
     }
     Ok(format!(
         "\nimpl {form_type} {{\n\
          \x20   /// Puts this form's texts in `lang`, English when a text has no\n\
          \x20   /// translation; the next `sync_ui` draws them.\n\
          \x20   pub fn set_language(&mut self, lang: &str) {{\n\
+         {before}\
          \x20       crawrad_runtime::language::set_current(lang);\n\
          \x20       crate::locales::set_current(lang);\n\
          {lines}\

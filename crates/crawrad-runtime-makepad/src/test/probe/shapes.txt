@@ -47,8 +47,8 @@ Chips Text 69.4 15.7 25.2 12.6 #dfe1e4ff "egui"
 Chips Box 110.0 10.0 65.0 24.0 #303336ff border #303336ff
 Chips Text 120.5 15.7 44.1 12.6 #dfe1e4ff "Makepad"
 ColorBox Box 10.0 10.0 200.0 120.0 #17181aff border #7c8187ff
-ColorBox Box 14.0 63.0 14.0 14.0 #000000ff border #7c8187ff
-ColorBox Text 32.0 63.0 35.0 14.0 #dfe1e4ff "Black"
+ColorBox Box 15.0 63.0 14.0 14.0 #000000ff border #7c8187ff
+ColorBox Text 34.0 63.0 35.0 14.0 #dfe1e4ff "Black"
 ColorBox Arrow 189.2 64.0 14.5 12.0 #dfe1e4ff
 ComboBox Box 10.0 10.0 200.0 120.0 #17181aff border #7c8187ff
 ComboBox Arrow 189.2 64.0 14.5 12.0 #dfe1e4ff
@@ -133,7 +133,7 @@ MessageDialog BadgeText 103.0 63.0 14.0 14.0 #204060ff "MD"
 MessageDialog BadgeText 92.5 132.0 35.0 14.0 #a7abb0ff "probe"
 MultiSelect Box 10.0 10.0 200.0 120.0 #17181aff border #7c8187ff
 MultiSelect Arrow 189.2 64.0 14.5 12.0 #dfe1e4ff
-MultiSelect Text 18.0 63.7 44.1 12.6 #dfe1e4ff "Select…"
+MultiSelect Text 16.0 63.7 44.1 12.6 #dfe1e4ff "Select…"
 OpenDialog Badge 10.0 10.0 200.0 120.0 #d0e0e8ff border #406080ff
 OpenDialog BadgeText 103.0 63.0 14.0 14.0 #204060ff "OD"
 OpenDialog BadgeText 92.5 132.0 35.0 14.0 #a7abb0ff "probe"
