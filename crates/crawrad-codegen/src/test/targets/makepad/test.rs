@@ -632,12 +632,12 @@ fn scroll_bar_e_scroll_box_emitem_dsl_correto_e_acoes() {
     assert!(designer_rs.conteudo.contains("scroll_bar_h = <View>"));
     assert!(designer_rs.conteudo.contains("flow: Right"));
     assert!(designer_rs.conteudo.contains("thumb = <View>"));
-    assert!(designer_rs.conteudo.contains("width: 32.0, height: Fill"));
+    assert!(designer_rs.conteudo.contains("width: 35.4, height: Fill"));
 
     // Vertical ScrollBar (flow: Down, tall thumb)
     assert!(designer_rs.conteudo.contains("scroll_bar_v = <View>"));
     assert!(designer_rs.conteudo.contains("flow: Down"));
-    assert!(designer_rs.conteudo.contains("width: Fill, height: 32.0"));
+    assert!(designer_rs.conteudo.contains("width: Fill, height: 35.4"));
 
     // ScrollBox with CrawradScrollBox and CrawradScrollBars
     assert!(

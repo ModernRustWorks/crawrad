@@ -160,7 +160,7 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
          \x20               flow: Right, align: {{ y: 0.5 }}\n\
-         \x20               {name}_lead = <Label> {{ width: 0.0, text: \"\" }}\n\
+         \x20               {name}_lead = <Label> {{ width: 0.0, margin: 0.0, padding: 0.0, text: \"\" }}\n\
          \x20               {name}_box = <CheckBox> {{\n\
          \x20                   width: Fill\n\
          \x20                   text: \"{caption_esc}\"\n\

@@ -48,8 +48,15 @@
 /// `live_design!`. One number, and now one place.
 pub const BAR_BUTTON_SIDE: f32 = 16.0;
 
-/// Length of the thumb along the bar's main axis, in design units.
-pub const BAR_THUMB_LEN: f32 = 32.0;
+/// The thumb's share of the track, and the length it never goes under.
+pub const BAR_THUMB: (f32, f32) = (0.3, 8.0);
+
+/// Length of the thumb along the bar's main axis, in design units. A track too
+/// short for one is all thumb.
+pub fn bar_thumb_len(track_len: f32) -> f32 {
+    let (share, least) = BAR_THUMB;
+    (track_len * share).max(least).min(track_len)
+}
 
 /// The track: what is left of the bar once both end buttons are taken out.
 ///
@@ -64,7 +71,7 @@ pub fn bar_track_len(len: f32) -> f32 {
 /// Zero when the bar is too short to hold a thumb, which is why the clamp is
 /// here and not at every call site.
 pub fn bar_available_travel(track_len: f32) -> f32 {
-    (track_len - BAR_THUMB_LEN).max(0.0)
+    (track_len - bar_thumb_len(track_len)).max(0.0)
 }
 
 /// Where the thumb sits, in design units from the start of the track.
@@ -109,7 +116,7 @@ pub const TREE_ROW_HEIGHT: f32 = 17.0;
 /// `TextInput` and never emits a per-line height. It is here because it is the
 /// third of the three row measures and keeping one of them somewhere else is
 /// how the first two drifted apart.
-pub const MEMO_LINE_HEIGHT: f32 = 15.0;
+pub const MEMO_LINE_HEIGHT: f32 = 19.0;
 
 /// Width of one tab of a `PageControl` strip, in design units. Mirrors
 /// `crawrad_registry::TAB_WIDTH`; the canvas test holds the copy to the catalog.
@@ -118,6 +125,28 @@ pub const TAB_WIDTH: f32 = 92.0;
 /// Width of each of the two scroll buttons (`<` `>`) a strip shows when its
 /// tabs do not fit. Mirrors `crawrad_registry::TAB_SCROLL_BUTTON_WIDTH`.
 pub const TAB_SCROLL_BUTTON_WIDTH: f32 = 16.0;
+
+/// Corner radius of a boxed field and of a button, in design units.
+///
+/// The app's comes from the theme (`THEME_CORNER_RADIUS` is 2.5, and Makepad's
+/// `Sdf2d::box` rounds by twice what it is given). A test holds the two together.
+pub const FIELD_RADIUS: f64 = 5.0;
+
+/// The arrow of a field that opens a list: its size, and how far its left edge
+/// is from the field's right one.
+pub const CARET: (f32, f32, f32) = (9.0, 6.0, 18.0);
+
+/// Width of the pair of arrows of a `SpinEdit`, which stand side by side.
+pub const SPIN_STEPS: f32 = 32.0;
+
+/// Room a `DateTimePicker` keeps for its icon at the right.
+pub const PICKER_ICON: f32 = 20.0;
+
+/// Left edge of a list row's text, from the list's own.
+pub const ROW_TEXT_INSET: f32 = 7.0;
+
+/// How far each level of a `TreeView` goes in, and where a branch's text starts.
+pub const TREE_INDENT: f32 = 16.0;
 
 /// Which tabs of a strip are on screen, as `(first, count, arrows)`.
 ///

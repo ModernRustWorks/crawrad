@@ -165,7 +165,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
         w: f32,
         h: f32,
     ) -> Result<String, crate::Erro> {
-        const ICON_WIDTH: f32 = 20.0;
+        use crate::targets::makepad::shared_geometry::PICKER_ICON as ICON_WIDTH;
         const INSET: f32 = 2.0;
 
         let pos = layout::posicao(x, y);

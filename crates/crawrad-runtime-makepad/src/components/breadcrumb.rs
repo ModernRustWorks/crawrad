@@ -8,6 +8,7 @@ use crate::breadcrumb::{
 };
 use crate::canvas::Brush;
 use crate::components::{ComponentDrawing, Scene};
+use crate::faces::Face;
 use crawrad_note::note;
 
 #[note("components-breadcrumb-class")]
@@ -19,6 +20,10 @@ pub struct Drawing;
 impl ComponentDrawing for Drawing {
     fn class_name(&self) -> &'static str {
         CLASS
+    }
+
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
@@ -148,7 +153,12 @@ impl ComponentDrawing for Drawing {
                     pos: dvec2(r.pos.x + x as f64, r.pos.y),
                     size: dvec2(w as f64, r.size.y),
                 };
-                p.write(seg_r, it, fg, false);
+                if is_last {
+                    // the app writes where one is in bold
+                    p.with_face(Face::Bold, |p| p.write(wider(seg_r), it, fg, false));
+                } else {
+                    p.write(seg_r, it, fg, false);
+                }
 
                 if !is_last {
                     let sep_x = x + w + BREADCRUMB_GAP;
@@ -162,5 +172,13 @@ impl ComponentDrawing for Drawing {
                 }
             }
         });
+    }
+}
+
+/// `r` with room for the bold face, which is wider than the one measured.
+fn wider(r: Rect) -> Rect {
+    Rect {
+        size: dvec2(r.size.x * 1.2, r.size.y),
+        ..r
     }
 }

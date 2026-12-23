@@ -17,6 +17,10 @@ impl ComponentDrawing for Drawing {
         CLASSE
     }
 
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
+    }
+
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
         p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
         let show_headers = !matches!(c.props.get("show_column_headers"), Some(Value::Bool(false)));
@@ -59,7 +63,8 @@ impl ComponentDrawing for Drawing {
             .itens
             .iter()
             .map(|it| {
-                let text = if it.children.is_empty() {
+                // sub-items live in columns; without one the app shows the item
+                let text = if it.children.is_empty() || columns.is_empty() {
                     it.text.clone()
                 } else {
                     let sub: Vec<String> = it.children.iter().map(|ch| ch.text.clone()).collect();
@@ -70,10 +75,15 @@ impl ComponentDrawing for Drawing {
             .collect();
 
         let row_h = 20.0;
-        let dentro = p.inset(body_rect);
+        let left = p.medida(12.0);
+        let dentro = Rect {
+            pos: body_rect.pos + dvec2(left, p.medida(1.0)),
+            size: dvec2((body_rect.size.x - left * 2.0).max(0.0), body_rect.size.y),
+        };
         p.content(
             dentro,
             &Content {
+                tree: false,
                 lines: &lines,
                 line_height: row_h,
                 color: text_color(c),

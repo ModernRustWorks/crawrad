@@ -67,7 +67,10 @@ pub const MIN_COPIES: usize = 3;
 ///
 /// Lowered to 312 on 22/12/2026 (#418): a Panel is one widget of ours now, and
 /// its emitter no longer repeats the plain `View` block two others carry.
-pub const MAX_DUPLICATED_WINDOWS: usize = 311;
+///
+/// Lowered to 309 on 22/12/2026 (#428): the canvas's fields share one frame and
+/// one caret.
+pub const MAX_DUPLICATED_WINDOWS: usize = 309;
 
 /// A code window duplicated at multiple locations within a crate.
 #[derive(Debug, PartialEq, Eq, Clone)]

@@ -29,7 +29,7 @@ let mut probe = Probe::default();
 let mut brush = Brush::probing(&mut probe, Transformacao::new(0.0, 0.0, 1.0));
 let r = Rect { pos: dvec2(0.0, 0.0), size: dvec2(100.0, 100.0) };
 let lines = [ContentLine::leaf(0, "Item")];
-let ct = Content { lines: &lines, line_height: 18.0, color: [0.0, 0.0, 0.0, 1.0], selected: None };
+let ct = Content { lines: &lines, line_height: 18.0, color: [0.0, 0.0, 0.0, 1.0], selected: None, tree: false };
 brush.content(r, &ct);
 assert!(!probe.marks().is_empty());
 ```

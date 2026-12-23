@@ -7,8 +7,7 @@ use crate::identificador;
 use crate::targets::makepad::{layout, state};
 use crawrad_ir::{Document, Node};
 
-#[crawrad_note::note("targets-makepad-components-spin-edit-steps")]
-const STEPS: f32 = 32.0;
+use crate::targets::makepad::shared_geometry::SPIN_STEPS as STEPS;
 
 pub struct SpinEditCodegen;
 

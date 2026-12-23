@@ -159,10 +159,12 @@ live_design! {
             let meio = self.rect_size * 0.5;
             let d = normalize(self.direcao);
             let n = vec2(-d.y, d.x);
-            let s = min(self.rect_size.x, self.rect_size.y) * 0.5;
+            // half the box, along the tip and across it
+            let s = abs(dot(meio, d));
+            let l = abs(dot(meio, n));
             let ponta = meio + d * s * 0.62;
-            let a = meio - d * s * 0.38 + n * s * 0.62;
-            let b = meio - d * s * 0.38 - n * s * 0.62;
+            let a = meio - d * s * 0.38 + n * l * 0.62;
+            let b = meio - d * s * 0.38 - n * l * 0.62;
             sdf.move_to(a.x, a.y);
             sdf.line_to(b.x, b.y);
             sdf.line_to(ponta.x, ponta.y);
@@ -305,10 +307,12 @@ live_design! {
             let meio = self.rect_size * 0.5;
             let d = normalize(self.direcao);
             let n = vec2(-d.y, d.x);
-            let s = min(self.rect_size.x, self.rect_size.y) * 0.5;
+            // half the box, along the tip and across it
+            let s = abs(dot(meio, d));
+            let l = abs(dot(meio, n));
             let ponta = meio + d * s * 0.62;
-            let a = meio - d * s * 0.38 + n * s * 0.62;
-            let b = meio - d * s * 0.38 - n * s * 0.62;
+            let a = meio - d * s * 0.38 + n * l * 0.62;
+            let b = meio - d * s * 0.38 - n * l * 0.62;
             sdf.move_to(a.x, a.y);
             sdf.line_to(b.x, b.y);
             sdf.line_to(ponta.x, ponta.y);
@@ -1361,6 +1365,7 @@ pub(crate) fn paint_controls(
             // needs to know about the other.
             Step::Paint(_) => {
                 let (font_size, font_color) = effective_font(&c.props, form_font);
+                let font_size = font_size.or_else(|| desenho_de(&c.class).own_points());
                 let own = content_clip_of(c, font_size).map(|x| p.na_tela(x));
                 paint_clipped(p, own, |p| {
                     let font_color = if c.enabled { font_color } else { None };

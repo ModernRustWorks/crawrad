@@ -7,7 +7,7 @@ author:
 created: 
 title: "THUMB_FRACTION"
 tags: []
-signature: "pub const THUMB_FRACTION : f64 = 0.3"
+signature: "pub const THUMB_FRACTION : f64 = crate :: shared_geometry :: BAR_THUMB . 0 as f64"
 ---
 
 How much of the track the thumb takes up when it fits.
@@ -17,5 +17,5 @@ How much of the track the thumb takes up when it fits.
 ```rust
 use crawrad_runtime_makepad::components::bar::THUMB_FRACTION;
 
-assert_eq!(THUMB_FRACTION, 0.3);
+assert!((THUMB_FRACTION - 0.3).abs() < 1e-6);
 ```

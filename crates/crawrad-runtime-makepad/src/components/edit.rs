@@ -82,7 +82,8 @@ pub fn draw_field_frame(
     scene: &Scene,
     labelled: bool,
 ) {
-    p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
+    let radius = p.medida(FIELD_RADIUS as f32);
+    p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, radius);
     // ---- the field's own floating label (#33) -------------------------------
     //
     // **The owner's option C**: the label lands ON the top border, half above
@@ -136,6 +137,21 @@ pub fn draw_field_frame(
     }
 }
 
+/// Where a field's text goes: Makepad's `TextInput` pads it by 6 at the sides.
+pub(crate) fn text_room(p: &Brush, r: Rect) -> Rect {
+    let (side, top) = (
+        p.medida(crawrad_component::text_line::LABEL_INSET_X),
+        p.medida(4.0),
+    );
+    Rect {
+        pos: dvec2(r.pos.x + side, r.pos.y + top),
+        size: dvec2(
+            (r.size.x - side * 2.0).max(0.0),
+            (r.size.y - top * 2.0).max(0.0),
+        ),
+    }
+}
+
 #[crawrad_note::note("components-edit-draw-text-box")]
 pub fn draw_text_box(
     p: &mut Brush,
@@ -146,7 +162,7 @@ pub fn draw_text_box(
     labelled: bool,
 ) {
     draw_field_frame(p, c, r, text, scene, labelled);
-    let dentro = p.inset(r);
+    let dentro = text_room(p, r);
 
     let alignment = match c.props.get("alignment") {
         Some(Value::Enum(s)) | Some(Value::Str(s)) => s.as_str(),

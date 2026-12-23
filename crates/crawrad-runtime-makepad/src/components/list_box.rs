@@ -35,6 +35,16 @@ fn order(c: &MakepadCtl) -> Vec<usize> {
     }
 }
 
+/// Where the rows go inside the box: against its top, the text in by
+/// [`ROW_TEXT_INSET`], as `CrawradListBox` lays them out in the app.
+pub(crate) fn row_area(p: &Brush, inner: Rect) -> Rect {
+    let left = p.medida(ROW_TEXT_INSET - 1.0);
+    Rect {
+        pos: inner.pos + makepad_widgets::dvec2(left, 0.0),
+        size: makepad_widgets::dvec2((inner.size.x - left * 2.0).max(0.0), inner.size.y),
+    }
+}
+
 #[note("components-list-box-desenho")]
 pub struct Desenho;
 
@@ -65,16 +75,17 @@ impl ComponentDrawing for Desenho {
         // on the box: measuring on the box caused the last row to be cut off **without** the
         // bar appearing, which is the worst of both worlds — content disappears and
         // nothing indicates it exists.
-        let cabem = lines_that_fit(p.inset(caixa).size.y as f32, altura);
+        let cabem = lines_that_fit(caixa.size.y as f32, altura);
         // Horizontal axis is left out: neither `ListBox` nor `TreeView` has the
         // `ScrollBars` property in the catalogue, so both operate in AUTOMATIC
         // mode and their horizontal bar was never drawn.
         let barras = bars_from_model(&c.scroll_bars, linhas.len() > cabem, false);
         let sobrou = paint_inner_bars(p, caixa, barras, 0.0);
-        let dentro = p.inset(sobrou);
+        let dentro = row_area(p, sobrou);
         p.content(
             dentro,
             &Content {
+                tree: false,
                 lines: &linhas,
                 line_height: ALTURA_DA_LINHA,
                 color: text_color(c),

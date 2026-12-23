@@ -28,7 +28,7 @@ const LOOK: &[(&str, &str, Option<bool>, &str)] = &[
     ("SpinEdit", "{f}_edit", None, "Pressable"),
     ("Toggle", "", None, "Toggle"),
     ("ColorBox", "{f}_list", None, "Pressable"),
-    ("LinkLabel", "", None, "Pressable"),
+    ("LinkLabel", "{f}_link", None, "Pressable"),
     ("Badge", "label", None, "Plain"),
     // the Card's Font is its title's; the subtitle stays the smaller muted line
     ("Card", "header.title", Some(false), "Plain"),

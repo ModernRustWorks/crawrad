@@ -21,7 +21,8 @@ impl ComponentDrawing for Drawing {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
+        let radius = p.medida(FIELD_RADIUS as f32);
+        p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, radius);
         let chosen = match c.props.get("selected") {
             Some(Value::Color(k)) => *k,
             _ => Color::STANDARD[0].1,
@@ -37,7 +38,7 @@ impl ComponentDrawing for Drawing {
             .iter()
             .find(|(_, k)| *k == chosen)
             .map_or("Custom", |(n, _)| n);
-        let arrow = p.medida(16.0).min(r.size.x);
+        let arrow = p.medida(CARET.2).min(r.size.x);
         let caption = Rect {
             pos: dvec2(swatch.pos.x + s + p.medida(4.0), r.pos.y),
             size: dvec2(
@@ -46,14 +47,6 @@ impl ComponentDrawing for Drawing {
             ),
         };
         p.write(caption, name, text_color(c), false);
-        let drop = Rect {
-            pos: dvec2(r.pos.x + r.size.x - arrow, r.pos.y),
-            size: dvec2(arrow, r.size.y),
-        };
-        p.arrow(
-            crate::canvas::shrink(drop, r.size.y * 0.3),
-            dvec2(0.0, 1.0),
-            text_color(c),
-        );
+        super::combo_box::caret(p, r, text_color(c));
     }
 }

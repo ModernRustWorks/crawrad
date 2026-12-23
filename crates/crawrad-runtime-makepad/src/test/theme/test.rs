@@ -301,3 +301,24 @@ fn the_designer_paints_with_the_colours_of_the_apps_theme() {
         assert!(theme.contains(&line), "the theme has no `{}`", line.trim());
     }
 }
+
+/// The canvas rounds a field as the app does. The app's radius is the theme's,
+/// and `Sdf2d::box` rounds by twice what it is given.
+#[test]
+fn a_field_has_the_themes_corner() {
+    for theme in [
+        include_str!("../../theme_dark.rs"),
+        include_str!("../../theme_light.rs"),
+    ] {
+        let line = theme
+            .lines()
+            .find(|l| l.contains("pub THEME_CORNER_RADIUS ="))
+            .expect("the theme's corner");
+        let corner: f64 = line
+            .rsplit('=')
+            .next()
+            .and_then(|v| v.trim().parse().ok())
+            .expect("a number");
+        assert_eq!(crate::shared_geometry::FIELD_RADIUS, corner * 2.0);
+    }
+}

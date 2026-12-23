@@ -5,7 +5,7 @@ use super::util::{self, FIELD_ENABLED, FIELD_VISIBLE};
 use crate::identificador;
 use crate::targets::makepad::layout;
 use crate::targets::makepad::shared_geometry::{
-    BAR_BUTTON_SIDE, BAR_THUMB_LEN, bar_available_travel, bar_track_len,
+    BAR_BUTTON_SIDE, bar_available_travel, bar_thumb_len, bar_track_len,
 };
 use crawrad_ir::{Document, Node, Value};
 
@@ -248,7 +248,7 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     // file the designer canvas reads. The `{:.1}` preserves `16.0` instead
     // of `16`, because the emitted text is compared by a gate.
     let lado = format!("{BAR_BUTTON_SIDE:.1}");
-    let polegar = format!("{BAR_THUMB_LEN:.1}");
+    let polegar = format!("{:.1}", bar_thumb_len(bar_track_len(w.max(h))));
     if is_horizontal {
         dsl.push_str(&format!(
             "            {name} = <View> {{\n\
@@ -257,12 +257,17 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
              \x20               flow: Right\n\
              \x20               show_bg: true\n\
              \x20               draw_bg: {{ color: (CRAWRAD_COLOR_SCROLLBAR_BG) }}\n\
-             \x20               btn_prev = <Button> {{\n\
+             \x20               prev_cell = <View> {{\n\
              \x20                   width: {lado}, height: Fill\n\
-             \x20                   margin: 0.0, padding: 0.0\n\
-             \x20                   align: {{x: 0.5, y: 0.5}}\n\
-             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
-             \x20                   text: \"<\"\n\
+             \x20                   flow: Overlay, align: {{x: 0.5, y: 0.5}}\n\
+             \x20                   btn_prev = <Button> {{\n\
+             \x20                       width: Fill, height: Fill\n\
+             \x20                       margin: 0.0, padding: 0.0\n\
+             \x20                       align: {{x: 0.5, y: 0.5}}\n\
+             \x20                       draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
+             \x20                       text: \"\"\n\
+             \x20                   }}\n\
+             \x20                   prev_icon = <CrawradIconChevronLeft> {{ }}\n\
              \x20               }}\n\
              \x20               track = <View> {{\n\
              \x20                   width: Fill, height: Fill\n\
@@ -276,12 +281,17 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
              \x20                       draw_bg: {{ color: (CRAWRAD_COLOR_SCROLL_BORDER) }}\n\
              \x20                   }}\n\
              \x20               }}\n\
-             \x20               btn_next = <Button> {{\n\
+             \x20               next_cell = <View> {{\n\
              \x20                   width: {lado}, height: Fill\n\
-             \x20                   margin: 0.0, padding: 0.0\n\
-             \x20                   align: {{x: 0.5, y: 0.5}}\n\
-             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
-             \x20                   text: \">\"\n\
+             \x20                   flow: Overlay, align: {{x: 0.5, y: 0.5}}\n\
+             \x20                   btn_next = <Button> {{\n\
+             \x20                       width: Fill, height: Fill\n\
+             \x20                       margin: 0.0, padding: 0.0\n\
+             \x20                       align: {{x: 0.5, y: 0.5}}\n\
+             \x20                       draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
+             \x20                       text: \"\"\n\
+             \x20                   }}\n\
+             \x20                   next_icon = <CrawradIconChevronRight> {{ }}\n\
              \x20               }}\n\
              \x20           }}\n"
         ));
@@ -293,12 +303,17 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
              \x20               flow: Down\n\
              \x20               show_bg: true\n\
              \x20               draw_bg: {{ color: (CRAWRAD_COLOR_SCROLLBAR_BG) }}\n\
-             \x20               btn_prev = <Button> {{\n\
+             \x20               prev_cell = <View> {{\n\
              \x20                   width: Fill, height: {lado}\n\
-             \x20                   margin: 0.0, padding: 0.0\n\
-             \x20                   align: {{x: 0.5, y: 0.5}}\n\
-             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
-             \x20                   text: \"^\"\n\
+             \x20                   flow: Overlay, align: {{x: 0.5, y: 0.5}}\n\
+             \x20                   btn_prev = <Button> {{\n\
+             \x20                       width: Fill, height: Fill\n\
+             \x20                       margin: 0.0, padding: 0.0\n\
+             \x20                       align: {{x: 0.5, y: 0.5}}\n\
+             \x20                       draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
+             \x20                       text: \"\"\n\
+             \x20                   }}\n\
+             \x20                   prev_icon = <CrawradIconChevronUp> {{ }}\n\
              \x20               }}\n\
              \x20               track = <View> {{\n\
              \x20                   width: Fill, height: Fill\n\
@@ -312,12 +327,17 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
              \x20                       draw_bg: {{ color: (CRAWRAD_COLOR_SCROLL_BORDER) }}\n\
              \x20                   }}\n\
              \x20               }}\n\
-             \x20               btn_next = <Button> {{\n\
+             \x20               next_cell = <View> {{\n\
              \x20                   width: Fill, height: {lado}\n\
-             \x20                   margin: 0.0, padding: 0.0\n\
-             \x20                   align: {{x: 0.5, y: 0.5}}\n\
-             \x20                   draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
-             \x20                   text: \"v\"\n\
+             \x20                   flow: Overlay, align: {{x: 0.5, y: 0.5}}\n\
+             \x20                   btn_next = <Button> {{\n\
+             \x20                       width: Fill, height: Fill\n\
+             \x20                       margin: 0.0, padding: 0.0\n\
+             \x20                       align: {{x: 0.5, y: 0.5}}\n\
+             \x20                       draw_bg: {{ border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }}\n\
+             \x20                       text: \"\"\n\
+             \x20                   }}\n\
+             \x20                   next_icon = <CrawradIconChevronDown> {{ }}\n\
              \x20               }}\n\
              \x20           }}\n"
         ));

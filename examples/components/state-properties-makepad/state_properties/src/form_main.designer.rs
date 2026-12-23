@@ -1681,7 +1681,7 @@ live_design! {
                 margin: {left: 800, top: 70}
                 width: 230, height: 44
                 flow: Right, align: { y: 0.5 }
-                check_box1_lead = <Label> { width: 0.0, text: "" }
+                check_box1_lead = <Label> { width: 0.0, margin: 0.0, padding: 0.0, text: "" }
                 check_box1_box = <CheckBox> {
                     width: Fill
                     text: "check_box1"
@@ -1716,7 +1716,8 @@ live_design! {
                 width: 230, height: 44,
                 align: { x: 0.0, y: 1.0 },
                 show_bg: true,
-                draw_bg: { color: (CRAWRAD_COLOR_PROGRESS_TRACK) },
+                padding: 1.0,
+                draw_bg: <CrawradEdgedFill> { color: (CRAWRAD_COLOR_PROGRESS_TRACK), edge_color: (CRAWRAD_COLOR_BORDER) },
                 bar = <View> {
                     width: 0.0, height: Fill,
                     show_bg: true,
@@ -1729,12 +1730,17 @@ live_design! {
                 flow: Right
                 show_bg: true
                 draw_bg: { color: (CRAWRAD_COLOR_SCROLLBAR_BG) }
-                btn_prev = <Button> {
+                prev_cell = <View> {
                     width: 16.0, height: Fill
-                    margin: 0.0, padding: 0.0
-                    align: {x: 0.5, y: 0.5}
-                    draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
-                    text: "<"
+                    flow: Overlay, align: {x: 0.5, y: 0.5}
+                    btn_prev = <Button> {
+                        width: Fill, height: Fill
+                        margin: 0.0, padding: 0.0
+                        align: {x: 0.5, y: 0.5}
+                        draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
+                        text: ""
+                    }
+                    prev_icon = <CrawradIconChevronLeft> { }
                 }
                 track = <View> {
                     width: Fill, height: Fill
@@ -1743,17 +1749,22 @@ live_design! {
                     show_bg: true
                     draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
                     thumb = <View> {
-                        width: 32.0, height: Fill
+                        width: 59.4, height: Fill
                         show_bg: true
                         draw_bg: { color: (CRAWRAD_COLOR_SCROLL_BORDER) }
                     }
                 }
-                btn_next = <Button> {
+                next_cell = <View> {
                     width: 16.0, height: Fill
-                    margin: 0.0, padding: 0.0
-                    align: {x: 0.5, y: 0.5}
-                    draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
-                    text: ">"
+                    flow: Overlay, align: {x: 0.5, y: 0.5}
+                    btn_next = <Button> {
+                        width: Fill, height: Fill
+                        margin: 0.0, padding: 0.0
+                        align: {x: 0.5, y: 0.5}
+                        draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
+                        text: ""
+                    }
+                    next_icon = <CrawradIconChevronRight> { }
                 }
             }
             list_box1 = <CrawradListBox> {
@@ -1845,10 +1856,16 @@ live_design! {
                 clip_x: true, clip_y: true
                 img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
             }
-            link_label1 = <LinkLabel> {
+            link_label1 = <View> {
                 margin: {left: 1060, top: 799}
                 width: 230, height: 44
-                text: "link_label1"
+                align: { y: 0.5 }
+                link_label1_link = <LinkLabel> {
+                    margin: 0.0
+                    draw_text: { color: (CRAWRAD_COLOR_LINK), color_focus: (CRAWRAD_COLOR_LINK), color_hover: (CRAWRAD_COLOR_LINK_HOVER), color_down: (CRAWRAD_COLOR_LINK_HOVER) }
+                    draw_bg: { color: (CRAWRAD_COLOR_LINK), color_focus: (CRAWRAD_COLOR_LINK), color_hover: (CRAWRAD_COLOR_LINK_HOVER), color_down: (CRAWRAD_COLOR_LINK_HOVER) }
+                    text: "link_label1"
+                }
             }
             image1 = <View> {
                 margin: {left: 20, top: 650}
@@ -2163,8 +2180,9 @@ live_design! {
                 width: 230, height: 44
                 flow: Overlay, align: { x: 0.0, y: 0.5 }
                 color_box1_face = <RoundedView> { width: Fill, height: Fill, draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG), border_radius: (THEME_CORNER_RADIUS) } }
-                color_box1_list = <DropDown> { width: Fill, height: Fill, margin: 0.0, draw_bg: { color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000 }, align: { x: 0.0, y: 0.5 }, padding: { top: 0.0, bottom: 0.0, left: 24.0, right: 22.5 }, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"] }
+                color_box1_list = <DropDown> { width: Fill, height: Fill, margin: 0.0, draw_bg: { color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000, arrow_color: #0000, arrow_color_hover: #0000, arrow_color_focus: #0000, arrow_color_down: #0000, arrow_color_disabled: #0000 }, align: { x: 0.0, y: 0.5 }, padding: { top: 0.0, bottom: 0.0, left: 24.0, right: 22.5 }, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"], popup_menu: { draw_bg: { color_dither: 0.0, color: (CRAWRAD_COLOR_SURFACE_ALT), border_size: 1.0, border_color_1: (CRAWRAD_COLOR_POPUP_BORDER), border_color_2: (CRAWRAD_COLOR_POPUP_BORDER) } } }
                 color_box1_swatch = <RoundedView> { width: 14.0, height: 14.0, margin: { left: 5.0 }, show_bg: true, draw_bg: { color: #000, border_radius: 2.0 } }
+                color_box1_arrow = <View> { width: Fill, height: Fill, align: { x: 1.0, y: 0.5 }, padding: { right: 8.0 }, color_box1_caret = <CrawradIconChevronDown> { width: 10.7, height: 9.4 } }
             }
             date_time_picker1 = <View> {
                 margin: {left: 540, top: 644}
@@ -2813,7 +2831,7 @@ impl App {
             self.form.progress_bar1.max,
         );
         let vertical = self.form.progress_bar1.orientation == "Vertical";
-        crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(progress_bar1), fraction, vertical, 230.0, 44.0);
+        crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(progress_bar1), fraction, vertical, 228.0, 42.0);
         let _ = (&self.form.progress_bar1.enabled, &self.form.progress_bar1.visible, &self.form.progress_bar1.hint, &self.form.progress_bar1.show_hint, &self.form.progress_bar1.cursor, &self.form.progress_bar1.popup_menu, &self.form.progress_bar1.step, &self.form.progress_bar1.smooth);
         self.ui.widget(id!(scroll_bar1)).set_visible(cx, self.form.scroll_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(scroll_bar1), self.form.scroll_bar1.enabled);
@@ -2823,7 +2841,7 @@ impl App {
             let max = self.form.scroll_bar1.max;
             let pos = self.form.scroll_bar1.position.clamp(min, max);
             let ratio = if max > min { (pos - min) / (max - min) } else { 0.0 };
-            let offset = ratio * 166.0;
+            let offset = ratio * 138.6;
             self.ui.view(id!(scroll_bar1.track.thumb)).apply_over(cx, live!{
                 margin: { left: (offset) }
             });
@@ -3039,14 +3057,14 @@ impl App {
         {
             let (size, color) = if self.form.link_label1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.link_label1.font.size, self.form.link_label1.font.color) };
             let (bold, italic) = if self.form.link_label1.parent_font { (CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { (self.form.link_label1.font.bold, self.form.link_label1.font.italic) };
-            let text = self.ui.widget(id!(link_label1));
+            let text = self.ui.widget(id!(link_label1.link_label1_link));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
             crawrad_runtime_makepad::look::font_face(cx, &text, bold, italic);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         // the caption follows `text`
-        if self.ui.link_label(id!(link_label1)).text() != self.form.link_label1.text {
-            self.ui.link_label(id!(link_label1)).set_text(cx, &self.form.link_label1.text);
+        if self.ui.link_label(id!(link_label1_link)).text() != self.form.link_label1.text {
+            self.ui.link_label(id!(link_label1_link)).set_text(cx, &self.form.link_label1.text);
         }
         self.ui.widget(id!(image1)).set_visible(cx, self.form.image1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(image1), self.form.image1.enabled);
@@ -3327,6 +3345,7 @@ impl App {
             {
                 self.ui.drop_down(id!(color_box1_list)).set_selected_item(cx, i);
             }
+            crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(color_box1_caret), self.form.color_box1.enabled);
         }
         self.ui.widget(id!(date_time_picker1)).set_visible(cx, self.form.date_time_picker1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(date_time_picker1), self.form.date_time_picker1.enabled);
@@ -3758,7 +3777,7 @@ impl MatchEvent for App {
                 self.form.speed_button1.down = true;
             }
         }
-        if self.form.link_label1.enabled && self.ui.link_label(id!(link_label1)).clicked(actions) {
+        if self.form.link_label1.enabled && self.ui.link_label(id!(link_label1_link)).clicked(actions) {
             crawrad_runtime::shell::open_url(&self.form.link_label1.url);
         }
         if self.form.category_panel1.enabled && self.ui.button(id!(category_panel1.header)).clicked(actions) {

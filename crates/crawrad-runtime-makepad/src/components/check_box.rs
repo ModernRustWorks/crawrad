@@ -49,7 +49,7 @@ pub(crate) fn marca_com_rotulo(p: &mut Brush, c: &MakepadCtl, r: Rect, redonda: 
     };
     // Round means radius = half the side. `Brush::rounded_box` already corrects the
     // doubled radius of `Sdf2d`, so here the number is the actual radius.
-    let raio = if redonda { lado * 0.5 } else { 2.0 };
+    let raio = if redonda { lado * 0.5 } else { 3.0 };
     p.rounded_box(marca, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, raio);
     if c.marcado {
         if redonda {

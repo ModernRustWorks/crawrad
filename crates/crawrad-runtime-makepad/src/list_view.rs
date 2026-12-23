@@ -122,7 +122,7 @@ live_design! {
 }
 
 use crate::drop_list::is_phone;
-use crate::list::ListLook;
+use crate::list::{ListLook, sync_scroll_bar};
 use crate::screens::ScreenPlatform;
 
 #[note("list-view-listviewcolumn")]
@@ -143,6 +143,9 @@ pub type ListViewItems = Vec<ListViewItem>;
 
 pub use crate::events::ClickRecord;
 use crawrad_note::note;
+
+/// The height the rows have in the `live_design!` above.
+const ROW_HEIGHT: f64 = 20.0;
 
 #[note("list-view-rowstamps")]
 type RowStamps = std::collections::HashMap<usize, (LiveId, u64, u64)>;
@@ -220,6 +223,14 @@ pub struct CrawradListView {
     #[rust(true)]
     show_column_headers: bool,
     #[rust]
+    bar_hidden: Option<bool>,
+    /// The rows' area on the last frame, not measured yet when a draw starts.
+    #[rust]
+    list_h: f64,
+    /// The frame booked after the first one, to measure and hide the bar.
+    #[rust]
+    second_frame: NextFrame,
+    #[rust]
     columns_epoch: u64,
     #[rust]
     header_epoch: u64,
@@ -249,6 +260,9 @@ impl Widget for CrawradListView {
         if !self.visible {
             // Invisible, skip event.
             return;
+        }
+        if self.second_frame.is_event(event).is_some() {
+            self.view.redraw(cx);
         }
         if self.load_more.fired(event) {
             cx.widget_action(
@@ -306,6 +320,9 @@ impl Widget for CrawradListView {
             return DrawStep::done();
         }
         self.sync_header(cx);
+        // as in `CrawradListBox`: Makepad's list shows its bar with every row in sight
+        let rows = (self.items.len(), ROW_HEIGHT, self.list_h);
+        sync_scroll_bar(cx, &mut self.view, &mut self.bar_hidden, rows);
         let phone = is_phone(ScreenPlatform::current(), cx.current_pass_size().x);
         let show_footer = phone && self.load_more.on() && !self.items.is_empty();
         let total = if show_footer {
@@ -344,6 +361,10 @@ impl Widget for CrawradListView {
                     row.draw_all(cx, scope);
                 }
             }
+        }
+        self.list_h = self.view.portal_list(id!(list)).area().rect(cx).size.y;
+        if self.bar_hidden.is_none() && self.list_h > 0.0 && !self.items.is_empty() {
+            self.second_frame = cx.new_next_frame();
         }
         if let Some(last) = last_drawn
             && crate::pagination::should_signal_end(

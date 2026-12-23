@@ -38,13 +38,13 @@ pub use crate::shared_geometry::BAR_BUTTON_SIDE;
 use crawrad_note::note;
 
 #[note("components-bar-thumb-fraction")]
-pub const THUMB_FRACTION: f64 = 0.3;
+pub const THUMB_FRACTION: f64 = crate::shared_geometry::BAR_THUMB.0 as f64;
 
 #[note("components-bar-min-thumb")]
-pub const MIN_THUMB: f32 = 8.0;
+pub const MIN_THUMB: f32 = crate::shared_geometry::BAR_THUMB.1;
 
 #[note("components-bar-thumb-inset")]
-pub const THUMB_INSET: f32 = 2.0;
+pub const THUMB_INSET: f32 = 0.0;
 
 #[note("components-bar-inner-bar-thickness")]
 pub const INNER_BAR_THICKNESS: f32 = 14.0;
@@ -178,11 +178,11 @@ pub fn paint_bar(p: &mut Brush, r: Rect, position: f32, state: ScrollBarState) {
         return;
     }
     // The track SINKS: it is the same paper as a text field's.
-    p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
+    p.rounded_box(r, MAKEPAD_SCROLL_SURFACE, MAKEPAD_SCROLL_SURFACE, 0.0);
     let b = scroll_bar_geometry(r, position, p.medida(1.0));
     // The buttons RISE, like the `Button`: they are buttons.
-    p.rounded_box(b.start, MAKEPAD_WIDGET, MAKEPAD_BORDER, 2.0);
-    p.rounded_box(b.end, MAKEPAD_WIDGET, MAKEPAD_BORDER, 2.0);
+    p.rounded_box(b.start, MAKEPAD_WIDGET_INPUT, MAKEPAD_WIDGET_INPUT, 0.0);
+    p.rounded_box(b.end, MAKEPAD_WIDGET_INPUT, MAKEPAD_WIDGET_INPUT, 0.0);
     let (backwards, forwards) = if b.horizontal {
         (dvec2(-1.0, 0.0), dvec2(1.0, 0.0))
     } else {
@@ -191,7 +191,7 @@ pub fn paint_bar(p: &mut Brush, r: Rect, position: f32, state: ScrollBarState) {
     p.arrow(centered_square(b.start), backwards, state.arrow());
     p.arrow(centered_square(b.end), forwards, state.arrow());
     if state.live() {
-        p.rounded_box(b.thumb, MAKEPAD_PANEL_BORDER, MAKEPAD_BORDER, 2.0);
+        p.rounded_box(b.thumb, MAKEPAD_PANEL_BORDER, MAKEPAD_PANEL_BORDER, 0.0);
     }
 }
 

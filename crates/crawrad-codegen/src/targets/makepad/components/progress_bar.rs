@@ -59,7 +59,8 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
         let r = doc
             .rect_in_form(&node.id)
             .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 150.0, 16.0));
-        let (w, h) = (r.w, r.h);
+        // inside the one-pixel edge
+        let (w, h) = ((r.w - 2.0).max(0.0), (r.h - 2.0).max(0.0));
         // the fields not drawn yet stay read, as before (written out whole:
         // the state gate reads `self.form.<field>.<prop>`)
         let reg = crawrad_registry::Registry::builtin();
@@ -113,7 +114,8 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
              \x20               width: {w}, height: {h},\n\
              \x20               align: {{ x: 0.0, y: 1.0 }},\n\
              \x20               show_bg: true,\n\
-             \x20               draw_bg: {{ color: (CRAWRAD_COLOR_PROGRESS_TRACK) }},\n\
+             \x20               padding: 1.0,\n\
+             \x20               draw_bg: <CrawradEdgedFill> {{ color: (CRAWRAD_COLOR_PROGRESS_TRACK), edge_color: (CRAWRAD_COLOR_BORDER) }},\n\
              \x20               bar = <View> {{\n\
              \x20                   width: 0.0, height: Fill,\n\
              \x20                   show_bg: true,\n\
