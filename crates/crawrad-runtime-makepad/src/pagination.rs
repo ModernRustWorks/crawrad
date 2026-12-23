@@ -2,6 +2,7 @@
 
 use makepad_widgets::*;
 
+use crate::components::comum::{MAKEPAD_BORDER, MAKEPAD_TEXT};
 use crate::list::ListLook;
 
 live_design! {
@@ -25,6 +26,7 @@ live_design! {
     pub CrawradPaginationBase = {{CrawradPagination}} {}
 
     pub CrawradPagination = <CrawradPaginationBase> {
+        light_page: (CRAWRAD_LIGHT_PAGE),
         width: Fill, height: Fill,
         draw_cell: {
             color: #00000000,
@@ -265,6 +267,9 @@ pub struct CrawradPagination {
     draw_current: DrawText,
     #[live]
     draw_disabled: DrawText,
+    /// 1 on the light page (`CRAWRAD_LIGHT_PAGE`), for the colours picked while drawing.
+    #[live]
+    light_page: f32,
     #[rust]
     page_count: usize,
     #[rust]
@@ -466,8 +471,8 @@ impl Widget for CrawradPagination {
         }
 
         let mut current_fg = vec4(1.0, 1.0, 1.0, alpha);
-        let mut normal_fg = vec4(0.875, 0.882, 0.894, alpha); // #dfe1e4
-        let disabled_fg = vec4(0.486, 0.506, 0.525, alpha); // #7c8186
+        let mut normal_fg = crate::page_vec4(self.light_page, MAKEPAD_TEXT, alpha);
+        let disabled_fg = crate::page_vec4(self.light_page, MAKEPAD_BORDER, alpha);
 
         if look.text[3] > 0 {
             let custom_fg = vec4(

@@ -13,9 +13,9 @@ Bevel Stroke 209.0 10.0 1.0 120.0 #ffffff40
 BitBtn Box 10.0 10.0 200.0 120.0 #303336ff border #7c8187ff
 BitBtn Text 94.2 63.7 31.5 12.6 #dfe1e4ff "probe"
 Breadcrumb Text 10.0 63.7 25.2 12.6 #89b4faff "Home"
-Breadcrumb Text 41.2 63.7 6.3 12.6 #7c8186ff "›"
+Breadcrumb Text 41.2 63.7 6.3 12.6 #7c8187ff "›"
 Breadcrumb Text 53.5 63.7 50.4 12.6 #89b4faff "Projects"
-Breadcrumb Text 109.9 63.7 6.3 12.6 #7c8186ff "›"
+Breadcrumb Text 109.9 63.7 6.3 12.6 #7c8187ff "›"
 Breadcrumb Text 122.2 63.7 44.1 12.6 #dfe1e4ff "CrawRAD"
 Button Box 10.0 10.0 200.0 120.0 #303336ff border #7c8187ff
 Button Text 92.5 63.0 35.0 14.0 #dfe1e4ff "probe"
@@ -141,9 +141,9 @@ PageControl Box 10.0 34.0 200.0 96.0 #2a2c2eff border #565a5fff
 PageControl Box 188.0 10.0 22.0 24.0 #303336ff border #7c8187ff
 PageControl Text 195.5 15.0 7.0 14.0 #dfe1e4ff "+"
 Pagination Box 10.0 56.0 19.7 28.0 #00000000 border #7c8187ff
-Pagination Text 16.4 63.0 7.0 14.0 #7c8186ff "‹"
-Pagination Box 32.5 56.0 19.7 28.0 #345a95ff border #345a95ff
-Pagination Text 38.9 63.0 7.0 14.0 #eef1f6ff "1"
+Pagination Text 16.4 63.0 7.0 14.0 #7c8187ff "‹"
+Pagination Box 32.5 56.0 19.7 28.0 #3a598cff border #3a598cff
+Pagination Text 38.9 63.0 7.0 14.0 #ffffffff "1"
 Pagination Box 55.1 56.0 19.7 28.0 #00000000 border #7c8187ff
 Pagination Text 61.4 63.0 7.0 14.0 #dfe1e4ff "2"
 Pagination Box 77.6 56.0 19.7 28.0 #00000000 border #7c8187ff
@@ -198,14 +198,14 @@ SpinEdit Arrow 179.2 65.5 13.5 9.0 #dfe1e4ff
 SpinEdit Arrow 195.2 65.5 13.5 9.0 #dfe1e4ff
 Splitter Box 10.0 10.0 200.0 120.0 #2a2c2eff border #565a5fff
 StatusBar Box 10.0 10.0 200.0 120.0 #2a2c2eff border #565a5fff
-TabBar Box 10.0 10.0 200.0 120.0 #2d2e32ff border #2d2e32ff
-TabBar Stroke 10.0 10.0 200.0 1.0 #3a3c41ff
+TabBar Box 10.0 10.0 200.0 120.0 #2a2c2eff border #2a2c2eff
+TabBar Stroke 10.0 10.0 200.0 1.0 #565a5fff
 TabBar Badge 33.3 16.0 20.0 20.0 #ff8a55ff
 TabBar Text 29.3 78.0 28.0 14.0 #ff8a55ff "Home"
-TabBar Badge 100.0 16.0 20.0 20.0 #a5a8adff
-TabBar Text 89.0 78.0 42.0 14.0 #a5a8adff "Search"
-TabBar Badge 166.7 16.0 20.0 20.0 #a5a8adff
-TabBar Text 152.2 78.0 49.0 14.0 #a5a8adff "Profile"
+TabBar Badge 100.0 16.0 20.0 20.0 #a7abb0ff
+TabBar Text 89.0 78.0 42.0 14.0 #a7abb0ff "Search"
+TabBar Badge 166.7 16.0 20.0 20.0 #a7abb0ff
+TabBar Text 152.2 78.0 49.0 14.0 #a7abb0ff "Profile"
 TabSheet Box 10.0 10.0 200.0 120.0 #2a2c2eff border #565a5fff
 Timer Badge 10.0 10.0 200.0 120.0 #d0e0e8ff border #406080ff
 Timer BadgeText 106.5 63.0 7.0 14.0 #204060ff "T"

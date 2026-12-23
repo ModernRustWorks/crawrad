@@ -101,7 +101,7 @@ pub const MAKEPAD_PANEL: [f32; 4] = rgb(0x2A, 0x2C, 0x2E);
 pub const MAKEPAD_PANEL_BORDER: [f32; 4] = rgb(0x56, 0x5A, 0x5F);
 
 #[note("components-comum-makepad-selection")]
-pub const MAKEPAD_SELECTION: [f32; 4] = rgb(0x3A, 0x5A, 0x8C);
+pub const MAKEPAD_SELECTION: [f32; 4] = rgb(0x2E, 0x47, 0x7A);
 
 #[note("components-comum-makepad-text")]
 pub const MAKEPAD_TEXT: [f32; 4] = crate::shared_theme::ROLE_TEXT;
@@ -159,22 +159,61 @@ pub const MAKEPAD_ALCA: [f32; 4] = MAKEPAD_HANDLE;
 /// paints what the generated app paints with makepad's light theme on a white
 /// page. A colour that is not a role of the form (the ruler, the handles, the
 /// accent, the marks of the designer) comes back as it went.
+///
+/// Only the red, green and blue say the role: a faded colour stays as faded.
 pub fn light_page_ink(c: [f32; 4]) -> [f32; 4] {
     const PAIRS: &[([f32; 4], [f32; 4])] = &[
         (MAKEPAD_PAPER, rgb(0xFF, 0xFF, 0xFF)),
-        (MAKEPAD_WIDGET, rgb(0xE6, 0xE6, 0xEB)),
+        (MAKEPAD_WIDGET, rgb(0xE9, 0xEB, 0xED)),
         (MAKEPAD_WIDGET_INPUT, rgb(0xFF, 0xFF, 0xFF)),
-        (MAKEPAD_BORDER, rgb(0x9A, 0x9C, 0xA8)),
-        (MAKEPAD_PANEL, rgb(0xF3, 0xF3, 0xF6)),
-        (MAKEPAD_PANEL_BORDER, rgb(0xC4, 0xC6, 0xD0)),
-        (MAKEPAD_TEXT, rgb(0x1E, 0x1F, 0x26)),
-        (MAKEPAD_TEXT_DIM, rgb(0x5A, 0x5C, 0x68)),
-        (MAKEPAD_SELECTION, rgb(0xCC, 0xE0, 0xFF)),
+        (MAKEPAD_BORDER, rgb(0x8C, 0x91, 0x96)),
+        (MAKEPAD_PANEL, rgb(0xF3, 0xF4, 0xF5)),
+        (MAKEPAD_SCROLL_SURFACE, rgb(0xF8, 0xF9, 0xFA)),
+        (MAKEPAD_PANEL_BORDER, rgb(0xC6, 0xC9, 0xCD)),
+        (MAKEPAD_TEXT, rgb(0x1F, 0x21, 0x23)),
+        (MAKEPAD_TEXT_DIM, rgb(0x5A, 0x5E, 0x63)),
     ];
     PAIRS
         .iter()
-        .find(|(dark, _)| *dark == c)
-        .map_or(c, |(_, light)| *light)
+        .find(|(dark, _)| dark[..3] == c[..3])
+        .map_or(c, |(_, [r, g, b, _])| [*r, *g, *b, c[3]])
+}
+
+/// A role as the page shows it: the dark palette's colour, or its light twin.
+/// The designer and the widgets that colour as they draw both ask here.
+pub fn page_ink(light: bool, c: [f32; 4]) -> [f32; 4] {
+    if light { light_page_ink(c) } else { c }
+}
+
+/// The colours a page picks by itself, dark page first: they are no role of
+/// [`light_page_ink`], because the designer draws its own marks with some of them.
+pub type PagePair = [[f32; 4]; 2];
+
+/// A link, and the sorted column of a grid.
+pub const LINK: PagePair = [rgb(0x89, 0xB4, 0xFA), rgb(0x1D, 0x4E, 0xD8)];
+/// A link under the pointer.
+pub const LINK_HOVER: PagePair = [rgb(0xB4, 0xBE, 0xFE), rgb(0x1E, 0x40, 0xAF)];
+/// The tab one is in, on a `TabBar`.
+pub const TAB_ACCENT: PagePair = [rgb(0xFF, 0x8A, 0x55), rgb(0xB8, 0x43, 0x1A)];
+/// A row of a `DataGrid`, and the veil that fades the old rows into it.
+pub const GRID_ROW: PagePair = [rgb(0x1E, 0x1F, 0x22), rgb(0xFF, 0xFF, 0xFF)];
+/// The hint of a row being edited in a grid.
+pub const EDIT_HINT: PagePair = [rgb(0xFF, 0xD2, 0x7A), rgb(0x7A, 0x4F, 0x00)];
+/// The line picked in a drop-down list whose text keeps its colour.
+pub const PICKED_LINE: PagePair = [rgb(0x2E, 0x47, 0x7A), rgb(0xDB, 0xEA, 0xFE)];
+/// What is written over [`MAKEPAD_SELECTION`], on either page.
+pub const SELECTED_TEXT: [f32; 4] = rgb(0xFF, 0xFF, 0xFF);
+/// The pill of a picked chip and the page one is in.
+pub const PICKED_FILL: [f32; 4] = rgb(0x3A, 0x59, 0x8C);
+
+/// The colour of `pair` for this page.
+pub fn page_pick(light: bool, pair: PagePair) -> [f32; 4] {
+    pair[usize::from(light)]
+}
+
+/// `c` with its opacity times `alpha`, as a disabled control fades.
+pub fn faded(c: [f32; 4], alpha: f32) -> [f32; 4] {
+    [c[0], c[1], c[2], c[3] * alpha]
 }
 
 #[note("components-comum-rect-min-max")]

@@ -1,5 +1,6 @@
 //! Bottom navigation `TabBar` widget for Makepad.
 
+use crate::components::comum::{MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, MAKEPAD_TEXT_DIM, TAB_ACCENT};
 use crate::list::ListLook;
 use makepad_widgets::*;
 
@@ -121,19 +122,20 @@ live_design! {
     pub CrawradTabBarBase = {{CrawradTabBar}} {}
 
     pub CrawradTabBar = <CrawradTabBarBase> {
+        light_page: (CRAWRAD_LIGHT_PAGE),
         width: Fill, height: 56.0,
         draw_bg: {
-            color: #2d2e32
+            color: (CRAWRAD_COLOR_PANEL_BG)
         }
         draw_border: {
-            color: #3a3d40
+            color: (CRAWRAD_COLOR_CHROME_BORDER)
         }
         draw_icon: {
-            color: #a5a8ad,
+            color: (CRAWRAD_COLOR_MUTED_TEXT),
             kind: 0.0,
         }
         draw_text: {
-            color: #a5a8ad,
+            color: (CRAWRAD_COLOR_MUTED_TEXT),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
     }
@@ -210,6 +212,9 @@ pub struct CrawradTabBar {
     draw_icon: DrawTabIcon,
     #[live]
     draw_text: DrawText,
+    /// 1 on the light page (`CRAWRAD_LIGHT_PAGE`), for the colours picked while drawing.
+    #[live]
+    light_page: f32,
     #[rust]
     tabs: Vec<(String, String)>,
     #[rust]
@@ -268,11 +273,11 @@ impl Widget for CrawradTabBar {
         self.draw_bg.color = if opacity > 0.0 {
             vec4(red, green, blue, opacity * alpha)
         } else {
-            vec4(0.176, 0.180, 0.196, alpha) // #2d2e32
+            crate::page_vec4(self.light_page, MAKEPAD_PANEL, alpha)
         };
         self.draw_bg.draw_abs(cx, rect);
 
-        self.draw_border.color = vec4(0.227, 0.235, 0.255, alpha); // #3a3d40
+        self.draw_border.color = crate::page_vec4(self.light_page, MAKEPAD_PANEL_BORDER, alpha);
         self.draw_border.draw_abs(
             cx,
             Rect {
@@ -297,9 +302,9 @@ impl Widget for CrawradTabBar {
         for (i, (label, icon)) in self.tabs.iter().enumerate() {
             let is_active = i == self.active_tab;
             let color = if is_active {
-                vec4(1.0, 0.541, 0.333, alpha) // #ff8a55
+                crate::pair_vec4(self.light_page, TAB_ACCENT, alpha)
             } else {
-                vec4(0.647, 0.659, 0.678, alpha) // #a5a8ad
+                crate::page_vec4(self.light_page, MAKEPAD_TEXT_DIM, alpha)
             };
             let cell_x = rect.pos.x + i as f64 * tab_w;
 

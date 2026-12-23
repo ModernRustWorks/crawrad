@@ -25,6 +25,23 @@ pub fn rgba_to_vec4(c: [f32; 4]) -> makepad_widgets::Vec4 {
     makepad_widgets::vec4(c[0], c[1], c[2], c[3])
 }
 
+/// A role of the form's palette on this page, faded by `alpha`. `light_page` is
+/// the widget's `CRAWRAD_LIGHT_PAGE`; the designer asks the same function.
+pub(crate) fn page_vec4(light_page: f32, role: [f32; 4], alpha: f32) -> makepad_widgets::Vec4 {
+    use components::comum::{faded, page_ink};
+    rgba_to_vec4(faded(page_ink(light_page > 0.5, role), alpha))
+}
+
+/// The colour of `pair` for this page, faded by `alpha`.
+pub(crate) fn pair_vec4(
+    light_page: f32,
+    pair: components::comum::PagePair,
+    alpha: f32,
+) -> makepad_widgets::Vec4 {
+    use components::comum::{faded, page_pick};
+    rgba_to_vec4(faded(page_pick(light_page > 0.5, pair), alpha))
+}
+
 pub mod breadcrumb;
 pub mod canvas;
 pub mod caption;

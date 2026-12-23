@@ -468,7 +468,7 @@ live_design! {
     pub CRAWRAD_COLOR_STATUS_BAR_BG = #2a2c2e
     pub CRAWRAD_COLOR_STATUS_BAR_FG = #cccccc
     pub CRAWRAD_COLOR_TOOL_BAR_BG = #2a2c2e
-    pub CRAWRAD_COLOR_PROGRESS_TRACK = #1e1e1e
+    pub CRAWRAD_COLOR_PROGRESS_TRACK = #17181a
     pub CRAWRAD_COLOR_DLG_BG = #1e1e1e
     pub CRAWRAD_COLOR_DLG_BORDER = #333333
     pub CRAWRAD_COLOR_SCROLLBAR_BG = #17181a
@@ -497,4 +497,14 @@ live_design! {
     pub CRAWRAD_COLOR_LIST_HEADER = #232628
     pub CRAWRAD_COLOR_ROW_HOVER = #282b2e
     pub CRAWRAD_COLOR_ROW_DOWN = #2e477a
+    pub CRAWRAD_COLOR_GRID_LINE = #393b40
+    pub CRAWRAD_COLOR_GRID_ROW = #1e1f22
+    pub CRAWRAD_COLOR_GRID_ROW_ALT = #212225
+    pub CRAWRAD_COLOR_GRID_GROUP = #24324a
+    pub CRAWRAD_COLOR_GRID_GROUP_TEXT = #cfdcf5
+    pub CRAWRAD_COLOR_WARNING = #f2a65a
+    pub CRAWRAD_COLOR_VEIL_HOVER = #ffffff14
+    pub CRAWRAD_COLOR_VEIL_DOWN = #ffffff20
+    // 1 on the light page: the widgets that colour as they draw ask `page_ink` with it.
+    pub CRAWRAD_LIGHT_PAGE = 0.0
 }

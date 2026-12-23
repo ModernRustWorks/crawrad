@@ -5,6 +5,7 @@ use makepad_widgets::{Rect, dvec2};
 
 use crate::MakepadCtl;
 use crate::canvas::Brush;
+use crate::components::comum::{MAKEPAD_BORDER, MAKEPAD_TEXT, PICKED_FILL, SELECTED_TEXT, faded};
 use crate::components::{ComponentDrawing, Scene};
 use crate::pagination::{PAGINATION_CELL, PageSlot, pagination_slot_layout, pagination_slots};
 use crawrad_note::note;
@@ -42,11 +43,11 @@ impl ComponentDrawing for Drawing {
         let slots = pagination_slots(page_count, page_index, max_buttons, show_arrows);
         let clamped_index = page_index.min(page_count.saturating_sub(1));
 
-        let current_bg = [0.204, 0.353, 0.584, alpha]; // #345a95 selection fill
-        let current_fg = [0.933, 0.945, 0.965, alpha]; // #eef1f6
-        let outline_col = [0.486, 0.506, 0.529, alpha]; // #7c8187
-        let text_fg = [0.875, 0.882, 0.894, alpha]; // #dfe1e4
-        let disabled_arrow_fg = [0.486, 0.506, 0.525, alpha]; // #7c8186
+        let current_bg = faded(PICKED_FILL, alpha);
+        let current_fg = faded(SELECTED_TEXT, alpha);
+        let outline_col = faded(MAKEPAD_BORDER, alpha);
+        let text_fg = faded(MAKEPAD_TEXT, alpha);
+        let disabled_arrow_fg = faded(MAKEPAD_BORDER, alpha);
 
         let cell_h = PAGINATION_CELL.min(r.size.y as f32);
 

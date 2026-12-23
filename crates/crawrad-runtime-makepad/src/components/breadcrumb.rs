@@ -7,6 +7,7 @@ use crate::breadcrumb::{
     BREADCRUMB_GAP, CHEVRON_OVERLAP, CHEVRON_PADS, CHEVRON_TIP, breadcrumb_layout, chevron_layout,
 };
 use crate::canvas::Brush;
+use crate::components::comum::{LINK, MAKEPAD_BORDER, MAKEPAD_TEXT, faded};
 use crate::components::{ComponentDrawing, Scene};
 use crate::faces::Face;
 use crawrad_note::note;
@@ -125,7 +126,7 @@ impl ComponentDrawing for Drawing {
                     let fg = if is_current {
                         [1.0, 1.0, 1.0, alpha]
                     } else {
-                        [0.875, 0.882, 0.894, alpha]
+                        [0.875, 0.882, 0.894, alpha] // over a block of its own colour
                     };
                     p.write(text_r, it, fg, false);
                 }
@@ -136,9 +137,9 @@ impl ComponentDrawing for Drawing {
         let sep_w = p.measure(&separator).x as f32;
         let positions = breadcrumb_layout(&widths, sep_w, BREADCRUMB_GAP);
 
-        let link_fg = [0.537, 0.706, 0.980, alpha]; // #89b4fa
-        let current_fg = [0.875, 0.882, 0.894, alpha]; // #dfe1e4
-        let sep_fg = [0.486, 0.506, 0.525, alpha]; // #7c8186
+        let link_fg = faded(p.page_pick(LINK), alpha);
+        let current_fg = faded(MAKEPAD_TEXT, alpha);
+        let sep_fg = faded(MAKEPAD_BORDER, alpha);
 
         let count = items.len();
         p.with_clip(r, |p| {

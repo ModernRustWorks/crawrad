@@ -3,6 +3,7 @@
 
 use makepad_widgets::*;
 
+use crate::components::comum::{MAKEPAD_BORDER, MAKEPAD_TEXT, MAKEPAD_WIDGET, PICKED_FILL};
 use crate::list::ListLook;
 
 live_design! {
@@ -25,13 +26,14 @@ live_design! {
     pub CrawradChipsBase = {{CrawradChips}} {}
 
     pub CrawradChips = <CrawradChipsBase> {
+        light_page: (CRAWRAD_LIGHT_PAGE),
         width: Fill, height: Fill,
         draw_text: {
-            color: #dfe1e4,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         draw_remove: {
-            color: #7c8186,
+            color: (CRAWRAD_COLOR_SUBTLE_TEXT),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
     }
@@ -142,6 +144,9 @@ pub struct CrawradChips {
     draw_text: DrawText,
     #[live]
     draw_remove: DrawText,
+    /// 1 on the light page (`CRAWRAD_LIGHT_PAGE`), for the colours picked while drawing.
+    #[live]
+    light_page: f32,
     #[rust]
     items: Vec<String>,
     #[rust]
@@ -225,11 +230,11 @@ impl Widget for CrawradChips {
             .collect();
         let positions = chips_layout(&widths, rect.size.x as f32, CHIP_HEIGHT, CHIP_GAP);
 
-        let sel_bg = vec4(0.227, 0.349, 0.549, 1.0); // #3a598c
-        let unsel_bg = vec4(0.188, 0.200, 0.212, 1.0); // #303336
+        let sel_bg = crate::rgba_to_vec4(PICKED_FILL);
+        let unsel_bg = crate::page_vec4(self.light_page, MAKEPAD_WIDGET, 1.0);
         let sel_fg = vec4(1.0, 1.0, 1.0, 1.0);
-        let unsel_fg = vec4(0.875, 0.882, 0.894, 1.0); // #dfe1e4
-        let remove_fg = vec4(0.486, 0.506, 0.525, 1.0); // #7c8186
+        let unsel_fg = crate::page_vec4(self.light_page, MAKEPAD_TEXT, 1.0);
+        let remove_fg = crate::page_vec4(self.light_page, MAKEPAD_BORDER, 1.0);
 
         let alpha = if self.enabled { 1.0 } else { 0.5 };
 
