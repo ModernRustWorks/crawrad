@@ -115,14 +115,20 @@ pub fn commands_with_theme(
     let light = theme_text[0] < 128 && theme_text[1] < 128 && theme_text[2] < 128;
     let line = if state.enabled {
         if light {
-            [0x64, 0x74, 0x8b, 0xff]
+            [0x8c, 0x91, 0x96, 0xff]
         } else {
             [0x7c, 0x81, 0x87, 0xff]
         }
     } else if light {
-        [0x94, 0xa3, 0xb8, 0xff]
+        [0xc6, 0xc9, 0xcd, 0xff]
     } else {
         [0x4a, 0x4e, 0x52, 0xff]
+    };
+    // the frame is a container's, as the GroupBox's: quieter than the marks
+    let frame = if light {
+        [0xc6, 0xc9, 0xcd, 0xff]
+    } else {
+        [0x56, 0x5a, 0x5f, 0xff]
     };
     let circle_fill = if light {
         [0xff, 0xff, 0xff, 0xff]
@@ -134,7 +140,7 @@ pub fn commands_with_theme(
     } else if state.enabled {
         theme_text
     } else if light {
-        [0x94, 0xa3, 0xb8, 0xff]
+        [0x8c, 0x91, 0x96, 0xff]
     } else {
         [0x7c, 0x81, 0x86, 0xff]
     };
@@ -154,7 +160,7 @@ pub fn commands_with_theme(
         y0,
         x1,
         y1,
-        color: line,
+        color: frame,
         width: 1.0,
     };
     let mut out = vec![

@@ -1,14 +1,14 @@
 //! makepad-widgets 1.0.0's `theme_desktop_light`, as published (MIT OR
-//! Apache-2.0, makepad-widgets-1.0.0/src/theme_desktop_light.rs), with ONE
-//! change: its fonts, and the code font is Liberation Mono 2.1.5
+//! Apache-2.0, makepad-widgets-1.0.0/src/theme_desktop_light.rs), with
+//! its fonts and its colours changed: the code font is Liberation Mono 2.1.5
 //! (OFL-1.1) from this crate, not the GPL-licensed 1.04 makepad ships.
 //!
 //! The published light theme names every font as `crate://self/resources/...`,
 //! but the Chinese and emoji fonts live in the `makepad_fonts_*` crates, not in
 //! `makepad_widgets`: linking it fails on the first text (a 404 in the
 //! browser, then "failed to load font from definition"). The dark theme names
-//! them where they are, and so does this copy. Colours and sizes are the
-//! published ones, untouched.
+//! them where they are, and so does this copy. Sizes are the published ones; the
+//! roles a form shows are one neutral family (#430), the light twin of the dark one.
 
 use makepad_widgets::*;
 
@@ -136,7 +136,7 @@ live_design! {
 
     // Upstream points this at THEME_COLOR_D_2, which is also THEME_COLOR_INSET,
     // the background of a text box: what was typed could not be seen (#313).
-    pub THEME_COLOR_TEXT = #1e293b
+    pub THEME_COLOR_TEXT = #1f2123
     pub THEME_COLOR_TEXT_HL = (THEME_COLOR_TEXT)
     pub THEME_COLOR_TEXT_HOVER = (THEME_COLOR_TEXT)
     pub THEME_COLOR_TEXT_FOCUS = (THEME_COLOR_TEXT)
@@ -149,7 +149,7 @@ live_design! {
     pub THEME_COLOR_TEXT_PLACEHOLDER_HOVER = (THEME_COLOR_U_3)
     pub THEME_COLOR_TEXT_META = (THEME_COLOR_U_4)
 
-    pub THEME_COLOR_LABEL_INNER = (THEME_COLOR_U_5)
+    pub THEME_COLOR_LABEL_INNER = #1f2123
     pub THEME_COLOR_LABEL_INNER_DOWN = (THEME_COLOR_U_3)
     pub THEME_COLOR_LABEL_INNER_DRAG = (THEME_COLOR_LABEL_INNER_DOWN)
     pub THEME_COLOR_LABEL_INNER_HOVER = (THEME_COLOR_LABEL_INNER)
@@ -158,7 +158,7 @@ live_design! {
     pub THEME_COLOR_LABEL_INNER_INACTIVE = (THEME_COLOR_U_4)
     pub THEME_COLOR_LABEL_INNER_DISABLED = (THEME_COLOR_U_3)
 
-    pub THEME_COLOR_LABEL_OUTER = (THEME_COLOR_U_5)
+    pub THEME_COLOR_LABEL_OUTER = #1f2123
     pub THEME_COLOR_LABEL_OUTER_OFF = (THEME_COLOR_U_3)
     pub THEME_COLOR_LABEL_OUTER_DOWN = (THEME_COLOR_LABEL_OUTER)
 
@@ -186,7 +186,7 @@ live_design! {
     pub THEME_COLOR_BEVEL_ACTIVE = (THEME_COLOR_SHADOW)
     pub THEME_COLOR_BEVEL_DISABLED = (THEME_COLOR_SHADOW_DISABLED)
 
-    pub THEME_COLOR_BEVEL_INSET_1 = (THEME_COLOR_LIGHT)
+    pub THEME_COLOR_BEVEL_INSET_1 = #8c9196
     pub THEME_COLOR_BEVEL_INSET_1_FOCUS = (THEME_COLOR_LIGHT_FOCUS)
     pub THEME_COLOR_BEVEL_INSET_1_HOVER = (THEME_COLOR_LIGHT)
     pub THEME_COLOR_BEVEL_INSET_1_DOWN = (THEME_COLOR_LIGHT_FOCUS)
@@ -195,7 +195,7 @@ live_design! {
     pub THEME_COLOR_BEVEL_INSET_1_ACTIVE = (THEME_COLOR_LIGHT)
     pub THEME_COLOR_BEVEL_INSET_1_DISABLED = (THEME_COLOR_LIGHT_DISABLED)
 
-    pub THEME_COLOR_BEVEL_INSET_2 = (THEME_COLOR_SHADOW)
+    pub THEME_COLOR_BEVEL_INSET_2 = #8c9196
     pub THEME_COLOR_BEVEL_INSET_2_FOCUS = (THEME_COLOR_SHADOW_FOCUS)
     pub THEME_COLOR_BEVEL_INSET_2_HOVER = (THEME_COLOR_SHADOW)
     pub THEME_COLOR_BEVEL_INSET_2_DOWN = (THEME_COLOR_SHADOW_FOCUS)
@@ -206,7 +206,7 @@ live_design! {
 
     // One colour all round (#400): on a light theme the bevel's light edge is
     // the background, so the shadow colour goes all round.
-    pub THEME_COLOR_BEVEL_OUTSET_1 = (THEME_COLOR_SHADOW)
+    pub THEME_COLOR_BEVEL_OUTSET_1 = #8c9196
     pub THEME_COLOR_BEVEL_OUTSET_1_HOVER = (THEME_COLOR_SHADOW)
     pub THEME_COLOR_BEVEL_OUTSET_1_FOCUS = (THEME_COLOR_BEVEL_OUTSET_1_HOVER)
     pub THEME_COLOR_BEVEL_OUTSET_1_ACTIVE = (THEME_COLOR_SHADOW)
@@ -223,7 +223,7 @@ live_design! {
     pub THEME_COLOR_BEVEL_OUTSET_2_DISABLED = (THEME_COLOR_BEVEL_OUTSET_1_DISABLED)
 
     // Background of textinputs, radios, checkboxes etc.
-    pub THEME_COLOR_INSET = (THEME_COLOR_D_2)
+    pub THEME_COLOR_INSET = #ffffff
     pub THEME_COLOR_INSET_HOVER = (THEME_COLOR_INSET)
     pub THEME_COLOR_INSET_FOCUS = (THEME_COLOR_INSET)
     pub THEME_COLOR_INSET_ACTIVE = (THEME_COLOR_INSET)
@@ -251,9 +251,9 @@ live_design! {
     pub THEME_COLOR_INSET_2_DISABLED = (THEME_COLOR_INSET_2)
 
     // WIDGET COLORS
-    pub THEME_COLOR_OUTSET = (THEME_COLOR_U_1)
-    pub THEME_COLOR_OUTSET_DOWN = (THEME_COLOR_D_1)
-    pub THEME_COLOR_OUTSET_HOVER = (THEME_COLOR_U_2)
+    pub THEME_COLOR_OUTSET = #e9ebed
+    pub THEME_COLOR_OUTSET_DOWN = #d3d7da
+    pub THEME_COLOR_OUTSET_HOVER = #dfe2e5
     pub THEME_COLOR_OUTSET_ACTIVE = (THEME_COLOR_U_3)
     pub THEME_COLOR_OUTSET_FOCUS = (THEME_COLOR_U_1)
     pub THEME_COLOR_OUTSET_DRAG = (THEME_COLOR_U_2)
@@ -444,52 +444,62 @@ live_design! {
     pub CRAWRAD_COLOR_TOAST_ACTION = #ff8a55
     pub CRAWRAD_COLOR_TOAST_ACTION_DOWN = #ffb08a
     pub CRAWRAD_COLOR_FORM_BG = #ffffff
-    pub CRAWRAD_COLOR_PANEL_BG = #f3f4f6
+    pub CRAWRAD_COLOR_PANEL_BG = #f3f4f5
     pub CRAWRAD_COLOR_SURFACE_ALT = #f8f9fa
     pub CRAWRAD_COLOR_INPUT_BG = #ffffff
-    pub CRAWRAD_COLOR_BORDER = #d1d5db
-    pub CRAWRAD_COLOR_SCROLL_BORDER = #cbd5e1
-    pub CRAWRAD_COLOR_POPUP_BORDER = #94a3b8
-    pub CRAWRAD_COLOR_TEXT_MAIN = #1e293b
-    pub CRAWRAD_COLOR_TEXT_BRIGHT = #0f172a
-    pub CRAWRAD_COLOR_MUTED_TEXT = #475569
-    pub CRAWRAD_COLOR_SUBTLE_TEXT = #94a3b8
+    pub CRAWRAD_COLOR_BORDER = #8c9196
+    pub CRAWRAD_COLOR_SCROLL_BORDER = #c6c9cd
+    pub CRAWRAD_COLOR_POPUP_BORDER = #a6abb0
+    pub CRAWRAD_COLOR_TEXT_MAIN = #1f2123
+    pub CRAWRAD_COLOR_TEXT_BRIGHT = #17181a
+    pub CRAWRAD_COLOR_MUTED_TEXT = #5a5e63
+    pub CRAWRAD_COLOR_SUBTLE_TEXT = #8c9196
     pub CRAWRAD_COLOR_LINK = #1d4ed8
     pub CRAWRAD_COLOR_LINK_HOVER = #1e40af
-    pub CRAWRAD_COLOR_TAB_ACTIVE_BG = #e2e8f0
-    pub CRAWRAD_COLOR_TAB_INACTIVE_BG = #f1f5f9
+    pub CRAWRAD_COLOR_TAB_ACTIVE_BG = #e9ebed
+    pub CRAWRAD_COLOR_TAB_INACTIVE_BG = #f3f4f5
     pub CRAWRAD_COLOR_TAB_ACTIVE_FG = #1d4ed8
-    pub CRAWRAD_COLOR_TAB_INACTIVE_FG = #64748b
-    pub CRAWRAD_COLOR_STATUS_BAR_BG = #f1f5f9
-    pub CRAWRAD_COLOR_STATUS_BAR_FG = #334155
-    pub CRAWRAD_COLOR_TOOL_BAR_BG = #f1f5f9
-    pub CRAWRAD_COLOR_PROGRESS_TRACK = #e2e8f0
+    pub CRAWRAD_COLOR_TAB_INACTIVE_FG = #5a5e63
+    pub CRAWRAD_COLOR_STATUS_BAR_BG = #f3f4f5
+    pub CRAWRAD_COLOR_STATUS_BAR_FG = #3c4144
+    pub CRAWRAD_COLOR_TOOL_BAR_BG = #f3f4f5
+    pub CRAWRAD_COLOR_PROGRESS_TRACK = #ffffff
     pub CRAWRAD_COLOR_DLG_BG = #ffffff
-    pub CRAWRAD_COLOR_DLG_BORDER = #cbd5e1
-    pub CRAWRAD_COLOR_SCROLLBAR_BG = #e2e8f0
-    pub CRAWRAD_COLOR_SCROLLBAR_BTN = #e2e8f0
-    pub CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER = #cbd5e1
-    pub CRAWRAD_COLOR_BTN_BG = #e2e8f0
-    pub CRAWRAD_COLOR_BTN_FG = #1e293b
-    pub CRAWRAD_COLOR_SPEED_BTN_BG = #f1f5f9
-    pub CRAWRAD_COLOR_SPEED_BTN_HOVER = #e2e8f0
+    pub CRAWRAD_COLOR_DLG_BORDER = #c6c9cd
+    pub CRAWRAD_COLOR_SCROLLBAR_BG = #ffffff
+    pub CRAWRAD_COLOR_SCROLLBAR_BTN = #e9ebed
+    pub CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER = #d9dcdf
+    pub CRAWRAD_COLOR_BTN_BG = #e9ebed
+    pub CRAWRAD_COLOR_BTN_FG = #1f2123
+    pub CRAWRAD_COLOR_SPEED_BTN_BG = #e9ebed
+    pub CRAWRAD_COLOR_SPEED_BTN_HOVER = #dfe2e5
     pub CRAWRAD_COLOR_SPEED_BTN_DOWN = #bfdbfe
-    pub CRAWRAD_COLOR_CHROME_BG = #ffffff
-    pub CRAWRAD_COLOR_CHROME_BORDER = #cbd5e1
-    pub CRAWRAD_COLOR_CHROME_DIVIDER = #cbd5e199
-    pub CRAWRAD_COLOR_TITLE_TEXT = #1e293b
-    pub CRAWRAD_COLOR_ICON_MUTED = #475569
-    pub CRAWRAD_COLOR_MENU_BAR_BG = #f1f5f9
+    pub CRAWRAD_COLOR_CHROME_BG = #f3f4f5
+    pub CRAWRAD_COLOR_CHROME_BORDER = #c6c9cd
+    pub CRAWRAD_COLOR_CHROME_DIVIDER = #c6c9cd99
+    pub CRAWRAD_COLOR_TITLE_TEXT = #1f2123
+    pub CRAWRAD_COLOR_ICON_MUTED = #5a5e63
+    pub CRAWRAD_COLOR_MENU_BAR_BG = #f3f4f5
     pub CRAWRAD_COLOR_MENU_BG = #ffffff
-    pub CRAWRAD_COLOR_MENU_BORDER = #cbd5e1
-    pub CRAWRAD_COLOR_MENU_SEP = #e2e8f0
-    pub CRAWRAD_COLOR_MENU_HOVER = #e2e8f0
-    pub CRAWRAD_COLOR_MENU_DOWN = #cbd5e1
+    pub CRAWRAD_COLOR_MENU_BORDER = #c6c9cd
+    pub CRAWRAD_COLOR_MENU_SEP = #dfe2e5
+    pub CRAWRAD_COLOR_MENU_HOVER = #e9ebed
+    pub CRAWRAD_COLOR_MENU_DOWN = #d9dcdf
     pub CRAWRAD_COLOR_MODAL_BG = #ffffff
-    pub CRAWRAD_COLOR_MODAL_BORDER = #cbd5e1
-    pub CRAWRAD_COLOR_MODAL_HEADER = #f1f5f9
-    pub CRAWRAD_COLOR_MODAL_TITLE = #1e293b
-    pub CRAWRAD_COLOR_LIST_HEADER = #f1f5f9
-    pub CRAWRAD_COLOR_ROW_HOVER = #f1f5f9
+    pub CRAWRAD_COLOR_MODAL_BORDER = #c6c9cd
+    pub CRAWRAD_COLOR_MODAL_HEADER = #f3f4f5
+    pub CRAWRAD_COLOR_MODAL_TITLE = #1f2123
+    pub CRAWRAD_COLOR_LIST_HEADER = #f3f4f5
+    pub CRAWRAD_COLOR_ROW_HOVER = #f3f4f5
     pub CRAWRAD_COLOR_ROW_DOWN = #dbeafe
+    pub CRAWRAD_COLOR_GRID_LINE = #dfe2e5
+    pub CRAWRAD_COLOR_GRID_ROW = #ffffff
+    pub CRAWRAD_COLOR_GRID_ROW_ALT = #f8f9fa
+    pub CRAWRAD_COLOR_GRID_GROUP = #e3ecfb
+    pub CRAWRAD_COLOR_GRID_GROUP_TEXT = #1e3a6e
+    pub CRAWRAD_COLOR_WARNING = #9a5b00
+    pub CRAWRAD_COLOR_VEIL_HOVER = #00000010
+    pub CRAWRAD_COLOR_VEIL_DOWN = #00000020
+    // 1 on the light page: the widgets that colour as they draw ask `page_ink` with it.
+    pub CRAWRAD_LIGHT_PAGE = 1.0
 }

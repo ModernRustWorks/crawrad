@@ -6,6 +6,7 @@ use makepad_widgets::{Rect, dvec2};
 
 use crate::MakepadCtl;
 use crate::canvas::Brush;
+use crate::components::comum::{MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, MAKEPAD_TEXT_DIM, TAB_ACCENT};
 use crate::components::{ComponentDrawing, Scene};
 
 /// Registry class name for `TabBar`.
@@ -14,10 +15,9 @@ pub const CLASS: &str = "TabBar";
 /// Canvas drawer for `TabBar`.
 pub struct Drawing;
 
-const BG_COLOR: [f32; 4] = [0.176, 0.180, 0.196, 1.0]; // #2d2e32
-const BORDER_COLOR: [f32; 4] = [0.227, 0.235, 0.255, 1.0]; // #3a3d40
-const ACCENT_COLOR: [f32; 4] = [1.0, 0.541, 0.333, 1.0]; // #ff8a55
-const INACTIVE_COLOR: [f32; 4] = [0.647, 0.659, 0.678, 1.0]; // #a5a8ad
+const BG_COLOR: [f32; 4] = MAKEPAD_PANEL;
+const BORDER_COLOR: [f32; 4] = MAKEPAD_PANEL_BORDER;
+const INACTIVE_COLOR: [f32; 4] = MAKEPAD_TEXT_DIM;
 
 fn icon_steps_for(name: &str) -> &'static [IconStep] {
     use IconStep::*;
@@ -240,7 +240,7 @@ impl ComponentDrawing for Drawing {
         let tab_w = r.size.x / count as f64;
         for (i, (label, icon)) in tabs.iter().enumerate() {
             let color = if i == active {
-                ACCENT_COLOR
+                p.page_pick(TAB_ACCENT)
             } else {
                 INACTIVE_COLOR
             };

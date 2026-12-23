@@ -13,6 +13,10 @@ use makepad_widgets::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::components::comum::{
+    EDIT_HINT, GRID_ROW, LINK, MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, MAKEPAD_SCROLL_SURFACE,
+    MAKEPAD_TEXT, MAKEPAD_TEXT_DIM, PICKED_LINE,
+};
 use crate::grid_scroll::{self, DragAxis};
 
 live_design! {
@@ -29,25 +33,25 @@ live_design! {
         align: { y: 0.5 },
         empty_text: ""
         draw_bg: {
-            color: #18181f,
-            color_hover: #18181f,
-            color_focus: #18181f,
-            color_down: #18181f,
-            color_empty: #18181f,
+            color: (CRAWRAD_COLOR_INPUT_BG),
+            color_hover: (CRAWRAD_COLOR_INPUT_BG),
+            color_focus: (CRAWRAD_COLOR_INPUT_BG),
+            color_down: (CRAWRAD_COLOR_INPUT_BG),
+            color_empty: (CRAWRAD_COLOR_INPUT_BG),
             border_radius: 3.0,
-            border_color_1: #4a4e52,
-            border_color_1_hover: #4a4e52,
-            border_color_1_focus: #7aa7ff,
-            border_color_1_down: #4a4e52,
-            border_color_1_empty: #4a4e52,
-            border_color_2: #4a4e52,
-            border_color_2_hover: #4a4e52,
-            border_color_2_focus: #7aa7ff,
-            border_color_2_down: #4a4e52,
-            border_color_2_empty: #4a4e52,
+            border_color_1: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_1_hover: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_1_focus: (CRAWRAD_COLOR_LINK),
+            border_color_1_down: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_1_empty: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2_hover: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2_focus: (CRAWRAD_COLOR_LINK),
+            border_color_2_down: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2_empty: (CRAWRAD_COLOR_SCROLL_BORDER),
         }
         draw_text: {
-            color: #dfe1e5,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
     }
@@ -55,22 +59,22 @@ live_design! {
     FilterButton = <Button> {
         width: Fill, height: 22.0,
         draw_bg: {
-            color: #18181f,
-            color_hover: #26282b,
-            color_down: #2e436b,
-            color_focus: #18181f,
-            border_color_1: #4a4e52,
-            border_color_2: #4a4e52,
-            border_color_1_hover: #4a4e52,
-            border_color_2_hover: #4a4e52,
-            border_color_1_down: #4a4e52,
-            border_color_2_down: #4a4e52,
-            border_color_1_focus: #4a4e52,
-            border_color_2_focus: #4a4e52,
+            color: (CRAWRAD_COLOR_INPUT_BG),
+            color_hover: (CRAWRAD_COLOR_ROW_HOVER),
+            color_down: (CRAWRAD_COLOR_ROW_DOWN),
+            color_focus: (CRAWRAD_COLOR_INPUT_BG),
+            border_color_1: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_1_hover: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2_hover: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_1_down: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2_down: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_1_focus: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2_focus: (CRAWRAD_COLOR_SCROLL_BORDER),
             border_radius: 3.0
         }
         draw_text: {
-            color: #dfe1e5,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         text: "All ▼"
@@ -80,22 +84,22 @@ live_design! {
         visible: false,
         width: Fill, height: 22.0,
         draw_bg: {
-            color: #1f2123,
-            color_hover: #2e436b,
-            color_down: #24324a,
-            color_focus: #1f2123,
-            border_color_1: #4a4e52,
-            border_color_2: #4a4e52,
-            border_color_1_hover: #7aa7ff,
-            border_color_2_hover: #7aa7ff,
-            border_color_1_down: #7aa7ff,
-            border_color_2_down: #7aa7ff,
-            border_color_1_focus: #4a4e52,
-            border_color_2_focus: #4a4e52,
+            color: (CRAWRAD_COLOR_SURFACE_ALT),
+            color_hover: (CRAWRAD_COLOR_ROW_DOWN),
+            color_down: (CRAWRAD_COLOR_GRID_GROUP),
+            color_focus: (CRAWRAD_COLOR_SURFACE_ALT),
+            border_color_1: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_1_hover: (CRAWRAD_COLOR_LINK),
+            border_color_2_hover: (CRAWRAD_COLOR_LINK),
+            border_color_1_down: (CRAWRAD_COLOR_LINK),
+            border_color_2_down: (CRAWRAD_COLOR_LINK),
+            border_color_1_focus: (CRAWRAD_COLOR_SCROLL_BORDER),
+            border_color_2_focus: (CRAWRAD_COLOR_SCROLL_BORDER),
             border_radius: 2.0
         }
         draw_text: {
-            color: #dfe1e4,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         text: ""
@@ -108,7 +112,7 @@ live_design! {
         visible: false,
         width: Fill, height: 22.0,
         show_bg: true,
-        draw_bg: { color: #1f2123 }
+        draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
         btn = <Button> {
             width: Fill, height: Fill,
             margin: 0.0,
@@ -116,8 +120,8 @@ live_design! {
             align: { x: 0.0, y: 0.5 },
             draw_bg: {
                 color: #0000,
-                color_hover: #ffffff14,
-                color_down: #ffffff20,
+                color_hover: (CRAWRAD_COLOR_VEIL_HOVER),
+                color_down: (CRAWRAD_COLOR_VEIL_DOWN),
                 color_focus: #0000,
                 border_color_1: #0000,
                 border_color_2: #0000,
@@ -130,7 +134,7 @@ live_design! {
                 border_radius: 0.0
             }
             draw_text: {
-                color: #dfe1e4,
+                color: (CRAWRAD_COLOR_TEXT_MAIN),
                 text_style: <THEME_FONT_CODE> { font_size: 9.0 }
             }
             text: ""
@@ -139,7 +143,7 @@ live_design! {
 
     GridCell = <View> {
         draw_bg: {
-            instance line_color: #393b40
+            instance line_color: (CRAWRAD_COLOR_GRID_LINE)
             fn pixel(self) -> vec4 {
                 let px = self.pos * self.rect_size;
                 if px.x > self.rect_size.x - 1.0 || px.y > self.rect_size.y - 1.0 {
@@ -164,7 +168,7 @@ live_design! {
     BoxedView = <View> {
         show_bg: true,
         draw_bg: {
-            instance border_color: #4a4e52
+            instance border_color: (CRAWRAD_COLOR_SCROLL_BORDER)
             fn pixel(self) -> vec4 {
                 let px = self.pos * self.rect_size;
                 if px.x < 1.0 || px.y < 1.0 || px.x > self.rect_size.x - 1.0 || px.y > self.rect_size.y - 1.0 {
@@ -183,26 +187,26 @@ live_design! {
         show_bg: true, draw_bg: { color: #0000, line_color: #0000 },
         flow: Overlay,
 
-        lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" }
+        lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" }
         // The same label in the faces a style rule / OnDrawCell can ask for: the
         // font family cannot change through apply_over, so the cell writes in one of
         // these and leaves the others empty (a Label has no `visible`).
-        lbl_b = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" }
-        lbl_i = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_ITALIC> { font_size: 9.0 } }, text: "" }
-        lbl_bi = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD_ITALIC> { font_size: 9.0 } }, text: "" }
+        lbl_b = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" }
+        lbl_i = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_ITALIC> { font_size: 9.0 } }, text: "" }
+        lbl_bi = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD_ITALIC> { font_size: 9.0 } }, text: "" }
 
         cb_box = <BoxedView> {
             visible: false,
             width: 14.0, height: 14.0,
             flow: Overlay,
             align: { x: 0.5, y: 0.5 },
-            draw_bg: { color: #17181a }
+            draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
             cb_check = <View> {
                 visible: false,
                 width: 8.0, height: 8.0,
                 align: { x: 0.5, y: 0.5 },
                 show_bg: true,
-                draw_bg: { color: #89b4fa }
+                draw_bg: { color: (CRAWRAD_COLOR_LINK) }
             }
         }
 
@@ -211,7 +215,7 @@ live_design! {
             width: Fill, height: 16.0,
             flow: Overlay,
             align: { x: 0.5, y: 0.5 },
-            draw_bg: { color: #17181a }
+            draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
             // The fill grows from the LEFT edge (the track's centre align is for the label).
             pb_fill_row = <View> {
                 width: Fill, height: Fill,
@@ -219,14 +223,14 @@ live_design! {
                 pb_fill = <View> {
                     width: 0.0, height: Fill,
                     show_bg: true,
-                    draw_bg: { color: #89b4fa }
+                    draw_bg: { color: (CRAWRAD_COLOR_LINK) }
                 }
             }
             pb_lbl = <Label> {
                 width: Fit, height: Fit,
                 align: { x: 0.5, y: 0.5 },
                 draw_text: {
-                    color: #dfe1e4,
+                    color: (CRAWRAD_COLOR_TEXT_MAIN),
                     text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                 }
                 text: ""
@@ -246,7 +250,7 @@ live_design! {
             swatch_lbl = <Label> {
                 width: Fit, height: Fit,
                 draw_text: {
-                    color: #dfe1e5,
+                    color: (CRAWRAD_COLOR_TEXT_MAIN),
                     text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                 }
                 text: ""
@@ -261,7 +265,7 @@ live_design! {
             link_lbl = <Label> {
                 width: Fit, height: Fit,
                 draw_text: {
-                    color: #89b4fa,
+                    color: (CRAWRAD_COLOR_LINK),
                     text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                 }
                 text: ""
@@ -305,7 +309,7 @@ live_design! {
     // The gutter cell of the header, filter and summary bars: no mark, just the width.
     BlankGutter = <View> {
         visible: false, width: 22.0, height: Fill,
-        show_bg: true, draw_bg: { color: #2b2d30 }
+        show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
     }
 
     GroupHeaderRow = <View> {
@@ -315,12 +319,12 @@ live_design! {
         align: { y: 0.5 },
         padding: { left: 8.0, right: 8.0 },
         show_bg: true,
-        draw_bg: { color: #24324a }
-        lbl_title = <Label> { width: Fit, height: Fit, draw_text: { color: #cfdcf5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" }
+        draw_bg: { color: (CRAWRAD_COLOR_GRID_GROUP) }
+        lbl_title = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_GRID_GROUP_TEXT), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" }
         <View> { width: 12.0 }
-        lbl_count = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" }
+        lbl_count = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" }
         <View> { width: 12.0 }
-        lbl_totals = <Label> { width: Fit, height: Fit, draw_text: { color: #cfdcf5, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" }
+        lbl_totals = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_GRID_GROUP_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" }
     }
 
     GridItem = <View> {
@@ -338,7 +342,7 @@ live_design! {
             btn = <CrawradBorderlessButton> {
                 width: Fill, height: Fill, margin: 0.0,
                 draw_bg: {
-                    color: #1e1f22, color_hover: #26282b, color_down: #2e436b, color_focus: #1e1f22,
+                    color: (CRAWRAD_COLOR_GRID_ROW), color_hover: (CRAWRAD_COLOR_ROW_HOVER), color_down: (CRAWRAD_COLOR_ROW_DOWN), color_focus: (CRAWRAD_COLOR_GRID_ROW),
                 }
                 draw_text: { text_style: { font_size: 0.0 } }
                 text: ""
@@ -351,13 +355,13 @@ live_design! {
             gutter = <View> {
                 visible: false, width: 22.0, height: Fill,
                 align: { x: 0.5, y: 0.5 },
-                show_bg: true, draw_bg: { color: #212225 }
+                show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_GRID_ROW_ALT) }
                 // The icon font has no blank glyph: an unmarked row hides the box instead.
                 mark_box = <View> { width: Fit, height: Fit,
                 mark = <Label> {
                     width: Fit, height: Fit,
                     draw_text: {
-                        color: #dfe1e5,
+                        color: (CRAWRAD_COLOR_TEXT_MAIN),
                         text_style: <THEME_FONT_ICONS> { font_size: 8.0 }
                     }
                     text: ""
@@ -392,12 +396,13 @@ live_design! {
     }
 
     pub CrawradDataGrid = <CrawradDataGridBase> {
+        light_page: (CRAWRAD_LIGHT_PAGE),
         width: Fill, height: Fill,
         flow: Overlay,
         // The cell editor's list may run past the grid's edges, like a combo's popup.
         clip_x: false, clip_y: false,
         show_bg: true,
-        draw_bg: { color: #1e1f22 }
+        draw_bg: { color: (CRAWRAD_COLOR_GRID_ROW) }
         draw_measure: {
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
@@ -414,8 +419,8 @@ live_design! {
                 spacing: 8.0,
                 show_bg: true,
                 draw_bg: {
-                    instance line_color: #393b40
-                    color: #26282b
+                    instance line_color: (CRAWRAD_COLOR_GRID_LINE)
+                    color: (CRAWRAD_COLOR_ROW_HOVER)
                     fn pixel(self) -> vec4 {
                         let px = self.pos * self.rect_size;
                         if px.y > self.rect_size.y - 1.0 {
@@ -428,7 +433,7 @@ live_design! {
                 lbl_title = <Label> {
                     width: Fit, height: Fit,
                     draw_text: {
-                        color: #9da0a8,
+                        color: (CRAWRAD_COLOR_MUTED_TEXT),
                         text_style: <THEME_FONT_BOLD> { font_size: 9.0 }
                     }
                     text: "Group by:"
@@ -446,7 +451,7 @@ live_design! {
                 lbl_hint = <Label> {
                     width: Fit, height: Fit,
                     draw_text: {
-                        color: #9da0a8,
+                        color: (CRAWRAD_COLOR_MUTED_TEXT),
                         text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                     }
                     text: "drag a column header here to group"
@@ -459,7 +464,7 @@ live_design! {
                 padding: 1.0,
                 show_bg: true,
                 draw_bg: {
-                    instance border_color: #393b40
+                    instance border_color: (CRAWRAD_COLOR_GRID_LINE)
                     color: #0000
                     fn pixel(self) -> vec4 {
                         let px = self.pos * self.rect_size;
@@ -475,28 +480,28 @@ live_design! {
                     width: Fill, height: 34.0, margin: 0.0,
                     flow: Right,
                     show_bg: true,
-                    draw_bg: { color: #2b2d30 }
+                    draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
 
                     gutter = <BlankGutter> {}
 
-                c0 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                c0 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
                 scroll_cols = <GridScrollCols> {
                     track = {
-                        c1 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c2 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c3 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c4 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c5 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c6 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c7 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c8 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c9 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c10 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c11 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c12 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c13 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c14 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c15 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c1 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c2 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c3 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c4 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c5 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c6 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c7 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c8 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c9 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c10 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c11 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c12 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c13 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c14 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c15 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
                     }
                 }
             }
@@ -506,28 +511,28 @@ live_design! {
                 width: Fill, height: 30.0, margin: 0.0,
                 flow: Right,
                 show_bg: true,
-                draw_bg: { color: #2b2d30 }
+                draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
 
                 gutter = <BlankGutter> {}
 
-                c0 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                c0 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
                 scroll_cols = <GridScrollCols> {
                     track = {
-                        c1 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c2 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c3 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c4 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c5 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c6 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c7 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c8 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c9 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c10 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c11 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c12 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c13 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c14 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
-                        c15 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: #9da0a8, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c1 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c2 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c3 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c4 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c5 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c6 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c7 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c8 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c9 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c10 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c11 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c12 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c13 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c14 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
+                        c15 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
                     }
                 }
             }
@@ -540,10 +545,10 @@ live_design! {
                     width: Fill, height: Fill,
                     item = <GridItem> {}
                     item_odd = <GridItem> {
-                        row = { btn = { draw_bg: { color: #212225, color_focus: #212225 } } }
+                        row = { btn = { draw_bg: { color: (CRAWRAD_COLOR_GRID_ROW_ALT), color_focus: (CRAWRAD_COLOR_GRID_ROW_ALT) } } }
                     }
                     item_selected = <GridItem> {
-                        row = { btn = { draw_bg: { color: #2e436b, color_hover: #2e436b, color_focus: #2e436b } } }
+                        row = { btn = { draw_bg: { color: (CRAWRAD_COLOR_ROW_DOWN), color_hover: (CRAWRAD_COLOR_ROW_DOWN), color_focus: (CRAWRAD_COLOR_ROW_DOWN) } } }
                     }
                 }
 
@@ -600,8 +605,8 @@ live_design! {
                         spacing: 12.0,
                         show_bg: true,
                         draw_bg: {
-                            instance border_color: #4e5157
-                            color: #2b2d30
+                            instance border_color: (CRAWRAD_COLOR_POPUP_BORDER)
+                            color: (CRAWRAD_COLOR_PANEL_BG)
                             fn pixel(self) -> vec4 {
                                 let px = self.pos * self.rect_size;
                                 if px.x < 1.0 || px.y < 1.0 || px.x > self.rect_size.x - 1.0 || px.y > self.rect_size.y - 1.0 {
@@ -623,7 +628,7 @@ live_design! {
                                     let angle = atan(p.y, p.x) + self.spin * 6.2831853;
                                     let arc = fract(angle / 6.2831853);
                                     let arc_mask = smoothstep(0.15, 0.95, arc);
-                                    let col = #7aa7ff;
+                                    let col = (CRAWRAD_COLOR_LINK);
                                     return vec4(col.xyz * ring * arc_mask, ring * arc_mask);
                                 }
                             }
@@ -637,7 +642,7 @@ live_design! {
                             lbl_title = <Label> {
                                 width: Fit, height: Fit,
                                 draw_text: {
-                                    color: #dfe1e5,
+                                    color: (CRAWRAD_COLOR_TEXT_MAIN),
                                     text_style: <THEME_FONT_REGULAR> { font_size: 10.0 }
                                 }
                                 text: ""
@@ -646,7 +651,7 @@ live_design! {
                             lbl_detail = <Label> {
                                 width: Fit, height: Fit,
                                 draw_text: {
-                                    color: #9da0a8,
+                                    color: (CRAWRAD_COLOR_MUTED_TEXT),
                                     text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                                 }
                                 text: ""
@@ -659,13 +664,13 @@ live_design! {
                     visible: false,
                     width: 160.0, height: 200.0,
                     flow: Overlay,
-                    draw_bg: { border_color: #4a4e52, color: #1f2123 }
+                    draw_bg: { border_color: (CRAWRAD_COLOR_SCROLL_BORDER), color: (CRAWRAD_COLOR_SURFACE_ALT) }
 
                     lbl_loading = <Label> {
                         width: Fill, height: Fit,
                         padding: 8.0,
                         draw_text: {
-                            color: #dfe1e4,
+                            color: (CRAWRAD_COLOR_TEXT_MAIN),
                             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                         }
                         text: ""
@@ -677,7 +682,7 @@ live_design! {
                             width: Fill, height: 22.0, margin: { left: 6.0 },
                             align: { x: 0.0, y: 0.5 },
                             draw_text: {
-                                color: #dfe1e4,
+                                color: (CRAWRAD_COLOR_TEXT_MAIN),
                                 text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                             }
                         }
@@ -690,28 +695,28 @@ live_design! {
                 width: Fill, height: 30.0, margin: 0.0,
                 flow: Right,
                 show_bg: true,
-                draw_bg: { color: #2b2d30 }
+                draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
 
                 gutter = <BlankGutter> {}
 
-                c0 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                c0 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
                 scroll_cols = <GridScrollCols> {
                     track = {
-                        c1 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c2 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c3 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c4 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c5 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c6 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c7 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c8 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c9 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c10 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c11 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c12 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c13 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c14 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
-                        c15 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: #2b2d30, line_color: #393b40 }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: #dfe1e5, text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c1 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c2 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c3 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c4 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c5 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c6 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c7 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c8 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c9 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c10 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c11 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c12 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c13 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c14 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
+                        c15 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
                     }
                 }
             }
@@ -725,8 +730,8 @@ live_design! {
                 spacing: 16.0,
                 show_bg: true,
                 draw_bg: {
-                    instance line_color: #393b40
-                    color: #2b2d30
+                    instance line_color: (CRAWRAD_COLOR_GRID_LINE)
+                    color: (CRAWRAD_COLOR_PANEL_BG)
                     fn pixel(self) -> vec4 {
                         let px = self.pos * self.rect_size;
                         if px.y < 1.0 {
@@ -739,7 +744,7 @@ live_design! {
                 lbl_position = <Label> {
                     width: Fit, height: Fit,
                     draw_text: {
-                        color: #dfe1e5,
+                        color: (CRAWRAD_COLOR_TEXT_MAIN),
                         text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                     }
                     text: ""
@@ -748,7 +753,7 @@ live_design! {
                 lbl_state = <Label> {
                     width: Fit, height: Fit,
                     draw_text: {
-                        color: #7aa7ff,
+                        color: (CRAWRAD_COLOR_LINK),
                         text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                     }
                     text: ""
@@ -759,7 +764,7 @@ live_design! {
                 lbl_order = <Label> {
                     width: Fit, height: Fit,
                     draw_text: {
-                        color: #9da0a8,
+                        color: (CRAWRAD_COLOR_MUTED_TEXT),
                         text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                     }
                     text: ""
@@ -768,7 +773,7 @@ live_design! {
                 lbl_timing = <Label> {
                     width: Fit, height: Fit,
                     draw_text: {
-                        color: #9da0a8,
+                        color: (CRAWRAD_COLOR_MUTED_TEXT),
                         text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                     }
                     text: ""
@@ -785,12 +790,12 @@ live_design! {
                 width: Fill, height: Fit,
                 padding: { left: 12.0, right: 12.0, top: 2.0, bottom: 6.0 },
                 show_bg: true,
-                draw_bg: { color: #2b2d30 }
+                draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
                 lbl_error = <Label> {
                     width: Fill, height: Fit,
                     draw_text: {
                         wrap: Word,
-                        color: #f2a65a,
+                        color: (CRAWRAD_COLOR_WARNING),
                         text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                     }
                     text: ""
@@ -817,17 +822,17 @@ live_design! {
                     width: Fill, height: 30.0,
                     flow: Right,
                     padding: 1.0,
-                    draw_bg: { color: #18181f, border_color: #7aa7ff }
+                    draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG), border_color: (CRAWRAD_COLOR_LINK) }
                     ed = <TextInput> {
                         width: Fill, height: Fill,
                         align: { y: 0.5 },
                         empty_text: ""
                         draw_bg: {
-                            color: #18181f,
-                            color_hover: #18181f,
-                            color_focus: #18181f,
-                            color_down: #18181f,
-                            color_empty: #18181f,
+                            color: (CRAWRAD_COLOR_INPUT_BG),
+                            color_hover: (CRAWRAD_COLOR_INPUT_BG),
+                            color_focus: (CRAWRAD_COLOR_INPUT_BG),
+                            color_down: (CRAWRAD_COLOR_INPUT_BG),
+                            color_empty: (CRAWRAD_COLOR_INPUT_BG),
                             border_radius: 0.0,
                             border_color_1: #0000,
                             border_color_1_hover: #0000,
@@ -841,7 +846,7 @@ live_design! {
                             border_color_2_empty: #0000,
                         }
                         draw_text: {
-                            color: #dfe1e5,
+                            color: (CRAWRAD_COLOR_TEXT_MAIN),
                             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                         }
                     }
@@ -856,16 +861,16 @@ live_design! {
                         visible: false,
                         width: 26.0, height: Fill,
                         draw_bg: {
-                            color: #18181f,
-                            color_hover: #33353a,
-                            color_down: #383a40,
-                            color_focus: #18181f,
+                            color: (CRAWRAD_COLOR_INPUT_BG),
+                            color_hover: (CRAWRAD_COLOR_MENU_HOVER),
+                            color_down: (CRAWRAD_COLOR_MENU_DOWN),
+                            color_focus: (CRAWRAD_COLOR_INPUT_BG),
                             border_color_1: #0000,
                             border_color_2: #0000,
                             border_radius: 0.0
                         }
                         draw_text: {
-                            color: #dfe1e5,
+                            color: (CRAWRAD_COLOR_TEXT_MAIN),
                             text_style: <THEME_FONT_REGULAR> { font_size: 10.0 }
                         }
                         text: "…"
@@ -874,16 +879,16 @@ live_design! {
                         visible: false,
                         width: 20.0, height: Fill,
                         draw_bg: {
-                            color: #18181f,
-                            color_hover: #26282b,
-                            color_down: #2e436b,
-                            color_focus: #18181f,
+                            color: (CRAWRAD_COLOR_INPUT_BG),
+                            color_hover: (CRAWRAD_COLOR_ROW_HOVER),
+                            color_down: (CRAWRAD_COLOR_ROW_DOWN),
+                            color_focus: (CRAWRAD_COLOR_INPUT_BG),
                             border_color_1: #0000,
                             border_color_2: #0000,
                             border_radius: 0.0
                         }
                         draw_text: {
-                            color: #9da0a8,
+                            color: (CRAWRAD_COLOR_MUTED_TEXT),
                             text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }
                         }
                         text: "▼"
@@ -909,13 +914,13 @@ live_design! {
                 // has no `visible`: the box hides it all.
                 lookup_box = <BoxedView> { visible: false, width: Fill, height: Fit, flow: Down,
                     padding: 1.0,
-                    draw_bg: { color: #1f2123, border_color: #4a5470 }
+                    draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT), border_color: (CRAWRAD_COLOR_POPUP_BORDER) }
                     lookup_header = <Label> {
                         // 16 + the 4 of padding = LOOKUP_LINE_HEIGHT: padding adds to a fixed height.
                         width: Fill, height: 16.0,
                         padding: { left: 6.0, right: 6.0, top: 4.0, bottom: 0.0 },
                         draw_text: {
-                            color: #9da0a8,
+                            color: (CRAWRAD_COLOR_MUTED_TEXT),
                             text_style: <THEME_FONT_CODE> { font_size: 8.0 }
                         }
                         text: ""
@@ -950,11 +955,11 @@ live_design! {
                             flow: Down,
                             padding: { left: 2.0, right: 2.0 },
                             show_bg: true,
-                            draw_bg: { color: #282b2e }
+                            draw_bg: { color: (CRAWRAD_COLOR_ROW_HOVER) }
                             lk_thumb = <View> {
                                 width: Fill, height: 20.0,
                                 show_bg: true,
-                                draw_bg: { color: #5a6280 }
+                                draw_bg: { color: (CRAWRAD_COLOR_BORDER) }
                             }
                         }
                     }
@@ -963,7 +968,7 @@ live_design! {
                         width: Fill, height: 16.0,
                         padding: { left: 6.0, right: 6.0, top: 4.0, bottom: 0.0 },
                         draw_text: {
-                            color: #9da0a8,
+                            color: (CRAWRAD_COLOR_MUTED_TEXT),
                             text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }
                         }
                         text: ""
@@ -1410,6 +1415,9 @@ struct GridTouch {
 #[note("data-grid-crawraddatagrid")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradDataGrid {
+    /// 1 on the light page (`CRAWRAD_LIGHT_PAGE`), for the colours picked while drawing.
+    #[live]
+    light_page: f32,
     #[visible]
     #[live(true)]
     // Visibility toggle.
@@ -2686,7 +2694,7 @@ impl Widget for CrawradDataGrid {
                 };
                 // The sorted column stays blue; the others take their TitleFont colour.
                 let text_color = if !col_info.arrow.is_empty() {
-                    vec4(0.478, 0.655, 1.0, 1.0)
+                    crate::pair_vec4(self.light_page, LINK, 1.0)
                 } else if col_info.title_font.color.a > 0 {
                     vec4(
                         col_info.title_font.color.r as f32 / 255.0,
@@ -2695,7 +2703,7 @@ impl Widget for CrawradDataGrid {
                         col_info.title_font.color.a as f32 / 255.0,
                     )
                 } else {
-                    vec4(0.875, 0.882, 0.898, 1.0)
+                    crate::page_vec4(self.light_page, MAKEPAD_TEXT, 1.0)
                 };
                 cell.label(id!(lbl))
                     .apply_over(cx, live! { draw_text: { color: (text_color) } });
@@ -2731,9 +2739,9 @@ impl Widget for CrawradDataGrid {
         if self.status_editing != editing {
             self.status_editing = editing;
             let colour = if editing {
-                vec4(1.0, 0.824, 0.478, 1.0)
+                crate::pair_vec4(self.light_page, EDIT_HINT, 1.0)
             } else {
-                vec4(0.875, 0.882, 0.898, 1.0)
+                crate::page_vec4(self.light_page, MAKEPAD_TEXT, 1.0)
             };
             lbl_position.apply_over(cx, live! { draw_text: { color: (colour) } });
         }
@@ -2960,7 +2968,7 @@ impl Widget for CrawradDataGrid {
         veil.set_visible(cx, veil_alpha > 0.0);
         veil.apply_over(
             cx,
-            live! { draw_bg: { color: (vec4(0.118, 0.122, 0.133, veil_alpha)) } },
+            live! { draw_bg: { color: (crate::pair_vec4(self.light_page, GRID_ROW, veil_alpha)) } },
         );
 
         let loading_overlay = self.view.view(id!(loading_overlay));
@@ -2968,8 +2976,8 @@ impl Widget for CrawradDataGrid {
             loading_overlay.set_visible(cx, true);
             let opacity = ov.opacity as f32;
             let card = loading_overlay.view(id!(card));
-            let card_bg = vec4(0.169, 0.176, 0.188, opacity);
-            let border_col = vec4(0.306, 0.3176, 0.341, opacity);
+            let card_bg = crate::page_vec4(self.light_page, MAKEPAD_PANEL, opacity);
+            let border_col = crate::page_vec4(self.light_page, MAKEPAD_PANEL_BORDER, opacity);
             card.apply_over(
                 cx,
                 live! { draw_bg: { color: (card_bg), border_color: (border_col) } },
@@ -2979,8 +2987,8 @@ impl Widget for CrawradDataGrid {
             let spinner = card.view(id!(spinner));
             spinner.apply_over(cx, live! { draw_bg: { spin: (t) } });
 
-            let title_col = vec4(0.875, 0.882, 0.898, opacity);
-            let detail_col = vec4(0.616, 0.627, 0.659, opacity);
+            let title_col = crate::page_vec4(self.light_page, MAKEPAD_TEXT, opacity);
+            let detail_col = crate::page_vec4(self.light_page, MAKEPAD_TEXT_DIM, opacity);
             card.label(id!(lbl_title))
                 .apply_over(cx, live! { draw_text: { color: (title_col) } });
             card.label(id!(lbl_title)).set_text(cx, &ov.title);
@@ -3194,7 +3202,14 @@ impl Widget for CrawradDataGrid {
                                             .and_then(|cs| cs.text_color)
                                             .or((col.font.color.a > 0).then_some(col.font.color))
                                             .or((col.text_color.a > 0).then_some(col.text_color))
-                                            .map_or(vec4(0.875, 0.882, 0.898, 1.0), rgba);
+                                            .map_or(
+                                                crate::page_vec4(
+                                                    self.light_page,
+                                                    MAKEPAD_TEXT,
+                                                    1.0,
+                                                ),
+                                                rgba,
+                                            );
                                         for l in labels {
                                             cell.label(&[l]).apply_over(
                                                 cx,
@@ -3624,9 +3639,13 @@ impl Widget for CrawradDataGrid {
                                             row.set_visible(cx, true);
                                             row.button(id!(btn)).set_text(cx, text);
                                             let bg = if start + idx == lookup_list.highlighted {
-                                                vec4(0.18, 0.263, 0.42, 1.0)
+                                                crate::pair_vec4(self.light_page, PICKED_LINE, 1.0)
                                             } else {
-                                                vec4(0.122, 0.129, 0.137, 1.0)
+                                                crate::page_vec4(
+                                                    self.light_page,
+                                                    MAKEPAD_SCROLL_SURFACE,
+                                                    1.0,
+                                                )
                                             };
                                             row.apply_over(cx, live! { draw_bg: { color: (bg) } });
                                         }

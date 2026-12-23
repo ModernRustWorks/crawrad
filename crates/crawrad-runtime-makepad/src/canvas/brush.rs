@@ -401,12 +401,13 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
         self.light = light;
     }
 
+    /// The colour of `pair` for the page being drawn.
+    pub fn page_pick(&self, pair: crate::components::comum::PagePair) -> [f32; 4] {
+        crate::components::comum::page_pick(self.light, pair)
+    }
+
     fn ink(&self, c: [f32; 4]) -> [f32; 4] {
-        if self.light {
-            crate::components::comum::light_page_ink(c)
-        } else {
-            c
-        }
+        crate::components::comum::page_ink(self.light, c)
     }
 
     #[note("canvas-brush-brush-probing")]
@@ -1109,6 +1110,11 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                     0.0,
                 );
             }
+            let ink = if ct.selected == Some(i) {
+                SELECTED_TEXT
+            } else {
+                ct.color
+            };
             let indent = indent_per_level * l.level as f64;
             // A tree marks its rows as the app does: a triangle that says
             // whether the branch is open, a bullet on what has no children.
@@ -1124,16 +1130,16 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                 } else {
                     dvec2(1.0, 0.0)
                 };
-                self.arrow(square, tip, ct.color);
+                self.arrow(square, tip, ink);
             }
             let line = Rect {
                 pos: dvec2(x + marker, top),
                 size: dvec2((area.size.x - indent - marker).max(0.0), line_height),
             };
             if ct.tree && !l.branch {
-                self.write(line, &format!("• {}", l.text), ct.color, false);
+                self.write(line, &format!("• {}", l.text), ink, false);
             } else {
-                self.write(line, &l.text, ct.color, false);
+                self.write(line, &l.text, ink, false);
             }
         }
     }

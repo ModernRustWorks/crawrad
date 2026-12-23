@@ -274,13 +274,18 @@ fn both_themes_name_the_same_component_colours() {
 /// application's theme gives it (#420).
 #[test]
 fn the_designer_paints_with_the_colours_of_the_apps_theme() {
-    let theme = include_str!("../../theme_dark.rs");
+    let pages = [
+        (false, include_str!("../../theme_dark.rs")),
+        (true, include_str!("../../theme_light.rs")),
+    ];
     for (token, role) in [
         (MAKEPAD_PAPER, "CRAWRAD_COLOR_FORM_BG"),
         (MAKEPAD_WIDGET, "THEME_COLOR_OUTSET"),
         (MAKEPAD_WIDGET, "CRAWRAD_COLOR_BTN_BG"),
         (MAKEPAD_WIDGET_INPUT, "THEME_COLOR_INSET"),
         (MAKEPAD_WIDGET_INPUT, "CRAWRAD_COLOR_INPUT_BG"),
+        (MAKEPAD_WIDGET_INPUT, "CRAWRAD_COLOR_PROGRESS_TRACK"),
+        (MAKEPAD_WIDGET_INPUT, "CRAWRAD_COLOR_SCROLLBAR_BG"),
         (MAKEPAD_BORDER, "THEME_COLOR_BEVEL_OUTSET_1"),
         (MAKEPAD_BORDER, "THEME_COLOR_BEVEL_INSET_1"),
         (MAKEPAD_BORDER, "CRAWRAD_COLOR_BORDER"),
@@ -296,9 +301,82 @@ fn the_designer_paints_with_the_colours_of_the_apps_theme() {
         (MAKEPAD_TEXT, "CRAWRAD_COLOR_TEXT_MAIN"),
         (MAKEPAD_TEXT_DIM, "CRAWRAD_COLOR_MUTED_TEXT"),
     ] {
-        let [r, g, b, _] = token.map(|v| (v * 255.0).round() as u8);
-        let line = format!("pub {role} = #{r:02x}{g:02x}{b:02x}\n");
-        assert!(theme.contains(&line), "the theme has no `{}`", line.trim());
+        for (light, theme) in pages {
+            assert_theme_says(theme, role, page_ink(light, token));
+        }
+    }
+    for (pair, role) in [
+        (LINK, "CRAWRAD_COLOR_LINK"),
+        (LINK_HOVER, "CRAWRAD_COLOR_LINK_HOVER"),
+        (GRID_ROW, "CRAWRAD_COLOR_GRID_ROW"),
+        (PICKED_LINE, "CRAWRAD_COLOR_ROW_DOWN"),
+    ] {
+        for (light, theme) in pages {
+            assert_theme_says(theme, role, page_pick(light, pair));
+        }
+    }
+}
+
+fn assert_theme_says(theme: &str, role: &str, colour: [f32; 4]) {
+    let [r, g, b, _] = colour.map(|v| (v * 255.0).round() as u8);
+    let line = format!("pub {role} = #{r:02x}{g:02x}{b:02x}\n");
+    assert!(
+        theme.replace("\r\n", "\n").contains(&line),
+        "the theme has no `{}`",
+        line.trim()
+    );
+}
+
+/// **A widget of the palette takes its colours from the page** (#430): one
+/// painted with a number of its own stays black, or unreadable, on the light
+/// page. What is left is a colour that carries its own background with it.
+#[test]
+fn the_palette_widgets_paint_no_colour_the_page_does_not_choose() {
+    let own_background = [
+        "#2f4a7a",
+        "#e6eeff",
+        "#385896",
+        "#2e436b", // a group's chip in the grid
+        "#5a1d1d",
+        "#ffd7d7",
+        "#e06c75", // the error balloon
+        "#3d5a8a",
+        "#2e477a",
+        "#3a598c",
+        "#ffffff", // a picked row, cell or page
+        "#45464b",
+        "#e0612b",
+        "#dfe1e4", // the chevron's blocks
+        "#1e1f2200",
+        "#00000000",
+    ];
+    for (name, source) in [
+        ("breadcrumb", include_str!("../../breadcrumb.rs")),
+        ("chips", include_str!("../../chips.rs")),
+        ("data_grid", include_str!("../../data_grid.rs")),
+        ("list", include_str!("../../list.rs")),
+        ("list_view", include_str!("../../list_view.rs")),
+        ("pagination", include_str!("../../pagination.rs")),
+        ("string_grid", include_str!("../../string_grid.rs")),
+        ("tab_bar", include_str!("../../tab_bar.rs")),
+    ] {
+        let code = source.lines().filter(|l| !l.trim_start().starts_with("//"));
+        for line in code {
+            // transparent, or the chevron's block when no colour was given
+            let known = line.contains("vec4(0.0, 0.0, 0.0, 0.0)")
+                || line.contains("unwrap_or_else(|| vec4(");
+            assert!(!line.contains("vec4(0.") || known, "{name}: {line}");
+            for (at, _) in line.match_indices('#') {
+                let digits = line[at + 1..]
+                    .chars()
+                    .take_while(char::is_ascii_hexdigit)
+                    .count();
+                let colour = &line[at..at + 1 + digits];
+                if digits >= 6 {
+                    assert!(own_background.contains(&colour), "{name}: {line}");
+                }
+            }
+        }
     }
 }
 
