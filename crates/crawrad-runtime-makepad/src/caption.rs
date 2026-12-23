@@ -37,6 +37,17 @@ pub fn make_room(cx: &mut Cx, ui: &WidgetRef, form: DVec2) {
     ui.apply_over(cx, live! { window: { inner_size: (size) } });
 }
 
+/// Opens the window with no title bar, for a form whose `border_style` is `bsNone`.
+///
+/// Called at `Event::Startup`, before the window exists. It is the bar Makepad draws
+/// (Windows) that goes; macOS and Linux keep the one of the system.
+pub fn hide(cx: &mut Cx, ui: &WidgetRef, form: DVec2) {
+    let size = opening_size(form, false);
+    ui.apply_over(cx, live! { window: { inner_size: (size) } });
+    // Last: the window shows its bar again every time something is applied to it
+    ui.view(id!(caption_bar)).set_visible(cx, false);
+}
+
 fn opening_size(form: DVec2, caption: bool) -> DVec2 {
     let bar = if caption {
         crate::anchors::CAPTION_BAR

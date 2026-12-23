@@ -5068,11 +5068,16 @@ fn on_paint_draws_on_a_canvas_on_both_targets() {
         user.contains("pub fn pbx_chart_paint(&mut self, _canvas: &mut Canvas)"),
         "{user}"
     );
+    assert!(
+        egui.contains("pub struct Canvas"),
+        "egui carries the Canvas"
+    );
+    assert!(
+        makepad.contains("pub use crawrad_runtime::painting::{Canvas,")
+            && !makepad.contains("pub struct Canvas"),
+        "makepad: every form draws on the runtime's Canvas"
+    );
     for (target, code) in [("egui", &egui), ("makepad", &makepad)] {
-        assert!(
-            code.contains("pub struct Canvas"),
-            "{target}: the Canvas is emitted"
-        );
         assert!(
             code.contains("pbx_chart_paint(&mut canvas)"),
             "{target}: the PaintBox's OnPaint runs"

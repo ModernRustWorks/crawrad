@@ -23,6 +23,11 @@ FormRecord::default().push();
 On the desktop the form opens as a box in the middle of the window, and nothing
 under it answers until it closes. On Android it slides in and fills the screen.
 
+The box has a title bar and a border. For one that draws all of itself, set the
+form's **BorderStyle** to `bsNone`: leave its **Color** unset and put everything in a
+**Panel**, and only the panel is seen, round corners included. Close it from the code
+with `self.close()`; `Esc` closes it too.
+
 ## Show it inside the main form
 
 Use this for an app with a menu that stays and a screen that changes.

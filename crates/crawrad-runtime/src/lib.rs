@@ -26,6 +26,9 @@ pub mod list_selection;
 // `crawrad-ir`, where the generators read them too; the generated apps keep
 // their `crawrad_runtime::` paths.
 pub use crawrad_ir::{date_time, mask};
+/// What an `OnPaint` draws on: one `Canvas` for every form of the app, so a
+/// drawing routine can be shared between them.
+pub mod painting;
 pub mod pieces;
 pub mod screens;
 pub mod shell;

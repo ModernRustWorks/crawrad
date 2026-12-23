@@ -278,3 +278,32 @@ fn a_plain_rust_project_that_is_active_lists_its_files() {
     }
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// The plan covers the open form alone. The generated code of another form is
+/// stale only when that form is gone, as in the sweep that deletes it.
+#[test]
+fn only_a_form_that_is_gone_leaves_stale_code() {
+    use crate::explorer_model::FileState;
+    use crawrad_codegen::Dono;
+    let member = std::env::temp_dir().join(format!("crawrad_test_stale_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&member);
+    std::fs::create_dir_all(member.join("src")).unwrap();
+    for file in [
+        "form_two.crawform",
+        "form_two.designer.rs",
+        "form_gone.designer.rs",
+    ] {
+        std::fs::write(member.join("src").join(file), "").unwrap();
+    }
+    let lines = crate::explorer_model::intersect(&[], &member);
+    let of = |name: &str| {
+        let line = lines.iter().find(|l| l.path.ends_with(name)).unwrap();
+        (line.state, line.owner)
+    };
+    assert_eq!(
+        of("form_two.designer.rs"),
+        (FileState::OnDisk, Some(Dono::Gerador))
+    );
+    assert_eq!(of("form_gone.designer.rs"), (FileState::Stale, None));
+    std::fs::remove_dir_all(member).unwrap();
+}

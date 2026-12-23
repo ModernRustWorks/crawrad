@@ -314,6 +314,7 @@ fn form_designer_rs_inner(
     // label of #33 as well: one place says what the form paints.
     let bg_color = form_background(root);
     let bg_color = bg_color.as_str();
+    let show_bg = paints_background(root);
     let light_page_call = if form_color.is_none() && light_page == PageLight::InBrowser {
         "            #[cfg(target_arch = \"wasm32\")]\n\
          \x20           crawrad_runtime_makepad::look::light_page(cx, &self.ui);\n"
@@ -393,9 +394,10 @@ fn form_designer_rs_inner(
     };
     // The title bar is drawn inside the window: the form keeps its height (#420).
     if is_main {
+        let caption = if frameless(root) { "hide" } else { "make_room" };
         app.handle.push_str(&format!(
             "        if let Event::Startup = event {{\n\
-             \x20           crawrad_runtime_makepad::caption::make_room(cx, &self.ui, dvec2({:.1}, {:.1}));\n\
+             \x20           crawrad_runtime_makepad::caption::{caption}(cx, &self.ui, dvec2({:.1}, {:.1}));\n\
              \x20       }}\n",
             rect_form.w, rect_form.h
         ));
@@ -630,7 +632,18 @@ fn form_designer_rs_inner(
     // signature is the catalogue's, so the types it names cannot be one
     // target's private business. Only what this form's handlers name comes
     // out — the why is written at length in `crate::events`.
-    let event_types = crate::events::payload_types_excluding(reg, &wired_handlers, &excl);
+    //
+    // The `Canvas` is the exception: it comes from the runtime, one type for
+    // every form, so a drawing routine can serve two of them.
+    let paints = crate::events::payload_types(reg, &wired_handlers).contains("pub struct Canvas");
+    excl.push("Canvas");
+    let mut event_types = crate::events::payload_types_excluding(reg, &wired_handlers, &excl);
+    if paints {
+        event_types.insert_str(
+            0,
+            "\npub use crawrad_runtime::painting::{Canvas, PaintCommand, RowPiece, TextAlign};\n",
+        );
+    }
 
     let (base_type, base_init) = match doc.inherits() {
         Some(base) => {
@@ -855,7 +868,7 @@ fn form_designer_rs_inner(
             "        ui: <View> {{\n\
              \x20           flow: Overlay,\n\
              \x20           width: Fill, height: Fill,\n\
-             \x20           show_bg: true,\n\
+             \x20           show_bg: {show_bg},\n\
              \x20           draw_bg: {{ color: {bg_color} }},\n\
              \x20           scroll_bars: <ScrollBars> {{\n\
              \x20               show_scroll_x: false,\n\
@@ -869,6 +882,11 @@ fn form_designer_rs_inner(
     let push_method = if is_main {
         String::new()
     } else {
+        let push = if frameless(root) {
+            "push_frameless"
+        } else {
+            "push"
+        };
         format!(
             "\nimpl {form_type} {{\n\
              \x20   /// Pushes this form onto the screen stack over the current screen.\n\
@@ -876,7 +894,7 @@ fn form_designer_rs_inner(
              \x20       let title = self.base().title.clone();\n\
              \x20       let width = self.base().width;\n\
              \x20       let height = self.base().height;\n\
-             \x20       crawrad_runtime::screens::push(Box::new(self), title, width, height);\n\
+             \x20       crawrad_runtime::screens::{push}(Box::new(self), title, width, height);\n\
              \x20   }}\n\
              \n\
              \x20   /// Shows this form inside `panel`, a Panel of the main form named as in the\n\
@@ -1319,6 +1337,18 @@ fn theme_link(root: &Node) -> &'static str {
         // The dark copy, not makepad's own: its code font is not the GPL one.
         PageLight::Never => "        cx.link(live_id!(theme), live_id!(crawrad_theme_dark));\n",
     }
+}
+
+/// Whether the form has no title bar and no border (`bsNone`).
+fn frameless(root: &Node) -> bool {
+    matches!(root.props.get("border_style"), Some(crawrad_ir::Value::Enum(s)) if s == "bsNone")
+}
+
+/// Whether `root` paints a background: a frameless form with no `color` of its own
+/// shows only what it holds, so that its panel can have round corners.
+fn paints_background(root: &Node) -> bool {
+    !frameless(root)
+        || matches!(root.props.get("color"), Some(crawrad_ir::Value::Color(c)) if c.a > 0)
 }
 
 /// When the form is painted light.

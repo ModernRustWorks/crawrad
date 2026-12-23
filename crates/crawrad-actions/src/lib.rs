@@ -5580,7 +5580,7 @@ fn component_actions() -> Vec<Action> {
                 if node.props.contains_key("tab_order") {
                     node.props.insert(
                         "tab_order".into(),
-                        Value::Int(arrangement::next_tab_order(ir)),
+                        Value::Int(arrangement::next_tab_order(ir, &parent)),
                     );
                 }
                 let index = ir.node(&parent).map(|n| n.children.len()).unwrap_or(0);

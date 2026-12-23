@@ -98,18 +98,19 @@ pub fn intersect(plan: &[Arquivo], member: &Path) -> Vec<Line> {
         if planned.contains(path.as_path()) {
             continue;
         }
-        // **The boundary is the suffix, and it is the same as `sweep_orphans`.** Only
-        // `*.designer.rs` outside the plan is stale, because only it is deleted by
-        // the next `Generate`. Any other `.rs` in `src/` belongs to the user — and
-        // since Amendment 1 of ADR 0017 the folder is shared, so this stopped being
-        // a rare case to become the normal case.
-        let (state, owner) = if path
+        // The same rule as the sweep that deletes: a `*.designer.rs` outside the
+        // plan is stale only when its form is gone. The plan covers the open form
+        // alone, so the generated code of every other form lands here too. Any
+        // other `.rs` belongs to the user.
+        let base = path
             .to_str()
-            .is_some_and(|p| p.ends_with(crawrad_codegen::SUFIXO_GERADO))
-        {
-            (FileState::Stale, None)
-        } else {
-            (FileState::User, Some(Dono::Usuario))
+            .and_then(|p| p.strip_suffix(crawrad_codegen::SUFIXO_GERADO));
+        let (state, owner) = match base {
+            Some(form) if member.join(format!("{form}.crawform")).is_file() => {
+                (FileState::OnDisk, Some(Dono::Gerador))
+            }
+            Some(_) => (FileState::Stale, None),
+            None => (FileState::User, Some(Dono::Usuario)),
         };
         lines.push(Line { path, owner, state });
     }

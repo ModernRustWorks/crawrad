@@ -265,7 +265,10 @@ fn tab_order_follows_tab_order_prop_and_not_z_order() {
     set_tab(&mut d, "a", 2);
     set_tab(&mut d, "b", 0);
     set_tab(&mut d, "c", 1);
-    let seq: Vec<String> = tab_order(d.ir()).into_iter().map(|(i, _)| i).collect();
+    let seq: Vec<String> = tab_order(d.ir(), &d.ir().root)
+        .into_iter()
+        .map(|(i, _)| i)
+        .collect();
     assert_eq!(seq, vec!["b", "c", "a"]);
 }
 
@@ -278,7 +281,10 @@ fn renumber_removes_gaps_and_ties() {
 
     let tx = normalize_tab_order(d.ir()).unwrap();
     d.apply(tx).unwrap();
-    let numbers: Vec<i64> = tab_order(d.ir()).into_iter().map(|(_, t)| t).collect();
+    let numbers: Vec<i64> = tab_order(d.ir(), &d.ir().root)
+        .into_iter()
+        .map(|(_, t)| t)
+        .collect();
     assert_eq!(numbers, vec![0, 1, 2]);
     assert!(
         normalize_tab_order(d.ir()).is_none(),
@@ -296,7 +302,10 @@ fn move_in_tab_order_swaps_with_neighbor() {
     set_tab(&mut d, "c", 2);
     let tx = move_tab_order(d.ir(), &"c".to_string(), true).unwrap();
     d.apply(tx).unwrap();
-    let seq: Vec<String> = tab_order(d.ir()).into_iter().map(|(i, _)| i).collect();
+    let seq: Vec<String> = tab_order(d.ir(), &d.ir().root)
+        .into_iter()
+        .map(|(i, _)| i)
+        .collect();
     assert_eq!(seq, vec!["a", "c", "b"]);
 }
 
@@ -315,13 +324,49 @@ fn new_component_enters_at_end_of_tab_sequence() {
     // In the classic IDE the newborn gets the next number; leaving everyone with
     // zero makes Tab walk by Z-order and not by what the user defined.
     let mut d = doc();
-    assert_eq!(next_tab_order(d.ir()), 0, "no tabbable component yet");
+    assert_eq!(
+        next_tab_order(d.ir(), &d.ir().root),
+        0,
+        "no tabbable component yet"
+    );
 
     set_tab(&mut d, "a", 0);
     set_tab(&mut d, "b", 1);
-    assert_eq!(next_tab_order(d.ir()), 2);
+    assert_eq!(next_tab_order(d.ir(), &d.ir().root), 2);
 
     // and respects a high number typed by hand in the inspector
     set_tab(&mut d, "c", 9);
-    assert_eq!(next_tab_order(d.ir()), 10);
+    assert_eq!(next_tab_order(d.ir(), &d.ir().root), 10);
+}
+
+#[test]
+fn each_container_has_its_own_tab_sequence() {
+    let mut d = doc();
+    set_tab(&mut d, "a", 0);
+    let inside = ["x", "y"].map(|id| {
+        Transaction::user("t").with(Command::AddNode {
+            parent: "b".into(),
+            node: Node::new(id, "Button"),
+            index: 0,
+        })
+    });
+    for tx in inside {
+        d.apply(tx).unwrap();
+    }
+    assert_eq!(
+        next_tab_order(d.ir(), "b"),
+        0,
+        "nothing in it has a number yet"
+    );
+    set_tab(&mut d, "x", 4);
+    set_tab(&mut d, "y", 5);
+    assert_eq!(next_tab_order(d.ir(), "b"), 6);
+    assert_eq!(next_tab_order(d.ir(), "form_main"), 1);
+
+    let tx = move_tab_order(d.ir(), &"y".to_string(), true).unwrap();
+    d.apply(tx).unwrap();
+    let tx = normalize_tab_order(d.ir());
+    assert!(tx.is_none(), "moving left them at 0 and 1");
+    let inside: Vec<String> = tab_order(d.ir(), "b").into_iter().map(|(i, _)| i).collect();
+    assert_eq!(inside, ["y", "x"]);
 }

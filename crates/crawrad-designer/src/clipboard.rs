@@ -69,7 +69,7 @@ impl Clipboard {
 
         // The copy enters at the end of the tab sequence: inheriting the original's
         // number would leave two components contending for the same position.
-        let mut next = crate::arrangement::next_tab_order(doc);
+        let mut next = crate::arrangement::next_tab_order(doc, &doc.root);
 
         let mut tx = Transaction::user(if self.nodes.len() == 1 {
             "Paste".to_string()

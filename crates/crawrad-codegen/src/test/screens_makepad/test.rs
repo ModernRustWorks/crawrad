@@ -152,3 +152,53 @@ fn single_form_project_has_no_screen_host_or_push() {
     assert!(!designer.contains("pub fn push(self)"));
     assert!(designer.contains("app_main!(App);"));
 }
+
+#[test]
+fn a_form_with_no_border_is_only_what_it_holds() {
+    let reg = Registry::builtin();
+    let project_forms = ProjectForms {
+        forms: vec!["form_main".to_string(), "form_box".to_string()],
+        main: "form_main".to_string(),
+    };
+    let designer = |name: &str, border: &str, color: Option<crawrad_ir::Color>| {
+        let mut doc = make_form(name, 390.0, 300.0);
+        let props = &mut doc.node_mut(name).unwrap().props;
+        let border = crawrad_ir::Value::Enum(border.to_string());
+        props.insert("border_style".to_string(), border);
+        if let Some(color) = color {
+            props.insert("color".to_string(), crawrad_ir::Value::Color(color));
+        }
+        let main_doc = make_form("form_main", 390.0, 300.0);
+        GeradorMakepad
+            .generate_for_project(
+                &doc,
+                &ProjectGeneration {
+                    crate_name: "box_app",
+                    registry: &reg,
+                    bases: &[],
+                    is_base: false,
+                    project_forms: &project_forms,
+                    main_doc: (name != "form_main").then_some(&main_doc),
+                },
+            )
+            .expect("generates")
+            .into_iter()
+            .find(|f| f.caminho.to_string_lossy().ends_with(".designer.rs"))
+            .expect("the designer")
+            .conteudo
+    };
+
+    let usual = designer("form_box", "bsSizeable", None);
+    assert!(usual.contains("screens::push(Box::new(self)"));
+    assert!(usual.contains("show_bg: true,\n            draw_bg: { color: "));
+
+    let bare = designer("form_box", "bsNone", None);
+    assert!(bare.contains("screens::push_frameless(Box::new(self)"));
+    assert!(bare.contains("show_bg: false,\n            draw_bg: { color: "));
+
+    let painted = designer("form_box", "bsNone", Some(crawrad_ir::Color::rgb(1, 2, 3)));
+    assert!(painted.contains("show_bg: true,\n            draw_bg: { color: "));
+
+    assert!(designer("form_main", "bsSizeable", None).contains("caption::make_room("));
+    assert!(designer("form_main", "bsNone", None).contains("caption::hide("));
+}

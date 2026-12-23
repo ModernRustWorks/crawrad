@@ -93,6 +93,9 @@ pub fn form_slint(
         "export component {form_type}Window inherits Window {{\n"
     ));
     out.push_str(&format!("    title: \"{title_esc}\";\n"));
+    if matches!(root.props.get("border_style"), Some(crawrad_ir::Value::Enum(s)) if s == "bsNone") {
+        out.push_str("    no-frame: true;\n");
+    }
     out.push_str(&format!("    width: {width:.1}px;\n"));
     out.push_str(&format!("    height: {height:.1}px;\n\n"));
 
