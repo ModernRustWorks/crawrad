@@ -577,6 +577,17 @@ pub struct CreatedForm {
     pub warning: Option<String>,
 }
 
+impl CreatedForm {
+    /// The status line: the form exists, and what did not come with it is said too.
+    pub fn said(&self) -> String {
+        let path = self.path.display();
+        match &self.warning {
+            Some(why) => format!("Created form {path} — {why}"),
+            None => format!("Created form {path}"),
+        }
+    }
+}
+
 #[note("creation-create-form-file")]
 pub fn create_form_file(
     folder: &Path,

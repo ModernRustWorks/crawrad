@@ -2,6 +2,7 @@
 //! What it says and does is `crawrad_project::name_prompt`; this file draws and answers.
 
 use super::*;
+use crawrad_project::form_file::is_form;
 use crawrad_project::name_prompt::{Answer, NameAsk, NamePrompt};
 
 impl IdeApp {
@@ -53,8 +54,13 @@ impl IdeApp {
             Answer::Open => {}
             Answer::Closed => self.name_prompt = None,
             Answer::Done(made, status) => {
+                let gone = p.left_behind();
                 (self.status, self.name_prompt) = (Some(status), None);
-                if made.is_file() {
+                self.close_gone(cx, &gone);
+                if !gone.is_empty() && made.is_file() && is_form(&made) {
+                    // Saving generates, and generating carries the code along.
+                    let _ = self.abrir_formulario(cx, &made) && self.save_form(cx);
+                } else if made.is_file() {
                     self.abrir_no_editor(cx, made);
                 }
                 self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));

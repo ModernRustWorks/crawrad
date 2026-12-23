@@ -2310,6 +2310,11 @@ pub fn suggested_name(raw: &str) -> String {
     name
 }
 
+/// The package name in the `Cargo.toml` of the folder `member`.
+pub fn package_name_at(member: &Path) -> Option<String> {
+    package_name_from_manifest(&std::fs::read_to_string(member.join(MANIFEST)).ok()?)
+}
+
 #[note("workspace-package-name-from-manifest")]
 pub fn package_name_from_manifest(cargo_toml: &str) -> Option<String> {
     let mut in_package = false;

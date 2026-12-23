@@ -509,6 +509,13 @@ fn migrar_rename(raiz: &Path, arquivos: &[Arquivo]) -> Result<Vec<(PathBuf, Path
     let in_src = |name: String| PathBuf::from("src").join(name);
     let mut moved = vec![(in_src(format!("{velho}.rs")), in_src(format!("{novo}.rs")))];
     moved.extend(rename_form_modules(&src, &velho, &novo)?);
+    for path in user_sources(&src)? {
+        let text = std::fs::read_to_string(&path).map_err(|e| io_at(&path, e))?;
+        let renamed = renamed_words(&text, &velho, &novo);
+        if renamed != text {
+            gravar(&path, &renamed)?;
+        }
+    }
     Ok(moved)
 }
 
@@ -536,35 +543,51 @@ fn rename_form_modules(src: &Path, old: &str, new: &str) -> Result<Vec<(PathBuf,
     if !from.is_dir() || to.exists() {
         return Ok(Vec::new());
     }
-    let io = |path: &Path, fonte| Erro::Io {
+    std::fs::rename(&from, &to).map_err(|e| io_at(&from, e))?;
+    let mut moved: Vec<(PathBuf, PathBuf)> = (files_in(&to)?.iter())
+        .filter_map(|path| path.strip_prefix(&to).ok())
+        .map(|inside| {
+            let at = |name: &str| PathBuf::from("src").join(name).join(inside);
+            (at(old), at(new))
+        })
+        .collect();
+    moved.sort();
+    Ok(moved)
+}
+
+fn io_at(path: &Path, fonte: std::io::Error) -> Erro {
+    Erro::Io {
         caminho: path.display().to_string(),
         fonte,
-    };
-    std::fs::rename(&from, &to).map_err(|e| io(&from, e))?;
-    let mut moved = Vec::new();
-    let mut folders = vec![to.clone()];
+    }
+}
+
+/// Every file under `root`, in its folders too.
+fn files_in(root: &Path) -> Result<Vec<PathBuf>, Erro> {
+    let mut files = Vec::new();
+    let mut folders = vec![root.to_path_buf()];
     while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(&folder).map_err(|e| io(&folder, e))? {
-            let path = entry.map_err(|e| io(&folder, e))?.path();
+        for entry in std::fs::read_dir(&folder).map_err(|e| io_at(&folder, e))? {
+            let path = entry.map_err(|e| io_at(&folder, e))?.path();
             if path.is_dir() {
                 folders.push(path);
-                continue;
-            }
-            if path.extension().is_some_and(|e| e == "rs") {
-                let text = std::fs::read_to_string(&path).map_err(|e| io(&path, e))?;
-                let renamed = renamed_words(&text, old, new);
-                if renamed != text {
-                    gravar(&path, &renamed)?;
-                }
-            }
-            if let Ok(inside) = path.strip_prefix(&to) {
-                let at = |name: &str| PathBuf::from("src").join(name).join(inside);
-                moved.push((at(old), at(new)));
+            } else {
+                files.push(path);
             }
         }
     }
-    moved.sort();
-    Ok(moved)
+    Ok(files)
+}
+
+/// The code under `src` that Generate does not write.
+fn user_sources(src: &Path) -> Result<Vec<PathBuf>, Erro> {
+    let mut files = files_in(src)?;
+    let main = src.join("main.rs");
+    files.retain(|path| {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        name.ends_with(".rs") && !name.ends_with(SUFIXO_GERADO) && *path != main
+    });
+    Ok(files)
 }
 
 #[note("base-do-designer")]
