@@ -194,6 +194,8 @@ pub struct ActiveScreen {
     pub width: f32,
     /// Designed height in logical pixels.
     pub height: f32,
+    /// Whether the desktop box has a title bar and a border.
+    pub framed: bool,
     /// The screen's own draw list, made when it is first drawn. Makepad adds a
     /// quad to an earlier call of the same shader in the same list, and then the
     /// screen's background is painted below what it should cover.
@@ -249,6 +251,7 @@ impl ActiveScreen {
             title,
             width,
             height,
+            framed: true,
             list: None,
         }
     }
@@ -465,14 +468,19 @@ impl Widget for CrawradScreenHost {
         } else if let Some(screen) = self.state.stack.top_mut() {
             let body = content_size(false, (screen.width, screen.height), host.size);
             let (panel_w, body_h) = (body.x, body.y);
-            let panel_h = body_h + MODAL_HEADER_HEIGHT;
+            let header = if screen.framed {
+                MODAL_HEADER_HEIGHT
+            } else {
+                0.0
+            };
+            let panel_h = body_h + header;
             let left = ((host.size.x - panel_w) * 0.5).max(0.0);
             let top = ((host.size.y - panel_h) * 0.5).max(0.0);
             self.state.modal_rect = Some(Rect {
                 pos: dvec2(host.pos.x + left, host.pos.y + top),
                 size: dvec2(panel_w, panel_h),
             });
-            self.modal_chrome.set_visible(cx, true);
+            self.modal_chrome.set_visible(cx, screen.framed);
             self.modal_chrome
                 .label(id!(title))
                 .set_text(cx, &screen.title);
@@ -493,7 +501,7 @@ impl Widget for CrawradScreenHost {
                 height: Size::Fixed(body_h),
                 margin: Margin {
                     left,
-                    top: top + MODAL_HEADER_HEIGHT,
+                    top: top + header,
                     right: 0.0,
                     bottom: 0.0,
                 },
@@ -537,7 +545,9 @@ impl CrawradScreenHostRef {
         for req in requests {
             match req {
                 ScreenRequest::Push(pushed) => {
+                    let framed = pushed.framed;
                     if let Some(mut screen) = factory(cx, pushed) {
+                        screen.framed = framed;
                         screen.app.init(cx);
                         let now = cx.seconds_since_app_start();
                         let animated = inner.state.slide_mode;

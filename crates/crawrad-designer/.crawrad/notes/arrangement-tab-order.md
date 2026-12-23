@@ -7,10 +7,10 @@ author:
 created: 
 title: "tab_order"
 tags: []
-signature: "pub fn tab_order (doc : & Document) -> Vec < (NodeId , i64) >"
+signature: "pub fn tab_order (doc : & Document , parent : & str) -> Vec < (NodeId , i64) >"
 ---
 
-The current tab order, in the sequence in which Tab will traverse.
+The tab order of what `parent` holds, in the sequence Tab will traverse.
 
 # Examples
 
@@ -19,5 +19,5 @@ use crawrad_designer::arrangement::tab_order;
 use crawrad_ir::Document;
 
 let doc = Document::new("form", "Form");
-assert!(tab_order(&doc).is_empty());
+assert!(tab_order(&doc, "form").is_empty());
 ```

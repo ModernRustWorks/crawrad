@@ -1293,6 +1293,18 @@ impl Props {
         .with_options(&["wsNormal", "wsMaximized", "wsMinimized"])
     }
 
+    #[note("props-props-border-style")]
+    pub fn border_style(default: &'static str) -> PropDesc {
+        PropDesc::new_typed(
+            "border_style",
+            "BorderStyle",
+            Value::Enum(default.into()),
+            Category::Appearance,
+            PropKind::Enum(&["bsSizeable", "bsNone"]),
+        )
+        .with_options(&["bsSizeable", "bsNone"])
+    }
+
     #[note("props-props-form-theme")]
     pub fn form_theme(default: &'static str) -> PropDesc {
         PropDesc::new_typed(

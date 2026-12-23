@@ -120,10 +120,18 @@ pub fn main_rs_for_forms(project_forms: &crate::ProjectForms, tipo: &str, raiz: 
         // WindowState and Position, the viewport's and eframe's own
         .replace(
             "@VIEWPORT@",
-            match raiz.props.get("window_state") {
+            &format!("@DECORATIONS@{}", match raiz.props.get("window_state") {
                 Some(crawrad_ir::Value::Enum(s)) if s == "wsMaximized" => "\n            .with_maximized(true)",
                 Some(crawrad_ir::Value::Enum(s)) if s == "wsMinimized" => "\n            .with_minimized(true)",
                 _ => "",
+            }),
+        )
+        .replace(
+            "@DECORATIONS@",
+            if matches!(raiz.props.get("border_style"), Some(crawrad_ir::Value::Enum(s)) if s == "bsNone") {
+                "\n            .with_decorations(false)"
+            } else {
+                ""
             },
         )
         .replace(

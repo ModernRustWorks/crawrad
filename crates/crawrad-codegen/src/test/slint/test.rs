@@ -937,6 +937,27 @@ fn test_slint_window_state_application() {
 }
 
 #[test]
+fn a_form_with_no_border_has_no_frame() {
+    let reg = crawrad_registry::Registry::builtin();
+    let designer = |doc: &crawrad_ir::Document| {
+        crate::targets::slint::GeradorSlint
+            .generate_with_bases(doc, "demo", &reg, &[], false)
+            .expect("generates")
+            .into_iter()
+            .find(|f| f.caminho.display().to_string().ends_with("designer.rs"))
+            .expect("designer.rs")
+            .conteudo
+    };
+    let mut doc = valid_form_doc();
+    assert!(!designer(&doc).contains("no-frame"));
+    doc.node_mut("Form1").unwrap().props.insert(
+        "border_style".to_string(),
+        crawrad_ir::Value::Enum("bsNone".to_string()),
+    );
+    assert!(designer(&doc).contains("    no-frame: true;\n"));
+}
+
+#[test]
 fn test_slint_target_manifest_and_dependencies() {
     use crate::AlvoGerador;
     use crate::dependencies::{dependencias_do_projeto, gerar_cargo_toml};

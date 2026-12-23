@@ -231,9 +231,10 @@ fn todo_tipo_citado_na_assinatura_e_definido_pelo_designer() {
                 assert!(
                     designer.contains(&format!("pub struct {t} "))
                         || designer.contains(&format!("pub struct {t}{{"))
-                        || designer.contains(&format!("pub enum {t} ")),
+                        || designer.contains(&format!("pub enum {t} "))
+                        || designer.contains(&format!("pub use crawrad_runtime::painting::{{{t},")),
                     "target `{alvo}` mentions `{t}` in the signature of `{classe}.{evento}` \
-                     and does not define that type in the designer"
+                     and neither defines nor re-exports that type in the designer"
                 );
                 cobrados += 1;
             }

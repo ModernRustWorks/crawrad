@@ -10,7 +10,7 @@ tags: []
 signature: "pub fn normalize_tab_order (doc : & Document) -> Option < Transaction >"
 ---
 
-Renumbers the tab sequence from 0 to n-1 in current order.
+Renumbers each container's tab sequence from 0 to n-1 in current order.
 
 Renumbers the tab sequence from 0 to n-1 in current order, eliminating gaps and ties
 that appear after deleting or pasting components.
