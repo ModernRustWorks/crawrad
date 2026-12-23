@@ -922,12 +922,16 @@ fn the_floating_label_is_offered_to_makepad_and_withheld_from_the_frozen_targets
             .unwrap_or_else(|| panic!("{class} must be in the catalogue"));
         let keys_for = |alvo: &str| -> Vec<&str> { d.props_for(alvo).map(|p| p.key).collect() };
         assert!(
-            keys_for("makepad").contains(&"makepad.TextLabel"),
+            ["makepad.TextLabel", "makepad.TextMargin"]
+                .iter()
+                .all(|key| keys_for("makepad").contains(key)),
             "{class}: the Inspector must offer it when Makepad is generating"
         );
         for other in ["egui", "slint", "win32"] {
             assert!(
-                !keys_for(other).contains(&"makepad.TextLabel"),
+                keys_for(other)
+                    .iter()
+                    .all(|key| !key.starts_with("makepad.Text")),
                 "{class}: {other} does not draw it, so offering it would be a lie"
             );
         }

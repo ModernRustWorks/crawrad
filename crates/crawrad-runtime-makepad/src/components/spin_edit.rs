@@ -36,7 +36,7 @@ impl ComponentDrawing for Drawing {
             size: dvec2((r.size.x - steps).max(0.0), r.size.y),
         };
         p.write(
-            crate::components::edit::text_room(p, field),
+            crate::components::edit::text_room(p, field, crawrad_ir::text_margin(&c.props)),
             &value,
             text_color(c),
             false,

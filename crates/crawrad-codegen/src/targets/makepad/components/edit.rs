@@ -275,6 +275,7 @@ pub fn emit_dsl(
     // **Option C does not move the field's text**, and that is what the owner
     // bought with it: this line is the same line it was before #33.
     let top = text_top(node, h);
+    let side = crawrad_ir::text_margin(&node.props);
     let mut dsl = String::new();
     dsl.push_str(&format!(
         // A bare `TextInput` goes on being painted after `visible: false`:
@@ -291,7 +292,7 @@ pub fn emit_dsl(
          \x20               {name} = <TextInput> {{\n\
          \x20                   {pos}\n\
          \x20                   width: {w}, height: {h}\n\
-         \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: 6.0 }}\n\
+         \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: {side:.1}, right: {side:.1} }}\n\
          \x20                   empty_text: \"{empty_text}\"\n\
          \x20                   text: \"{text_esc}\"\n\
          {flags}\

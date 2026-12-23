@@ -40,6 +40,7 @@ pub mod mask;
 pub mod number_format;
 pub mod scrolling;
 pub mod style_rule;
+pub mod text_margin;
 pub mod translation_key;
 pub mod value;
 
@@ -49,6 +50,7 @@ pub use handler_name::{
     default_handler_name, is_derived_handler_name, is_handler_ident, legacy_handler_name,
 };
 pub use item::Item;
+pub use text_margin::text_margin;
 pub use translation_key::{TRANSLATABLE, text_key};
 pub use value::{
     Color, Cursor, DateTime, Edges, FilePath, Font, ImageFormat, Key, ModalResult, Picture, Rect,

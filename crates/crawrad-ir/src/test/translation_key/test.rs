@@ -11,5 +11,8 @@ fn text_key_formats_form_node_prop() {
 
 #[test]
 fn translatable_contains_expected_keys() {
-    assert_eq!(TRANSLATABLE, &["text", "hint", "title", "text_hint"]);
+    assert_eq!(
+        TRANSLATABLE,
+        &["text", "hint", "title", "text_hint", "filter"]
+    );
 }

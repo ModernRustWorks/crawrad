@@ -2285,6 +2285,18 @@ impl Props {
         )
     }
 
+    /// The room at each side of a field's text, in pixels, on the Makepad target
+    /// (`TextMargin`): from its border to the first letter.
+    pub fn makepad_text_margin() -> PropDesc {
+        PropDesc::new_typed(
+            crawrad_ir::text_margin::TEXT_MARGIN,
+            "TextMargin",
+            Value::Int(crawrad_ir::text_margin::DEFAULT_TEXT_MARGIN),
+            Category::Appearance,
+            PropKind::Int { min: 0, max: 200 },
+        )
+    }
+
     #[note("props-props-drop-down-count")]
     pub fn drop_down_count(default: i64) -> PropDesc {
         PropDesc::new_typed(

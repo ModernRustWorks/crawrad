@@ -244,7 +244,7 @@ fn the_dark_component_colours_are_the_neutral_ones() {
         ("BORDER", "#7c8187"),
         ("TAB_ACTIVE_FG", "#89b4fa"),
         ("TOOL_BAR_BG", "#2a2c2e"),
-        ("TOAST_BG", "#f0f1f3"),
+        ("TOAST_BG", "#3a3c41"),
     ] {
         let line = format!("pub CRAWRAD_COLOR_{name} = {colour}\n");
         assert!(

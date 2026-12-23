@@ -615,6 +615,7 @@ Class `MaskEdit` · born as `mask_edit1` · targets: all
 | ReadOnly | true / false | false | Behavior |
 | TextHint | text | — | Appearance |
 | TextLabel | text | — | Appearance |
+| TextMargin | whole number 0..200 | 6 | Appearance |
 | NumbersOnly | true / false | false | Behavior |
 | Keyboard | one of: text, number | text | Behavior |
 | MaxLength | whole number 0..2147483647 | 0 | Behavior |
@@ -1443,6 +1444,7 @@ Class `Edit` · born as `edit1` · targets: all
 | ReadOnly | true / false | false | Behavior |
 | TextHint | text | — | Appearance |
 | TextLabel | text | — | Appearance |
+| TextMargin | whole number 0..200 | 6 | Appearance |
 | NumbersOnly | true / false | false | Behavior |
 | Keyboard | one of: text, number | text | Behavior |
 | MaxLength | whole number 0..2147483647 | 0 | Behavior |
