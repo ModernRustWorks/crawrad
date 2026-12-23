@@ -82,6 +82,26 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Add note | `Ctrl+Alt+N` | `Ctrl+Alt+N` | Private context for developers: why, history, decisions. Never becomes docs. | `editor.add_note` |
 | Add comment | `Ctrl+Alt+M` | `Ctrl+Alt+M` | A short remark on this line, like a review comment. Open or resolved. | `editor.add_comment` |
 
+## Component
+
+| Command | Shortcut | Classic keymap | What it does | Id |
+|---|---|---|---|---|
+| Set menu items | — | — | Write the whole item tree of a MainMenu or a PopupMenu, in a single undo step | `menu.set_items` |
+| Install Package... | — | — | Install a component package — the folder with its manifest.json | `component.install` |
+| Installed Packages... | — | — | What the catalogue loaded — and what it refused, with the reason | `component.installed` |
+| Add component | — | — | Create a component of a class inside a parent, at a given rectangle | `component.add` |
+| Set property | — | — | Change a property on one or more components, in a single undo step | `component.set_property` |
+| Add item | — | — | Create an item inside a collection, of the class it declares | `component.add_item` |
+| Reorder | — | — | Move a component up or down among its siblings | `component.reorder` |
+| Rename | — | — | Change the Name of a component — it is unique in the form | `component.rename` |
+| Bind event | — | — | Point an event of a component at a handler function — empty unbinds it | `event.bind` |
+| Override inherited event | — | — | Give an inherited component's event a handler of this form that calls the base's first | `event.override` |
+| Go to handler | — | — | Open this form's handler of the event in the code | `event.go_to_handler` |
+| Go to inherited handler | — | — | Open the base form's handler of the event in the code | `event.go_to_inherited` |
+| Revert to inherited | — | — | Point the event back at the base's handler; the method you wrote stays in the code | `event.revert_inherited` |
+| Rename event handler | — | — | Give the handler of an event a new name, keeping its code — every event bound to it follows | `event.rename` |
+| Bind property | — | — | Bind a component property to a data source — empty source unbinds it | `binding.set` |
+
 ## View
 
 | Command | Shortcut | Classic keymap | What it does | Id |
@@ -195,25 +215,6 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Check Environment... | — | — | Check the Rust toolchain and build tools this IDE needs | `help.environment` |
 | About CrawRAD... | — | — | What this IDE is: version, licence, home page, and the machine | `help.about` |
 
-## Component
-
-| Command | Shortcut | Classic keymap | What it does | Id |
-|---|---|---|---|---|
-| Install Package... | — | — | Install a component package — the folder with its manifest.json | `component.install` |
-| Installed Packages... | — | — | What the catalogue loaded — and what it refused, with the reason | `component.installed` |
-| Add component | — | — | Create a component of a class inside a parent, at a given rectangle | `component.add` |
-| Set property | — | — | Change a property on one or more components, in a single undo step | `component.set_property` |
-| Add item | — | — | Create an item inside a collection, of the class it declares | `component.add_item` |
-| Reorder | — | — | Move a component up or down among its siblings | `component.reorder` |
-| Rename | — | — | Change the Name of a component — it is unique in the form | `component.rename` |
-| Bind event | — | — | Point an event of a component at a handler function — empty unbinds it | `event.bind` |
-| Override inherited event | — | — | Give an inherited component's event a handler of this form that calls the base's first | `event.override` |
-| Go to handler | — | — | Open this form's handler of the event in the code | `event.go_to_handler` |
-| Go to inherited handler | — | — | Open the base form's handler of the event in the code | `event.go_to_inherited` |
-| Revert to inherited | — | — | Point the event back at the base's handler; the method you wrote stays in the code | `event.revert_inherited` |
-| Rename event handler | — | — | Give the handler of an event a new name, keeping its code — every event bound to it follows | `event.rename` |
-| Bind property | — | — | Bind a component property to a data source — empty source unbinds it | `binding.set` |
-
 ## Terminal
 
 | Command | Shortcut | Classic keymap | What it does | Id |
@@ -274,7 +275,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Command | Shortcut | Classic keymap | What it does | Id |
 |---|---|---|---|---|
 | Open property editor | — | — | Open whatever edits this property — the lines editor, the collection editor, the align picker | `inspector.open_editor` |
-| Open collection editor | — | — | Open the dialog of a component's child collection — the Columns of a Grid, the Panels of a StatusBar | `inspector.open_collection` |
+| Open collection editor | — | — | Open the dialog of a component's child collection — the Columns of a Grid, the Panels of a StatusBar, the Items of a MainMenu | `inspector.open_collection` |
 | Close property editor | — | — | Close the property editor without writing anything | `inspector.close_editor` |
 | Edit events… | — | — | Show the Events tab of the selected component | `inspector.show_events` |
 | Rename | — | — | Type a new Name for the selected component in the Inspector | `inspector.rename` |

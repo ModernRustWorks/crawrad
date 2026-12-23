@@ -22,6 +22,7 @@ let fields = SelectedFields {
     text: Some("Item".into()),
     expanded: None,
     image_index: Some(3),
+    menu: None,
 };
 assert_eq!(fields.image_text(), "3");
 ```

@@ -47,7 +47,7 @@ impl IdeApp {
     fn window_place(&self, cx: &Cx) -> WindowPlace {
         let geom = cx.windows[self.window_id(cx)].window_geom.clone();
         let r = (self.restore_to.filter(|_| self.maximizada))
-            .unwrap_or_else(|| maximize::on_screen(&geom));
+            .unwrap_or_else(|| maximize::placed(&geom));
         WindowPlace::new([r.x, r.y, r.width, r.height], self.maximizada)
     }
 

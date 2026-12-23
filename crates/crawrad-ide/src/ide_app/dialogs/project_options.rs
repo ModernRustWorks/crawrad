@@ -48,7 +48,7 @@ impl IdeApp {
             return;
         };
         let dlg = self.ui.widget(id!(project_options_dialog.dlg));
-        super::fields::paint(cx, &dlg, st);
+        crawrad_runtime_makepad::dialog_binder::paint(cx, &dlg, st);
         for (row, view, page) in PAGES {
             let on = page == st.current_page;
             dlg.widget(view).set_visible(cx, on);
@@ -75,10 +75,10 @@ impl IdeApp {
         } {
             page.set_view(cx, lints.answer(done));
         }
-        let _ = super::fields::take_input(cx, &dlg, actions, st);
+        let _ = crawrad_runtime_makepad::dialog_binder::take_input(cx, &dlg, actions, st);
         let mut icon = None;
         for (row, _, page) in PAGES {
-            if super::fields::row_clicked(&dlg, row, actions) {
+            if crawrad_runtime_makepad::dialog_binder::row_clicked(&dlg, row, actions) {
                 st.select_page(page);
             }
         }

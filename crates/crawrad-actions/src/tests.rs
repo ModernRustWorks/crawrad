@@ -19,7 +19,7 @@ fn scenario() -> (Doc, Registry, Clipboard) {
     (Doc::new(d), Registry::builtin(), Clipboard::default())
 }
 
-fn ctx<'a>(doc: &'a Doc, reg: &'a Registry, clipboard: &'a Clipboard) -> Context<'a> {
+pub(crate) fn ctx<'a>(doc: &'a Doc, reg: &'a Registry, clipboard: &'a Clipboard) -> Context<'a> {
     ctx_with(doc, reg, clipboard, Args::none())
 }
 

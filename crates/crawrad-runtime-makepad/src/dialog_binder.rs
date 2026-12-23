@@ -1,8 +1,8 @@
 //! The one binder for [`DialogFields`]: reads what the user did to a dialog's
 //! controls and paints what the state says, by the names the state lists.
 
-use super::super::*;
-use crawrad_actions::dialog_fields::{DialogFields, FieldKind, FieldValue};
+use crawrad_component::dialog_fields::{DialogFields, FieldKind, FieldValue};
+use makepad_widgets::*;
 
 /// A field's widget path: `row.label` is `label` inside `row`.
 fn path(name: &str) -> Vec<LiveId> {
@@ -11,7 +11,7 @@ fn path(name: &str) -> Vec<LiveId> {
 
 /// Hands the state what the user did to its controls this frame; `true` when
 /// anything arrived, so the dialog repaints.
-pub(in super::super) fn take_input(
+pub fn take_input(
     cx: &mut Cx,
     dlg: &WidgetRef,
     actions: &Actions,
@@ -49,7 +49,7 @@ pub(in super::super) fn take_input(
 
 /// Paints every field as the state has it. A text box is written only when it
 /// differs, so the caret of the one being typed in stays where it is.
-pub(in super::super) fn paint(cx: &mut Cx, dlg: &WidgetRef, st: &impl DialogFields) {
+pub fn paint(cx: &mut Cx, dlg: &WidgetRef, st: &impl DialogFields) {
     for (name, kind) in st.fields() {
         let id = path(name);
         match (kind, st.value(name)) {
@@ -64,7 +64,7 @@ pub(in super::super) fn paint(cx: &mut Cx, dlg: &WidgetRef, st: &impl DialogFiel
             (FieldKind::Check, Some(FieldValue::On(on))) => dlg.check_box(&id).set_active(cx, on),
             (FieldKind::Drop(items), Some(FieldValue::Index(i))) => {
                 let items = items.iter().map(|s| s.to_string()).collect();
-                crawrad_runtime_makepad::drive::fill_drop(cx, dlg, &id, items, Some(i));
+                crate::drive::fill_drop(cx, dlg, &id, items, Some(i));
             }
             (FieldKind::Radio(radios), Some(FieldValue::Index(i))) => {
                 if let Some(r) = radios.get(i) {
@@ -77,7 +77,7 @@ pub(in super::super) fn paint(cx: &mut Cx, dlg: &WidgetRef, st: &impl DialogFiel
 }
 
 /// A list row clicked: by the mouse on its `alvo`, or by a script on the row.
-pub(in super::super) fn row_clicked(dlg: &WidgetRef, row: &[LiveId], actions: &Actions) -> bool {
+pub fn row_clicked(dlg: &WidgetRef, row: &[LiveId], actions: &Actions) -> bool {
     let row = dlg.widget(row);
     row.button(id!(alvo)).clicked(actions) || actions.find_widget_action(row.widget_uid()).is_some()
 }

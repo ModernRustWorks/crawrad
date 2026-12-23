@@ -1071,6 +1071,7 @@ dependencies = [
 name = "crawrad-actions"
 version = "0.1.0"
 dependencies = [
+ "crawrad-component",
  "crawrad-designer",
  "crawrad-doc",
  "crawrad-extension-api",

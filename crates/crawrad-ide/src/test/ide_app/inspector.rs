@@ -212,7 +212,7 @@ fn every_catalog_property_becomes_row_without_hardcoded_list() {
             );
             // the child collection closes Identity — `Columns (N) …`
             if c == Category::Identity
-                && crawrad_actions::action_list::is_flat_collection(&r, desc.class)
+                && crawrad_actions::action_list::has_items_editor(&r, desc.class)
             {
                 esperadas.push(inspector::CHILD_COLLECTION_KEY);
             }
@@ -1540,7 +1540,7 @@ fn todo_icone_de_linha_do_inspector_tem_desenho() {
     use crawrad_project::icons::Chrome;
 
     for linha in inspector::icon::ALL {
-        let papel = crate::ide_app::class_icon_strip::chrome_of_row(*linha);
+        let papel = crate::ide_app::chrome_of_row(*linha);
         assert!(
             Chrome::ALL.contains(&papel),
             "{linha:?} maps to a role that is not in the catalogue"

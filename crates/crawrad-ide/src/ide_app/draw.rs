@@ -140,7 +140,7 @@ impl IdeApp {
         let items_linhas = self
             .items
             .as_ref()
-            .map(|e| items_editor::rows(&e.items))
+            .map(items_editor::tree_rows)
             .unwrap_or_default();
         let items_sel = self.items.as_ref().and_then(|e| e.selected.clone());
         let arranjo = self.arranjo();
@@ -354,7 +354,7 @@ impl IdeApp {
                                 false => inspector::icon::FOLD_CLOSED,
                             };
                             let face = item.view(id!(face.marca));
-                            strip::chrome_into(cx, &face, strip::chrome_of_row(papel), &brush);
+                            strip::chrome_into(cx, &face, chrome_of_row(papel), &brush);
                             item.label(id!(face.nome)).set_text(cx, name);
                             item.draw_all(cx, &mut Scope::empty());
                             self.dialog_rows.push((name.to_string(), item.area()));
@@ -473,7 +473,7 @@ impl IdeApp {
                                 false => inspector::icon::FOLD_CLOSED,
                             };
                             let face = item.view(id!(face.marca));
-                            strip::chrome_into(cx, &face, strip::chrome_of_row(papel), &brush);
+                            strip::chrome_into(cx, &face, chrome_of_row(papel), &brush);
                             item.label(id!(face.nome)).set_text(cx, name);
                             item.draw_all(cx, &mut Scope::empty());
                         }

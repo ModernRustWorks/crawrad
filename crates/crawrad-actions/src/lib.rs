@@ -47,12 +47,13 @@ pub mod i18n;
 pub mod items_editor;
 pub mod key_routing;
 pub mod menu;
+pub mod menu_items;
 pub mod style_rule_check;
 pub use menu::{Menu, Row, menu_path};
 pub mod panel;
 pub mod reference;
+pub use crawrad_component::dialog_fields;
 pub use panel::{DockSide, LayoutCommand, Panel, ProfileCommand};
-pub mod dialog_fields;
 pub mod project_log;
 pub mod project_options_dialog;
 
@@ -1540,14 +1541,24 @@ fn removal(c: &Context, label: &str) -> Option<Transaction> {
     }
 
     let mut tx = Transaction::new(label, c.author.clone());
-    for target in &targets {
+    for command in removal_of(doc, &targets) {
+        tx.push(command);
+    }
+    Some(tx)
+}
+
+/// What removes `targets`, given parent before child: whatever points to one of them
+/// from outside stops pointing.
+pub(crate) fn removal_of(doc: &crawrad_ir::Document, targets: &[NodeId]) -> Vec<Command> {
+    let mut commands = Vec::new();
+    for target in targets {
         for referrer in doc.referrers(target) {
             if !targets.contains(&referrer)
                 && let Some(n) = doc.node(&referrer)
             {
                 for (key, v) in &n.props {
                     if matches!(v, crawrad_ir::Value::Ref(r) if r == target) {
-                        tx.push(Command::SetProp {
+                        commands.push(Command::SetProp {
                             node: referrer.clone(),
                             key: key.clone(),
                             value: Some(crawrad_ir::Value::Ref(String::new())),
@@ -1558,10 +1569,9 @@ fn removal(c: &Context, label: &str) -> Option<Transaction> {
         }
     }
     // leaf before parent
-    for target in targets.into_iter().rev() {
-        tx.push(Command::RemoveNode { node: target });
-    }
-    Some(tx)
+    let leaves_first = targets.iter().rev().cloned();
+    commands.extend(leaves_first.map(|node| Command::RemoveNode { node }));
+    commands
 }
 
 // ---------------------------------------------------------------- predicates
@@ -2749,6 +2759,7 @@ fn base_catalogue() -> Vec<Action> {
     });
 
     v.push(grid_columns::add_all_fields_action());
+    v.push(menu_items::set_items_action());
 
     v.push(Action {
         id: "edit.lock_controls",
@@ -4393,7 +4404,7 @@ fn inspector_actions() -> Vec<Action> {
         Action {
             id: "inspector.open_collection",
             label: "Open collection editor",
-            hint: "Open the dialog of a component's child collection — the Columns of a Grid, the Panels of a StatusBar",
+            hint: "Open the dialog of a component's child collection — the Columns of a Grid, the Panels of a StatusBar, the Items of a MainMenu",
             group: "Inspector",
             place: Place::TOP,
             shortcut: None,
@@ -4407,7 +4418,7 @@ fn inspector_actions() -> Vec<Action> {
                 let Some(target) = c.ir().and_then(|ir| ir.node(node)) else {
                     return Effect::none().with_status(format!("no such component: `{node}`"));
                 };
-                if !action_list::is_flat_collection(c.registry, &target.class) {
+                if !action_list::has_items_editor(c.registry, &target.class) {
                     return Effect::none()
                         .with_status(format!("{} has no item collection", target.class));
                 }

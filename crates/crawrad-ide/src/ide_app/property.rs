@@ -146,12 +146,7 @@ impl IdeApp {
                     false => inspector::icon::FOLD_CLOSED,
                 };
                 let face = item.view(id!(face.marca));
-                super::class_icon_strip::chrome_into(
-                    cx,
-                    &face,
-                    super::class_icon_strip::chrome_of_row(papel),
-                    brush,
-                );
+                super::class_icon_strip::chrome_into(cx, &face, chrome_of_row(papel), brush);
                 item.label(id!(face.nome)).set_text(cx, label);
                 return;
             }
@@ -247,11 +242,11 @@ impl IdeApp {
                     clear_shown |= slot == inspector::Slot::Clear && icon.is_some();
                     match icon {
                         Some(papel) => {
-                            let face = item.view(caminho);
+                            let face = item.view(face_path(slot)).view(id!(glyph));
                             super::class_icon_strip::chrome_into(
                                 cx,
                                 &face,
-                                super::class_icon_strip::chrome_of_row(papel),
+                                chrome_of_row(papel),
                                 brush,
                             );
                         }
@@ -270,7 +265,7 @@ impl IdeApp {
                 }
             }
         }
-        let clear = item.widget(slot_path(inspector::Slot::Clear));
+        let clear = item.widget(id!(clear_box));
         if clear.visible() != clear_shown {
             clear.set_visible(cx, clear_shown);
         }

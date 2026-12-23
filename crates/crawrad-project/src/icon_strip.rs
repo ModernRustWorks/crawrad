@@ -58,6 +58,23 @@ pub fn chrome_kind(role: crate::icons::Chrome) -> f64 {
     (ClassIcon::ALL.len() + idx) as f64
 }
 
+/// The chrome role that draws a row icon of the Object Inspector.
+///
+/// The row says what its icon means (`RowIcon`); here the meaning meets the one
+/// catalogue of drawings.
+pub fn chrome_of_row(
+    icon: crawrad_actions::inspector_model::icon::RowIcon,
+) -> crate::icons::Chrome {
+    use crate::icons::Chrome;
+    use crawrad_actions::inspector_model::icon::RowIcon;
+    match icon {
+        RowIcon::FoldClosed => Chrome::ChevronRight,
+        RowIcon::FoldOpen => Chrome::ChevronDown,
+        RowIcon::OpenEditor => Chrome::More,
+        RowIcon::Clear => Chrome::Close,
+    }
+}
+
 #[note("icon-strip-strip-pixels")]
 pub fn strip_pixels(side: u32, extra: &[(String, Vec<IconStep>)]) -> (usize, usize, Vec<u32>) {
     let count = ClassIcon::ALL.len() + crate::icons::Chrome::ALL.len() + extra.len();

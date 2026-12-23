@@ -13,6 +13,7 @@ crawrad-ir.workspace = true
 crawrad-os.workspace = true
 crawrad-doc.workspace = true
 crawrad-registry.workspace = true
+crawrad-component.workspace = true
 crawrad-designer.workspace = true
 crawrad-extension-api.workspace = true
 thiserror.workspace = true

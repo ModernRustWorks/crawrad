@@ -7,7 +7,7 @@ author:
 created: 
 title: "rows"
 tags: []
-signature: "pub fn rows (items : & [Item]) -> Vec < ItemRow >"
+signature: "pub fn rows (items : & [EditItem]) -> Vec < ItemRow >"
 ---
 
 The entire tree in reading order.
@@ -16,9 +16,9 @@ The entire tree in reading order.
 
 ```rust
 use crawrad_actions::items_editor::rows;
-use crawrad_ir::Item;
+use crawrad_actions::items_editor::EditItem;
 
-let items = vec![Item::new("First"), Item::new("Second")];
+let items = vec![EditItem::new("First"), EditItem::new("Second")];
 let flattened = rows(&items);
 assert_eq!(flattened.len(), 2);
 ```

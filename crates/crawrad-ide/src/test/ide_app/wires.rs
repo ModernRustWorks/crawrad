@@ -1030,6 +1030,7 @@ fn five_items_editor_commands_call_model() {
         "ItemsCommand::Delete)",
         "ItemsCommand::MoveUp)",
         "ItemsCommand::MoveDown)",
+        "ItemsCommand::Separator)",
         "items_editor::run(e,cmd);",
     ] {
         assert!(

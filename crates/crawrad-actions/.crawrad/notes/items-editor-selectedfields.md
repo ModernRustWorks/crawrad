@@ -26,6 +26,7 @@ let fields = SelectedFields {
     text: Some("Item1".into()),
     expanded: None,
     image_index: None,
+    menu: None,
 };
 assert!(fields.has_selection());
 ```
