@@ -4489,3 +4489,60 @@ fn the_text_margin_moves_the_text_and_its_label() {
     let label = format!("margin: {{left: {},", 8.0 + 10.0 - LABEL_PAD_X);
     assert!(code.contains(&label), "the label stayed");
 }
+
+/// Every list of texts changes language with the form, and what names an item by its
+/// text follows; a list with no such field in the target is left alone.
+#[test]
+fn the_items_of_a_list_change_language_in_makepad() {
+    let reg = crawrad_registry::Registry::builtin();
+    let mut doc = Document::new("form_main", "Form");
+    let classes: Vec<_> = [
+        "ComboBox",
+        "ListBox",
+        "RadioGroup",
+        "Chips",
+        "Breadcrumb",
+        "CheckListBox",
+        "MultiSelect",
+        "TabBar",
+    ]
+    .to_vec();
+    for class in &classes {
+        let desc = reg.get(class).unwrap();
+        let mut node = Node::new(class.to_lowercase(), *class);
+        node.set_name(class.to_lowercase());
+        for list in desc.translatable_lists() {
+            let sample = desc.prop(list).unwrap().default.clone();
+            node.props.insert(list.into(), sample);
+        }
+        doc.add_child("form_main", node).unwrap();
+    }
+    let _scope = crate::LocalesScope::new(true);
+    let files = GeradorMakepad.gerar(&doc, "studio", &reg).unwrap();
+    let code = &files
+        .iter()
+        .find(|f| f.caminho.ends_with("form_main.designer.rs"))
+        .unwrap()
+        .conteudo;
+    for class in classes {
+        let name = class.to_lowercase();
+        let list = if class == "TabBar" { "tabs" } else { "items" };
+        let key = format!("(\"form_main.{name}.{list}.0\", ");
+        assert!(code.contains(&key), "{class}");
+        let texts = if class == "TabBar" {
+            "tabs.iter_mut().map(|tab| &mut tab.text)"
+        } else {
+            "items.iter_mut()"
+        };
+        let rename = format!("language::rename(self.{name}.{texts}, &{name}_{list});");
+        assert!(code.contains(&rename), "{class}");
+    }
+    let (were, now) = (
+        code.find("let combobox_items = [").unwrap(),
+        code.find("let combobox_items = combobox_items.map(")
+            .unwrap(),
+    );
+    let change = code.find("set_current(lang);").unwrap();
+    assert!(were < change && change < now);
+    assert!(code.contains("rename([&mut self.combobox.text], &combobox_items);"));
+}

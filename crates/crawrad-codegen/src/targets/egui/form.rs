@@ -802,6 +802,7 @@ fn ui_rs_inner(
 
     let apply_language_method = if super::has_locales() {
         let base_doc = crate::resolve_bases(bases);
+        let mut before = String::new();
         let mut lines = String::new();
         if doc.inherits().is_some() {
             lines.push_str("        self.base.apply_language(lang);\n");
@@ -843,10 +844,16 @@ fn ui_rs_inner(
                     ));
                 }
             }
+            let fields = crate::targets::egui::state::fields_of(desc);
+            let (were, now) =
+                crate::targets::shared::list_language(&form_name, node, desc, &fields)?;
+            before.push_str(&were);
+            lines.push_str(&now);
         }
         format!(
             "    /// Puts this form's texts in `lang`; a text with no translation stays in English.\n\
              \x20   pub fn apply_language(&mut self, lang: &str) {{\n\
+             {before}\
              \x20       crate::locales::set_current(lang);\n\
              {lines}\
              \x20   }}\n\

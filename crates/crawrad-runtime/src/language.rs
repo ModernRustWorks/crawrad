@@ -21,6 +21,17 @@ pub fn set_current(lang: &str) {
     lang.clone_into(&mut current);
 }
 
+#[note("language-rename")]
+pub fn rename<'a>(texts: impl IntoIterator<Item = &'a mut String>, names: &[[&str; 3]]) {
+    for text in texts {
+        let shown = names.iter().find(|name| text == name[1]);
+        let name = shown.or_else(|| names.iter().find(|name| text == name[0]));
+        if let Some([_, _, now]) = name {
+            (*now).clone_into(text);
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "test/language/test.rs"]
 mod tests;

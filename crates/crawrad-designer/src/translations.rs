@@ -1,6 +1,6 @@
 //! Pure model for form translations.
 
-use crawrad_ir::{Document, Node, NodeId, Value};
+use crawrad_ir::{Document, LISTS_BY_TEXT, Node, NodeId, Value, item_prop, item_texts};
 use crawrad_registry::Registry;
 use std::collections::BTreeMap;
 
@@ -13,6 +13,8 @@ pub struct SourceText {
     pub label: String,
     pub node: NodeId,
     pub prop: String,
+    /// The position in the list `prop`, when it is the text of an item.
+    pub item: Option<usize>,
     pub text: String,
 }
 
@@ -27,25 +29,33 @@ pub fn source_texts(doc: &Document, form: &str, reg: &Registry) -> Vec<SourceTex
         let Some(desc) = reg.get(&node.class) else {
             continue;
         };
+        let name = if node.id == doc.root || node.class == "Form" {
+            form
+        } else {
+            node.name()
+        };
+        let mut push = |prop: &str, item: Option<usize>, text: String| {
+            let part = item.map_or_else(|| prop.to_string(), |index| item_prop(prop, index));
+            out.push(SourceText {
+                key: text_key(form, &node.id, &part),
+                label: format!("{name}.{part}"),
+                node: node.id.clone(),
+                prop: prop.to_string(),
+                item,
+                text,
+            });
+        };
         for &prop in TRANSLATABLE {
-            if desc.prop(prop).is_none() {
-                continue;
-            }
-            if let Some(Value::Str(text)) = node.props.get(prop)
+            if desc.prop(prop).is_some()
+                && let Some(Value::Str(text)) = node.props.get(prop)
                 && !text.is_empty()
             {
-                let label = if node.id == doc.root || node.class == "Form" {
-                    format!("{form}.{prop}")
-                } else {
-                    format!("{}.{prop}", node.name())
-                };
-                out.push(SourceText {
-                    key: text_key(form, &node.id, prop),
-                    label,
-                    node: node.id.clone(),
-                    prop: prop.to_string(),
-                    text: text.clone(),
-                });
+                push(prop, None, text.clone());
+            }
+        }
+        for prop in desc.translatable_lists() {
+            for (index, text) in node.props.get(prop).map(item_texts).unwrap_or_default() {
+                push(prop, Some(index), text);
             }
         }
     }
@@ -147,14 +157,33 @@ pub fn localized(doc: &Document, form: &str, reg: &Registry, locale: &Locale) ->
     for source in source_texts(doc, form, reg) {
         match cell(&source, locale) {
             CellState::Done(text) | CellState::Stale(text) => {
-                if let Some(node) = cloned.node_mut(&source.node) {
+                let Some(node) = cloned.node_mut(&source.node) else {
+                    continue;
+                };
+                let Some(index) = source.item else {
                     node.props.insert(source.prop, Value::Str(text));
+                    continue;
+                };
+                for &list in LISTS_BY_TEXT {
+                    let named = node.props.get(list).map(item_texts).unwrap_or_default();
+                    for (place, _) in named.iter().filter(|(_, named)| *named == source.text) {
+                        set_item_text(node, list, *place, &text);
+                    }
                 }
+                set_item_text(node, &source.prop, index, &text);
             }
             CellState::Missing => {}
         }
     }
     cloned
+}
+
+fn set_item_text(node: &mut Node, list: &str, index: usize, text: &str) {
+    if let Some(Value::List(items)) = node.props.get_mut(list)
+        && let Some(Value::Map(item)) = items.get_mut(index)
+    {
+        item.insert("text".into(), Value::Str(text.to_string()));
+    }
 }
 
 /// Returns the display name of a language code, in its own language where known.
@@ -351,6 +380,7 @@ fn code_sources(code: Vec<(String, String)>) -> Vec<SourceText> {
             key,
             node: String::new(),
             prop: String::new(),
+            item: None,
             text,
         })
         .collect()
