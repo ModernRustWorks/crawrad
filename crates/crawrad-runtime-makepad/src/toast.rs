@@ -1,6 +1,8 @@
 //! Transient `Toast` overlay widget for Makepad.
 
-use crawrad_runtime::toast::{PressOwner, PressStep, ToastQueue, drain_requests, notify_action};
+use crawrad_runtime::toast::{
+    PressOwner, PressStep, ToastQueue, bar_width, drain_requests, notify_action,
+};
 use makepad_widgets::makepad_platform::event::TouchState;
 use makepad_widgets::*;
 
@@ -174,11 +176,12 @@ impl Widget for CrawradToastOverlay {
             return DrawStep::done();
         };
         let host = cx.walk_turtle(walk);
-        let bar_w = (host.size.x - 28.0).max(80.0);
+        let bar_w = bar_width(host.size.x, &active.text, &active.action);
+        let left = ((host.size.x - bar_w) / 2.0).max(0.0);
         let bar_h = 48.0;
         let top = (host.size.y - bar_h - 14.0 - self.bottom_inset).max(0.0);
         self.bar_rect = Some(Rect {
-            pos: dvec2(host.pos.x + 14.0, host.pos.y + top),
+            pos: dvec2(host.pos.x + left, host.pos.y + top),
             size: dvec2(bar_w, bar_h),
         });
         self.bar.set_visible(cx, true);
@@ -194,9 +197,9 @@ impl Widget for CrawradToastOverlay {
             width: Size::Fixed(bar_w),
             height: Size::Fixed(bar_h),
             margin: Margin {
-                left: 14.0,
+                left,
                 top,
-                right: 14.0,
+                right: 0.0,
                 bottom: 0.0,
             },
             ..Walk::default()

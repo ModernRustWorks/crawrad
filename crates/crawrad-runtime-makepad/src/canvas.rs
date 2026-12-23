@@ -42,7 +42,7 @@ use crate::designer::{
 use crate::{MakepadCtl, MakepadRuntime, Transformacao};
 
 pub mod atlas;
-mod brush;
+pub(crate) mod brush;
 pub mod scroll;
 
 use atlas::PictureAtlas;

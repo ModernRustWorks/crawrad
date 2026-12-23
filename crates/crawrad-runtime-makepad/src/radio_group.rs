@@ -8,7 +8,7 @@
 //! [`crate::paint::paint`]; a click on an item's cell reports
 //! [`CrawradRadioGroupAction::Picked`].
 
-use crate::paint::{Command, DrawPaint, paint};
+use crate::paint::{Command, DrawPaint, Pens, paint};
 use makepad_widgets::*;
 
 live_design! {
@@ -172,13 +172,7 @@ pub fn commands_with_theme(
         Some((x, cw)) => {
             out.push(seg(0.5, top, x - 3.0, top));
             out.push(seg((x + cw + 3.0).min(w - 0.5), top, w - 0.5, top));
-            out.push(Command::Text {
-                text: state.caption.clone(),
-                x,
-                y: 0.0,
-                color: text,
-                size,
-            });
+            out.push(Command::text(&state.caption, x, 0.0, text, size));
         }
         None => out.push(seg(0.5, top, w - 0.5, top)),
     }
@@ -203,13 +197,8 @@ pub fn commands_with_theme(
                 stroke: None,
             });
         }
-        out.push(Command::Text {
-            text: state.items[i].clone(),
-            x: x + MARK + 6.0,
-            y: cy - size * 0.75,
-            color: text,
-            size,
-        });
+        let (left, top) = (x + MARK + 6.0, cy - size * 0.75);
+        out.push(Command::text(&state.items[i], left, top, text, size));
     }
     out
 }
@@ -321,8 +310,12 @@ impl Widget for CrawradRadioGroup {
         );
         paint(
             cx,
-            &mut self.draw_paint,
-            &mut self.draw_text,
+            Pens {
+                shapes: &mut self.draw_paint,
+                text: &mut self.draw_text,
+                bold: None,
+                picture: None,
+            },
             rect.pos,
             &commands,
         );

@@ -1,5 +1,5 @@
 use crate::toast::{
-    DEFAULT_DURATION_SECS, ToastQueue, ToastRequest, clear_all, drain_requests,
+    DEFAULT_DURATION_SECS, ToastQueue, ToastRequest, bar_width, clear_all, drain_requests,
     has_pending_requests, notify_action, show, take_action,
 };
 
@@ -80,4 +80,18 @@ fn a_press_that_began_elsewhere_is_never_the_toasts() {
     assert!(!owner.take(PressStep::Down { inside: false }));
     assert!(!owner.take(PressStep::Move));
     assert!(!owner.take(PressStep::Up));
+}
+
+#[test]
+fn the_toast_is_the_whole_width_of_a_phone_and_as_wide_as_its_text_on_a_desktop() {
+    assert_eq!(bar_width(400.0, "Saved", ""), 372.0);
+    assert_eq!(bar_width(1440.0, "Saved", ""), 344.0, "never a sliver");
+    let long = "The recording was saved in the Videos folder of this computer";
+    let (plain, with_action) = (
+        bar_width(1440.0, long, ""),
+        bar_width(1440.0, long, "Show me"),
+    );
+    assert!(plain > 344.0 && plain < with_action && with_action <= 672.0);
+    assert_eq!(bar_width(1440.0, &long.repeat(3), ""), 672.0);
+    assert_eq!(bar_width(640.0, &long.repeat(3), ""), 612.0);
 }

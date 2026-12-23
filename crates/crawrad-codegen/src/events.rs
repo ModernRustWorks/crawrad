@@ -261,19 +261,72 @@ pub enum PaintCommand {
         color: [u8; 4],
         width: f32,
     },
-    /// Text with its top-left corner at `(x, y)`.
+    /// A line of text, its top at `y`.
     Text {
         text: String,
         x: f32,
         y: f32,
         color: [u8; 4],
         size: f32,
+        bold: bool,
+        align: TextAlign,
+        /// The widest it may be, from `x` on; `None` is as wide as it is.
+        within: Option<f32>,
     },
+    /// A PNG or JPEG picture, stretched to the rectangle.
+    Image {
+        bytes: std::sync::Arc<[u8]>,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+    },
+    /// Pieces side by side, placed together in the rectangle.
+    Row {
+        pieces: Vec<RowPiece>,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        align: TextAlign,
+    },
+}
+
+/// One piece of a row, from left to right.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RowPiece {
+    /// Text.
+    Text {
+        text: String,
+        color: [u8; 4],
+        size: f32,
+        bold: bool,
+    },
+    /// A PNG or JPEG picture.
+    Image {
+        bytes: std::sync::Arc<[u8]>,
+        w: f32,
+        h: f32,
+    },
+    /// Nothing, this wide.
+    Space(f32),
+}
+
+/// Where a line of text is from the `x` it is drawn at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextAlign {
+    /// It starts at `x`.
+    #[default]
+    Left,
+    /// `x` is its middle.
+    Center,
+    /// It ends at `x`.
+    Right,
 }
 
 /// **What a PaintBox's `OnPaint` draws on**: the box's own coordinates,
 /// `(0, 0)` at its top-left corner. The names are the Canvas 2D ones —
-/// `fill_rect`, `stroke_rect`, `move_to`, `line_to`, `fill_text` — with
+/// `fill_rect`, `stroke_rect`, `move_to`, `line_to`, `fill_text`, `draw_image` — with
 /// colours as red, green, blue and alpha bytes (a `Color` converts).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Canvas {
@@ -283,7 +336,10 @@ pub struct Canvas {
     stroke: [u8; 4],
     line_width: f32,
     font_size: f32,
+    bold: bool,
+    align: TextAlign,
     pen: (f32, f32),
+    row: Vec<RowPiece>,
     commands: Vec<PaintCommand>,
 }
 
@@ -298,7 +354,10 @@ impl Canvas {
             stroke: [0, 0, 0, 255],
             line_width: 1.0,
             font_size: 12.0,
+            bold: false,
+            align: TextAlign::Left,
             pen: (0.0, 0.0),
+            row: Vec::new(),
             commands: Vec::new(),
         }
     }
@@ -331,6 +390,16 @@ impl Canvas {
     /// The size of the text `fill_text` writes, in points.
     pub fn set_font_size(&mut self, size: f32) {
         self.font_size = size.max(1.0);
+    }
+
+    /// Whether the text is bold from here on.
+    pub fn set_font_bold(&mut self, bold: bool) {
+        self.bold = bold;
+    }
+
+    /// Where the text is from the `x` it is drawn at, from here on.
+    pub fn set_text_align(&mut self, align: TextAlign) {
+        self.align = align;
     }
 
     /// A filled rectangle.
@@ -380,10 +449,56 @@ impl Canvas {
         self.pen = (x, y);
     }
 
-    /// Text in the fill colour, its top-left corner at `(x, y)`.
+    /// Text in the fill colour, its top at `y`; `x` is its left side, or what
+    /// `set_text_align` says.
     pub fn fill_text(&mut self, text: &str, x: f32, y: f32) {
-        let (color, size) = (self.fill, self.font_size);
-        self.commands.push(PaintCommand::Text { text: text.to_string(), x, y, color, size });
+        self.push_text(text, x, y, None);
+    }
+
+    /// Text aligned between `x` and `x + w`, ending in "…" when it is wider.
+    pub fn fill_text_within(&mut self, text: &str, x: f32, y: f32, w: f32) {
+        self.push_text(text, x, y, Some(w.max(0.0)));
+    }
+
+    /// A PNG or JPEG picture, stretched to the rectangle.
+    pub fn draw_image(&mut self, bytes: impl Into<std::sync::Arc<[u8]>>, x: f32, y: f32, w: f32, h: f32) {
+        self.commands.push(PaintCommand::Image { bytes: bytes.into(), x, y, w, h });
+    }
+
+    /// Adds text to the row being made, in the current colour, size and weight.
+    pub fn row_text(&mut self, text: &str) {
+        let (color, size, bold) = (self.fill, self.font_size, self.bold);
+        self.row.push(RowPiece::Text { text: text.to_string(), color, size, bold });
+    }
+
+    /// Adds a PNG or JPEG picture to the row being made.
+    pub fn row_image(&mut self, bytes: impl Into<std::sync::Arc<[u8]>>, w: f32, h: f32) {
+        self.row.push(RowPiece::Image { bytes: bytes.into(), w, h });
+    }
+
+    /// Adds room between two pieces of the row being made.
+    pub fn row_space(&mut self, w: f32) {
+        self.row.push(RowPiece::Space(w));
+    }
+
+    /// Draws the row: its pieces side by side, each in the middle of the
+    /// rectangle's height, and the whole of them where `set_text_align` says.
+    pub fn draw_row(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        let (pieces, align) = (std::mem::take(&mut self.row), self.align);
+        self.commands.push(PaintCommand::Row { pieces, x, y, w, h, align });
+    }
+
+    fn push_text(&mut self, text: &str, x: f32, y: f32, within: Option<f32>) {
+        self.commands.push(PaintCommand::Text {
+            text: text.to_string(),
+            x,
+            y,
+            color: self.fill,
+            size: self.font_size,
+            bold: self.bold,
+            align: self.align,
+            within,
+        });
     }
 
     /// What was drawn, in order.

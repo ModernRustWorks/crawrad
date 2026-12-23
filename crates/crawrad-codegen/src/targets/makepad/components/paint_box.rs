@@ -123,12 +123,25 @@ pub fn canvas_to_box(call: &str, w: &str, h: &str, path: &str) -> String {
         "        {{\n\
          \x20           let mut canvas = Canvas::new({w}, {h});\n\
          \x20           {call}\n\
-         \x20           use crawrad_runtime_makepad::paint::Command;\n\
+         \x20           use crawrad_runtime_makepad::paint::{{Command, Piece}};\n\
          \x20           let commands = canvas.commands().iter().map(|c| match c {{\n\
          \x20               PaintCommand::Rect {{ x, y, w, h, radius, fill, stroke }} => Command::Rect {{ x: *x, y: *y, w: *w, h: *h, radius: *radius, fill: *fill, stroke: *stroke }},\n\
          \x20               PaintCommand::Circle {{ x, y, r, fill, stroke }} => Command::Circle {{ x: *x, y: *y, r: *r, fill: *fill, stroke: *stroke }},\n\
          \x20               PaintCommand::Line {{ x0, y0, x1, y1, color, width }} => Command::Line {{ x0: *x0, y0: *y0, x1: *x1, y1: *y1, color: *color, width: *width }},\n\
-         \x20               PaintCommand::Text {{ text, x, y, color, size }} => Command::Text {{ text: text.clone(), x: *x, y: *y, color: *color, size: *size }},\n\
+         \x20               PaintCommand::Text {{ text, x, y, color, size, bold, align, within }} => Command::Text {{\n\
+         \x20                   text: text.clone(), x: *x, y: *y, color: *color, size: *size, bold: *bold, within: *within,\n\
+         \x20                   align: match align {{ TextAlign::Left => 0.0, TextAlign::Center => 0.5, TextAlign::Right => 1.0 }},\n\
+         \x20               }},\n\
+         \x20               PaintCommand::Row {{ pieces, x, y, w, h, align }} => Command::Row {{\n\
+         \x20                   pieces: pieces.iter().map(|p| match p {{\n\
+         \x20                       RowPiece::Text {{ text, color, size, bold }} => Piece::Text {{ text: text.clone(), color: *color, size: *size, bold: *bold }},\n\
+         \x20                       RowPiece::Image {{ bytes, w, h }} => Piece::Image {{ bytes: bytes.clone(), w: *w, h: *h }},\n\
+         \x20                       RowPiece::Space(w) => Piece::Space(*w),\n\
+         \x20                   }}).collect(),\n\
+         \x20                   x: *x, y: *y, w: *w, h: *h,\n\
+         \x20                   align: match align {{ TextAlign::Left => 0.0, TextAlign::Center => 0.5, TextAlign::Right => 1.0 }},\n\
+         \x20               }},\n\
+         \x20               PaintCommand::Image {{ bytes, x, y, w, h }} => Command::Image {{ bytes: bytes.clone(), x: *x, y: *y, w: *w, h: *h }},\n\
          \x20           }}).collect();\n\
          \x20           self.ui.crawrad_paint_box(id!({path})).set_commands(cx, commands);\n\
          \x20       }}\n"

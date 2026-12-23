@@ -1071,7 +1071,7 @@ pub fn build_tools_list_with_registry(
                 },
                 "folder": {
                     "type": "string",
-                    "description": "Folder relative to project root (default: 'src')"
+                    "description": "Folder of the project, counted from the project or from its workspace (default: 'src')"
                 }
             },
             "required": ["name"]
