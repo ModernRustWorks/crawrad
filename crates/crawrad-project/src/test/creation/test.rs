@@ -253,3 +253,40 @@ fn a_second_form_is_born_generated_and_leaves_the_first_alone() {
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The file an agent's `project.create_form` left had a struct of its own and
+/// no import of the form's type: the project stopped compiling (#431).
+#[test]
+fn a_form_created_by_name_has_the_code_of_any_other_form() {
+    let root = std::env::temp_dir().join(format!("crawrad_named_form_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let src = root.join("my_app/src");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(
+        root.join("my_app/Cargo.toml"),
+        "[package]\nname = \"my_app\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+
+    let (path, _) = crate::creation::create_named_form(&src, "FormRecord").expect("the form");
+    assert_eq!(path, src.join("form_record.crawform"));
+    let code = std::fs::read_to_string(src.join("form_record.rs")).expect("its code");
+    assert!(
+        code.contains("use crate::form_record_designer::*;"),
+        "{code}"
+    );
+    assert!(code.contains("impl FormRecord {"), "{code}");
+
+    std::fs::write(src.join("form_record.rs"), "// mine").unwrap();
+    for name in ["form_record", "2nd", "my form", ""] {
+        assert!(
+            crate::creation::create_named_form(&src, name).is_err(),
+            "{name:?}"
+        );
+    }
+    assert_eq!(
+        std::fs::read_to_string(src.join("form_record.rs")).unwrap(),
+        "// mine"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

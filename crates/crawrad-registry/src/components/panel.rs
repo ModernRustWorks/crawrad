@@ -22,7 +22,7 @@ pub fn panel() -> ComponentDesc {
             Props::corner_radius(0),
         ],
         // The target already delivered it
-        events: [Events::MOUSE_CLICK, Events::RESIZE],
+        events: [Events::MOUSE_CLICK, Events::RESIZE, Events::SHOW_FORM],
     );
     // Font, Color, ParentFont, ParentColor
     d.props.extend(crate::components::base::appearance_props());

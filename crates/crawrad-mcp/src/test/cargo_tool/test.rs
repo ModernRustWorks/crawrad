@@ -1,8 +1,8 @@
 //! `project.build`'s subcommand, and the required parameters of a tool.
 
 use super::{
-    check_args, compiler_messages, dependencies, form_unit, non_json_output, required, run_args,
-    subcommand, summary, why_it_failed,
+    check_args, compiler_messages, dependencies, non_json_output, required, run_args, subcommand,
+    summary, why_it_failed,
 };
 use serde_json::json;
 
@@ -58,13 +58,6 @@ z = \"1\"
     assert_eq!(deps.len(), 2);
     assert_eq!(deps["serde"], "\"1\"");
     assert!(deps["rand"].starts_with('{'));
-}
-
-#[test]
-fn the_form_unit_names_its_struct() {
-    let unit = form_unit("FormA");
-    assert!(unit.contains("pub struct FormA {"));
-    assert!(unit.contains("impl FormA {"));
 }
 
 #[test]

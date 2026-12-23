@@ -47,6 +47,8 @@ live_design! {
                 return sdf.result;
             }
         }
+        // empty until a form is shown in the panel; below the panel's controls
+        crawrad_page = <CrawradPage> {}
     }
 }
 

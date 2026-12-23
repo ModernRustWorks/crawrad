@@ -297,8 +297,8 @@ fn form_designer_rs_inner(
         .collect::<Result<_, _>>()?;
     let eventos = super::form_events::form_events_for_screen(root, &control_fields, is_main)?;
     // Tab first, so the text box rule never sees a Tab it moved
-    let text_box_enter =
-        super::tab_order::tab_key_call(reg, doc, emitted)? + &text_box_enter_call(emitted)?;
+    let text_box_enter = super::tab_order::tab_key_call(reg, doc, emitted, has_screen_host)?
+        + &text_box_enter_call(emitted)?;
     let on_create_call = format!("{}{}", super::language::start_line(), eventos.on_create);
 
     // The form's own Color, unless it is transparent (= the theme's)
@@ -878,6 +878,14 @@ fn form_designer_rs_inner(
              \x20       let height = self.base().height;\n\
              \x20       crawrad_runtime::screens::push(Box::new(self), title, width, height);\n\
              \x20   }}\n\
+             \n\
+             \x20   /// Shows this form inside `panel`, a Panel of the main form named as in the\n\
+             \x20   /// Object Inspector. It fills the panel and replaces the form shown there.\n\
+             \x20   pub fn show_in(self, panel: &str) {{\n\
+             \x20       let title = self.base().title.clone();\n\
+             \x20       let size = (self.base().width, self.base().height);\n\
+             \x20       crawrad_runtime::screens::show_in(panel, Box::new(self), title, size);\n\
+             \x20   }}\n\
              }}\n"
         )
     };
@@ -965,7 +973,7 @@ fn form_designer_rs_inner(
         String::new()
     };
     let focus_after = super::tab_order::release_disabled_call(reg, doc, emitted);
-    let cursor_after = super::cursor::after_widgets(reg, doc, emitted)?;
+    let cursor_after = super::cursor::after_widgets(reg, doc, emitted, has_screen_host)?;
     let app_handle = app.handle;
     let event_handle = eventos.handle;
     let app_impl = if is_main {
@@ -984,6 +992,7 @@ fn form_designer_rs_inner(
         let screen_route_before = if has_screen_host {
             "        let crawrad_screens = self.ui.crawrad_screen_host(id!(crawrad_screen_host));\n\
              \x20       crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\
+             \x20       crawrad_runtime_makepad::pages::show_requested(cx, &self.ui, crawrad_create_screen);\n\
              \x20       if crawrad_screens.has_screens() {\n\
              \x20           if event.back_pressed() {\n\
              \x20               crawrad_screens.handle_back(cx);\n\
@@ -1011,7 +1020,8 @@ fn form_designer_rs_inner(
             ""
         };
         let screen_route_after = if has_screen_host {
-            "        crawrad_screens.drain_requests(cx, crawrad_create_screen);\n"
+            "        crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\
+             \x20       crawrad_runtime_makepad::pages::show_requested(cx, &self.ui, crawrad_create_screen);\n"
         } else {
             ""
         };

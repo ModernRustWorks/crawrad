@@ -16,7 +16,11 @@ fn make_form(name: &str, w: f32, h: f32) -> Document {
 #[test]
 fn two_form_project_emits_screen_host_and_secondary_push_without_window() {
     let reg = Registry::builtin();
-    let main_doc = make_form("form_main", 390.0, 844.0);
+    let mut main_doc = make_form("form_main", 390.0, 844.0);
+    let field = reg
+        .instantiate("Edit", "edit1", Rect::new(8.0, 8.0, 90.0, 24.0))
+        .unwrap();
+    main_doc.add_child("form_main", field).unwrap();
     let mut order_doc = make_form("form_order", 360.0, 640.0);
     if let Some(root) = order_doc.node_mut("form_order") {
         root.events
@@ -68,6 +72,20 @@ fn two_form_project_emits_screen_host_and_secondary_push_without_window() {
         .expect("the routing block");
     assert!(!block.contains("handle_background_event"), "{block}");
     assert!(main_designer.contains("crawrad_screens.handle_background_event(cx, event);"));
+    // Forms shown in a Panel are placed before the event reaches the widgets
+    // and after the handlers ran; the main form leaves them Tab and the cursor.
+    assert_eq!(
+        main_designer
+            .matches("pages::show_requested(cx, &self.ui, crawrad_create_screen);")
+            .count(),
+        2
+    );
+    assert!(main_designer.contains(
+        "if !crawrad_runtime_makepad::pages::has_keyboard(cx) && crawrad_runtime_makepad::tab_order::tab_key("
+    ));
+    assert!(main_designer.contains(
+        "if let Event::MouseMove(e) = event && !crawrad_runtime_makepad::pages::took_pointer() {"
+    ));
     // Makepad panics on a live file registered twice.
     assert_eq!(
         main_designer
@@ -105,6 +123,8 @@ fn two_form_project_emits_screen_host_and_secondary_push_without_window() {
             .contains("/// Pushes this form onto the screen stack over the current screen.")
     );
     assert!(order_designer.contains("pub fn push(self)"));
+    assert!(order_designer.contains("pub fn show_in(self, panel: &str)"));
+    assert!(!order_designer.contains("crawrad_runtime_makepad::pages::"));
     assert!(order_designer.contains("impl crawrad_runtime_makepad::screens::ScreenApp for App"));
     assert!(order_designer.contains(
         "fn handle_back(&mut self, cx: &mut Cx) -> bool {\n        self.form.form_order_back();"
@@ -128,6 +148,7 @@ fn single_form_project_has_no_screen_host_or_push() {
 
     assert!(!designer.contains("CrawradScreenHost"));
     assert!(!designer.contains("crawrad_screen_host"));
+    assert!(!designer.contains("crawrad_runtime_makepad::pages::"));
     assert!(!designer.contains("pub fn push(self)"));
     assert!(designer.contains("app_main!(App);"));
 }

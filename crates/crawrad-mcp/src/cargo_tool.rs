@@ -342,13 +342,6 @@ pub fn run_command(dir: &Path, args: &Value) -> std::process::Command {
     cmd
 }
 
-#[note("cargo-tool-form-unit")]
-pub fn form_unit(name: &str) -> String {
-    format!(
-        "//! Form unit for {name}\nuse crawrad_runtime::prelude::*;\n\npub struct {name} {{\n// Form components and handlers\n}}\n\nimpl {name} {{\npub fn new() -> Self {{\nSelf {{}}\n}}\n}}\n"
-    )
-}
-
 #[cfg(test)]
 #[path = "test/cargo_tool/test.rs"]
 mod tests;

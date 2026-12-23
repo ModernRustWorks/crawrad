@@ -726,6 +726,21 @@ fn a_panel_hears_the_wheel_and_its_own_resize_in_both_targets() {
     );
 }
 
+/// The header of the main form follows the form shown below it (#431).
+#[test]
+fn a_panel_tells_when_another_form_is_shown_in_it() {
+    let (doc, shown) = com_o_evento_ligado("Panel", "on_show_form");
+    let (_, makepad) = arquivos(geradores()[1].1.as_ref(), &doc);
+    assert!(
+        makepad.contains("pages::form_shown(&self.ui.widget(id!(sonda1.crawrad_page)), actions)"),
+        "{makepad}"
+    );
+    assert!(
+        makepad.contains(&format!("self.form.{shown}()")),
+        "{makepad}"
+    );
+}
+
 #[test]
 fn no_resize_handler_no_size_watch_in_the_app() {
     let (doc, _) = com_o_evento_ligado("Panel", "on_mouse_wheel");

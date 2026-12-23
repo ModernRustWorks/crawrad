@@ -120,6 +120,14 @@ pub fn emit_actions(
              \x20       }}\n"
         ));
     }
+    if let Some(h) = layout::handler(node, "on_show_form") {
+        let h_name = identificador(&h)?;
+        code.push_str(&format!(
+            "        if crawrad_runtime_makepad::pages::form_shown(&self.ui.widget(id!({field}.crawrad_page)), actions) {{\n\
+             \x20           self.form.{h_name}();\n\
+             \x20       }}\n"
+        ));
+    }
     Ok(code)
 }
 

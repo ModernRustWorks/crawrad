@@ -31,8 +31,41 @@ pub enum ScreenRequest {
     Close,
 }
 
+/// Queued request to show a form inside a container of the main form.
+pub struct PageRequest {
+    /// Name of the container, as the Object Inspector shows it.
+    pub container: String,
+    /// The form to show there, in place of the one it had.
+    pub page: PushedForm,
+}
+
 thread_local! {
     static REQUESTS: RefCell<VecDeque<ScreenRequest>> = const { RefCell::new(VecDeque::new()) };
+    static PAGES: RefCell<Vec<PageRequest>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Queues a request to show `form` inside `container`, a `Panel` of the main
+/// form. A second request for the same container replaces the first.
+pub fn show_in(container: &str, form: Box<dyn Any>, title: impl Into<String>, size: (f32, f32)) {
+    let request = PageRequest {
+        container: container.to_string(),
+        page: PushedForm {
+            form,
+            title: title.into(),
+            width: size.0,
+            height: size.1,
+        },
+    };
+    PAGES.with(|q| {
+        let mut q = q.borrow_mut();
+        q.retain(|r| r.container != request.container);
+        q.push(request);
+    });
+}
+
+/// Drains the queued [`PageRequest`] items, one per container.
+pub fn drain_pages() -> Vec<PageRequest> {
+    PAGES.with(|q| q.borrow_mut().drain(..).collect())
 }
 
 /// Queues a request to push `form` onto the screen stack.

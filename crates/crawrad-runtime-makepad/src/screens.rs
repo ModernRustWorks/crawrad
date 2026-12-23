@@ -200,8 +200,13 @@ pub struct ActiveScreen {
     list: Option<DrawList2d>,
 }
 
+/// Forgets what the screens that closed left in the window.
+pub(crate) fn release_closed(cx: &mut Cx) {
+    cx.release_closed_screens();
+}
+
 /// Draws `screen` at `walk`, over everything drawn before it.
-fn draw_over(cx: &mut Cx2d, scope: &mut Scope, screen: &mut ActiveScreen, walk: Walk) {
+pub(crate) fn draw_over(cx: &mut Cx2d, scope: &mut Scope, screen: &mut ActiveScreen, walk: Walk) {
     let list = screen.list.get_or_insert_with(|| DrawList2d::new(cx));
     list.begin_always(cx);
     let _ = screen.app.ui().draw_walk(cx, scope, walk);
@@ -222,6 +227,21 @@ fn slid(offset: f64) -> Walk {
 }
 
 impl ActiveScreen {
+    /// Whether `area` was drawn by this screen, in its list or in one inside it.
+    pub(crate) fn drew(&self, cx: &Cx, area: Area) -> bool {
+        let Some(own) = self.list.as_ref().map(|list| list.id()) else {
+            return false;
+        };
+        let mut at = area.draw_list_id();
+        while let Some(id) = at {
+            if id == own {
+                return true;
+            }
+            at = cx.draw_lists[id].codeflow_parent_id;
+        }
+        false
+    }
+
     /// Wraps a secondary form `App` with its title and designed dimensions.
     pub fn new(app: Box<dyn ScreenApp>, title: String, width: f32, height: f32) -> Self {
         Self {
@@ -415,7 +435,7 @@ impl Widget for CrawradScreenHost {
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
         // Every screen that closes is followed by a redraw of this host.
-        cx.release_closed_screens();
+        release_closed(cx);
         if !self.visible || !self.has_any_visible() {
             self.state.modal_rect = None;
             return DrawStep::done();

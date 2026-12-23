@@ -7,13 +7,13 @@ author:
 created: 
 title: "after_widgets"
 tags: []
-signature: "pub fn after_widgets (reg : & crawrad_registry :: Registry , doc : & Document , emitted : & [& Node] ,) -> Result < String , Erro >"
+signature: "pub fn after_widgets (reg : & crawrad_registry :: Registry , doc : & Document , emitted : & [& Node] , hosts_pages : bool ,) -> Result < String , Erro >"
 ---
 
 Generates the code block updating mouse cursor after widgets handle events.
 
 The block that shows the pointer, or nothing when no control and not the
-form has a `Cursor` to show.
+form has a `Cursor` to show. With `hosts_pages`, a form shown in a panel keeps the cursor it chose.
 
 # Examples
 
@@ -24,7 +24,7 @@ use crawrad_registry::Registry;
 
 let reg = Registry::builtin();
 let doc = Document::new("form", "Form");
-let code = after_widgets(&reg, &doc, &[]).unwrap();
+let code = after_widgets(&reg, &doc, &[], false).unwrap();
 assert!(code.is_empty());
 ```
 

@@ -1,6 +1,7 @@
 use crate::screens::{
-    ScreenRequest, ScreenStack, TRANSITION_DURATION_SECS, clear_requests, close, drain_requests,
-    ease_out_cubic, has_pending_requests, push, should_show_back, transition_progress,
+    ScreenRequest, ScreenStack, TRANSITION_DURATION_SECS, clear_requests, close, drain_pages,
+    drain_requests, ease_out_cubic, has_pending_requests, push, should_show_back, show_in,
+    transition_progress,
 };
 
 #[test]
@@ -127,4 +128,24 @@ fn should_show_back_respects_mode_and_screen_stack() {
     assert!(should_show_back("Always", true));
     assert!(!should_show_back("Never", false));
     assert!(!should_show_back("Never", true));
+}
+
+#[test]
+fn the_last_form_asked_for_a_panel_is_the_one_shown() {
+    show_in("pnl_page", Box::new("start"), "Start", (800.0, 600.0));
+    show_in("pnl_side", Box::new("notes"), "Notes", (200.0, 600.0));
+    show_in("pnl_page", Box::new("record"), "Record", (900.0, 700.0));
+
+    let shown: Vec<_> = drain_pages()
+        .into_iter()
+        .map(|r| (r.container, r.page.title, r.page.width))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("pnl_side".to_string(), "Notes".to_string(), 200.0),
+            ("pnl_page".to_string(), "Record".to_string(), 900.0),
+        ]
+    );
+    assert!(drain_pages().is_empty());
 }

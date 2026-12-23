@@ -482,6 +482,9 @@ impl Events {
     #[note("events-return")]
     pub const RETURN: EventDesc = EventDesc::new("on_return", "OnReturn", "fn(&mut self)");
     pub const RESIZE: EventDesc = EventDesc::new("on_resize", "OnResize", "fn(&mut self)");
+    /// Another form was shown inside the panel with `show_in`.
+    pub const SHOW_FORM: EventDesc =
+        EventDesc::new("on_show_form", "OnShowForm", "fn(&mut self)").with_targets(&["makepad"]);
     #[note("events-paint")]
     pub const PAINT: EventDesc =
         EventDesc::new("on_paint", "OnPaint", "fn(&mut self, canvas: &mut Canvas)");
