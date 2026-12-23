@@ -774,7 +774,7 @@ fn test_slint_generator_emits_graphic_components() {
         .find(|a| a.caminho.to_str().unwrap() == "src/FormGraphics.designer.rs")
         .unwrap();
 
-    assert!(slint_file.conteudo.contains("img_logo := Image"));
+    assert!(slint_file.conteudo.contains("img_logo := Rectangle"));
     assert!(slint_file.conteudo.contains("image-fit: contain;"));
     assert!(slint_file.conteudo.contains("shp_box := Rectangle"));
     assert!(

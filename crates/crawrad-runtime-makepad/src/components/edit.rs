@@ -7,7 +7,7 @@ use makepad_widgets::makepad_math::dvec2;
 use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::components::comum::*;
-use crate::components::{ComponentDrawing, Scene, text_color};
+use crate::components::{ComponentDrawing, Scene, fill_of, text_color};
 
 #[crawrad_note::note("components-edit-classe")]
 pub const CLASSE: &str = "Edit";
@@ -83,7 +83,7 @@ pub fn draw_field_frame(
     labelled: bool,
 ) {
     let radius = p.medida(FIELD_RADIUS as f32);
-    p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, radius);
+    p.rounded_box(r, fill_of(c, MAKEPAD_WIDGET_INPUT), MAKEPAD_BORDER, radius);
     // ---- the field's own floating label (#33) -------------------------------
     //
     // **The owner's option C**: the label lands ON the top border, half above

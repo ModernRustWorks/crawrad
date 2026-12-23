@@ -6,7 +6,7 @@ use makepad_widgets::{Rect, dvec2};
 use crate::MakepadCtl;
 use crate::canvas::{Brush, Content, ContentLine};
 use crate::components::comum::*;
-use crate::components::{ComponentDrawing, Scene, text_color};
+use crate::components::{ComponentDrawing, Scene, fill_of, text_color};
 
 pub const CLASSE: &str = "ListView";
 
@@ -22,7 +22,7 @@ impl ComponentDrawing for Drawing {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 2.0);
+        p.rounded_box(r, fill_of(c, MAKEPAD_WIDGET_INPUT), MAKEPAD_BORDER, 2.0);
         let show_headers = !matches!(c.props.get("show_column_headers"), Some(Value::Bool(false)));
         let columns: Vec<&MakepadCtl> = scene.children_of_class(c, "ListColumn").collect();
         let header_h = 24.0;

@@ -786,6 +786,7 @@ pub struct Image {
     pub center: bool,
     pub auto_size: bool,
     pub transparent: bool,
+    pub corner_radius: i64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -1871,7 +1872,7 @@ live_design! {
                 margin: {left: 20, top: 650}
                 width: 230, height: 105
                 flow: Overlay, align: { x: 0.0, y: 0.0 }
-                img = <Image> { width: Fit, height: Fit, fit: Size }
+                img = <CrawradPicture> { width: Fit, height: Fit, fit: Size }
             }
             shape1 = <View> {
                 margin: {left: 540, top: 194}
@@ -3073,6 +3074,7 @@ impl App {
         if self.form.image1.picture.frame().is_none() {
             crawrad_runtime_makepad::picture::show(cx, &self.ui, id!(image1), self.form.image1.picture.bytes(), &mut self.image1_shown);
         }
+        crawrad_runtime_makepad::picture::round(cx, &self.ui, id!(image1), self.form.image1.corner_radius);
         let _ = (
             self.form.image1.visible,
             self.form.image1.enabled,
@@ -3536,7 +3538,7 @@ visible: true,
             bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "bit_btn1".to_string(), kind: "bkCustom".to_string(), glyph: Picture::empty(), num_glyphs: 1 },
             speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false },
             link_label1: LinkLabel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "link_label1".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            image1: Image { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false },
+            image1: Image { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false, corner_radius: 0 },
             shape1: Shape { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape: "Rectangle".to_string(), pen_width: 1, brush_color: Color::rgba(255, 255, 255, 255), pen_color: Color::rgba(0, 0, 0, 255) },
             paint_box1: PaintBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
             bevel1: Bevel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },

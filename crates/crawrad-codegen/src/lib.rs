@@ -499,27 +499,72 @@ fn migrar_rename(raiz: &Path, arquivos: &[Arquivo]) -> Result<Vec<(PathBuf, Path
         caminho: de.display().to_string(),
         fonte: e,
     })?;
-    let text = trocar_palavra(&text, &tipo_do_form(&velho), &tipo_do_form(&novo));
-    let text = trocar_palavra(
-        &text,
-        &format!("{}Data", tipo_do_form(&velho)),
-        &format!("{}Data", tipo_do_form(&novo)),
-    );
-    let text = trocar_palavra(
-        &text,
-        &format!("{velho}_designer"),
-        &format!("{novo}_designer"),
-    );
+    let text = renamed_words(&text, &velho, &novo);
     gravar(&para, &text)?;
     std::fs::remove_file(&de).map_err(|e| Erro::Io {
         caminho: de.display().to_string(),
         fonte: e,
     })?;
     update_manifest_main_form(raiz, &velho, &novo)?;
-    Ok(vec![(
-        PathBuf::from("src").join(format!("{velho}.rs")),
-        PathBuf::from("src").join(format!("{novo}.rs")),
-    )])
+    let in_src = |name: String| PathBuf::from("src").join(name);
+    let mut moved = vec![(in_src(format!("{velho}.rs")), in_src(format!("{novo}.rs")))];
+    moved.extend(rename_form_modules(&src, &velho, &novo)?);
+    Ok(moved)
+}
+
+/// The names of the form `old` in the user's code, as those of `new`.
+fn renamed_words(text: &str, old: &str, new: &str) -> String {
+    let (old_type, new_type) = (tipo_do_form(old), tipo_do_form(new));
+    let text = trocar_palavra(text, &old_type, &new_type);
+    let text = trocar_palavra(
+        &text,
+        &format!("{old_type}Data"),
+        &format!("{new_type}Data"),
+    );
+    let text = trocar_palavra(
+        &text,
+        &format!("{old}_designer"),
+        &format!("{new}_designer"),
+    );
+    trocar_palavra(&text, &format!("crate::{old}"), &format!("crate::{new}"))
+}
+
+/// Moves `src/<old>/`, where the modules the user declared in `<old>.rs` live:
+/// `mod view;` in `<new>.rs` is looked for in `src/<new>/`.
+fn rename_form_modules(src: &Path, old: &str, new: &str) -> Result<Vec<(PathBuf, PathBuf)>, Erro> {
+    let (from, to) = (src.join(old), src.join(new));
+    if !from.is_dir() || to.exists() {
+        return Ok(Vec::new());
+    }
+    let io = |path: &Path, fonte| Erro::Io {
+        caminho: path.display().to_string(),
+        fonte,
+    };
+    std::fs::rename(&from, &to).map_err(|e| io(&from, e))?;
+    let mut moved = Vec::new();
+    let mut folders = vec![to.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).map_err(|e| io(&folder, e))? {
+            let path = entry.map_err(|e| io(&folder, e))?.path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            if path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).map_err(|e| io(&path, e))?;
+                let renamed = renamed_words(&text, old, new);
+                if renamed != text {
+                    gravar(&path, &renamed)?;
+                }
+            }
+            if let Ok(inside) = path.strip_prefix(&to) {
+                let at = |name: &str| PathBuf::from("src").join(name).join(inside);
+                moved.push((at(old), at(new)));
+            }
+        }
+    }
+    moved.sort();
+    Ok(moved)
 }
 
 #[note("base-do-designer")]

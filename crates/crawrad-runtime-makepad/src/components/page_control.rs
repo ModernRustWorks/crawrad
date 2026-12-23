@@ -67,6 +67,9 @@ impl ComponentDrawing for Desenho {
             pos: dvec2(r.pos.x, if bottom { r.pos.y } else { r.pos.y + alt }),
             size: dvec2(r.size.x, (r.size.y - alt).max(0.0)),
         };
+        if let Some(fill) = super::own_color(c) {
+            p.rounded_box(r, fill, fill, 0.0);
+        }
         super::panel::caixa_de_superficie(p, corpo);
 
         // The pages are the `TabSheet` children, in document order — what knows

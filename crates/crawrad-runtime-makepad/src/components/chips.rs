@@ -49,7 +49,7 @@ impl ComponentDrawing for Drawing {
         let positions = chips_layout(&widths, r.size.x as f32, CHIP_HEIGHT, CHIP_GAP);
 
         let sel_bg = faded(PICKED_FILL, alpha);
-        let unsel_bg = faded(MAKEPAD_WIDGET, alpha);
+        let unsel_bg = faded(super::fill_of(c, MAKEPAD_WIDGET), alpha);
         let sel_fg = [1.0, 1.0, 1.0, alpha];
         let unsel_fg = faded(MAKEPAD_TEXT, alpha);
         let remove_fg = faded(MAKEPAD_BORDER, alpha);

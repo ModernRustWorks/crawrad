@@ -140,6 +140,7 @@ export component FormMainWindow inherits Window {
     in-out property <bool> speed_button1_visible: true;
     in-out property <bool> link_label1_enabled: true;
     in-out property <bool> link_label1_visible: true;
+    in-out property <length> image1_corner_radius: 0px;
     in-out property <bool> image1_enabled: true;
     in-out property <bool> image1_visible: true;
     in-out property <bool> shape1_enabled: true;
@@ -833,13 +834,15 @@ export component FormMainWindow inherits Window {
                 color: Palette.accent-background;
             }
         }
-        image1 := Image {
+        image1 := Rectangle {
             visible: root.image1_visible;
             opacity: root.image1_enabled ? 1.0 : 0.45;
             x: 20.0px; y: 650.0px;
             width: 230.0px;
             height: 105.0px;
-            image-fit: contain;
+            border-radius: root.image1_corner_radius;
+            clip: true;
+            Image { width: 100%; height: 100%; image-fit: contain; }
         }
         shape1 := Rectangle {
             visible: root.shape1_visible;
@@ -1791,6 +1794,7 @@ pub struct Image {
     pub center: bool,
     pub auto_size: bool,
     pub transparent: bool,
+    pub corner_radius: i64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -2332,7 +2336,7 @@ impl Default for FormMain {
             bit_btn1: BitBtn { visible: true, enabled: true, text: "bit_btn1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), kind: "bkCustom".to_string(), glyph: Picture::empty(), num_glyphs: 1 },
             speed_button1: SpeedButton { visible: true, enabled: true, text: "speed_button1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false },
             link_label1: LinkLabel { visible: true, enabled: true, text: "link_label1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            image1: Image { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false },
+            image1: Image { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false, corner_radius: 0 },
             shape1: Shape { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape: "Rectangle".to_string(), pen_width: 1, brush_color: Color::rgba(255, 255, 255, 255), pen_color: Color::rgba(0, 0, 0, 255) },
             paint_box1: PaintBox { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
             bevel1: Bevel { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },
@@ -2674,6 +2678,9 @@ fn sync_ui(window: &FormMainWindow, app: &Arc<Mutex<FormMainApp>>) {
         if let Ok(app_guard) = app.lock() {
                          window.set_link_label1_visible(app_guard.form.link_label1.visible);
                      }
+        if let Ok(app_guard) = app.lock() {
+            window.set_image1_corner_radius(app_guard.form.image1.corner_radius.max(0) as f32);
+        }
         if let Ok(app_guard) = app.lock() {
                          window.set_image1_enabled(app_guard.form.image1.enabled);
                      }

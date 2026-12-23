@@ -6,7 +6,7 @@ use makepad_widgets::{Rect, dvec2};
 use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::components::comum::*;
-use crate::components::{ComponentDrawing, Scene, text_color};
+use crate::components::{ComponentDrawing, Scene, fill_of, text_color};
 
 pub const CLASSE: &str = "StatusBar";
 
@@ -18,7 +18,7 @@ impl ComponentDrawing for Desenho {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, 0.0);
+        p.rounded_box(r, fill_of(c, MAKEPAD_PANEL), MAKEPAD_PANEL_BORDER, 0.0);
         // Off SimplePanel the bar shows its panels, as the generated
         // app does — each its own width and alignment, a line between them
         let simple = !matches!(c.props.get("simple_panel"), Some(Value::Bool(false)));

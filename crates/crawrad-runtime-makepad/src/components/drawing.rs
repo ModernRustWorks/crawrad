@@ -45,6 +45,11 @@ pub fn own_color(c: &MakepadCtl) -> Option<[f32; 4]> {
     }
 }
 
+/// What a control fills itself with: the colour chosen for it, or the theme's.
+pub fn fill_of(c: &MakepadCtl, theme: [f32; 4]) -> [f32; 4] {
+    own_color(c).unwrap_or(theme)
+}
+
 #[note("components-drawing-color-of")]
 pub fn color_of(c: &MakepadCtl, key: &str) -> Option<[f32; 4]> {
     match c.props.get(key) {
@@ -66,12 +71,22 @@ pub fn measure_of(c: &MakepadCtl, key: &str, default: i64) -> f32 {
 #[note("components-drawing-scene")]
 pub struct Scene<'a> {
     todos: &'a BTreeMap<NodeId, MakepadCtl>,
+    paper: [f32; 4],
 }
 
 impl<'a> Scene<'a> {
     #[note("components-drawing-scene-new")]
     pub fn new(todos: &'a BTreeMap<NodeId, MakepadCtl>) -> Self {
-        Self { todos }
+        Self {
+            todos,
+            paper: MAKEPAD_PAPER,
+        }
+    }
+
+    /// The same scene on a form of the colour `paper`.
+    pub fn on_paper(mut self, paper: [f32; 4]) -> Self {
+        self.paper = paper;
+        self
     }
 
     #[note("components-drawing-scene-ctl")]
@@ -130,7 +145,7 @@ impl<'a> Scene<'a> {
             }
             id = parent.base.parent.clone();
         }
-        crate::components::comum::MAKEPAD_PAPER
+        self.paper
     }
 
     #[note("components-drawing-scene-children-of-class")]

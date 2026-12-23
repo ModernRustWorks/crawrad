@@ -47,6 +47,7 @@ pub mod canvas;
 pub mod caption;
 pub mod chips;
 pub mod components;
+pub mod corners;
 pub mod designer;
 pub mod pages;
 pub mod pagination;
@@ -171,15 +172,27 @@ pub use welcome::{
     CrawradWelcomePageWidgetRefExt, WelcomeAction, WelcomeRowView, reopen_note,
 };
 
+/// The colour chosen for the form; transparent is the theme's.
+fn paper_of(form: &crawrad_ir::Node) -> Option<[f32; 4]> {
+    match form.props.get("color") {
+        Some(Value::Color(own)) if own.a > 0 => {
+            Some([own.r, own.g, own.b, own.a].map(|channel| f32::from(channel) / 255.0))
+        }
+        _ => None,
+    }
+}
+
 #[note("live-design")]
 pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::theme_dark::live_design(cx);
     crate::theme_light::live_design(cx);
+    crate::corners::live_design(cx);
     crate::borderless::live_design(cx);
     crate::faces::live_design(cx);
     crate::breadcrumb::live_design(cx);
     crate::canvas::live_design(cx);
     crate::card::live_design(cx);
+    crate::picture::live_design(cx);
     crate::pages::live_design(cx);
     crate::panel::live_design(cx);
     crate::touch_scroll::live_design_bars(cx);
@@ -345,6 +358,7 @@ pub struct MakepadRuntime {
     form_id: NodeId,
     /// The form (root) font, if defined.
     pub form_font: Option<crawrad_ir::Font>,
+    form_color: Option<[f32; 4]>,
     aberto: bool,
     marquee: Option<Rect>,
     badges: Vec<(NodeId, String)>,
@@ -396,6 +410,7 @@ impl MakepadRuntime {
             form_rect: Rect::new(0.0, 0.0, 640.0, 480.0),
             form_id: String::new(),
             form_font: None,
+            form_color: None,
             aberto: false,
             marquee: None,
             badges: Vec::new(),
@@ -478,6 +493,12 @@ impl MakepadRuntime {
             .get(id)
             .filter(|c| c.visual && !c.derived_geometry)
             .map(|c| c.rect)
+    }
+
+    /// The colour of the form: its own, or the theme's.
+    pub fn paper(&self) -> [f32; 4] {
+        self.form_color
+            .unwrap_or(crate::components::comum::MAKEPAD_PAPER)
     }
 
     #[note("makepadruntime-form-rect")]
@@ -623,6 +644,7 @@ impl Runtime for MakepadRuntime {
         self.form_rect = raiz.rect().unwrap_or(Rect::new(0.0, 0.0, 640.0, 480.0));
         self.form_id = doc.root.clone();
         self.form_font = raiz.props.get("font").and_then(Value::as_font).cloned();
+        self.form_color = paper_of(raiz);
         self.ctls.clear();
         self.ordem.clear();
 
@@ -660,6 +682,7 @@ impl Runtime for MakepadRuntime {
         {
             self.form_rect = raiz.rect().unwrap_or(self.form_rect);
             self.form_font = raiz.props.get("font").and_then(Value::as_font).cloned();
+            self.form_color = paper_of(raiz);
         }
 
         self.ordem.clear();

@@ -148,7 +148,7 @@ impl ProcessExtension {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
-        let mut child = cmd.spawn().map_err(|e| {
+        let mut child = once_free(|| cmd.spawn()).map_err(|e| {
             ExtensionError::ProcessError(format!(
                 "Failed to spawn extension process '{}': {e}",
                 self.manifest.id
@@ -799,3 +799,28 @@ impl Drop for ProcessExtensionHost {
         self.shutdown_all();
     }
 }
+
+/// How long [`once_free`] waits between two tries, and how many it makes.
+const BUSY_WAIT: std::time::Duration = std::time::Duration::from_millis(25);
+const BUSY_TRIES: u32 = 40;
+
+/// Runs `start` again while the system says the binary is still being written.
+///
+/// On Linux a binary just installed is refused with "text file busy" when some
+/// other process was born during the copy: it holds the file until it becomes
+/// its own program, a few milliseconds later. Any other error comes at once.
+fn once_free<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    for _ in 1..BUSY_TRIES {
+        match start() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(BUSY_WAIT);
+            }
+            other => return other,
+        }
+    }
+    start()
+}
+
+#[cfg(test)]
+#[path = "test/process/test.rs"]
+mod tests;

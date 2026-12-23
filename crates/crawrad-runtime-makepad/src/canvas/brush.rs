@@ -766,6 +766,18 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
         self.picture_part(r, bytes, [0.0, 0.0, 1.0, 1.0])
     }
 
+    /// [`Brush::picture`] with round corners.
+    pub fn round_picture(&mut self, r: Rect, bytes: &[u8], radius: f64) -> bool {
+        if let Surface::Gpu { p, .. } = &mut self.s {
+            p.picture.radius = radius as f32;
+        }
+        let painted = self.picture(r, bytes);
+        if let Surface::Gpu { p, .. } = &mut self.s {
+            p.picture.radius = 0.0;
+        }
+        painted
+    }
+
     #[note("canvas-brush-brush-picture-part")]
     pub fn picture_part(&mut self, r: Rect, bytes: &[u8], part: [f32; 4]) -> bool {
         if bytes.is_empty() || r.size.x < 1.0 || r.size.y < 1.0 {

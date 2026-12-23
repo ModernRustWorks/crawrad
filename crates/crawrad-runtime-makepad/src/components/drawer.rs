@@ -7,7 +7,7 @@ use makepad_widgets::{Rect, dvec2};
 use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::components::comum::*;
-use crate::components::{ComponentDrawing, Scene};
+use crate::components::{ComponentDrawing, Scene, fill_of};
 
 #[crawrad_note::note("components-drawer-class")]
 pub const CLASS: &str = "Drawer";
@@ -53,7 +53,7 @@ impl ComponentDrawing for Drawing {
         }
 
         // Drawer panel surface and border
-        p.rounded_box(r, MAKEPAD_PANEL, MAKEPAD_BORDER, 0.0);
+        p.rounded_box(r, fill_of(c, MAKEPAD_PANEL), MAKEPAD_BORDER, 0.0);
 
         if !opened {
             p.dashed(r, MAKEPAD_BORDER);
