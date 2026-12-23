@@ -48,6 +48,7 @@ pub mod caption;
 pub mod chips;
 pub mod components;
 pub mod designer;
+pub mod pages;
 pub mod pagination;
 pub mod shared_geometry;
 pub mod shared_theme;
@@ -179,6 +180,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::breadcrumb::live_design(cx);
     crate::canvas::live_design(cx);
     crate::card::live_design(cx);
+    crate::pages::live_design(cx);
     crate::panel::live_design(cx);
     crate::touch_scroll::live_design_bars(cx);
     crate::touch_scroll::live_design(cx);

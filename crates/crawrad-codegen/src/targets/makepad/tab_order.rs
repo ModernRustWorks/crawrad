@@ -78,6 +78,7 @@ pub fn tab_key_call(
     reg: &crawrad_registry::Registry,
     doc: &Document,
     emitted: &[&Node],
+    hosts_pages: bool,
 ) -> Result<String, Erro> {
     let stops = stops(reg, doc, emitted);
     if stops.is_empty() {
@@ -122,11 +123,17 @@ pub fn tab_key_call(
             tab_places::literal(place)
         ));
     }
+    // a form shown in a Panel walks its own controls while one of them is in use
+    let on_page = if hosts_pages {
+        "!crawrad_runtime_makepad::pages::has_keyboard(cx) && "
+    } else {
+        ""
+    };
     Ok(format!(
         "        // Tab walks the controls in TabOrder; the control that\n\
          \x20       // takes the focus does not take the key as well.\n\
          \x20       let crawrad_tab = [\n{list}\x20       ];\n\
-         \x20       if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {{\n\
+         \x20       if {on_page}crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {{\n\
          \x20           return;\n\
          \x20       }}\n"
     ))

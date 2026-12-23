@@ -25,7 +25,15 @@ fn scratch(tag: &str) -> std::path::PathBuf {
 #[test]
 fn a_new_form_writes_both_files_and_delete_removes_one() {
     let root = scratch("project_tool");
-    let ((r, outcome), form) = create_form(Some(root.clone()), &json!({ "name": "form_two" }));
+    let create = |folder: &std::path::Path, name: &str| {
+        std::fs::create_dir_all(folder).unwrap();
+        let form = folder.join(name).with_extension("crawform");
+        std::fs::write(&form, "{}").unwrap();
+        std::fs::write(form.with_extension("rs"), "").unwrap();
+        Ok((form, None))
+    };
+    let two = json!({ "name": "form_two" });
+    let ((r, outcome), form) = create_form(Some(root.clone()), &two, create);
     assert_eq!((r.is_error, outcome), (false, "applied"));
     let form = form.expect("the shell opens the new form");
     assert!(form.is_file() && root.join("src/form_two.rs").is_file());
@@ -44,12 +52,13 @@ fn a_new_form_writes_both_files_and_delete_removes_one() {
 
 #[test]
 fn missing_names_and_projects_refuse_without_touching_disk() {
-    let ((r, _), path) = create_form(None, &json!({}));
+    let refuse = |_: &std::path::Path, _: &str| panic!("nothing is created");
+    let ((r, _), path) = create_form(None, &json!({}), refuse);
     assert_eq!(
         (r.data.unwrap()["code"].clone(), path),
         (json!("invalid-params"), None)
     );
-    let ((r, _), _) = create_form(None, &json!({ "name": "f" }));
+    let ((r, _), _) = create_form(None, &json!({ "name": "f" }), refuse);
     assert_eq!(r.data.unwrap()["code"], json!("no-project"));
     assert_eq!(get_tree(None, &json!({})).1, "error");
     assert_eq!(get_dependencies(None).1, "error");
@@ -69,6 +78,14 @@ fn dependencies_come_from_the_manifest() {
         (json!(1), "applied")
     );
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_form_that_cannot_be_created_says_why() {
+    let root = std::env::temp_dir();
+    let taken = |_: &std::path::Path, name: &str| Err(format!("`{name}` already exists"));
+    let ((r, outcome), form) = create_form(Some(root), &json!({ "name": "form_two" }), taken);
+    assert_eq!((r.is_error, outcome, form), (true, "error", None));
 }
 
 /// **`project.create` reads `folder`, else its old name `path`; a missing

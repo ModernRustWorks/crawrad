@@ -36,7 +36,11 @@ pub fn get_tree(root: Option<PathBuf>, args: &Value) -> Answer {
 }
 
 #[note("project-tool-create-form")]
-pub fn create_form(root: Option<PathBuf>, args: &Value) -> (Answer, Option<PathBuf>) {
+pub fn create_form(
+    root: Option<PathBuf>,
+    args: &Value,
+    create: impl FnOnce(&Path, &str) -> Result<(PathBuf, Option<String>), String>,
+) -> (Answer, Option<PathBuf>) {
     let Some(name) = cargo_tool::nonempty(args, "name") else {
         return (missing("name"), None);
     };
@@ -44,24 +48,21 @@ pub fn create_form(root: Option<PathBuf>, args: &Value) -> (Answer, Option<PathB
         return (no_project(), None);
     };
     let folder = args.get("folder").and_then(Value::as_str).unwrap_or("src");
-    let target_dir = root.join(folder);
-    let _ = std::fs::create_dir_all(&target_dir);
-    let form_path = target_dir.join(format!("{name}.crawform"));
-    let code_path = target_dir.join(format!("{name}.rs"));
-    let form_json = crawrad_ir::Document::new(name, "Form")
-        .to_json()
-        .unwrap_or_else(|_| "{}".to_string());
-    if let Err(e) = std::fs::write(&form_path, form_json) {
-        return (io_error(format!("Failed to write form file: {e}")), None);
-    }
-    let _ = std::fs::write(&code_path, cargo_tool::form_unit(name));
-    let said = format!(
-        "Form '{name}' created at '{}' and opened in designer.",
+    let (form_path, warning) = match create(&root.join(folder), name) {
+        Ok(created) => created,
+        Err(why) => return (io_error(why), None),
+    };
+    let mut said = format!(
+        "Form created at '{}' and opened in designer.",
         form_path.display()
     );
+    if let Some(why) = &warning {
+        said.push_str(&format!(" Warning: {why}"));
+    }
     let data = json!({
         "form_file": form_path.display().to_string(),
-        "code_file": code_path.display().to_string(),
+        "code_file": form_path.with_extension("rs").display().to_string(),
+        "warning": warning,
         "status": "created"
     });
     (

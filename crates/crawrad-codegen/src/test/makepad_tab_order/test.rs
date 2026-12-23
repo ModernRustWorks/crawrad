@@ -30,7 +30,7 @@ fn call() -> String {
     let d = form();
     let r = crawrad_registry::Registry::builtin();
     let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
-    tab_key_call(&r, &d, &emitted).unwrap()
+    tab_key_call(&r, &d, &emitted, false).unwrap()
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn a_container_is_no_stop() {
 fn a_form_with_no_control_that_takes_the_focus_has_no_call() {
     let d = Document::new("form_main", "Form");
     let r = crawrad_registry::Registry::builtin();
-    assert_eq!(tab_key_call(&r, &d, &[]).unwrap(), "");
+    assert_eq!(tab_key_call(&r, &d, &[], false).unwrap(), "");
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn page_control_with_tab_stop_enters_tab_order_addressing_active_tab() {
     d.add_child("page_control1", t2).unwrap();
 
     let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
-    let code = tab_key_call(&r, &d, &emitted).unwrap();
+    let code = tab_key_call(&r, &d, &emitted, false).unwrap();
 
     let at_edit = code.find("id!(edit1)").expect("edit in tab stops");
     let at_pc = code
@@ -146,7 +146,7 @@ fn page_control_with_tab_stop_false_has_no_stop() {
     d.add_child("page_control1", t1).unwrap();
 
     let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
-    let code = tab_key_call(&r, &d, &emitted).unwrap();
+    let code = tab_key_call(&r, &d, &emitted, false).unwrap();
     assert!(
         !code.contains("page_control1"),
         "no stop when tab_stop is false"
@@ -172,7 +172,7 @@ fn a_form_with_no_stop_reads_no_list() {
     let d = form();
     let r = crawrad_registry::Registry::builtin();
     assert!(
-        tab_key_call(&r, &d, &[]).unwrap().is_empty(),
+        tab_key_call(&r, &d, &[], false).unwrap().is_empty(),
         "no stop declares no list"
     );
     assert!(

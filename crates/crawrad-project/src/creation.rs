@@ -582,16 +582,71 @@ pub fn create_form_file(
     folder: &Path,
     reg: &crawrad_registry::Registry,
 ) -> Result<CreatedForm, String> {
-    std::fs::create_dir_all(folder).map_err(|e| format!("Failed to create folder: {e}"))?;
     let (stem, caption) = new_form_name(folder);
+    write_new_form(folder, &stem, &caption, reg)
+}
+
+/// Creates the form `name`, given as `form_settings` or `FormSettings`, with
+/// its code, like [`create_form_file`]. A file already there is never replaced.
+/// Answers with where the form is and, when its code could not be generated, why.
+///
+/// # Errors
+///
+/// When the name cannot name a form, when the form or a file with its name
+/// exists, and when the form could not be written.
+pub fn create_named_form(folder: &Path, name: &str) -> Result<(PathBuf, Option<String>), String> {
+    let stem = snake_case(name);
+    let starts_well = stem.starts_with(|c: char| c.is_ascii_lowercase());
+    if !starts_well
+        || !stem
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    {
+        return Err(format!(
+            "`{name}` cannot name a form: use letters, digits and `_`, starting with a letter"
+        ));
+    }
+    for extension in ["crawform", "rs"] {
+        let there = folder.join(format!("{stem}.{extension}"));
+        if there.exists() {
+            return Err(format!("`{}` already exists", there.display()));
+        }
+    }
+    let caption = crawrad_codegen::tipo_do_form(&stem);
+    let reg = crawrad_registry::Registry::builtin();
+    let form = write_new_form(folder, &stem, &caption, &reg)?;
+    Ok((form.path, form.warning))
+}
+
+/// `FormSettings` as `form_settings`; a name already so stays as it is.
+fn snake_case(name: &str) -> String {
+    let mut out = String::new();
+    let mut after_lower = false;
+    for c in name.trim().chars() {
+        if c.is_ascii_uppercase() && after_lower {
+            out.push('_');
+        }
+        after_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
+        out.push(c.to_ascii_lowercase());
+    }
+    out
+}
+
+fn write_new_form(
+    folder: &Path,
+    stem: &str,
+    caption: &str,
+    reg: &crawrad_registry::Registry,
+) -> Result<CreatedForm, String> {
+    std::fs::create_dir_all(folder).map_err(|e| format!("Failed to create folder: {e}"))?;
     let dest = folder.join(format!("{stem}.crawform"));
-    let mut doc = crawrad_ir::Document::new(&stem, "Form");
+    let mut doc = crawrad_ir::Document::new(stem, "Form");
     if let Some(mut root) = reg.instantiate(
         "Form",
         doc.root.clone(),
         crawrad_ir::Rect::new(0.0, 0.0, 640.0, 420.0),
     ) {
-        root.set_text(&caption);
+        root.set_text(caption);
         doc.nodes.insert(doc.root.clone(), root);
     }
     let json = doc

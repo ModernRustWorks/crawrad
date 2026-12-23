@@ -83,7 +83,8 @@ impl McpServer {
         cx: &mut Cx,
         args: &Value,
     ) -> ToolCallResult {
-        let (a, form) = crawrad_mcp::project_tool::create_form(app.raiz_projeto(), args);
+        let create = crawrad_project::creation::create_named_form;
+        let (a, form) = crawrad_mcp::project_tool::create_form(app.raiz_projeto(), args, create);
         if let Some(form) = form {
             let _ = app.abrir_formulario(cx, &form);
         }
@@ -96,8 +97,7 @@ impl McpServer {
         _cx: &mut Cx,
         args: &Value,
     ) -> ToolCallResult {
-        let root = app.raiz_projeto();
-        let (a, gone) = crawrad_mcp::project_tool::delete_file(root.as_deref(), args);
+        let (a, gone) = crawrad_mcp::project_tool::delete_file(app.raiz_projeto().as_deref(), args);
         if let Some(gone) = gone {
             app.close_editor_buffer(&gone);
         }

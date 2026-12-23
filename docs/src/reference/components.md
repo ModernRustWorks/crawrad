@@ -1808,6 +1808,7 @@ Class `Panel` · born as `panel1` · targets: all
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
 | `OnMouseWheel` | `fn(&mut self)` |
 | `OnResize` | `fn(&mut self)` |
+| `OnShowForm` | `fn(&mut self)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### PopupMenu

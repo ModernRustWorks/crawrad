@@ -904,7 +904,14 @@ fn a_two_form_makepad_project_is_born_without_a_warning() {
     prepare_makepad_project(&dest);
     limpar_src(&dest);
     let reg = Registry::builtin();
-    let main = form("form_main");
+    let mut main = form("form_main");
+    let main_root = main.root.clone();
+    for (class, name) in [("Panel", "pnl_page"), ("Edit", "edit1")] {
+        let node = reg
+            .instantiate(class, name, Rect::new(8.0, 8.0, 90.0, 30.0))
+            .expect("the catalog instantiates");
+        main.add_child(&main_root, node).expect("enters");
+    }
     let mut order = form("form_order");
     let order_root = order.root.clone();
     order
@@ -950,7 +957,8 @@ fn a_two_form_makepad_project_is_born_without_a_warning() {
     let mut code = std::fs::read_to_string(&user).expect("the user's file");
     code.push_str(
         "\nimpl FormMain {\n    pub fn open_order(&mut self) {\n        \
-         crate::form_order_designer::FormOrder::default().push();\n    }\n}\n",
+         crate::form_order_designer::FormOrder::default().push();\n        \
+         crate::form_order_designer::FormOrder::default().show_in(\"pnl_page\");\n    }\n}\n",
     );
     std::fs::write(&user, code).expect("writes");
     // Only compiled: `open_order` is wired to nothing here, and rustc says so.

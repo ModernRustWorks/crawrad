@@ -35,6 +35,7 @@ pub fn after_widgets(
     reg: &crawrad_registry::Registry,
     doc: &Document,
     emitted: &[&Node],
+    hosts_pages: bool,
 ) -> Result<String, Erro> {
     let mut checks = String::new();
     // the last drawn is the one on top
@@ -75,9 +76,15 @@ pub fn after_widgets(
         Some(name) => format!("\"{name}\""),
         None => "\"arrow\"".to_string(),
     };
+    // over a form shown in a Panel, that form already chose the cursor
+    let on_page = if hosts_pages {
+        " && !crawrad_runtime_makepad::pages::took_pointer()"
+    } else {
+        ""
+    };
     Ok(format!(
         "        // the Cursor of the control under the pointer, or the form's\n\
-         \x20       if let Event::MouseMove(e) = event {{\n\
+         \x20       if let Event::MouseMove(e) = event{on_page} {{\n\
          \x20           let mut cursor: Option<&str> = None;\n\
          {checks}\
          \x20           crawrad_runtime_makepad::cursor::show(cx, cursor.unwrap_or({over_none}));\n\
