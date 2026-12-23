@@ -31,7 +31,7 @@ live_design! {
         flow: Right,
         align: { y: 0.5 }
         padding: { left: (CRAWRAD_ESPACO_S), right: (CRAWRAD_FOLGA_DA_BARRA) }
-        marca = <CrawradRowGlyph> {}
+        marca = <CrawradDrawnRowChevron> {}
         nome = <CrawradGroupLabel> {
             margin: { top: 0., bottom: 0. }
         }

@@ -61,6 +61,7 @@
 #![forbid(unsafe_code)]
 
 pub mod canvas;
+pub mod dialog_fields;
 pub mod fraction;
 pub mod manifest;
 pub mod pieces;

@@ -1272,6 +1272,16 @@ pub(crate) fn slot_path(slot: inspector::Slot) -> &'static [LiveId] {
     }
 }
 
+/// Where the icon of a row's button is drawn: over the button.
+pub(crate) fn face_path(slot: inspector::Slot) -> &'static [LiveId] {
+    match slot {
+        inspector::Slot::Fold => id!(fold_face),
+        inspector::Slot::Clear => id!(clear_face),
+        _ => id!(button_face),
+    }
+}
+
+pub(crate) use crawrad_project::icon_strip::chrome_of_row;
 pub(crate) use crawrad_runtime_makepad::picks::{clicked_row, palette_class as classe_arrastada};
 pub(crate) use crawrad_runtime_makepad::segment_list::rect_of as xywh;
 

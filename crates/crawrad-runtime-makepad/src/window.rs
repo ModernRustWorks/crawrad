@@ -45,8 +45,26 @@ pub fn on_screen(geom: &makepad_widgets::makepad_platform::event::WindowGeom) ->
 pub fn centre_in_physical_pixels(
     geom: &makepad_widgets::makepad_platform::event::WindowGeom,
 ) -> (f64, f64) {
-    let r = on_screen(geom);
+    let r = placed(geom);
     (r.x + r.width / 2.0, r.y + r.height / 2.0)
+}
+
+/// Where the window is now, in physical pixels.
+///
+/// The system says it. `geom` answers only when the system cannot: under an interface
+/// zoom its `dpi_factor` is the zoomed one and its `outer_size` is not, so the two
+/// multiplied are not the window, and a maximized IDE looked restored.
+pub fn placed(geom: &makepad_widgets::makepad_platform::event::WindowGeom) -> ScreenRect {
+    crawrad_os::main_window_rect().unwrap_or_else(|| on_screen(geom))
+}
+
+/// Whether a window fills the work area, 2 px of DPI rounding allowed.
+fn covers(window: ScreenRect, work: ScreenRect) -> bool {
+    let near = |a: f64, b: f64| (a - b).abs() <= 2.0;
+    near(window.x, work.x)
+        && near(window.y, work.y)
+        && near(window.width, work.width)
+        && near(window.height, work.height)
 }
 
 /// A window moved or sized from OUTSIDE its title-bar button — dragged, snapped,
@@ -61,15 +79,11 @@ pub fn followed(event: &Event, maximized: &mut bool, restore_to: &mut Option<Scr
     let Event::WindowGeomChange(change) = event else {
         return false;
     };
-    let now = on_screen(&change.new_geom);
+    let now = placed(&change.new_geom);
     let Some(area) = crawrad_os::monitor_at(centre_in_physical_pixels(&change.new_geom)) else {
         return false;
     };
-    let (work, near) = (area.work, |a: f64, b: f64| (a - b).abs() <= 2.0);
-    let covers = near(now.x, work.x)
-        && near(now.y, work.y)
-        && near(now.width, work.width)
-        && near(now.height, work.height);
+    let covers = covers(now, area.work);
     if covers == *maximized {
         return false;
     }

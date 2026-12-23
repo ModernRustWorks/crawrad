@@ -97,7 +97,8 @@ live_design! {
     pub CRAWRAD_RAIO = 2.0
     // Standard rounding constant for buttons across the entire IDE.
     pub CRAWRAD_RAIO_BOTAO = 2.0
-    pub CRAWRAD_RAIO_GRADE = 0.0
+    // Never 0: Makepad's box has no inside then, and the border paints all of it.
+    pub CRAWRAD_RAIO_GRADE = 1.0
 
     pub CRAWRAD_CARD_RADIUS = 6.0
     pub CRAWRAD_CARD_GAP = 3.0

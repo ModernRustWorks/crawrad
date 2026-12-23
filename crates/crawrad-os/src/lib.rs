@@ -361,6 +361,43 @@ pub fn nudge_resize() -> bool {
     false
 }
 
+/// Where the main window is right now, in physical pixels, asked to the system.
+///
+/// A toolkit's own numbers may be in units an interface zoom has changed; these are
+/// not. `None` before the window exists, and where the system is not asked.
+#[cfg(any(feature = "full", feature = "window"))]
+#[cfg(target_os = "windows")]
+pub fn main_window_rect() -> Option<ScreenRect> {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+
+    let hwnd = main_window()?;
+    let mut r = RECT {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+    };
+    // SAFETY: `hwnd` is a window of this thread, found just now; the call writes the
+    // four numbers of `r`, which outlives it.
+    if unsafe { GetWindowRect(hwnd, &mut r) } == 0 {
+        return None;
+    }
+    Some(ScreenRect {
+        x: f64::from(r.left),
+        y: f64::from(r.top),
+        width: f64::from(r.right - r.left),
+        height: f64::from(r.bottom - r.top),
+    })
+}
+
+/// Where the main window is: only Windows is asked.
+#[cfg(any(feature = "full", feature = "window"))]
+#[cfg(not(target_os = "windows"))]
+pub fn main_window_rect() -> Option<ScreenRect> {
+    None
+}
+
 #[note("main-window")]
 #[cfg(any(feature = "full", feature = "window"))]
 #[cfg(target_os = "windows")]

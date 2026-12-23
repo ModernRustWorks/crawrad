@@ -208,16 +208,16 @@ live_design! {
                     caixa = <CrawradPropBar> {
                         swatch = <CrawradPropSwatch> {}
                         value = <CrawradPropInput> { width: Fill }
-                        button = <CrawradPropOpen> {}
+                        <CrawradPropDrawn> { button = <CrawradPropOpen> {} button_face = <CrawradIconFace> {} }
                     }
                 }
 
                 // The SECOND FORM of a row: summary plus opening button. `Items`, `Lines`.
                 RowOpen = <CrawradPropRow> {
                     caixa = <CrawradPropBar> {
-                        button = <CrawradPropOpen> {}
-                        cut = <CrawradPropValueBox> { value = <CrawradPropValue> {} }
-                        clear = <CrawradPropOpen> { visible: false } // a picture's `×`
+                        <CrawradPropDrawn> { button = <CrawradPropOpen> {} button_face = <CrawradIconFace> {} }
+                        cut = <CrawradPropValueBox> { margin: { left: (CRAWRAD_ESPACO_XS) } value = <CrawradPropValue> {} }
+                        clear_box = <CrawradPropDrawn> { visible: false, clear = <CrawradPropOpen> {} clear_face = <CrawradIconFace> {} } // a picture's `×`
                     }
                 }
 
@@ -228,7 +228,7 @@ live_design! {
                 // The THIRD FORM: summary plus inline expansion. `Margins`, `Anchors`.
                 RowFold = <CrawradPropRow> {
                     caixa = <CrawradPropBar> {
-                        fold = <CrawradPropFold> {}
+                        <CrawradPropDrawn> { fold = <CrawradPropFold> {} fold_face = <CrawradIconFace> {} }
                         value = <CrawradPropValue> {}
                     }
                 }
@@ -236,9 +236,9 @@ live_design! {
                 // The same, with the `…` button that opens: `Font`.
                 RowFoldOpen = <CrawradPropRow> {
                     caixa = <CrawradPropBar> {
-                        fold = <CrawradPropFold> {}
+                        <CrawradPropDrawn> { fold = <CrawradPropFold> {} fold_face = <CrawradIconFace> {} }
                         cut = <CrawradPropValueBox> { value = <CrawradPropValue> {} }
-                        button = <CrawradPropOpen> {}
+                        <CrawradPropDrawn> { button = <CrawradPropOpen> {} button_face = <CrawradIconFace> {} }
                     }
                 }
 

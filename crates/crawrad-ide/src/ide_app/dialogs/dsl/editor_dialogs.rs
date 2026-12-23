@@ -43,6 +43,7 @@ live_design! {
                                 margin: { top: (CRAWRAD_ITEMS_BOTOES_TOPO) }
                                 btn_new_item = <CrawradItemsButton> { text: "" }
                                 btn_new_subitem = <CrawradItemsButton> { text: "" }
+                                btn_separator = <CrawradItemsButton> { text: "" }
                                 btn_delete = <CrawradItemsButton> { text: "" }
                                 <View> { width: Fill, height: (CRAWRAD_ESPACO_L) }
                                 btn_move_up = <CrawradItemsButton> { text: "" }
@@ -61,6 +62,23 @@ live_design! {
                                             width: Fill, height: (CRAWRAD_CAMPO_ALTURA),
                                         }
                                     }
+                                    menu_fields = <View> {
+                                        visible: false, width: Fill, height: Fit, flow: Down, spacing: (CRAWRAD_ESPACO_M)
+                                        <CrawradFieldRow> {
+                                            <CrawradLabel> { width: 84, text: "ShortCut:" }
+                                            item_shortcut = <CrawradCampoDenso> { width: Fill, height: (CRAWRAD_CAMPO_ALTURA), empty_text: "Ctrl+O" }
+                                        }
+                                        <CrawradFieldRow> {
+                                            <CrawradLabel> { width: 84, text: "Action:" }
+                                            item_action = <CrawradPropDrop> { width: Fill }
+                                        }
+                                        <CrawradFieldRow> {
+                                            <CrawradLabel> { width: 84, text: "OnClick:" }
+                                            item_click = <CrawradButton> { width: Fill, text: "" }
+                                        }
+                                    }
+                                    list_fields = <View> {
+                                    width: Fill, height: Fit, flow: Down, spacing: (CRAWRAD_ESPACO_M)
                                     <CrawradFieldRow> {
                                         image_label = <CrawradLabel> { width: 84, text: "Image Index:" }
                                         item_image = <CrawradCampoDenso> {
@@ -68,6 +86,7 @@ live_design! {
                                         }
                                     }
                                     item_expanded = <CrawradOptionCheck> { text: "Expanded" }
+                                    }
                                     // What is NOT here: Selected/State Index and Enabled per item.
                                     props_note = <CrawradLabelMuted> {
                                         width: Fill, height: Fit,

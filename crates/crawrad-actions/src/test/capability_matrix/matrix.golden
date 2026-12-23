@@ -34,6 +34,7 @@ action.new                               .    .       .       .    .        .
 page.new                                 .    .       .       .    .        .    
 action.standard                          .    .       .       .    .        .    
 collection.add_all_fields                .    .       .       x    x        .    
+menu.set_items                           .    .       .       x    x        .    
 edit.lock_controls                       .    .       .       x    x        .    
 view.toggle_code                         .    .       .       x    x        .    
 view.toggle_form_source                  .    .       .       x    x        .    

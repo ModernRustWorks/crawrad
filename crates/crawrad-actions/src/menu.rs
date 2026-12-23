@@ -944,7 +944,25 @@ pub fn component_context_rows(name: &str, base_form: Option<&str>, ctx: &Context
         go.shortcut = Some(Cow::Owned(form.to_string()));
         out.push(go);
     }
-    out.push(action_row("inspector.show_events", None, Args::none(), ctx));
+    // Only what the component has: a MainMenu has items and no events, a Button the reverse
+    let node = ctx.ir().zip(ctx.sel().first().cloned());
+    let node = node.and_then(|(ir, id)| ir.node(&id));
+    if let Some(node) = node
+        && crate::action_list::has_items_editor(ctx.registry, &node.class)
+    {
+        let args = Args::text("node", node.id.clone());
+        let label = Some("Edit items\u{2026}");
+        out.push(action_row(
+            crate::inspector_model::ACTION_OPEN_COLLECTION,
+            label,
+            args,
+            ctx,
+        ));
+    }
+    let desc = node.and_then(|n| ctx.registry.get(&n.class));
+    if desc.is_none_or(|d| !d.events.is_empty()) {
+        out.push(action_row("inspector.show_events", None, Args::none(), ctx));
+    }
     out.push(Row::rule());
     for id in ["edit.delete", "inspector.rename"] {
         let mut row = action_row(id, None, Args::none(), ctx);

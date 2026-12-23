@@ -441,7 +441,7 @@ live_design! {
                                     flow: Right, align: { y: 0.5 },
                                     spacing: (CRAWRAD_ESPACO_S),
                                     opt_cs_preset_lbl = <CrawradLabelMuted> { width: Fit, height: Fit, text: "Color Theme Preset:" }
-                                    opt_cs_preset = <CrawradOptionDrop> { width: 220.0 }
+                                    opt_cs_preset = <CrawradOptionDrop> { width: Fill }
                                     opt_cs_reset_btn = <CrawradButton> { width: 110.0, height: 26.0, text: "Reset Default" }
                                     // A scheme that can leave this machine, and come back (#164).
                                     opt_cs_export_btn = <CrawradButton> { width: 90.0, height: 26.0, text: "Export..." }
@@ -465,19 +465,19 @@ live_design! {
                                             spacing: 6.0,
 
                                             <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_kw_lbl = <CrawradOptionColorLabel> { text: "Keywords:" }
-                                                opt_cs_kw_sw = <CrawradColorPatch> {} opt_cs_kw_val = <CrawradOptionColorInput> {} opt_cs_kw_more = <CrawradPropOpen> {} }
+                                                opt_cs_kw_sw = <CrawradColorPatch> {} opt_cs_kw_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_kw_more = <CrawradPropOpen> {} opt_cs_kw_face = <CrawradIconFace> {} } }
                                                 opt_cs_kw_err = <CrawradSchemeError> {} }
                                             <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_type_lbl = <CrawradOptionColorLabel> { text: "Types:" }
-                                                opt_cs_type_sw = <CrawradColorPatch> {} opt_cs_type_val = <CrawradOptionColorInput> {} opt_cs_type_more = <CrawradPropOpen> {} }
+                                                opt_cs_type_sw = <CrawradColorPatch> {} opt_cs_type_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_type_more = <CrawradPropOpen> {} opt_cs_type_face = <CrawradIconFace> {} } }
                                                 opt_cs_type_err = <CrawradSchemeError> {} }
                                             <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_fn_lbl = <CrawradOptionColorLabel> { text: "Functions:" }
-                                                opt_cs_fn_sw = <CrawradColorPatch> {} opt_cs_fn_val = <CrawradOptionColorInput> {} opt_cs_fn_more = <CrawradPropOpen> {} }
+                                                opt_cs_fn_sw = <CrawradColorPatch> {} opt_cs_fn_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_fn_more = <CrawradPropOpen> {} opt_cs_fn_face = <CrawradIconFace> {} } }
                                                 opt_cs_fn_err = <CrawradSchemeError> {} }
                                             <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_id_lbl = <CrawradOptionColorLabel> { text: "Identifiers:" }
-                                                opt_cs_id_sw = <CrawradColorPatch> {} opt_cs_id_val = <CrawradOptionColorInput> {} opt_cs_id_more = <CrawradPropOpen> {} }
+                                                opt_cs_id_sw = <CrawradColorPatch> {} opt_cs_id_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_id_more = <CrawradPropOpen> {} opt_cs_id_face = <CrawradIconFace> {} } }
                                                 opt_cs_id_err = <CrawradSchemeError> {} }
                                             <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_num_lbl = <CrawradOptionColorLabel> { text: "Numbers:" }
-                                                opt_cs_num_sw = <CrawradColorPatch> {} opt_cs_num_val = <CrawradOptionColorInput> {} opt_cs_num_more = <CrawradPropOpen> {} }
+                                                opt_cs_num_sw = <CrawradColorPatch> {} opt_cs_num_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_num_more = <CrawradPropOpen> {} opt_cs_num_face = <CrawradIconFace> {} } }
                                                 opt_cs_num_err = <CrawradSchemeError> {} }
                                         }
 
@@ -488,16 +488,16 @@ live_design! {
                                             spacing: 6.0,
 
                                             <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_str_lbl = <CrawradOptionColorLabel> { text: "Strings:" }
-                                                opt_cs_str_sw = <CrawradColorPatch> {} opt_cs_str_val = <CrawradOptionColorInput> {} opt_cs_str_more = <CrawradPropOpen> {} }
+                                                opt_cs_str_sw = <CrawradColorPatch> {} opt_cs_str_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_str_more = <CrawradPropOpen> {} opt_cs_str_face = <CrawradIconFace> {} } }
                                                 opt_cs_str_err = <CrawradSchemeError> {} }
                                             <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_com_lbl = <CrawradOptionColorLabel> { text: "Comments:" }
-                                                opt_cs_com_sw = <CrawradColorPatch> {} opt_cs_com_val = <CrawradOptionColorInput> {} opt_cs_com_more = <CrawradPropOpen> {} }
+                                                opt_cs_com_sw = <CrawradColorPatch> {} opt_cs_com_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_com_more = <CrawradPropOpen> {} opt_cs_com_face = <CrawradIconFace> {} } }
                                                 opt_cs_com_err = <CrawradSchemeError> {} }
                                             <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_delim_lbl = <CrawradOptionColorLabel> { text: "Delimiters:" }
-                                                opt_cs_delim_sw = <CrawradColorPatch> {} opt_cs_delim_val = <CrawradOptionColorInput> {} opt_cs_delim_more = <CrawradPropOpen> {} }
+                                                opt_cs_delim_sw = <CrawradColorPatch> {} opt_cs_delim_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_delim_more = <CrawradPropOpen> {} opt_cs_delim_face = <CrawradIconFace> {} } }
                                                 opt_cs_delim_err = <CrawradSchemeError> {} }
                                             <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_bg_lbl = <CrawradOptionColorLabel> { text: "Background:" }
-                                                opt_cs_bg_sw = <CrawradColorPatch> {} opt_cs_bg_val = <CrawradOptionColorInput> {} opt_cs_bg_more = <CrawradPropOpen> {} }
+                                                opt_cs_bg_sw = <CrawradColorPatch> {} opt_cs_bg_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_bg_more = <CrawradPropOpen> {} opt_cs_bg_face = <CrawradIconFace> {} } }
                                                 opt_cs_bg_err = <CrawradSchemeError> {} }
                                         }
                                     }
@@ -516,13 +516,13 @@ live_design! {
                                         spacing: 6.0,
 
                                         <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_diag_err_lbl = <CrawradOptionColorLabel> { text: "Error:" }
-                                            opt_cs_diag_err_sw = <CrawradColorPatch> {} opt_cs_diag_err_val = <CrawradOptionColorInput> {} opt_cs_diag_err_more = <CrawradPropOpen> {} }
+                                            opt_cs_diag_err_sw = <CrawradColorPatch> {} opt_cs_diag_err_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_diag_err_more = <CrawradPropOpen> {} opt_cs_diag_err_face = <CrawradIconFace> {} } }
                                             opt_cs_diag_err_err = <CrawradSchemeError> {} }
                                         <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_diag_warn_lbl = <CrawradOptionColorLabel> { text: "Warning:" }
-                                            opt_cs_diag_warn_sw = <CrawradColorPatch> {} opt_cs_diag_warn_val = <CrawradOptionColorInput> {} opt_cs_diag_warn_more = <CrawradPropOpen> {} }
+                                            opt_cs_diag_warn_sw = <CrawradColorPatch> {} opt_cs_diag_warn_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_diag_warn_more = <CrawradPropOpen> {} opt_cs_diag_warn_face = <CrawradIconFace> {} } }
                                             opt_cs_diag_warn_err = <CrawradSchemeError> {} }
                                         <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_diag_info_lbl = <CrawradOptionColorLabel> { text: "Info:" }
-                                            opt_cs_diag_info_sw = <CrawradColorPatch> {} opt_cs_diag_info_val = <CrawradOptionColorInput> {} opt_cs_diag_info_more = <CrawradPropOpen> {} }
+                                            opt_cs_diag_info_sw = <CrawradColorPatch> {} opt_cs_diag_info_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_diag_info_more = <CrawradPropOpen> {} opt_cs_diag_info_face = <CrawradIconFace> {} } }
                                             opt_cs_diag_info_err = <CrawradSchemeError> {} }
                                     }
                                     <View> {
@@ -531,13 +531,13 @@ live_design! {
                                         spacing: 6.0,
 
                                         <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_diag_err_band_lbl = <CrawradOptionColorLabel> { text: "Error band:" }
-                                            opt_cs_diag_err_band_sw = <CrawradColorPatch> {} opt_cs_diag_err_band_val = <CrawradOptionColorInput> {} opt_cs_diag_err_band_more = <CrawradPropOpen> {} }
+                                            opt_cs_diag_err_band_sw = <CrawradColorPatch> {} opt_cs_diag_err_band_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_diag_err_band_more = <CrawradPropOpen> {} opt_cs_diag_err_band_face = <CrawradIconFace> {} } }
                                             opt_cs_diag_err_band_err = <CrawradSchemeError> {} }
                                         <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_diag_warn_band_lbl = <CrawradOptionColorLabel> { text: "Warning band:" }
-                                            opt_cs_diag_warn_band_sw = <CrawradColorPatch> {} opt_cs_diag_warn_band_val = <CrawradOptionColorInput> {} opt_cs_diag_warn_band_more = <CrawradPropOpen> {} }
+                                            opt_cs_diag_warn_band_sw = <CrawradColorPatch> {} opt_cs_diag_warn_band_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_diag_warn_band_more = <CrawradPropOpen> {} opt_cs_diag_warn_band_face = <CrawradIconFace> {} } }
                                             opt_cs_diag_warn_band_err = <CrawradSchemeError> {} }
                                         <CrawradSchemeField> { <CrawradOptionColorRow> { opt_cs_diag_info_band_lbl = <CrawradOptionColorLabel> { text: "Info band:" }
-                                            opt_cs_diag_info_band_sw = <CrawradColorPatch> {} opt_cs_diag_info_band_val = <CrawradOptionColorInput> {} opt_cs_diag_info_band_more = <CrawradPropOpen> {} }
+                                            opt_cs_diag_info_band_sw = <CrawradColorPatch> {} opt_cs_diag_info_band_val = <CrawradOptionColorInput> {} <CrawradPropDrawn> { opt_cs_diag_info_band_more = <CrawradPropOpen> {} opt_cs_diag_info_band_face = <CrawradIconFace> {} } }
                                             opt_cs_diag_info_band_err = <CrawradSchemeError> {} }
                                     }
                                 }

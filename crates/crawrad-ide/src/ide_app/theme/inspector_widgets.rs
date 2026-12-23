@@ -180,7 +180,7 @@ live_design! {
         }
         text: ""
     }
-    pub CrawradPropDrop = <DropDown> {
+    pub CrawradPropDrop = <CrawradDropDown> {
         width: (CRAWRAD_COLUNA_VALOR), height: (CRAWRAD_CAMPO_ALTURA),
         margin: 0.,
         // O `top` acompanha o `CrawradPropInput`: sem ele este molde RESETA o
@@ -312,6 +312,9 @@ live_design! {
         width: Fill, height: Fill, margin: 0., padding: 0., text: ""
         draw_bg: { color: #0000, color_hover: #ffffff22, color_down: #ffffff44, color_focus: #0000, border_size: 0.0 }
     }
+
+    // The place of a row's button: the button, and its drawing over it.
+    pub CrawradPropDrawn = <View> { width: (CRAWRAD_ALVO_LINHA), height: (CRAWRAD_ALVO_LINHA), flow: Overlay }
 
     pub CrawradPropFold = <CrawradPropOpen> {
         draw_bg: {
