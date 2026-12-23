@@ -1818,3 +1818,60 @@ fn a_control_cut_off_marks_the_frame_edge_along_its_span() {
         2
     );
 }
+
+/// **A control on top of another covers its words too.** The layers are by
+/// kind, so without a new start the text of the one below came out over the
+/// box of the one above.
+#[test]
+fn a_control_over_another_starts_the_layers_again() {
+    let mut doc = documento_com_irmao();
+    let mut raised = |id: &str, class: &str, rect: RectIr| {
+        doc.add_child(
+            "form",
+            crawrad_ir::Node::new(id, class).with_prop("rect", Value::Rect(rect)),
+        )
+        .expect("the control enters the root");
+        let mut rt = MakepadRuntime::new();
+        rt.open(&doc).expect("the document opens");
+        let steps = draw_program(
+            &draw_order(&rt.ordem, &rt.ctls, crawrad_runtime::Mode::Design),
+            &rt.ctls,
+        );
+        super::raised_steps(&steps, &rt.ctls)
+            .into_iter()
+            .map(|index| match steps[index] {
+                Step::Paint(id) | Step::Overlay(id) => id.to_string(),
+            })
+            .collect::<Vec<_>>()
+    };
+    // `button3` is inside the box it is painted over: nothing is hidden
+    assert!(raised("Edit2", "Edit", RectIr::new(300.0, 60.0, 120.0, 24.0)).is_empty());
+    // side by side, edge on edge, is not over
+    assert!(raised("Edit3", "Edit", RectIr::new(420.0, 20.0, 50.0, 24.0)).is_empty());
+    let over = raised("Panel1", "Panel", RectIr::new(290.0, 10.0, 200.0, 100.0));
+    assert_eq!(over, ["Panel1"]);
+}
+
+/// `Visible = false` hides a control and what is inside it when the form
+/// runs; in the designer it stays, or nobody could select it again.
+#[test]
+fn a_hidden_container_is_drawn_only_in_the_designer() {
+    let mut doc = documento_com_irmao();
+    doc.node_mut("ScrollBox1")
+        .expect("the container")
+        .props
+        .insert("visible".into(), Value::Bool(false));
+    let mut rt = MakepadRuntime::new();
+    rt.open(&doc).expect("the document opens");
+    let drawn = |mode| {
+        draw_order(&rt.ordem, &rt.ctls, mode)
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        drawn(crawrad_runtime::Mode::Design),
+        ["ScrollBox1", "button3", "Edit1"]
+    );
+    assert_eq!(drawn(crawrad_runtime::Mode::Live), ["Edit1"]);
+}

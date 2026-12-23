@@ -17,6 +17,7 @@
 // important as the one in ADR 0002.
 #![forbid(unsafe_code)]
 
+pub mod accent;
 pub mod drawing;
 /// **THE DRAWING VOCABULARY** — how a component paints itself, in data.
 ///
@@ -44,6 +45,7 @@ pub mod text_margin;
 pub mod translation_key;
 pub mod value;
 
+pub use accent::{accent_color, mark_size};
 pub use binding::{BindingDef, BindingMode};
 pub use contract::{ContractError, PropKey};
 pub use handler_name::{

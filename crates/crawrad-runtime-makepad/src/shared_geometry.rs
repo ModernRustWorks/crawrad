@@ -136,6 +136,10 @@ pub const FIELD_RADIUS: f64 = 5.0;
 /// is from the field's right one.
 pub const CARET: (f32, f32, f32) = (9.0, 6.0, 18.0);
 
+/// The diameter of the knob of a slider that has one, and how thick its
+/// groove is.
+pub const KNOB: (f32, f32) = (16.0, 8.0);
+
 /// Width of the pair of arrows of a `SpinEdit`, which stand side by side.
 pub const SPIN_STEPS: f32 = 32.0;
 

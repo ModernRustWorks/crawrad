@@ -18,6 +18,7 @@ pub fn track_bar() -> ComponentDesc {
             Props::orientation("Horizontal"),
             Props::page_size(2),
             Props::makepad_slider_look("Minimal"),
+            Props::makepad_accent_color(),
         ],
         events: [
             Events::CHANGE,

@@ -1,6 +1,6 @@
 //! Where the designer draws a TrackBar's value.
 
-use super::{look_parts, parts};
+use super::{knob_parts, look_parts, parts};
 use crawrad_ir::Value;
 use makepad_widgets::{Rect, dvec2};
 use std::collections::BTreeMap;
@@ -94,4 +94,33 @@ fn a_vertical_bar_ignores_the_look() {
     let mut props = look("Round", 5);
     props.insert("orientation".to_string(), Value::Enum("Vertical".into()));
     assert!(look_parts(r, &props).is_none());
+}
+
+/// `Knob`: whole at both ends, and the groove runs from side to side.
+#[test]
+fn the_knob_stays_whole_at_both_ends() {
+    let r = Rect {
+        pos: dvec2(10.0, 0.0),
+        size: dvec2(116.0, 16.0),
+    };
+    let at = |position| knob_parts(r, &look("Knob", position), 1.0).expect("knob");
+    let (groove, filled, knob) = at(0);
+    assert_eq!(
+        (groove.pos.x, groove.size.x, groove.size.y),
+        (10.0, 116.0, 8.0)
+    );
+    assert_eq!((knob.pos.x, knob.size.x, filled.size.x), (10.0, 16.0, 8.0));
+    let (_, filled, knob) = at(10);
+    assert_eq!(knob.pos.x + knob.size.x, 126.0);
+    assert_eq!(filled.size.x, 108.0);
+    assert!(knob_parts(r, &look("Box", 5), 1.0).is_none());
+
+    let mut props = look("Knob", 0);
+    props.insert("orientation".to_string(), Value::Enum("Vertical".into()));
+    let tall = Rect {
+        pos: dvec2(0.0, 0.0),
+        size: dvec2(16.0, 116.0),
+    };
+    let (_, _, knob) = knob_parts(tall, &props, 1.0).expect("knob");
+    assert_eq!(knob.pos.y + knob.size.y, 116.0, "zero is at the bottom");
 }

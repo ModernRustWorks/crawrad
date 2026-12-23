@@ -229,3 +229,58 @@ fn the_range_follows_the_form_at_run_time() {
         "apply_over ({apply_idx}) must come before set_value ({set_idx})"
     );
 }
+
+/// `Knob` is our own slider; the accent goes by the name each slider gives it.
+#[test]
+fn the_accent_reaches_every_look() {
+    let doc = Document::new("form_main", "Form");
+    let reg = Registry::builtin();
+    let mut node = Node::new("tb_1", "TrackBar");
+    node.set_name("tb_1");
+    let yellow = crawrad_ir::Color::rgb(0xF2, 0xBC, 0x4A);
+    node.props
+        .insert("makepad.AccentColor".into(), Value::Color(yellow));
+    for (look, widget, says) in [
+        ("Minimal", "<SliderMinimal>", " val_color: "),
+        ("Box", "<Slider>", " val_color: "),
+        ("Round", "<SliderRound>", " val_color_2: "),
+        ("Knob", "<CrawradKnobSlider>", " accent: "),
+    ] {
+        node.props
+            .insert("makepad.look".into(), Value::Enum(look.into()));
+        let dsl = TrackBarCodegen
+            .emit_dsl(&doc, &reg, &node, 0.0, 0.0, 150.0, 16.0)
+            .expect("emit_dsl");
+        assert!(dsl.contains(widget), "{look}: {dsl}");
+        assert!(dsl.contains(says), "{look}: {dsl}");
+    }
+}
+
+/// A check box and a radio button keep Makepad's own mark until they are told
+/// of a colour or of a size.
+#[test]
+fn a_mark_says_its_colour_and_its_size() {
+    use crate::targets::makepad::components::{checkbox, radio_button};
+    let mut node = Node::new("n", "CheckBox");
+    node.set_name("n");
+    let both = |node: &Node| {
+        [checkbox::emit_dsl, radio_button::emit_dsl]
+            .map(|emit| emit(node, 0.0, 0.0, 100.0, 20.0).expect("emit_dsl"))
+    };
+    let [check, radio] = both(&node);
+    assert!(check.contains("<CheckBox>") && radio.contains("<RadioButton>"));
+    assert!(!check.contains("draw_bg") && !radio.contains("draw_bg"));
+    node.props.insert(
+        "makepad.AccentColor".into(),
+        Value::Color(crawrad_ir::Color::rgb(0xF2, 0xBC, 0x4A)),
+    );
+    node.props.insert("makepad.BoxSize".into(), Value::Int(16));
+    node.props.insert("makepad.BoxGap".into(), Value::Int(9));
+    let [check, radio] = both(&node);
+    assert!(check.contains("<CrawradAccentCheckBox>"), "{check}");
+    assert!(radio.contains("<CrawradAccentRadioButton>"), "{radio}");
+    for dsl in [check, radio] {
+        assert!(dsl.contains("size: 16.0"), "{dsl}");
+        assert!(dsl.contains("left: 19.0"), "words at 25: {dsl}");
+    }
+}

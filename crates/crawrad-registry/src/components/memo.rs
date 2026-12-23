@@ -26,6 +26,7 @@ pub fn memo() -> ComponentDesc {
                 SCROLL_BARS,
                 Category::Appearance,
             ),
+            Props::makepad_text_margin(),
         ],
         events: [Events::CHANGE],
     );

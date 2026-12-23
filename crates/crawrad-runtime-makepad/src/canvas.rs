@@ -618,7 +618,7 @@ pub fn draw_order<'a>(
     let visiveis = || {
         ordem
             .iter()
-            .filter(|id| ctls.get(*id).is_some_and(|c| c.visible))
+            .filter(|id| ctls.contains_key(*id) && (!modo.is_live() || is_shown(ctls, id)))
     };
     let selos: Vec<&NodeId> = if modo.is_live() {
         Vec::new()
@@ -631,6 +631,20 @@ pub fn draw_order<'a>(
         .filter(|id| ctls.get(*id).is_some_and(|c| e_visual(&c.class)))
         .chain(selos)
         .collect()
+}
+
+/// Whether the application shows a control: it and every container around it
+/// are visible.
+fn is_shown(ctls: &std::collections::BTreeMap<NodeId, MakepadCtl>, id: &NodeId) -> bool {
+    let mut at = ctls.get(id);
+    for _ in 0..64 {
+        match at {
+            Some(c) if !c.visible => return false,
+            Some(c) if c.parent != *id => at = ctls.get(&c.parent),
+            _ => return true,
+        }
+    }
+    true
 }
 
 #[note("canvas-step")]
@@ -672,6 +686,34 @@ pub fn draw_program<'a>(
         steps.push(Step::Overlay(top));
     }
     steps
+}
+
+/// The steps that begin over something already painted: a control on top of
+/// another that is not its container. Each of them starts the layers again.
+pub fn raised_steps(
+    steps: &[Step<'_>],
+    ctls: &std::collections::BTreeMap<NodeId, MakepadCtl>,
+) -> Vec<usize> {
+    let mut raised = Vec::new();
+    // painted since the layers last began
+    let mut below: Vec<&NodeId> = Vec::new();
+    for (index, step) in steps.iter().enumerate() {
+        let Step::Paint(id) = step else { continue };
+        let Some(c) = ctls.get(*id) else { continue };
+        let covers = below.iter().any(|under| {
+            ctls.get(*under).is_some_and(|u| meet(c.rect, u.rect)) && !is_inside(ctls, id, under)
+        });
+        if covers {
+            raised.push(index);
+            below.clear();
+        }
+        below.push(id);
+    }
+    raised
+}
+
+fn meet(a: RectIr, b: RectIr) -> bool {
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
 
 #[note("canvas-is-inside")]
@@ -1375,7 +1417,12 @@ pub(crate) fn paint_controls(
     paper: [f32; 4],
 ) {
     let scene = Scene::new(ctls).on_paper(paper);
-    for passo in draw_program(&draw_order(ordem, ctls, modo), ctls) {
+    let steps = draw_program(&draw_order(ordem, ctls, modo), ctls);
+    let raised = raised_steps(&steps, ctls);
+    for (index, passo) in steps.into_iter().enumerate() {
+        if raised.contains(&index) {
+            p.raise_layers();
+        }
         let (Step::Paint(id) | Step::Overlay(id)) = passo;
         let Some(c) = ctls.get(id) else { continue };
         let request = Clipped::of_control(c, forma);
@@ -1725,7 +1772,9 @@ impl Widget for DesignCanvas {
         // puts the `ScrollBox` bar AFTER its children.
         if read_only {
             paint_clipped(&mut p, Some(papel), |p| {
-                paint_controls(p, &ctls, &ordem, modo, forma, form_font.as_ref(), paper);
+                // a preview shows the form as it runs
+                let running = crawrad_runtime::Mode::Live;
+                paint_controls(p, &ctls, &ordem, running, forma, form_font.as_ref(), paper);
             });
         } else {
             paint_controls(

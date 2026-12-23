@@ -34,6 +34,7 @@ pub mod link_label;
 pub mod list_box;
 pub mod list_view;
 pub mod main_menu;
+mod mark;
 pub mod mask_edit;
 pub mod memo;
 pub mod message_dialog;

@@ -45,15 +45,16 @@ impl ComponentDrawing for Desenho {
         // screenshot of `TListBox` in a classic RAD IDE sent by the owner — that is why it measures
         // against the box minus the frame, and not against the text inset.
         let caixa = crate::canvas::shrink(r, 1.0);
+        let side = crawrad_ir::text_margin(&c.props) - 1.0;
         let altura = p.medida(ALTURA_DA_LINHA).max(6.0) as f32;
         // How many lines fit is measured on the area that the TEXT will receive, and not
         // on the box: measuring on the box caused the last line to be clipped **without** the
         // bar appearing, which is the worst of both worlds — content disappears and
         // nothing indicates that it exists.
-        let cabem = lines_that_fit(text_area(p, caixa).size.y as f32, altura);
+        let cabem = lines_that_fit(text_area(p, caixa, side).size.y as f32, altura);
         let barras = scroll_bars_of(p, c, &linhas, caixa, linhas.len() > cabem);
         let sobrou = paint_inner_bars(p, caixa, barras, 0.0);
-        let dentro = text_area(p, sobrou);
+        let dentro = text_area(p, sobrou, side);
         p.content(
             dentro,
             &Content {
@@ -69,8 +70,8 @@ impl ComponentDrawing for Desenho {
 
 /// Where the lines go inside the frame: as Makepad's `TextInput` pads them,
 /// 6 from the field's side and 3 from its top, one of each being the frame.
-fn text_area(p: &Brush, inner: Rect) -> Rect {
-    let (side, top) = (p.medida(5.0), p.medida(2.0));
+fn text_area(p: &Brush, inner: Rect, side: f32) -> Rect {
+    let (side, top) = (p.medida(side.max(0.0)), p.medida(2.0));
     Rect {
         pos: inner.pos + makepad_widgets::dvec2(side, top),
         size: makepad_widgets::dvec2(
