@@ -261,19 +261,78 @@ pub enum PaintCommand {
         color: [u8; 4],
         width: f32,
     },
-    /// Text with its top-left corner at `(x, y)`.
+    /// A line of text, its top at `y`.
     Text {
         text: String,
         x: f32,
         y: f32,
         color: [u8; 4],
         size: f32,
+        bold: bool,
+        mono: bool,
+        align: TextAlign,
+        /// The widest it may be, from `x` on; `None` is as wide as it is.
+        within: Option<f32>,
     },
+    /// A PNG or JPEG picture, stretched to the rectangle.
+    Image {
+        bytes: std::sync::Arc<[u8]>,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        /// How much of it shows: 1 is all, 0 is nothing.
+        alpha: f32,
+    },
+    /// Pieces side by side, placed together in the rectangle.
+    Row {
+        pieces: Vec<RowPiece>,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        align: TextAlign,
+    },
+}
+
+/// One piece of a row, from left to right.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RowPiece {
+    /// Text.
+    Text {
+        text: String,
+        color: [u8; 4],
+        size: f32,
+        bold: bool,
+        mono: bool,
+    },
+    /// A PNG or JPEG picture.
+    Image {
+        bytes: std::sync::Arc<[u8]>,
+        w: f32,
+        h: f32,
+        /// How much of it shows: 1 is all, 0 is nothing.
+        alpha: f32,
+    },
+    /// Nothing, this wide.
+    Space(f32),
+}
+
+/// Where a line of text is from the `x` it is drawn at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextAlign {
+    /// It starts at `x`.
+    #[default]
+    Left,
+    /// `x` is its middle.
+    Center,
+    /// It ends at `x`.
+    Right,
 }
 
 /// **What a PaintBox's `OnPaint` draws on**: the box's own coordinates,
 /// `(0, 0)` at its top-left corner. The names are the Canvas 2D ones —
-/// `fill_rect`, `stroke_rect`, `move_to`, `line_to`, `fill_text` — with
+/// `fill_rect`, `stroke_rect`, `move_to`, `line_to`, `fill_text`, `draw_image` — with
 /// colours as red, green, blue and alpha bytes (a `Color` converts).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Canvas {
@@ -283,7 +342,12 @@ pub struct Canvas {
     stroke: [u8; 4],
     line_width: f32,
     font_size: f32,
+    bold: bool,
+    mono: bool,
+    align: TextAlign,
+    alpha: f32,
     pen: (f32, f32),
+    row: Vec<RowPiece>,
     commands: Vec<PaintCommand>,
 }
 
@@ -298,7 +362,12 @@ impl Canvas {
             stroke: [0, 0, 0, 255],
             line_width: 1.0,
             font_size: 12.0,
+            bold: false,
+            mono: false,
+            align: TextAlign::Left,
+            alpha: 1.0,
             pen: (0.0, 0.0),
+            row: Vec::new(),
             commands: Vec::new(),
         }
     }
@@ -323,6 +392,17 @@ impl Canvas {
         self.stroke = color.into();
     }
 
+    /// How much of what is drawn from here on shows, pictures too: 1 is all of it,
+    /// 0 is nothing.
+    pub fn set_global_alpha(&mut self, alpha: f32) {
+        self.alpha = alpha.clamp(0.0, 1.0);
+    }
+
+    /// `color` with the alpha that `set_global_alpha` asked for.
+    fn faded(&self, [r, g, b, a]: [u8; 4]) -> [u8; 4] {
+        [r, g, b, (f32::from(a) * self.alpha).round() as u8]
+    }
+
     /// How wide outlines and lines are, in points.
     pub fn set_line_width(&mut self, width: f32) {
         self.line_width = width.max(0.0);
@@ -331,6 +411,22 @@ impl Canvas {
     /// The size of the text `fill_text` writes, in points.
     pub fn set_font_size(&mut self, size: f32) {
         self.font_size = size.max(1.0);
+    }
+
+    /// Whether the text is bold from here on.
+    pub fn set_font_bold(&mut self, bold: bool) {
+        self.bold = bold;
+    }
+
+    /// Whether every character is as wide as the others from here on, for a clock
+    /// or a counter that must not move. Monospaced text is never bold.
+    pub fn set_font_mono(&mut self, mono: bool) {
+        self.mono = mono;
+    }
+
+    /// Where the text is from the `x` it is drawn at, from here on.
+    pub fn set_text_align(&mut self, align: TextAlign) {
+        self.align = align;
     }
 
     /// A filled rectangle.
@@ -345,25 +441,25 @@ impl Canvas {
 
     /// A filled rectangle with rounded corners.
     pub fn fill_round_rect(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32) {
-        let fill = Some(self.fill);
+        let fill = Some(self.faded(self.fill));
         self.commands.push(PaintCommand::Rect { x, y, w, h, radius, fill, stroke: None });
     }
 
     /// A rounded rectangle's outline.
     pub fn stroke_round_rect(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32) {
-        let stroke = Some((self.stroke, self.line_width));
+        let stroke = Some((self.faded(self.stroke), self.line_width));
         self.commands.push(PaintCommand::Rect { x, y, w, h, radius, fill: None, stroke });
     }
 
     /// A filled circle.
     pub fn fill_circle(&mut self, x: f32, y: f32, r: f32) {
-        let fill = Some(self.fill);
+        let fill = Some(self.faded(self.fill));
         self.commands.push(PaintCommand::Circle { x, y, r, fill, stroke: None });
     }
 
     /// A circle's outline.
     pub fn stroke_circle(&mut self, x: f32, y: f32, r: f32) {
-        let stroke = Some((self.stroke, self.line_width));
+        let stroke = Some((self.faded(self.stroke), self.line_width));
         self.commands.push(PaintCommand::Circle { x, y, r, fill: None, stroke });
     }
 
@@ -375,15 +471,62 @@ impl Canvas {
     /// A line from the pen to `(x, y)`, where the pen then stays.
     pub fn line_to(&mut self, x: f32, y: f32) {
         let (x0, y0) = self.pen;
-        let (color, width) = (self.stroke, self.line_width);
+        let (color, width) = (self.faded(self.stroke), self.line_width);
         self.commands.push(PaintCommand::Line { x0, y0, x1: x, y1: y, color, width });
         self.pen = (x, y);
     }
 
-    /// Text in the fill colour, its top-left corner at `(x, y)`.
+    /// Text in the fill colour, its top at `y`; `x` is its left side, or what
+    /// `set_text_align` says.
     pub fn fill_text(&mut self, text: &str, x: f32, y: f32) {
-        let (color, size) = (self.fill, self.font_size);
-        self.commands.push(PaintCommand::Text { text: text.to_string(), x, y, color, size });
+        self.push_text(text, x, y, None);
+    }
+
+    /// Text aligned between `x` and `x + w`, ending in "…" when it is wider.
+    pub fn fill_text_within(&mut self, text: &str, x: f32, y: f32, w: f32) {
+        self.push_text(text, x, y, Some(w.max(0.0)));
+    }
+
+    /// A PNG or JPEG picture, stretched to the rectangle.
+    pub fn draw_image(&mut self, bytes: impl Into<std::sync::Arc<[u8]>>, x: f32, y: f32, w: f32, h: f32) {
+        self.commands.push(PaintCommand::Image { bytes: bytes.into(), x, y, w, h, alpha: self.alpha });
+    }
+
+    /// Adds text to the row being made, in the current colour, size and weight.
+    pub fn row_text(&mut self, text: &str) {
+        let (color, size, bold, mono) = (self.faded(self.fill), self.font_size, self.bold, self.mono);
+        self.row.push(RowPiece::Text { text: text.to_string(), color, size, bold, mono });
+    }
+
+    /// Adds a PNG or JPEG picture to the row being made.
+    pub fn row_image(&mut self, bytes: impl Into<std::sync::Arc<[u8]>>, w: f32, h: f32) {
+        self.row.push(RowPiece::Image { bytes: bytes.into(), w, h, alpha: self.alpha });
+    }
+
+    /// Adds room between two pieces of the row being made.
+    pub fn row_space(&mut self, w: f32) {
+        self.row.push(RowPiece::Space(w));
+    }
+
+    /// Draws the row: its pieces side by side, each in the middle of the
+    /// rectangle's height, and the whole of them where `set_text_align` says.
+    pub fn draw_row(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        let (pieces, align) = (std::mem::take(&mut self.row), self.align);
+        self.commands.push(PaintCommand::Row { pieces, x, y, w, h, align });
+    }
+
+    fn push_text(&mut self, text: &str, x: f32, y: f32, within: Option<f32>) {
+        self.commands.push(PaintCommand::Text {
+            text: text.to_string(),
+            x,
+            y,
+            color: self.faded(self.fill),
+            size: self.font_size,
+            bold: self.bold,
+            mono: self.mono,
+            align: self.align,
+            within,
+        });
     }
 
     /// What was drawn, in order.

@@ -98,7 +98,7 @@ impl MakepadComponentCodegen for BitBtnCodegen {
         let (caption, _modal_result) = bit_btn_caption_and_modal_result(node);
         let lit_cap = crate::literal(&caption);
         Ok(format!(
-            "            {field} = <Button> {{\n\
+            "            {field} = <CrawradButton> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               draw_bg: {{ color: (CRAWRAD_COLOR_BTN_BG) }},\n\

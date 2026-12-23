@@ -42,7 +42,7 @@ use crate::designer::{
 use crate::{MakepadCtl, MakepadRuntime, Transformacao};
 
 pub mod atlas;
-mod brush;
+pub(crate) mod brush;
 pub mod scroll;
 
 use atlas::PictureAtlas;
@@ -116,8 +116,26 @@ live_design! {
         // `uv` is the Rust field below: declaring it here too is a double
         // declaration the DSL gate catches.
         texture image: texture2d
+        fn row(self, y: float, tap: float) -> vec4 {
+            return self.at(vec2(self.pos.x - tap, y))
+                + self.at(vec2(self.pos.x, y))
+                + self.at(vec2(self.pos.x + tap, y));
+        }
+        // Never past the middle of the picture's last texel: beyond it the texture
+        // mixes in the picture beside this one. 2048 is `atlas::ATLAS_SIDE`
+        fn at(self, pos: vec2) -> vec4 {
+            let half = 0.5 / (2048.0 * self.uv.zw);
+            return sample2d(self.image, self.uv.xy + clamp(pos, half, vec2(1.0, 1.0) - half) * self.uv.zw);
+        }
         fn pixel(self) -> vec4 {
-            return sample2d(self.image, self.uv.xy + self.pos * self.uv.zw)
+            // Nine samples spread over the screen pixel: one alone skips texels when
+            // the picture is drawn smaller than it is, and a small icon comes out
+            // jagged
+            let tap = 1.0 / (3.0 * self.dpi_factor * max(self.rect_size, vec2(1.0, 1.0)));
+            let a = self.row(self.pos.y - tap.y, tap.x);
+            let b = self.row(self.pos.y, tap.x);
+            let c = self.row(self.pos.y + tap.y, tap.x);
+            return (a + b + c) / 9.0 * self.alpha
                 * CrawradCorners::cover(self.pos * self.rect_size, self.rect_size, self.radius);
         }
     }
@@ -386,6 +404,9 @@ pub struct DrawPicture {
     pub draw_super: DrawQuad,
     #[live]
     pub uv: Vec4,
+    /// How much of it shows: 1 is all, 0 is nothing.
+    #[live(1.0)]
+    pub alpha: f32,
     #[live]
     pub radius: f32,
 }
@@ -1305,7 +1326,7 @@ fn font_of<'a>(props: &'a BTreeMap<String, Value>, form: Option<&'a Font>) -> Op
 
 #[note("canvas-effective-face")]
 pub fn effective_face(props: &BTreeMap<String, Value>, form: Option<&Font>) -> Face {
-    font_of(props, form).map_or(Face::Regular, |f| Face::of(f.bold, f.italic))
+    font_of(props, form).map_or(Face::Regular, |f| Face::of_font(&f.name, f.bold, f.italic))
 }
 
 /// Resolves the effective font size and colour for a control.

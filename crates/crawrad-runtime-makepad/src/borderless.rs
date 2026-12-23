@@ -87,6 +87,39 @@ live_design! {
         }
     }
 
+    // The face of a form's button: a fill and a thin outline, solid up to the edge.
+    // Makepad's own draws its box inside the control and fades it inward, so a button
+    // with a colour of its own had two rows of a darker shade all around it.
+    pub CrawradButton = <Button> {
+        draw_bg: {
+            fn of_state(self, rest: vec4, focus: vec4, hover: vec4, down: vec4, off: vec4) -> vec4 {
+                let lit = mix(mix(rest, focus, self.focus), hover, self.hover);
+                return mix(mix(lit, down, self.down), off, self.disabled);
+            }
+            fn pixel(self) -> vec4 {
+                let at = self.pos * self.rect_size;
+                // The theme's radius is the one `Sdf2d::box` doubles
+                let radius = self.border_radius * 2.0;
+                let shape = CrawradCorners::cover(at, self.rect_size, radius);
+                let inside = CrawradCorners::cover(
+                    at - vec2(1.0, 1.0),
+                    self.rect_size - vec2(2.0, 2.0),
+                    radius - 1.0
+                );
+                let fill = self.of_state(
+                    self.color, self.color_focus, self.color_hover, self.color_down, self.color_disabled
+                );
+                let edge = self.of_state(
+                    self.border_color_1, self.border_color_1_focus, self.border_color_1_hover,
+                    self.border_color_1_down, self.border_color_1_disabled
+                );
+                // An outline seen through shows the fill, not what is behind the button
+                let over = Pal::premul(edge) + Pal::premul(fill) * (1.0 - edge.w);
+                return mix(over, Pal::premul(fill), inside) * shape;
+            }
+        }
+    }
+
     // A button that draws no border in any state; its users give it their own colours.
     pub CrawradBorderlessButton = <Button> {
         draw_bg: {

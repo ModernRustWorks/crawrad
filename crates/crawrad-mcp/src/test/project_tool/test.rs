@@ -50,6 +50,31 @@ fn a_new_form_writes_both_files_and_delete_removes_one() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// `app/src` is the folder a caller sees in the workspace. It made a second
+/// project inside the first, `app/app/src`.
+#[test]
+fn a_folder_counted_from_the_workspace_is_the_projects_own() {
+    let workspace = scratch("project_folder");
+    let root = workspace.join("app");
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    let into = |folder: &str| {
+        let args = json!({ "name": "form_two", "folder": folder });
+        let create = |at: &std::path::Path, _: &str| Ok((at.to_path_buf(), None));
+        create_form(Some(root.clone()), &args, create).1.unwrap()
+    };
+    assert_eq!(into("app/src"), workspace.join("app/src"));
+    assert_eq!(into("src"), root.join("src"));
+    assert_eq!(
+        into("src/new"),
+        root.join("src/new"),
+        "a new folder is made"
+    );
+    std::fs::create_dir_all(workspace.join("other/src")).unwrap();
+    let not_ours = into("other/src");
+    assert_eq!(not_ours, root.join("other/src"), "never another project's");
+    let _ = std::fs::remove_dir_all(&workspace);
+}
+
 #[test]
 fn missing_names_and_projects_refuse_without_touching_disk() {
     let refuse = |_: &std::path::Path, _: &str| panic!("nothing is created");

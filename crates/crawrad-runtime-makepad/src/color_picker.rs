@@ -145,6 +145,7 @@ pub struct CrawradColorSquare {
     draw_square: DrawColorSquare,
     #[live]
     draw_marker: DrawColorSquareMarker,
+    #[area]
     #[rust]
     area: Area,
     #[rust]
@@ -299,6 +300,7 @@ pub struct CrawradHueStrip {
     draw_strip: DrawHueStrip,
     #[live]
     draw_marker: DrawHueStripMarker,
+    #[area]
     #[rust]
     area: Area,
     #[rust]

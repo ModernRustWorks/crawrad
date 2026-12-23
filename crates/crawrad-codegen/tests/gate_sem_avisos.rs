@@ -1027,9 +1027,9 @@ fn the_derived_makepad_form_draws_the_base_and_builds_clean() {
 
     let designer = std::fs::read_to_string(dest.join("src/form_child.designer.rs")).unwrap();
     for widget in [
-        "btn_save = <Button>",
+        "btn_save = <CrawradButton>",
         "lbl_status = <View>",
-        "btn_extra = <Button>",
+        "btn_extra = <CrawradButton>",
     ] {
         assert_eq!(designer.matches(widget).count(), 1, "{widget} drawn once");
     }
@@ -1052,7 +1052,7 @@ fn the_derived_makepad_form_draws_the_base_and_builds_clean() {
         }
     }
     let designer = std::fs::read_to_string(dest.join("src/form_child.designer.rs")).unwrap();
-    assert_eq!(designer.matches("btn_save = <Button>").count(), 1);
+    assert_eq!(designer.matches("btn_save = <CrawradButton>").count(), 1);
     let (ok, out) = cargo(&dest, &["clippy", "--all-targets", "--", "-D", "warnings"]);
     assert!(ok, "the overriding Makepad form must build clean:\n{out}");
 }
@@ -1120,7 +1120,7 @@ fn a_three_level_makepad_chain_builds_clean() {
     std::fs::write(&main, text.replacen("mod form_c;", mods, 1)).expect("main.rs");
 
     let designer = std::fs::read_to_string(dest.join("src/form_c.designer.rs")).unwrap();
-    for widget in ["btn_save = <Button>", "lbl_status = <View>"] {
+    for widget in ["btn_save = <CrawradButton>", "lbl_status = <View>"] {
         assert_eq!(
             designer.matches(widget).count(),
             1,

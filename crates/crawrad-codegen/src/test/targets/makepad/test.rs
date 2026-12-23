@@ -46,7 +46,7 @@ fn o_gerador_makepad_emite_os_tres_arquivos() {
     assert!(dsl_rs.conteudo.contains("pub struct Form1"));
     assert!(dsl_rs.conteudo.contains("live_design!"));
     assert!(dsl_rs.conteudo.contains("app_main!(App);"));
-    assert!(dsl_rs.conteudo.contains("btn_ok = <Button>"));
+    assert!(dsl_rs.conteudo.contains("btn_ok = <CrawradButton>"));
     assert!(dsl_rs.conteudo.contains("id!(btn_ok)).clicked(actions)"));
     assert!(dsl_rs.conteudo.contains("self.form.btn_ok_click();"));
 
@@ -343,7 +343,7 @@ fn page_control_emite_tabs_header_e_pages_body_sem_conflito_de_tabsheet() {
     assert!(!designer_rs.conteudo.contains("tab_sheet2 = <View>"));
 
     // The child button is emitted
-    assert!(designer_rs.conteudo.contains("button1 = <Button>"));
+    assert!(designer_rs.conteudo.contains("button1 = <CrawradButton>"));
 
     // Action dispatch for tab switching and on_change event
     assert!(
@@ -928,10 +928,13 @@ fn scroll_box_aninha_filhos_e_emite_scroll_bars() {
     );
     assert!(designer_rs.conteudo.contains("show_scroll_x: true"));
     assert!(designer_rs.conteudo.contains("show_scroll_y: true"));
-    assert!(designer_rs.conteudo.contains("button3 = <Button> {"));
+    assert!(designer_rs.conteudo.contains("button3 = <CrawradButton> {"));
 
     // Button3 must appear only ONCE in the DSL (nested inside ScrollBox, not in the root body)
-    let occurrences = designer_rs.conteudo.matches("button3 = <Button>").count();
+    let occurrences = designer_rs
+        .conteudo
+        .matches("button3 = <CrawradButton>")
+        .count();
     assert_eq!(occurrences, 1, "button3 must be emitted exactly once");
 
     // Cascading visibility of the child with the ScrollBox
@@ -1045,12 +1048,19 @@ fn o_gerador_makepad_aninha_filhos_em_containers_e_sincroniza_sem_apply_over() {
 
     // 1. The child button is nested inside the panel1 block in the Makepad DSL
     assert!(designer_rs.conteudo.contains("panel1 = <CrawradFormPanel>"));
-    assert!(designer_rs.conteudo.contains("button_pnl = <Button>"));
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("button_pnl = <CrawradButton>")
+    );
     let pnl_idx = designer_rs
         .conteudo
         .find("panel1 = <CrawradFormPanel>")
         .unwrap();
-    let btn_idx = designer_rs.conteudo.find("button_pnl = <Button>").unwrap();
+    let btn_idx = designer_rs
+        .conteudo
+        .find("button_pnl = <CrawradButton>")
+        .unwrap();
     assert!(btn_idx > pnl_idx, "button must be contained in the panel");
 
     // 2. The child label is nested inside the group_box1 block
@@ -2884,7 +2894,13 @@ fn makepad_overridden_inherited_event_calls_derived_handler_and_node_not_emitted
     assert!(designer.conteudo.contains("self.form.btn_derived_click();"));
     assert!(!designer.conteudo.contains("pub btn_ok:"));
     // the field is the base's, but the widget is drawn here, once
-    assert_eq!(designer.conteudo.matches("btn_ok = <Button>").count(), 1);
+    assert_eq!(
+        designer
+            .conteudo
+            .matches("btn_ok = <CrawradButton>")
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -2916,14 +2932,14 @@ fn makepad_derived_form_draws_and_syncs_the_base_components() {
     let code = &designer.conteudo;
 
     for widget in [
-        "btn_save = <Button>",
+        "btn_save = <CrawradButton>",
         "lbl_status = <View>",
-        "btn_extra = <Button>",
+        "btn_extra = <CrawradButton>",
     ] {
         assert_eq!(code.matches(widget).count(), 1, "{widget} drawn once");
     }
     // the base's components are drawn first, under the derived ones
-    assert!(code.find("btn_save = <Button>") < code.find("btn_extra = <Button>"));
+    assert!(code.find("btn_save = <CrawradButton>") < code.find("btn_extra = <CrawradButton>"));
     // their state is the base's, reached through Deref
     assert!(code.contains("self.ui.widget(id!(btn_save)).set_visible("));
     assert!(code.contains("self.form.btn_save.enabled"));

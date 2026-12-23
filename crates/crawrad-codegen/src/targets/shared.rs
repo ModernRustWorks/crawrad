@@ -821,12 +821,14 @@ pub fn face_consts(doc: &crawrad_ir::Document, code: &str) -> String {
         return String::new();
     }
     let font = doc.node(&doc.root).and_then(|r| r.props.get("font"));
-    let (bold, italic) = match font {
-        Some(crawrad_ir::Value::Font(f)) => (f.bold, f.italic),
-        _ => (false, false),
+    let (name, bold, italic) = match font {
+        Some(crawrad_ir::Value::Font(f)) => (f.name.as_str(), f.bold, f.italic),
+        _ => ("", false, false),
     };
     format!(
-        "\n/// The form's font is bold, for a control whose `ParentFont` is on.\n\
+        "\n/// The family the form's font names, for a control whose `ParentFont` is on.\n\
+         const CRAWRAD_FORM_FONT_NAME: &str = {name:?};\n\
+         /// The form's font is bold, for a control whose `ParentFont` is on.\n\
          const CRAWRAD_FORM_FONT_BOLD: bool = {bold};\n\
          /// The form's font is italic, the same way.\n\
          const CRAWRAD_FORM_FONT_ITALIC: bool = {italic};\n"

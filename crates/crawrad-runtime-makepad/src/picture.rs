@@ -22,9 +22,24 @@ live_design! {
     pub CrawradPicture = <Image> {
         draw_bg: {
             instance corner_radius: 0.0
+            fn row(self, y: float, tap: float) -> vec4 {
+                return self.at(vec2(self.pos.x - tap, y))
+                    + self.at(vec2(self.pos.x, y))
+                    + self.at(vec2(self.pos.x + tap, y));
+            }
+            fn at(self, pos: vec2) -> vec4 {
+                let inside = clamp(pos, vec2(0.0, 0.0), vec2(1.0, 1.0));
+                return Pal::premul(sample2d(self.image, inside * self.image_scale + self.image_pan).xyzw);
+            }
             fn pixel(self) -> vec4 {
-                let color = mix(self.get_color(), #3, self.async_load);
-                return Pal::premul(vec4(color.xyz, color.w * self.opacity))
+                // Nine samples spread over the screen pixel, as in the designer: one
+                // alone leaves a picture drawn small with jagged edges
+                let tap = 1.0 / (3.0 * self.dpi_factor * max(self.rect_size, vec2(1.0, 1.0)));
+                let a = self.row(self.pos.y - tap.y, tap.x);
+                let b = self.row(self.pos.y, tap.x);
+                let c = self.row(self.pos.y + tap.y, tap.x);
+                let color = mix((a + b + c) / 9.0, #3, self.async_load);
+                return color * self.opacity
                     * CrawradCorners::cover(self.pos * self.rect_size, self.rect_size, self.corner_radius);
             }
         }

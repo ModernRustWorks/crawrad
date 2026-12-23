@@ -5,7 +5,7 @@ use makepad_widgets::Rect;
 use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::components::comum::*;
-use crate::components::{ComponentDrawing, Scene, fill_of, text_color};
+use crate::components::{ComponentDrawing, Scene, fill_of, own_color, text_color};
 
 #[crawrad_note::note("components-button-classe")]
 pub const CLASSE: &str = "Button";
@@ -23,7 +23,8 @@ impl ComponentDrawing for Desenho {
     // field were the same dark rectangle.
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
         let radius = p.medida(FIELD_RADIUS as f32);
-        p.rounded_box(r, fill_of(c, MAKEPAD_WIDGET), MAKEPAD_BORDER, radius);
+        let edge = own_color(c).map_or(MAKEPAD_BORDER, crate::look::button_edge);
+        p.rounded_box(r, fill_of(c, MAKEPAD_WIDGET), edge, radius);
         let dentro = p.inset(r);
         p.write_caption(dentro, &c.text, text_color(c), true);
     }

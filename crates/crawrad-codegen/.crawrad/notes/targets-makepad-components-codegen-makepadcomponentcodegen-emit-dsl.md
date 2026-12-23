@@ -25,7 +25,7 @@ let doc = Document::new("MainForm", "Form");
 let reg = Registry::builtin();
 let node = Node::new("btn", "Button");
 let dsl = codegen.emit_dsl(&doc, &reg, &node, 0.0, 0.0, 100.0, 30.0).unwrap();
-assert!(dsl.contains("btn = <Button>"));
+assert!(dsl.contains("btn = <CrawradButton>"));
 ```
 
 # Errors

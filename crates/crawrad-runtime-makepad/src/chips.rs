@@ -161,6 +161,7 @@ pub struct CrawradChips {
     #[live(true)]
     // Visibility toggle.
     pub visible: bool,
+    #[area]
     #[rust]
     area: Area,
     /// Font size, text colour and chip colour from the Inspector;

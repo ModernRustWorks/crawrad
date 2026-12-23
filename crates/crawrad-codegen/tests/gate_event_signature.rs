@@ -1435,7 +1435,17 @@ fn com_o_desenho(fonte: &str) -> String {
         canvas.set_fill_style([90, 170, 230, 255]);
         canvas.fill_circle(96.0, 60.0, 12.0);
         canvas.set_fill_style([235, 235, 235, 255]);
-        canvas.fill_text(\"OnPaint\", 6.0, 4.0);";
+        canvas.fill_text(\"OnPaint\", 6.0, 4.0);
+        canvas.set_font_bold(true);
+        canvas.set_font_mono(true);
+        canvas.set_global_alpha(0.5);
+        canvas.set_text_align(TextAlign::Right);
+        canvas.fill_text_within(\"a caption with no room\", 6.0, 20.0, 60.0);
+        canvas.draw_image([0x89, b'P', b'N', b'G'], 80.0, 4.0, 16.0, 16.0);
+        canvas.row_image([0x89, b'P', b'N', b'G'], 16.0, 16.0);
+        canvas.row_space(4.0);
+        canvas.row_text(\"Row\");
+        canvas.draw_row(0.0, 60.0, 120.0, 20.0);";
     // the stub is born `_canvas` (an empty body warns about nothing); the
     // body uses it, so it gets its name, as the user would do
     let signature = fonte[i..abre].replacen("_canvas: &mut Canvas", "canvas: &mut Canvas", 1);

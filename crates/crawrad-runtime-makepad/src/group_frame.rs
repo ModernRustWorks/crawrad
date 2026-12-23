@@ -59,6 +59,10 @@ pub struct CrawradGroupFrame {
     pub visible: bool,
     #[walk]
     walk: Walk,
+    /// The whole frame, where the pointer is looked for.
+    #[area]
+    #[rust]
+    area: Area,
     #[redraw]
     #[live]
     draw_line: DrawColor,
@@ -81,7 +85,7 @@ impl Widget for CrawradGroupFrame {
             // Invisible, skip draw.
             return DrawStep::done();
         }
-        let rect = cx.walk_turtle(walk);
+        let rect = cx.walk_turtle_with_area(&mut self.area, walk);
         let caption = sem_acelerador(self.text.as_ref());
         let measured = (!caption.is_empty()).then(|| {
             let laid = self

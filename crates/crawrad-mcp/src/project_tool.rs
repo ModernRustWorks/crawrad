@@ -35,6 +35,20 @@ pub fn get_tree(root: Option<PathBuf>, args: &Value) -> Answer {
     (ToolCallResult::success_read_json(data), "applied")
 }
 
+/// The folder the caller means. The file tools count from the workspace, so
+/// `app/src` is a natural answer for a project in `app`: joined to the project it
+/// named `app/app/src`, and a second project was born inside the first.
+fn form_folder(root: &Path, folder: &str) -> PathBuf {
+    let mut above = root.ancestors().skip(1).map(|parent| parent.join(folder));
+    let inside = root.join(folder);
+    if inside.is_dir() {
+        return inside;
+    }
+    above
+        .find(|meant| meant.is_dir() && meant.starts_with(root))
+        .unwrap_or(inside)
+}
+
 #[note("project-tool-create-form")]
 pub fn create_form(
     root: Option<PathBuf>,
@@ -48,7 +62,7 @@ pub fn create_form(
         return (no_project(), None);
     };
     let folder = args.get("folder").and_then(Value::as_str).unwrap_or("src");
-    let (form_path, warning) = match create(&root.join(folder), name) {
+    let (form_path, warning) = match create(&form_folder(&root, folder), name) {
         Ok(created) => created,
         Err(why) => return (io_error(why), None),
     };
