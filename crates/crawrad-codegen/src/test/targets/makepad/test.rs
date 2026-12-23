@@ -4435,10 +4435,10 @@ fn a_translated_makepad_form_switches_language_while_running() {
     let code = designer(true);
     assert!(code.contains("pub fn set_language(&mut self, lang: &str)"));
     assert!(code.contains(
-        "self.btn_rec.text = crate::locales::text(lang, \"form_main.btn_rec.text\").unwrap_or(\"Record\").to_string();"
+        "self.btn_rec.text = crate::locales::say(\"form_main.btn_rec.text\", \"Record\").to_string();"
     ));
     assert!(code.contains(
-        "Form::base_mut(self).title = crate::locales::text(lang, \"form_main.form_main.text\").unwrap_or(\"Studio\").to_string();"
+        "Form::base_mut(self).title = crate::locales::say(\"form_main.form_main.text\", \"Studio\").to_string();"
     ));
     assert!(code.contains("crawrad_runtime::language::set_current(lang);"));
     assert!(code.contains("self.form.set_language(&crawrad_runtime::language::current().unwrap_or_else(crate::locales::language));"));

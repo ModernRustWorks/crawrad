@@ -554,7 +554,7 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "strings.list".to_string(),
-        description: "[Operation: Read] Lists translatable strings across project forms and their translations in each configured locale: `{ languages: [{code, name, done, total}], rows: [{key, label, source, cells: {code: {state, text}}}] }`. Optional `form` filters to one form, `lang` to one locale code".to_string(),
+        description: "[Operation: Read] Lists the translatable strings of the project's forms, and those its code says with `crate::locales::say(\"app.key\", \"English\")` (form `Code`), with their translations in each configured locale: `{ languages: [{code, name, done, total}], rows: [{key, label, source, cells: {code: {state, text}}}] }`. Optional `form` filters to one form, `lang` to one locale code".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -570,7 +570,7 @@ pub fn build_tools_list_with_registry(
         input_schema: json!({
             "type": "object",
             "properties": {
-                "key": { "type": "string", "description": "The persistent translation key (e.g. 'form_main.btn_ok.text')" },
+                "key": { "type": "string", "description": "The key as `strings.list` gives it: a form's text ('form_main.btn_ok.text') or one of the code ('app.today')" },
                 "lang": { "type": "string", "description": "The BCP 47 language code (e.g. 'pt-BR', 'de')" },
                 "text": { "type": "string", "description": "The translated text" }
             },

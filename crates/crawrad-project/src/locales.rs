@@ -1,9 +1,32 @@
 //! Project locales persistence in `locales/<code>.toml`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Directory name under project directory where locale files are stored.
 pub const LOCALES_DIR: &str = "locales";
+
+/// The project whose `locales/` the IDE works on: `member`, the project of what is
+/// open, else the active one of `group`. It is the folder the generator reads.
+///
+/// CrawRAD used to keep the translations beside the group's `Cargo.toml`, where no
+/// app got them. A group with a single project gives them to it here.
+pub fn project_of(member: Option<PathBuf>, group: Option<PathBuf>) -> Option<PathBuf> {
+    let Some(group) = group else { return member };
+    let Some(member) = member.or_else(|| crate::active_project::active_member_folder(&group))
+    else {
+        return Some(group);
+    };
+    let (old, new) = (group.join(LOCALES_DIR), member.join(LOCALES_DIR));
+    if old != new
+        && old.is_dir()
+        && !new.exists()
+        && crate::workspace::members(&group).as_slice() == [member.clone()]
+    {
+        // Left where it was, the folder is only not found, as before.
+        let _ = std::fs::rename(&old, &new);
+    }
+    Some(member)
+}
 
 /// Returns the sorted language codes of existing `locales/<code>.toml` files.
 pub fn list_locales(project_dir: &Path) -> Vec<String> {
@@ -22,6 +45,14 @@ pub fn list_locales(project_dir: &Path) -> Vec<String> {
         }
     }
     codes.sort();
+    codes
+}
+
+/// The languages a project is translated to: [`list_locales`] without English,
+/// which is the source.
+pub fn translated(project_dir: Option<&Path>) -> Vec<String> {
+    let mut codes = project_dir.map(list_locales).unwrap_or_default();
+    codes.retain(|code| code != "en");
     codes
 }
 
@@ -105,6 +136,12 @@ mod tests;
 
 /// A locale file: its code and its `(key, text, from)` entries.
 pub type LocaleEntries = (String, Vec<(String, String, String)>);
+
+/// Every locale of the project and the texts of its code, which the project's
+/// Translations show together.
+pub fn read_texts(project_dir: &Path) -> (Vec<LocaleEntries>, Vec<(String, String)>) {
+    (read_all(project_dir), crate::code_texts::read(project_dir))
+}
 
 /// Every locale of the project, in [`list_locales`] order, with its entries.
 pub fn read_all(project_dir: &Path) -> Vec<LocaleEntries> {

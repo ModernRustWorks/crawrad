@@ -621,3 +621,29 @@ fn test_overflowing_detects_non_fitting_controls() {
     let ov_en = overflowing(&doc, "en", &reg, &locale);
     assert!(ov_en.is_empty());
 }
+
+#[test]
+fn the_texts_of_the_code_come_after_the_forms_and_are_translated_alike() {
+    let mut doc = make_form();
+    let form = doc.nodes.get_mut("form_main").unwrap();
+    form.props.insert("text".into(), Value::Str("Main".into()));
+    let docs = [("form_main".to_string(), doc)];
+    let entry = |key: &str, text: &str, from: &str| (key.into(), text.into(), from.into());
+    let files = vec![(
+        "pt-BR".to_string(),
+        vec![entry("app.today", "Hoje", "Today")],
+    )];
+    let code = vec![
+        ("app.today".to_string(), "Today".to_string()),
+        ("app.yesterday".to_string(), "Yesterday".to_string()),
+    ];
+    let book = Workbook::new(&docs, &Registry::builtin(), files, code);
+
+    let table = book.table(false);
+    assert_eq!(table.len(), 2);
+    assert_eq!(table[1].form, CODE_GROUP);
+    assert_eq!(table[1].rows[0].cells, [CellState::Done("Hoje".into())]);
+    assert_eq!(table[1].rows[1].cells, [CellState::Missing]);
+    assert_eq!(book.source_text("app.yesterday"), Some("Yesterday"));
+    assert_eq!(book.chips()[0].1, 1);
+}

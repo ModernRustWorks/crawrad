@@ -33,7 +33,7 @@ pub(crate) fn set_language_impl(
     if let Some(crawrad_ir::Value::Str(title)) = root.props.get("text") {
         let key = crawrad_ir::text_key(&form_name, &root.id, "text");
         lines.push_str(&format!(
-            "        Form::base_mut(self).title = crate::locales::text(lang, {key:?}).unwrap_or({title:?}).to_string();\n"
+            "        Form::base_mut(self).title = crate::locales::say({key:?}, {title:?}).to_string();\n"
         ));
     }
     for node in emitted {
@@ -67,7 +67,7 @@ pub(crate) fn set_language_impl(
             let node_name = identificador(node.name())?;
             let key = crawrad_ir::text_key(&form_name, &node.id, prop);
             lines.push_str(&format!(
-                "        self.{node_name}.{field} = crate::locales::text(lang, {key:?}).unwrap_or({text:?}).to_string();\n"
+                "        self.{node_name}.{field} = crate::locales::say({key:?}, {text:?}).to_string();\n"
             ));
         }
     }
@@ -77,6 +77,7 @@ pub(crate) fn set_language_impl(
          \x20   /// translation; the next `sync_ui` draws them.\n\
          \x20   pub fn set_language(&mut self, lang: &str) {{\n\
          \x20       crawrad_runtime::language::set_current(lang);\n\
+         \x20       crate::locales::set_current(lang);\n\
          {lines}\
          \x20   }}\n\
          }}\n"

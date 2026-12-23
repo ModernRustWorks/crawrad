@@ -59,6 +59,8 @@ fn locales_module_emits_expected_content() {
     assert!(output.contains(r#"("de", "form_main.lbl.text") => Some("Hallo \"Welt\"\\"),"#));
     assert!(output.contains(r#"("pt-BR", "form_main.btn_ok.text") => Some("Confirmar"),"#));
     assert!(!output.contains("form_main.empty.text"));
+    assert!(output.contains("pub fn say(key: &str, english: &'static str) -> &'static str"));
+    assert!(output.contains("say(\"app.today\", \"Today at {time}\")"));
     assert!(output.contains("pub fn language() -> String"));
     assert!(output.contains("pub fn best_match(wanted: &str) -> String"));
 }

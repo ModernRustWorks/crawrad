@@ -1968,15 +1968,13 @@ fn apply_language_emits_translatable_properties_when_flag_on() {
             .conteudo
             .contains("pub fn set_language(&mut self, lang: &str)")
     );
+    assert!(designer_on.conteudo.contains(
+        r#"self.btn_ok.text = crate::locales::say("form_main.btn_ok.text", "&OK").to_string();"#
+    ));
     assert!(
         designer_on
             .conteudo
-            .contains(r#"self.btn_ok.text = crate::locales::text(lang, "form_main.btn_ok.text").unwrap_or("&OK").to_string();"#)
-    );
-    assert!(
-        designer_on
-            .conteudo
-            .contains(r#"self.lbl_help.hint = crate::locales::text(lang, "form_main.lbl_help.hint").unwrap_or("Help hint").to_string();"#)
+            .contains(r#"self.lbl_help.hint = crate::locales::say("form_main.lbl_help.hint", "Help hint").to_string();"#)
     );
     // Empty text was skipped: only the body of apply_language is checked, the drawing code
     // names every field.

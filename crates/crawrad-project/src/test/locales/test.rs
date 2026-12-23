@@ -116,3 +116,39 @@ fn set_entry_replaces_the_key_and_read_all_lists_every_locale() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_translations_are_kept_in_the_project_and_an_old_folder_goes_to_it() {
+    let group = std::env::temp_dir().join(format!("crawrad-locales-of-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&group);
+    let (app, other) = (group.join("app"), group.join("other"));
+    let manifest = |dir: &Path, text: &str| {
+        std::fs::create_dir_all(dir).expect("folder");
+        std::fs::write(dir.join("Cargo.toml"), text).expect("manifest");
+    };
+    manifest(&group, "[workspace]\nmembers = [\"app\"]\n");
+    manifest(&app, "[package]\nname = \"app\"\n");
+    set_entry(&group, "pt-BR", "f.a.text", "Nome", "Name").expect("the old place");
+
+    let (some_app, some_group) = (Some(app.clone()), Some(group.clone()));
+    assert_eq!(project_of(some_app.clone(), some_group.clone()), some_app);
+    write_locale(&app, "en", &[]).expect("not a translation");
+    assert_eq!(translated(Some(&app)), ["pt-BR"]);
+    assert!(!group.join(LOCALES_DIR).exists());
+    assert_eq!(
+        project_of(None, some_group.clone()),
+        some_app,
+        "nothing open"
+    );
+
+    // With two projects nobody knows whose they were: they stay.
+    manifest(&group, "[workspace]\nmembers = [\"app\", \"other\"]\n");
+    manifest(&other, "[package]\nname = \"other\"\n");
+    set_entry(&group, "de", "f.a.text", "Name", "Name").expect("the old place");
+    assert_eq!(
+        project_of(Some(other.clone()), some_group.clone()),
+        Some(other)
+    );
+    assert_eq!(list_locales(&group), ["de"]);
+    let _ = std::fs::remove_dir_all(&group);
+}
