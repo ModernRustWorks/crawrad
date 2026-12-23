@@ -16,6 +16,9 @@ pub fn radio_button() -> ComponentDesc {
             Props::caption("RadioButton"),
             Props::checked(false),
             Props::slint_border_radius(8),
+            Props::makepad_accent_color(),
+            Props::makepad_box_size(),
+            Props::makepad_box_gap(),
         ],
         events: [Events::MOUSE_CLICK, Events::CHANGE],
     );

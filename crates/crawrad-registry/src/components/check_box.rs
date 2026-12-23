@@ -19,6 +19,9 @@ pub fn check_box() -> ComponentDesc {
             Props::check_state("cbUnchecked"),
             Props::allow_grayed(false),
             Props::check_alignment("taRightJustify"),
+            Props::makepad_accent_color(),
+            Props::makepad_box_size(),
+            Props::makepad_box_gap(),
         ],
         events: [Events::MOUSE_CLICK, Events::CHANGE],
     );

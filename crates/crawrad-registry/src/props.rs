@@ -1582,9 +1582,45 @@ impl Props {
             "Look",
             Value::Enum(default.into()),
             Category::Appearance,
-            PropKind::Enum(&["Minimal", "Box", "Round"]),
+            PropKind::Enum(&["Minimal", "Box", "Round", "Knob"]),
         )
-        .with_options(&["Minimal", "Box", "Round"])
+        .with_options(&["Minimal", "Box", "Round", "Knob"])
+    }
+
+    /// The colour a control shows its value with, on the Makepad target
+    /// (`AccentColor`): transparent leaves the theme's.
+    pub fn makepad_accent_color() -> PropDesc {
+        PropDesc::new_typed(
+            crawrad_ir::accent::ACCENT_COLOR,
+            "AccentColor",
+            Value::Color(crawrad_ir::Color::transparent()),
+            Category::Appearance,
+            PropKind::Color,
+        )
+    }
+
+    /// The side of the mark of a check box or a radio button, in pixels, on the
+    /// Makepad target (`BoxSize`).
+    pub fn makepad_box_size() -> PropDesc {
+        PropDesc::new_typed(
+            crawrad_ir::accent::BOX_SIZE,
+            "BoxSize",
+            Value::Int(crawrad_ir::accent::DEFAULT_BOX_SIZE),
+            Category::Appearance,
+            PropKind::Int { min: 6, max: 100 },
+        )
+    }
+
+    /// The room between the mark and its words, in pixels, on the Makepad target
+    /// (`BoxGap`).
+    pub fn makepad_box_gap() -> PropDesc {
+        PropDesc::new_typed(
+            crawrad_ir::accent::BOX_GAP,
+            "BoxGap",
+            Value::Int(crawrad_ir::accent::DEFAULT_BOX_GAP),
+            Category::Appearance,
+            PropKind::Int { min: 0, max: 100 },
+        )
     }
 
     #[note("props-props-shape-kind")]

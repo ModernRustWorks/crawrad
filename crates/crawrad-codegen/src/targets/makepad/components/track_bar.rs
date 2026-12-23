@@ -114,6 +114,7 @@ impl MakepadComponentCodegen for TrackBarCodegen {
         let widget = match node.props.get("makepad.look") {
             Some(Value::Enum(l) | Value::Str(l)) if l == "Box" => "Slider",
             Some(Value::Enum(l) | Value::Str(l)) if l == "Round" => "SliderRound",
+            Some(Value::Enum(l) | Value::Str(l)) if l == "Knob" => "CrawradKnobSlider",
             _ => "SliderMinimal",
         };
         let (min, max) = (int(node, "min", 0), int(node, "max", 10));
@@ -130,6 +131,7 @@ impl MakepadComponentCodegen for TrackBarCodegen {
         } else {
             ""
         };
+        let accent = accent_lines(widget, vertical, crawrad_ir::accent_color(&node.props));
         // A TrackBar shows no value, as the classic one and Slint's do not
         // (#378): the slider's value box takes no room, draws nothing and
         // a number typed into it is not taken (see `emit_actions`).
@@ -150,10 +152,38 @@ impl MakepadComponentCodegen for TrackBarCodegen {
              \x20                   min: {min:.1}, max: {max:.1}, step: 1.0, default: {position:.1},\n\
              \x20                   axis: {axis},{label}\n\
              \x20                   {NO_VALUE}\n\
+             {accent}\
              \x20               }}\n\
              \x20           }}\n"
         ))
     }
+}
+
+/// The colour of the filled part, by the names each slider gives it.
+fn accent_lines(widget: &str, vertical: bool, accent: Option<crawrad_ir::Color>) -> String {
+    let mut says: Vec<String> = Vec::new();
+    if widget == "CrawradKnobSlider" && vertical {
+        says.push("upright: 1.0".to_string());
+    }
+    if let Some(color) = accent.map(super::mark::dsl) {
+        let names: &[&str] = match widget {
+            "CrawradKnobSlider" => &["accent"],
+            "SliderRound" => &["val_color_1", "val_color_2"],
+            _ => &["val_color"],
+        };
+        for name in names {
+            says.push(format!("{name}: {color}"));
+            if *name != "accent" {
+                for state in ["hover", "focus", "drag"] {
+                    says.push(format!("{name}_{state}: {color}"));
+                }
+            }
+        }
+    }
+    if says.is_empty() {
+        return String::new();
+    }
+    format!("                    draw_bg: {{ {} }}\n", says.join(", "))
 }
 
 #[cfg(test)]

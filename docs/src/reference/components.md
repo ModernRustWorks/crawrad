@@ -1336,6 +1336,9 @@ Class `CheckBox` · born as `check_box1` · targets: all
 | State | one of: cbUnchecked, cbChecked, cbGrayed | cbUnchecked | Behavior |
 | AllowGrayed | true / false | false | Behavior |
 | Alignment | one of: taLeftJustify, taRightJustify | taRightJustify | Appearance |
+| AccentColor | color | #00000000 | Appearance |
+| BoxSize | whole number 6..100 | 14 | Appearance |
+| BoxGap | whole number 0..100 | 5 | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 
@@ -1684,6 +1687,7 @@ Line3 | Appearance |
 | WantTabs | true / false | false | Behavior |
 | MaxLength | whole number 0..2147483647 | 0 | Behavior |
 | ScrollBars | one of: ssNone, ssHorizontal, ssVertical, ssBoth | ssNone | Appearance |
+| TextMargin | whole number 0..200 | 6 | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 | Color | color | #00000000 | Appearance |
@@ -1861,6 +1865,9 @@ Class `RadioButton` · born as `radio_button1` · targets: all
 | Caption | text | RadioButton | Appearance |
 | Checked | true / false | false | Behavior |
 | BorderRadius | whole number 0..512 | 8 | Appearance |
+| AccentColor | color | #00000000 | Appearance |
+| BoxSize | whole number 6..100 | 14 | Appearance |
+| BoxGap | whole number 0..100 | 5 | Appearance |
 | Font | font | (default) | Appearance |
 | ParentFont | true / false | true | Appearance |
 
@@ -2306,7 +2313,8 @@ Class `TrackBar` · born as `track_bar1` · targets: all
 | Position | whole number 0..1000000 | 0 | Behavior |
 | Orientation | one of: Horizontal, Vertical | Horizontal | Appearance |
 | PageSize | whole number 1..1000 | 2 | Behavior |
-| Look | one of: Minimal, Box, Round | Minimal | Appearance |
+| Look | one of: Minimal, Box, Round, Knob | Minimal | Appearance |
+| AccentColor | color | #00000000 | Appearance |
 
 #### Events
 

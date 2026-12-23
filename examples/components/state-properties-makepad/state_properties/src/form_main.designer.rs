@@ -1645,6 +1645,7 @@ live_design! {
                 memo1 = <TextInput> {
                     margin: {left: 540, top: 706}
                     width: 230, height: 90
+                    padding: { left: 6.0, right: 6.0 }
                     empty_text: ""
                     text: "Line1\nLine2\nLine3"
                 }

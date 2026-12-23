@@ -32,7 +32,7 @@ CategoryPanel Box 10.0 10.0 200.0 24.0 #2a2c2eff border #7c8187ff
 CategoryPanel Arrow 16.0 16.0 12.0 12.0 #dfe1e4ff
 CategoryPanel Text 34.0 15.0 91.0 14.0 #dfe1e4ff "CategoryPanel"
 CheckBox Box 10.0 63.0 14.0 14.0 #17181aff border #7c8187ff
-CheckBox Text 30.0 63.0 35.0 14.0 #dfe1e4ff "probe"
+CheckBox Text 29.0 63.0 35.0 14.0 #dfe1e4ff "probe"
 CheckListBox Box 10.0 10.0 200.0 120.0 #17181aff border #7c8187ff
 CheckListBox Box 16.0 14.0 14.0 14.0 #17181aff border #7c8187ff
 CheckListBox Text 36.0 14.0 28.0 14.0 #dfe1e4ff "Rust"
@@ -166,7 +166,7 @@ PopupMenu BadgeText 103.0 63.0 14.0 14.0 #204060ff "PM"
 PopupMenu BadgeText 92.5 132.0 35.0 14.0 #a7abb0ff "probe"
 ProgressBar Box 10.0 10.0 200.0 120.0 #17181aff border #7c8187ff
 RadioButton Box 10.0 63.0 14.0 14.0 #17181aff border #7c8187ff
-RadioButton Text 30.0 63.0 35.0 14.0 #dfe1e4ff "probe"
+RadioButton Text 29.0 63.0 35.0 14.0 #dfe1e4ff "probe"
 RadioGroup Stroke 10.0 16.3 1.0 113.7 #565a5fff
 RadioGroup Stroke 209.0 16.3 1.0 113.7 #565a5fff
 RadioGroup Stroke 10.0 129.0 200.0 1.0 #565a5fff

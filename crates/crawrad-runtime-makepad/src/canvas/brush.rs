@@ -554,6 +554,35 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
         }
     }
 
+    /// Starts every layer again over what is already painted, so that a control
+    /// covers the words of the one under it, and not only its box.
+    pub(crate) fn raise_layers(&mut self) {
+        let Surface::Gpu { cx, p } = &mut self.s else {
+            return;
+        };
+        for layer in LAYERS {
+            let vars = match layer {
+                // the paper and its dots stay under every control
+                Layer::Background | Layer::GridDot => continue,
+                Layer::Box => &p.rounded_box.draw_vars,
+                Layer::Picture => &p.picture.draw_vars,
+                Layer::Text => &p.text.draw_vars,
+                Layer::Stroke => &p.stroke.draw_vars,
+                Layer::Arrow => &p.arrow.draw_vars,
+                Layer::Check => &p.check.draw_vars,
+                Layer::Badge => &p.badge.draw_vars,
+                Layer::BadgeText => &p.badge_text.draw_vars,
+                Layer::Dashed => &p.dashed.draw_vars,
+                Layer::Chrome => &p.chrome_box.draw_vars,
+                Layer::ChromeArrow => &p.chrome_arrow.draw_vars,
+                Layer::Handle => &p.handle.draw_vars,
+                Layer::Ruler => &p.ruler.draw_vars,
+                Layer::RulerText => &p.ruler_text.draw_vars,
+            };
+            cx.new_draw_call(vars);
+        }
+    }
+
     #[note("canvas-brush-brush-open-layers")]
     pub(crate) fn open_layers(&mut self, at: DVec2) {
         let Surface::Gpu { cx, p } = &mut self.s else {

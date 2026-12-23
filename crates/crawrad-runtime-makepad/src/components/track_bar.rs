@@ -4,7 +4,9 @@ use makepad_widgets::{Rect, dvec2};
 
 use crate::MakepadCtl;
 use crate::canvas::Brush;
+use crate::components::check_box::{EMPTY_FACE, EMPTY_LINE};
 use crate::components::comum::*;
+use crate::components::drawing::color_of;
 use crate::components::{ComponentDrawing, Scene};
 use crawrad_ir::Value;
 use crawrad_note::note;
@@ -85,6 +87,49 @@ pub fn look_parts(r: Rect, props: &BTreeMap<String, Value>) -> Option<(Rect, Rec
     }
 }
 
+/// The groove, its filled part and the knob of a bar whose `makepad.look` is
+/// `Knob`, at `scale` screen pixels for each of the form's.
+pub fn knob_parts(
+    r: Rect,
+    props: &BTreeMap<String, Value>,
+    scale: f64,
+) -> Option<(Rect, Rect, Rect)> {
+    match props.get("makepad.look") {
+        Some(Value::Enum(look) | Value::Str(look)) if look == "Knob" => {}
+        _ => return None,
+    }
+    let (track, fill, _) = parts(r, props);
+    let upright = track.size.y > track.size.x;
+    let knob = f64::from(crate::shared_geometry::KNOB.0) * scale;
+    let groove = f64::from(crate::shared_geometry::KNOB.1) * scale;
+    // along the bar, then across it, wherever the bar points
+    let (long, wide, f) = if upright {
+        (r.size.y, r.size.x, fill.size.y / track.size.y.max(1.0))
+    } else {
+        (r.size.x, r.size.y, fill.size.x / track.size.x.max(1.0))
+    };
+    let at = knob * 0.5 + f * (long - knob).max(0.0);
+    let place = |from: f64, side: f64, length: f64, thick: f64| {
+        if upright {
+            Rect {
+                pos: dvec2(r.pos.x + side, r.pos.y + long - from - length),
+                size: dvec2(thick, length),
+            }
+        } else {
+            Rect {
+                pos: dvec2(r.pos.x + from, r.pos.y + side),
+                size: dvec2(length, thick),
+            }
+        }
+    };
+    let side = (wide - groove) * 0.5;
+    Some((
+        place(0.0, side, long, groove),
+        place(0.0, side, at, groove),
+        place(at - knob * 0.5, (wide - knob) * 0.5, knob, knob),
+    ))
+}
+
 pub const CLASSE: &str = "TrackBar";
 
 pub struct Desenho;
@@ -95,16 +140,26 @@ impl ComponentDrawing for Desenho {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
+        let accent = color_of(c, crawrad_ir::accent::ACCENT_COLOR);
+        if let Some((groove, filled, knob)) = knob_parts(r, &c.props, p.medida(1.0)) {
+            let accent = accent.unwrap_or(MAKEPAD_ACCENT);
+            let round = groove.size.x.min(groove.size.y) * 0.5;
+            p.rounded_box(groove, EMPTY_FACE, EMPTY_LINE, round);
+            p.rounded_box(filled, accent, accent, round);
+            p.rounded_box(knob, accent, accent, knob.size.x * 0.5);
+            return;
+        }
         let (track, fill, _) = parts(r, &c.props);
         match look_parts(r, &c.props) {
             Some((outer, filled, radius)) => {
                 p.rounded_box(outer, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, radius);
                 let inner = (radius - 2.5).max(0.0).min(filled.size.y * 0.5);
-                p.rounded_box(filled, MAKEPAD_TEXT_DIM, MAKEPAD_TEXT_DIM, inner);
+                let lit = accent.unwrap_or(MAKEPAD_TEXT_DIM);
+                p.rounded_box(filled, lit, lit, inner);
             }
             None => {
                 p.stroke(track, MAKEPAD_BORDER);
-                p.stroke(fill, MAKEPAD_TEXT);
+                p.stroke(fill, accent.unwrap_or(MAKEPAD_TEXT));
             }
         }
         // no value beside the bar: the app draws none either (#378)

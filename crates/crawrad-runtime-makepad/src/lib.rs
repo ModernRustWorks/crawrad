@@ -42,6 +42,7 @@ pub(crate) fn pair_vec4(
     rgba_to_vec4(faded(page_pick(light_page > 0.5, pair), alpha))
 }
 
+pub mod accent;
 pub mod breadcrumb;
 pub mod canvas;
 pub mod caption;
@@ -198,6 +199,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::picture::live_design(cx);
     crate::pages::live_design(cx);
     crate::panel::live_design(cx);
+    crate::accent::live_design(cx);
     crate::touch_scroll::live_design_bars(cx);
     crate::touch_scroll::live_design(cx);
     crate::check_list::live_design(cx);
