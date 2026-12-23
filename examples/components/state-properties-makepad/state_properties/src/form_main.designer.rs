@@ -1679,6 +1679,7 @@ live_design! {
             combo_box1 = <CrawradComboBox> {
                 margin: {left: 280, top: 612}
                 width: 230, height: 44
+                text_margin: 6.0, text_input: { padding: { left: 6.0 } }
             }
             check_box1 = <View> {
                 margin: {left: 800, top: 70}
@@ -1799,6 +1800,7 @@ live_design! {
             multi_select1 = <CrawradMultiSelect> {
                 margin: {left: 540, top: 70}
                 width: 230, height: 44
+                text_margin: 6.0
                 sheet_title: "Select…"
             }
             chips1 = <CrawradChips> {

@@ -165,7 +165,7 @@ impl MakepadComponentCodegen for SpinEditCodegen {
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Overlay, align: {{ x: 1.0, y: 0.0 }}\n\
-             \x20               {name}_edit = <TextInput> {{ width: Fill, height: {h}, margin: 0.0, padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}, empty_text: \"\"{ro_prop} }}\n\
+             \x20               {name}_edit = <TextInput> {{ width: Fill, height: {h}, margin: 0.0, padding: {{ top: {top:.1}, bottom: 0.0, left: {left:.1}, right: {right:.1} }}, empty_text: \"\"{ro_prop} }}\n\
              \x20               {name}_steps = <View> {{\n\
              \x20                   width: {STEPS:.1}, height: Fill, flow: Right, spacing: 0.0, margin: 0.0\n\
              \x20                   {name}_up_cell = <View> {{ width: Fill, height: Fill, flow: Overlay, align: {{ x: 0.5, y: 0.5 }}\n\
@@ -179,6 +179,7 @@ impl MakepadComponentCodegen for SpinEditCodegen {
              \x20               }}\n\
              \x20           }}\n\
              {label_dsl}",
+            left = crawrad_ir::text_margin(&node.props),
             right = STEPS + 6.0,
         ))
     }

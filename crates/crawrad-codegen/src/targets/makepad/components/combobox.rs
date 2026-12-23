@@ -226,10 +226,12 @@ pub fn emit_dsl(
 ) -> Result<String, crate::Erro> {
     let pos = layout::posicao(x, y);
     let name = identificador(node.name())?;
+    let margin = crawrad_ir::text_margin(&node.props);
     Ok(format!(
         "            {name} = <CrawradComboBox> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
+         \x20               text_margin: {margin:.1}, text_input: {{ padding: {{ left: {margin:.1} }} }}\n\
          {title}\
          \x20           }}\n"
     ))

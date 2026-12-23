@@ -142,6 +142,12 @@ pub const SPIN_STEPS: f32 = 32.0;
 /// Room a `DateTimePicker` keeps for its icon at the right.
 pub const PICKER_ICON: f32 = 20.0;
 
+/// Side of the square that shows the colour of a `ColorBox`.
+pub const SWATCH: f32 = 14.0;
+
+/// Gap at each side of that square: to the field's border and to the name.
+pub const SWATCH_GAP: f32 = 5.0;
+
 /// Left edge of a list row's text, from the list's own.
 pub const ROW_TEXT_INSET: f32 = 7.0;
 

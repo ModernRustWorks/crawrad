@@ -22,6 +22,7 @@ pub fn combo_box() -> ComponentDesc {
             // The floating label hangs on the field's FRAME (#184), so every
             // boxed field offers it -- as `InputDecoration` does in Flutter.
             Props::makepad_text_label(""),
+            Props::makepad_text_margin(),
         ],
         events: [
             Events::CHANGE,

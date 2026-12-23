@@ -42,22 +42,27 @@ impl ComponentDrawing for Desenho {
     // button against the right edge. The button RISES, like any button — and
     // it is what indicates, without reading the text, that this opens a list.
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
-        let escolhido = c
-            .escolhido
-            .and_then(|i| c.itens.get(i))
-            .map(|i| i.text.clone())
-            .unwrap_or_else(|| c.text.clone());
+        let escolhido = self.shown_text(c);
         // The BOX comes from the shared frame (#184): a dropdown carries the
         // floating label for the same reason a text field does -- the label
         // hangs on the frame. It floats over a chosen item and sits inside
         // the box while nothing is chosen.
         crate::components::edit::draw_field_frame(p, c, r, &escolhido, scene, true);
         let left = caret(p, r, text_color(c));
-        let dentro = p.inset(r);
+        let dentro = super::edit::text_room(p, r, crawrad_ir::text_margin(&c.props));
         let campo = Rect {
             pos: dentro.pos,
             size: dvec2((left - dentro.pos.x - 2.0).max(0.0), dentro.size.y),
         };
         p.write(campo, &escolhido, text_color(c), false);
+    }
+
+    fn carries_floating_label(&self) -> bool {
+        true
+    }
+
+    fn shown_text(&self, c: &MakepadCtl) -> String {
+        let chosen = c.escolhido.and_then(|i| c.itens.get(i));
+        chosen.map_or_else(|| c.text.clone(), |item| item.text.clone())
     }
 }

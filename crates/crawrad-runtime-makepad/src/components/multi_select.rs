@@ -39,7 +39,8 @@ impl ComponentDrawing for Drawing {
         p.rounded_box(r, bg, border, radius);
 
         // 2. Chevron indicator at the right
-        let chevron_w = 20.0f64;
+        let chevron_w = p.medida(20.0);
+        let margin = p.medida(crawrad_ir::text_margin(&c.props));
         super::combo_box::caret(p, r, text_col);
 
         // 3. Summary text
@@ -55,13 +56,13 @@ impl ComponentDrawing for Drawing {
             Some(Value::Str(s)) => s.as_str(),
             _ => "Select…",
         };
-        let max_text_w = (r.size.x - chevron_w - 8.0).max(0.0) as f32;
+        let max_text_w = (r.size.x - chevron_w - margin).max(0.0) as f32;
         let summary = multi_select_summary(&items, &selected, hint, |s| {
             (p.measure(s).x as f32) <= max_text_w
         });
 
         let text_area = Rect {
-            pos: dvec2(r.pos.x + 8.0, r.pos.y),
+            pos: dvec2(r.pos.x + margin, r.pos.y),
             size: dvec2(max_text_w as f64, r.size.y),
         };
         p.write(text_area, &summary, text_col, false);

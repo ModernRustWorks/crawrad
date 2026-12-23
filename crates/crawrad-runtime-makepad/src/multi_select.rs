@@ -129,6 +129,9 @@ pub struct CrawradMultiSelect {
     draw_tick: DrawListCheck,
     #[live]
     sheet: ListSheet,
+    /// From the border of the field to its text.
+    #[live(8.0)]
+    text_margin: f64,
     /// What a phone's list is called at its top.
     #[live]
     sheet_title: String,
@@ -298,7 +301,7 @@ impl Widget for CrawradMultiSelect {
         // Draw summary text
         self.draw_text.draw_abs(
             cx,
-            dvec2(field_rect.pos.x + 8.0, text_top as f64),
+            dvec2(field_rect.pos.x + self.text_margin, text_top as f64),
             &summary_text,
         );
 
@@ -447,7 +450,7 @@ impl CrawradMultiSelect {
         } else {
             &self.text_hint
         };
-        let available_w = (field_width - 28.0).max(0.0);
+        let available_w = (field_width - 20.0 - self.text_margin as f32).max(0.0);
         multi_select_summary(&self.items, &self.selected_items, hint, |s| {
             let measured = self
                 .draw_text

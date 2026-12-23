@@ -4490,6 +4490,32 @@ fn the_text_margin_moves_the_text_and_its_label() {
     assert!(code.contains(&label), "the label stayed");
 }
 
+/// Every boxed field takes `TextMargin`, not only the Edit.
+#[test]
+fn every_boxed_field_takes_the_text_margin() {
+    let reg = crawrad_registry::Registry::builtin();
+    for (class, line) in [
+        (
+            "ComboBox",
+            "text_margin: 14.0, text_input: { padding: { left: 14.0 } }",
+        ),
+        ("MultiSelect", "text_margin: 14.0"),
+        ("SpinEdit", "bottom: 0.0, left: 14.0,"),
+        ("DateTimePicker", "bottom: 0.0, left: 14.0,"),
+    ] {
+        let mut doc = Document::new("Form1", "Form");
+        let mut node = reg
+            .instantiate(class, "field", Rect::new(8.0, 8.0, 200.0, 32.0))
+            .unwrap();
+        let margin = crawrad_ir::Value::Int(14);
+        node.props.insert("makepad.TextMargin".to_string(), margin);
+        let _ = doc.add_child("Form1", node);
+        let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+        let code: String = files.iter().map(|f| f.conteudo.as_str()).collect();
+        assert!(code.contains(line), "{class} stayed where it was");
+    }
+}
+
 /// Every list of texts changes language with the form, and what names an item by its
 /// text follows; a list with no such field in the target is left alone.
 #[test]
