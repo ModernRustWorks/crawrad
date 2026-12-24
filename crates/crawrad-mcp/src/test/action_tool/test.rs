@@ -24,3 +24,16 @@ fn an_action_that_changes_nothing_still_says_nothing_changed() {
     let r = format_action_result("dialog.set_field", &snapshot(true), &snapshot(true));
     assert!(!format!("{r:?}").contains("opened a dialog"));
 }
+
+/// "No change" was the answer to an action that opened a file, and to one that failed:
+/// neither shows in the state of the form, and both are said in the status bar.
+#[test]
+fn what_the_ide_says_in_its_status_bar_is_part_of_the_answer() {
+    let after = snapshot(false).saying(Some("Opened form_main.crawform"));
+    let r = format!(
+        "{:?}",
+        format_action_result("file.open_form", &snapshot(false), &after)
+    );
+    assert!(r.contains("The IDE says: Opened form_main.crawform"), "{r}");
+    assert!(!r.contains("no document or state change"), "{r}");
+}

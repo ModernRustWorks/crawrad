@@ -503,13 +503,11 @@ impl McpServer {
                 return refusal;
             }
 
-            let crawrad_args = convert_json_args_to_crawrad(args);
-            let registry = &crawrad_project::installed::ide_catalog().catalog;
             let ctx = crawrad_actions::Context {
                 doc: app.doc(),
-                registry,
+                registry: &crawrad_project::installed::ide_catalog().catalog,
                 clipboard: app.area_transferencia(),
-                args: crawrad_args,
+                args: convert_json_args_to_crawrad(args),
                 project: app.projeto_contexto(),
                 author: crawrad_actions::Author::Agent(format!("mcp-{}", self.session_id)),
                 editor_dirty: app.is_editor_dirty(),
@@ -520,8 +518,8 @@ impl McpServer {
                 return self.audited(name, args, refused);
             }
 
-            let snap_antes = app.action_snapshot();
-            let efeito = (action.execute)(&ctx);
+            let (snap_antes, efeito) = (app.action_snapshot(), (action.execute)(&ctx));
+            let earlier = app.status.take(); // the answer carries what this action says
             let answer = match app.apply_effect(cx, efeito) {
                 Ok(()) => (
                     action_tool::format_action_result(name, &snap_antes, &app.action_snapshot()),
@@ -529,6 +527,7 @@ impl McpServer {
                 ),
                 Err(e) => (ToolCallResult::error_text("effect-error", e), "error"),
             };
+            app.status = app.status.take().or(earlier);
             self.audited(name, args, answer)
         } else if let Some(cap_id) = app.capabilities().resolve_id(name) {
             let crawrad_args = convert_json_args_to_crawrad(args);

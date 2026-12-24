@@ -673,6 +673,9 @@ pub struct App {
     pub form: FormMain,
     #[rust(true)]
     pub initial_sync: bool,
+    /// Who had the keyboard when the form was last told of it.
+    #[rust]
+    pub crawrad_active: Option<String>,
     #[rust]
     pub crawrad_places: Bounds,
     #[rust]
@@ -889,6 +892,13 @@ impl AppMain for App {
              // still take the focus on a click, so the form takes it back.
 
              crawrad_runtime_makepad::tab_order::release_disabled(cx, &crawrad_tab);
+        crawrad_runtime_makepad::tab_order::active_control(
+            cx,
+            &crawrad_tab,
+            &["grid1"],
+            &mut self.crawrad_active,
+            &mut self.form.base_mut().active_control,
+        );
         // the Cursor of the control under the pointer, or the form's
         if let Event::MouseMove(e) = event {
             let mut cursor: Option<&str> = None;

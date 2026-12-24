@@ -57,6 +57,20 @@ fn a_container_is_no_stop() {
 }
 
 #[test]
+fn the_active_control_is_named_in_the_order_of_the_stops() {
+    let d = form();
+    let r = crawrad_registry::Registry::builtin();
+    let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
+    let (code, field) = active_control_call(&r, &d, &emitted).unwrap();
+    assert!(code.contains(r#"&["right", "inner", "left"]"#), "{code}");
+    assert!(field.contains("crawrad_active: Option<String>"));
+    assert_eq!(
+        active_control_call(&r, &d, &[]).unwrap(),
+        (String::new(), "")
+    );
+}
+
+#[test]
 fn a_form_with_no_control_that_takes_the_focus_has_no_call() {
     let d = Document::new("form_main", "Form");
     let r = crawrad_registry::Registry::builtin();

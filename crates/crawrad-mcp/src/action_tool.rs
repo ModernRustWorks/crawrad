@@ -21,6 +21,8 @@ pub struct StateSnapshot {
     /// question, and the answer must say so: "no change" there sent agents
     /// on to commands the open dialog then refused (#411).
     pub dialog_open: bool,
+    /// What the status bar says.
+    pub said: Option<String>,
 }
 
 impl StateSnapshot {
@@ -37,6 +39,15 @@ impl StateSnapshot {
             center_view: center_view.to_string(),
             is_dirty,
             dialog_open,
+            said: None,
+        }
+    }
+
+    /// The same, with what the status bar says.
+    pub fn saying(self, said: Option<&str>) -> Self {
+        Self {
+            said: said.map(str::to_string),
+            ..self
         }
     }
 }
@@ -97,12 +108,16 @@ pub fn check_action_enabled(action: &Action, ctx: &Context<'_>) -> Result<(), An
     Ok(())
 }
 
-/// Formats the success response for an executed catalogue action based on before/after snapshots.
+/// The answer of a catalogue action that ran, from the state before and after it and
+/// what the IDE wrote in its status bar meanwhile. The state is only that of the open
+/// form: a file opened or a task that failed is told by the status bar alone.
 pub fn format_action_result(
     name: &str,
     before: &StateSnapshot,
     after: &StateSnapshot,
 ) -> ToolCallResult {
+    let said = after.said.as_deref().filter(|text| !text.trim().is_empty());
+    let told = said.map_or_else(String::new, |text| format!(" The IDE says: {text}"));
     if after.dialog_open && !before.dialog_open {
         return ToolCallResult::success_json(
             json!({
@@ -134,9 +149,10 @@ pub fn format_action_result(
                 "selection": after.selection,
                 "center_view": after.center_view,
                 "is_dirty": after.is_dirty,
+                "status": said,
             }),
             format!(
-                "Action '{name}' applied successfully (rev: {}).",
+                "Action '{name}' applied successfully (rev: {}).{told}",
                 after.revision.unwrap_or(0)
             ),
         )
@@ -149,8 +165,13 @@ pub fn format_action_result(
                 "selection": after.selection,
                 "center_view": after.center_view,
                 "is_dirty": after.is_dirty,
+                "status": said,
             }),
-            format!("Action '{name}' executed (no document or state change)."),
+            if said.is_some() {
+                format!("Action '{name}' executed.{told}")
+            } else {
+                format!("Action '{name}' executed (no document or state change).")
+            },
         )
     }
 }

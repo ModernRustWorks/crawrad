@@ -32,3 +32,20 @@ fn with_no_stop_on_nothing_moves() {
     assert_eq!(next(None, &[false, false], true), None);
     assert_eq!(next(Some(0), &[true], true), Some(0), "alone, it keeps it");
 }
+
+#[test]
+fn the_control_the_form_names_takes_the_keyboard() {
+    let names = ["left", "right"];
+    let ready = [(true, true), (true, true)];
+    assert_eq!(asked(Some("right"), &names, &ready), Asked::Take(1));
+    assert_eq!(asked(None, &names, &ready), Asked::Release);
+}
+
+#[test]
+fn a_control_not_drawn_yet_is_waited_for_and_one_that_is_off_is_refused() {
+    let names = ["left", "right"];
+    let stops = [(true, false), (false, true)];
+    assert_eq!(asked(Some("left"), &names, &stops), Asked::Wait);
+    assert_eq!(asked(Some("right"), &names, &stops), Asked::Refuse);
+    assert_eq!(asked(Some("nobody"), &names, &stops), Asked::Refuse);
+}

@@ -380,6 +380,8 @@ fn form_designer_rs_inner(
         app.uses.push_str(&db_app.uses);
         app.field.push_str(&db_app.field);
     }
+    let (active_control, active_field) = super::tab_order::active_control_call(reg, doc, emitted)?;
+    app.field.push_str(active_field);
     app.field
         .push_str(&crate::targets::data_binding::dataset_grid_fields(
             &dataset_grids,
@@ -988,7 +990,7 @@ fn form_designer_rs_inner(
     } else {
         String::new()
     };
-    let focus_after = super::tab_order::release_disabled_call(reg, doc, emitted);
+    let focus_after = super::tab_order::release_disabled_call(reg, doc, emitted) + &active_control;
     let cursor_after = super::cursor::after_widgets(reg, doc, emitted, has_screen_host)?;
     let app_handle = app.handle;
     let event_handle = eventos.handle;
