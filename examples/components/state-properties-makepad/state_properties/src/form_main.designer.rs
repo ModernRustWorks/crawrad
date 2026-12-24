@@ -1209,6 +1209,10 @@ pub struct BitBtn {
     pub kind: String,
     pub glyph: Picture,
     pub num_glyphs: i64,
+    pub font: Font,
+    pub parent_font: bool,
+    pub color: Color,
+    pub parent_color: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -1227,6 +1231,8 @@ pub struct SpeedButton {
     pub down: bool,
     pub group_index: i64,
     pub allow_all_up: bool,
+    pub font: Font,
+    pub parent_font: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -3034,7 +3040,20 @@ impl App {
         }
         self.ui.widget(id!(bit_btn1)).set_visible(cx, self.form.bit_btn1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(bit_btn1), self.form.bit_btn1.enabled);
-        let _ = (&self.form.bit_btn1.enabled, &self.form.bit_btn1.visible, &self.form.bit_btn1.hint, &self.form.bit_btn1.show_hint, &self.form.bit_btn1.cursor, &self.form.bit_btn1.popup_menu, &self.form.bit_btn1.action, &self.form.bit_btn1.text, &self.form.bit_btn1.kind, &self.form.bit_btn1.glyph, &self.form.bit_btn1.num_glyphs);
+        // the font, the control's own or the form's
+        {
+            let (size, color) = if self.form.bit_btn1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.bit_btn1.font.size, self.form.bit_btn1.font.color) };
+            let face = if self.form.bit_btn1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.bit_btn1.font.name, self.form.bit_btn1.font.bold, self.form.bit_btn1.font.italic) };
+            let text = self.ui.widget(id!(bit_btn1));
+            crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
+            crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
+        }
+        {
+            let rgba = if self.form.bit_btn1.parent_color { [0.0; 4] } else { self.form.bit_btn1.color.to_f32() };
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(bit_btn1)), rgba);
+        }
+        let _ = (&self.form.bit_btn1.enabled, &self.form.bit_btn1.visible, &self.form.bit_btn1.hint, &self.form.bit_btn1.show_hint, &self.form.bit_btn1.cursor, &self.form.bit_btn1.popup_menu, &self.form.bit_btn1.action, &self.form.bit_btn1.text, &self.form.bit_btn1.kind, &self.form.bit_btn1.glyph, &self.form.bit_btn1.num_glyphs, &self.form.bit_btn1.font, &self.form.bit_btn1.parent_font, &self.form.bit_btn1.color, &self.form.bit_btn1.parent_color);
         let btn = self.ui.button(id!(bit_btn1));
         if btn.text() != self.form.bit_btn1.text {
             btn.set_text(cx, &self.form.bit_btn1.text);
@@ -3042,7 +3061,16 @@ impl App {
         crawrad_runtime_makepad::glyph::show(cx, &self.ui, id!(bit_btn1_glyph), &self.ui.widget(id!(bit_btn1)), self.form.bit_btn1.glyph.bytes(), self.form.bit_btn1.num_glyphs, self.form.bit_btn1.visible, &mut self.bit_btn1_glyph_shown);
         self.ui.widget(id!(speed_button1)).set_visible(cx, self.form.speed_button1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(speed_button1), self.form.speed_button1.enabled);
-        let _ = (&self.form.speed_button1.enabled, &self.form.speed_button1.visible, &self.form.speed_button1.hint, &self.form.speed_button1.show_hint, &self.form.speed_button1.cursor, &self.form.speed_button1.popup_menu, &self.form.speed_button1.action, &self.form.speed_button1.text, &self.form.speed_button1.glyph, &self.form.speed_button1.num_glyphs, &self.form.speed_button1.flat, &self.form.speed_button1.down, &self.form.speed_button1.group_index, &self.form.speed_button1.allow_all_up);
+        // the font, the control's own or the form's
+        {
+            let (size, color) = if self.form.speed_button1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.speed_button1.font.size, self.form.speed_button1.font.color) };
+            let face = if self.form.speed_button1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.speed_button1.font.name, self.form.speed_button1.font.bold, self.form.speed_button1.font.italic) };
+            let text = self.ui.widget(id!(speed_button1));
+            crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
+            crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
+        }
+        let _ = (&self.form.speed_button1.enabled, &self.form.speed_button1.visible, &self.form.speed_button1.hint, &self.form.speed_button1.show_hint, &self.form.speed_button1.cursor, &self.form.speed_button1.popup_menu, &self.form.speed_button1.action, &self.form.speed_button1.text, &self.form.speed_button1.glyph, &self.form.speed_button1.num_glyphs, &self.form.speed_button1.flat, &self.form.speed_button1.down, &self.form.speed_button1.group_index, &self.form.speed_button1.allow_all_up, &self.form.speed_button1.font, &self.form.speed_button1.parent_font);
         let btn = self.ui.button(id!(speed_button1));
         let caption = self.form.speed_button1.text.as_str();
         if btn.text() != caption {
@@ -3532,8 +3560,8 @@ visible: true,
             chips1: Chips { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), item_index: -1, removable: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             badge1: Badge { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "New".to_string(), kind: "bkPrimary".to_string(), outline: false, count: 0, max_count: 99, associate: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             button4: Button { visible: true, enabled: true, text: "button4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "bit_btn1".to_string(), kind: "bkCustom".to_string(), glyph: Picture::empty(), num_glyphs: 1 },
-            speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false },
+            bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "bit_btn1".to_string(), kind: "bkCustom".to_string(), glyph: Picture::empty(), num_glyphs: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             link_label1: LinkLabel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "link_label1".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             image1: Image { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false, corner_radius: 0 },
             shape1: Shape { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape: "Rectangle".to_string(), pen_width: 1, brush_color: Color::rgba(255, 255, 255, 255), pen_color: Color::rgba(0, 0, 0, 255) },

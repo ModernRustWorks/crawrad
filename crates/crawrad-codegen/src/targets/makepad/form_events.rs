@@ -384,9 +384,17 @@ pub fn form_events_for_screen(
     if let Some(f) = &mouse_wheel {
         arms.push_str(&format!(
             "            // `OnMouseWheel` — wheel, trackpad or touch scroll.\n\
-             \x20           Event::Scroll(_) => {{\n\
-             \x20               self.form.{f}();\n\
-             \x20               self.sync_ui(cx);\n\
+             \x20           Event::Scroll(e) => {{\n\
+             \x20               let wheel_delta = crawrad_runtime_makepad::events::wheel_delta(e.scroll.y);\n\
+             \x20               if wheel_delta != 0 {{\n\
+             \x20                   self.form.{f}(MouseWheelEvent {{\n\
+             \x20                       wheel_delta,\n\
+             \x20                       x: e.abs.x as f32,\n\
+             \x20                       y: e.abs.y as f32,\n\
+             \x20                       shift: crawrad_shift(&e.modifiers),\n\
+             \x20                   }});\n\
+             \x20                   self.sync_ui(cx);\n\
+             \x20               }}\n\
              \x20           }}\n"
         ));
     }
@@ -535,11 +543,7 @@ pub fn form_events_for_screen(
              \x20       // its components do.\n",
         );
         if !arms.is_empty() {
-            handle.push_str(&format!(
-                "        match event {{\n\
-                 {arms}\x20           _ => {{}}\n\
-                 \x20       }}\n"
-            ));
+            handle.push_str(&crate::targets::shared::match_or_if_let(8, "event", &arms));
         }
         handle.push_str(&touch_block);
         if emit_back_in_handle && let Some(f) = &back {
@@ -565,6 +569,7 @@ pub fn form_events_for_screen(
         || mouse_down.is_some()
         || mouse_up.is_some()
         || mouse_move.is_some()
+        || mouse_wheel.is_some()
         || mouse_activate.is_some()
     {
         out.items.push_str(MODIFIERS);

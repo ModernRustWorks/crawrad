@@ -330,13 +330,26 @@ fn route_reads_the_frames_events_from_egui() {
 #[test]
 fn the_wheel_goes_to_the_topmost_control_under_the_pointer() {
     let mut r = CrawradControlRouter::default();
-    let (pointer, _) = run(&mut r, &[CrawradRaw::Wheel(egui::pos2(20.0, 20.0))], 0.0);
+    let over = egui::pos2(20.0, 20.0);
+    let (pointer, _) = run(&mut r, &[CrawradRaw::Wheel(over, -120)], 0.0);
     assert_eq!(
         pointer,
-        vec![(BUTTON, CrawradPointer::Wheel, egui::vec2(10.0, 10.0))]
+        vec![(BUTTON, CrawradPointer::Wheel(-120), egui::vec2(10.0, 10.0))]
     );
-    let (pointer, _) = run(&mut r, &[CrawradRaw::Wheel(egui::pos2(250.0, 50.0))], 0.0);
+    let elsewhere = CrawradRaw::Wheel(egui::pos2(250.0, 50.0), 120);
+    // a sideways turn is no turn of this wheel
+    let (pointer, _) = run(&mut r, &[elsewhere, CrawradRaw::Wheel(over, 0)], 0.0);
     assert!(pointer.is_empty(), "{pointer:?}");
+}
+
+#[test]
+fn a_notch_of_the_wheel_is_120_in_any_unit() {
+    use egui::MouseWheelUnit::{Line, Page, Point};
+    assert_eq!(crawrad_wheel_delta(Line, 1.0), 120);
+    assert_eq!(crawrad_wheel_delta(Point, -40.0), -120);
+    assert_eq!(crawrad_wheel_delta(Page, 1.0), 1200);
+    assert_eq!(crawrad_wheel_delta(Point, 0.01), 1);
+    assert_eq!(crawrad_wheel_delta(Line, 0.0), 0);
 }
 
 #[test]

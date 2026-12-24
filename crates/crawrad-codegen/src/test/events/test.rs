@@ -703,8 +703,10 @@ fn a_panel_hears_the_wheel_and_its_own_resize_in_both_targets() {
         .events
         .insert("on_resize".into(), resize.clone());
     let (_, egui) = arquivos(geradores()[0].1.as_ref(), &doc);
-    assert!(egui.contains("CrawradPointer::Wheel"), "{egui}");
-    assert!(egui.contains(&format!("self.{wheel}()")), "{egui}");
+    assert!(
+        egui.contains(&format!("self.{wheel}(MouseWheelEvent {{ wheel_delta,")),
+        "{egui}"
+    );
     assert!(
         egui.contains("crawrad_sizes.push((0, r.size()));"),
         "{egui}"
@@ -715,7 +717,12 @@ fn a_panel_hears_the_wheel_and_its_own_resize_in_both_targets() {
     );
     assert!(egui.contains(&format!("self.{resize}()")), "{egui}");
     let (_, makepad) = arquivos(geradores()[1].1.as_ref(), &doc);
-    assert!(makepad.contains("CrawradPointer::Wheel"), "{makepad}");
+    assert!(
+        makepad.contains(&format!(
+            "self.form.{wheel}(MouseWheelEvent {{ wheel_delta,"
+        )),
+        "{makepad}"
+    );
     assert!(
         makepad.contains("self.crawrad_sizes.resized(&sizes)"),
         "{makepad}"
@@ -740,6 +747,54 @@ fn a_panel_tells_when_another_form_is_shown_in_it() {
         makepad.contains(&format!("self.form.{shown}()")),
         "{makepad}"
     );
+}
+
+/// The form's wheel and a control's share one conversion: twice in the file, it
+/// would not compile.
+#[test]
+fn the_wheel_of_the_form_and_of_a_control_are_converted_by_one_function() {
+    let (mut doc, _) = com_o_evento_ligado("Panel", "on_mouse_wheel");
+    let root = doc.root.clone();
+    doc.node_mut(&root)
+        .expect("the form")
+        .events
+        .insert("on_mouse_wheel".into(), "turn_the_page".into());
+    let (_, egui) = arquivos(geradores()[0].1.as_ref(), &doc);
+    assert_eq!(egui.matches("fn crawrad_wheel_delta(").count(), 1);
+    assert_eq!(egui.matches("pub struct MouseWheelEvent").count(), 1);
+    assert!(
+        egui.contains("self.turn_the_page(MouseWheelEvent {"),
+        "{egui}"
+    );
+    let (_, makepad) = arquivos(geradores()[1].1.as_ref(), &doc);
+    assert!(
+        makepad.contains("self.form.turn_the_page(MouseWheelEvent {"),
+        "{makepad}"
+    );
+}
+
+/// clippy refuses a `match` with a single arm, and a project is born without a
+/// warning.
+#[test]
+fn a_form_with_one_raw_event_has_no_match_of_a_single_arm() {
+    let of = |events: &[&str]| {
+        let mut doc = form("form_main");
+        let root = doc.node_mut("form_main").expect("the root");
+        for event in events {
+            root.events.insert((*event).into(), format!("do_{event}"));
+        }
+        [0, 1].map(|target| arquivos(geradores()[target].1.as_ref(), &doc).1)
+    };
+    let [egui, makepad] = of(&["on_mouse_wheel"]);
+    assert!(egui.contains("if let egui::Event::MouseWheel { unit, delta, .. } = form_event {"));
+    assert!(!egui.contains("match form_event {"));
+    assert!(makepad.contains("if let Event::Scroll(e) = event {"));
+    assert!(!makepad.contains("        match event {"));
+    let [egui, _] = of(&["on_key_down"]);
+    assert!(egui.contains("if let egui::Event::Key {"), "{egui}");
+    assert!(egui.contains("} = form_event {"), "{egui}");
+    let [egui, makepad] = of(&["on_mouse_wheel", "on_key_down"]);
+    assert!(egui.contains("match form_event {") && makepad.contains("match event {"));
 }
 
 #[test]

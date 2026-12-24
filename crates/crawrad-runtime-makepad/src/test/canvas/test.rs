@@ -1875,3 +1875,31 @@ fn a_hidden_container_is_drawn_only_in_the_designer() {
     );
     assert_eq!(drawn(crawrad_runtime::Mode::Live), ["Edit1"]);
 }
+
+#[test]
+fn a_bit_btn_is_painted_in_its_own_colour() {
+    let red = crawrad_ir::Color::rgb(0xC0, 0x20, 0x20);
+    let doc = documento_de_um_no(
+        "BitBtn",
+        RectIr::new(10.0, 10.0, 96.0, 32.0),
+        &[
+            ("color", Value::Color(red)),
+            ("parent_color", Value::Bool(false)),
+        ],
+    );
+    let mut rt = MakepadRuntime::new();
+    rt.open(&doc).expect("opens");
+    let c = rt.ctl("ctl").expect("BitBtn is in runtime");
+    let mut probe = Probe::default();
+    let mut p = Brush::probing(&mut probe, t(0.0, 0.0, 1.0));
+    let r = p.na_tela(c.rect);
+    desenho_de("BitBtn").draw(&mut p, c, r, &Scene::new(&rt.ctls));
+    let own = [0xC0, 0x20, 0x20, 0xFF].map(|channel: u8| f32::from(channel) / 255.0);
+    let faces = probe.marks();
+    assert!(
+        faces
+            .iter()
+            .any(|m| m.layer == Layer::Box && m.color == own),
+        "{faces:?}"
+    );
+}

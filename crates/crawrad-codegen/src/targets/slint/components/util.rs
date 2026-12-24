@@ -174,6 +174,14 @@ pub fn layout_props_caption(
     Ok((name, caption_esc, pos))
 }
 
+/// `desc` without its Font and its Color: Slint's standard `Button` takes
+/// neither, and a field the drawing never reads would be a promise not kept.
+pub fn without_look(mut desc: ComponentDesc) -> ComponentDesc {
+    let look = ["font", "parent_font", "color", "parent_color"];
+    desc.props.retain(|prop| !look.contains(&prop.key));
+    desc
+}
+
 /// Helper that builds struct fields for standard text controls.
 pub fn struct_fields_with_text(desc: &ComponentDesc) -> String {
     let mut fields = common_control_fields();

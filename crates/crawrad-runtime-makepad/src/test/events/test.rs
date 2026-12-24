@@ -1,6 +1,7 @@
 //! Which control gets each pointer event, by the classic RAD rules.
 
 use super::{Focus, FocusRouter, Pointer, PointerHit, PointerRouter, Raw, SizeWatch};
+use crate::events::wheel_delta;
 use makepad_widgets::{DVec2, Event, KeyModifiers, Rect, dvec2};
 
 fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
@@ -216,13 +217,24 @@ fn the_wheel_goes_to_the_topmost_control_under_the_pointer() {
     let rects = form();
     let (_, top) = rects.last().copied().expect("a control");
     let at = top.pos + dvec2(1.0, 1.0);
-    let hits = r.route_at(Raw::Wheel, at, 0.0, &rects);
+    let hits = r.route_at(Raw::Wheel(-120), at, 0.0, &rects);
     assert_eq!(hits.len(), 1, "{hits:?}");
-    assert_eq!(hits[0].1, Pointer::Wheel);
+    assert_eq!(hits[0].1, Pointer::Wheel(-120));
     assert!(
-        r.route_at(Raw::Wheel, dvec2(-50.0, -50.0), 0.0, &rects)
+        r.route_at(Raw::Wheel(120), dvec2(-50.0, -50.0), 0.0, &rects)
             .is_empty()
     );
+    // a sideways turn is no turn of this wheel
+    assert!(r.route_at(Raw::Wheel(0), at, 0.0, &rects).is_empty());
+}
+
+#[test]
+fn the_wheel_is_more_than_zero_when_it_turns_away_from_the_user() {
+    // the content of a window goes down when the wheel turns towards the user
+    assert_eq!(wheel_delta(120.0), -120);
+    assert_eq!(wheel_delta(-240.0), 240);
+    assert_eq!(wheel_delta(0.0), 0);
+    assert_eq!([wheel_delta(0.2), wheel_delta(-0.2)], [-1, 1]);
 }
 
 #[test]

@@ -7,6 +7,7 @@ use crate::MakepadCtl;
 use crate::anchors::glyph_origin;
 use crate::canvas::Brush;
 use crate::canvas::atlas::fit_rect;
+use crate::components::button::button_face;
 use crate::components::comum::*;
 use crate::components::{ComponentDrawing, Scene, text_color};
 use crawrad_ir::bit_btn::kind_caption;
@@ -27,7 +28,7 @@ impl ComponentDrawing for Desenho {
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
         let radius = p.medida(FIELD_RADIUS as f32);
-        p.rounded_box(r, MAKEPAD_WIDGET, MAKEPAD_BORDER, radius);
+        button_face(p, c, r, radius);
         let kind = match c.props.get("kind") {
             Some(Value::Enum(kind)) => kind.as_str(),
             _ => "bkCustom",

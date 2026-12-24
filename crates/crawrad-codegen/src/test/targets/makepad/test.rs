@@ -1495,6 +1495,35 @@ fn bit_btn_kind_maps_to_standard_caption_in_makepad() {
     );
 }
 
+/// A BitBtn takes its Font and its Color as a Button does; a SpeedButton has no
+/// Color, as in the classic RAD IDE.
+#[test]
+fn the_buttons_with_a_glyph_take_their_font_and_colour_in_makepad() {
+    let mut doc = Document::new("Form1", "Form");
+    for (id, class) in [("bbtn_new", "BitBtn"), ("sbtn_new", "SpeedButton")] {
+        let mut button = Node::new(id, class);
+        button.set_name(id);
+        doc.add_child("Form1", button).expect("into the form");
+    }
+    let files = GeradorMakepad
+        .gerar(&doc, "app_looks", &crawrad_registry::Registry::builtin())
+        .expect("generates");
+    let is_designer = |path: &std::path::Path| path.ends_with("Form1.designer.rs");
+    let designer = files.iter().find(|a| is_designer(&a.caminho));
+    let designer = &designer.expect("the designer file").conteudo;
+    for name in ["bbtn_new", "sbtn_new"] {
+        assert!(
+            designer.contains(&format!("self.form.{name}.font.size")),
+            "{name}"
+        );
+    }
+    let painted = |name: &str| {
+        let call = format!("look::button(cx, &self.ui.widget(id!({name})), rgba)");
+        designer.contains(&call)
+    };
+    assert_eq!(["bbtn_new", "sbtn_new"].map(painted), [true, false]);
+}
+
 /// Edit component text input properties and events in Makepad.
 #[test]
 fn edit_component_properties_and_events_in_makepad() {

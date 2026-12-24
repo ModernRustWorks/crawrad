@@ -3,7 +3,7 @@ use crawrad_note::note;
 
 #[note("components-bit-btn-bit-btn")]
 pub fn bit_btn() -> ComponentDesc {
-    component!(
+    let mut d = component!(
         "BitBtn",
         display: "BitBtn",
         base_name: "bit_btn",
@@ -32,5 +32,8 @@ pub fn bit_btn() -> ComponentDesc {
             Events::MOUSE_MOVE,
             Events::MOUSE_UP,
         ],
-    )
+    );
+    // Font, Color, ParentFont, ParentColor
+    d.props.extend(crate::components::base::appearance_props());
+    d
 }
