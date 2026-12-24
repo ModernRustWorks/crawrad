@@ -1976,7 +1976,7 @@ Class `ScrollBar` · born as `scroll_bar1` · targets: all
 | Kind | one of: sbHorizontal, sbVertical | sbHorizontal | Appearance |
 | Min | whole number -1000000..1000000 | 0 | Behavior |
 | Max | whole number -1000000..1000000 | 100 | Behavior |
-| Position | whole number 0..1000000 | 0 | Behavior |
+| Position | whole number -1000000..1000000 | 0 | Behavior |
 | SmallChange | whole number 1..10000 | 1 | Behavior |
 | LargeChange | whole number 1..10000 | 10 | Behavior |
 
@@ -2164,7 +2164,7 @@ Class `ProgressBar` · born as `progress_bar1` · targets: all
 | TabStop | true / false | true | Behavior |
 | Min | whole number -1000000..1000000 | 0 | Behavior |
 | Max | whole number -1000000..1000000 | 100 | Behavior |
-| Position | whole number 0..1000000 | 0 | Behavior |
+| Position | whole number -1000000..1000000 | 0 | Behavior |
 | Step | whole number 1..10000 | 10 | Behavior |
 | Orientation | one of: Horizontal, Vertical | Horizontal | Appearance |
 | Smooth | true / false | true | Appearance |
@@ -2316,7 +2316,7 @@ Class `TrackBar` · born as `track_bar1` · targets: all
 | ReadOnly | true / false | false | Behavior |
 | Min | whole number -1000000..1000000 | 0 | Behavior |
 | Max | whole number -1000000..1000000 | 10 | Behavior |
-| Position | whole number 0..1000000 | 0 | Behavior |
+| Position | whole number -1000000..1000000 | 0 | Behavior |
 | Orientation | one of: Horizontal, Vertical | Horizontal | Appearance |
 | PageSize | whole number 1..1000 | 2 | Behavior |
 | Look | one of: Minimal, Box, Round, Knob | Minimal | Appearance |

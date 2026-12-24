@@ -84,9 +84,49 @@ pub fn read_locale(project_dir: &Path, code: &str) -> Vec<(String, String, Strin
     entries
 }
 
-/// A TOML basic string escaping backslashes and double quotes.
+/// A TOML basic string, on one line: a line break in a text is written `\n`.
 fn quoted(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04X}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// The entries of a locale file that is about to be rewritten. What
+/// [`read_locale`] leaves out would be lost, so a file with it is refused.
+fn read_to_rewrite(
+    project_dir: &Path,
+    code: &str,
+) -> Result<Vec<(String, String, String)>, String> {
+    let path = project_dir.join(LOCALES_DIR).join(format!("{code}.toml"));
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let refused = |why: String| {
+        format!(
+            "{} is not as CrawRAD writes it, and was left as it is: {why}",
+            path.display()
+        )
+    };
+    let content = std::fs::read_to_string(&path).map_err(|e| refused(e.to_string()))?;
+    let table: toml::Table = toml::from_str(&content).map_err(|e| refused(e.to_string()))?;
+    let entries = read_locale(project_dir, code);
+    let known = |key: &String| entries.iter().any(|(k, _, _)| k == key);
+    match table.keys().find(|key| !known(key)) {
+        Some(key) => Err(refused(format!("`{key}` has no `text` and `from`"))),
+        None => Ok(entries),
+    }
 }
 
 /// Writes locale entries to `locales/<code>.toml`, creating the directory if missing.
@@ -155,6 +195,10 @@ pub fn read_all(project_dir: &Path) -> Vec<LocaleEntries> {
 }
 
 /// Sets one translation (`from` = the English it translates) and rewrites the file.
+///
+/// # Errors
+/// When the file cannot be written, or has something this would lose: it is
+/// left as it is.
 pub fn set_entry(
     project_dir: &Path,
     code: &str,
@@ -162,7 +206,7 @@ pub fn set_entry(
     text: &str,
     from: &str,
 ) -> Result<(), String> {
-    let mut entries = read_locale(project_dir, code);
+    let mut entries = read_to_rewrite(project_dir, code)?;
     entries.retain(|(k, _, _)| k != key);
     entries.push((key.to_string(), text.to_string(), from.to_string()));
     entries.sort_by(|a, b| a.0.cmp(&b.0));

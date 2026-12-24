@@ -152,3 +152,40 @@ fn the_translations_are_kept_in_the_project_and_an_old_folder_goes_to_it() {
     assert_eq!(list_locales(&group), ["de"]);
     let _ = std::fs::remove_dir_all(&group);
 }
+
+#[test]
+fn a_text_of_several_lines_keeps_the_others() {
+    let dir = crate::fixture::folder("locales-lines");
+    let many = "Um\nDois\r\n\tTr\u{ea}s\u{1}\u{7f}";
+    set_entry(&dir, "pt-BR", "a.text", "Nome", "Name").expect("the first");
+    set_entry(&dir, "pt-BR", "b.text", many, "One\nTwo").expect("the lines");
+    set_entry(&dir, "pt-BR", "c.text", "Fim", "End").expect("the last");
+    let entry = |key: &str, text: &str, from: &str| (key.into(), text.into(), from.into());
+    assert_eq!(
+        read_locale(&dir, "pt-BR"),
+        [
+            entry("a.text", "Nome", "Name"),
+            entry("b.text", many, "One\nTwo"),
+            entry("c.text", "Fim", "End"),
+        ]
+    );
+}
+
+#[test]
+fn a_file_that_would_lose_something_is_left_as_it_is() {
+    let dir = crate::fixture::folder("locales-refused");
+    let folder = dir.join(LOCALES_DIR);
+    std::fs::create_dir_all(&folder).expect("folder");
+    let good = "\"a.text\" = { text = \"Nome\", from = \"Name\" }\n";
+    for (code, more) in [
+        ("es", "\"b.text\" = { text = \"broken"),
+        ("de", "\"b.text\" = 42\n"),
+    ] {
+        let path = folder.join(format!("{code}.toml"));
+        let whole = format!("{good}{more}");
+        std::fs::write(&path, &whole).expect("written");
+        let why = set_entry(&dir, code, "c.text", "x", "y").expect_err("refused");
+        assert!(why.contains(&format!("{code}.toml")), "{why}");
+        assert_eq!(std::fs::read_to_string(&path).expect("read"), whole);
+    }
+}

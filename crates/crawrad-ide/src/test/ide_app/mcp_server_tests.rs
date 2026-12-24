@@ -516,8 +516,7 @@ fn test_tools_call_project_create_and_open() {
             "arguments": {
                 "name": "mcp_sample_app",
                 "template": "console_app",
-                "path": temp_dir.to_str().unwrap(),
-                "open": true
+                "folder": temp_dir.to_str().unwrap()
             }
         }
     });

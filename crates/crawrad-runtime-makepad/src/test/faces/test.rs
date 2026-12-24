@@ -33,3 +33,11 @@ fn the_family_lands_inside_the_text_style_of_the_text() {
     assert_eq!(nodes.child_by_path(0, &path), Some(3));
     assert_eq!(nodes.skip_node(0), nodes.len(), "every object is closed");
 }
+
+#[test]
+fn a_title_nobody_styled_is_bold() {
+    assert_eq!(Face::Regular.heading(), Face::Bold);
+    assert_eq!(Face::Italic.heading(), Face::BoldItalic);
+    assert_eq!(Face::Bold.heading(), Face::Bold);
+    assert_eq!(Face::Mono.heading(), Face::Mono);
+}

@@ -12,8 +12,6 @@
 //! document leaves `<CrawradFaces> {}` out keeps the face each control has:
 //! [`over`] answers nothing, and no control is touched.
 
-use std::collections::HashMap;
-
 use crawrad_note::note;
 use makepad_widgets::makepad_draw::shader::draw_text::FontFamily;
 use makepad_widgets::*;
@@ -90,6 +88,16 @@ impl Face {
             (true, true) => Self::BoldItalic,
         }
     }
+
+    /// The same face for a title, which is bold when nobody styled it.
+    #[must_use]
+    pub fn heading(self) -> Self {
+        match self {
+            Self::Regular => Self::Bold,
+            Self::Italic => Self::BoldItalic,
+            other => other,
+        }
+    }
 }
 
 /// `{ draw_text: { text_style: { <family> } } }`, as `live!` would write it.
@@ -116,8 +124,6 @@ struct FaceStyle {
 struct Faces {
     /// In the order of [`Face`].
     styles: [FaceStyle; 5],
-    /// The widgets that left the theme's face, and the one each has now.
-    changed: HashMap<WidgetUid, Face>,
 }
 
 impl Faces {
@@ -174,10 +180,7 @@ fn faces(cx: &mut Cx) -> &mut Faces {
             live_id!(mono),
         ]
         .map(|face| style_of(cx, face));
-        cx.set_global(Faces {
-            styles,
-            changed: HashMap::new(),
-        });
+        cx.set_global(Faces { styles });
     }
     cx.get_global::<Faces>()
 }
@@ -187,14 +190,6 @@ pub fn apply(cx: &mut Cx, widget: &WidgetRef, face: Face) {
     if widget.is_empty() {
         return;
     }
-    let uid = widget.widget_uid();
-    let faces = faces(cx);
-    // a control nobody styled keeps the face its own theme gave it, which for
-    // a title is not the regular one
-    if faces.changed.get(&uid).copied().unwrap_or_default() == face {
-        return;
-    }
-    faces.changed.insert(uid, face);
     let over = over(cx, face);
     if !over.is_empty() {
         widget.apply_over(cx, &over);

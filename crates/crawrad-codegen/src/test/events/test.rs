@@ -232,7 +232,7 @@ fn todo_tipo_citado_na_assinatura_e_definido_pelo_designer() {
                     designer.contains(&format!("pub struct {t} "))
                         || designer.contains(&format!("pub struct {t}{{"))
                         || designer.contains(&format!("pub enum {t} "))
-                        || designer.contains(&format!("pub use crawrad_runtime::painting::{{{t},")),
+                        || re_exports(&designer, t),
                     "target `{alvo}` mentions `{t}` in the signature of `{classe}.{evento}` \
                      and neither defines nor re-exports that type in the designer"
                 );
@@ -261,35 +261,57 @@ fn on_key_down_handler_gets_its_parameter_in_both_targets() {
             "target `{alvo}` did not write the parameter:\n{usuario}"
         );
         assert!(
-            designer.contains("pub struct KeyEvent {"),
+            designer.contains("pub struct KeyEvent {") || re_exports(&designer, "KeyEvent"),
             "target `{alvo}` did not define the `KeyEvent` that the handler mentions"
         );
     }
 }
 
-/// Both targets emit the SAME type text — not two similar copies.
-///
-/// `OnKeyDown` on a `Button` pulls in three types: `KeyEvent` named by the
-/// signature and the two it contains inside. Both targets must emit these three
-/// **byte for byte** — it is the same `crate::events` for both, and the question here
-/// is whether either of them rewrote the text along the way.
+/// Whether the designer takes `name` from the runtime.
+fn re_exports(designer: &str, name: &str) -> bool {
+    designer
+        .lines()
+        .filter(|l| l.starts_with("pub use crawrad_runtime::"))
+        .filter_map(|l| l.split_once('{')?.1.split_once('}'))
+        .any(|(names, _)| names.split(", ").any(|n| n == name))
+}
+
+/// In Makepad the types of an event are one for every form of the application:
+/// the designer takes them from the runtime and defines none.
 #[test]
-fn os_dois_alvos_emitem_os_mesmos_tipos_de_evento() {
+fn the_types_of_an_event_are_shared_by_the_forms() {
     let (doc, _) = com_o_evento_ligado("Button", "on_key_down");
-    for tipo in ["KeyEvent", "Key", "ShiftState"] {
-        let texto = crate::events::PAYLOAD_TABLE
-            .iter()
-            .find(|t| t.name == tipo)
-            .expect("the type is in the table")
-            .text;
-        for (alvo, g) in geradores() {
-            let (_, designer) = arquivos(g.as_ref(), &doc);
-            assert!(
-                designer.contains(texto),
-                "target `{alvo}` did not emit the full `{tipo}`"
-            );
+    for (alvo, g) in geradores() {
+        let (_, designer) = arquivos(g.as_ref(), &doc);
+        for name in ["KeyEvent", "Key", "ShiftState"] {
+            let shared = re_exports(&designer, name);
+            assert_eq!(shared, alvo == "makepad", "`{name}` on `{alvo}`");
         }
     }
+}
+
+/// What a target writes in the project is what the runtime has, word for word.
+#[test]
+fn the_written_types_are_those_of_the_runtime() {
+    let runtime = include_str!("../../../../crawrad-runtime/src/events.rs").replace("\r\n", "\n");
+    for t in crate::events::PAYLOAD_TABLE {
+        if ["Canvas", "Key", "SwipeDirection"].contains(&t.name) {
+            continue; // these come from another file of the runtime
+        }
+        assert!(runtime.contains(t.text.trim()), "`{}` differs", t.name);
+    }
+    let shortcut = include_str!("../../../../crawrad-component/src/pieces/shortcut.rs");
+    let keys = shortcut.split_once("pub enum Key {").expect("the keys").1;
+    let keys = keys.split_once("\n}").expect("the end").0;
+    let keys: Vec<&str> = keys
+        .lines()
+        .filter_map(|l| l.trim().strip_suffix(','))
+        .collect();
+    let mut ours = crate::events::key_variants();
+    let mut theirs = keys;
+    ours.sort_unstable();
+    theirs.sort_unstable();
+    assert_eq!(ours, theirs);
 }
 
 /// What the form DOES NOT name does not enter.
