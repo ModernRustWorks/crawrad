@@ -57,13 +57,10 @@ impl MakepadComponentCodegen for PaintBoxCodegen {
             let Ok(h) = identificador(&h) else {
                 return out;
             };
-            let rect = node
-                .rect()
-                .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 0.0, 0.0));
             out.push_str(&canvas_to_box(
                 &format!("self.form.{h}(&mut canvas);"),
-                &format!("self.{field}_size.map_or({:.1}, |s| s.x as f32)", rect.w),
-                &format!("self.{field}_size.map_or({:.1}, |s| s.y as f32)", rect.h),
+                &format!("self.form.{field}.width.max(1.0)"),
+                &format!("self.form.{field}.height.max(1.0)"),
                 field,
             ));
         }
@@ -71,15 +68,12 @@ impl MakepadComponentCodegen for PaintBoxCodegen {
     }
 
     #[crawrad_note::note("targets-makepad-components-paint-box-paintboxcodegen-app-state")]
-    fn app_state(&self, node: &Node, field: &str) -> Result<Option<AppState>, crate::Erro> {
+    fn app_state(&self, node: &Node, _field: &str) -> Result<Option<AppState>, crate::Erro> {
         if layout::handler(node, "on_paint").is_none() {
             return Ok(None);
         }
         Ok(Some(AppState {
             uses: "use crawrad_runtime_makepad::paint::CrawradPaintBoxWidgetRefExt;\n".to_string(),
-            // The size its Anchors gave it, set by the anchors block; `None`
-            // until the window first moves or resizes, which means the design size.
-            field: format!("    #[rust]\n    pub {field}_size: Option<DVec2>,\n"),
             ..AppState::default()
         }))
     }

@@ -9,9 +9,8 @@
 //! egui target spend. The size handed to [`grown`] is the on-screen one from
 //! [`on_screen`].
 //!
-//! As in the egui target, only the form's own controls follow the window: a
-//! control inside a container is placed relative to the container, which
-//! already took it along.
+//! A control inside a container is placed in the container, by how much the
+//! container itself grew: its anchors hold the container's edges.
 
 pub use crawrad_component::pieces::anchors::Anchors;
 use crawrad_note::note;

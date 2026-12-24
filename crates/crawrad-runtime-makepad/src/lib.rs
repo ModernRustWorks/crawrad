@@ -63,6 +63,7 @@ pub mod anchors;
 pub mod badge;
 pub mod bevel;
 pub mod borderless;
+pub mod bounds;
 pub mod card;
 pub mod check;
 pub mod check_list;

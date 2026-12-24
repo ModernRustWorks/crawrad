@@ -18,6 +18,7 @@
 #![forbid(unsafe_code)]
 
 pub mod accent;
+pub mod anchoring;
 pub mod drawing;
 /// **THE DRAWING VOCABULARY** — how a component paints itself, in data.
 ///

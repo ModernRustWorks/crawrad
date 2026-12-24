@@ -111,12 +111,16 @@ pub const fn is_slide_mode() -> bool {
 }
 
 /// The size a pushed screen has for its controls, in a window with `host` free.
-/// Sliding, it is the whole window; as a modal, its designed size, or what fits.
-pub fn content_size(slide: bool, designed: (f32, f32), host: DVec2) -> DVec2 {
+/// Sliding, it is the whole window; as a modal, its designed size, or what fits. Only a
+/// `framed` one leaves room for the title bar and is never too small to be moved about.
+pub fn content_size(slide: bool, designed: (f32, f32), host: DVec2, framed: bool) -> DVec2 {
     if slide {
         return host;
     }
     let (width, height) = (f64::from(designed.0), f64::from(designed.1));
+    if !framed {
+        return dvec2(width.min(host.x).max(1.0), height.min(host.y).max(1.0));
+    }
     dvec2(
         width.max(200.0).min(host.x.max(200.0)),
         height
@@ -200,6 +204,33 @@ pub struct ActiveScreen {
     /// quad to an earlier call of the same shader in the same list, and then the
     /// screen's background is painted below what it should cover.
     list: Option<DrawList2d>,
+}
+
+/// Makes the screen of a pushed form of type `F`, run by its app `A`; `put` moves the
+/// form into the app.
+///
+/// One function per form, and the app made straight on the heap: with many forms made
+/// in one function, a debug build kept room for all of them on the stack and ran out.
+#[inline(never)]
+pub fn open<F: 'static, A: LiveNew + ScreenApp + 'static>(
+    cx: &mut Cx,
+    pushed: PushedForm,
+    put: fn(&mut A, Box<F>),
+) -> Option<ActiveScreen> {
+    let form = pushed.form.downcast::<F>().ok()?;
+    let mut app = on_the_heap::<A>(cx)?;
+    put(&mut app, form);
+    Some(ActiveScreen::new(
+        app,
+        pushed.title,
+        pushed.width,
+        pushed.height,
+    ))
+}
+
+#[inline(never)]
+fn on_the_heap<A: LiveNew>(cx: &mut Cx) -> Option<Box<A>> {
+    A::new_main(cx).map(Box::new)
 }
 
 /// Forgets what the screens that closed left in the window.
@@ -342,7 +373,8 @@ impl ScreenHostState {
         }
         for screen in self.stack.screens_mut() {
             let mut own = window.clone();
-            own.new_geom.inner_size = content_size(slide, (screen.width, screen.height), host);
+            let designed = (screen.width, screen.height);
+            own.new_geom.inner_size = content_size(slide, designed, host, screen.framed);
             screen.app.handle_event(cx, &Event::WindowGeomChange(own));
         }
     }
@@ -466,7 +498,12 @@ impl Widget for CrawradScreenHost {
                 draw_over(cx, scope, closing, slid(closing_offset));
             }
         } else if let Some(screen) = self.state.stack.top_mut() {
-            let body = content_size(false, (screen.width, screen.height), host.size);
+            let body = content_size(
+                false,
+                (screen.width, screen.height),
+                host.size,
+                screen.framed,
+            );
             let (panel_w, body_h) = (body.x, body.y);
             let header = if screen.framed {
                 MODAL_HEADER_HEIGHT

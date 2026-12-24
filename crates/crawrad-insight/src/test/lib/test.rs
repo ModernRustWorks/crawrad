@@ -54,6 +54,11 @@ fn makepad_button_offers_exactly_its_generated_fields() {
     assert_eq!(
         labels(&found),
         [
+            // the box, which the running app can change
+            "left",
+            "top",
+            "width",
+            "height",
             "visible",
             "enabled",
             "text",

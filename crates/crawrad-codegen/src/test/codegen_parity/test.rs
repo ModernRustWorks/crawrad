@@ -194,12 +194,19 @@ fn shared_components_have_identical_field_sets() {
         let egui_fields = egui_structs
             .get(class_name)
             .unwrap_or_else(|| panic!("Egui missing struct {class_name}"));
-        let makepad_fields = makepad_structs
+        let mut makepad_fields = makepad_structs
             .get(class_name)
-            .unwrap_or_else(|| panic!("Makepad missing struct {class_name}"));
+            .unwrap_or_else(|| panic!("Makepad missing struct {class_name}"))
+            .clone();
+        // The box at run time is of the Makepad target alone (#474)
+        for own in ["left", "top", "width", "height"] {
+            if !egui_fields.contains(own) {
+                makepad_fields.remove(own);
+            }
+        }
 
         assert_eq!(
-            egui_fields, makepad_fields,
+            egui_fields, &makepad_fields,
             "Fields of `{class_name}` differ between Egui and Makepad targets:\n  Egui: {:?}\n  Makepad: {:?}",
             egui_fields, makepad_fields
         );

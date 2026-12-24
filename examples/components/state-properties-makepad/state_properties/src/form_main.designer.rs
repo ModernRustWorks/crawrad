@@ -10,6 +10,7 @@ use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
 use makepad_widgets::KeyCode;
 use crate::form_main::FormMainData;
+use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::combo_box::CrawradComboBoxWidgetRefExt;
 use crawrad_runtime_makepad::slider::SlidByHand;
 use crawrad_runtime_makepad::list::CrawradListBoxWidgetRefExt;
@@ -741,6 +742,11 @@ impl std::str::FromStr for Picture {
 
 #[derive(Debug, Clone, Default)]
 pub struct Button {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -756,6 +762,11 @@ pub struct Button {
 
 #[derive(Debug, Clone, Default)]
 pub struct Label {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -776,6 +787,11 @@ pub struct Label {
 
 #[derive(Debug, Clone, Default)]
 pub struct Image {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub hint: String,
@@ -793,6 +809,11 @@ pub struct Image {
 
 #[derive(Debug, Clone, Default)]
 pub struct Edit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -815,6 +836,11 @@ pub struct Edit {
 
 #[derive(Debug, Clone, Default)]
 pub struct MaskEdit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -838,6 +864,11 @@ pub struct MaskEdit {
 
 #[derive(Debug, Clone, Default)]
 pub struct Memo {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub lines: Strings,
@@ -859,6 +890,11 @@ pub struct Memo {
 
 #[derive(Debug, Clone, Default)]
 pub struct CheckBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub checked: bool,
@@ -877,6 +913,11 @@ pub struct CheckBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct RadioButton {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub checked: bool,
@@ -892,6 +933,11 @@ pub struct RadioButton {
 
 #[derive(Debug, Clone, Default)]
 pub struct RadioGroup {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -909,6 +955,11 @@ pub struct RadioGroup {
 
 #[derive(Debug, Clone, Default)]
 pub struct ColorBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -943,6 +994,11 @@ const CRAWRAD_STANDARD_COLORS: [(&str, Color); 16] = [
 
 #[derive(Debug, Clone, Default)]
 pub struct ComboBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub selected: Option<usize>,
@@ -964,6 +1020,11 @@ pub struct ComboBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct DateTimePicker {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -984,6 +1045,11 @@ pub struct DateTimePicker {
 
 #[derive(Debug, Clone, Default)]
 pub struct ListBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub selected: Option<usize>,
@@ -1003,6 +1069,11 @@ pub struct ListBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct ListView {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1045,6 +1116,11 @@ pub struct ListColumn {
 
 #[derive(Debug, Clone, Default)]
 pub struct Grid {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub hint: String,
@@ -1070,6 +1146,11 @@ pub struct Grid {
 
 #[derive(Debug, Clone, Default)]
 pub struct Panel {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -1088,6 +1169,11 @@ pub struct Panel {
 
 #[derive(Debug, Clone, Default)]
 pub struct GroupBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -1103,6 +1189,11 @@ pub struct GroupBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct PageControl {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub active_page: usize,
@@ -1136,6 +1227,11 @@ pub struct Timer {
 
 #[derive(Debug, Clone, Default)]
 pub struct ScrollBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub position: f32,
@@ -1151,6 +1247,11 @@ pub struct ScrollBar {
 
 #[derive(Debug, Clone, Default)]
 pub struct ScrollBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub auto_scroll: bool,
@@ -1167,6 +1268,11 @@ pub struct ScrollBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct TreeView {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub selected: Option<usize>,
@@ -1198,6 +1304,11 @@ self.collapsed.insert(idx);
 
 #[derive(Debug, Clone, Default)]
 pub struct BitBtn {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1217,6 +1328,11 @@ pub struct BitBtn {
 
 #[derive(Debug, Clone, Default)]
 pub struct SpeedButton {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1237,6 +1353,11 @@ pub struct SpeedButton {
 
 #[derive(Debug, Clone, Default)]
 pub struct SpinEdit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1255,6 +1376,11 @@ pub struct SpinEdit {
 
 #[derive(Debug, Clone, Default)]
 pub struct Toggle {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1270,6 +1396,11 @@ pub struct Toggle {
 
 #[derive(Debug, Clone, Default)]
 pub struct LinkLabel {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1284,6 +1415,11 @@ pub struct LinkLabel {
 
 #[derive(Debug, Clone, Default)]
 pub struct Bevel {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1296,6 +1432,11 @@ pub struct Bevel {
 
 #[derive(Debug, Clone, Default)]
 pub struct Badge {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1314,6 +1455,11 @@ pub struct Badge {
 
 #[derive(Debug, Clone, Default)]
 pub struct Card {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1335,6 +1481,11 @@ pub struct Card {
 
 #[derive(Debug, Clone, Default)]
 pub struct Drawer {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1354,6 +1505,11 @@ pub struct Drawer {
 
 #[derive(Debug, Clone, Default)]
 pub struct CategoryPanel {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1368,6 +1524,11 @@ pub struct CategoryPanel {
 
 #[derive(Debug, Clone, Default)]
 pub struct Chips {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1386,6 +1547,11 @@ pub struct Chips {
 
 #[derive(Debug, Clone, Default)]
 pub struct Breadcrumb {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1406,6 +1572,11 @@ pub struct Breadcrumb {
 
 #[derive(Debug, Clone, Default)]
 pub struct Pagination {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1425,6 +1596,11 @@ pub struct Pagination {
 
 #[derive(Debug, Clone, Default)]
 pub struct MultiSelect {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1444,6 +1620,11 @@ pub struct MultiSelect {
 
 #[derive(Debug, Clone, Default)]
 pub struct CheckListBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1461,6 +1642,11 @@ pub struct CheckListBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct ToolBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1476,6 +1662,11 @@ pub struct ToolBar {
 
 #[derive(Debug, Clone, Default)]
 pub struct StatusBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1499,6 +1690,11 @@ pub struct StatusPanel {
 
 #[derive(Debug, Clone, Default)]
 pub struct ProgressBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1526,6 +1722,11 @@ impl ProgressBar {
 
 #[derive(Debug, Clone, Default)]
 pub struct TrackBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1542,6 +1743,11 @@ pub struct TrackBar {
 
 #[derive(Debug, Clone, Default)]
 pub struct PaintBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1552,6 +1758,11 @@ pub struct PaintBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct Shape {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1566,6 +1777,11 @@ pub struct Shape {
 
 #[derive(Debug, Clone, Default)]
 pub struct Splitter {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -2487,6 +2703,8 @@ pub struct App {
     #[rust(true)]
     pub initial_sync: bool,
     #[rust]
+    pub crawrad_places: Bounds,
+    #[rust]
     pub bit_btn1_glyph_shown: CrawradGlyphShown,
     #[rust]
     pub speed_button1_glyph_shown: CrawradGlyphShown,
@@ -2502,6 +2720,7 @@ pub struct App {
 
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
+        self.place_controls(cx);
         self.ui.widget(id!(btn_enabled)).set_visible(cx, self.form.btn_enabled.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(btn_enabled), self.form.btn_enabled.enabled);
         // the font, the control's own or the form's
@@ -3253,7 +3472,7 @@ impl App {
         self.ui.widget(id!(splitter1)).set_visible(cx, self.form.splitter1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(splitter1), self.form.splitter1.enabled);
         self.ui.widget(id!(splitter1_dim)).set_visible(cx, self.form.splitter1.visible && !self.form.splitter1.enabled);
-        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!(splitter1)), 1060.0, 70.0 + self.form.splitter1.offset, 230.0, 100.0);
+        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!(splitter1)), self.form.splitter1.left, self.form.splitter1.top + self.form.splitter1.offset, self.form.splitter1.width, self.form.splitter1.height);
         let _ = (self.form.splitter1.auto_snap, self.form.splitter1.beveled);
         self.ui.widget(id!(drawer1)).set_visible(cx, self.form.drawer1.visible && self.form.drawer1.opened);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(drawer1), self.form.drawer1.enabled);
@@ -3431,7 +3650,378 @@ impl App {
         crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));
         self.ui.redraw(cx);
     }
+    /// Puts each control where its `left`, `top`, `width` and `height` say,
+    /// after they followed the window and the control that holds them.
+    fn place_controls(&mut self, cx: &mut Cx) {
+        let mut boxes = [
+            [self.form.btn_enabled.left, self.form.btn_enabled.top, self.form.btn_enabled.width, self.form.btn_enabled.height],
+            [self.form.button2.left, self.form.button2.top, self.form.button2.width, self.form.button2.height],
+            [self.form.button3.left, self.form.button3.top, self.form.button3.width, self.form.button3.height],
+            [self.form.label1.left, self.form.label1.top, self.form.label1.width, self.form.label1.height],
+            [self.form.edit1.left, self.form.edit1.top, self.form.edit1.width, self.form.edit1.height],
+            [self.form.memo1.left, self.form.memo1.top, self.form.memo1.width, self.form.memo1.height],
+            [self.form.mask_edit1.left, self.form.mask_edit1.top, self.form.mask_edit1.width, self.form.mask_edit1.height],
+            [self.form.spin_edit1.left, self.form.spin_edit1.top, self.form.spin_edit1.width, self.form.spin_edit1.height],
+            [self.form.combo_box1.left, self.form.combo_box1.top, self.form.combo_box1.width, self.form.combo_box1.height],
+            [self.form.check_box1.left, self.form.check_box1.top, self.form.check_box1.width, self.form.check_box1.height],
+            [self.form.radio_button1.left, self.form.radio_button1.top, self.form.radio_button1.width, self.form.radio_button1.height],
+            [self.form.toggle1.left, self.form.toggle1.top, self.form.toggle1.width, self.form.toggle1.height],
+            [self.form.track_bar1.left, self.form.track_bar1.top, self.form.track_bar1.width, self.form.track_bar1.height],
+            [self.form.progress_bar1.left, self.form.progress_bar1.top, self.form.progress_bar1.width, self.form.progress_bar1.height],
+            [self.form.scroll_bar1.left, self.form.scroll_bar1.top, self.form.scroll_bar1.width, self.form.scroll_bar1.height],
+            [self.form.list_box1.left, self.form.list_box1.top, self.form.list_box1.width, self.form.list_box1.height],
+            [self.form.check_list_box1.left, self.form.check_list_box1.top, self.form.check_list_box1.width, self.form.check_list_box1.height],
+            [self.form.list_view1.left, self.form.list_view1.top, self.form.list_view1.width, self.form.list_view1.height],
+            [self.form.tree_view1.left, self.form.tree_view1.top, self.form.tree_view1.width, self.form.tree_view1.height],
+            [self.form.grid1.left, self.form.grid1.top, self.form.grid1.width, self.form.grid1.height],
+            [self.form.multi_select1.left, self.form.multi_select1.top, self.form.multi_select1.width, self.form.multi_select1.height],
+            [self.form.chips1.left, self.form.chips1.top, self.form.chips1.width, self.form.chips1.height],
+            [self.form.badge1.left, self.form.badge1.top, self.form.badge1.width, self.form.badge1.height],
+            [self.form.button4.left, self.form.button4.top, self.form.button4.width, self.form.button4.height],
+            [self.form.bit_btn1.left, self.form.bit_btn1.top, self.form.bit_btn1.width, self.form.bit_btn1.height],
+            [self.form.speed_button1.left, self.form.speed_button1.top, self.form.speed_button1.width, self.form.speed_button1.height],
+            [self.form.link_label1.left, self.form.link_label1.top, self.form.link_label1.width, self.form.link_label1.height],
+            [self.form.image1.left, self.form.image1.top, self.form.image1.width, self.form.image1.height],
+            [self.form.shape1.left, self.form.shape1.top, self.form.shape1.width, self.form.shape1.height],
+            [self.form.paint_box1.left, self.form.paint_box1.top, self.form.paint_box1.width, self.form.paint_box1.height],
+            [self.form.bevel1.left, self.form.bevel1.top, self.form.bevel1.width, self.form.bevel1.height],
+            [self.form.panel1.left, self.form.panel1.top, self.form.panel1.width, self.form.panel1.height],
+            [self.form.group_box1.left, self.form.group_box1.top, self.form.group_box1.width, self.form.group_box1.height],
+            [self.form.category_panel1.left, self.form.category_panel1.top, self.form.category_panel1.width, self.form.category_panel1.height],
+            [self.form.card1.left, self.form.card1.top, self.form.card1.width, self.form.card1.height],
+            [self.form.page_control1.left, self.form.page_control1.top, self.form.page_control1.width, self.form.page_control1.height],
+            [self.form.scroll_box1.left, self.form.scroll_box1.top, self.form.scroll_box1.width, self.form.scroll_box1.height],
+            [self.form.splitter1.left, self.form.splitter1.top, self.form.splitter1.width, self.form.splitter1.height],
+            [self.form.drawer1.left, self.form.drawer1.top, self.form.drawer1.width, self.form.drawer1.height],
+            [self.form.breadcrumb1.left, self.form.breadcrumb1.top, self.form.breadcrumb1.width, self.form.breadcrumb1.height],
+            [self.form.pagination1.left, self.form.pagination1.top, self.form.pagination1.width, self.form.pagination1.height],
+            [self.form.status_bar1.left, self.form.status_bar1.top, self.form.status_bar1.width, self.form.status_bar1.height],
+            [self.form.tool_bar1.left, self.form.tool_bar1.top, self.form.tool_bar1.width, self.form.tool_bar1.height],
+            [self.form.color_box1.left, self.form.color_box1.top, self.form.color_box1.width, self.form.color_box1.height],
+            [self.form.date_time_picker1.left, self.form.date_time_picker1.top, self.form.date_time_picker1.width, self.form.date_time_picker1.height],
+            [self.form.radio_group1.left, self.form.radio_group1.top, self.form.radio_group1.width, self.form.radio_group1.height],
+        ];
+        for moved in self.crawrad_places.follow(&mut boxes, &CRAWRAD_DESIGNED) {
+            let now = boxes[moved];
+            match moved {
+                0 => {
+                    [self.form.btn_enabled.left, self.form.btn_enabled.top, self.form.btn_enabled.width, self.form.btn_enabled.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_enabled)), now);
+                }
+                1 => {
+                    [self.form.button2.left, self.form.button2.top, self.form.button2.width, self.form.button2.height] = now;
+                    place(cx, &self.ui.widget(id!(button2)), now);
+                }
+                2 => {
+                    [self.form.button3.left, self.form.button3.top, self.form.button3.width, self.form.button3.height] = now;
+                    place(cx, &self.ui.widget(id!(button3)), now);
+                }
+                3 => {
+                    [self.form.label1.left, self.form.label1.top, self.form.label1.width, self.form.label1.height] = now;
+                    place(cx, &self.ui.widget(id!(label1)), now);
+                    place(cx, &self.ui.widget(id!(label1_dim)), now);
+                }
+                4 => {
+                    [self.form.edit1.left, self.form.edit1.top, self.form.edit1.width, self.form.edit1.height] = now;
+                    place(cx, &self.ui.widget(id!(edit1)), now);
+                }
+                5 => {
+                    [self.form.memo1.left, self.form.memo1.top, self.form.memo1.width, self.form.memo1.height] = now;
+                    place(cx, &self.ui.widget(id!(memo1)), now);
+                }
+                6 => {
+                    [self.form.mask_edit1.left, self.form.mask_edit1.top, self.form.mask_edit1.width, self.form.mask_edit1.height] = now;
+                    place(cx, &self.ui.widget(id!(mask_edit1)), now);
+                }
+                7 => {
+                    [self.form.spin_edit1.left, self.form.spin_edit1.top, self.form.spin_edit1.width, self.form.spin_edit1.height] = now;
+                    place(cx, &self.ui.widget(id!(spin_edit1)), now);
+                    place(cx, &self.ui.widget(id!(spin_edit1_dim)), now);
+                }
+                8 => {
+                    [self.form.combo_box1.left, self.form.combo_box1.top, self.form.combo_box1.width, self.form.combo_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(combo_box1)), now);
+                }
+                9 => {
+                    [self.form.check_box1.left, self.form.check_box1.top, self.form.check_box1.width, self.form.check_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(check_box1)), now);
+                    place(cx, &self.ui.widget(id!(check_box1_dim)), now);
+                }
+                10 => {
+                    [self.form.radio_button1.left, self.form.radio_button1.top, self.form.radio_button1.width, self.form.radio_button1.height] = now;
+                    place(cx, &self.ui.widget(id!(radio_button1)), now);
+                }
+                11 => {
+                    [self.form.toggle1.left, self.form.toggle1.top, self.form.toggle1.width, self.form.toggle1.height] = now;
+                    place(cx, &self.ui.widget(id!(toggle1)), now);
+                }
+                12 => {
+                    [self.form.track_bar1.left, self.form.track_bar1.top, self.form.track_bar1.width, self.form.track_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(track_bar1)), now);
+                }
+                13 => {
+                    [self.form.progress_bar1.left, self.form.progress_bar1.top, self.form.progress_bar1.width, self.form.progress_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(progress_bar1)), now);
+                    place(cx, &self.ui.widget(id!(progress_bar1_dim)), now);
+                }
+                14 => {
+                    [self.form.scroll_bar1.left, self.form.scroll_bar1.top, self.form.scroll_bar1.width, self.form.scroll_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(scroll_bar1)), now);
+                    place(cx, &self.ui.widget(id!(scroll_bar1_dim)), now);
+                }
+                15 => {
+                    [self.form.list_box1.left, self.form.list_box1.top, self.form.list_box1.width, self.form.list_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(list_box1)), now);
+                    place(cx, &self.ui.widget(id!(list_box1_dim)), now);
+                }
+                16 => {
+                    [self.form.check_list_box1.left, self.form.check_list_box1.top, self.form.check_list_box1.width, self.form.check_list_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(check_list_box1)), now);
+                    place(cx, &self.ui.widget(id!(check_list_box1_dim)), now);
+                }
+                17 => {
+                    [self.form.list_view1.left, self.form.list_view1.top, self.form.list_view1.width, self.form.list_view1.height] = now;
+                    place(cx, &self.ui.widget(id!(list_view1)), now);
+                    place(cx, &self.ui.widget(id!(list_view1_dim)), now);
+                }
+                18 => {
+                    [self.form.tree_view1.left, self.form.tree_view1.top, self.form.tree_view1.width, self.form.tree_view1.height] = now;
+                    place(cx, &self.ui.widget(id!(tree_view1)), now);
+                    place(cx, &self.ui.widget(id!(tree_view1_dim)), now);
+                }
+                19 => {
+                    [self.form.grid1.left, self.form.grid1.top, self.form.grid1.width, self.form.grid1.height] = now;
+                    place(cx, &self.ui.widget(id!(grid1)), now);
+                    place(cx, &self.ui.widget(id!(grid1_dim)), now);
+                }
+                20 => {
+                    [self.form.multi_select1.left, self.form.multi_select1.top, self.form.multi_select1.width, self.form.multi_select1.height] = now;
+                    place(cx, &self.ui.widget(id!(multi_select1)), now);
+                    place(cx, &self.ui.widget(id!(multi_select1_dim)), now);
+                }
+                21 => {
+                    [self.form.chips1.left, self.form.chips1.top, self.form.chips1.width, self.form.chips1.height] = now;
+                    place(cx, &self.ui.widget(id!(chips1)), now);
+                }
+                22 => {
+                    [self.form.badge1.left, self.form.badge1.top, self.form.badge1.width, self.form.badge1.height] = now;
+                    place(cx, &self.ui.widget(id!(badge1)), now);
+                    place(cx, &self.ui.widget(id!(badge1_dim)), now);
+                }
+                23 => {
+                    [self.form.button4.left, self.form.button4.top, self.form.button4.width, self.form.button4.height] = now;
+                    place(cx, &self.ui.widget(id!(button4)), now);
+                }
+                24 => {
+                    [self.form.bit_btn1.left, self.form.bit_btn1.top, self.form.bit_btn1.width, self.form.bit_btn1.height] = now;
+                    place(cx, &self.ui.widget(id!(bit_btn1)), now);
+                    crawrad_runtime_makepad::bounds::place_glyph(cx, &self.ui.widget(id!(bit_btn1_glyph)), now, false);
+                }
+                25 => {
+                    [self.form.speed_button1.left, self.form.speed_button1.top, self.form.speed_button1.width, self.form.speed_button1.height] = now;
+                    place(cx, &self.ui.widget(id!(speed_button1)), now);
+                    crawrad_runtime_makepad::bounds::place_glyph(cx, &self.ui.widget(id!(speed_button1_glyph)), now, false);
+                }
+                26 => {
+                    [self.form.link_label1.left, self.form.link_label1.top, self.form.link_label1.width, self.form.link_label1.height] = now;
+                    place(cx, &self.ui.widget(id!(link_label1)), now);
+                    place(cx, &self.ui.widget(id!(link_label1_dim)), now);
+                }
+                27 => {
+                    [self.form.image1.left, self.form.image1.top, self.form.image1.width, self.form.image1.height] = now;
+                    place(cx, &self.ui.widget(id!(image1)), now);
+                    place(cx, &self.ui.widget(id!(image1_dim)), now);
+                }
+                28 => {
+                    [self.form.shape1.left, self.form.shape1.top, self.form.shape1.width, self.form.shape1.height] = now;
+                    place(cx, &self.ui.widget(id!(shape1)), now);
+                    place(cx, &self.ui.widget(id!(shape1_dim)), now);
+                }
+                29 => {
+                    [self.form.paint_box1.left, self.form.paint_box1.top, self.form.paint_box1.width, self.form.paint_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(paint_box1)), now);
+                    place(cx, &self.ui.widget(id!(paint_box1_dim)), now);
+                }
+                30 => {
+                    [self.form.bevel1.left, self.form.bevel1.top, self.form.bevel1.width, self.form.bevel1.height] = now;
+                    place(cx, &self.ui.widget(id!(bevel1)), now);
+                    place(cx, &self.ui.widget(id!(bevel1_dim)), now);
+                }
+                31 => {
+                    [self.form.panel1.left, self.form.panel1.top, self.form.panel1.width, self.form.panel1.height] = now;
+                    place(cx, &self.ui.widget(id!(panel1)), now);
+                    place(cx, &self.ui.widget(id!(panel1_dim)), now);
+                }
+                32 => {
+                    [self.form.group_box1.left, self.form.group_box1.top, self.form.group_box1.width, self.form.group_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(group_box1)), now);
+                    place(cx, &self.ui.widget(id!(group_box1_dim)), now);
+                }
+                33 => {
+                    [self.form.category_panel1.left, self.form.category_panel1.top, self.form.category_panel1.width, self.form.category_panel1.height] = now;
+                    place(cx, &self.ui.widget(id!(category_panel1)), now);
+                    place(cx, &self.ui.widget(id!(category_panel1_dim)), now);
+                }
+                34 => {
+                    [self.form.card1.left, self.form.card1.top, self.form.card1.width, self.form.card1.height] = now;
+                    place(cx, &self.ui.widget(id!(card1)), now);
+                    place(cx, &self.ui.widget(id!(card1_dim)), now);
+                }
+                35 => {
+                    [self.form.page_control1.left, self.form.page_control1.top, self.form.page_control1.width, self.form.page_control1.height] = now;
+                    place(cx, &self.ui.widget(id!(page_control1)), now);
+                    place(cx, &self.ui.widget(id!(page_control1_dim)), now);
+                    place(cx, &self.ui.widget(id!(page_control1.pages_body)), [0.0, 24.0, now[2], now[3] - 24.0]);
+                }
+                36 => {
+                    [self.form.scroll_box1.left, self.form.scroll_box1.top, self.form.scroll_box1.width, self.form.scroll_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(scroll_box1)), now);
+                    place(cx, &self.ui.widget(id!(scroll_box1_dim)), now);
+                }
+                37 => {
+                    [self.form.splitter1.left, self.form.splitter1.top, self.form.splitter1.width, self.form.splitter1.height] = now;
+                    place(cx, &self.ui.widget(id!(splitter1)), now);
+                    place(cx, &self.ui.widget(id!(splitter1_dim)), now);
+                }
+                38 => {
+                    [self.form.drawer1.left, self.form.drawer1.top, self.form.drawer1.width, self.form.drawer1.height] = now;
+                    place(cx, &self.ui.widget(id!(drawer1)), now);
+                    place(cx, &self.ui.widget(id!(drawer1_dim)), now);
+                }
+                39 => {
+                    [self.form.breadcrumb1.left, self.form.breadcrumb1.top, self.form.breadcrumb1.width, self.form.breadcrumb1.height] = now;
+                    place(cx, &self.ui.widget(id!(breadcrumb1)), now);
+                }
+                40 => {
+                    [self.form.pagination1.left, self.form.pagination1.top, self.form.pagination1.width, self.form.pagination1.height] = now;
+                    place(cx, &self.ui.widget(id!(pagination1)), now);
+                }
+                41 => {
+                    [self.form.status_bar1.left, self.form.status_bar1.top, self.form.status_bar1.width, self.form.status_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(status_bar1)), now);
+                    place(cx, &self.ui.widget(id!(status_bar1_dim)), now);
+                }
+                42 => {
+                    [self.form.tool_bar1.left, self.form.tool_bar1.top, self.form.tool_bar1.width, self.form.tool_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(tool_bar1)), now);
+                    place(cx, &self.ui.widget(id!(tool_bar1_dim)), now);
+                }
+                43 => {
+                    [self.form.color_box1.left, self.form.color_box1.top, self.form.color_box1.width, self.form.color_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(color_box1)), now);
+                    place(cx, &self.ui.widget(id!(color_box1_dim)), now);
+                }
+                44 => {
+                    [self.form.date_time_picker1.left, self.form.date_time_picker1.top, self.form.date_time_picker1.width, self.form.date_time_picker1.height] = now;
+                    place(cx, &self.ui.widget(id!(date_time_picker1)), now);
+                    place(cx, &self.ui.widget(id!(date_time_picker1_dim)), now);
+                }
+                45 => {
+                    [self.form.radio_group1.left, self.form.radio_group1.top, self.form.radio_group1.width, self.form.radio_group1.height] = now;
+                    place(cx, &self.ui.widget(id!(radio_group1)), now);
+                    place(cx, &self.ui.widget(id!(radio_group1_dim)), now);
+                }
+                _ => {}
+            }
+        }
+    }
 }
+
+/// Where the design puts each control in its parent, and the edges it holds.
+const CRAWRAD_DESIGNED: [Designed; 46] = [
+    // btn_enabled
+    Designed { parent: None, bounds: [20.0, 16.0, 150.0, 32.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // button2
+    Designed { parent: None, bounds: [180.0, 16.0, 150.0, 32.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // button3
+    Designed { parent: None, bounds: [340.0, 16.0, 150.0, 32.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // label1
+    Designed { parent: None, bounds: [20.0, 70.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // edit1
+    Designed { parent: None, bounds: [280.0, 550.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // memo1
+    Designed { parent: None, bounds: [540.0, 706.0, 230.0, 90.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // mask_edit1
+    Designed { parent: None, bounds: [1060.0, 373.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // spin_edit1
+    Designed { parent: None, bounds: [20.0, 132.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // combo_box1
+    Designed { parent: None, bounds: [280.0, 612.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // check_box1
+    Designed { parent: None, bounds: [800.0, 70.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // radio_button1
+    Designed { parent: None, bounds: [1060.0, 435.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // toggle1
+    Designed { parent: None, bounds: [20.0, 194.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // track_bar1
+    Designed { parent: None, bounds: [280.0, 674.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // progress_bar1
+    Designed { parent: None, bounds: [800.0, 132.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // scroll_bar1
+    Designed { parent: None, bounds: [1060.0, 497.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // list_box1
+    Designed { parent: None, bounds: [20.0, 256.0, 230.0, 96.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // check_list_box1
+    Designed { parent: None, bounds: [280.0, 736.0, 230.0, 120.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // list_view1
+    Designed { parent: None, bounds: [800.0, 194.0, 230.0, 150.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // tree_view1
+    Designed { parent: None, bounds: [1060.0, 559.0, 230.0, 160.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // grid1
+    Designed { parent: None, bounds: [20.0, 370.0, 230.0, 200.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // multi_select1
+    Designed { parent: None, bounds: [540.0, 70.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // chips1
+    Designed { parent: None, bounds: [800.0, 362.0, 230.0, 56.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // badge1
+    Designed { parent: None, bounds: [1060.0, 737.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // button4
+    Designed { parent: None, bounds: [20.0, 588.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // bit_btn1
+    Designed { parent: None, bounds: [540.0, 132.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // speed_button1
+    Designed { parent: None, bounds: [800.0, 436.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // link_label1
+    Designed { parent: None, bounds: [1060.0, 799.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // image1
+    Designed { parent: None, bounds: [20.0, 650.0, 230.0, 105.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // shape1
+    Designed { parent: None, bounds: [540.0, 194.0, 230.0, 64.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // paint_box1
+    Designed { parent: None, bounds: [800.0, 498.0, 230.0, 105.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // bevel1
+    Designed { parent: None, bounds: [1320.0, 70.0, 230.0, 50.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // panel1
+    Designed { parent: None, bounds: [280.0, 70.0, 230.0, 120.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // group_box1
+    Designed { parent: None, bounds: [540.0, 276.0, 230.0, 120.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // category_panel1
+    Designed { parent: None, bounds: [800.0, 621.0, 230.0, 160.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // card1
+    Designed { parent: None, bounds: [1320.0, 138.0, 230.0, 140.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // page_control1
+    Designed { parent: None, bounds: [280.0, 208.0, 230.0, 200.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // scroll_box1
+    Designed { parent: None, bounds: [540.0, 414.0, 230.0, 150.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // splitter1
+    Designed { parent: None, bounds: [1060.0, 70.0, 230.0, 100.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // drawer1
+    Designed { parent: None, bounds: [1320.0, 296.0, 230.0, 320.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // breadcrumb1
+    Designed { parent: None, bounds: [280.0, 426.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // pagination1
+    Designed { parent: None, bounds: [540.0, 582.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // status_bar1
+    Designed { parent: None, bounds: [1060.0, 188.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // tool_bar1
+    Designed { parent: None, bounds: [1320.0, 634.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // color_box1
+    Designed { parent: None, bounds: [280.0, 488.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // date_time_picker1
+    Designed { parent: None, bounds: [540.0, 644.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // radio_group1
+    Designed { parent: None, bounds: [1060.0, 250.0, 230.0, 105.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+];
 
 pub struct FormMain {
     pub base: FormBase,
@@ -3511,29 +4101,29 @@ impl Default for FormMain {
     fn default() -> Self {
         Self {
             base: FormBase::new("Form1", 1580.0, 872.0),
-            btn_enabled: Button { visible: true, enabled: true, text: "Toggle enabled".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            button2: Button { visible: true, enabled: true, text: "Toggle visible".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            button3: Button { visible: true, enabled: true, text: "Toggle readonly".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            label1: Label { visible: true, enabled: true, text: "label1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            edit1: Edit { visible: true, enabled: true, text: "edit1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            memo1: Memo { visible: true, enabled: true, lines: Strings::from_text("Line1\nLine2\nLine3"), text: "Line1\nLine2\nLine3".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, word_wrap: true, want_returns: true, want_tabs: false, max_length: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            mask_edit1: MaskEdit { visible: true, enabled: true, text: crawrad_runtime::mask::shown_text("", ""), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, edit_mask: "".to_string() },
-            spin_edit1: SpinEdit { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, value: 0, min_value: 0, max_value: 0, increment: 1, editor_enabled: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            combo_box1: ComboBox { visible: true, enabled: true, selected: None, items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "".to_string(), style: "DropDownList".to_string(), sorted: false, drop_down_count: 8, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            check_box1: CheckBox { visible: true, enabled: true, checked: false, text: "check_box1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, state: "cbUnchecked".to_string(), allow_grayed: false, alignment: "taRightJustify".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            radio_button1: RadioButton { visible: true, enabled: true, checked: false, text: "radio_button1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            toggle1: Toggle { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "Toggle".to_string(), checked: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            track_bar1: TrackBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, min: 0, max: 10, position: 0, orientation: "Horizontal".to_string(), page_size: 2 },
-            progress_bar1: ProgressBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min: 0, max: 100, position: 0, step: 10, orientation: "Horizontal".to_string(), smooth: true },
-            scroll_bar1: ScrollBar { visible: true, enabled: true, position: 0.0, min: 0.0, max: 100.0, small_change: 1.0, large_change: 10.0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
-            list_box1: ListBox { visible: true, enabled: true, selected: None, selection: Vec::new(), items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), multi_select: false, sorted: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            check_list_box1: CheckListBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), checked_items: Strings::from_slice(&[]), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            list_view1: ListView { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: vec![
+            btn_enabled: Button { left: 20.0, top: 16.0, width: 150.0, height: 32.0, visible: true, enabled: true, text: "Toggle enabled".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            button2: Button { left: 180.0, top: 16.0, width: 150.0, height: 32.0, visible: true, enabled: true, text: "Toggle visible".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            button3: Button { left: 340.0, top: 16.0, width: 150.0, height: 32.0, visible: true, enabled: true, text: "Toggle readonly".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            label1: Label { left: 20.0, top: 70.0, width: 230.0, height: 44.0, visible: true, enabled: true, text: "label1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            edit1: Edit { left: 280.0, top: 550.0, width: 230.0, height: 44.0, visible: true, enabled: true, text: "edit1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            memo1: Memo { left: 540.0, top: 706.0, width: 230.0, height: 90.0, visible: true, enabled: true, lines: Strings::from_text("Line1\nLine2\nLine3"), text: "Line1\nLine2\nLine3".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, word_wrap: true, want_returns: true, want_tabs: false, max_length: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            mask_edit1: MaskEdit { left: 1060.0, top: 373.0, width: 230.0, height: 44.0, visible: true, enabled: true, text: crawrad_runtime::mask::shown_text("", ""), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, edit_mask: "".to_string() },
+            spin_edit1: SpinEdit { left: 20.0, top: 132.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, value: 0, min_value: 0, max_value: 0, increment: 1, editor_enabled: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            combo_box1: ComboBox { left: 280.0, top: 612.0, width: 230.0, height: 44.0, visible: true, enabled: true, selected: None, items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "".to_string(), style: "DropDownList".to_string(), sorted: false, drop_down_count: 8, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            check_box1: CheckBox { left: 800.0, top: 70.0, width: 230.0, height: 44.0, visible: true, enabled: true, checked: false, text: "check_box1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, state: "cbUnchecked".to_string(), allow_grayed: false, alignment: "taRightJustify".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            radio_button1: RadioButton { left: 1060.0, top: 435.0, width: 230.0, height: 44.0, visible: true, enabled: true, checked: false, text: "radio_button1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            toggle1: Toggle { left: 20.0, top: 194.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "Toggle".to_string(), checked: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            track_bar1: TrackBar { left: 280.0, top: 674.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, min: 0, max: 10, position: 0, orientation: "Horizontal".to_string(), page_size: 2 },
+            progress_bar1: ProgressBar { left: 800.0, top: 132.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min: 0, max: 100, position: 0, step: 10, orientation: "Horizontal".to_string(), smooth: true },
+            scroll_bar1: ScrollBar { left: 1060.0, top: 497.0, width: 230.0, height: 44.0, visible: true, enabled: true, position: 0.0, min: 0.0, max: 100.0, small_change: 1.0, large_change: 10.0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
+            list_box1: ListBox { left: 20.0, top: 256.0, width: 230.0, height: 96.0, visible: true, enabled: true, selected: None, selection: Vec::new(), items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), multi_select: false, sorted: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            check_list_box1: CheckListBox { left: 280.0, top: 736.0, width: 230.0, height: 120.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), checked_items: Strings::from_slice(&[]), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            list_view1: ListView { left: 800.0, top: 194.0, width: 230.0, height: 150.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: vec![
                 ListViewItem { text: "Item 1".to_string(), sub_items: vec!["SubItem 1".to_string()] },
                 ListViewItem { text: "Item 2".to_string(), sub_items: vec!["SubItem 2".to_string()] },
             ], item_index: -1, row_select: true, grid_lines: false, show_column_headers: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            tree_view1: TreeView { visible: true, enabled: true, selected: None, items: vec![crawrad_runtime::tree::TreeNode::branch("Node1", vec![crawrad_runtime::tree::TreeNode::leaf("SubNode1"), crawrad_runtime::tree::TreeNode::leaf("SubNode2")]), crawrad_runtime::tree::TreeNode::leaf("Node2")], collapsed: std::collections::BTreeSet::new(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            grid1: Grid {
+            tree_view1: TreeView { left: 1060.0, top: 559.0, width: 230.0, height: 160.0, visible: true, enabled: true, selected: None, items: vec![crawrad_runtime::tree::TreeNode::branch("Node1", vec![crawrad_runtime::tree::TreeNode::leaf("SubNode1"), crawrad_runtime::tree::TreeNode::leaf("SubNode2")]), crawrad_runtime::tree::TreeNode::leaf("Node2")], collapsed: std::collections::BTreeSet::new(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            grid1: Grid { left: 20.0, top: 370.0, width: 230.0, height: 200.0,
 visible: true,
     enabled: true,
     hint: "".to_string(),
@@ -3556,32 +4146,32 @@ visible: true,
     cells: Default::default(),
     ..Default::default()
 },
-            multi_select1: MultiSelect { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad", "Slint", "Iced"]), selected_items: Strings::from_slice(&[]), text_hint: "Select…".to_string(), drop_down_count: 6, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            chips1: Chips { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), item_index: -1, removable: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            badge1: Badge { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "New".to_string(), kind: "bkPrimary".to_string(), outline: false, count: 0, max_count: 99, associate: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            button4: Button { visible: true, enabled: true, text: "button4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "bit_btn1".to_string(), kind: "bkCustom".to_string(), glyph: Picture::empty(), num_glyphs: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            link_label1: LinkLabel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "link_label1".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            image1: Image { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false, corner_radius: 0 },
-            shape1: Shape { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape: "Rectangle".to_string(), pen_width: 1, brush_color: Color::rgba(255, 255, 255, 255), pen_color: Color::rgba(0, 0, 0, 255) },
-            paint_box1: PaintBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
-            bevel1: Bevel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },
-            panel1: Panel { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), border_width: 1, border_color: Color::rgba(0, 0, 0, 0), corner_radius: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            group_box1: GroupBox { visible: true, enabled: true, text: "GroupBox".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            category_panel1: CategoryPanel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "CategoryPanel".to_string(), collapsed: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            card1: Card { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, border_width: 1, border_color: Color::rgba(0, 0, 0, 0), elevation: 1, show_header: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            page_control1: PageControl { visible: true, enabled: true, active_page: 0, active_tab: 0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), tab_position: "tpTop".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            scroll_box1: ScrollBox { visible: true, enabled: true, auto_scroll: true, horz_scroll_bar: true, vert_scroll_bar: true, border_width: 1, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            splitter1: Splitter { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min_size: 30, auto_snap: true, beveled: true, offset: 0.0, press: 0.0 },
-            drawer1: Drawer { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Drawer".to_string(), side: "dsLeft".to_string(), opened: false, show_header: true, overlay: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            breadcrumb1: Breadcrumb { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: Strings::from_slice(&["Home", "Projects", "CrawRAD"]), separator: "›".to_string(), item_index: -1, style: "bsText".to_string(), segment_color: Color::rgba(69, 70, 75, 255), current_color: Color::rgba(224, 97, 43, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            pagination1: Pagination { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), page_count: 10, page_index: 0, max_buttons: 7, show_arrows: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, appending: false },
-            status_bar1: StatusBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), simple_text: "".to_string(), simple_panel: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            tool_bar1: ToolBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), flat: true, show_captions: false, button_width: 24, button_height: 24, title: "".to_string() },
-            color_box1: ColorBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, selected: Color::rgba(0, 0, 0, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            date_time_picker1: DateTimePicker { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, kind: "dtkDate".to_string(), date_time: "2000-01-01".to_string(), min_date: "".to_string(), max_date: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, shown: "01/01/2000".to_string() },
-            radio_group1: RadioGroup { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "RadioGroup".to_string(), items: Strings::from_slice(&["Option 1", "Option 2", "Option 3"]), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            multi_select1: MultiSelect { left: 540.0, top: 70.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad", "Slint", "Iced"]), selected_items: Strings::from_slice(&[]), text_hint: "Select…".to_string(), drop_down_count: 6, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            chips1: Chips { left: 800.0, top: 362.0, width: 230.0, height: 56.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), item_index: -1, removable: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            badge1: Badge { left: 1060.0, top: 737.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "New".to_string(), kind: "bkPrimary".to_string(), outline: false, count: 0, max_count: 99, associate: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            button4: Button { left: 20.0, top: 588.0, width: 230.0, height: 44.0, visible: true, enabled: true, text: "button4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            bit_btn1: BitBtn { left: 540.0, top: 132.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "bit_btn1".to_string(), kind: "bkCustom".to_string(), glyph: Picture::empty(), num_glyphs: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            speed_button1: SpeedButton { left: 800.0, top: 436.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            link_label1: LinkLabel { left: 1060.0, top: 799.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "link_label1".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            image1: Image { left: 20.0, top: 650.0, width: 230.0, height: 105.0, visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false, corner_radius: 0 },
+            shape1: Shape { left: 540.0, top: 194.0, width: 230.0, height: 64.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape: "Rectangle".to_string(), pen_width: 1, brush_color: Color::rgba(255, 255, 255, 255), pen_color: Color::rgba(0, 0, 0, 255) },
+            paint_box1: PaintBox { left: 800.0, top: 498.0, width: 230.0, height: 105.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
+            bevel1: Bevel { left: 1320.0, top: 70.0, width: 230.0, height: 50.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },
+            panel1: Panel { left: 280.0, top: 70.0, width: 230.0, height: 120.0, visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), border_width: 1, border_color: Color::rgba(0, 0, 0, 0), corner_radius: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            group_box1: GroupBox { left: 540.0, top: 276.0, width: 230.0, height: 120.0, visible: true, enabled: true, text: "GroupBox".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            category_panel1: CategoryPanel { left: 800.0, top: 621.0, width: 230.0, height: 160.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "CategoryPanel".to_string(), collapsed: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            card1: Card { left: 1320.0, top: 138.0, width: 230.0, height: 140.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, border_width: 1, border_color: Color::rgba(0, 0, 0, 0), elevation: 1, show_header: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            page_control1: PageControl { left: 280.0, top: 208.0, width: 230.0, height: 200.0, visible: true, enabled: true, active_page: 0, active_tab: 0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), tab_position: "tpTop".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            scroll_box1: ScrollBox { left: 540.0, top: 414.0, width: 230.0, height: 150.0, visible: true, enabled: true, auto_scroll: true, horz_scroll_bar: true, vert_scroll_bar: true, border_width: 1, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            splitter1: Splitter { left: 1060.0, top: 70.0, width: 230.0, height: 100.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min_size: 30, auto_snap: true, beveled: true, offset: 0.0, press: 0.0 },
+            drawer1: Drawer { left: 1320.0, top: 296.0, width: 230.0, height: 320.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Drawer".to_string(), side: "dsLeft".to_string(), opened: false, show_header: true, overlay: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            breadcrumb1: Breadcrumb { left: 280.0, top: 426.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: Strings::from_slice(&["Home", "Projects", "CrawRAD"]), separator: "›".to_string(), item_index: -1, style: "bsText".to_string(), segment_color: Color::rgba(69, 70, 75, 255), current_color: Color::rgba(224, 97, 43, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            pagination1: Pagination { left: 540.0, top: 582.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), page_count: 10, page_index: 0, max_buttons: 7, show_arrows: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, appending: false },
+            status_bar1: StatusBar { left: 1060.0, top: 188.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), simple_text: "".to_string(), simple_panel: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            tool_bar1: ToolBar { left: 1320.0, top: 634.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), flat: true, show_captions: false, button_width: 24, button_height: 24, title: "".to_string() },
+            color_box1: ColorBox { left: 280.0, top: 488.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, selected: Color::rgba(0, 0, 0, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            date_time_picker1: DateTimePicker { left: 540.0, top: 644.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, kind: "dtkDate".to_string(), date_time: "2000-01-01".to_string(), min_date: "".to_string(), max_date: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, shown: "01/01/2000".to_string() },
+            radio_group1: RadioGroup { left: 1060.0, top: 250.0, width: 230.0, height: 105.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "RadioGroup".to_string(), items: Strings::from_slice(&["Option 1", "Option 2", "Option 3"]), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             timer1: Timer { enabled: true, interval_ms: 1000 },
             data: Default::default(),
         }
@@ -3982,6 +4572,14 @@ impl AppMain for App {
         crawrad_runtime_makepad::window::keep_off_taskbar();
         if let Event::WindowGeomChange(e) = event {
             crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
+        // The form's controls follow the window by their Anchors.
+        if let Event::WindowGeomChange(e) = event {
+            let caption = self.ui.view(id!(caption_bar)).visible();
+            let size = crawrad_runtime_makepad::anchors::on_screen(&e.new_geom);
+            self.crawrad_places.form_grew(crawrad_runtime_makepad::anchors::grown(size, caption, dvec2(1580.0, 872.0)));
+            self.sync_ui(cx);
+            self.ui.redraw(cx);
         }
         // the focus moves a pass after it is asked for: the ring
         // round the open tab follows it then

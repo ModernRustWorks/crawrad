@@ -10,6 +10,7 @@ use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
 use crate::form_main::FormMainData;
 use crawrad_binding::DatasetAdapter;
+use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 
 /// The form's font size, for a control whose `ParentFont` is on; 0 = the theme's.
@@ -606,6 +607,11 @@ pub struct Action {
 
 #[derive(Debug, Clone, Default)]
 pub struct Button {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -621,6 +627,11 @@ pub struct Button {
 
 #[derive(Debug, Clone, Default)]
 pub struct Label {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -641,6 +652,11 @@ pub struct Label {
 
 #[derive(Debug, Clone, Default)]
 pub struct Edit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -663,6 +679,11 @@ pub struct Edit {
 
 #[derive(Debug, Clone, Default)]
 pub struct Grid {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub hint: String,
@@ -884,6 +905,8 @@ pub struct App {
     #[rust]
     pub grid1_declared_readonly: bool,
     #[rust]
+    pub crawrad_places: Bounds,
+    #[rust]
     pub grid1_opened: bool,
     #[rust]
     pub crawrad_pointer: CrawradPointerRouter,
@@ -891,6 +914,7 @@ pub struct App {
 
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
+        self.place_controls(cx);
         let dst1_just_opened = !self.dst1_opened;
         if dst1_just_opened {
             self.dst1_opened = true;
@@ -1273,7 +1297,104 @@ impl App {
         crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));
         self.ui.redraw(cx);
     }
+    /// Puts each control where its `left`, `top`, `width` and `height` say,
+    /// after they followed the window and the control that holds them.
+    fn place_controls(&mut self, cx: &mut Cx) {
+        let mut boxes = [
+            [self.form.grid1.left, self.form.grid1.top, self.form.grid1.width, self.form.grid1.height],
+            [self.form.lbl_name.left, self.form.lbl_name.top, self.form.lbl_name.width, self.form.lbl_name.height],
+            [self.form.edt_name.left, self.form.edt_name.top, self.form.edt_name.width, self.form.edt_name.height],
+            [self.form.lbl_email.left, self.form.lbl_email.top, self.form.lbl_email.width, self.form.lbl_email.height],
+            [self.form.edt_email.left, self.form.edt_email.top, self.form.edt_email.width, self.form.edt_email.height],
+            [self.form.lbl_city.left, self.form.lbl_city.top, self.form.lbl_city.width, self.form.lbl_city.height],
+            [self.form.edt_city.left, self.form.edt_city.top, self.form.edt_city.width, self.form.edt_city.height],
+            [self.form.btn_insert.left, self.form.btn_insert.top, self.form.btn_insert.width, self.form.btn_insert.height],
+            [self.form.btn_post.left, self.form.btn_post.top, self.form.btn_post.width, self.form.btn_post.height],
+            [self.form.btn_delete.left, self.form.btn_delete.top, self.form.btn_delete.width, self.form.btn_delete.height],
+            [self.form.btn_cancel.left, self.form.btn_cancel.top, self.form.btn_cancel.width, self.form.btn_cancel.height],
+        ];
+        for moved in self.crawrad_places.follow(&mut boxes, &CRAWRAD_DESIGNED) {
+            let now = boxes[moved];
+            match moved {
+                0 => {
+                    [self.form.grid1.left, self.form.grid1.top, self.form.grid1.width, self.form.grid1.height] = now;
+                    place(cx, &self.ui.widget(id!(grid1)), now);
+                    place(cx, &self.ui.widget(id!(grid1_dim)), now);
+                }
+                1 => {
+                    [self.form.lbl_name.left, self.form.lbl_name.top, self.form.lbl_name.width, self.form.lbl_name.height] = now;
+                    place(cx, &self.ui.widget(id!(lbl_name)), now);
+                    place(cx, &self.ui.widget(id!(lbl_name_dim)), now);
+                }
+                2 => {
+                    [self.form.edt_name.left, self.form.edt_name.top, self.form.edt_name.width, self.form.edt_name.height] = now;
+                    place(cx, &self.ui.widget(id!(edt_name)), now);
+                }
+                3 => {
+                    [self.form.lbl_email.left, self.form.lbl_email.top, self.form.lbl_email.width, self.form.lbl_email.height] = now;
+                    place(cx, &self.ui.widget(id!(lbl_email)), now);
+                    place(cx, &self.ui.widget(id!(lbl_email_dim)), now);
+                }
+                4 => {
+                    [self.form.edt_email.left, self.form.edt_email.top, self.form.edt_email.width, self.form.edt_email.height] = now;
+                    place(cx, &self.ui.widget(id!(edt_email)), now);
+                }
+                5 => {
+                    [self.form.lbl_city.left, self.form.lbl_city.top, self.form.lbl_city.width, self.form.lbl_city.height] = now;
+                    place(cx, &self.ui.widget(id!(lbl_city)), now);
+                    place(cx, &self.ui.widget(id!(lbl_city_dim)), now);
+                }
+                6 => {
+                    [self.form.edt_city.left, self.form.edt_city.top, self.form.edt_city.width, self.form.edt_city.height] = now;
+                    place(cx, &self.ui.widget(id!(edt_city)), now);
+                }
+                7 => {
+                    [self.form.btn_insert.left, self.form.btn_insert.top, self.form.btn_insert.width, self.form.btn_insert.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_insert)), now);
+                }
+                8 => {
+                    [self.form.btn_post.left, self.form.btn_post.top, self.form.btn_post.width, self.form.btn_post.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_post)), now);
+                }
+                9 => {
+                    [self.form.btn_delete.left, self.form.btn_delete.top, self.form.btn_delete.width, self.form.btn_delete.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_delete)), now);
+                }
+                10 => {
+                    [self.form.btn_cancel.left, self.form.btn_cancel.top, self.form.btn_cancel.width, self.form.btn_cancel.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_cancel)), now);
+                }
+                _ => {}
+            }
+        }
+    }
 }
+
+/// Where the design puts each control in its parent, and the edges it holds.
+const CRAWRAD_DESIGNED: [Designed; 11] = [
+    // grid1
+    Designed { parent: None, bounds: [24.0, 64.0, 592.0, 200.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // lbl_name
+    Designed { parent: None, bounds: [24.0, 284.0, 80.0, 20.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // edt_name
+    Designed { parent: None, bounds: [104.0, 280.0, 320.0, 24.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // lbl_email
+    Designed { parent: None, bounds: [24.0, 320.0, 80.0, 20.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // edt_email
+    Designed { parent: None, bounds: [104.0, 316.0, 320.0, 24.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // lbl_city
+    Designed { parent: None, bounds: [24.0, 356.0, 80.0, 20.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // edt_city
+    Designed { parent: None, bounds: [104.0, 352.0, 320.0, 24.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_insert
+    Designed { parent: None, bounds: [24.0, 400.0, 96.0, 28.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_post
+    Designed { parent: None, bounds: [128.0, 400.0, 96.0, 28.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_delete
+    Designed { parent: None, bounds: [232.0, 400.0, 96.0, 28.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_cancel
+    Designed { parent: None, bounds: [336.0, 400.0, 96.0, 28.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+];
 
 pub struct FormMain {
     pub base: FormBase,
@@ -1333,7 +1454,7 @@ impl Default for FormMain {
             act_post: Action { visible: true, enabled: true, text: "Save".to_string(), hint: "".to_string(), shortcut: Shortcut::NONE, category: "".to_string(), image_index: -1, checked: false, dataset: "dst1".to_string(), dataset_operation: "Post".to_string() },
             act_delete: Action { visible: true, enabled: true, text: "Delete".to_string(), hint: "".to_string(), shortcut: Shortcut::NONE, category: "".to_string(), image_index: -1, checked: false, dataset: "dst1".to_string(), dataset_operation: "Delete".to_string() },
             act_cancel: Action { visible: true, enabled: true, text: "Cancel".to_string(), hint: "".to_string(), shortcut: Shortcut::NONE, category: "".to_string(), image_index: -1, checked: false, dataset: "dst1".to_string(), dataset_operation: "Cancel".to_string() },
-            grid1: Grid {
+            grid1: Grid { left: 24.0, top: 64.0, width: 592.0, height: 200.0,
 visible: true,
     enabled: true,
     hint: "".to_string(),
@@ -1356,16 +1477,16 @@ visible: true,
     cells: Default::default(),
     ..Default::default()
 },
-            lbl_name: Label { visible: true, enabled: true, text: "Name".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edt_name".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            edt_name: Edit { visible: true, enabled: true, text: "edt_name".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            lbl_email: Label { visible: true, enabled: true, text: "Email".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edt_email".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            edt_email: Edit { visible: true, enabled: true, text: "edt_email".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            lbl_city: Label { visible: true, enabled: true, text: "City".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edt_city".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            edt_city: Edit { visible: true, enabled: true, text: "edt_city".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_insert: Button { visible: true, enabled: true, text: "btn_insert".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_post: Button { visible: true, enabled: true, text: "btn_post".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_delete: Button { visible: true, enabled: true, text: "btn_delete".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_cancel: Button { visible: true, enabled: true, text: "btn_cancel".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            lbl_name: Label { left: 24.0, top: 284.0, width: 80.0, height: 20.0, visible: true, enabled: true, text: "Name".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edt_name".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            edt_name: Edit { left: 104.0, top: 280.0, width: 320.0, height: 24.0, visible: true, enabled: true, text: "edt_name".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            lbl_email: Label { left: 24.0, top: 320.0, width: 80.0, height: 20.0, visible: true, enabled: true, text: "Email".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edt_email".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            edt_email: Edit { left: 104.0, top: 316.0, width: 320.0, height: 24.0, visible: true, enabled: true, text: "edt_email".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            lbl_city: Label { left: 24.0, top: 356.0, width: 80.0, height: 20.0, visible: true, enabled: true, text: "City".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edt_city".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            edt_city: Edit { left: 104.0, top: 352.0, width: 320.0, height: 24.0, visible: true, enabled: true, text: "edt_city".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_insert: Button { left: 24.0, top: 400.0, width: 96.0, height: 28.0, visible: true, enabled: true, text: "btn_insert".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_post: Button { left: 128.0, top: 400.0, width: 96.0, height: 28.0, visible: true, enabled: true, text: "btn_post".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_delete: Button { left: 232.0, top: 400.0, width: 96.0, height: 28.0, visible: true, enabled: true, text: "btn_delete".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_cancel: Button { left: 336.0, top: 400.0, width: 96.0, height: 28.0, visible: true, enabled: true, text: "btn_cancel".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             data: Default::default(),
         }
     }
@@ -1486,6 +1607,14 @@ impl AppMain for App {
         crawrad_runtime_makepad::window::keep_off_taskbar();
         if let Event::WindowGeomChange(e) = event {
             crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
+        // The form's controls follow the window by their Anchors.
+        if let Event::WindowGeomChange(e) = event {
+            let caption = self.ui.view(id!(caption_bar)).visible();
+            let size = crawrad_runtime_makepad::anchors::on_screen(&e.new_geom);
+            self.crawrad_places.form_grew(crawrad_runtime_makepad::anchors::grown(size, caption, dvec2(640.0, 480.0)));
+            self.place_controls(cx);
+            self.ui.redraw(cx);
         }
         // ---- THE CONTROLS' POINTER, FOCUS AND KEYBOARD EVENTS --
         // Observed, not taken: the widgets still get this event below.

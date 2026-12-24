@@ -368,18 +368,21 @@ pub fn apply_anchors(doc: &Document, dw: f32, dh: f32) -> Option<Transaction> {
     if dw == 0.0 && dh == 0.0 {
         return None;
     }
-    let root = doc.node(&doc.root)?;
     let mut tx = Transaction::user("Anchors");
-    for id in &root.children {
-        let Some(n) = doc.node(id) else { continue };
-        if Align::from_value(n.props.get("align")).is_fixed() {
+    for id in doc.in_paint_order() {
+        let Some(n) = doc.node(&id) else { continue };
+        if Align::from_value(n.props.get("align")).is_fixed() || n.class == "TabSheet" {
             continue;
         }
         let Some(r) = n.rect() else { continue };
-        let new_rect = Anchors::read(n.props.get("anchors")).adjust(r, dw, dh);
+        // Its edges are the parent's: what is in a panel follows the panel
+        let (wide, tall) = crawrad_ir::anchoring::parent_grows(doc, &id);
+        let grown = |grows: bool, by: f32| if grows { by } else { 0.0 };
+        let new_rect =
+            Anchors::read(n.props.get("anchors")).adjust(r, grown(wide, dw), grown(tall, dh));
         if new_rect != r {
             tx.push(Command::SetRect {
-                node: id.clone(),
+                node: id,
                 rect: new_rect,
             });
         }

@@ -261,6 +261,11 @@ pub fn component_structs(doc: &Document, reg: &crawrad_registry::Registry) -> St
             let def = comp.struct_definition();
             if !def.is_empty() {
                 out.push('\n');
+                if super::anchors::has_box(reg, comp.class()) {
+                    let opening = opening(comp.class());
+                    out.push_str(&def.replacen(&opening, &format!("{opening}{BOX_FIELDS}"), 1));
+                    continue;
+                }
                 out.push_str(&def);
             }
         }
@@ -278,6 +283,35 @@ pub fn emit_default(node: &Node) -> String {
     }
 }
 
+/// The box of a control, in its parent's coordinates.
+const BOX_FIELDS: &str = "    /// The box of the control in what holds it: write it to move the control.\n    pub left: f32,\n    pub top: f32,\n    pub width: f32,\n    pub height: f32,\n";
+
+/// How the generated struct of `class` opens.
+pub fn opening(class: &str) -> String {
+    format!("pub struct {class} {{\n")
+}
+
+/// The generated struct of a native `class`.
+pub fn struct_of(class: &str) -> Option<String> {
+    for_class(class).map(|comp| comp.struct_definition())
+}
+
+/// The first value `literal` of a control, with its designed box.
+fn with_box(literal: &str, r: crawrad_ir::Rect) -> String {
+    let bounds = format!(
+        "left: {:.1}, top: {:.1}, width: {:.1}, height: {:.1}",
+        r.x, r.y, r.w, r.h
+    );
+    match literal.split_once('{') {
+        Some((name, rest)) if rest.trim() == "}" => format!("{name}{{ {bounds} }}"),
+        Some((name, rest)) => format!("{name}{{ {bounds},{rest}"),
+        None => format!(
+            "{} {{ {bounds}, ..Default::default() }}",
+            literal.trim_end_matches("::default()")
+        ),
+    }
+}
+
 #[note("targets-makepad-components-emit-default-com")]
 pub fn emit_default_com(
     reg: &crawrad_registry::Registry,
@@ -286,7 +320,11 @@ pub fn emit_default_com(
 ) -> String {
     let effective = reg.effective_class(&node.class);
     if let Some(comp) = for_class(effective) {
-        return comp.emit_default_doc(doc, node);
+        let literal = comp.emit_default_doc(doc, node);
+        return match node.rect() {
+            Some(r) if super::anchors::has_box(reg, &node.class) => with_box(&literal, r),
+            _ => literal,
+        };
     }
     let Some(desc) = terceiro(reg, &node.class) else {
         return emit_default(node);

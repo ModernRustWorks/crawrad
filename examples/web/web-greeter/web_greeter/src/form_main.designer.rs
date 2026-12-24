@@ -9,6 +9,7 @@ const _: &str = CRAWRAD_GENERATED_BY;
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
 use crate::form_main::FormMainData;
+use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 
 /// The form's font size, for a control whose `ParentFont` is on; 0 = the theme's.
@@ -400,6 +401,11 @@ impl FromStr for Font {
 
 #[derive(Debug, Clone, Default)]
 pub struct Button {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -415,6 +421,11 @@ pub struct Button {
 
 #[derive(Debug, Clone, Default)]
 pub struct Label {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -435,6 +446,11 @@ pub struct Label {
 
 #[derive(Debug, Clone, Default)]
 pub struct Edit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -565,11 +581,14 @@ pub struct App {
     #[rust(true)]
     pub initial_sync: bool,
     #[rust]
+    pub crawrad_places: Bounds,
+    #[rust]
     pub crawrad_pointer: CrawradPointerRouter,
 }
 
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
+        self.place_controls(cx);
         self.ui.widget(id!(label1)).set_visible(cx, self.form.label1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(label1), self.form.label1.enabled);
         self.ui.widget(id!(label1_dim)).set_visible(cx, self.form.label1.visible && !self.form.label1.enabled);
@@ -690,7 +709,53 @@ impl App {
         crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));
         self.ui.redraw(cx);
     }
+    /// Puts each control where its `left`, `top`, `width` and `height` say,
+    /// after they followed the window and the control that holds them.
+    fn place_controls(&mut self, cx: &mut Cx) {
+        let mut boxes = [
+            [self.form.label1.left, self.form.label1.top, self.form.label1.width, self.form.label1.height],
+            [self.form.edit1.left, self.form.edit1.top, self.form.edit1.width, self.form.edit1.height],
+            [self.form.button1.left, self.form.button1.top, self.form.button1.width, self.form.button1.height],
+            [self.form.label2.left, self.form.label2.top, self.form.label2.width, self.form.label2.height],
+        ];
+        for moved in self.crawrad_places.follow(&mut boxes, &CRAWRAD_DESIGNED) {
+            let now = boxes[moved];
+            match moved {
+                0 => {
+                    [self.form.label1.left, self.form.label1.top, self.form.label1.width, self.form.label1.height] = now;
+                    place(cx, &self.ui.widget(id!(label1)), now);
+                    place(cx, &self.ui.widget(id!(label1_dim)), now);
+                }
+                1 => {
+                    [self.form.edit1.left, self.form.edit1.top, self.form.edit1.width, self.form.edit1.height] = now;
+                    place(cx, &self.ui.widget(id!(edit1)), now);
+                }
+                2 => {
+                    [self.form.button1.left, self.form.button1.top, self.form.button1.width, self.form.button1.height] = now;
+                    place(cx, &self.ui.widget(id!(button1)), now);
+                }
+                3 => {
+                    [self.form.label2.left, self.form.label2.top, self.form.label2.width, self.form.label2.height] = now;
+                    place(cx, &self.ui.widget(id!(label2)), now);
+                    place(cx, &self.ui.widget(id!(label2_dim)), now);
+                }
+                _ => {}
+            }
+        }
+    }
 }
+
+/// Where the design puts each control in its parent, and the edges it holds.
+const CRAWRAD_DESIGNED: [Designed; 4] = [
+    // label1
+    Designed { parent: None, bounds: [24.0, 24.0, 240.0, 20.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // edit1
+    Designed { parent: None, bounds: [24.0, 56.0, 240.0, 24.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // button1
+    Designed { parent: None, bounds: [280.0, 56.0, 96.0, 32.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // label2
+    Designed { parent: None, bounds: [24.0, 104.0, 400.0, 20.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+];
 
 pub struct FormMain {
     pub base: FormBase,
@@ -727,10 +792,10 @@ impl Default for FormMain {
     fn default() -> Self {
         Self {
             base: FormBase::new("Web Greeter", 640.0, 420.0),
-            label1: Label { visible: true, enabled: true, text: "What is your name?".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edit1".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            edit1: Edit { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            button1: Button { visible: true, enabled: true, text: "Greet".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            label2: Label { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            label1: Label { left: 24.0, top: 24.0, width: 240.0, height: 20.0, visible: true, enabled: true, text: "What is your name?".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edit1".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            edit1: Edit { left: 24.0, top: 56.0, width: 240.0, height: 24.0, visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            button1: Button { left: 280.0, top: 56.0, width: 96.0, height: 32.0, visible: true, enabled: true, text: "Greet".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            label2: Label { left: 24.0, top: 104.0, width: 400.0, height: 20.0, visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             data: Default::default(),
         }
     }
@@ -795,6 +860,14 @@ impl AppMain for App {
         crawrad_runtime_makepad::window::keep_off_taskbar();
         if let Event::WindowGeomChange(e) = event {
             crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
+        // The form's controls follow the window by their Anchors.
+        if let Event::WindowGeomChange(e) = event {
+            let caption = self.ui.view(id!(caption_bar)).visible();
+            let size = crawrad_runtime_makepad::anchors::on_screen(&e.new_geom);
+            self.crawrad_places.form_grew(crawrad_runtime_makepad::anchors::grown(size, caption, dvec2(640.0, 420.0)));
+            self.place_controls(cx);
+            self.ui.redraw(cx);
         }
         // ---- THE CONTROLS' POINTER, FOCUS AND KEYBOARD EVENTS --
         // Observed, not taken: the widgets still get this event below.

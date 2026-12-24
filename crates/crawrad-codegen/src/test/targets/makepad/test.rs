@@ -865,7 +865,7 @@ fn sync_ui_sincroniza_visibilidade_e_texto_e_alterna_abas_de_page_control() {
     assert!(designer_rs.conteudo.contains("impl Default for Form1 {"));
     assert!(designer_rs
         .conteudo
-        .contains("list_box1: ListBox { visible: true, enabled: true, selected: None, selection: Vec::new(), items: Strings::from_slice(&[]),"));
+        .contains("list_box1: ListBox { left: 20.0, top: 40.0, width: 150.0, height: 100.0, visible: true, enabled: true, selected: None, selection: Vec::new(), items: Strings::from_slice(&[]),"));
 
     // Validates tab highlighting and redraw
     assert!(designer_rs.conteudo.contains("self.ui.redraw(cx);"));
