@@ -413,8 +413,17 @@ fn form_designer_rs_inner(
          \x20       }\n",
     );
     // The form's controls follow the window by their Anchors
-    app.handle
-        .push_str(&super::anchors::anchors_call(reg, doc, emitted)?);
+    let splits = !crate::targets::splitters::splits(doc).is_empty();
+    let shown = resolved.as_ref().unwrap_or(doc);
+    let followers: Vec<&Node> = inherited.iter().chain(emitted).copied().collect();
+    let placing = super::anchors::anchors_call(reg, shown, &followers, splits)?;
+    app.handle.push_str(&placing.handle);
+    app.field.push_str(&placing.field);
+    let (place_table, place_method, place_sync) = (&placing.table, &placing.method, &placing.sync);
+    if !placing.table.is_empty() {
+        app.uses
+            .push_str("use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};\n");
+    }
     if let Some(op) = window_op {
         app.field
             .push_str("    #[rust]\n    pub crawrad_window_placed: bool,\n");
@@ -496,12 +505,10 @@ fn form_designer_rs_inner(
             // A control a Splitter moves takes its new box each sync
             let t = crate::targets::splitters::terms(doc, n, "self.form.");
             if t.iter().any(|s| !s.is_empty()) {
-                let r = n
-                    .rect()
-                    .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 0.0, 0.0));
+                let at = format!("self.form.{field}");
                 sync_lines.push_str(&format!(
-                    "        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!({field})), {:.1}{}, {:.1}{}, {:.1}{}, {:.1}{});\n",
-                    r.x, t[0], r.y, t[1], r.w, t[2], r.h, t[3]
+                    "        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!({field})), {at}.left{}, {at}.top{}, {at}.width{}, {at}.height{});\n",
+                    t[0], t[1], t[2], t[3]
                 ));
             }
             // The font and the background, where the class has them
@@ -964,16 +971,12 @@ fn form_designer_rs_inner(
         for sec in secondary_forms {
             let sec_type = crate::tipo_do_form(sec);
             arms.push_str(&format!(
-                "    if form_box.is::<crate::{sec}_designer::{sec_type}>() {{\n\
-                 \x20       let form = *form_box.downcast::<crate::{sec}_designer::{sec_type}>().ok()?;\n\
-                 \x20       let mut app = <crate::{sec}_designer::App as LiveNew>::new_main(cx)?;\n\
-                 \x20       app.form = form;\n\
-                 \x20       return Some(crawrad_runtime_makepad::screens::ActiveScreen::new(\n\
-                 \x20           Box::new(app),\n\
-                 \x20           pushed.title,\n\
-                 \x20           pushed.width,\n\
-                 \x20           pushed.height,\n\
-                 \x20       ));\n\
+                "    if pushed.form.is::<crate::{sec}_designer::{sec_type}>() {{\n\
+                 \x20       return crawrad_runtime_makepad::screens::open(\n\
+                 \x20           cx,\n\
+                 \x20           pushed,\n\
+                 \x20           |app: &mut crate::{sec}_designer::App, form| app.form = *form,\n\
+                 \x20       );\n\
                  \x20   }}\n"
             ));
         }
@@ -982,7 +985,6 @@ fn form_designer_rs_inner(
              \x20   cx: &mut Cx,\n\
              \x20   pushed: crawrad_runtime::screens::PushedForm,\n\
              ) -> Option<crawrad_runtime_makepad::screens::ActiveScreen> {{\n\
-             \x20   let form_box = pushed.form;\n\
              {arms}\
              \x20   None\n\
              }}\n"
@@ -1238,13 +1240,16 @@ fn form_designer_rs_inner(
          \n\
          impl App {{\n\
          \x20   pub fn sync_ui(&mut self, cx: &mut Cx) {{\n\
+         {place_sync}\
          {sync_lines}\
          {sync_dialog_line}\
          {caption_sync}\
          \x20       self.ui.redraw(cx);\n\
          \x20   }}\n\
+         {place_method}\
          }}\n\
          \n\
+         {place_table}\
          {dataset_types}\
          {schema_checks}\
          {derive_default}\

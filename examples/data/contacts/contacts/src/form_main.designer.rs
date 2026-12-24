@@ -9,6 +9,7 @@ const _: &str = CRAWRAD_GENERATED_BY;
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
 use crate::form_main::FormMainData;
+use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 // This file is EMITTED VERBATIM into the user's project. Everything in it —
 // comments included — ends up in front of whoever opens the generated code, so
@@ -572,6 +573,11 @@ impl FromStr for Font {
 
 #[derive(Debug, Clone, Default)]
 pub struct Grid {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub hint: String,
@@ -668,6 +674,8 @@ pub struct App {
     #[rust(true)]
     pub initial_sync: bool,
     #[rust]
+    pub crawrad_places: Bounds,
+    #[rust]
     pub grid1_opened: bool,
     #[rust]
     pub crawrad_pointer: CrawradPointerRouter,
@@ -675,6 +683,7 @@ pub struct App {
 
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
+        self.place_controls(cx);
         self.ui.widget(id!(grid1)).set_visible(cx, self.form.grid1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(grid1), self.form.grid1.enabled);
         self.ui.widget(id!(grid1_dim)).set_visible(cx, self.form.grid1.visible && !self.form.grid1.enabled);
@@ -698,7 +707,28 @@ impl App {
         crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));
         self.ui.redraw(cx);
     }
+    /// Puts each control where its `left`, `top`, `width` and `height` say,
+    /// after they followed the window and the control that holds them.
+    fn place_controls(&mut self, cx: &mut Cx) {
+        let mut boxes = [
+            [self.form.grid1.left, self.form.grid1.top, self.form.grid1.width, self.form.grid1.height],
+        ];
+        for moved in self.crawrad_places.follow(&mut boxes, &CRAWRAD_DESIGNED) {
+            let now = boxes[moved];
+            if moved == 0 {
+                [self.form.grid1.left, self.form.grid1.top, self.form.grid1.width, self.form.grid1.height] = now;
+                place(cx, &self.ui.widget(id!(grid1)), now);
+                place(cx, &self.ui.widget(id!(grid1_dim)), now);
+            }
+        }
+    }
 }
+
+/// Where the design puts each control in its parent, and the edges it holds.
+const CRAWRAD_DESIGNED: [Designed; 1] = [
+    // grid1
+    Designed { parent: None, bounds: [24.0, 64.0, 592.0, 280.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+];
 
 pub struct FormMain {
     pub base: FormBase,
@@ -738,7 +768,7 @@ impl Default for FormMain {
             sqlite1: portadb_crawrad::SqliteProvider::default(),
             conn1: portadb_crawrad::Connection { provider: "sqlite1".to_string(), url: "sqlite:contacts.db".to_string(), max_connections: 10, connect_timeout: 30000, connected: false },
             dst1: portadb_crawrad::Dataset { connection: "conn1".to_string(), table: "".to_string(), sql: "SELECT name, email, city FROM contacts ORDER BY name".to_string(), active: false },
-            grid1: Grid {
+            grid1: Grid { left: 24.0, top: 64.0, width: 592.0, height: 280.0,
 visible: true,
     enabled: true,
     hint: "".to_string(),
@@ -813,6 +843,14 @@ impl AppMain for App {
         crawrad_runtime_makepad::window::keep_off_taskbar();
         if let Event::WindowGeomChange(e) = event {
             crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
+        // The form's controls follow the window by their Anchors.
+        if let Event::WindowGeomChange(e) = event {
+            let caption = self.ui.view(id!(caption_bar)).visible();
+            let size = crawrad_runtime_makepad::anchors::on_screen(&e.new_geom);
+            self.crawrad_places.form_grew(crawrad_runtime_makepad::anchors::grown(size, caption, dvec2(640.0, 420.0)));
+            self.place_controls(cx);
+            self.ui.redraw(cx);
         }
         // ---- THE CONTROLS' POINTER, FOCUS AND KEYBOARD EVENTS --
         // Observed, not taken: the widgets still get this event below.

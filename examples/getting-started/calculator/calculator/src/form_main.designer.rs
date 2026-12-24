@@ -9,6 +9,7 @@ const _: &str = CRAWRAD_GENERATED_BY;
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
 use crate::form_main::FormMainData;
+use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 
 /// The form's font size, for a control whose `ParentFont` is on; 0 = the theme's.
@@ -400,6 +401,11 @@ impl FromStr for Font {
 
 #[derive(Debug, Clone, Default)]
 pub struct Button {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -415,6 +421,11 @@ pub struct Button {
 
 #[derive(Debug, Clone, Default)]
 pub struct Edit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -588,11 +599,14 @@ pub struct App {
     #[rust(true)]
     pub initial_sync: bool,
     #[rust]
+    pub crawrad_places: Bounds,
+    #[rust]
     pub crawrad_pointer: CrawradPointerRouter,
 }
 
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
+        self.place_controls(cx);
         self.ui.widget(id!(display_vis)).set_visible(cx, self.form.display.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(display), self.form.display.enabled);
         // the font, the control's own or the form's
@@ -932,7 +946,142 @@ impl App {
         crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));
         self.ui.redraw(cx);
     }
+    /// Puts each control where its `left`, `top`, `width` and `height` say,
+    /// after they followed the window and the control that holds them.
+    fn place_controls(&mut self, cx: &mut Cx) {
+        let mut boxes = [
+            [self.form.display.left, self.form.display.top, self.form.display.width, self.form.display.height],
+            [self.form.btn_7.left, self.form.btn_7.top, self.form.btn_7.width, self.form.btn_7.height],
+            [self.form.btn_8.left, self.form.btn_8.top, self.form.btn_8.width, self.form.btn_8.height],
+            [self.form.btn_9.left, self.form.btn_9.top, self.form.btn_9.width, self.form.btn_9.height],
+            [self.form.btn_divide.left, self.form.btn_divide.top, self.form.btn_divide.width, self.form.btn_divide.height],
+            [self.form.btn_4.left, self.form.btn_4.top, self.form.btn_4.width, self.form.btn_4.height],
+            [self.form.btn_5.left, self.form.btn_5.top, self.form.btn_5.width, self.form.btn_5.height],
+            [self.form.btn_6.left, self.form.btn_6.top, self.form.btn_6.width, self.form.btn_6.height],
+            [self.form.btn_multiply.left, self.form.btn_multiply.top, self.form.btn_multiply.width, self.form.btn_multiply.height],
+            [self.form.btn_1.left, self.form.btn_1.top, self.form.btn_1.width, self.form.btn_1.height],
+            [self.form.btn_2.left, self.form.btn_2.top, self.form.btn_2.width, self.form.btn_2.height],
+            [self.form.btn_3.left, self.form.btn_3.top, self.form.btn_3.width, self.form.btn_3.height],
+            [self.form.btn_subtract.left, self.form.btn_subtract.top, self.form.btn_subtract.width, self.form.btn_subtract.height],
+            [self.form.btn_clear.left, self.form.btn_clear.top, self.form.btn_clear.width, self.form.btn_clear.height],
+            [self.form.btn_0.left, self.form.btn_0.top, self.form.btn_0.width, self.form.btn_0.height],
+            [self.form.btn_equals.left, self.form.btn_equals.top, self.form.btn_equals.width, self.form.btn_equals.height],
+            [self.form.btn_add.left, self.form.btn_add.top, self.form.btn_add.width, self.form.btn_add.height],
+        ];
+        for moved in self.crawrad_places.follow(&mut boxes, &CRAWRAD_DESIGNED) {
+            let now = boxes[moved];
+            match moved {
+                0 => {
+                    [self.form.display.left, self.form.display.top, self.form.display.width, self.form.display.height] = now;
+                    place(cx, &self.ui.widget(id!(display)), now);
+                }
+                1 => {
+                    [self.form.btn_7.left, self.form.btn_7.top, self.form.btn_7.width, self.form.btn_7.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_7)), now);
+                }
+                2 => {
+                    [self.form.btn_8.left, self.form.btn_8.top, self.form.btn_8.width, self.form.btn_8.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_8)), now);
+                }
+                3 => {
+                    [self.form.btn_9.left, self.form.btn_9.top, self.form.btn_9.width, self.form.btn_9.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_9)), now);
+                }
+                4 => {
+                    [self.form.btn_divide.left, self.form.btn_divide.top, self.form.btn_divide.width, self.form.btn_divide.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_divide)), now);
+                }
+                5 => {
+                    [self.form.btn_4.left, self.form.btn_4.top, self.form.btn_4.width, self.form.btn_4.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_4)), now);
+                }
+                6 => {
+                    [self.form.btn_5.left, self.form.btn_5.top, self.form.btn_5.width, self.form.btn_5.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_5)), now);
+                }
+                7 => {
+                    [self.form.btn_6.left, self.form.btn_6.top, self.form.btn_6.width, self.form.btn_6.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_6)), now);
+                }
+                8 => {
+                    [self.form.btn_multiply.left, self.form.btn_multiply.top, self.form.btn_multiply.width, self.form.btn_multiply.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_multiply)), now);
+                }
+                9 => {
+                    [self.form.btn_1.left, self.form.btn_1.top, self.form.btn_1.width, self.form.btn_1.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_1)), now);
+                }
+                10 => {
+                    [self.form.btn_2.left, self.form.btn_2.top, self.form.btn_2.width, self.form.btn_2.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_2)), now);
+                }
+                11 => {
+                    [self.form.btn_3.left, self.form.btn_3.top, self.form.btn_3.width, self.form.btn_3.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_3)), now);
+                }
+                12 => {
+                    [self.form.btn_subtract.left, self.form.btn_subtract.top, self.form.btn_subtract.width, self.form.btn_subtract.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_subtract)), now);
+                }
+                13 => {
+                    [self.form.btn_clear.left, self.form.btn_clear.top, self.form.btn_clear.width, self.form.btn_clear.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_clear)), now);
+                }
+                14 => {
+                    [self.form.btn_0.left, self.form.btn_0.top, self.form.btn_0.width, self.form.btn_0.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_0)), now);
+                }
+                15 => {
+                    [self.form.btn_equals.left, self.form.btn_equals.top, self.form.btn_equals.width, self.form.btn_equals.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_equals)), now);
+                }
+                16 => {
+                    [self.form.btn_add.left, self.form.btn_add.top, self.form.btn_add.width, self.form.btn_add.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_add)), now);
+                }
+                _ => {}
+            }
+        }
+    }
 }
+
+/// Where the design puts each control in its parent, and the edges it holds.
+const CRAWRAD_DESIGNED: [Designed; 17] = [
+    // display
+    Designed { parent: None, bounds: [12.0, 12.0, 240.0, 40.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_7
+    Designed { parent: None, bounds: [12.0, 64.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_8
+    Designed { parent: None, bounds: [74.0, 64.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_9
+    Designed { parent: None, bounds: [136.0, 64.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_divide
+    Designed { parent: None, bounds: [198.0, 64.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_4
+    Designed { parent: None, bounds: [12.0, 126.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_5
+    Designed { parent: None, bounds: [74.0, 126.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_6
+    Designed { parent: None, bounds: [136.0, 126.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_multiply
+    Designed { parent: None, bounds: [198.0, 126.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_1
+    Designed { parent: None, bounds: [12.0, 188.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_2
+    Designed { parent: None, bounds: [74.0, 188.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_3
+    Designed { parent: None, bounds: [136.0, 188.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_subtract
+    Designed { parent: None, bounds: [198.0, 188.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_clear
+    Designed { parent: None, bounds: [12.0, 250.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_0
+    Designed { parent: None, bounds: [74.0, 250.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_equals
+    Designed { parent: None, bounds: [136.0, 250.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_add
+    Designed { parent: None, bounds: [198.0, 250.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+];
 
 pub struct FormMain {
     pub base: FormBase,
@@ -982,23 +1131,23 @@ impl Default for FormMain {
     fn default() -> Self {
         Self {
             base: FormBase::new("Calculator", 264.0, 330.0),
-            display: Edit { visible: true, enabled: true, text: "0".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: true, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taRightJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_7: Button { visible: true, enabled: true, text: "7".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_8: Button { visible: true, enabled: true, text: "8".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_9: Button { visible: true, enabled: true, text: "9".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_divide: Button { visible: true, enabled: true, text: "/".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_4: Button { visible: true, enabled: true, text: "4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_5: Button { visible: true, enabled: true, text: "5".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_6: Button { visible: true, enabled: true, text: "6".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_multiply: Button { visible: true, enabled: true, text: "*".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_1: Button { visible: true, enabled: true, text: "1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_2: Button { visible: true, enabled: true, text: "2".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_3: Button { visible: true, enabled: true, text: "3".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_subtract: Button { visible: true, enabled: true, text: "-".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_clear: Button { visible: true, enabled: true, text: "C".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_0: Button { visible: true, enabled: true, text: "0".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_equals: Button { visible: true, enabled: true, text: "=".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_add: Button { visible: true, enabled: true, text: "+".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            display: Edit { left: 12.0, top: 12.0, width: 240.0, height: 40.0, visible: true, enabled: true, text: "0".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: true, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taRightJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_7: Button { left: 12.0, top: 64.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "7".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_8: Button { left: 74.0, top: 64.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "8".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_9: Button { left: 136.0, top: 64.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "9".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_divide: Button { left: 198.0, top: 64.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "/".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_4: Button { left: 12.0, top: 126.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_5: Button { left: 74.0, top: 126.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "5".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_6: Button { left: 136.0, top: 126.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "6".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_multiply: Button { left: 198.0, top: 126.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "*".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_1: Button { left: 12.0, top: 188.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_2: Button { left: 74.0, top: 188.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "2".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_3: Button { left: 136.0, top: 188.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "3".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_subtract: Button { left: 198.0, top: 188.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "-".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_clear: Button { left: 12.0, top: 250.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "C".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_0: Button { left: 74.0, top: 250.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "0".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_equals: Button { left: 136.0, top: 250.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "=".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_add: Button { left: 198.0, top: 250.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "+".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
             data: Default::default(),
         }
     }
@@ -1138,6 +1287,14 @@ impl AppMain for App {
         crawrad_runtime_makepad::window::keep_off_taskbar();
         if let Event::WindowGeomChange(e) = event {
             crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
+        // The form's controls follow the window by their Anchors.
+        if let Event::WindowGeomChange(e) = event {
+            let caption = self.ui.view(id!(caption_bar)).visible();
+            let size = crawrad_runtime_makepad::anchors::on_screen(&e.new_geom);
+            self.crawrad_places.form_grew(crawrad_runtime_makepad::anchors::grown(size, caption, dvec2(264.0, 330.0)));
+            self.place_controls(cx);
+            self.ui.redraw(cx);
         }
         // ---- THE CONTROLS' POINTER, FOCUS AND KEYBOARD EVENTS --
         // Observed, not taken: the widgets still get this event below.

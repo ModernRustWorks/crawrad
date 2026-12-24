@@ -18,6 +18,7 @@
   - [Show real rows in the Designer](how-to/design-time-rows.md)
   - [Add an event handler](how-to/event-handler.md)
   - [Go from one form to another](how-to/several-forms.md)
+  - [Make a form follow its window](how-to/resize.md)
   - [Translate your app](how-to/translate.md)
   - [Build your project](how-to/build.md)
   - [Run and debug your app](how-to/run-and-debug.md)

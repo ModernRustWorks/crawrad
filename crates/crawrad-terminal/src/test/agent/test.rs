@@ -42,8 +42,6 @@ fn a_command_runs_ends_and_is_read() {
         .expect("the host's shell starts");
     let exit = terms.wait_for_exit(&id).expect("it exits");
     assert_eq!(exit.code, Some(0));
-    // the pipes are drained by threads: give them the last bytes
-    std::thread::sleep(std::time::Duration::from_millis(200));
     let (out, truncated, ended) = terms.output(&id).expect("still a terminal");
     assert_eq!(out.trim(), "23");
     assert!(!truncated);

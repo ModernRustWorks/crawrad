@@ -1,7 +1,8 @@
 //! The Makepad target's anchors call: which controls follow the window,
 //! with which rect and which anchors.
 
-use super::anchors_call;
+use super::{Placing, anchors_call};
+use crate::targets::makepad::components;
 use crawrad_ir::{Document, Rect, Value};
 use crawrad_registry::Registry;
 use std::collections::BTreeMap;
@@ -39,36 +40,59 @@ fn anchors(left: bool, top: bool, right: bool, bottom: bool) -> Value {
     Value::Map(m)
 }
 
-fn call(d: &Document) -> String {
+/// The line of the table that has the design of `name`.
+fn row(p: &Placing, name: &str) -> String {
+    let mut lines = p.table.lines();
+    lines.find(|l| l.trim() == format!("// {name}"));
+    lines.next().unwrap_or_default().trim().to_string()
+}
+
+fn call(d: &Document) -> Placing {
     let r = Registry::builtin();
     let emitted: Vec<_> = d.walk().into_iter().filter(|n| n.id != d.root).collect();
-    anchors_call(&r, d, &emitted).unwrap()
+    anchors_call(&r, d, &emitted, false).unwrap()
 }
 
 #[test]
 fn an_anchored_control_is_placed_on_every_geometry_change() {
     let mut d = form();
-    add(
-        &mut d,
-        "form_main",
-        "Edit",
-        "edt",
-        &[("anchors", anchors(true, true, true, true))],
-    );
+    let all = [("anchors", anchors(true, true, true, true))];
+    add(&mut d, "form_main", "Edit", "edt", &all);
     let c = call(&d);
-    assert!(
-        c.contains("if let Event::WindowGeomChange(e) = event"),
-        "{c}"
+    for part in [
+        "if let Event::WindowGeomChange(e) = event",
+        "crawrad_runtime_makepad::anchors::on_screen(&e.new_geom)",
+        "dvec2(640.0, 420.0)",
+        "self.place_controls(cx);",
+    ] {
+        assert!(c.handle.contains(part), "{part}:\n{}", c.handle);
+    }
+    assert_eq!(
+        row(&c, "edt"),
+        "Designed { parent: None, bounds: [20.0, 30.0, 100.0, 24.0], anchors: Anchors { left: true, top: true, right: true, bottom: true } },"
     );
-    assert!(c.contains("dvec2(640.0, 420.0)"), "the design size:\n{c}");
+    for part in [
+        "[self.form.edt.left, self.form.edt.top, self.form.edt.width, self.form.edt.height],",
+        "[self.form.edt.left, self.form.edt.top, self.form.edt.width, self.form.edt.height] = now;",
+        "place(cx, &self.ui.widget(id!(edt)), now);",
+    ] {
+        assert!(c.method.contains(part), "{part}:\n{}", c.method);
+    }
+}
+
+#[test]
+fn a_single_control_is_chosen_with_an_if() {
+    let mut d = form();
+    add(&mut d, "form_main", "Edit", "one", &[]);
+    let method = call(&d).method;
+    let body = "            if moved == 0 {\n                [self.form.one.left";
     assert!(
-        c.contains("crawrad_runtime_makepad::anchors::grown(crawrad_runtime_makepad::anchors::on_screen(&e.new_geom), caption,"),
-        "{c}"
+        method.contains(body) && !method.contains("match"),
+        "{method}"
     );
-    assert!(
-        c.contains("place(cx, &self.ui.widget(id!(edt)), (20.0, 30.0, 100.0, 24.0), crawrad_runtime_makepad::anchors::Anchors { left: true, top: true, right: true, bottom: true }, grown)"),
-        "{c}"
-    );
+    add(&mut d, "form_main", "Edit", "other", &[]);
+    let method = call(&d).method;
+    assert!(method.contains("            match moved {\n                0 => {"));
 }
 
 #[test]
@@ -81,39 +105,21 @@ fn an_aligned_control_follows_by_the_anchors_its_alignment_implies() {
         "pnl",
         &[("align", Value::Enum("Bottom".into()))],
     );
+    let c = row(&call(&d), "pnl");
+    let foot = "Anchors { left: true, top: false, right: true, bottom: true }";
+    assert!(c.contains(foot), "{c}");
+}
+
+#[test]
+fn what_is_not_drawn_has_no_box() {
+    let mut d = form();
+    let all = [("anchors", anchors(true, true, true, true))];
+    add(&mut d, "form_main", "Timer", "tmr", &all);
     let c = call(&d);
-    assert!(
-        c.contains("Anchors { left: true, top: false, right: true, bottom: true }"),
-        "{c}"
-    );
-}
-
-#[test]
-fn a_form_with_still_controls_carries_no_call() {
-    let mut d = form();
+    assert_eq!((c.table.as_str(), c.handle.as_str()), ("", ""));
     add(&mut d, "form_main", "Edit", "edt", &[]);
-    add(
-        &mut d,
-        "form_main",
-        "Timer",
-        "tmr",
-        &[("anchors", anchors(true, true, true, true))],
-    );
-    assert_eq!(call(&d), "");
-}
-
-#[test]
-fn a_control_inside_a_container_goes_with_the_container() {
-    let mut d = form();
-    add(&mut d, "form_main", "Panel", "pnl", &[]);
-    add(
-        &mut d,
-        "pnl",
-        "Edit",
-        "edt",
-        &[("anchors", anchors(false, false, true, true))],
-    );
-    assert_eq!(call(&d), "");
+    let c = call(&d);
+    assert!(c.table.contains("[Designed; 1]"), "{}", c.table);
 }
 
 /// **`place` reaches the widget that carries the rect**, for every class the
@@ -161,6 +167,82 @@ fn every_drawn_class_carries_its_rect_on_the_widget_named_after_it() {
 }
 
 #[test]
+fn a_control_follows_what_holds_it() {
+    let mut d = form();
+    let foot = [("anchors", anchors(false, false, true, true))];
+    add(&mut d, "form_main", "Panel", "head", &[]);
+    add(&mut d, "head", "Label", "status", &foot);
+    add(&mut d, "form_main", "PageControl", "pages", &[]);
+    add(&mut d, "pages", "TabSheet", "sheet", &[]);
+    add(&mut d, "sheet", "Memo", "memo", &foot);
+    add(&mut d, "form_main", "ToolBar", "bar", &[]);
+    add(&mut d, "bar", "Button", "tool", &foot);
+    let c = call(&d);
+    // Where it is drawn: its own place in the panel, not in the form
+    let status = row(&c, "status");
+    assert!(
+        status.contains("parent: Some(0), bounds: [20.0, 30.0,"),
+        "{status}"
+    );
+    assert_eq!(row(&c, "sheet"), "", "a page is as large as its control");
+    let memo = row(&c, "memo");
+    assert!(memo.contains("parent: Some(2)"), "{memo}");
+    // A bar puts its own buttons in a row
+    let tool = row(&c, "tool");
+    assert!(tool.contains("parent: None"), "{tool}");
+    assert!(tool.contains("right: false, bottom: false"), "{tool}");
+    let m = &c.method;
+    assert!(m.contains("id!(head_dim)"), "{m}");
+    assert!(
+        m.contains("id!(pages.pages_body)), [0.0, 24.0, now[2], now[3] - 24.0]"),
+        "{m}"
+    );
+    assert!(!m.contains("tabs_header"), "the strip is at the top:\n{m}");
+
+    let bottom = Value::Enum("tpBottom".into());
+    let pages = d.node_mut("pages").unwrap();
+    pages.props.insert("tab_position".into(), bottom);
+    let m = call(&d).method;
+    assert!(
+        m.contains("id!(pages.tabs_header)), [0.0, now[3] - 24.0"),
+        "{m}"
+    );
+}
+
+/// Every control the form draws has its box in its own struct, first where
+/// the design put it.
+#[test]
+fn every_drawn_control_can_be_moved_by_code() {
+    let r = Registry::builtin();
+    let mut checked = 0;
+    for desc in r.all().filter(|d| d.emits_code) {
+        let class = desc.class;
+        if !super::has_widget(&r, class) || matches!(class, "Form" | "TabSheet") {
+            continue;
+        }
+        let at = Rect::new(20.0, 30.0, 100.0, 24.0);
+        let Some(n) = r.instantiate(class, "probe1", at) else {
+            continue;
+        };
+        let mut d = form();
+        if d.add_child("form_main", n).is_err() {
+            continue;
+        }
+        assert!(super::has_box(&r, class), "{class} has no box");
+        let structs = components::component_structs(&d, &r);
+        let code = structs.split(&components::opening(class)).nth(1).unwrap();
+        let code = code.split("\n}\n").next().unwrap();
+        assert_eq!(code.matches("pub width:").count(), 1, "{class}:\n{code}");
+        let node = d.node("probe1").unwrap();
+        let first = components::emit_default_com(&r, &d, node);
+        let start = format!("{class} {{ left: 20.0, top: 30.0, width: 100.0, height: 24.0");
+        assert!(first.starts_with(&start), "{first}");
+        checked += 1;
+    }
+    assert!(checked > 30, "only {checked} classes measured");
+}
+
+#[test]
 fn an_anchored_paint_box_paints_at_its_live_size() {
     use crate::Gerador;
     use crate::targets::makepad::GeradorMakepad;
@@ -188,21 +270,11 @@ fn an_anchored_paint_box_paints_at_its_live_size() {
         .conteudo;
 
     assert!(
-        designer.contains("pub pbx_size: Option<DVec2>,"),
-        "missing pbx_size field:\n{designer}"
+        designer
+            .contains("Canvas::new(self.form.pbx.width.max(1.0), self.form.pbx.height.max(1.0)"),
+        "the canvas is as large as the box:\n{designer}"
     );
-    assert!(
-        designer.contains("self.pbx_size = Some(dvec2(w, h));"),
-        "missing pbx_size update in anchors:\n{designer}"
-    );
-    assert!(
-        designer.contains("self.sync_ui(cx);"),
-        "missing self.sync_ui(cx);:\n{designer}"
-    );
-    assert!(
-        designer.contains("Canvas::new(self.pbx_size.map_or("),
-        "missing live size in Canvas::new:\n{designer}"
-    );
+    assert!(designer.contains("self.sync_ui(cx);\n            self.ui.redraw(cx);"));
 
     let mut d_btn = form();
     add(
@@ -228,10 +300,6 @@ fn an_anchored_paint_box_paints_at_its_live_size() {
         .unwrap()
         .conteudo;
 
-    assert!(
-        !designer_btn.contains("_size = Some("),
-        "unexpected _size assignment for plain Button:\n{designer_btn}"
-    );
     assert_eq!(
         designer_btn.matches("self.sync_ui(cx);").count(),
         designer_plain.matches("self.sync_ui(cx);").count(),
@@ -249,13 +317,13 @@ fn an_anchored_speed_button_carries_its_glyph() {
         "sbt",
         &[("anchors", anchors(true, false, false, true))],
     );
-    let c = call(&d);
+    let c = call(&d).method;
     assert!(
-        c.contains("anchors::place_glyph(cx, &self.ui.widget(id!(sbt_glyph))"),
+        c.contains("bounds::place_glyph(cx, &self.ui.widget(id!(sbt_glyph))"),
         "{c}"
     );
     // The new button carries a caption, so its glyph stays beside it...
-    assert!(c.contains("grown, false);"), "{c}");
+    assert!(c.contains("now, false);"), "{c}");
     // ...and an icon-only one has it centred (#406).
     let mut bare = form();
     add(
@@ -268,8 +336,8 @@ fn an_anchored_speed_button_carries_its_glyph() {
             ("text", crawrad_ir::Value::Str(String::new())),
         ],
     );
-    let c = call(&bare);
-    assert!(c.contains("grown, true);"), "{c}");
+    let c = call(&bare).method;
+    assert!(c.contains("now, true);"), "{c}");
 
     let mut d_btn = form();
     add(
@@ -279,7 +347,7 @@ fn an_anchored_speed_button_carries_its_glyph() {
         "btn",
         &[("anchors", anchors(true, false, false, true))],
     );
-    let c_btn = call(&d_btn);
+    let c_btn = call(&d_btn).method;
     assert!(!c_btn.contains("place_glyph"), "{c_btn}");
 }
 

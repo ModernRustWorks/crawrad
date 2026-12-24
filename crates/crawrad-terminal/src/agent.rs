@@ -11,6 +11,10 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::process::{Child, Stdio};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// How long the end of a command waits for what it wrote to be read.
+const LAST_WORDS: Duration = Duration::from_secs(1);
 
 /// How a command ended: an exit code, or the signal that stopped it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,17 +181,25 @@ impl AgentTerminals {
         Some((String::from_utf8_lossy(&out.0).into_owned(), out.1, exit))
     }
 
-    /// Waits until it exits. Blocking: call it off the reader thread.
+    /// Waits until it exits and what it wrote was read. Blocking: call it off the
+    /// reader thread.
     pub fn wait_for_exit(&self, id: &str) -> Option<Exit> {
+        let mut ended = None;
         loop {
             {
                 let mut guard = self.inner.lock().ok()?;
                 let running = guard.1.get_mut(id).filter(|r| !r.released)?;
                 if let Some(exit) = running.poll() {
-                    return Some(exit);
+                    let since = *ended.get_or_insert_with(Instant::now);
+                    // Each reader holds the output until the end of its pipe. A command
+                    // left running behind keeps the pipe open: that is not waited for.
+                    let read = Arc::strong_count(&running.output) == 1;
+                    if read || since.elapsed() >= LAST_WORDS {
+                        return Some(exit);
+                    }
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(30));
+            std::thread::sleep(Duration::from_millis(30));
         }
     }
 

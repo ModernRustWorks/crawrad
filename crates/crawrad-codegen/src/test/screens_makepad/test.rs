@@ -86,6 +86,14 @@ fn two_form_project_emits_screen_host_and_secondary_push_without_window() {
     assert!(main_designer.contains(
         "if let Event::MouseMove(e) = event && !crawrad_runtime_makepad::pages::took_pointer() {"
     ));
+    // Each form is made in a function of its own, never in the one they share: that one
+    // kept room on the stack for every form of the project, and a debug build ran out.
+    let factory = main_designer
+        .split("fn crawrad_create_screen(")
+        .nth(1)
+        .expect("the factory");
+    assert!(factory.contains("return crawrad_runtime_makepad::screens::open("));
+    assert!(!main_designer.contains("App as LiveNew>::new_main"));
     // Makepad panics on a live file registered twice.
     assert_eq!(
         main_designer
