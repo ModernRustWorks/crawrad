@@ -13,6 +13,9 @@ use crawrad_note::note;
 #[note("targets-makepad-look-look")]
 const LOOK: &[(&str, &str, Option<bool>, &str)] = &[
     ("Button", "", Some(false), "Pressable"),
+    ("BitBtn", "", Some(false), "Pressable"),
+    // as the classic one, it has a Font and no Color
+    ("SpeedButton", "", None, "Pressable"),
     ("Label", "{f}_text", Some(true), "Plain"),
     ("Edit", "", Some(false), "Pressable"),
     ("MaskEdit", "", Some(false), "Pressable"),
@@ -162,7 +165,7 @@ fn styled(
         s.push_str("        }\n");
     }
     if let Some(show_bg) = background {
-        let (paint, more) = if node.class == "Button" {
+        let (paint, more) = if matches!(node.class.as_str(), "Button" | "BitBtn") {
             ("button", String::new())
         } else {
             ("background", format!(", {show_bg}"))

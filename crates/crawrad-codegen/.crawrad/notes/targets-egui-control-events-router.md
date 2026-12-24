@@ -7,7 +7,7 @@ author:
 created: 
 title: "ROUTER"
 tags: []
-signature: "const ROUTER : & str = include_str ! (\"../../../../crawrad-runtime-egui/src/control_router.rs\")"
+signature: "pub (super) const ROUTER : & str = include_str ! (\"../../../../crawrad-runtime-egui/src/control_router.rs\")"
 ---
 
 The router's text, the same file the runtime compiles in its tests.

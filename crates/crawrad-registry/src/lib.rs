@@ -419,9 +419,12 @@ impl Events {
     pub const MOUSE_LEAVE: EventDesc =
         EventDesc::new("on_mouse_leave", "OnMouseLeave", "fn(&mut self)")
             .with_platforms(DESKTOP_WEB);
-    pub const MOUSE_WHEEL: EventDesc =
-        EventDesc::new("on_mouse_wheel", "OnMouseWheel", "fn(&mut self)")
-            .with_platforms(DESKTOP_WEB);
+    pub const MOUSE_WHEEL: EventDesc = EventDesc::new(
+        "on_mouse_wheel",
+        "OnMouseWheel",
+        "fn(&mut self, e: MouseWheelEvent)",
+    )
+    .with_platforms(DESKTOP_WEB);
     pub const ACTIVATE: EventDesc = EventDesc::new("on_activate", "OnActivate", "fn(&mut self)");
     pub const DEACTIVATE: EventDesc =
         EventDesc::new("on_deactivate", "OnDeactivate", "fn(&mut self)");

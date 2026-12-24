@@ -1166,6 +1166,33 @@ pub(crate) fn form_data_addition(form: &str, form_type: &str) -> crate::Adicao {
     }
 }
 
+/// `match {on} { arms, _ => {} }`, `indent` spaces in, or the `if let` that clippy
+/// asks for when there is a single arm. Each arm ends with a `}` alone in its line.
+pub fn match_or_if_let(indent: usize, on: &str, arms: &str) -> String {
+    let pad = " ".repeat(indent);
+    let end = format!("{pad}    }}");
+    let single = arms.lines().filter(|line| **line == end).count() == 1;
+    if !single {
+        return format!("{pad}match {on} {{\n{arms}{pad}    _ => {{}}\n{pad}}}\n");
+    }
+    let mut out = String::new();
+    let (mut started, mut opened) = (false, false);
+    for line in arms.lines() {
+        let mut line = line.strip_prefix("    ").unwrap_or(line).to_string();
+        if !started && !line.trim_start().starts_with("//") {
+            started = true;
+            line = format!("{pad}if let {}", line.trim_start());
+        }
+        if let Some(pattern) = line.strip_suffix("=> {").filter(|_| !opened) {
+            opened = true;
+            line = format!("{pattern}= {on} {{");
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
+
 /// What a `BitBtn` shows and what it answers a modal form with, its `Kind` counted.
 pub fn bit_btn_caption_and_modal_result(node: &crawrad_ir::Node) -> (String, &'static str) {
     use crawrad_ir::Value;

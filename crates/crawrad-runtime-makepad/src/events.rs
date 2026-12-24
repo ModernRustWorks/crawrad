@@ -42,8 +42,8 @@ pub enum Pointer {
     Click,
     /// A second click on the same control within [`DOUBLE_CLICK_SECONDS`].
     DblClick,
-    /// The wheel turned with the pointer over the control.
-    Wheel,
+    /// The wheel turned with the pointer over the control, by [`wheel_delta`].
+    Wheel(i32),
     /// A touch held in place for at least 0.5 s.
     LongPress,
     /// A directional touch swipe within 0.6 s.
@@ -63,14 +63,25 @@ pub fn second_click(last: &mut ClickRecord, row: usize, now: f64) -> bool {
     double
 }
 
+/// How far the wheel turned, as `OnMouseWheel` tells it: 120 a notch, more than
+/// zero away from the user. `scroll_y` is how far the content goes, which is the
+/// other way round. A step of a trackpad smaller than one still counts as one.
+pub fn wheel_delta(scroll_y: f64) -> i32 {
+    let away = -scroll_y;
+    if away == 0.0 {
+        return 0;
+    }
+    (away.abs().max(1.0).round() * away.signum()) as i32
+}
+
 #[note("events-raw")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Raw {
     Down,
     Up,
     Move,
-    /// The wheel turned.
-    Wheel,
+    /// The wheel turned, by [`wheel_delta`].
+    Wheel(i32),
     /// The pointer left the window.
     Out,
 }
@@ -301,9 +312,9 @@ impl PointerRouter {
                     out.push((i, Pointer::Move, local(i)));
                 }
             }
-            Raw::Wheel => {
-                if let Some(i) = under {
-                    out.push((i, Pointer::Wheel, local(i)));
+            Raw::Wheel(delta) => {
+                if let Some(i) = under.filter(|_| delta != 0) {
+                    out.push((i, Pointer::Wheel(delta), local(i)));
                 }
             }
             Raw::Out => {
@@ -414,7 +425,13 @@ impl PointerRouter {
             Event::MouseUp(e) => (Raw::Up, e.abs, e.time, Some(e.button), e.modifiers),
             Event::MouseMove(e) => (Raw::Move, e.abs, e.time, None, e.modifiers),
             Event::MouseLeave(e) => (Raw::Out, e.abs, e.time, None, e.modifiers),
-            Event::Scroll(e) => (Raw::Wheel, e.abs, e.time, None, e.modifiers),
+            Event::Scroll(e) => (
+                Raw::Wheel(wheel_delta(e.scroll.y)),
+                e.abs,
+                e.time,
+                None,
+                e.modifiers,
+            ),
             _ => return Vec::new(),
         };
         self.route_at(raw, at, time, rects)

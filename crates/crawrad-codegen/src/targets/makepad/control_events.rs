@@ -394,6 +394,12 @@ pub fn control_events(
                         "self.form.{h}(MouseMoveEvent {{ x: hit.x, y: hit.y, shift: crawrad_shift(&hit.modifiers) }})"
                     )
                 }
+                "Wheel" => {
+                    needs_modifiers = true;
+                    format!(
+                        "self.form.{h}(MouseWheelEvent {{ wheel_delta, x: hit.x, y: hit.y, shift: crawrad_shift(&hit.modifiers) }})"
+                    )
+                }
                 "Swipe" => {
                     needs_swipe = true;
                     format!("self.form.{h}(crawrad_swipe_dir(dir))")
@@ -402,10 +408,10 @@ pub fn control_events(
             };
             // `Activate` is the press too: one arm, both calls
             let kind = if *kind == "Activate" { "Down" } else { kind };
-            let pattern = if kind == "Swipe" {
-                format!("({index}, CrawradPointer::Swipe(dir))")
-            } else {
-                format!("({index}, CrawradPointer::{kind})")
+            let pattern = match kind {
+                "Swipe" => format!("({index}, CrawradPointer::Swipe(dir))"),
+                "Wheel" => format!("({index}, CrawradPointer::Wheel(wheel_delta))"),
+                _ => format!("({index}, CrawradPointer::{kind})"),
             };
             push_arm(&mut pointer_arms, pattern, call);
         }

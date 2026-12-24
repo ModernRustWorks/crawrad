@@ -105,6 +105,10 @@ Class `BitBtn` · born as `bit_btn1` · targets: all
 | Kind | one of: bkCustom, bkOK, bkCancel, bkHelp, bkClose, bkYes, bkNo | bkCustom | Behavior |
 | Glyph | picture | picture | Appearance |
 | NumGlyphs | whole number 1..4 | 1 | Appearance |
+| Font | font | (default) | Appearance |
+| ParentFont | true / false | true | Appearance |
+| Color | color | #00000000 | Appearance |
+| ParentColor | true / false | true | Appearance |
 
 #### Events
 
@@ -124,7 +128,7 @@ Class `BitBtn` · born as `bit_btn1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Breadcrumb
@@ -179,7 +183,7 @@ Class `Breadcrumb` · born as `breadcrumb1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Card
@@ -304,7 +308,7 @@ Class `CheckListBox` · born as `check_list_box1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Chips
@@ -358,7 +362,7 @@ Class `Chips` · born as `chips1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ColorBox
@@ -408,7 +412,7 @@ Class `ColorBox` · born as `color_box1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Drawer
@@ -503,7 +507,7 @@ Class `Grid` · born as `grid1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSelectCell` | `fn(&mut self, col: usize, row: usize)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
@@ -646,7 +650,7 @@ Class `MaskEdit` · born as `mask_edit1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnReturn` | `fn(&mut self)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
@@ -703,7 +707,7 @@ Class `MultiSelect` · born as `multi_select1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Pagination
@@ -758,7 +762,7 @@ Class `Pagination` · born as `pagination1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### PaintBox
@@ -843,7 +847,7 @@ Class `ScrollBox` · born as `scroll_box1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnResize` | `fn(&mut self)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
@@ -916,6 +920,8 @@ Class `SpeedButton` · born as `speed_button1` · targets: all
 | Down | true / false | false | Behavior |
 | GroupIndex | whole number 0..1000 | 0 | Behavior |
 | AllowAllUp | true / false | false | Behavior |
+| Font | font | (default) | Appearance |
+| ParentFont | true / false | true | Appearance |
 
 #### Events
 
@@ -985,7 +991,7 @@ Class `SpinEdit` · born as `spin_edit1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### Splitter
@@ -1128,7 +1134,7 @@ Class `Toggle` · born as `toggle1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### TreeView
@@ -1185,7 +1191,7 @@ Class `TreeView` · born as `tree_view1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ## Dialogs
@@ -1305,7 +1311,7 @@ Class `Button` · born as `button1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### CheckBox
@@ -1361,7 +1367,7 @@ Class `CheckBox` · born as `check_box1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ComboBox
@@ -1419,7 +1425,7 @@ Class `ComboBox` · born as `combo_box1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSelect` | `fn(&mut self)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
@@ -1480,7 +1486,7 @@ Class `Edit` · born as `edit1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnReturn` | `fn(&mut self)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
@@ -1529,7 +1535,7 @@ Class `GroupBox` · born as `group_box1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ImageList
@@ -1641,7 +1647,7 @@ Class `ListBox` · born as `list_box1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### MainMenu
@@ -1712,7 +1718,7 @@ Line3 | Appearance |
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### PageControl
@@ -1764,7 +1770,7 @@ Class `PageControl` · born as `page_control1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnResize` | `fn(&mut self)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
@@ -1816,7 +1822,7 @@ Class `Panel` · born as `panel1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnResize` | `fn(&mut self)` |
 | `OnShowForm` | `fn(&mut self)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
@@ -1890,7 +1896,7 @@ Class `RadioButton` · born as `radio_button1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### RadioGroup
@@ -1942,7 +1948,7 @@ Class `RadioGroup` · born as `radio_group1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ScrollBar
@@ -1993,7 +1999,7 @@ Class `ScrollBar` · born as `scroll_bar1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnScroll` | `fn(&mut self)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
@@ -2074,7 +2080,7 @@ Class `DateTimePicker` · born as `date_time_picker1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ListView
@@ -2130,7 +2136,7 @@ Class `ListView` · born as `list_view1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSelectItem` | `fn(&mut self, index: usize, selected: bool)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
@@ -2182,7 +2188,7 @@ Class `ProgressBar` · born as `progress_bar1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### StatusBar
@@ -2232,7 +2238,7 @@ Class `StatusBar` · born as `status_bar1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### ToolBar
@@ -2282,7 +2288,7 @@ Class `ToolBar` · born as `tool_bar1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
 ### TrackBar
@@ -2335,5 +2341,5 @@ Class `TrackBar` · born as `track_bar1` · targets: all
 | `OnMouseLeave` | `fn(&mut self)` |
 | `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
 | `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
-| `OnMouseWheel` | `fn(&mut self)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |

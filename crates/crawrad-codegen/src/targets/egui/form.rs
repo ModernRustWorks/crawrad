@@ -120,6 +120,8 @@ fn ui_rs_inner(
         let (after, button, modifiers, key) = ev.after();
         let conversions =
             super::form_events::conversion_items(&form_events_out, button, modifiers, key);
+        let wheel = super::form_events::wheel_items(&form_events_out);
+        form_events_out.items.push_str(&wheel);
         form_events_out.items.push_str(&ev.items());
         form_events_out.items.push_str(&conversions);
         form_events_out.before.push_str(&ev.before());

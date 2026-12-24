@@ -207,6 +207,11 @@ pub const PAYLOAD_TABLE: &[PayloadType] = &[
         text: MOUSE_MOVE_EVENT,
     },
     PayloadType {
+        name: "MouseWheelEvent",
+        needs: &["ShiftState"],
+        text: MOUSE_WHEEL_EVENT,
+    },
+    PayloadType {
         name: "KeyEvent",
         needs: &["Key", "ShiftState"],
         text: KEY_EVENT,
@@ -394,6 +399,20 @@ const MOUSE_MOVE_EVENT: &str = r#"
 /// Payload for mouse movement (`OnMouseMove`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MouseMoveEvent {
+    pub x: f32,
+    pub y: f32,
+    pub shift: ShiftState,
+}
+"#;
+
+const MOUSE_WHEEL_EVENT: &str = r#"
+/// Payload for the mouse wheel (`OnMouseWheel`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MouseWheelEvent {
+    /// How far it turned: 120 for each notch, more than zero when it turned
+    /// away from the user (up) and less when it turned towards them (down).
+    /// A trackpad gives smaller steps.
+    pub wheel_delta: i32,
     pub x: f32,
     pub y: f32,
     pub shift: ShiftState,

@@ -12,13 +12,13 @@ impl SlintComponentCodegen for BitBtnCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let desc = crawrad_registry::components::bit_btn();
+        let desc = util::without_look(crawrad_registry::components::bit_btn());
         let body = util::struct_fields_with_text(&desc);
         format!("#[derive(Debug, Clone, Default)]\npub struct BitBtn {{\n{body}\n}}\n")
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let desc = crawrad_registry::components::bit_btn();
+        let desc = util::without_look(crawrad_registry::components::bit_btn());
         let body = util::struct_inits_with_text(node, &desc);
         format!("BitBtn {{ {body} }}")
     }

@@ -259,22 +259,6 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
         before.push_str("        }\n");
     }
 
-    if let Some(f) = &mouse_wheel {
-        before.push_str(&format!(
-            "        // `OnMouseWheel` — the RAW wheel event, and not egui's\n\
-             \x20       // `smooth_scroll_delta`: that one keeps decaying for several\n\
-             \x20       // frames after the gesture, and it would fire your handler\n\
-             \x20       // over and over for one turn of the wheel.\n\
-             \x20       if ui.input(|i| {{\n\
-             \x20           i.events\n\
-             \x20               .iter()\n\
-             \x20               .any(|e| matches!(e, egui::Event::MouseWheel {{ .. }}))\n\
-             \x20       }}) {{\n\
-             \x20           self.{f}();\n\
-             \x20       }}\n"
-        ));
-    }
-
     if click.is_some() || dbl_click.is_some() {
         before.push_str(
             "        // `OnClick` / `OnDblClick` — on the form's BACKGROUND, which is\n\
@@ -315,6 +299,7 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
         || mouse_down.is_some()
         || mouse_up.is_some()
         || mouse_move.is_some()
+        || mouse_wheel.is_some()
         || mouse_activate.is_some();
     if uses_raw_input {
         before.push_str(
@@ -324,9 +309,9 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
              \x20       let form_origin = form_rect.min;\n\
              \x20       let form_modifiers = ui.input(|i| i.modifiers);\n\
              \x20       let form_input = ui.input(|i| i.events.clone());\n\
-             \x20       for form_event in &form_input {\n\
-             \x20           match form_event {\n",
+             \x20       for form_event in &form_input {\n",
         );
+        let arms_at = before.len();
         if key_down.is_some() || key_up.is_some() {
             before.push_str(
                 "                egui::Event::Key {\n\
@@ -440,11 +425,33 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
                  \x20               }}\n"
             ));
         }
-        before.push_str(
-            "                _ => {}\n\
-             \x20           }\n\
-             \x20       }\n",
-        );
+        if let Some(f) = &mouse_wheel {
+            before.push_str(&format!(
+                "                // `OnMouseWheel` — the RAW wheel event, and not egui's\n\
+                 \x20               // `smooth_scroll_delta`: that one keeps decaying for\n\
+                 \x20               // several frames after the gesture, and it would fire\n\
+                 \x20               // your handler over and over for one turn of the wheel.\n\
+                 \x20               egui::Event::MouseWheel {{ unit, delta, .. }} => {{\n\
+                 \x20                   let wheel_delta = crawrad_wheel_delta(*unit, delta.y);\n\
+                 \x20                   let at = ui.input(|i| i.pointer.hover_pos());\n\
+                 \x20                   if let Some(pos) = at.filter(|_| wheel_delta != 0) {{\n\
+                 \x20                       self.{f}(MouseWheelEvent {{\n\
+                 \x20                           wheel_delta,\n\
+                 \x20                           x: pos.x - form_origin.x,\n\
+                 \x20                           y: pos.y - form_origin.y,\n\
+                 \x20                           shift: crawrad_shift(&form_modifiers),\n\
+                 \x20                       }});\n\
+                 \x20                   }}\n\
+                 \x20               }}\n"
+            ));
+        }
+        let arms = before.split_off(arms_at);
+        before.push_str(&super::super::shared::match_or_if_let(
+            12,
+            "form_event",
+            &arms,
+        ));
+        before.push_str("        }\n");
     }
 
     // ------------------------------------------------------- closing down
@@ -504,9 +511,14 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
             || mouse_down.is_some()
             || mouse_up.is_some()
             || mouse_move.is_some()
+            || mouse_wheel.is_some()
             || mouse_activate.is_some()
         {
             out.items.push_str(MODIFIERS);
+        }
+        if mouse_wheel.is_some() {
+            let wheel = wheel_items(&out);
+            out.items.push_str(&wheel);
         }
     }
 
@@ -533,6 +545,15 @@ pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
 #[note("targets-egui-form-events-control-key-items")]
 pub fn control_key_items(form: &FormEvents) -> String {
     conversion_items(form, false, true, true)
+}
+
+/// `crawrad_wheel_delta`, which the form's own wheel and the control router both
+/// call, when `form` does not have it yet.
+pub fn wheel_items(form: &FormEvents) -> String {
+    if form.items.contains("fn crawrad_wheel_delta(") {
+        return String::new();
+    }
+    super::super::shared::recorte(super::control_events::ROUTER, "wheel_delta")
 }
 
 #[note("targets-egui-form-events-conversion-items")]

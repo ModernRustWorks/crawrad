@@ -63,6 +63,10 @@ pub struct BitBtn {
     /// the first one shown.
     pub glyph: Picture,
     pub num_glyphs: i64,
+    pub font: Font,
+    pub parent_font: bool,
+    pub color: Color,
+    pub parent_color: bool,
 }
 
 /// A `Breadcrumb` component on the form (#500).
@@ -797,6 +801,8 @@ pub struct SpeedButton {
     pub group_index: i64,
     /// The one that is down can be lifted, leaving the group all up.
     pub allow_all_up: bool,
+    pub font: Font,
+    pub parent_font: bool,
 }
 
 /// A `SpinEdit` on the form: a whole number, its range (`min_value` and
@@ -4544,8 +4550,8 @@ impl Default for FormMain {
             chips1: Chips { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(CHIPS1_ITEMS), item_index: -1, removable: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             badge1: Badge { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "New".to_string(), kind: "bkPrimary".to_string(), outline: false, count: 0, max_count: 99, associate: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             button4: Button { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "button4".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
-            bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "bit_btn1".to_string(), glyph: Picture::empty(), num_glyphs: 1 },
-            speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false },
+            bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "bit_btn1".to_string(), glyph: Picture::empty(), num_glyphs: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
+            speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             link_label1: LinkLabel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "link_label1".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             image1: Image { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false, corner_radius: 0 },
             shape1: Shape { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape_kind: "Rectangle".to_string(), pen_width: 1, brush_color: Color { r: 255, g: 255, b: 255, a: 255 }, pen_color: Color { r: 0, g: 0, b: 0, a: 255 } },
@@ -6254,6 +6260,20 @@ let clicked = ui
 
         // bit_btn1 — BitBtn
         let r = anchor(origin, egui::vec2(280.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let look_saved_bit_btn1 = ui.style().clone();
+        {
+            let (size, color) = if self.bit_btn1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.bit_btn1.font.size, self.bit_btn1.font.color) };
+            if size > 0.0 {
+                ui.style_mut().override_font_id = Some(egui::FontId::proportional(size));
+            }
+            if color[3] > 0 {
+                ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
+            }
+        }
+        if !self.bit_btn1.parent_color && self.bit_btn1.color.a > 0 {
+            let c = self.bit_btn1.color;
+            ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
+        }
         if self.bit_btn1.visible {
 let is_enabled = self.bit_btn1.enabled;
 let clicked = ui
@@ -6294,9 +6314,20 @@ let clicked = ui
         if self.bit_btn1.visible && self.bit_btn1.enabled && self.bit_btn1.cursor != Cursor::Default && ui.rect_contains_pointer(r) {
             ui.ctx().set_cursor_icon(cursor_icon_of(self.bit_btn1.cursor));
         }
+        ui.set_style(look_saved_bit_btn1);
 
         // speed_button1 — SpeedButton
         let r = anchor(origin, egui::vec2(540.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let look_saved_speed_button1 = ui.style().clone();
+        {
+            let (size, color) = if self.speed_button1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.speed_button1.font.size, self.speed_button1.font.color) };
+            if size > 0.0 {
+                ui.style_mut().override_font_id = Some(egui::FontId::proportional(size));
+            }
+            if color[3] > 0 {
+                ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
+            }
+        }
         if self.speed_button1.visible {
 let is_enabled = self.speed_button1.enabled;
 let clicked = ui
@@ -6345,6 +6376,7 @@ let clicked = ui
         if self.speed_button1.visible && self.speed_button1.enabled && self.speed_button1.cursor != Cursor::Default && ui.rect_contains_pointer(r) {
             ui.ctx().set_cursor_icon(cursor_icon_of(self.speed_button1.cursor));
         }
+        ui.set_style(look_saved_speed_button1);
 
         // link_label1 — LinkLabel
         let r = anchor(origin, egui::vec2(800.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
