@@ -10,10 +10,11 @@ tags: []
 signature: "pub fn apply (cx : & mut Cx , widget : & WidgetRef , face : Face)"
 ---
 
-Writes the text of `widget` in `face`, when it is not already.
+Writes the text of `widget` in `face`.
 
-A widget that never left the regular face is not touched: the theme may give
-it another one, as it does to the title of a `Card`.
+The face is written every time, and none is remembered: a widget has no name
+that outlives it, and one of a new form can take the place in memory of one
+that is gone. A title, bold in the theme, asks for `Face::heading`.
 
 # Examples
 

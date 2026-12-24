@@ -155,10 +155,16 @@ fn styled(
              \x20           let face = if self.form.{f}.parent_font {{ crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) }} else {{ crawrad_runtime_makepad::faces::Face::of_font(&self.form.{f}.font.name, self.form.{f}.font.bold, self.form.{f}.font.italic) }};\n"
         ));
         for (path, states) in &paths {
+            // the title of a Card or a Drawer is bold when nobody styled it
+            let face = if path.ends_with(".header.title") {
+                "face.heading()"
+            } else {
+                "face"
+            };
             s.push_str(&format!(
                 "            let text = self.ui.widget(id!({path}));\n\
                  \x20           crawrad_runtime_makepad::look::font_size(cx, &text, size);\n\
-                 \x20           crawrad_runtime_makepad::faces::apply(cx, &text, face);\n\
+                 \x20           crawrad_runtime_makepad::faces::apply(cx, &text, {face});\n\
                  \x20           crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::{states});\n"
             ));
         }

@@ -113,18 +113,18 @@ fn a_form_that_cannot_be_created_says_why() {
     assert_eq!((r.is_error, outcome, form), (true, "error", None));
 }
 
-/// **`project.create` reads `folder`, else its old name `path`; a missing
-/// name or folder refuses; the answer says where, or why not.**
+/// **`project.create` reads `folder`; a missing name or folder refuses; the
+/// answer says where, or why not.**
 #[test]
 fn a_new_project_takes_its_folder_and_answers_where_it_went() {
-    let both = json!({ "name": "app", "folder": "C:/a", "path": "C:/b" });
+    let few = json!({ "name": "app", "folder": "C:/a" });
     assert_eq!(
-        create_args(&both).ok(),
+        create_args(&few).ok(),
         Some(("app", "C:/a", "gui_app", false, None))
     );
-    let old = json!({ "name": "app", "path": "C:/b", "template": "cli", "git_init": true, "framework": "egui" });
+    let all = json!({ "name": "app", "folder": "C:/b", "template": "cli", "git_init": true, "framework": "egui" });
     assert_eq!(
-        create_args(&old).ok(),
+        create_args(&all).ok(),
         Some(("app", "C:/b", "cli", true, Some("egui")))
     );
     let refused = create_args(&json!({ "name": "app" })).unwrap_err();

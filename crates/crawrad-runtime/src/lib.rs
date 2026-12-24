@@ -16,6 +16,7 @@
 pub mod base;
 pub mod db_url;
 pub mod dialogs;
+pub mod events;
 pub mod file_dialog;
 pub mod form;
 pub mod grid;

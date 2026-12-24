@@ -205,6 +205,13 @@ pub fn prepare_tools_call<'a>(
     };
     let args_val = rewritten.unwrap_or_else(|| args.clone());
 
+    // `action.execute` with no `arguments` hands its own `name` along
+    let bare = params["name"] == "action.execute" && args.get("name").is_some();
+    if !bare && let Some(why) = crate::arguments::refusal(name, args) {
+        let err = crate::protocol::ToolCallResult::error_text("invalid-params", why);
+        return Err(fail(name.to_string(), args_val, err, "rejected"));
+    }
+
     if let Some(refusal) = check(name, state) {
         let text = format!("{} {}", refusal.message, refusal.fix);
         let err = crate::protocol::ToolCallResult::error_text(refusal.code, &text);

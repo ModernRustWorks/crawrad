@@ -147,12 +147,7 @@ pub fn create_args(args: &Value) -> Result<(&str, &str, &str, bool, Option<&str>
         (ToolCallResult::error_text("invalid-params", said), "error")
     };
     let name = cargo_tool::nonempty(args, "name").ok_or_else(|| empty("name"))?;
-    let key = if args.get("folder").is_some() {
-        "folder"
-    } else {
-        "path"
-    };
-    let folder = cargo_tool::nonempty(args, key).ok_or_else(|| empty("folder"))?;
+    let folder = cargo_tool::nonempty(args, "folder").ok_or_else(|| empty("folder"))?;
     let template = args
         .get("template")
         .and_then(Value::as_str)

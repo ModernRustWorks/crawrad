@@ -251,8 +251,7 @@ fn test_e2e_mcp_project_lifecycle() {
             "arguments": {
                 "name": "lifecycle_demo",
                 "template": "console_app",
-                "path": temp_root.to_str().unwrap(),
-                "open": true
+                "folder": temp_root.to_str().unwrap()
             }
         }
     });

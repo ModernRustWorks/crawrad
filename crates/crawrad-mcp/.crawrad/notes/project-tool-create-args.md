@@ -12,8 +12,7 @@ signature: "pub fn create_args (args : & Value) -> Result < (& str , & str , & s
 
 Parses arguments for creating a new project.
 
-`project.create`'s arguments: the name, the folder (`folder`, or its old
-name `path` when `folder` is not given), the template (`gui_app`),
+`project.create`'s arguments: the name, the folder (`folder`), the template (`gui_app`),
 `git_init`, and optional `framework`.
 
 # Examples
@@ -30,4 +29,4 @@ assert_eq!(parsed.1, "/tmp/demo");
 
 # Errors
 
-Returns `Err` with an error answer if the `name` or `folder`/`path` argument is missing or empty.
+Returns `Err` with an error answer if the `name` or `folder` argument is missing or empty.

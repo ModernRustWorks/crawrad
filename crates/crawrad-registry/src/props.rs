@@ -162,6 +162,20 @@ pub const COLUMN_EDITOR_OPTIONS: &[&str] = &[
 #[note("props-props")]
 pub struct Props;
 
+/// A number of a scale the user makes, which can go under zero.
+fn on_a_scale(key: &'static str, label: &'static str, default: i64) -> PropDesc {
+    PropDesc::new_typed(
+        key,
+        label,
+        Value::Int(default),
+        Category::Behavior,
+        PropKind::Int {
+            min: -1_000_000,
+            max: 1_000_000,
+        },
+    )
+}
+
 impl Props {
     #[note("props-props-name")]
     pub fn name() -> PropDesc {
@@ -977,45 +991,17 @@ impl Props {
 
     #[note("props-props-min")]
     pub fn min(default: i64) -> PropDesc {
-        PropDesc::new_typed(
-            "min",
-            "Min",
-            Value::Int(default),
-            Category::Behavior,
-            PropKind::Int {
-                min: -1_000_000,
-                max: 1_000_000,
-            },
-        )
+        on_a_scale("min", "Min", default)
     }
 
     #[note("props-props-max")]
     pub fn max(default: i64) -> PropDesc {
-        PropDesc::new_typed(
-            "max",
-            "Max",
-            Value::Int(default),
-            Category::Behavior,
-            PropKind::Int {
-                min: -1_000_000,
-                max: 1_000_000,
-            },
-        )
+        on_a_scale("max", "Max", default)
     }
 
     #[note("props-props-position")]
     pub fn position(default: i64) -> PropDesc {
-        PropDesc::new_typed(
-            "position",
-            "Position",
-            Value::Int(default),
-            Category::Behavior,
-            PropKind::Int {
-                min: 0,
-                max: 1_000_000,
-            },
-        )
-        .runtime_state()
+        on_a_scale("position", "Position", default).runtime_state()
     }
 
     #[note("props-props-small-change")]

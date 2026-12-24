@@ -67,6 +67,9 @@
 //!   That is why [`needs`](PayloadType::needs) exists and why the closure is
 //!   taken.
 //!
+//! In a Makepad project the types come from `crawrad_runtime::events`, one for
+//! every form, and the designer re-exports the ones this form's handlers name.
+//!
 //! So the rule is: **emit exactly what this form's handlers name, and its
 //! transitive parts.** No form gets a type it does not use, and no form that
 //! uses one is missing it.
@@ -248,6 +251,23 @@ pub fn payload_types_excluding(
     handlers: &[Handler],
     excluding: &[&'static str],
 ) -> String {
+    let mut needed = named_types(reg, handlers);
+    for excl in excluding {
+        needed.remove(excl);
+    }
+    PAYLOAD_TABLE
+        .iter()
+        .filter(|t| needed.contains(t.name))
+        .map(|t| t.text)
+        .collect()
+}
+
+/// The payload types this form's handlers name, with the ones inside them, in
+/// alphabetical order.
+pub fn named_types(
+    reg: &crawrad_registry::Registry,
+    handlers: &[Handler],
+) -> BTreeSet<&'static str> {
     let mut needed: BTreeSet<&'static str> = BTreeSet::new();
     for h in handlers {
         let params = method_params(reg, &h.node.class, h.event);
@@ -257,14 +277,7 @@ pub fn payload_types_excluding(
             }
         }
     }
-    for excl in excluding {
-        needed.remove(excl);
-    }
-    PAYLOAD_TABLE
-        .iter()
-        .filter(|t| needed.contains(t.name))
-        .map(|t| t.text)
-        .collect()
+    needed
 }
 
 #[note("events-key-variants")]

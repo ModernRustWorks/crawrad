@@ -122,7 +122,7 @@ live_design! {
         draw_bg: {
             color_dither: 0.0
             border_size: 1.0
-            border_radius: 0.0
+            border_radius: 1.0 // zero would let the border fill the tab, over its word
             color: (CRAWRAD_PAINEL)
             color_hover: (CRAWRAD_CONTROLE)
             color_down: (CRAWRAD_CONTROLE)

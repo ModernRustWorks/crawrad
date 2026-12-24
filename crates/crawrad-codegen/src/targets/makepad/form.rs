@@ -626,30 +626,26 @@ fn form_designer_rs_inner(
         String::new()
     };
     let pecas_set = crate::targets::compartilhado::pecas_necessarias(doc, reg);
-    let mut excl = Vec::new();
-    if pecas_set.contains("shortcut") {
-        excl.push("Key");
-    }
     let wired_handlers = crate::events::wired_handlers(root, emitted)?;
-    let mut excl = Vec::new();
+    // The types the handlers name come from the runtime, one of each for every
+    // form, so a function that takes one serves two of them. Only what this
+    // form's handlers name comes out — the why is in `crate::events`.
+    let mut named = crate::events::named_types(reg, &wired_handlers);
     if pecas_set.contains("shortcut") {
-        excl.push("Key");
+        named.remove("Key"); // the prelude brings the same one
     }
-    // The same text the egui designer gets, byte for byte: the handler
-    // signature is the catalogue's, so the types it names cannot be one
-    // target's private business. Only what this form's handlers name comes
-    // out — the why is written at length in `crate::events`.
-    //
-    // The `Canvas` is the exception: it comes from the runtime, one type for
-    // every form, so a drawing routine can serve two of them.
-    let paints = crate::events::payload_types(reg, &wired_handlers).contains("pub struct Canvas");
-    excl.push("Canvas");
-    let mut event_types = crate::events::payload_types_excluding(reg, &wired_handlers, &excl);
-    if paints {
-        event_types.insert_str(
-            0,
+    let mut event_types = String::new();
+    if named.remove("Canvas") {
+        event_types.push_str(
             "\npub use crawrad_runtime::painting::{Canvas, PaintCommand, RowPiece, TextAlign};\n",
         );
+    }
+    if !named.is_empty() {
+        let named: Vec<&str> = named.into_iter().collect();
+        event_types.push_str(&format!(
+            "\npub use crawrad_runtime::events::{{{}}};\n",
+            named.join(", ")
+        ));
     }
 
     let (base_type, base_init) = match doc.inherits() {

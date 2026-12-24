@@ -3413,7 +3413,7 @@ impl App {
             let face = if self.form.card1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.card1.font.name, self.form.card1.font.bold, self.form.card1.font.italic) };
             let text = self.ui.widget(id!(card1.header.title));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
-            crawrad_runtime_makepad::faces::apply(cx, &text, face);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face.heading());
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
@@ -3483,7 +3483,7 @@ impl App {
             let face = if self.form.drawer1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.drawer1.font.name, self.form.drawer1.font.bold, self.form.drawer1.font.italic) };
             let text = self.ui.widget(id!(drawer1.header.title));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
-            crawrad_runtime_makepad::faces::apply(cx, &text, face);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face.heading());
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
