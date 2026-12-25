@@ -58,6 +58,64 @@ pub fn release_disabled(cx: &mut Cx, stops: &[TabStop]) -> bool {
     released
 }
 
+/// What comes of a form's `active_control` written by its code.
+#[derive(Debug, PartialEq)]
+enum Asked {
+    /// The control at this stop takes the keyboard.
+    Take(usize),
+    /// It is not on the screen yet: asked again after the next event.
+    Wait,
+    /// Nobody keeps the keyboard.
+    Release,
+    /// No control of that name can have it now.
+    Refuse,
+}
+
+/// `stops` says of each control whether it is on, and whether it was drawn.
+fn asked(name: Option<&str>, names: &[&str], stops: &[(bool, bool)]) -> Asked {
+    let Some(name) = name else {
+        return Asked::Release;
+    };
+    match names.iter().position(|one| *one == name) {
+        Some(at) if !stops[at].0 => Asked::Refuse,
+        Some(at) if !stops[at].1 => Asked::Wait,
+        Some(at) => Asked::Take(at),
+        None => Asked::Refuse,
+    }
+}
+
+#[note("tab-order-active-control")]
+pub fn active_control(
+    cx: &mut Cx,
+    stops: &[TabStop],
+    names: &[&str],
+    seen: &mut Option<String>,
+    active: &mut Option<String>,
+) {
+    // a widget never drawn has an empty area, which is also nobody's focus
+    let drawn = |widget: &WidgetRef| !widget.area().is_empty();
+    let holder = stops
+        .iter()
+        .position(|(_, _, w)| drawn(w) && w.key_focus(cx));
+    if active == seen {
+        let now = holder.map(|at| names[at]);
+        if active.as_deref() != now {
+            *active = now.map(str::to_string);
+            seen.clone_from(active);
+        }
+        return;
+    }
+    let states: Vec<(bool, bool)> = stops.iter().map(|(on, _, w)| (*on, drawn(w))).collect();
+    match asked(active.as_deref(), names, &states) {
+        Asked::Take(at) => stops[at].2.set_key_focus(cx),
+        Asked::Release if holder.is_some() => cx.set_key_focus(Area::Empty),
+        Asked::Release => {}
+        Asked::Refuse => active.clone_from(seen),
+        Asked::Wait => return,
+    }
+    seen.clone_from(active);
+}
+
 #[note("tab-order-next")]
 pub fn next(at: Option<usize>, active: &[bool], forward: bool) -> Option<usize> {
     let count = active.len();

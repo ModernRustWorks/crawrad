@@ -898,6 +898,9 @@ pub struct App {
     pub edt_city_text_bound: String,
     #[rust]
     pub edt_city_declared_readonly: bool,
+    /// Who had the keyboard when the form was last told of it.
+    #[rust]
+    pub crawrad_active: Option<String>,
     #[rust]
     pub grid1_ds_seen: Option<(crawrad_binding::DatasetState, usize)>,
     #[rust]
@@ -1845,6 +1848,13 @@ impl AppMain for App {
              // still take the focus on a click, so the form takes it back.
 
              crawrad_runtime_makepad::tab_order::release_disabled(cx, &crawrad_tab);
+        crawrad_runtime_makepad::tab_order::active_control(
+            cx,
+            &crawrad_tab,
+            &["grid1", "edt_name", "edt_email", "edt_city", "btn_insert", "btn_post", "btn_delete", "btn_cancel"],
+            &mut self.crawrad_active,
+            &mut self.form.base_mut().active_control,
+        );
         // the Cursor of the control under the pointer, or the form's
         if let Event::MouseMove(e) = event {
             let mut cursor: Option<&str> = None;

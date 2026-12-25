@@ -43,7 +43,7 @@ use std::path::Path;
 /// LOWERED on 20/12/2026 from 2,038 to 2,035. The form-rename migration
 /// (#372) renames the data struct too, and its four `texto` bindings became
 /// one `text` on the way past.
-pub const MAX_PT_IDENTIFIERS: usize = 2_031;
+pub const MAX_PT_IDENTIFIERS: usize = 2_030;
 
 /// Maximum allowed Portuguese directory and file paths across `crates/` and `components/`.
 pub const MAX_PT_PATHS: usize = 10;

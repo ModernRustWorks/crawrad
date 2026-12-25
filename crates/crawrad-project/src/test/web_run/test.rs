@@ -443,8 +443,9 @@ fn the_watch_request_waits_and_then_says_the_page_may_reload() {
         "the page was not told to reload: {answer}"
     );
 
-    // And while a build is RUNNING, the page is told so instead, which is
-    // what puts "Rebuilding application..." in the tab.
+    // The page reloaded. And while a build is RUNNING it is told so instead,
+    // which is what puts "Rebuilding application..." in the tab.
+    send_request(&url, "/");
     server.building();
     let said = send_request(&url, "/$watch?999");
     assert!(
@@ -452,5 +453,41 @@ fn the_watch_request_waits_and_then_says_the_page_may_reload() {
         "the page was not told a build had begun: {said}"
     );
 
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **A build that lands while the page is between two questions is not lost.** The page was
+/// told of a build running, and asks again right after: a build that ended in that instant
+/// was the one it already had, for the server, and the tab said "Rebuilding" for ever.
+#[test]
+fn a_build_that_lands_between_two_questions_still_reloads_the_page() {
+    let dir = std::env::temp_dir().join(format!("crawrad-between-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("index.html"), "<h1>page</h1>").unwrap();
+    let server = WebServer::start(dir.clone()).expect("a server on a free port");
+    let url = server.url();
+    assert!(send_request(&url, "/").contains("Cache-Control: no-store"));
+
+    server.building();
+    let asked = std::time::Instant::now();
+    assert!(send_request(&url, "/$watch?1").contains("build_start"));
+    let waited = asked.elapsed();
+    assert!(waited.as_millis() >= 400, "asked with no pause: {waited:?}");
+
+    server.rebuilt();
+    assert!(send_request(&url, "/$watch?2").contains("file_change"));
+
+    // The page that reloaded has the new build, and one that failed is not another
+    send_request(&url, "/");
+    server.building();
+    server.gave_up();
+    let (told, hears) = std::sync::mpsc::channel();
+    std::thread::spawn(move || told.send(send_request(&url, "/$watch?3")));
+    let quiet = hears.recv_timeout(std::time::Duration::from_secs(1));
+    assert!(quiet.is_err(), "told of nothing new: {quiet:?}");
+    server.rebuilt();
+    let answer = hears.recv().expect("the page is told of the next build");
+    assert!(answer.contains("file_change"), "{answer}");
     let _ = std::fs::remove_dir_all(&dir);
 }

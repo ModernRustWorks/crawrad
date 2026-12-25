@@ -10,6 +10,7 @@ impl IdeApp {
     pub(crate) fn action_snapshot(&self) -> crawrad_mcp::action_tool::StateSnapshot {
         let (d, c, m) = (self.doc(), self.center().as_str(), self.modal_open());
         crawrad_mcp::action_tool::StateSnapshot::capture(d, c, self.is_editor_dirty(), m)
+            .saying(self.status.as_deref())
     }
 
     #[note("ide-app-host-api-ideapp-projeto-contexto")]

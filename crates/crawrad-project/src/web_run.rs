@@ -396,7 +396,14 @@ fn content_type(path: &Path) -> &'static str {
 pub struct BuildState {
     pub generation: AtomicUsize,
     pub building: AtomicBool,
+    /// The generation the page was last given: a build that lands between two
+    /// questions of the page is newer than this one.
+    pub given: AtomicUsize,
 }
+
+/// How long the page waits to hear that a build is running. It asks again as
+/// soon as it hears, so with no wait it would ask without a pause.
+const BUILDING_PAUSE: Duration = Duration::from_millis(500);
 
 /// Answers `auto_reload.js`, holding the request while nothing has changed.
 ///
@@ -409,15 +416,15 @@ pub struct BuildState {
 /// `file_change` makes it reload, and with a `build_start` it writes
 /// "Rebuilding application..." in the tab's title and keeps waiting.
 fn answer_watch(stream: &mut TcpStream, build: &BuildState) {
-    let began = build.generation.load(Ordering::SeqCst);
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
-    while std::time::Instant::now() < deadline {
-        if build.generation.load(Ordering::SeqCst) != began {
+    let given = build.given.load(Ordering::SeqCst);
+    let asked = std::time::Instant::now();
+    while asked.elapsed() < Duration::from_secs(30) {
+        if build.generation.load(Ordering::SeqCst) != given {
             return say_json(stream, "{\"type\":\"file_change\"}");
         }
         // One answer per request. The script asks again straight away, and
         // it is that next ask which will carry the reload.
-        if build.building.load(Ordering::SeqCst) {
+        if build.building.load(Ordering::SeqCst) && asked.elapsed() >= BUILDING_PAUSE {
             return say_json(stream, "{\"type\":\"build_start\"}");
         }
         std::thread::sleep(Duration::from_millis(120));
@@ -492,6 +499,11 @@ fn handle_connection(mut stream: TcpStream, dir: &Path, build: &BuildState) {
         return;
     }
 
+    if rel_path == "index.html" {
+        // Before it is read: a build that lands meanwhile is still told
+        let now = build.generation.load(Ordering::SeqCst);
+        build.given.store(now, Ordering::SeqCst);
+    }
     let Ok(bytes) = std::fs::read(&target_file) else {
         let resp =
             "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
@@ -504,6 +516,7 @@ fn handle_connection(mut stream: TcpStream, dir: &Path, build: &BuildState) {
         "HTTP/1.1 200 OK\r\n\
 Content-Type: {mime}\r\n\
 Content-Length: {}\r\n\
+Cache-Control: no-store\r\n\
 Cross-Origin-Embedder-Policy: require-corp\r\n\
 Cross-Origin-Opener-Policy: same-origin\r\n\
 Connection: close\r\n\
@@ -573,6 +586,13 @@ impl WebServer {
     pub fn rebuilt(&self) {
         self.build.building.store(false, Ordering::SeqCst);
         self.build.generation.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// **Says the build that was running came to nothing**: the page keeps the
+    /// one it has, and goes back to waiting for the next.
+    #[note("web-run-webserver-gave-up")]
+    pub fn gave_up(&self) {
+        self.build.building.store(false, Ordering::SeqCst);
     }
 
     #[note("web-run-webserver-url")]
@@ -732,6 +752,9 @@ impl WebRun {
                     crawrad_os::tasks::TaskEvent::Done(Err(e))
                     | crawrad_os::tasks::TaskEvent::Failed(e) => {
                         self.rebuilding = None;
+                        if let Some(server) = self.server.as_ref() {
+                            server.gave_up();
+                        }
                         // The page keeps the build it has. A page replaced by
                         // an error message is a page the person cannot go
                         // back to while they fix the error.

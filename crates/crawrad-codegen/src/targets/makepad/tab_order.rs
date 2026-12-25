@@ -73,6 +73,38 @@ pub fn release_disabled_call(
     .to_string()
 }
 
+/// **The form's `active_control` is who has the keyboard**: written, it moves
+/// the keyboard; read, it says where it is. The call that follows
+/// [`release_disabled_call`], and the field of the App it needs.
+pub fn active_control_call(
+    reg: &crawrad_registry::Registry,
+    doc: &Document,
+    emitted: &[&Node],
+) -> Result<(String, &'static str), Erro> {
+    let stops = stops(reg, doc, emitted);
+    if stops.is_empty() {
+        return Ok((String::new(), ""));
+    }
+    let mut names = Vec::new();
+    for (_, _, n) in &stops {
+        names.push(crate::literal(&identificador(n.name())?));
+    }
+    let call = format!(
+        "        crawrad_runtime_makepad::tab_order::active_control(\n\
+         \x20           cx,\n\
+         \x20           &crawrad_tab,\n\
+         \x20           &[{}],\n\
+         \x20           &mut self.crawrad_active,\n\
+         \x20           &mut self.form.base_mut().active_control,\n\
+         \x20       );\n",
+        names.join(", ")
+    );
+    let field = "    /// Who had the keyboard when the form was last told of it.\n\
+                 \x20   #[rust]\n\
+                 \x20   pub crawrad_active: Option<String>,\n";
+    Ok((call, field))
+}
+
 #[note("targets-makepad-tab-order-tab-key-call")]
 pub fn tab_key_call(
     reg: &crawrad_registry::Registry,
