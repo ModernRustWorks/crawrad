@@ -165,6 +165,7 @@ pub fn add_component(d: &mut impl Designer, args: &Value) -> Answer {
             add[key] = v.clone();
         }
     }
+    let depth = d.doc().map_or(0, crawrad_doc::Doc::undo_depth);
     if let Err(e) = d.run("component.add", &add) {
         return error("add-component-error", e);
     }
@@ -192,6 +193,9 @@ pub fn add_component(d: &mut impl Designer, args: &Value) -> Answer {
         if let Err(e) = d.run("component.set_property", &set) {
             return error("set-property-error", take_back(d, &new_id, e));
         }
+    }
+    if let Some(doc) = d.doc_mut() {
+        doc.join_steps(depth);
     }
 
     let rev = revision(d);
@@ -246,6 +250,7 @@ pub fn set_component_properties(d: &mut impl Designer, args: &Value) -> Answer {
         .node(&node_id)
         .map(|n| n.class.clone())
         .unwrap_or_default();
+    let depth = doc.undo_depth();
     let keys = d.prop_keys(&class);
     let mut out = crate::properties::Outcome::default();
     for (k, v) in props {
@@ -258,6 +263,9 @@ pub fn set_component_properties(d: &mut impl Designer, args: &Value) -> Answer {
             Ok(()) => out.apply(k),
             Err(e) => out.refuse(k, e),
         }
+    }
+    if let Some(doc) = d.doc_mut() {
+        doc.join_steps(depth);
     }
     let (data, said) = out.answer(&node_id, props.len(), revision(d));
     if out.failed() {

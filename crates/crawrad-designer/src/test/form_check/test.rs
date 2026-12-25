@@ -772,3 +772,26 @@ fn pagination_without_list_warns_only_on_mobile() {
         .insert("list".into(), Value::Ref("list1".into()));
     assert_eq!(check_for(&doc, &reg, THEME, &[PlatformFamily::Mobile]), []);
 }
+
+/// **A drawing and what is laid on it are not an overlap**; a picture that
+/// hides a button still is one.
+#[test]
+fn what_is_laid_on_a_drawing_does_not_overlap() {
+    let with = |under: &str, over: &str| {
+        let mut doc = form();
+        let big = Rect::new(0.0, 0.0, 200.0, 100.0);
+        let small = Rect::new(20.0, 20.0, 80.0, 24.0);
+        let (first, second) = if under == "Button" {
+            (small, big)
+        } else {
+            (big, small)
+        };
+        wired(add(&mut doc, "form1", "a", under, first));
+        wired(add(&mut doc, "form1", "b", over, second));
+        run(&doc).iter().any(|f| f.rule == Rule::Overlap)
+    };
+    assert!(!with("Image", "PaintBox"));
+    assert!(!with("Shape", "Button"));
+    assert!(!with("Button", "PaintBox"));
+    assert!(with("Button", "Image"));
+}

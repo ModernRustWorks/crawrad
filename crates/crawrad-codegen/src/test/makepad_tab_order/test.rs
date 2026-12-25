@@ -70,6 +70,26 @@ fn the_active_control_is_named_in_the_order_of_the_stops() {
     );
 }
 
+/// **A form that hears `OnExit` hears it also when its own code leaves the
+/// keyboard with nobody.**
+#[test]
+fn leaving_the_keyboard_reaches_the_focus_events() {
+    let d = form();
+    let r = crawrad_registry::Registry::builtin();
+    let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
+    let (code, _) = active_control_call(&r, &d, &emitted).unwrap();
+    let told = and_leave(&code);
+    assert!(
+        told.starts_with("        if crawrad_runtime_makepad::"),
+        "{told}"
+    );
+    assert!(
+        told.contains(") {\n            self.crawrad_focus.leave();\n        }\n"),
+        "{told}"
+    );
+    assert_eq!(and_leave(""), "");
+}
+
 #[test]
 fn a_form_with_no_control_that_takes_the_focus_has_no_call() {
     let d = Document::new("form_main", "Form");

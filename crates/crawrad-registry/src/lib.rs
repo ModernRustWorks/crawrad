@@ -644,6 +644,12 @@ pub struct CrateRequirement {
     pub default_features: bool,
 }
 
+/// What a component offers when it only draws: another one laid on it, or it
+/// laid on another, was put there on purpose.
+pub const DRAWING: &str = "Drawing";
+/// What a component offers when what is under it goes on being seen.
+pub const SEE_THROUGH: &str = "SeeThrough";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComponentDesc {
     pub class: &'static str,
@@ -1047,6 +1053,7 @@ macro_rules! component {
         $(children: $children:expr,)?
         $(derived_geometry: $derived:expr,)?
         $(text: $text:expr,)?
+        $(provides: [$($offer:expr),* $(,)?],)?
         $(base: $base:expr,)?
         props: [$($prop:expr),* $(,)?]
         $(, events: [$($ev:expr),* $(,)?])?
@@ -1069,8 +1076,7 @@ macro_rules! component {
             derived_geometry: $crate::component!(@or_false $($derived)?),
             visual: $crate::component!(@or_true $($visual)?),
             emits_code: $crate::component!(@or_true $($emits)?),
-            // Native offers no capabilities beyond its own class.
-            provides: &[],
+            provides: &[$($($offer),*)?],
             // Native has no hidden fields: its type is emitted by us.
             private_state: false,
             text_line: $crate::component!(@or_none $($text)?),

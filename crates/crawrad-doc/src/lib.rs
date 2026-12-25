@@ -204,6 +204,8 @@ pub struct Doc {
     revision: u64,
     audit: Vec<AuditEntry>,
     max_undo: usize,
+    /// How many old steps `max_undo` took away: with them, a depth stays true.
+    forgotten: usize,
     base: Option<Document>,
 }
 
@@ -217,6 +219,7 @@ impl Doc {
             revision: 0,
             audit: Vec::new(),
             max_undo: 100,
+            forgotten: 0,
             base: None,
         }
     }
@@ -348,10 +351,36 @@ impl Doc {
             ));
             if self.undo.len() > self.max_undo {
                 self.undo.remove(0);
+                self.forgotten += 1;
             }
         }
         self.redo.clear();
         Ok(applied)
+    }
+
+    /// How deep the history is now, to hand to [`Doc::join_steps`] later.
+    pub fn undo_depth(&self) -> usize {
+        self.forgotten + self.undo.len()
+    }
+
+    /// Makes one step to undo of all those done since `depth`, under the label
+    /// of the first: what was asked at once is taken back at once.
+    pub fn join_steps(&mut self, depth: usize) {
+        let from = depth.saturating_sub(self.forgotten);
+        if self.undo.len() < from + 2 {
+            return;
+        }
+        let mut later = self.undo.split_off(from + 1);
+        if let Some((first, _)) = self.undo.last_mut() {
+            // each step holds the way back, and the last one goes back first
+            let mut back: Vec<Command> = Vec::new();
+            while let Some((step, _)) = later.pop() {
+                back.extend(step.commands);
+            }
+            back.append(&mut first.commands);
+            first.commands = back;
+            first.gesto = None;
+        }
     }
 
     #[note("doc-apply-one")]

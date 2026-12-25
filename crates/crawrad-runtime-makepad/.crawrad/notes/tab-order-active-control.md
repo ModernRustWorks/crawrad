@@ -7,7 +7,7 @@ author:
 created: 
 title: "active_control"
 tags: []
-signature: "pub fn active_control (cx : & mut Cx , stops : & [TabStop] , names : & [& str] , seen : & mut Option < String > , active : & mut Option < String >)"
+signature: "pub fn active_control (cx : & mut Cx , stops : & [TabStop] , names : & [& str] , seen : & mut Option < String > , active : & mut Option < String > ,) -> bool"
 ---
 
 Keeps a form's `active_control` and the keyboard saying the same thing.
@@ -20,7 +20,8 @@ property is told who has the keyboard now.
 
 - A name moves the keyboard to that control. One not drawn yet, as in
   `OnCreate`, gets it once it is on the screen.
-- `None` leaves the keyboard with nobody.
+- `None` leaves the keyboard with nobody. That is when it answers `true`, and
+  the generated form tells its `FocusRouter`, so that the control gets `OnExit`.
 - The name of a control that is hidden, disabled or unknown changes nothing,
   and the property goes back to what it was.
 

@@ -990,6 +990,12 @@ fn form_designer_rs_inner(
     } else {
         String::new()
     };
+    // who had the keyboard is told that nobody has it now
+    let active_control = if eventos.handle.contains("self.crawrad_focus") {
+        super::tab_order::and_leave(&active_control)
+    } else {
+        active_control
+    };
     let focus_after = super::tab_order::release_disabled_call(reg, doc, emitted) + &active_control;
     let cursor_after = super::cursor::after_widgets(reg, doc, emitted, has_screen_host)?;
     let app_handle = app.handle;

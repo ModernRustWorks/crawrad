@@ -270,7 +270,25 @@ fn computed_marker() -> (String, String, &'static str) {
 fn a_long_command() -> &'static str {
     match host_shell() {
         ShellType::Cmd => "ping -n 40 127.0.0.1",
-        _ => "sleep 40",
+        _ => "echo 127.0.0.1; sleep 40",
+    }
+}
+
+/// Waits for [`a_long_command`] to say something of its own.
+///
+/// Not a fixed wait: measured on 25/12/2026, on a computer with every core busy
+/// `ping` was not running yet two seconds after it was typed. The interrupt went to
+/// a shell with nothing to stop, and the forty seconds began after it.
+fn wait_for_the_long_command(term: &LiveTerminal) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    // The line typed has the address once; what the command prints has it again
+    while term.text().matches("127.0.0.1").count() < 2 {
+        assert!(
+            Instant::now() < deadline,
+            "the long command did not even start. What it shows:\n{}",
+            term.text()
+        );
+        std::thread::sleep(Duration::from_millis(50));
     }
 }
 
@@ -288,10 +306,7 @@ fn an_interrupt_frees_the_shell_for_the_next_command() {
         .expect("the host's own shell has to start");
     let (setup, ask, answer) = computed_marker();
     term.send_line(a_long_command());
-    assert!(
-        !appears_within(&term, answer, 2),
-        "the long command did not even start"
-    );
+    wait_for_the_long_command(&term);
 
     term.interrupt();
     term.send_line(&setup);
