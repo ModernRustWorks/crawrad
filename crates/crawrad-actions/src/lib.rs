@@ -899,6 +899,8 @@ pub enum EditorCommand {
     /// Apply the code action at this index of the list offered at the caret
     ///
     ApplyCodeAction(usize),
+    /// Brings to the front the open tab at this place of the strip.
+    ShowTab(usize),
     /// The whole file formatted by the language server, one undo step.
     FormatDocument,
     /// Every reference to the symbol at the caret, in the References panel.
@@ -3121,6 +3123,33 @@ fn base_catalogue() -> Vec<Action> {
             },
         });
     }
+
+    static TAB_PLACE: [Param; 1] = [Param {
+        kind: ParamKind::Integer,
+        name: "index",
+        description: "the tab's place in the strip, from 0",
+        domain: None,
+        required: true,
+        list: false,
+    }];
+    v.push(Action {
+        id: "editor.show_tab",
+        label: "Show Tab",
+        hint: "Bring an open tab to the front, by its place in the strip above the editor, from 0: the forms first, then the files",
+        group: "Tabs",
+        place: Place::section(0),
+        shortcut: None,
+        params: &TAB_PLACE,
+        view: ViewAffinity::Any,
+        enabled: Need::Nothing.only(),
+        execute: |c| match c.args.as_number("index").filter(|n| *n >= 0.0) {
+            Some(n) => Effect {
+                editor: Some(EditorCommand::ShowTab(n as usize)),
+                ..Effect::none()
+            },
+            None => Effect::none(),
+        },
+    });
 
     v.push(Action {
         id: "editor.apply_code_action",

@@ -241,9 +241,7 @@ impl IdeApp {
     }
 
     pub(super) fn redraw_editor_tabs(&mut self, cx: &mut Cx) {
-        self.painel(Panel::Design)
-            .portal_list(id!(editor_tabs_bar.editor_tabs))
-            .redraw(cx);
+        self.tab_list().redraw(cx);
     }
 
     /// **`Ctrl+S` over the editor writes the file, and stops there.**

@@ -68,29 +68,8 @@ impl IdeApp {
         let arvore = self.dock_list(Panel::Components, id!(structure_tree.structure_list));
         let inspetor = self.dock_list(Panel::Inspector, id!(inspector_panel.inspector_list));
         let trilho = self.ui.portal_list(id!(activity_rail.rail_list));
-        let abas_do_editor = self.dock_list(Panel::Design, id!(editor_tabs_bar.editor_tabs));
-        let alheios = crawrad_host::navigation::foreign_roots();
-        let gerado = crawrad_codegen::SUFIXO_GERADO;
-        // The strip holds the forms and the loose files, and WHAT IT HOLDS IS A
-        // HOST FACT: the order, the boundary and which row is lit all come from
-        // `host.strip*`, tested there by mutation. The shell only hands over the
-        // loose files it owns and draws the answer.
-        let loose_files: Vec<(String, bool)> = self
-            .abas
-            .labels()
-            .iter()
-            .zip(self.abas.files())
-            .map(|(rotulo, arquivo)| {
-                let mark = crawrad_host::navigation::tab_icon(arquivo, &alheios, gerado);
-                let deleted = if !arquivo.exists() { "  deleted" } else { "" };
-                (
-                    format!("{mark}{}{deleted}", rotulo.one_line()),
-                    // Unsaved work shows where the X is, as a modern editor does.
-                    self.host.buffer(arquivo).is_some(),
-                )
-            })
-            .collect();
-        let faixa = self.host.strip(&loose_files);
+        let abas_do_editor = self.tab_list();
+        let faixa = self.open_tabs();
         let tab_labels: Vec<String> = faixa.iter().map(|l| l.label.clone()).collect();
         let dirty_tabs: Vec<bool> = faixa.iter().map(|l| l.dirty).collect();
         // Born `visible: false` in the DSL: it shows once the strip holds anything,
@@ -202,10 +181,7 @@ impl IdeApp {
                 rail_rects.push((painel, item.area().rect(cx)));
             } }
             draw_rows! { cx, proximo, abas_do_editor, tab_labels, live_id!(EditorTab),
-                before {
-                    let tab_brush = self.chrome_brush(cx);
-                    self.tab_close_rects.clear();
-                }
+                before { let tab_brush = self.chrome_brush(cx); }
                 |item, i, rotulo| {
                 item.button(id!(tab_label)).set_text(cx, rotulo);
                 let dirty = f64::from(u8::from(dirty_tabs.get(i) == Some(&true)));
@@ -229,13 +205,11 @@ impl IdeApp {
                     .apply_over(cx, live! { draw_bg: { dirty: (dirty) } });
                 let face = close.view(id!(icone));
                 strip::chrome_into(cx, &face, icon::Chrome::Close, &tab_brush);
-                let hovered = f64::from(u8::from(self.tab_close_hover == Some(i)));
+                let hovered = f64::from(u8::from(self.tab_strip.closing() == Some(i)));
                 face.apply_over(
                     cx,
                     live! { draw_bg: { dirty: (dirty), hovered: (hovered) } },
                 );
-                self.tab_close_rects
-                    .push((i, close.area().rect(cx)));
                 let marca = f64::from(u8::from(aba_a_frente == Some(i)));
                 item.apply_over(cx, live! { draw_bg: { active: (marca) } });
             } }
@@ -685,6 +659,8 @@ impl IdeApp {
             self.status_bar_rects.push(("lsp".to_string(), lsp_r));
         }
 
+        self.follow_tabs(cx, aba_a_frente, faixa.len());
+
         // Automatically scrolls AI chat to the bottom when there are new messages or updates
         if self.chat.scroll_to_bottom_frames > 0 {
             self.chat.scroll_to_bottom_frames -= 1;
@@ -772,24 +748,6 @@ impl IdeApp {
         ];
         for (button, role) in roles {
             strip::chrome_on_button(cx, item, button, role, brush);
-        }
-    }
-}
-
-impl IdeApp {
-    /// **Which editor tab's X the pointer is over** (#194).
-    ///
-    /// A drawing laid over a button cannot see that button's own hover, so
-    /// the tab's X -- which gives its place to the unsaved dot and comes
-    /// back under the mouse -- is told from the rect the draw recorded.
-    #[note("ide-app-draw-ideapp-hint-tab-close")]
-    pub(super) fn hint_tab_close(&mut self, cx: &mut Cx, at: DVec2) {
-        let sobre = (self.tab_close_rects.iter())
-            .find(|(_, r)| r.contains(at))
-            .map(|(i, _)| *i);
-        if self.tab_close_hover != sobre {
-            self.tab_close_hover = sobre;
-            self.ui.redraw(cx);
         }
     }
 }

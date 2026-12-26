@@ -240,6 +240,8 @@ mod form_check;
 mod name_prompt;
 #[path = "ide_app/notes_panel.rs"]
 mod notes_panel;
+#[path = "ide_app/open_tabs.rs"]
+mod open_tabs;
 #[path = "ide_app/problems.rs"]
 mod problems;
 #[path = "ide_app/references.rs"]
@@ -273,6 +275,7 @@ pub mod mcp_host;
 #[path = "ide_app/packages_app.rs"]
 pub(crate) mod packages_app;
 use makepad_code_editor::minimap::CrawradMinimap;
+use makepad_code_editor::tab_strip::{self, TabStrip};
 
 #[path = "ide_app/panels.rs"]
 pub(crate) mod panels;
@@ -823,13 +826,12 @@ pub struct IdeApp {
     terminal: TerminalModel,
     #[rust] // where the area under the editor was before it was maximized
     area_was: Option<SplitterAlign>,
-    /// Which editor tab's close button the pointer is over, and where each
-    /// one is: a drawing laid over a button cannot see that button's own
-    /// hover, and the tab's X needs it to give its place to the dot (#194).
+    /// The strip of the open tabs: which X the pointer is over, and what it shows.
     #[rust]
-    tab_close_hover: Option<usize>,
+    tab_strip: TabStrip,
+    /// The rows of `Aberto::UnseenTabs`, as they were when it was opened.
     #[rust]
-    tab_close_rects: Vec<(usize, Rect)>,
+    unseen_tabs: Vec<menu::Row>,
     /// Pending AI code diff reviews.
     #[rust]
     pub diff_reviews: AiDiffReviews,
@@ -1237,6 +1239,8 @@ enum Aberto {
     SettingsRail,
     /// More Actions (...) popup menu on the editor tabs.
     EditorMore,
+    /// The tabs that do not fit in the strip above the editor.
+    UnseenTabs,
     /// The Run split button popup menu on the top toolbar.
     RunMenu,
     /// The Run on target picker popup menu on the top toolbar (#157).

@@ -49,6 +49,7 @@ live_design! {
                 flow: Right, align: { y: 0.5 },
                 spacing: 2.0,
 
+                btn_editor_tabs = <CrawradDrawnActionIcon> { visible: false }
                 btn_editor_ai = <CrawradDrawnActionIcon> {}
                 btn_editor_split = <CrawradDrawnActionIcon> {}
                 btn_editor_more = <CrawradDrawnActionIcon> {}

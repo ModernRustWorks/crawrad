@@ -1,6 +1,7 @@
 //! Code editor actions, center tabs, and open file tabs.
 
 use super::super::*;
+use crawrad_host::StripClick;
 use crawrad_note::note;
 
 impl IdeApp {
@@ -54,91 +55,46 @@ impl IdeApp {
             }
         }
 
-        let tira = self
-            .painel(Panel::Design)
-            .portal_list(id!(editor_tabs_bar.editor_tabs));
-        if tira.any_items_with_actions(actions) {
-            let mut abrir = None;
-            let mut fechar = None;
-            // WHICH OF THE TWO THE CLICK LANDED ON IS A HOST FACT. The shell asks
-            // `strip_target` instead of subtracting, so the boundary is read from
-            // the same `forms()` the strip was drawn from and cannot drift.
-            let mut form_to_front = None;
-            let mut form_to_close = None;
-            for (i, item) in tira.items_with_actions(actions) {
-                let i = match self.host.strip_target(i) {
-                    crawrad_host::StripClick::Form(f) => {
-                        if item
-                            .widget(id!(tab_close))
-                            .button(id!(button))
-                            .clicked(actions)
-                        {
-                            form_to_close = Some(f);
-                        } else if item.button(id!(tab_label)).clicked(actions) {
-                            form_to_front = Some(f);
-                        }
-                        continue;
-                    }
-                    crawrad_host::StripClick::File(a) => a,
-                };
-                if item
-                    .widget(id!(tab_close))
-                    .button(id!(button))
-                    .clicked(actions)
-                {
-                    fechar = Some(i);
+        let tabs = self.tab_list();
+        if tabs.any_items_with_actions(actions) {
+            let (mut show, mut close) = (None, None);
+            for (i, item) in tabs.items_with_actions(actions) {
+                let x = item.widget(id!(tab_close)).button(id!(button));
+                if x.clicked(actions) {
+                    close = Some(i);
                 } else if item.button(id!(tab_label)).clicked(actions) {
-                    abrir = Some(i);
+                    show = Some(i);
                 }
             }
-            // A form click ends in Design, a file click in Code: the strip is the
-            // one place a person switches between the two, so each tab takes the
-            // centre its own kind belongs to.
-            if let Some(i) = form_to_close {
-                self.close_form_tab(cx, i);
-            } else if let Some(i) = form_to_front {
-                self.confirmar_edicao(cx);
-                self.confirm_event(cx);
-                if self.host.bring_to_front(i) {
-                    self.front_form_changed(cx);
+            // Which of the two the click landed on is a host fact: the shell asks
+            // `strip_target`, so the boundary cannot drift from what was drawn.
+            match (close.map(|i| self.host.strip_target(i)), show) {
+                (Some(StripClick::Form(i)), _) => self.close_form_tab(cx, i),
+                (Some(StripClick::File(i)), _) => {
+                    self.abas.close(i);
+                    self.show_center(cx, self.centro_das_abas());
                 }
-            } else if let Some(i) = fechar {
-                self.abas.close(i);
-                self.show_center(cx, self.centro_das_abas());
-            } else if let Some(i) = abrir {
-                self.switch_tab(cx, |a| a.activate(i));
-                self.show_center(cx, self.centro_das_abas());
+                (None, Some(i)) => self.show_tab(cx, i),
+                (None, None) => {}
+            }
+        }
+        for (button, menu) in [
+            (id!(btn_editor_tabs), Aberto::UnseenTabs),
+            (id!(btn_editor_more), Aberto::EditorMore),
+        ] {
+            if self.tabs_button(button).clicked(actions) {
+                self.toggle_menu(cx, menu);
             }
         }
 
-        let p_des = self.painel(Panel::Design);
-
-        // Action buttons of the editor tabs bar (AI, Split, More ...)
-        if p_des
-            .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai))
-            .button(id!(button))
-            .clicked(actions)
-        {
-            self.execute_with(
-                cx,
-                "layout.toggle_panel",
-                crawrad_actions::Args::text("panel", "chat"),
-            );
+        // The other two buttons at the end of the tabs: the chat, and Split
+        if self.tabs_button(id!(btn_editor_ai)).clicked(actions) {
+            let chat = crawrad_actions::Args::text("panel", "chat");
+            self.execute_with(cx, "layout.toggle_panel", chat);
             self.sincronizar(cx);
-        } else if p_des
-            .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_split))
-            .button(id!(button))
-            .clicked(actions)
-        {
+        } else if self.tabs_button(id!(btn_editor_split)).clicked(actions) {
             self.status = Some("Editor: Split view".into());
             self.sincronizar(cx);
-        } else if p_des
-            .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
-            .button(id!(button))
-            .clicked(actions)
-        {
-            self.open_menu = Some(Aberto::EditorMore);
-            self.show_menu(cx);
         }
 
         // AI code diff review bar actions

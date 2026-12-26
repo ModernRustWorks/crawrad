@@ -1098,6 +1098,8 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     // editor in front — see `capability_matrix/matrix.golden`.
     // GOING TO A DEFINITION is code too.
     "editor.apply_code_action",
+    // the tabs hold files too, with no form open
+    "editor.show_tab",
     // the teacher acts on the code file's diagnostic, never on a form
     "chat.fix_explain",
     // THE LANGUAGE SERVER is the workspace's, not the form's.

@@ -167,6 +167,12 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Explain Selection | — | — | Attach the selected code and ask the chat to explain it | `ai.explain_selection` |
 | Review Selection | — | — | Attach the selected code and ask the chat for a read-only review | `ai.review_selection` |
 
+## Tabs
+
+| Command | Shortcut | Classic keymap | What it does | Id |
+|---|---|---|---|---|
+| Show Tab | — | — | Bring an open tab to the front, by its place in the strip above the editor, from 0: the forms first, then the files | `editor.show_tab` |
+
 ## rust-analyzer
 
 | Command | Shortcut | Classic keymap | What it does | Id |
