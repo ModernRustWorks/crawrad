@@ -95,6 +95,8 @@ pub struct Pull {
     pub(crate) pending: Arc<Mutex<HashMap<u64, ResponseCallback>>>,
     /// The merged lists, as the code actions and the Explorer read them.
     pub(crate) published: Arc<Mutex<HashMap<String, Vec<Value>>>>,
+    /// How each of those files is really written: its key has no capitals.
+    pub(crate) names: Mutex<HashMap<String, std::path::PathBuf>>,
     pub(crate) diagnostics: Sender<PublishDiagnosticsParams>,
     pub(crate) waker: Waker,
     pub(crate) state: Mutex<State>,
@@ -180,6 +182,9 @@ impl Pull {
         let merged = self.state.lock().map(|s| s.merged(key)).unwrap_or_default();
         if let Ok(mut kept) = self.published.lock() {
             kept.insert(key.to_string(), merged.clone());
+        }
+        if let (Ok(mut names), Some(file)) = (self.names.lock(), crate::uri_to_path(uri)) {
+            names.insert(key.to_string(), file);
         }
         let params = serde_json::json!({ "uri": uri, "diagnostics": merged });
         if let Ok(params) = serde_json::from_value(params) {

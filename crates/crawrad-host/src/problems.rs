@@ -133,8 +133,11 @@ impl Row {
 /// The panel's state: the diagnostics, the filter, why the run stopped, and the log.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Problems {
-    /// Errors first, then warnings, by file and line.
+    /// Errors first, then warnings, by file and line: the build's, and what the
+    /// language server says beside it.
     pub items: Vec<Diagnostic>,
+    built: Vec<Diagnostic>,
+    heard: Vec<Diagnostic>,
     pub filter: Filter,
     /// Why the last build stopped (`Run stopped: the build failed — …`), or empty.
     pub reason: String,
@@ -151,7 +154,49 @@ pub struct Problems {
 impl Problems {
     /// Takes a build's diagnostics; `root` is the folder their paths are relative to.
     pub fn populate(&mut self, diagnostics: &[Diagnostic], root: Option<&Path>) {
-        let mut items = diagnostics.to_vec();
+        self.built = diagnostics.to_vec();
+        self.panics.clear();
+        if self.filter == Filter::Panics {
+            self.filter = Filter::All;
+        }
+        self.root = root.map(Path::to_path_buf);
+        self.join();
+    }
+
+    /// Takes what the language server says of every file, in the place of what it
+    /// said before; `root` is the folder the rows name the files from. Whether the
+    /// list changed.
+    pub fn hear(
+        &mut self,
+        said: Vec<(PathBuf, crawrad_lsp::Diagnostic)>,
+        root: Option<&Path>,
+    ) -> bool {
+        self.root = self.root.take().or(root.map(Path::to_path_buf));
+        let mut heard: Vec<Diagnostic> = Vec::new();
+        for (file, d) in said {
+            let d = from_server(file, d, root);
+            if !heard.iter().any(|h| same_problem(h, &d)) {
+                heard.push(d);
+            }
+        }
+        let new = heard != self.heard;
+        // What the server said and takes back is right again, whatever the build said
+        let in_list = |list: &[Diagnostic], b: &Diagnostic| list.iter().any(|d| same_problem(d, b));
+        let (before, now) = (&self.heard, &heard);
+        self.built
+            .retain(|b| in_list(now, b) || !in_list(before, b));
+        self.heard = heard;
+        if new {
+            self.join();
+        }
+        new
+    }
+
+    /// The build and the server often say the same: it is one problem.
+    fn join(&mut self) {
+        let told = |d: &&Diagnostic| !self.built.iter().any(|b| same_problem(b, d));
+        let mut items = self.built.clone();
+        items.extend(self.heard.iter().filter(told).cloned());
         items.sort_by_key(|d| {
             let at = d.location.as_ref();
             (
@@ -161,11 +206,25 @@ impl Problems {
             )
         });
         self.items = items;
-        self.panics.clear();
-        if self.filter == Filter::Panics {
-            self.filter = Filter::All;
-        }
-        self.root = root.map(Path::to_path_buf);
+    }
+
+    /// What the list shows, for MCP: each row's words, and where it was drawn.
+    pub fn json(&self) -> serde_json::Value {
+        let row = |(i, row): (usize, &Row)| {
+            let words: Vec<String> = row.labels().into_iter().map(|(_, text)| text).collect();
+            let rect = self.rects.iter().find(|(at, _)| *at == i).map(|(_, r)| r);
+            serde_json::json!({
+                "error": row.error_icon(),
+                "words": words.iter().filter(|w| !w.is_empty()).collect::<Vec<_>>(),
+                "rect": rect,
+            })
+        };
+        serde_json::json!({
+            "errors": self.error_count(),
+            "warnings": self.warning_count(),
+            "reason": self.reason,
+            "rows": self.rows().iter().enumerate().map(row).collect::<Vec<_>>(),
+        })
     }
 
     /// The app ended in `panics`: they lead the list, the `Full output` chip
@@ -188,6 +247,11 @@ impl Problems {
 
     pub fn warning_count(&self) -> usize {
         self.count(Severity::Warning)
+    }
+
+    /// The errors and the warnings of the list.
+    pub fn totals(&self) -> (usize, usize) {
+        (self.error_count(), self.warning_count())
     }
 
     /// `1 error, 2 warnings`, or `No problems`.
@@ -434,6 +498,80 @@ impl Problems {
             byte: at.column.saturating_sub(1),
         })
     }
+}
+
+/// A problem the language server told, as the build would have told it.
+fn from_server(file: PathBuf, d: crawrad_lsp::Diagnostic, root: Option<&Path>) -> Diagnostic {
+    let error = d.severity == Some(crawrad_lsp::DiagnosticSeverity::Error);
+    let level = if error { "error" } else { "warning" };
+    let code = d.code.map(|code| format!("[{code}]")).unwrap_or_default();
+    let at = d.range.start;
+    Diagnostic {
+        severity: if error {
+            Severity::Error
+        } else {
+            Severity::Warning
+        },
+        rendered: format!("{level}{code}: {}", d.message),
+        message: explained(&d.message),
+        location: Some(DiagnosticLocation {
+            file: root.map_or(file.clone(), |root| under(root, &file)),
+            line: at.line as usize + 1,
+            column: at.character as usize + 1,
+        }),
+        lint: None,
+        fixes: Vec::new(),
+    }
+}
+
+/// The message with the line that explains it, as cargo's row has it:
+/// `mismatched types: expected i32, found &str`.
+fn explained(message: &str) -> String {
+    let mut lines = message.lines();
+    let first = lines.next().unwrap_or_default();
+    let next = lines.next().map(str::trim).filter(|l| {
+        !l.is_empty() && !first.contains(':') && !l.starts_with(['`', '#', '\u{2502}'])
+    });
+    next.map_or(first.to_string(), |next| format!("{first}: {next}"))
+}
+
+/// `file` from `root` when it is in it, whatever way the two are written.
+fn under(root: &Path, file: &Path) -> PathBuf {
+    let plain = |p: &Path| crawrad_lsp::client::file_key(p);
+    let (from, whole) = (plain(root), file.to_string_lossy());
+    let inside = plain(file).starts_with(&format!("{}/", from.trim_end_matches('/')));
+    let rest = whole.get(from.trim_end_matches('/').len() + 1..);
+    match rest.filter(|_| inside) {
+        Some(rest) => PathBuf::from(rest),
+        None => file.to_path_buf(),
+    }
+}
+
+/// Whether a server started for `server` knows nothing of the project in `root`.
+pub fn another_project(server: Option<&Path>, root: &Path) -> bool {
+    let key = |p: &Path| {
+        crawrad_lsp::client::file_key(p)
+            .trim_end_matches('/')
+            .to_string()
+    };
+    server.is_none_or(|server| key(server) != key(root))
+}
+
+/// Whether two tellers mean one problem: the same line, and the same words or the
+/// same code at the same column. The server and the compiler word one differently.
+fn same_problem(a: &Diagnostic, b: &Diagnostic) -> bool {
+    let place = |d: &Diagnostic| {
+        let at = d.location.as_ref()?;
+        Some((crawrad_lsp::client::file_key(&at.file), at.line))
+    };
+    let column = |d: &Diagnostic| d.location.as_ref().map(|at| at.column);
+    // The server's row has the explanation after the same words
+    let words = |d: &Diagnostic| d.message.lines().next().unwrap_or_default().to_string();
+    let (said, told) = (words(a), words(b));
+    let same_words = said.starts_with(&told) || told.starts_with(&said);
+    let code = code_of(a);
+    let same_code = !code.is_empty() && code == code_of(b) && column(a) == column(b);
+    a.severity == b.severity && place(a) == place(b) && (same_code || same_words)
 }
 
 /// The first fix cargo is sure of, if it offered one.

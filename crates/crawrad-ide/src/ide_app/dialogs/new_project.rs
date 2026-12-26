@@ -757,6 +757,7 @@ impl IdeApp {
         let (registry, notice) = crawrad_project::installed::open_project(raiz);
         self.designer.registry = Some(registry);
         self.close_current_project(cx);
+        self.lsp_leaves_for(raiz);
         match workspace::documents_in(raiz).into_iter().next() {
             Some(d) => {
                 self.abrir_formulario(cx, &d);

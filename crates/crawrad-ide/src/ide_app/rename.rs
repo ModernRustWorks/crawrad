@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 
 use crawrad_host::references::same_file;
-use crawrad_host::rename::{FileChange, Stage};
+use crawrad_host::rename::{FileChange, Stage, plan_changes};
 use makepad_widgets::*;
 
 use makepad_code_editor::code_view::CodeView;
@@ -17,17 +17,6 @@ use crawrad_note::note;
 
 #[note("ide-app-rename-out-of-view-version")]
 static OUT_OF_VIEW_VERSION: AtomicI32 = AtomicI32::new(1_000_000);
-
-#[note("ide-app-rename-change-of")]
-pub(super) fn change_of(c: crawrad_lsp::rename::Planned) -> FileChange {
-    let (file, count, before, after) = (c.file, c.count, c.before, c.after);
-    FileChange {
-        file,
-        count,
-        before,
-        after,
-    }
-}
 
 impl IdeApp {
     #[note("ide-app-rename-ideapp-rename-symbol")]
@@ -155,8 +144,7 @@ impl IdeApp {
         }
         let enc = self.lsp_encoding();
         let mut read = |f: &Path| self.text_of(f);
-        let planned = crawrad_lsp::rename::plan(edits, enc, &mut read)
-            .map(|p| p.into_iter().map(change_of).collect());
+        let planned = plan_changes(edits, enc, &mut read);
         self.nav.rename.apply_preview(planned);
     }
 

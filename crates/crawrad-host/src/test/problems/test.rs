@@ -429,3 +429,75 @@ fn the_fix_lands_in_the_editor_or_on_the_disk_never_over_unsaved_work() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn said(
+    line: u32,
+    severity: crawrad_lsp::DiagnosticSeverity,
+    message: &str,
+) -> crawrad_lsp::Diagnostic {
+    let at = crawrad_lsp::Position { line, character: 4 };
+    crawrad_lsp::Diagnostic {
+        range: crawrad_lsp::Range { start: at, end: at },
+        severity: Some(severity),
+        code: Some("E0425".into()),
+        source: Some("rust-analyzer".into()),
+        message: message.into(),
+        tags: Vec::new(),
+    }
+}
+
+/// The status bar counted the server's errors and the panel did not show them.
+#[test]
+fn what_the_language_server_says_is_in_the_list_once() {
+    use crawrad_lsp::DiagnosticSeverity::Error;
+    let mut problems = sample();
+    let root = Path::new("C:/work/dbg_console");
+    let file = |name: &str| PathBuf::from(format!("C:/work/dbg_console/src/{name}"));
+    let all = vec![
+        (
+            file("main.rs"),
+            said(7, Error, "mismatched types\nexpected `i32`"),
+        ),
+        (file("Other.rs"), said(2, Error, "cannot find value `x`")),
+    ];
+    assert!(problems.hear(all.clone(), Some(root)));
+    assert!(!problems.hear(all, Some(root)), "nothing new");
+    assert_eq!((problems.error_count(), problems.warning_count()), (2, 1));
+    let told = problems.json();
+    let row = told["rows"].as_array().unwrap().iter().find(|row| {
+        row["words"][0] == "cannot find value x" && row["words"][1] == "src/Other.rs:3:5"
+    });
+    assert!(row.is_some_and(|row| row["words"][2] == "E0425"), "{told}");
+    // The server takes back what is right again; the build alone knows of the rest
+    assert!(problems.hear(Vec::new(), Some(root)));
+    assert_eq!(problems.totals(), (0, 1));
+}
+
+/// The server of the first project was asked about every project opened after it.
+#[test]
+fn a_server_is_of_the_project_it_was_started_for() {
+    use super::another_project;
+    let server = || Some(Path::new("C:/Work/One"));
+    assert!(!another_project(server(), Path::new("C:/Work/One/")));
+    assert!(another_project(server(), Path::new("C:/Work/Two")));
+    assert!(another_project(None, Path::new("C:/Work/One")));
+}
+
+/// rustc and rust-analyzer both tell the type error, each in its own words.
+#[test]
+fn one_error_told_in_two_ways_is_one_row() {
+    use crawrad_lsp::DiagnosticSeverity::Error;
+    let mut problems = Problems::default();
+    let file = || PathBuf::from("C:/p/src/main.rs");
+    let two = vec![
+        (
+            file(),
+            said(4, Error, "mismatched types\nexpected `i32`, found `&str`"),
+        ),
+        (file(), said(4, Error, "expected i32, found &'static str")),
+    ];
+    assert!(problems.hear(two, Some(Path::new("C:/p"))));
+    assert_eq!(problems.totals(), (1, 0));
+    let words = problems.json()["rows"][0]["words"][0].clone();
+    assert_eq!(words, "mismatched types: expected i32, found &str");
+}

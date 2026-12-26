@@ -94,7 +94,7 @@ impl IdeApp {
                     self.sincronizar(cx);
                 }
                 Some(explorer::Activation::OpenForm(caminho)) => {
-                    let _ = self.abrir_formulario(cx, &caminho);
+                    self.open_form_file(cx, Some(caminho));
                 }
                 Some(explorer::Activation::Inert) | None => {}
             }

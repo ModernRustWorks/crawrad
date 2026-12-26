@@ -640,7 +640,16 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "view.get_status_bar".to_string(),
-        description: "[Operation: Read] The status bar's cells as drawn: `errors` and `warnings` (rust-analyzer's live count over every file, the same the Explorer colours by; the last build's before the server speaks; `—` before either), `lsp`, `target`, `message`, `selection`, `nodes`, `rev`, `zoom`, `framework`. Does not change the view".to_string(),
+        description: "[Operation: Read] The status bar's cells as drawn: `errors` and `warnings` (the count of the Problems panel, which `view.get_problems` lists; the last build's before rust-analyzer speaks; `—` before either), `lsp`, `target`, `message`, `selection`, `nodes`, `rev`, `zoom`, `framework`. Does not change the view".to_string(),
+        input_schema: json!({
+            "type": "object",
+            "properties": {}
+        }),
+    });
+
+    list.push(ToolDefinition {
+        name: "view.get_problems".to_string(),
+        description: "[Operation: Read] The Problems panel's list: `errors` and `warnings`, and each row's `words` (message, place, code) with the `rect` it was drawn at. It joins the last build's problems with what rust-analyzer says of every file, so it needs no build. Does not change the view".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}

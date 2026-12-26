@@ -140,6 +140,7 @@ fn form_check_and_view_reads_return_parseable_json_content() {
         "editor.get_hover",
         "view.get_dialog",
         "view.get_status_bar",
+        "view.get_problems",
         "view.get_history",
         "view.get_designer",
         "view.get_welcome",
