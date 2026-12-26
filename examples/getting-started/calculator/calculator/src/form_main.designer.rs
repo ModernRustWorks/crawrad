@@ -1245,39 +1245,39 @@ impl AppMain for App {
         // takes the focus does not take the key as well.
         let crawrad_tab = [
             // TabOrder &[0]
-            (self.form.display.visible && self.form.display.enabled, false, self.ui.widget(id!(display))),
+            (self.form.display.visible && self.form.display.enabled, false, true, self.ui.widget(id!(display))),
             // TabOrder &[1]
-            (self.form.btn_7.visible && self.form.btn_7.enabled, false, self.ui.widget(id!(btn_7))),
+            (self.form.btn_7.visible && self.form.btn_7.enabled, false, false, self.ui.widget(id!(btn_7))),
             // TabOrder &[2]
-            (self.form.btn_8.visible && self.form.btn_8.enabled, false, self.ui.widget(id!(btn_8))),
+            (self.form.btn_8.visible && self.form.btn_8.enabled, false, false, self.ui.widget(id!(btn_8))),
             // TabOrder &[3]
-            (self.form.btn_9.visible && self.form.btn_9.enabled, false, self.ui.widget(id!(btn_9))),
+            (self.form.btn_9.visible && self.form.btn_9.enabled, false, false, self.ui.widget(id!(btn_9))),
             // TabOrder &[4]
-            (self.form.btn_divide.visible && self.form.btn_divide.enabled, false, self.ui.widget(id!(btn_divide))),
+            (self.form.btn_divide.visible && self.form.btn_divide.enabled, false, false, self.ui.widget(id!(btn_divide))),
             // TabOrder &[5]
-            (self.form.btn_4.visible && self.form.btn_4.enabled, false, self.ui.widget(id!(btn_4))),
+            (self.form.btn_4.visible && self.form.btn_4.enabled, false, false, self.ui.widget(id!(btn_4))),
             // TabOrder &[6]
-            (self.form.btn_5.visible && self.form.btn_5.enabled, false, self.ui.widget(id!(btn_5))),
+            (self.form.btn_5.visible && self.form.btn_5.enabled, false, false, self.ui.widget(id!(btn_5))),
             // TabOrder &[7]
-            (self.form.btn_6.visible && self.form.btn_6.enabled, false, self.ui.widget(id!(btn_6))),
+            (self.form.btn_6.visible && self.form.btn_6.enabled, false, false, self.ui.widget(id!(btn_6))),
             // TabOrder &[8]
-            (self.form.btn_multiply.visible && self.form.btn_multiply.enabled, false, self.ui.widget(id!(btn_multiply))),
+            (self.form.btn_multiply.visible && self.form.btn_multiply.enabled, false, false, self.ui.widget(id!(btn_multiply))),
             // TabOrder &[9]
-            (self.form.btn_1.visible && self.form.btn_1.enabled, false, self.ui.widget(id!(btn_1))),
+            (self.form.btn_1.visible && self.form.btn_1.enabled, false, false, self.ui.widget(id!(btn_1))),
             // TabOrder &[10]
-            (self.form.btn_2.visible && self.form.btn_2.enabled, false, self.ui.widget(id!(btn_2))),
+            (self.form.btn_2.visible && self.form.btn_2.enabled, false, false, self.ui.widget(id!(btn_2))),
             // TabOrder &[11]
-            (self.form.btn_3.visible && self.form.btn_3.enabled, false, self.ui.widget(id!(btn_3))),
+            (self.form.btn_3.visible && self.form.btn_3.enabled, false, false, self.ui.widget(id!(btn_3))),
             // TabOrder &[12]
-            (self.form.btn_subtract.visible && self.form.btn_subtract.enabled, false, self.ui.widget(id!(btn_subtract))),
+            (self.form.btn_subtract.visible && self.form.btn_subtract.enabled, false, false, self.ui.widget(id!(btn_subtract))),
             // TabOrder &[13]
-            (self.form.btn_clear.visible && self.form.btn_clear.enabled, false, self.ui.widget(id!(btn_clear))),
+            (self.form.btn_clear.visible && self.form.btn_clear.enabled, false, false, self.ui.widget(id!(btn_clear))),
             // TabOrder &[14]
-            (self.form.btn_0.visible && self.form.btn_0.enabled, false, self.ui.widget(id!(btn_0))),
+            (self.form.btn_0.visible && self.form.btn_0.enabled, false, false, self.ui.widget(id!(btn_0))),
             // TabOrder &[15]
-            (self.form.btn_equals.visible && self.form.btn_equals.enabled, false, self.ui.widget(id!(btn_equals))),
+            (self.form.btn_equals.visible && self.form.btn_equals.enabled, false, false, self.ui.widget(id!(btn_equals))),
             // TabOrder &[16]
-            (self.form.btn_add.visible && self.form.btn_add.enabled, false, self.ui.widget(id!(btn_add))),
+            (self.form.btn_add.visible && self.form.btn_add.enabled, false, false, self.ui.widget(id!(btn_add))),
         ];
         if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {
             return;

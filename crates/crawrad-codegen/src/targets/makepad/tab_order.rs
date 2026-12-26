@@ -149,8 +149,9 @@ pub fn tab_key_call(
         } else {
             "false".to_string()
         };
-        let effective = reg.effective_class(&n.class);
-        let widget_expr = components::for_class(effective)
+        let component = components::for_class(reg.effective_class(&n.class));
+        let selects = component.is_some_and(|c| c.selects_its_text());
+        let widget_expr = component
             .and_then(|c| c.focus_path(doc, n, &f))
             .unwrap_or_else(|| {
                 format!(
@@ -160,7 +161,7 @@ pub fn tab_key_call(
             });
         list.push_str(&format!(
             "            // TabOrder {}\n\
-             \x20           ({on}, {keeps}, {widget_expr}),\n",
+             \x20           ({on}, {keeps}, {selects}, {widget_expr}),\n",
             tab_places::literal(place)
         ));
     }

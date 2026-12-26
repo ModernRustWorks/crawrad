@@ -7,13 +7,14 @@ author:
 created: 
 title: "TabStop"
 tags: []
-signature: "pub type TabStop = (bool , bool , WidgetRef)"
+signature: "pub type TabStop = (bool , bool , bool , WidgetRef)"
 ---
 
-Tab stop tuple `(can_focus, keeps_tab, widget)` in the Tab order sequence.
+Tab stop tuple `(can_focus, keeps_tab, selects, widget)` in the Tab order sequence.
 
 One control in the Tab sequence: whether it can take the focus now
-(visible and enabled), whether it keeps Tab for itself, and its widget.
+(visible and enabled), whether it keeps Tab for itself, whether its text is
+selected when the keyboard comes, and its widget.
 
 # Examples
 
@@ -23,6 +24,6 @@ use makepad_widgets::WidgetRef;
 use crawrad_runtime_makepad::tab_order::TabStop;
 
 fn check_stop(w: WidgetRef) {
-    let _stop: TabStop = (true, false, w);
+    let _stop: TabStop = (true, false, true, w);
 }
 ```

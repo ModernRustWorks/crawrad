@@ -16,6 +16,10 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         "SpinEdit"
     }
 
+    fn selects_its_text(&self) -> bool {
+        true
+    }
+
     // Its id lands on a `View`, which has no `set_disabled` of its own, so
     // `enabled::apply` reaches makepad's empty default. It greys out through
     // the `{name}_dim` layer instead. See the note on `needs_dim_overlay`.

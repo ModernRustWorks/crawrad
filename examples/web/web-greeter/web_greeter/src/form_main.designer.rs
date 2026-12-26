@@ -848,9 +848,9 @@ impl AppMain for App {
         // takes the focus does not take the key as well.
         let crawrad_tab = [
             // TabOrder &[0]
-            (self.form.edit1.visible && self.form.edit1.enabled, false, self.ui.widget(id!(edit1))),
+            (self.form.edit1.visible && self.form.edit1.enabled, false, true, self.ui.widget(id!(edit1))),
             // TabOrder &[1]
-            (self.form.button1.visible && self.form.button1.enabled, false, self.ui.widget(id!(button1))),
+            (self.form.button1.visible && self.form.button1.enabled, false, false, self.ui.widget(id!(button1))),
         ];
         if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {
             return;

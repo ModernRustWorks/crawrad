@@ -1583,21 +1583,21 @@ impl AppMain for App {
         // takes the focus does not take the key as well.
         let crawrad_tab = [
             // TabOrder &[0]
-            (self.form.grid1.visible && self.form.grid1.enabled, false, self.ui.widget(id!(grid1))),
+            (self.form.grid1.visible && self.form.grid1.enabled, false, false, self.ui.widget(id!(grid1))),
             // TabOrder &[1]
-            (self.form.edt_name.visible && self.form.edt_name.enabled, false, self.ui.widget(id!(edt_name))),
+            (self.form.edt_name.visible && self.form.edt_name.enabled, false, true, self.ui.widget(id!(edt_name))),
             // TabOrder &[2]
-            (self.form.edt_email.visible && self.form.edt_email.enabled, false, self.ui.widget(id!(edt_email))),
+            (self.form.edt_email.visible && self.form.edt_email.enabled, false, true, self.ui.widget(id!(edt_email))),
             // TabOrder &[3]
-            (self.form.edt_city.visible && self.form.edt_city.enabled, false, self.ui.widget(id!(edt_city))),
+            (self.form.edt_city.visible && self.form.edt_city.enabled, false, true, self.ui.widget(id!(edt_city))),
             // TabOrder &[4]
-            (self.form.btn_insert.visible && self.form.btn_insert.enabled, false, self.ui.widget(id!(btn_insert))),
+            (self.form.btn_insert.visible && self.form.btn_insert.enabled, false, false, self.ui.widget(id!(btn_insert))),
             // TabOrder &[5]
-            (self.form.btn_post.visible && self.form.btn_post.enabled, false, self.ui.widget(id!(btn_post))),
+            (self.form.btn_post.visible && self.form.btn_post.enabled, false, false, self.ui.widget(id!(btn_post))),
             // TabOrder &[6]
-            (self.form.btn_delete.visible && self.form.btn_delete.enabled, false, self.ui.widget(id!(btn_delete))),
+            (self.form.btn_delete.visible && self.form.btn_delete.enabled, false, false, self.ui.widget(id!(btn_delete))),
             // TabOrder &[7]
-            (self.form.btn_cancel.visible && self.form.btn_cancel.enabled, false, self.ui.widget(id!(btn_cancel))),
+            (self.form.btn_cancel.visible && self.form.btn_cancel.enabled, false, false, self.ui.widget(id!(btn_cancel))),
         ];
         if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {
             return;

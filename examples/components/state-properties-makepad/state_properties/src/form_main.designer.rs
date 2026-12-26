@@ -4499,70 +4499,70 @@ impl AppMain for App {
         // takes the focus does not take the key as well.
         let crawrad_tab = [
             // TabOrder &[0]
-            (self.form.btn_enabled.visible && self.form.btn_enabled.enabled, false, self.ui.widget(id!(btn_enabled))),
+            (self.form.btn_enabled.visible && self.form.btn_enabled.enabled, false, false, self.ui.widget(id!(btn_enabled))),
             // TabOrder &[1]
-            (self.form.button2.visible && self.form.button2.enabled, false, self.ui.widget(id!(button2))),
+            (self.form.button2.visible && self.form.button2.enabled, false, false, self.ui.widget(id!(button2))),
             // TabOrder &[2]
-            (self.form.button3.visible && self.form.button3.enabled, false, self.ui.widget(id!(button3))),
+            (self.form.button3.visible && self.form.button3.enabled, false, false, self.ui.widget(id!(button3))),
             // TabOrder &[3]
-            (self.form.edit1.visible && self.form.edit1.enabled, false, self.ui.widget(id!(edit1))),
+            (self.form.edit1.visible && self.form.edit1.enabled, false, true, self.ui.widget(id!(edit1))),
             // TabOrder &[4]
-            (self.form.memo1.visible && self.form.memo1.enabled, self.form.memo1.want_tabs, self.ui.widget(id!(memo1))),
+            (self.form.memo1.visible && self.form.memo1.enabled, self.form.memo1.want_tabs, false, self.ui.widget(id!(memo1))),
             // TabOrder &[5]
-            (self.form.mask_edit1.visible && self.form.mask_edit1.enabled, false, self.ui.widget(id!(mask_edit1))),
+            (self.form.mask_edit1.visible && self.form.mask_edit1.enabled, false, true, self.ui.widget(id!(mask_edit1))),
             // TabOrder &[6]
-            (self.form.spin_edit1.visible && self.form.spin_edit1.enabled, false, self.ui.widget(id!(spin_edit1_edit))),
+            (self.form.spin_edit1.visible && self.form.spin_edit1.enabled, false, true, self.ui.widget(id!(spin_edit1_edit))),
             // TabOrder &[7]
-            (self.form.combo_box1.visible && self.form.combo_box1.enabled, false, self.ui.widget(id!(combo_box1))),
+            (self.form.combo_box1.visible && self.form.combo_box1.enabled, false, false, self.ui.widget(id!(combo_box1))),
             // TabOrder &[8]
-            (self.form.check_box1.visible && self.form.check_box1.enabled, false, self.ui.widget(id!(check_box1))),
+            (self.form.check_box1.visible && self.form.check_box1.enabled, false, false, self.ui.widget(id!(check_box1))),
             // TabOrder &[9]
-            (self.form.radio_button1.visible && self.form.radio_button1.enabled, false, self.ui.widget(id!(radio_button1))),
+            (self.form.radio_button1.visible && self.form.radio_button1.enabled, false, false, self.ui.widget(id!(radio_button1))),
             // TabOrder &[10]
-            (self.form.toggle1.visible && self.form.toggle1.enabled, false, self.ui.widget(id!(toggle1))),
+            (self.form.toggle1.visible && self.form.toggle1.enabled, false, false, self.ui.widget(id!(toggle1))),
             // TabOrder &[11]
-            (self.form.track_bar1.visible && self.form.track_bar1.enabled, false, self.ui.widget(id!(track_bar1))),
+            (self.form.track_bar1.visible && self.form.track_bar1.enabled, false, false, self.ui.widget(id!(track_bar1))),
             // TabOrder &[12]
-            (self.form.progress_bar1.visible && self.form.progress_bar1.enabled, false, self.ui.widget(id!(progress_bar1))),
+            (self.form.progress_bar1.visible && self.form.progress_bar1.enabled, false, false, self.ui.widget(id!(progress_bar1))),
             // TabOrder &[13]
-            (self.form.scroll_bar1.visible && self.form.scroll_bar1.enabled, false, self.ui.widget(id!(scroll_bar1))),
+            (self.form.scroll_bar1.visible && self.form.scroll_bar1.enabled, false, false, self.ui.widget(id!(scroll_bar1))),
             // TabOrder &[14]
-            (self.form.list_box1.visible && self.form.list_box1.enabled, false, self.ui.widget(id!(list_box1))),
+            (self.form.list_box1.visible && self.form.list_box1.enabled, false, false, self.ui.widget(id!(list_box1))),
             // TabOrder &[15]
-            (self.form.check_list_box1.visible && self.form.check_list_box1.enabled, false, self.ui.widget(id!(check_list_box1))),
+            (self.form.check_list_box1.visible && self.form.check_list_box1.enabled, false, false, self.ui.widget(id!(check_list_box1))),
             // TabOrder &[16]
-            (self.form.list_view1.visible && self.form.list_view1.enabled, false, self.ui.widget(id!(list_view1))),
+            (self.form.list_view1.visible && self.form.list_view1.enabled, false, false, self.ui.widget(id!(list_view1))),
             // TabOrder &[17]
-            (self.form.tree_view1.visible && self.form.tree_view1.enabled, false, self.ui.widget(id!(tree_view1))),
+            (self.form.tree_view1.visible && self.form.tree_view1.enabled, false, false, self.ui.widget(id!(tree_view1))),
             // TabOrder &[18]
-            (self.form.grid1.visible && self.form.grid1.enabled, false, self.ui.widget(id!(grid1))),
+            (self.form.grid1.visible && self.form.grid1.enabled, false, false, self.ui.widget(id!(grid1))),
             // TabOrder &[19]
-            (self.form.multi_select1.visible && self.form.multi_select1.enabled, false, self.ui.widget(id!(multi_select1))),
+            (self.form.multi_select1.visible && self.form.multi_select1.enabled, false, false, self.ui.widget(id!(multi_select1))),
             // TabOrder &[20]
-            (self.form.chips1.visible && self.form.chips1.enabled, false, self.ui.widget(id!(chips1))),
+            (self.form.chips1.visible && self.form.chips1.enabled, false, false, self.ui.widget(id!(chips1))),
             // TabOrder &[21]
-            (self.form.button4.visible && self.form.button4.enabled, false, self.ui.widget(id!(button4))),
+            (self.form.button4.visible && self.form.button4.enabled, false, false, self.ui.widget(id!(button4))),
             // TabOrder &[22]
-            (self.form.bit_btn1.visible && self.form.bit_btn1.enabled, false, self.ui.widget(id!(bit_btn1))),
+            (self.form.bit_btn1.visible && self.form.bit_btn1.enabled, false, false, self.ui.widget(id!(bit_btn1))),
             // TabOrder &[23]
-            (self.form.speed_button1.visible && self.form.speed_button1.enabled, false, self.ui.widget(id!(speed_button1))),
+            (self.form.speed_button1.visible && self.form.speed_button1.enabled, false, false, self.ui.widget(id!(speed_button1))),
             // TabOrder &[26]
-            (self.form.page_control1.visible && self.form.page_control1.enabled, false, match self.form.page_control1.active_page {
+            (self.form.page_control1.visible && self.form.page_control1.enabled, false, false, match self.form.page_control1.active_page {
                 0 => self.ui.widget(id!(page_control1.tabs_header.tab_0)),
                 _ => self.ui.widget(id!(page_control1.tabs_header.tab_0)),
             }),
             // TabOrder &[28]
-            (self.form.breadcrumb1.visible && self.form.breadcrumb1.enabled, false, self.ui.widget(id!(breadcrumb1))),
+            (self.form.breadcrumb1.visible && self.form.breadcrumb1.enabled, false, false, self.ui.widget(id!(breadcrumb1))),
             // TabOrder &[29]
-            (self.form.pagination1.visible && self.form.pagination1.enabled, false, self.ui.widget(id!(pagination1))),
+            (self.form.pagination1.visible && self.form.pagination1.enabled, false, false, self.ui.widget(id!(pagination1))),
             // TabOrder &[30]
-            (self.form.status_bar1.visible && self.form.status_bar1.enabled, false, self.ui.widget(id!(status_bar1))),
+            (self.form.status_bar1.visible && self.form.status_bar1.enabled, false, false, self.ui.widget(id!(status_bar1))),
             // TabOrder &[32]
-            (self.form.color_box1.visible && self.form.color_box1.enabled, false, self.ui.widget(id!(color_box1))),
+            (self.form.color_box1.visible && self.form.color_box1.enabled, false, false, self.ui.widget(id!(color_box1))),
             // TabOrder &[33]
-            (self.form.date_time_picker1.visible && self.form.date_time_picker1.enabled, false, self.ui.widget(id!(date_time_picker1_edit))),
+            (self.form.date_time_picker1.visible && self.form.date_time_picker1.enabled, false, false, self.ui.widget(id!(date_time_picker1_edit))),
             // TabOrder &[34]
-            (self.form.radio_group1.visible && self.form.radio_group1.enabled, false, self.ui.widget(id!(radio_group1))),
+            (self.form.radio_group1.visible && self.form.radio_group1.enabled, false, false, self.ui.widget(id!(radio_group1))),
         ];
         if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {
             return;

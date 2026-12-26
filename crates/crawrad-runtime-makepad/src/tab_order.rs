@@ -12,7 +12,7 @@ use crawrad_note::note;
 use makepad_widgets::*;
 
 #[note("tab-order-tabstop")]
-pub type TabStop = (bool, bool, WidgetRef);
+pub type TabStop = (bool, bool, bool, WidgetRef);
 
 #[note("tab-order-tab-key")]
 pub fn tab_key(cx: &mut Cx, stops: &[TabStop], event: &Event) -> bool {
@@ -23,16 +23,24 @@ pub fn tab_key(cx: &mut Cx, stops: &[TabStop], event: &Event) -> bool {
     if key.key_code != KeyCode::Tab || m.control || m.alt || m.logo {
         return false;
     }
-    let at = stops.iter().position(|(_, _, w)| w.key_focus(cx));
+    let at = stops.iter().position(|(.., w)| w.key_focus(cx));
     if at.is_some_and(|i| stops[i].1) {
         return false;
     }
-    let active: Vec<bool> = stops.iter().map(|(on, _, _)| *on).collect();
+    let active: Vec<bool> = stops.iter().map(|(on, ..)| *on).collect();
     let Some(next) = next(at, &active, !m.shift) else {
         return false;
     };
-    stops[next].2.set_key_focus(cx);
+    give_keyboard(cx, &stops[next]);
     true
+}
+
+/// The control at `stop` takes the keyboard, with its text selected when it asks for it.
+fn give_keyboard(cx: &mut Cx, (_, _, selects, widget): &TabStop) {
+    widget.set_key_focus(cx);
+    if *selects && let Some(mut text) = widget.as_text_input().borrow_mut() {
+        text.select_all(cx);
+    }
 }
 
 /// **A disabled control does not keep the keyboard.**
@@ -49,7 +57,7 @@ pub fn tab_key(cx: &mut Cx, stops: &[TabStop], event: &Event) -> bool {
 #[note("tab-order-release-disabled")]
 pub fn release_disabled(cx: &mut Cx, stops: &[TabStop]) -> bool {
     let mut released = false;
-    for (on, _, widget) in stops {
+    for (on, .., widget) in stops {
         if !*on && widget.key_focus(cx) {
             cx.set_key_focus(Area::Empty);
             released = true;
@@ -94,9 +102,7 @@ pub fn active_control(
 ) -> bool {
     // a widget never drawn has an empty area, which is also nobody's focus
     let drawn = |widget: &WidgetRef| !widget.area().is_empty();
-    let holder = stops
-        .iter()
-        .position(|(_, _, w)| drawn(w) && w.key_focus(cx));
+    let holder = stops.iter().position(|(.., w)| drawn(w) && w.key_focus(cx));
     if active == seen {
         let now = holder.map(|at| names[at]);
         if active.as_deref() != now {
@@ -105,11 +111,11 @@ pub fn active_control(
         }
         return false;
     }
-    let states: Vec<(bool, bool)> = stops.iter().map(|(on, _, w)| (*on, drawn(w))).collect();
+    let states: Vec<(bool, bool)> = stops.iter().map(|(on, .., w)| (*on, drawn(w))).collect();
     let asked = asked(active.as_deref(), names, &states);
     let released = matches!(asked, Asked::Release);
     match asked {
-        Asked::Take(at) => stops[at].2.set_key_focus(cx),
+        Asked::Take(at) => give_keyboard(cx, &stops[at]),
         Asked::Release if holder.is_some() => cx.set_key_focus(Area::Empty),
         Asked::Release => {}
         Asked::Refuse => active.clone_from(seen),

@@ -218,6 +218,8 @@ pub struct PointerRouter {
     touch: FormTouch,
     touch_control: Option<usize>,
     suppress_click: bool,
+    /// Whether a menu is open over the controls.
+    covered: bool,
 }
 
 fn pointer_hit(
@@ -251,6 +253,18 @@ fn topmost(at: DVec2, rects: &[(usize, Rect)]) -> Option<(usize, Rect)> {
 }
 
 impl PointerRouter {
+    /// Says whether a menu is open over the controls: what is pressed then is the menu,
+    /// not the control under it.
+    pub fn cover(&mut self, covered: bool) {
+        self.covered = covered;
+    }
+
+    /// The control the pointer is on at `at`.
+    fn under(&self, at: DVec2, rects: &[(usize, Rect)]) -> Option<usize> {
+        let found = topmost(at, rects).filter(|_| !self.covered);
+        found.map(|(control, _)| control)
+    }
+
     #[note("events-pointerrouter-route-at")]
     pub fn route_at(
         &mut self,
@@ -267,7 +281,7 @@ impl PointerRouter {
                 .unwrap_or_default();
             at - r
         };
-        let under = topmost(at, rects).map(|(i, _)| i);
+        let under = self.under(at, rects);
         let mut out = Vec::new();
         match raw {
             Raw::Down => {
@@ -353,7 +367,7 @@ impl PointerRouter {
             match step.kind {
                 TouchStepKind::Down => {
                     self.suppress_click = false;
-                    let under = topmost(step.at, rects).map(|(i, _)| i);
+                    let under = self.under(step.at, rects);
                     self.touch_control = under;
                     self.pressed = under;
                     if let Some(i) = under {
@@ -409,9 +423,7 @@ impl PointerRouter {
                                     step.modifiers,
                                 ));
                             }
-                            Some(Gesture::Tap)
-                                if topmost(step.at, rects).map(|(c, _)| c) == Some(i) =>
-                            {
+                            Some(Gesture::Tap) if self.under(step.at, rects) == Some(i) => {
                                 out.push(pointer_hit(
                                     rects,
                                     i,
