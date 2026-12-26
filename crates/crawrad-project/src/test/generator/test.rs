@@ -725,6 +725,22 @@ fn plan_with_locales_directory_adds_locales_module_to_plan() {
     assert!(locales_file.conteudo.contains("\"form_main.btn_ok.text\""));
     assert!(locales_file.conteudo.contains("\"OK\""));
 
+    // 3. `cargo fmt --check` has nothing to say about what was written
+    std::fs::write(root.join("src/a_form.crawform"), "{}").unwrap();
+    let makepad = crawrad_codegen::AlvoGerador::Makepad;
+    generate_for_new_project_with(&root, &doc, makepad).expect("written");
+    // the user's files are the user's to format
+    for form in ["form_main.rs", "a_form.rs", "a_form.designer.rs"] {
+        std::fs::write(root.join("src").join(form), "// mine\n").unwrap();
+    }
+    let out = std::process::Command::new("rustfmt")
+        .args(["--check", "--edition", "2024"])
+        .arg(root.join("src/main.rs"))
+        .output()
+        .expect("rustfmt runs");
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{said}");
+
     let _ = std::fs::remove_dir_all(&root);
 }
 

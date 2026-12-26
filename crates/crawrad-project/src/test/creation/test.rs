@@ -58,7 +58,7 @@ fn the_first_form_is_form_main_then_the_first_free_number() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let name = || crate::creation::new_form_name(&dir);
-    assert_eq!(name(), ("form_main".to_string(), "Form1".to_string()));
+    assert_eq!(name(), ("form_main".to_string(), "FormMain".to_string()));
     std::fs::write(dir.join("form_main.crawform"), "{}").unwrap();
     assert_eq!(name(), ("form_1".to_string(), "Form1".to_string()));
     std::fs::write(dir.join("form_1.crawform"), "{}").unwrap();

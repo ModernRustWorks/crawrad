@@ -3,6 +3,7 @@
 
 use super::*;
 use crawrad_note::note;
+use crawrad_runtime_makepad::window::pressed_outside;
 
 impl MatchEvent for IdeApp {
     fn handle_startup(&mut self, cx: &mut Cx) {
@@ -164,6 +165,7 @@ impl AppMain for IdeApp {
             return;
         }
         if self.match_event_with_draw_2d(cx, event).is_ok() {
+            self.fit_title(cx);
             return;
         }
         let canvas = self.canvas();
@@ -191,20 +193,12 @@ impl AppMain for IdeApp {
             if self.open_menu.is_some() && !self.point_in_menu(cx, md.abs) {
                 self.close_menu(cx);
             }
-            if self.complete.aberto {
-                let c_container = self.painel(Panel::Design).widget(id!(code_container));
-                let comp_box = c_container.view(id!(completion_box));
-                if comp_box.visible() {
-                    let box_rect = comp_box.area().rect(cx);
-                    if box_rect.size.x > 10.0
-                        && box_rect.size.y > 10.0
-                        && !box_rect.contains(md.abs)
-                    {
-                        self.complete.aberto = false;
-                        self.draw_autocomplete(cx);
-                        self.ui.redraw(cx);
-                    }
-                }
+            let code = self.painel(Panel::Design).widget(id!(code_container));
+            let list = code.view(id!(completion_box));
+            if self.complete.aberto && pressed_outside(cx, &list, md.abs) {
+                self.complete.aberto = false;
+                self.draw_autocomplete(cx);
+                self.ui.redraw(cx);
             }
             // the history list closes on a click outside it and its clock button
             let (chat, at) = (self.painel(Panel::Chat), md.abs);
@@ -230,12 +224,7 @@ impl AppMain for IdeApp {
             ];
             for (popup_id, anchor) in anchors {
                 let popup = self.painel(Panel::Chat).view(popup_id);
-                let rect = popup.area().rect(cx);
-                let outside_popup =
-                    rect.size.x > 10.0 && rect.size.y > 10.0 && !rect.contains(md.abs);
-                let outside_anchor =
-                    !(anchor.size.x > 0.0 && anchor.size.y > 0.0 && anchor.contains(md.abs));
-                if popup.visible() && outside_popup && outside_anchor {
+                if pressed_outside(cx, &popup, md.abs) && !anchor.contains(md.abs) {
                     popup.set_visible(cx, false);
                     self.painel(Panel::Chat).redraw(cx);
                 }

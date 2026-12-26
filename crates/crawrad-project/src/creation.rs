@@ -470,7 +470,7 @@ pub fn new_form_name(folder: &Path) -> (String, String) {
         entries.any(|e| e.is_ok_and(|e| e.path().extension().is_some_and(|x| x == "crawform")))
     });
     if !has_form {
-        return ("form_main".to_string(), "Form1".to_string());
+        return ("form_main".to_string(), "FormMain".to_string());
     }
     let idx = (1..)
         .find(|i| !folder.join(format!("form_{i}.crawform")).exists())

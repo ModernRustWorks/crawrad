@@ -16,6 +16,7 @@ mod form_main;
 // day something goes wrong.
 // `pub`, the same as the Makepad target: the box types it carries (`Color`,
 // `Font`, ...) are API for YOUR code, not only for the designer's.
+#[rustfmt::skip]
 #[path = "form_main.designer.rs"]
 pub mod form_main_designer;
 
