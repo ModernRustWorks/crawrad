@@ -511,9 +511,20 @@ pub struct FocusRouter {
     /// only a CHANGE of it moves the focus, so a press on a panel is not
     /// undone by the edit that keeps the keyboard.
     key_focus: Option<usize>,
+    /// The form left the keyboard with nobody: told at the next event.
+    left: bool,
 }
 
 impl FocusRouter {
+    /// The form's code left the keyboard with nobody. The control that had the
+    /// focus gets its `Exit` at the next event, and hears no more keys.
+    ///
+    /// The keyboard going away by itself is another thing, and changes
+    /// nothing: a drop-down list takes it while it is open.
+    pub fn leave(&mut self) {
+        self.left = true;
+    }
+
     #[note("events-focusrouter-focused")]
     pub fn focused(&self) -> Option<usize> {
         self.focused
@@ -548,6 +559,12 @@ impl FocusRouter {
             modifiers,
         };
         let mut out = Vec::new();
+        if std::mem::take(&mut self.left)
+            && let Some(old) = self.focused.take()
+        {
+            self.key_focus = key_focus;
+            out.push(hit(old, Focus::Exit, KeyModifiers::default()));
+        }
         for p in pointer {
             if p.kind == Pointer::Down && focusable.contains(&p.control) {
                 for (c, k) in self.focus(p.control) {

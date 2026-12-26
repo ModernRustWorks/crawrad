@@ -445,3 +445,22 @@ fn form_touch_recognises_gestures_and_ignores_second_finger() {
         Some((Gesture::Swipe(SwipeDirection::Right), dvec2(80.0, 12.0)))
     );
 }
+
+/// **A form that leaves the keyboard with nobody tells who had it**, once; and
+/// a drop-down list that takes it for a while does not.
+#[test]
+fn leaving_the_keyboard_tells_the_one_that_had_it() {
+    let mut f = FocusRouter::default();
+    let _ = f.route(&Event::Pause, &[], &[1, 2], Some(1));
+    assert!(f.route(&Event::Pause, &[], &[1, 2], None).is_empty());
+    let _ = f.route(&Event::Pause, &[], &[1, 2], Some(1));
+    f.leave();
+    let told = f.route(&Event::Pause, &[], &[1, 2], None);
+    assert_eq!(told.len(), 1);
+    assert_eq!((told[0].control, told[0].kind), (1, Focus::Exit));
+    assert_eq!(f.focused(), None);
+    assert!(f.route(&Event::Pause, &[], &[1, 2], None).is_empty());
+    // and it can come back
+    let back = f.route(&Event::Pause, &[], &[1, 2], Some(1));
+    assert_eq!(back[0].kind, Focus::Enter);
+}

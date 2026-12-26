@@ -105,6 +105,15 @@ pub fn active_control_call(
     Ok((call, field))
 }
 
+/// `call`, of [`active_control_call`], in a form that hears who has the focus:
+/// when the form leaves the keyboard with nobody, the one that had it is told.
+pub fn and_leave(call: &str) -> String {
+    let Some(call) = call.trim().strip_suffix(';') else {
+        return String::new();
+    };
+    format!("        if {call} {{\n            self.crawrad_focus.leave();\n        }}\n")
+}
+
 #[note("targets-makepad-tab-order-tab-key-call")]
 pub fn tab_key_call(
     reg: &crawrad_registry::Registry,

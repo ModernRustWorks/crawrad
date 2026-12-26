@@ -9,7 +9,7 @@
 
 use crawrad_doc::{Command, Transaction};
 use crawrad_ir::{Color, Document, Node, NodeId, Rect, Value};
-use crawrad_registry::{PlatformFamily, Registry};
+use crawrad_registry::{DRAWING, PlatformFamily, Registry, SEE_THROUGH};
 
 /// Form width threshold below which a mobile form is treated as a phone screen.
 const PHONE_FORM_WIDTH: f32 = 600.0;
@@ -288,7 +288,7 @@ impl Checker<'_> {
             for (b, rb) in &kids[i + 1..] {
                 let w = (ra.x + ra.w).min(rb.x + rb.w) - ra.x.max(rb.x);
                 let h = (ra.y + ra.h).min(rb.y + rb.h) - ra.y.max(rb.y);
-                if w < 1.0 || h < 1.0 {
+                if w < 1.0 || h < 1.0 || self.drawn_together((a, ra), (b, rb)) {
                     continue;
                 }
                 out.push(Finding {
@@ -306,6 +306,23 @@ impl Checker<'_> {
                 });
             }
         }
+    }
+
+    /// Whether `over` was put on `under` on purpose: a control on a drawing it
+    /// is all inside of, a drawing on a control, or one that shows what is under
+    /// it over all of a control. That is how a picture gets marks and a card
+    /// gets a face.
+    fn drawn_together(&self, under: (&Node, &Rect), over: (&Node, &Rect)) -> bool {
+        let inside = |i: &Rect, o: &Rect| {
+            i.x >= o.x && i.y >= o.y && i.x + i.w <= o.x + o.w && i.y + i.h <= o.y + o.h
+        };
+        let offers = |n: &Node, what: &str| {
+            let desc = self.reg.get(&n.class);
+            desc.is_some_and(|desc| desc.answers_to(what))
+        };
+        let drawing = offers(under.0, DRAWING) || offers(over.0, DRAWING);
+        (drawing && inside(over.1, under.1))
+            || (offers(over.0, SEE_THROUGH) && inside(under.1, over.1))
     }
 
     /// The colour `key` resolves to: its own, unless `parent_key` says the

@@ -10,6 +10,7 @@ pub fn image() -> ComponentDesc {
         palette: "Additional",
         prefix: "img",
         size: (105.0, 105.0),
+        provides: [crate::DRAWING],
         base: control_props(),
         props: [
             Props::picture(Picture::empty()),

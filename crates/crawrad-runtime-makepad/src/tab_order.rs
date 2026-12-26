@@ -91,7 +91,7 @@ pub fn active_control(
     names: &[&str],
     seen: &mut Option<String>,
     active: &mut Option<String>,
-) {
+) -> bool {
     // a widget never drawn has an empty area, which is also nobody's focus
     let drawn = |widget: &WidgetRef| !widget.area().is_empty();
     let holder = stops
@@ -103,17 +103,20 @@ pub fn active_control(
             *active = now.map(str::to_string);
             seen.clone_from(active);
         }
-        return;
+        return false;
     }
     let states: Vec<(bool, bool)> = stops.iter().map(|(on, _, w)| (*on, drawn(w))).collect();
-    match asked(active.as_deref(), names, &states) {
+    let asked = asked(active.as_deref(), names, &states);
+    let released = matches!(asked, Asked::Release);
+    match asked {
         Asked::Take(at) => stops[at].2.set_key_focus(cx),
         Asked::Release if holder.is_some() => cx.set_key_focus(Area::Empty),
         Asked::Release => {}
         Asked::Refuse => active.clone_from(seen),
-        Asked::Wait => return,
+        Asked::Wait => return false,
     }
     seen.clone_from(active);
+    released
 }
 
 #[note("tab-order-next")]

@@ -10,6 +10,7 @@ pub fn paint_box() -> ComponentDesc {
         palette: "Additional",
         prefix: "pbx",
         size: (105.0, 105.0),
+        provides: [crate::DRAWING, crate::SEE_THROUGH],
         // Drawn on its parent (classic RAD's `TGraphicControl`): it never
         // takes the focus, so it has no place in the Tab sequence.
         base: control_props(),
