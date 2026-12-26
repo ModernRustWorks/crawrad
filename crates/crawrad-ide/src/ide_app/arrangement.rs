@@ -23,6 +23,7 @@ impl IdeApp {
             d.load_state(cx, arranjo);
         }
         self.remake_editor = self.host.center().is_text();
+        self.editavel = self.editavel.take().filter(|_| self.remake_editor);
         self.repovoar_paineis(cx);
     }
 

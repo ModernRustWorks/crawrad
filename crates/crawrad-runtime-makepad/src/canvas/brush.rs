@@ -379,6 +379,7 @@ pub struct Brush<'a, 'b, 'c> {
     /// The light page: every role colour goes through
     /// [`light_page_ink`] before it reaches a shader.
     light: bool,
+    picture_alpha: f32,
 }
 
 impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
@@ -393,6 +394,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
             font_color: None,
             face: Face::Regular,
             light: false,
+            picture_alpha: 1.0,
         }
     }
 
@@ -421,6 +423,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
             font_color: None,
             face: Face::Regular,
             light: false,
+            picture_alpha: 1.0,
         }
     }
 
@@ -807,6 +810,11 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
         painted
     }
 
+    /// How much shows of the pictures painted from here on: 1 is all, 0 is nothing.
+    pub fn set_picture_alpha(&mut self, alpha: f32) {
+        self.picture_alpha = alpha;
+    }
+
     #[note("canvas-brush-brush-picture-part")]
     pub fn picture_part(&mut self, r: Rect, bytes: &[u8], part: [f32; 4]) -> bool {
         if bytes.is_empty() || r.size.x < 1.0 || r.size.y < 1.0 {
@@ -820,7 +828,8 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                 if atlas.uv_of(bytes).is_none() {
                     return false;
                 }
-                probe.mark(Layer::Picture, r, [1.0; 4], None, None, None);
+                let shade = [1.0, 1.0, 1.0, self.picture_alpha];
+                probe.mark(Layer::Picture, r, shade, None, None, None);
                 true
             }
             Surface::Gpu { cx, p } => {
@@ -840,6 +849,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                     z: sub_w,
                     w: sub_h,
                 };
+                p.picture.alpha = self.picture_alpha;
                 p.picture.draw_abs(cx, r);
                 true
             }

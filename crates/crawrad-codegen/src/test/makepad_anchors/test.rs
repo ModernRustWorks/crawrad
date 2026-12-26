@@ -319,25 +319,9 @@ fn an_anchored_speed_button_carries_its_glyph() {
     );
     let c = call(&d).method;
     assert!(
-        c.contains("bounds::place_glyph(cx, &self.ui.widget(id!(sbt_glyph))"),
+        c.contains("place(cx, &self.ui.widget(id!(sbt_glyph)), now);"),
         "{c}"
     );
-    // The new button carries a caption, so its glyph stays beside it...
-    assert!(c.contains("now, false);"), "{c}");
-    // ...and an icon-only one has it centred (#406).
-    let mut bare = form();
-    add(
-        &mut bare,
-        "form_main",
-        "SpeedButton",
-        "sbt",
-        &[
-            ("anchors", anchors(true, false, false, true)),
-            ("text", crawrad_ir::Value::Str(String::new())),
-        ],
-    );
-    let c = call(&bare).method;
-    assert!(c.contains("now, true);"), "{c}");
 
     let mut d_btn = form();
     add(
@@ -348,7 +332,7 @@ fn an_anchored_speed_button_carries_its_glyph() {
         &[("anchors", anchors(true, false, false, true))],
     );
     let c_btn = call(&d_btn).method;
-    assert!(!c_btn.contains("place_glyph"), "{c_btn}");
+    assert!(!c_btn.contains("_glyph"), "{c_btn}");
 }
 
 #[test]

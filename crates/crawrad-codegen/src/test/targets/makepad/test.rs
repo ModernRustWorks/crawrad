@@ -1516,6 +1516,13 @@ fn the_buttons_with_a_glyph_take_their_font_and_colour_in_makepad() {
             designer.contains(&format!("self.form.{name}.font.size")),
             "{name}"
         );
+        // The unseen copy of the caption keeps the button's font, and no colour
+        let room = format!("let text = self.ui.widget(id!({name}_glyph.room));");
+        let after = designer.split_once(&room).expect("the room").1;
+        let lines: Vec<&str> = after.lines().skip(1).take(3).collect();
+        assert!(lines[0].contains("look::font_size"), "{lines:?}");
+        assert!(lines[1].contains("faces::apply"), "{lines:?}");
+        assert_eq!(lines[2].trim(), "}", "{lines:?}");
     }
     let painted = |name: &str| {
         let call = format!("look::button(cx, &self.ui.widget(id!({name})), rgba)");

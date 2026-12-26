@@ -1644,6 +1644,12 @@ const PNG_8X4: &[u8] = &[
 ];
 
 fn picture_marks(class: &str, rect: RectIr, props: &[(&str, Value)]) -> Vec<Rect> {
+    let marks = picture_paint(class, rect, props);
+    marks.into_iter().map(|(rect, _)| rect).collect()
+}
+
+/// Each picture painted: where, and how much of it shows.
+fn picture_paint(class: &str, rect: RectIr, props: &[(&str, Value)]) -> Vec<(Rect, f32)> {
     let doc = documento_de_um_no(class, rect, props);
     let mut rt = MakepadRuntime::new();
     rt.open(&doc).expect("opens");
@@ -1657,8 +1663,20 @@ fn picture_marks(class: &str, rect: RectIr, props: &[(&str, Value)]) -> Vec<Rect
         .marks()
         .iter()
         .filter(|m| m.layer == Layer::Picture)
-        .map(|m| m.rect)
+        .map(|m| (m.rect, m.color[3]))
         .collect()
+}
+
+/// The glyph of a button that is off is as faint as its caption.
+#[test]
+fn the_glyph_of_a_button_that_is_off_is_faint() {
+    for (enabled, shows) in [(true, 1.0), (false, crate::glyph::OFF_ALPHA)] {
+        let glyph = Value::Picture(crawrad_ir::Picture::from_bytes(PNG_8X4.to_vec()));
+        let props = [("glyph", glyph), ("enabled", Value::Bool(enabled))];
+        let rect = RectIr::new(10.0, 10.0, 96.0, 34.0);
+        let painted = picture_paint("BitBtn", rect, &props);
+        assert_eq!(painted[0].1, shows, "{enabled}");
+    }
 }
 
 /// #544: an Image paints its picture by the generated app's rules — its own
@@ -1743,13 +1761,13 @@ fn a_bit_btn_shows_the_caption_of_its_kind() {
     ];
     let painted = picture_marks("BitBtn", RectIr::new(10.0, 10.0, 96.0, 34.0), &props);
     assert_eq!(
-        painted[0].pos.x, 15.0,
-        "beside the caption, not in the middle"
+        painted[0].pos.x, 41.0,
+        "centred with the caption, not alone"
     );
 }
 
-/// The designer puts the glyph where the app does: in the middle of a button with no
-/// caption, and at the left of one that has it.
+/// The designer puts the glyph where the app does: in the middle of the button, with
+/// its caption when there is one.
 #[test]
 fn a_glyph_sits_on_the_canvas_where_the_app_puts_it() {
     let square = |caption: &str| {
@@ -1767,7 +1785,8 @@ fn a_glyph_sits_on_the_canvas_where_the_app_puts_it() {
             let rect = RectIr::new(10.0, 10.0, width, 34.0);
             let painted = picture_marks(class, rect, &square(caption));
             let button = (10.0, 10.0, f64::from(width), 34.0);
-            let (x, y) = crate::anchors::glyph_origin(button, caption.is_empty());
+            let (x, y) =
+                crate::anchors::glyph_origin(button, caption.len() as f64 * PROBE_CHAR_WIDTH);
             assert_eq!(
                 (painted[0].pos.x, painted[0].pos.y),
                 (x, y),

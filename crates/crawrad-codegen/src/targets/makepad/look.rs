@@ -13,9 +13,9 @@ use crawrad_note::note;
 #[note("targets-makepad-look-look")]
 const LOOK: &[(&str, &str, Option<bool>, &str)] = &[
     ("Button", "", Some(false), "Pressable"),
-    ("BitBtn", "", Some(false), "Pressable"),
+    ("BitBtn", ",*glyph:Unseen", Some(false), "Pressable"),
     // as the classic one, it has a Font and no Color
-    ("SpeedButton", "", None, "Pressable"),
+    ("SpeedButton", ",*glyph:Unseen", None, "Pressable"),
     ("Label", "{f}_text", Some(true), "Plain"),
     ("Edit", "", Some(false), "Pressable"),
     ("MaskEdit", "", Some(false), "Pressable"),
@@ -66,6 +66,8 @@ fn text_paths(doc: &Document, node: &Node, f: &str, text: &str) -> Vec<String> {
                 .collect()
         }
         "-" => Vec::new(),
+        // the room its caption takes beside the picture
+        "*glyph" => vec![format!("{f}_glyph.room")],
         "*status" => {
             let mut paths = vec![format!("{f}.lbl")];
             let panels = node
@@ -164,9 +166,13 @@ fn styled(
             s.push_str(&format!(
                 "            let text = self.ui.widget(id!({path}));\n\
                  \x20           crawrad_runtime_makepad::look::font_size(cx, &text, size);\n\
-                 \x20           crawrad_runtime_makepad::faces::apply(cx, &text, {face});\n\
-                 \x20           crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::{states});\n"
+                 \x20           crawrad_runtime_makepad::faces::apply(cx, &text, {face});\n"
             ));
+            if *states != "Unseen" {
+                s.push_str(&format!(
+                    "            crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::{states});\n"
+                ));
+            }
         }
         s.push_str("        }\n");
     }

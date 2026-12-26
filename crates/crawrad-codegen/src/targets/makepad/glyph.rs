@@ -2,7 +2,7 @@
 //! `SpeedButton` — and a `ToolBar`'s `Flat` and `ShowCaptions` for the
 //! buttons on it.
 //!
-//! The picture is a sibling view `<field>_glyph` over the button's left edge
+//! The picture is in a sibling view `<field>_glyph` over the whole button
 //! (`crawrad_runtime_makepad::glyph`); the button keeps every click.
 
 use super::components::codegen::AppState;
@@ -23,20 +23,20 @@ pub fn tool_bar_of(doc: &Document, node: &Node) -> Result<Option<String>, Erro> 
 }
 
 #[note("targets-makepad-glyph-dsl")]
-pub fn dsl(field: &str, (x, y, w, h): (f32, f32, f32, f32), centred: bool) -> String {
-    let left = if centred {
-        x + ((w - SIDE) / 2.0).max(0.0)
-    } else {
-        x + 5.0
-    };
-    let top = y + ((h - SIDE) / 2.0).max(0.0);
+pub fn dsl(field: &str, (x, y, w, h): (f32, f32, f32, f32)) -> String {
+    let pos = super::layout::posicao(x, y);
     format!(
         "            {field}_glyph = <View> {{\n\
          \x20               visible: false\n\
-         \x20               margin: {{ left: {left:.1}, top: {top:.1} }}\n\
-         \x20               width: {SIDE:.1}, height: {SIDE:.1}\n\
-         \x20               clip_x: true, clip_y: true\n\
-         \x20               img = <Image> {{ width: {SIDE:.1}, height: {SIDE:.1}, fit: Stretch }}\n\
+         \x20               {pos}\n\
+         \x20               width: {w}, height: {h}\n\
+         \x20               flow: Right, align: {{ x: 0.5, y: 0.5 }}\n\
+         \x20               pic = <View> {{\n\
+         \x20                   width: {SIDE:.1}, height: {SIDE:.1}\n\
+         \x20                   clip_x: true, clip_y: true\n\
+         \x20                   img = <Image> {{ width: {SIDE:.1}, height: {SIDE:.1}, fit: Stretch }}\n\
+         \x20               }}\n\
+         \x20               room = <Label> {{ width: Fit, height: Fit, margin: 0.0, padding: 0.0, draw_text: {{ color: #0000, text_style: {{ font_size: 9.0 }} }}, text: \"\" }}\n\
          \x20           }}\n"
     )
 }

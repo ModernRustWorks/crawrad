@@ -400,3 +400,26 @@ fn a_field_has_the_themes_corner() {
         assert_eq!(crate::shared_geometry::FIELD_RADIUS, corner * 2.0);
     }
 }
+
+/// The outline of a field has one colour all around in every state: with a gradient,
+/// the top of a field lost its line in the form as soon as it had the keyboard.
+#[test]
+fn the_outline_of_a_field_is_whole_in_every_state() {
+    for (name, theme) in [
+        ("dark", include_str!("../../theme_dark.rs")),
+        ("light", include_str!("../../theme_light.rs")),
+    ] {
+        let states: Vec<(&str, &str)> = theme
+            .lines()
+            .filter_map(|line| {
+                let token = line.trim().strip_prefix("pub THEME_COLOR_BEVEL_INSET_2")?;
+                token.split_once(" = ")
+            })
+            .collect();
+        assert_eq!(states.len(), 8, "{name}");
+        for (state, value) in states {
+            let first = format!("(THEME_COLOR_BEVEL_INSET_1{state})");
+            assert_eq!(value, first, "{name}{state}");
+        }
+    }
+}

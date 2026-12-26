@@ -10,6 +10,7 @@ use crate::canvas::atlas::fit_rect;
 use crate::components::button::button_face;
 use crate::components::comum::*;
 use crate::components::{ComponentDrawing, Scene, text_color};
+use crate::glyph::{GAP, OFF_ALPHA};
 use crawrad_ir::bit_btn::kind_caption;
 use crawrad_note::note;
 
@@ -53,7 +54,8 @@ pub(crate) fn glyph_room(p: &mut Brush, c: &MakepadCtl, button: Rect, caption: &
     // The generated app's own sum, made in its pixels and brought to the canvas scale
     let scale = p.medida(1.0);
     let size = button.size / scale;
-    let (left, _) = glyph_origin((0.0, 0.0, size.x, size.y), caption.is_empty());
+    let written = p.measure(caption).x / scale;
+    let (left, _) = glyph_origin((0.0, 0.0, size.x, size.y), written);
     let slot = Rect {
         pos: makepad_widgets::dvec2(
             button.pos.x + left * scale,
@@ -72,14 +74,17 @@ pub(crate) fn glyph_room(p: &mut Brush, c: &MakepadCtl, button: Rect, caption: &
         let single_h = orig_h as f64;
         let target = fit_rect(slot, single_w, single_h, true, true, true);
         let part = [0.0, 0.0, 1.0 / num_glyphs as f32, 1.0];
+        p.set_picture_alpha(if c.enabled { 1.0 } else { OFF_ALPHA });
         painted = p.picture_part(target, bytes, part);
+        p.set_picture_alpha(1.0);
     }
     if !painted {
         p.rounded_box(slot, MAKEPAD_WIDGET_INPUT, MAKEPAD_BORDER, 1.0);
     }
-    let gap = side + p.medida(4.0);
+    let after = slot.pos.x + side + GAP * scale;
+    let right = (inner.pos.x + inner.size.x).min(after + written * scale);
     Rect {
-        pos: makepad_widgets::dvec2(inner.pos.x + gap, inner.pos.y),
-        size: makepad_widgets::dvec2((inner.size.x - gap).max(0.0), inner.size.y),
+        pos: makepad_widgets::dvec2(after, inner.pos.y),
+        size: makepad_widgets::dvec2((right - after).max(0.0), inner.size.y),
     }
 }

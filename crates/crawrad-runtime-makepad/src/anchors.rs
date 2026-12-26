@@ -80,36 +80,18 @@ pub fn place(
     );
 }
 
-/// Puts a button's glyph view where `glyph` puts it at design time — 5 px in
-/// from the button's left edge, centred on its height — but on the button's
-/// anchored rect, so the picture moves with its button (#393).
-#[note("anchors-place-glyph")]
-pub fn place_glyph(
-    cx: &mut Cx,
-    glyph: &WidgetRef,
-    button: (f64, f64, f64, f64),
-    a: Anchors,
-    grown: DVec2,
-    centred: bool,
-) {
-    let (left, top) = glyph_origin(rect(button, a, grown), centred);
-    glyph.apply_over(cx, live! { margin: { left: (left), top: (top) } });
-}
-
-/// Where a 16 px glyph sits on a button rect: 5 px in beside a caption, or
-/// centred when the button has none (#406); always centred on the height.
+/// Where a 16 px glyph sits on a button rect: with its `caption`, that many pixels
+/// wide, the two are centred together; alone it takes the middle (#406).
 #[note("anchors-glyph-origin")]
-pub fn glyph_origin(button: (f64, f64, f64, f64), centred: bool) -> (f64, f64) {
+pub fn glyph_origin(button: (f64, f64, f64, f64), caption: f64) -> (f64, f64) {
+    use crate::glyph::{GAP, SIDE};
     let (x, y, w, h) = button;
-    let left = if centred {
-        x + ((w - GLYPH_SIDE) / 2.0).max(0.0)
-    } else {
-        x + 5.0
-    };
-    (left, y + ((h - GLYPH_SIDE) / 2.0).max(0.0))
+    let beside = if caption > 0.0 { GAP + caption } else { 0.0 };
+    (
+        x + ((w - SIDE - beside) / 2.0).max(0.0),
+        y + ((h - SIDE) / 2.0).max(0.0),
+    )
 }
-
-const GLYPH_SIDE: f64 = 16.0;
 
 #[cfg(test)]
 #[path = "test/anchors/test.rs"]
