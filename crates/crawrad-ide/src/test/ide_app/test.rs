@@ -171,6 +171,23 @@ fn the_ide_loads_the_four_faces_a_form_can_ask_for() {
     assert_ne!(family(&mut cx, Face::Bold), family(&mut cx, Face::Regular));
 }
 
+/// The panels move while a form is in front: the editor behind it is made again,
+/// empty, and that is not what was typed in the file it had. Save All wrote it.
+#[test]
+fn moving_the_panels_over_a_form_leaves_the_file_behind_it_alone() {
+    use crate::ide_app::source::Center;
+
+    let (mut cx, mut app) = create_test_ide_app();
+    app.host.set_center(Center::Design);
+    app.editavel = Some(std::path::PathBuf::from("main.rs"));
+    app.load_state(&mut cx, super::IdeApp::arranjo_padrao());
+    // The view is only there once drawn, so what is held here is whose text it is
+    assert_eq!(
+        app.editavel, None,
+        "an empty editor is still read as this file"
+    );
+}
+
 #[test]
 fn test_harness_isolates_config_from_real_ide_state() {
     let (_cx, _app) = create_test_ide_app();

@@ -19,3 +19,5 @@ limitation, and the codebase accepts it rather than working around it: three lin
 borrowing are worth less than a fork.
 
 The panels are filled again right after: see [`Self::remake_editor_view`].
+Behind a form nobody fills the new editor, so no file is in it any more: read
+as one, its empty text became that file's buffer, and Save All wrote it.

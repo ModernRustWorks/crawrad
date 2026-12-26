@@ -127,8 +127,7 @@ live_design! {
             border_color_1: (CRAWRAD_DIVISOR)
             border_color_1_hover: (CRAWRAD_BORDA_CONTROLE)
             border_color_1_active: (CRAWRAD_TEXTO_PRIMARIO)
-            // A line of one pixel around a plain fill. The outline Makepad strokes over a
-            // corner of almost no radius could take the whole tab: a white box at 150%.
+            // Makepad's own outline, over so small a corner, could take the whole tab
             fn of_state(self, rest: vec4, hover: vec4, active: vec4) -> vec4 {
                 return mix(rest, mix(mix(rest, hover, self.hover), active, max(self.active, self.focus)), 1.0 - self.disabled);
             }
