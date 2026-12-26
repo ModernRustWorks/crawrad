@@ -10,11 +10,12 @@ tags: []
 signature: "pub fn focused (cx : & Cx , tab : & WidgetRef) -> bool"
 ---
 
-Checks whether the `tab` button widget currently holds keyboard focus.
+Whether the widget `tab`, a tab button or any other, has the keyboard.
 
-Whether the `tab` button holds the key focus (#139). Before the first
-draw a widget has no area, and an empty area would match a keyboard that
-holds no focus at all.
+Who asks `key_focus` of makepad gets a wrong answer before the first draw: the
+widget has no area then, and an empty area is also what the keyboard holds when
+nobody has it (#139). A control that was off, in a hidden page, passed for who had
+the keyboard, and took it from everyone. All of this crate asks here.
 
 # Examples
 

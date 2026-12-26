@@ -11,6 +11,8 @@
 use crawrad_note::note;
 use makepad_widgets::*;
 
+use crate::tabs::focused;
+
 #[note("tab-order-tabstop")]
 pub type TabStop = (bool, bool, bool, WidgetRef);
 
@@ -23,7 +25,7 @@ pub fn tab_key(cx: &mut Cx, stops: &[TabStop], event: &Event) -> bool {
     if key.key_code != KeyCode::Tab || m.control || m.alt || m.logo {
         return false;
     }
-    let at = stops.iter().position(|(.., w)| w.key_focus(cx));
+    let at = stops.iter().position(|(.., w)| focused(cx, w));
     if at.is_some_and(|i| stops[i].1) {
         return false;
     }
@@ -58,7 +60,7 @@ fn give_keyboard(cx: &mut Cx, (_, _, selects, widget): &TabStop) {
 pub fn release_disabled(cx: &mut Cx, stops: &[TabStop]) -> bool {
     let mut released = false;
     for (on, .., widget) in stops {
-        if !*on && widget.key_focus(cx) {
+        if !*on && focused(cx, widget) {
             cx.set_key_focus(Area::Empty);
             released = true;
         }
@@ -100,9 +102,8 @@ pub fn active_control(
     seen: &mut Option<String>,
     active: &mut Option<String>,
 ) -> bool {
-    // a widget never drawn has an empty area, which is also nobody's focus
     let drawn = |widget: &WidgetRef| !widget.area().is_empty();
-    let holder = stops.iter().position(|(.., w)| drawn(w) && w.key_focus(cx));
+    let holder = stops.iter().position(|(.., w)| focused(cx, w));
     if active == seen {
         let now = holder.map(|at| names[at]);
         if active.as_deref() != now {

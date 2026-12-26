@@ -115,7 +115,7 @@ pub fn set_floating_label(
         return;
     }
 
-    let floats = input.key_focus(cx) || !text.is_empty();
+    let floats = crate::tabs::focused(cx, &input) || !text.is_empty();
     holder.set_visible(cx, floats);
     if floats {
         holder.label(id!(line)).set_text(cx, label_text);
@@ -196,7 +196,7 @@ pub fn step_date_time_input(
     if key.key_code != KeyCode::ArrowUp && key.key_code != KeyCode::ArrowDown {
         return false;
     }
-    if !input.key_focus(cx) || input.is_read_only() {
+    if !crate::tabs::focused(cx, input) || input.is_read_only() {
         return false;
     }
     let up = key.key_code == KeyCode::ArrowUp;

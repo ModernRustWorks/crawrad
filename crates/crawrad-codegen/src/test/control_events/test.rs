@@ -107,7 +107,7 @@ fn the_keyboard_goes_to_the_control_that_has_the_focus() {
     assert!(
         h.contains("self.crawrad_focus.route(event, &hits, &[0], crawrad_key_focus)")
             && h.contains("(0usize, self.ui.widget(id!(")
-            && h.contains(".find(|(_, w)| w.key_focus(cx))"),
+            && h.contains(".find(|(_, w)| crawrad_runtime_makepad::tabs::focused(cx, w))"),
         "the Button can take the focus: {h}"
     );
     assert!(
