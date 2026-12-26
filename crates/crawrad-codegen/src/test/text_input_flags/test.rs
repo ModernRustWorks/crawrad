@@ -108,10 +108,9 @@ fn enabled_reaches_every_widget_and_guards_its_events() {
         );
         assert!(code.contains(&apply), "{apply}\n{code}");
     }
-    // a disabled box shows its tick only when it is checked (Makepad draws it always)
-    assert!(code.contains(
-        "crawrad_runtime_makepad::enabled::disabled_mark(cx, &self.ui, id!(chk_opt_box), self.form.chk_opt.checked);"
-    ));
+    // The box is faded by the layer over it alone: twice, it could not be read
+    assert!(code.contains("id!(chk_opt_dim)).set_visible"));
+    assert!(!code.contains("id!(chk_opt_box), self.form.chk_opt.enabled"));
     // The dispatch: the CheckBox's change reaches the form only while it is
     // enabled AND not read-only. The two ride one seam because for a box the
     // action IS the change, but they are not the same idea: `Enabled` also

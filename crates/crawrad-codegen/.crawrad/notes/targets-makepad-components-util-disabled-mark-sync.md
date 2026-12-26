@@ -12,7 +12,7 @@ signature: "pub fn disabled_mark_sync (field : & str , widget : & str) -> String
 
 Emits synchronization code for disabled check box or radio button marks.
 
-A disabled CheckBox / RadioButton shows its mark only when it is checked
+A disabled RadioButton shows its mark only when it is checked
 (#431: Makepad 1.0.0 draws the disabled mark whatever the state — see
 `crawrad_runtime_makepad::enabled::disabled_mark`).
 

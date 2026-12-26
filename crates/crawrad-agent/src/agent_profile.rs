@@ -647,6 +647,12 @@ pub fn build_agent_invocation_args(
 
 #[note("agent-profile-resolve-binary-path")]
 pub fn resolve_binary_path(binary: &str) -> PathBuf {
+    // The tests of this crate never find an agent of the machine: one was asked for real
+    // in each run, with what that costs its owner, and one with no sign in never ended
+    #[cfg(test)]
+    if PROFILES.iter().any(|one| one.default_binary == binary) && !binary.is_empty() {
+        return PathBuf::from(format!("{binary}-is-not-asked-by-a-test"));
+    }
     let candidate = Path::new(binary);
 
     #[cfg(windows)]

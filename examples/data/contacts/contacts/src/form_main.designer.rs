@@ -644,13 +644,10 @@ live_design! {
             margin: {left: 24, top: 64}
             width: 592, height: 280
         }
-            grid1_dim = <View> {
+            grid1_dim = <CrawradDimLayer> {
                 margin: {left: 24, top: 64}
                 width: 592, height: 280
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
                 crawrad_tooltip = <Tooltip> {
                     content: <View> {

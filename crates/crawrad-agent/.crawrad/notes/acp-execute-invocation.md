@@ -16,7 +16,8 @@ Executes a CLI invocation, streaming prompt via stdin and capturing stdout/stder
 
 # Errors
 
-Returns an error if the process fails to spawn, stdin write fails, waiting fails, or exit status is non-zero.
+Returns an error if the process fails to spawn, stdin write fails, exit status is non-zero, or there is no answer
+in five minutes: the program is stopped then.
 
 # Examples
 

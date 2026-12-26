@@ -543,21 +543,15 @@ live_design! {
                     text: ""
                 }
             }
-            label1_dim = <View> {
+            label1_dim = <CrawradDimLayer> {
                 margin: {left: 24, top: 24}
                 width: 240, height: 20
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            label2_dim = <View> {
+            label2_dim = <CrawradDimLayer> {
                 margin: {left: 24, top: 104}
                 width: 400, height: 20
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
                 crawrad_tooltip = <Tooltip> {
                     content: <View> {

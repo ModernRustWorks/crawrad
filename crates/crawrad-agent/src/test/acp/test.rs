@@ -201,3 +201,45 @@ fn the_shelf_of_installed_agents_survives_a_save_and_load() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// An agent of the machine is never asked by a test, and none is waited for ever
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn no_test_finds_an_agent_of_the_machine() {
+    for binary in ["claude", "agy", "codex", "opencode"] {
+        assert!(!crate::agent_profile::resolve_binary_path(binary).exists());
+        assert!(AcpConfig::execute_cli_query(binary, "Hello").is_err());
+    }
+}
+
+#[test]
+fn a_program_that_does_not_end_is_stopped() {
+    let (program, args) = if cfg!(windows) {
+        ("ping", vec!["-n", "60", "127.0.0.1"])
+    } else {
+        ("sleep", vec!["60"])
+    };
+    let start = |args: &[&str]| {
+        let mut cmd = std::process::Command::new(program);
+        cmd.args(args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the program")
+    };
+    let asked = Instant::now();
+    let answer = output_within(start(&args), Duration::from_secs(1));
+    assert_eq!(answer.unwrap_err(), "no answer in 1 s");
+    assert!(asked.elapsed() < Duration::from_secs(20));
+    // One that ends is told whole
+    let short = if cfg!(windows) {
+        vec!["-n", "1", "127.0.0.1"]
+    } else {
+        vec!["0"]
+    };
+    let answer = output_within(start(&short), Duration::from_secs(20)).expect("it ended");
+    assert!(answer.status.success());
+    assert_eq!(answer.stdout.is_empty(), !cfg!(windows));
+}
