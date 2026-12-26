@@ -98,9 +98,7 @@ impl McpServer {
         args: &Value,
     ) -> ToolCallResult {
         let (a, gone) = crawrad_mcp::project_tool::delete_file(app.raiz_projeto().as_deref(), args);
-        if let Some(gone) = gone {
-            app.close_gone(cx, &[gone]);
-        }
+        app.close_gone(cx, &gone);
         self.audited("project.delete_file", args, a)
     }
 }

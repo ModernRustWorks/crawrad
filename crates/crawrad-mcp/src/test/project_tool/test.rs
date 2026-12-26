@@ -39,12 +39,19 @@ fn a_new_form_writes_both_files_and_delete_removes_one() {
     assert!(form.is_file() && root.join("src/form_two.rs").is_file());
     let ((_, outcome), gone) = delete_file(Some(&root), &json!({ "path": "src/form_two.rs" }));
     assert_eq!(outcome, "applied");
-    assert!(!gone.unwrap().exists() && form.is_file());
+    assert_eq!(gone, [root.join("src/form_two.rs")]);
+    assert!(!gone[0].exists() && form.is_file());
     let ((r, _), gone) = delete_file(Some(&root), &json!({ "path": "src/form_two.rs" }));
     assert_eq!(
         (r.data.unwrap()["code"].clone(), gone),
-        (json!("file-not-found"), None)
+        (json!("file-not-found"), Vec::new())
     );
+    // the form takes its code along
+    std::fs::write(form.with_extension("rs"), "").unwrap();
+    std::fs::create_dir_all(root.join("src/form_two")).unwrap();
+    let (_, gone) = delete_file(Some(&root), &json!({ "path": "src/form_two.crawform" }));
+    assert_eq!(gone.len(), 3);
+    assert_eq!(std::fs::read_dir(root.join("src")).unwrap().count(), 0);
     let (_, outcome) = get_tree(Some(root.clone()), &json!({}));
     assert_eq!(outcome, "applied");
     let _ = std::fs::remove_dir_all(&root);

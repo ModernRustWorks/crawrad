@@ -194,15 +194,17 @@ impl McpServer {
         cx: &mut Cx,
         args: &Value,
     ) -> ToolCallResult {
-        let path_buf = args.get("path").and_then(Value::as_str).map(PathBuf::from);
-        let exists = path_buf
-            .as_ref()
-            .is_some_and(|p| p.exists() || app.get_editor_buffer(p).is_some());
+        let path = PathBuf::from(args["path"].as_str().unwrap_or_default());
+        let exists = path.exists() || app.get_editor_buffer(&path).is_some();
         let path_str = match crawrad_mcp::edit::parse_editor_open_file_path(args, exists) {
             Ok(p) => p,
             Err(refused) => return self.audited("editor.open_file", args, refused),
         };
-        app.abrir_no_editor(cx, PathBuf::from(path_str));
+        if crawrad_project::form_file::is_form(&path) {
+            app.open_form_file(cx, Some(path));
+        } else {
+            app.abrir_no_editor(cx, path);
+        }
         self.record_audit("editor.open_file", args, "applied");
         crawrad_mcp::project_tool::open_file_result(path_str)
     }

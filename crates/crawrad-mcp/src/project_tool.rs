@@ -86,9 +86,11 @@ pub fn create_form(
 }
 
 /// The tests of this crate delete for real and leave the Recycle Bin alone.
-fn discard(file: &Path) -> std::io::Result<()> {
-    if file.is_dir() {
+fn discard(file: &Path, folder_too: bool) -> std::io::Result<()> {
+    if file.is_dir() && !folder_too {
         Err(std::io::Error::other("it is a folder, not a file"))
+    } else if cfg!(test) && file.is_dir() {
+        std::fs::remove_dir_all(file)
     } else if cfg!(test) {
         std::fs::remove_file(file)
     } else {
@@ -97,34 +99,33 @@ fn discard(file: &Path) -> std::io::Result<()> {
 }
 
 #[note("project-tool-delete-file")]
-pub fn delete_file(root: Option<&Path>, args: &Value) -> (Answer, Option<PathBuf>) {
+pub fn delete_file(root: Option<&Path>, args: &Value) -> (Answer, Vec<PathBuf>) {
     let Some(path_str) = cargo_tool::nonempty(args, "path") else {
-        return (missing("path"), None);
+        return (missing("path"), Vec::new());
     };
     let target = crate::project_tree::resolve(path_str, root);
     if !target.exists() {
         let said = format!("File '{path_str}' does not exist.");
         return (
             (ToolCallResult::error_text("file-not-found", said), "error"),
-            None,
+            Vec::new(),
         );
     }
-    if let Err(e) = discard(&target) {
-        return (
-            io_error(format!("Failed to delete file '{path_str}': {e}")),
-            None,
-        );
+    let mut gone = Vec::new();
+    for file in crawrad_ir::form_files::form_files(&target) {
+        if let Err(e) = discard(&file, file != target) {
+            let said = format!("Failed to delete file '{}': {e}", file.display());
+            return (io_error(said), gone);
+        }
+        gone.push(file);
     }
     let said = format!(
         "File '{}' moved to {}.",
         target.display(),
         crawrad_os::trash::PLACE
     );
-    let data = json!({ "deleted_path": target.display().to_string(), "status": "deleted" });
-    (
-        (ToolCallResult::success_json(data, said), "applied"),
-        Some(target),
-    )
+    let data = json!({ "deleted_path": target.display().to_string(), "deleted": gone, "status": "deleted" });
+    ((ToolCallResult::success_json(data, said), "applied"), gone)
 }
 
 #[note("project-tool-get-dependencies")]

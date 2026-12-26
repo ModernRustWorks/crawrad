@@ -2272,3 +2272,25 @@ fn test_run_stop_stops_project_run_app_and_refuses_duplicate_starts() {
         "No application process was running."
     );
 }
+
+/// It said "opened" and stayed on the code of the form before.
+#[test]
+fn a_form_asked_for_as_a_file_opens_in_the_designer() {
+    let (mut cx, mut app) = create_test_ide_app();
+    let dir = std::env::temp_dir().join(format!("crawrad_form_as_file_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("folder");
+    let form = dir.join("form_two.crawform");
+    Document::new("form_two", "Form").save(&form).expect("form");
+    app.show_center(&mut cx, Center::Code);
+    let req = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "editor.open_file", "arguments": { "path": form } }
+    });
+    let mut server = McpServer::new("test-form-as-file");
+    let said = server.handle_raw_request(&mut app, &mut cx, &req.to_string());
+    let said: Value = serde_json::from_str(&said).expect("json");
+    assert_eq!(said["result"]["isError"], Value::Null, "{said}");
+    assert_eq!(app.host.active_file(), Some(form.as_path()));
+    assert_eq!(app.host.center(), Center::Design);
+    let _ = std::fs::remove_dir_all(&dir);
+}

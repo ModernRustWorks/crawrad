@@ -100,6 +100,26 @@ fn test_active_project_name() {
     let _ = fs::remove_dir_all(&ws);
 }
 
+/// The first member may be a library: it named the window, and Run asked cargo for it.
+#[test]
+fn with_no_default_the_active_project_is_one_that_runs() {
+    let ws = make_temp_dir("test_act_proj_runs");
+    fs::write(
+        ws.join(MANIFEST),
+        "[workspace]\nmembers = [\"core\", \"gui\"]\n",
+    )
+    .unwrap();
+    for name in ["core", "gui"] {
+        fs::create_dir_all(ws.join(name).join("src")).unwrap();
+        let manifest = format!("[package]\nname = \"{name}\"\n");
+        fs::write(ws.join(name).join(MANIFEST), manifest).unwrap();
+    }
+    assert_eq!(active_project_name(&ws).as_deref(), Some("core"));
+    fs::write(ws.join("gui/src/main.rs"), "").unwrap();
+    assert_eq!(active_project_name(&ws).as_deref(), Some("gui"));
+    let _ = fs::remove_dir_all(&ws);
+}
+
 #[test]
 fn test_window_title() {
     assert_eq!(

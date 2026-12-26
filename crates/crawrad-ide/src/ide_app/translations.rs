@@ -142,9 +142,9 @@ impl IdeApp {
         let (root, book) = self.workbook();
         let root = root.ok_or("No project open")?;
         let from = book
-            .source_text(key)
+            .source(key)
             .ok_or_else(|| format!("Unknown key '{key}'"))?;
-        locales::set_entry(&root, lang, key, text, from)?;
+        locales::set_entry(&root, lang, &from.key, text, &from.text)?;
         self.paint_translations(cx);
         Ok(format!("Translation for '{key}' in '{lang}' set."))
     }

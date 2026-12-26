@@ -636,6 +636,10 @@ fn the_texts_of_the_code_come_after_the_forms_and_are_translated_alike() {
     let mut doc = make_form();
     let form = doc.nodes.get_mut("form_main").unwrap();
     form.props.insert("text".into(), Value::Str("Main".into()));
+    add_control(&mut doc, "form_main", "button1", "Button");
+    let button = doc.nodes.get_mut("button1").unwrap();
+    button.set_name("btn_ok");
+    button.props.insert("text".into(), Value::Str("OK".into()));
     let docs = [("form_main".to_string(), doc)];
     let entry = |key: &str, text: &str, from: &str| (key.into(), text.into(), from.into());
     let files = vec![(
@@ -653,7 +657,12 @@ fn the_texts_of_the_code_come_after_the_forms_and_are_translated_alike() {
     assert_eq!(table[1].form, CODE_GROUP);
     assert_eq!(table[1].rows[0].cells, [CellState::Done("Hoje".into())]);
     assert_eq!(table[1].rows[1].cells, [CellState::Missing]);
-    assert_eq!(book.source_text("app.yesterday"), Some("Yesterday"));
+    assert_eq!(book.source("app.yesterday").unwrap().text, "Yesterday");
+    // by the name on the screen too, whatever the id it was born with
+    for key in ["form_main.button1.text", "form_main.btn_ok.text"] {
+        assert_eq!(book.source(key).unwrap().key, "form_main.button1.text");
+    }
+    assert!(book.source("form_main.btn_no.text").is_none());
     assert_eq!(book.chips()[0].1, 1);
 }
 

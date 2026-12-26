@@ -80,6 +80,9 @@ impl NamePrompt {
             NameAsk::Delete(p) if p.is_dir() => {
                 format!("Delete the folder `{}` and everything in it?", file_name(p))
             }
+            NameAsk::Delete(p) if crate::form_file::is_form(p) => {
+                format!("Delete the form `{}` and its code?", file_name(p))
+            }
             NameAsk::Delete(p) => format!("Delete `{}`?", file_name(p)),
         }
     }
@@ -156,7 +159,11 @@ impl NamePrompt {
                 return crate::form_file::rename(from, &dest);
             }
             NameAsk::Rename(from) => std::fs::rename(from, &dest).map_err(io)?,
-            NameAsk::Delete(p) => discard(p).map_err(io)?,
+            NameAsk::Delete(p) => {
+                for file in crawrad_ir::form_files::form_files(p) {
+                    discard(&file).map_err(io)?;
+                }
+            }
         }
         Ok(dest)
     }
@@ -168,7 +175,8 @@ impl NamePrompt {
             NameAsk::Rename(p) if crate::form_file::is_form(p) => {
                 vec![p.clone(), p.with_extension("rs")]
             }
-            NameAsk::Rename(p) | NameAsk::Delete(p) => vec![p.clone()],
+            NameAsk::Rename(p) => vec![p.clone()],
+            NameAsk::Delete(p) => crawrad_ir::form_files::form_files(p),
             NameAsk::NewFile(_) | NameAsk::NewFolder(_) => Vec::new(),
         }
     }

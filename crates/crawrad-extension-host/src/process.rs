@@ -318,7 +318,8 @@ impl ProcessExtension {
             ExtensionError::ProtocolError(format!("Failed to serialize initialize params: {e}"))
         })?;
 
-        let _ = self.send_request(METHOD_INITIALIZE, Some(init_val), Duration::from_secs(5))?;
+        // The first start reads the program from a disk that may be slow or busy
+        let _ = self.send_request(METHOD_INITIALIZE, Some(init_val), Duration::from_secs(20))?;
 
         Ok(())
     }
