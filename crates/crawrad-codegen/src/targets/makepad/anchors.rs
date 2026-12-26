@@ -134,17 +134,7 @@ pub fn anchors_call(
             }
         }
         if n.class == "SpeedButton" || n.class == "BitBtn" {
-            // Centred when there is no caption beside it (#406).
-            let caption = if n.class == "BitBtn" {
-                components::bit_btn::bit_btn_caption_and_modal_result(n).0
-            } else {
-                super::layout::text(n)
-            };
-            let _ = writeln!(
-                arms,
-                "                    crawrad_runtime_makepad::bounds::place_glyph(cx, &self.ui.widget(id!({f}_glyph)), now, {});",
-                caption.is_empty()
-            );
+            place(&format!("{f}_glyph"), "now");
         }
         arms.push_str("                }\n");
     }

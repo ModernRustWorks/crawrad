@@ -121,26 +121,23 @@ live_design! {
         padding: { left: (CRAWRAD_ESPACO_L), right: (CRAWRAD_ESPACO_L), top: 0., bottom: 0. }
         draw_bg: {
             color_dither: 0.0
-            border_size: 1.0
-            border_radius: 1.0 // zero would let the border fill the tab, over its word
             color: (CRAWRAD_PAINEL)
             color_hover: (CRAWRAD_CONTROLE)
-            color_down: (CRAWRAD_CONTROLE)
             color_active: (CRAWRAD_CONTROLE)
-            color_focus: (CRAWRAD_CONTROLE)
-            color_disabled: (CRAWRAD_PAINEL)
             border_color_1: (CRAWRAD_DIVISOR)
             border_color_1_hover: (CRAWRAD_BORDA_CONTROLE)
-            border_color_1_down: (CRAWRAD_BORDA_CONTROLE)
             border_color_1_active: (CRAWRAD_TEXTO_PRIMARIO)
-            border_color_1_focus: (CRAWRAD_TEXTO_PRIMARIO)
-            border_color_1_disabled: (CRAWRAD_DIVISOR)
-            border_color_2: (CRAWRAD_DIVISOR)
-            border_color_2_hover: (CRAWRAD_BORDA_CONTROLE)
-            border_color_2_down: (CRAWRAD_BORDA_CONTROLE)
-            border_color_2_active: (CRAWRAD_TEXTO_PRIMARIO)
-            border_color_2_focus: (CRAWRAD_TEXTO_PRIMARIO)
-            border_color_2_disabled: (CRAWRAD_DIVISOR)
+            // A line of one pixel around a plain fill. The outline Makepad strokes over a
+            // corner of almost no radius could take the whole tab: a white box at 150%.
+            fn of_state(self, rest: vec4, hover: vec4, active: vec4) -> vec4 {
+                return mix(rest, mix(mix(rest, hover, self.hover), active, max(self.active, self.focus)), 1.0 - self.disabled);
+            }
+            fn pixel(self) -> vec4 {
+                let near = min(self.pos, vec2(1.0, 1.0) - self.pos) * self.rect_size;
+                let fill = self.of_state(self.color, self.color_hover, self.color_active);
+                let edge = self.of_state(self.border_color_1, self.border_color_1_hover, self.border_color_1_active);
+                return Pal::premul(mix(fill, edge, step(min(near.x, near.y), 1.0)));
+            }
         }
         draw_text: {
             color: (CRAWRAD_TEXTO_TERCIARIO)

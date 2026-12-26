@@ -82,14 +82,6 @@ pub fn place(cx: &mut Cx, widget: &WidgetRef, [x, y, w, h]: Box4) {
     );
 }
 
-/// Draws the picture of a button whose box is `button`: beside its caption, or
-/// `centred` when it has none.
-pub fn place_glyph(cx: &mut Cx, glyph: &WidgetRef, button: Box4, centred: bool) {
-    let [x, y, w, h] = button.map(f64::from);
-    let (left, top) = crate::anchors::glyph_origin((x, y, w, h), centred);
-    glyph.apply_over(cx, live! { margin: { left: (left), top: (top) } });
-}
-
 #[cfg(test)]
 #[path = "test/bounds/test.rs"]
 mod tests;

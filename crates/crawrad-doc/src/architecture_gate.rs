@@ -672,7 +672,7 @@ pub const ALLOWED_SHELL_ROOT_FILES: &[&str] = &["ide_app.rs", "main.rs"];
 // `build_report::non_run_status`, `BuildState::console_text`, `document::status_bar_json`,
 // `menu::inspector_picker_rows`, `translations::banner_for`, `canvas::on_center_divider`, and
 // table-driven Explorer row clicks out of the shell.
-pub const MAX_SHELL_SOURCE_LINES: usize = 34_140;
+pub const MAX_SHELL_SOURCE_LINES: usize = 34_137;
 
 /// Maximum allowed lines for any individual `.rs` file in `crates/crawrad-ide/src/` (outside `test/`).
 ///

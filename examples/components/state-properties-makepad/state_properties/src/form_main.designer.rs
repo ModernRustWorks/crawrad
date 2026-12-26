@@ -2065,10 +2065,15 @@ live_design! {
             }
             bit_btn1_glyph = <View> {
                 visible: false
-                margin: { left: 545.0, top: 146.0 }
-                width: 16.0, height: 16.0
-                clip_x: true, clip_y: true
-                img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
+                margin: {left: 540, top: 132}
+                width: 230, height: 44
+                flow: Right, align: { x: 0.5, y: 0.5 }
+                pic = <View> {
+                    width: 16.0, height: 16.0
+                    clip_x: true, clip_y: true
+                    img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
+                }
+                room = <Label> { width: Fit, height: Fit, margin: 0.0, padding: 0.0, draw_text: { color: #0000, text_style: { font_size: 9.0 } }, text: "" }
             }
             speed_button1 = <CrawradButton> {
                 margin: {left: 800, top: 436}
@@ -2079,10 +2084,15 @@ live_design! {
             }
             speed_button1_glyph = <View> {
                 visible: false
-                margin: { left: 805.0, top: 450.0 }
-                width: 16.0, height: 16.0
-                clip_x: true, clip_y: true
-                img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
+                margin: {left: 800, top: 436}
+                width: 230, height: 44
+                flow: Right, align: { x: 0.5, y: 0.5 }
+                pic = <View> {
+                    width: 16.0, height: 16.0
+                    clip_x: true, clip_y: true
+                    img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
+                }
+                room = <Label> { width: Fit, height: Fit, margin: 0.0, padding: 0.0, draw_text: { color: #0000, text_style: { font_size: 9.0 } }, text: "" }
             }
             link_label1 = <View> {
                 margin: {left: 1060, top: 799}
@@ -3270,6 +3280,9 @@ impl App {
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
             crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
+            let text = self.ui.widget(id!(bit_btn1_glyph.room));
+            crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
         }
         {
             let rgba = if self.form.bit_btn1.parent_color { [0.0; 4] } else { self.form.bit_btn1.color.to_f32() };
@@ -3291,6 +3304,9 @@ impl App {
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
             crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
+            let text = self.ui.widget(id!(speed_button1_glyph.room));
+            crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
         }
         let _ = (&self.form.speed_button1.enabled, &self.form.speed_button1.visible, &self.form.speed_button1.hint, &self.form.speed_button1.show_hint, &self.form.speed_button1.cursor, &self.form.speed_button1.popup_menu, &self.form.speed_button1.action, &self.form.speed_button1.text, &self.form.speed_button1.glyph, &self.form.speed_button1.num_glyphs, &self.form.speed_button1.flat, &self.form.speed_button1.down, &self.form.speed_button1.group_index, &self.form.speed_button1.allow_all_up, &self.form.speed_button1.font, &self.form.speed_button1.parent_font);
         let btn = self.ui.button(id!(speed_button1));
@@ -3818,12 +3834,12 @@ impl App {
                 24 => {
                     [self.form.bit_btn1.left, self.form.bit_btn1.top, self.form.bit_btn1.width, self.form.bit_btn1.height] = now;
                     place(cx, &self.ui.widget(id!(bit_btn1)), now);
-                    crawrad_runtime_makepad::bounds::place_glyph(cx, &self.ui.widget(id!(bit_btn1_glyph)), now, false);
+                    place(cx, &self.ui.widget(id!(bit_btn1_glyph)), now);
                 }
                 25 => {
                     [self.form.speed_button1.left, self.form.speed_button1.top, self.form.speed_button1.width, self.form.speed_button1.height] = now;
                     place(cx, &self.ui.widget(id!(speed_button1)), now);
-                    crawrad_runtime_makepad::bounds::place_glyph(cx, &self.ui.widget(id!(speed_button1_glyph)), now, false);
+                    place(cx, &self.ui.widget(id!(speed_button1_glyph)), now);
                 }
                 26 => {
                     [self.form.link_label1.left, self.form.link_label1.top, self.form.link_label1.width, self.form.link_label1.height] = now;
