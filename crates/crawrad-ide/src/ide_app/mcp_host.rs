@@ -195,6 +195,7 @@ impl McpServer {
             "editor.get_hover" => Some(app.hover_json()),
             "view.get_dialog" => Some(app.dialog_json(cx)),
             "view.get_status_bar" => Some(app.status_bar_json()),
+            "view.get_problems" => Some(app.problems.json()),
             "view.get_flow" => Some(crawrad_host::flow_doc::view_answer(app.flow_doc.as_ref())),
             "view.get_terminal" => Some(app.terminal.snapshot()),
             "terminal.send" => Some(app.terminal.send_json(args)),

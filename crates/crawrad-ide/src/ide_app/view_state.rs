@@ -226,7 +226,7 @@ impl IdeApp {
         let (text, status) = source::center_content(
             self.abas.active_file(),
             self.host.active_file(),
-            source::to_center_view(self.host.center()),
+            self.host.center().to_center_view(),
             self.host.doc().map(|d| d.ir()),
         );
         if let Some(err) = status {

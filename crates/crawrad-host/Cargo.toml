@@ -16,6 +16,7 @@ crawrad-doc = { workspace = true }
 crawrad-ir = { workspace = true }
 crawrad-dap = { workspace = true }
 crawrad-os = { workspace = true }
+crawrad-lsp = { workspace = true }
 crawrad-project = { workspace = true }
 crawrad-data-explorer = { workspace = true }
 crawrad-vcs = { workspace = true }

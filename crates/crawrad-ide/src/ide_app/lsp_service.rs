@@ -646,6 +646,15 @@ impl IdeApp {
         }
     }
 
+    /// The server knows one project only: another gets its own, and its own problems.
+    pub(super) fn lsp_leaves_for(&mut self, root: &Path) {
+        if crawrad_host::problems::another_project(self.lsp.as_ref().map(|l| l.root()), root) {
+            let lsp = self.lsp.take();
+            std::thread::spawn(move || lsp.map(|lsp| lsp.shutdown()));
+            (self.lsp_cell, self.diagnosticos, self.problems) = Default::default();
+        }
+    }
+
     #[note("ide-app-lsp-service-ideapp-lsp-command")]
     pub fn lsp_command(&mut self, command: crawrad_actions::LspCommand) {
         use crawrad_actions::LspCommand;
@@ -721,13 +730,17 @@ impl IdeApp {
         if params_lista.is_empty() {
             return;
         }
-        if let Some(active) = self.abas.active_file().map(Path::to_path_buf) {
-            for params in params_lista {
-                if let Some(diag_path) = crawrad_lsp::uri_to_path(&params.uri)
-                    && crawrad_project::diagnostics_model::same_file(&active, &diag_path)
-                {
-                    self.decorate(cx, &params.diagnostics, enc);
-                }
+        let (all, root) = (lsp.problems(), self.alvo_do_cargo().map(|(root, _)| root));
+        if self.problems.hear(all, root.as_deref())
+            && self.painel_a_vista(&self.arranjo(), Panel::Problems)
+        {
+            self.write_problems(cx);
+        }
+        let active = self.abas.active_file().map(Path::to_path_buf);
+        for params in params_lista {
+            let said = crawrad_lsp::uri_to_path(&params.uri).zip(active.as_ref());
+            if said.is_some_and(|(f, a)| crawrad_project::diagnostics_model::same_file(a, &f)) {
+                self.decorate(cx, &params.diagnostics, enc);
             }
         }
         // the Explorer's colours and the bar's count follow what was published

@@ -78,6 +78,8 @@ pub struct LspClient {
     progress: Arc<Mutex<std::collections::BTreeMap<String, String>>>,
     /// Wakes the window when the server says something it shows.
     waker: Waker,
+    /// The folder the server was started for: it knows no other.
+    root: PathBuf,
     /// `serverInfo` from the `initialize` answer: `rust-analyzer 0.3.2593-standalone`.
     server_version: Mutex<Option<String>>,
     /// Where the server came from: the bar warns about the machine's copy.
@@ -169,7 +171,9 @@ impl LspClient {
             .take()
             .ok_or_else(|| std::io::Error::other("Failed to capture stderr"))?;
 
-        let client = Self::over_streams(Some(child), stdin, stdout, Some(stderr), found.source)?;
+        let mut client =
+            Self::over_streams(Some(child), stdin, stdout, Some(stderr), found.source)?;
+        client.root = workspace_root.to_path_buf();
         if let Ok(mut slot) = client.tree.lock() {
             *slot = tree;
         }
@@ -204,6 +208,7 @@ impl LspClient {
             writer: writer_tx.clone(),
             pending: Arc::clone(&pending_requests),
             published: Arc::clone(&published),
+            names: Mutex::default(),
             diagnostics: diag_tx.clone(),
             waker: Arc::clone(&waker),
             state: Mutex::default(),
@@ -307,6 +312,7 @@ impl LspClient {
             semantic_refresh,
             progress,
             waker,
+            root: PathBuf::new(),
             server_version: Mutex::new(None),
             sync: Mutex::new(crate::sync::SyncKind::Full),
             completion_triggers: Mutex::new(Vec::new()),
@@ -794,6 +800,20 @@ impl LspClient {
         Some(problem_counts_of(&kept).into_iter().fold((0, 0), sum))
     }
 
+    /// The folder the server was started for.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The errors and warnings over every file, as last published: those that
+    /// [`Self::problem_totals`] counts, each with its file.
+    pub fn problems(&self) -> Vec<(std::path::PathBuf, crate::protocol::Diagnostic)> {
+        let (Ok(kept), Ok(names)) = (self.published.lock(), self.pull.names.lock()) else {
+            return Vec::new();
+        };
+        problems_of(&kept, &names)
+    }
+
     #[note("client-lspclient-sync-kind")]
     pub fn sync_kind(&self) -> crate::sync::SyncKind {
         self.sync.lock().map_or(crate::sync::SyncKind::Full, |s| *s)
@@ -1236,6 +1256,28 @@ pub fn file_key(file: &Path) -> String {
     } else {
         key
     }
+}
+
+/// The errors and warnings in `kept`, each with the name of its file, by file.
+fn problems_of(
+    kept: &HashMap<String, Vec<serde_json::Value>>,
+    names: &HashMap<String, std::path::PathBuf>,
+) -> Vec<(std::path::PathBuf, crate::protocol::Diagnostic)> {
+    use crate::protocol::{
+        Diagnostic,
+        DiagnosticSeverity::{Error, Warning},
+    };
+    let mut out = Vec::new();
+    for (key, list) in kept {
+        let file = names.get(key).cloned().unwrap_or_else(|| key.into());
+        let said = list
+            .iter()
+            .filter_map(|d| serde_json::from_value::<Diagnostic>(d.clone()).ok());
+        let problems = said.filter(|d| matches!(d.severity, Some(Error | Warning)));
+        out.extend(problems.map(|d| (file.clone(), d)));
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
 }
 
 #[note("client-problem-counts-of")]

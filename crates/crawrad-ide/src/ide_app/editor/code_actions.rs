@@ -131,9 +131,8 @@ impl IdeApp {
         }
         let enc = self.lsp_encoding();
         let mut read = |f: &Path| self.text_of(f);
-        match crawrad_lsp::rename::plan(&action.edit, enc, &mut read) {
-            Ok(planned) => {
-                let changes: Vec<_> = planned.into_iter().map(super::rename::change_of).collect();
+        match crawrad_host::rename::plan_changes(&action.edit, enc, &mut read) {
+            Ok(changes) => {
                 self.apply_file_changes(cx, &changes);
                 self.status = Some(format!("{}, not saved", action.title));
                 self.redraw_editor_tabs(cx);

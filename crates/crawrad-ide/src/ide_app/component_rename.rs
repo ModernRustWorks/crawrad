@@ -12,7 +12,6 @@ use crawrad_note::note;
 use makepad_widgets::*;
 
 use super::IdeApp;
-use super::rename::change_of;
 use crawrad_host::rename::find_field_caret;
 
 static COMPONENT_RENAME_TICKET: AtomicU64 = AtomicU64::new(10_000_000);
@@ -140,9 +139,7 @@ impl IdeApp {
             });
             let enc = self.lsp_encoding();
             let mut read = |f: &Path| self.text_of(f);
-            if let Ok(planned) = crawrad_lsp::rename::plan(&edits, enc, &mut read) {
-                changes = planned.into_iter().map(change_of).collect();
-            }
+            changes = crawrad_host::rename::plan_changes(&edits, enc, &mut read).unwrap_or(changes);
         }
 
         if let Some(ref mut cr) = self.component_rename {

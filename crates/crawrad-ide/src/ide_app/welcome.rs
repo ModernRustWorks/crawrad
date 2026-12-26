@@ -64,8 +64,12 @@ impl IdeApp {
                 .add_filter("CrawRAD form", &["crawform"])
                 .pick_file()
         };
-        if let Some(form) = form.or_else(pick) {
-            self.abrir_formulario(cx, &form);
+        if form
+            .or_else(pick)
+            .is_some_and(|f| self.abrir_formulario(cx, &f))
+        {
+            self.abas.show_design();
+            self.show_center(cx, Center::Design);
         }
     }
 
