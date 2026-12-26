@@ -571,7 +571,7 @@ pub fn emit_children(
             dsl.push_str(line);
             dsl.push('\n');
         }
-        for line in dim_layer(reg, child, r)?.lines() {
+        for line in dim_layer(doc, reg, child, r)?.lines() {
             dsl.push_str(indent);
             dsl.push_str(line);
             dsl.push('\n');
@@ -582,8 +582,10 @@ pub fn emit_children(
 
 /// The layer that greys out a control Makepad cannot (see `needs_dim_overlay`), over
 /// its box `r`; nothing for the others. `set_visible` switches it, the one call a
-/// `View` does honour, so nothing has to know the colours beneath.
+/// `View` does honour. It is of the colour painted behind the control: a black one is
+/// a dark patch on the form.
 pub fn dim_layer(
+    doc: &Document,
     reg: &crawrad_registry::Registry,
     node: &Node,
     r: crawrad_ir::Rect,
@@ -595,14 +597,12 @@ pub fn dim_layer(
     let field = crate::identificador(node.name())?;
     let pos = super::layout::posicao(r.x, r.y);
     let (w, h) = (r.w, r.h);
+    let behind = super::form::background_behind(doc, &node.id);
     Ok(format!(
-        "            {field}_dim = <View> {{\n\
+        "            {field}_dim = <CrawradDimLayer> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
-         \x20               visible: false\n\
-         \x20               cursor: Arrow\n\
-         \x20               show_bg: true\n\
-         \x20               draw_bg: {{ color: #0000008c }}\n\
+         \x20               draw_bg: {{ color: {behind} }}\n\
          \x20           }}\n"
     ))
 }

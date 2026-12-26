@@ -827,37 +827,25 @@ live_design! {
                 width: 96, height: 28
                 text: "btn_cancel"
             }
-            grid1_dim = <View> {
+            grid1_dim = <CrawradDimLayer> {
                 margin: {left: 24, top: 64}
                 width: 592, height: 200
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            lbl_name_dim = <View> {
+            lbl_name_dim = <CrawradDimLayer> {
                 margin: {left: 24, top: 284}
                 width: 80, height: 20
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            lbl_email_dim = <View> {
+            lbl_email_dim = <CrawradDimLayer> {
                 margin: {left: 24, top: 320}
                 width: 80, height: 20
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            lbl_city_dim = <View> {
+            lbl_city_dim = <CrawradDimLayer> {
                 margin: {left: 24, top: 356}
                 width: 80, height: 20
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
                 crawrad_tooltip = <Tooltip> {
                     content: <View> {

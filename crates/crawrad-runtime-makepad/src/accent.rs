@@ -1,5 +1,5 @@
 //! Check box, radio button and slider that show their value in a colour of
-//! the form's own.
+//! the form's own, and what fades a control that is off.
 
 use makepad_widgets::*;
 
@@ -7,6 +7,19 @@ live_design! {
     link widgets;
     use link::widgets::*;
     use link::shaders::*;
+
+    // Over a control that is off: what is painted behind it, half there, so that the
+    // control fades and what is around it stays as it is. The cursor stops the clicks.
+    pub CrawradDimLayer = <View> {
+        visible: false
+        cursor: Arrow
+        show_bg: true
+        draw_bg: {
+            fn pixel(self) -> vec4 {
+                return vec4(self.color.xyz * 0.55, 0.55);
+            }
+        }
+    }
 
     // Nothing chosen yet: a dark box with a light border. Chosen: the accent,
     // with a mark that is dark over a light colour and light over a dark one.
@@ -103,3 +116,7 @@ live_design! {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "test/accent/test.rs"]
+mod tests;

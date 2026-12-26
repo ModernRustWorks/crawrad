@@ -3646,6 +3646,10 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
     let mut cases = cases.to_vec();
     cases.push(("Panel", "inner1"));
 
+    // Not all of one colour
+    let behind = |name| crate::targets::makepad::form::background_behind(&doc, name);
+    assert_ne!(behind("inner1"), behind("label1"));
+
     let files = GeradorMakepad
         .gerar(&doc, "meu_app", &crawrad_registry::Registry::builtin())
         .expect("must generate successfully");
@@ -3656,11 +3660,12 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
         .conteudo;
 
     for (class, name) in &cases {
-        let layer = format!("{name}_dim = <View>");
+        let layer = format!("{name}_dim = <CrawradDimLayer>");
         assert!(
             dsl.contains(&layer),
             "{class} must emit `{layer}`: its own widget cannot grey itself out"
         );
+        let behind = crate::targets::makepad::form::background_behind(&doc, name);
         // It has to be drawn AFTER the control, or it sits underneath and
         // greys nothing. The form body is `flow: Overlay`, so position in
         // the source is the z-order.
@@ -3704,8 +3709,9 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
             }
         }
         assert!(
-            rest[..block_end].contains("cursor:"),
-            "{class}: its layer needs a cursor or the click passes through it"
+            rest[..block_end].contains(&format!("color: {behind} ")),
+            "{class}: its layer is of the colour behind it, {behind}: {}",
+            &rest[..block_end]
         );
         let line = format!("id!({name}_dim)).set_visible");
         assert!(dsl.contains(&line), "{class} must switch its layer");

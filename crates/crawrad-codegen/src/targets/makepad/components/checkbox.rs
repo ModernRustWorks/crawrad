@@ -84,6 +84,8 @@ pub fn emit_default(node: &Node) -> String {
     format!("CheckBox {{ {body} }}")
 }
 
+/// The box is never told that it is off: the `{field}_dim` layer fades it and stops its
+/// clicks, and with its own fading too there was nothing left to read.
 pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
     format!(
         "        // `checked` is the truth for on/off; `state` follows it,\n\
@@ -103,9 +105,7 @@ pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
          \x20       }}\n\
          \x20       // the caption, at the side `Alignment` says\n\
          \x20       crawrad_runtime_makepad::check::align(cx, &self.ui.label(id!({field}_lead)), &self.ui.check_box(id!({field}_box)), &self.form.{field}.text, &self.form.{field}.alignment);\n\
-         \x20       crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_box), self.form.{field}.enabled);\n\
-         \x20       crawrad_runtime_makepad::check::grayed(cx, &self.ui.widget(id!({field}_box)), self.form.{field}.state == \"cbGrayed\");\n{}",
-        util::disabled_mark_sync(field, &format!("{field}_box"))
+         \x20       crawrad_runtime_makepad::check::grayed(cx, &self.ui.widget(id!({field}_box)), self.form.{field}.state == \"cbGrayed\");\n"
     )
 }
 

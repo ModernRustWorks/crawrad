@@ -2466,245 +2466,155 @@ live_design! {
                 margin: {left: 1060, top: 250}
                 width: 230, height: 105
             }
-            label1_dim = <View> {
+            label1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 70}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            spin_edit1_dim = <View> {
+            spin_edit1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 132}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            check_box1_dim = <View> {
+            check_box1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 70}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            progress_bar1_dim = <View> {
+            progress_bar1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 132}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            scroll_bar1_dim = <View> {
+            scroll_bar1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 497}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            list_box1_dim = <View> {
+            list_box1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 256}
                 width: 230, height: 96
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            check_list_box1_dim = <View> {
+            check_list_box1_dim = <CrawradDimLayer> {
                 margin: {left: 280, top: 736}
                 width: 230, height: 120
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            list_view1_dim = <View> {
+            list_view1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 194}
                 width: 230, height: 150
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            tree_view1_dim = <View> {
+            tree_view1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 559}
                 width: 230, height: 160
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            grid1_dim = <View> {
+            grid1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 370}
                 width: 230, height: 200
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            multi_select1_dim = <View> {
+            multi_select1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 70}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            badge1_dim = <View> {
+            badge1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 737}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            link_label1_dim = <View> {
+            link_label1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 799}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            image1_dim = <View> {
+            image1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 650}
                 width: 230, height: 105
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            shape1_dim = <View> {
+            shape1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 194}
                 width: 230, height: 64
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            paint_box1_dim = <View> {
+            paint_box1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 498}
                 width: 230, height: 105
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            bevel1_dim = <View> {
+            bevel1_dim = <CrawradDimLayer> {
                 margin: {left: 1320, top: 70}
                 width: 230, height: 50
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            panel1_dim = <View> {
+            panel1_dim = <CrawradDimLayer> {
                 margin: {left: 280, top: 70}
                 width: 230, height: 120
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            group_box1_dim = <View> {
+            group_box1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 276}
                 width: 230, height: 120
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            category_panel1_dim = <View> {
+            category_panel1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 621}
                 width: 230, height: 160
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            card1_dim = <View> {
+            card1_dim = <CrawradDimLayer> {
                 margin: {left: 1320, top: 138}
                 width: 230, height: 140
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            page_control1_dim = <View> {
+            page_control1_dim = <CrawradDimLayer> {
                 margin: {left: 280, top: 208}
                 width: 230, height: 200
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            scroll_box1_dim = <View> {
+            scroll_box1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 414}
                 width: 230, height: 150
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            splitter1_dim = <View> {
+            splitter1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 70}
                 width: 230, height: 100
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            drawer1_dim = <View> {
+            drawer1_dim = <CrawradDimLayer> {
                 margin: {left: 1320, top: 296}
                 width: 230, height: 320
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            status_bar1_dim = <View> {
+            status_bar1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 188}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            tool_bar1_dim = <View> {
+            tool_bar1_dim = <CrawradDimLayer> {
                 margin: {left: 1320, top: 634}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            color_box1_dim = <View> {
+            color_box1_dim = <CrawradDimLayer> {
                 margin: {left: 280, top: 488}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            date_time_picker1_dim = <View> {
+            date_time_picker1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 644}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            radio_group1_dim = <View> {
+            radio_group1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 250}
                 width: 230, height: 105
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
                 crawrad_tooltip = <Tooltip> {
                     content: <View> {
@@ -3033,11 +2943,7 @@ impl App {
         }
         // the caption, at the side `Alignment` says
         crawrad_runtime_makepad::check::align(cx, &self.ui.label(id!(check_box1_lead)), &self.ui.check_box(id!(check_box1_box)), &self.form.check_box1.text, &self.form.check_box1.alignment);
-        crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(check_box1_box), self.form.check_box1.enabled);
         crawrad_runtime_makepad::check::grayed(cx, &self.ui.widget(id!(check_box1_box)), self.form.check_box1.state == "cbGrayed");
-        if !self.form.check_box1.enabled {
-            crawrad_runtime_makepad::enabled::disabled_mark(cx, &self.ui, id!(check_box1_box), self.form.check_box1.checked);
-        }
         self.ui.widget(id!(radio_button1_vis)).set_visible(cx, self.form.radio_button1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(radio_button1), self.form.radio_button1.enabled);
         // the font, the control's own or the form's

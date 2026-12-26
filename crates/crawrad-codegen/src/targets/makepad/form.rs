@@ -209,7 +209,7 @@ fn form_designer_rs_inner(
             let rect = d
                 .rect_in_form(&n.id)
                 .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 80.0, 24.0));
-            components_dsl.push_str(&components::dim_layer(reg, n, rect)?);
+            components_dsl.push_str(&components::dim_layer(d, reg, n, rect)?);
         }
     }
 
