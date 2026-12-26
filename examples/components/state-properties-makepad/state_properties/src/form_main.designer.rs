@@ -4683,6 +4683,8 @@ impl AppMain for App {
             if self.form.color_box1.enabled { rects.push((43usize, self.ui.widget(id!(color_box1)).area().rect(cx))); }
             if self.form.date_time_picker1.enabled { rects.push((44usize, self.ui.widget(id!(date_time_picker1)).area().rect(cx))); }
             if self.form.radio_group1.enabled { rects.push((45usize, self.ui.widget(id!(radio_group1)).area().rect(cx))); }
+            let held = cx.fingers.first_mouse_button.is_some();
+            self.crawrad_pointer.check_press(event, held);
             let hits = self.crawrad_pointer.route(event, &rects);
             let mut called = false;
             for hit in &hits {

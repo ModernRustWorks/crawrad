@@ -494,6 +494,8 @@ pub fn control_events(
          \x20       {{\n\
          \x20           let mut rects = Vec::new();\n\
          {rects}\
+         \x20           let held = cx.fingers.first_mouse_button.is_some();\n\
+         \x20           self.crawrad_pointer.check_press(event, held);\n\
          \x20           let hits = self.crawrad_pointer.route(event, &rects);\n\
          \x20           let mut called = false;\n\
          {pointer_loop}\
