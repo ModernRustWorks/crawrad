@@ -60,6 +60,16 @@ pub fn without_accelerator(text: &str) -> String {
     out
 }
 
+/// What holds the controls and the menus of the form `ui`: the `body` of the main form,
+/// which is a window, and the form itself when another one shows it, as a page or a dialog.
+pub fn body_of(ui: &WidgetRef) -> WidgetRef {
+    if ui.borrow::<Window>().is_some() {
+        ui.widget(id!(body))
+    } else {
+        ui.clone()
+    }
+}
+
 #[note("menu-open")]
 pub fn open(cx: &mut Cx, list: &WidgetRef, body: &WidgetRef, at: DVec2, size: (f64, f64)) {
     let room = body.area().rect(cx);

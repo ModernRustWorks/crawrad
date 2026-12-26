@@ -116,4 +116,5 @@ fn a_menu_with_a_name_of_its_own_opens_at_a_right_click() {
     let designer = &designer.expect("designer file must exist").conteudo;
     let either = "popup_menu.as_str(), \"popup_menu1\" | \"pop_options\")";
     assert!(designer.contains(either), "{designer}");
+    assert!(designer.contains("menu::body_of(&self.ui)") && !designer.contains("id!(body)"));
 }

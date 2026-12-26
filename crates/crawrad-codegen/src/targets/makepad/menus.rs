@@ -64,7 +64,7 @@ impl List<'_> {
     fn open_at(&self, at: &str) -> String {
         let (width, height) = self.size();
         format!(
-            "crawrad_runtime_makepad::menu::open(cx, &self.ui.widget(id!({})), &self.ui.widget(id!(body)), {at}, ({width:.1}, {height:.1}));",
+            "crawrad_runtime_makepad::menu::open(cx, &self.ui.widget(id!({})), &crawrad_runtime_makepad::menu::body_of(&self.ui), {at}, ({width:.1}, {height:.1}));",
             self.id
         )
     }
@@ -396,7 +396,7 @@ pub fn popup_asked(doc: &Document, popup: &Node) -> Result<String, Erro> {
          \x20       if let Some((x, y)) = self.form.{name}.asked.take() {{\n\
          {on_popup}\
          {}\
-         \x20           let at = self.ui.widget(id!(body)).area().rect(cx).pos + dvec2(x as f64, y as f64);\n\
+         \x20           let at = crawrad_runtime_makepad::menu::body_of(&self.ui).area().rect(cx).pos + dvec2(x as f64, y as f64);\n\
          \x20           {}\n\
          \x20       }}\n",
         close_lists(&lists, &[], 12),
