@@ -1932,7 +1932,7 @@ impl Widget for CrawradDataGrid {
             self.focus_editor = false;
             ed.set_key_focus(cx);
         }
-        let editor_focused = ed.key_focus(cx);
+        let editor_focused = crate::tabs::focused(cx, &ed);
         if self.keyboard && !editor_focused {
             if let Event::KeyDown(ke) = event {
                 if let Some(key) = edit_key_of(ke) {
@@ -2801,7 +2801,7 @@ impl Widget for CrawradDataGrid {
                                         _ => "",
                                     };
                                     let txt = cell.text_input(id!(txt));
-                                    if !txt.key_focus(cx) && txt.text() != exp {
+                                    if !crate::tabs::focused(cx, &txt) && txt.text() != exp {
                                         txt.set_text(cx, exp);
                                     }
                                 }
@@ -2837,10 +2837,10 @@ impl Widget for CrawradDataGrid {
                                         lo.apply_over(cx, live! { empty_text: (hint_lo) });
                                         hi.apply_over(cx, live! { empty_text: (hint_hi) });
                                     }
-                                    if !lo.key_focus(cx) && lo.text() != exp_lo {
+                                    if !crate::tabs::focused(cx, &lo) && lo.text() != exp_lo {
                                         lo.set_text(cx, exp_lo);
                                     }
-                                    if !hi.key_focus(cx) && hi.text() != exp_hi {
+                                    if !crate::tabs::focused(cx, &hi) && hi.text() != exp_hi {
                                         hi.set_text(cx, exp_hi);
                                     }
                                 }
@@ -3746,7 +3746,7 @@ impl Widget for CrawradDataGrid {
                     self.last_editor_rect = None;
                     self.last_open_cell = None;
                     // A hidden editor must not keep the keyboard: the grid's keys come back.
-                    if cell_editor.text_input(id!(ed)).key_focus(cx) {
+                    if crate::tabs::focused(cx, &cell_editor.text_input(id!(ed))) {
                         cx.set_key_focus(Area::Empty);
                     }
                 }

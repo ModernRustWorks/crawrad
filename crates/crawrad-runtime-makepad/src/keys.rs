@@ -34,10 +34,10 @@ pub fn text_box_enter(
     if key.key_code != KeyCode::ReturnKey {
         return None;
     }
-    let focused = |boxes: &[WidgetRef]| boxes.iter().any(|b| b.key_focus(cx));
-    let focus = if focused(memos) {
+    let any = |boxes: &[WidgetRef]| boxes.iter().any(|one| crate::tabs::focused(cx, one));
+    let focus = if any(memos) {
         Focus::Memo
-    } else if focused(edits) {
+    } else if any(edits) {
         Focus::Edit
     } else {
         return None;

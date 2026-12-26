@@ -461,7 +461,7 @@ pub fn control_events(
             format!(
                 "            let crawrad_key_focus = [\n{key_widgets}            ]\n\
                  \x20           .iter()\n\
-                 \x20           .find(|(_, w)| w.key_focus(cx))\n\
+                 \x20           .find(|(_, w)| crawrad_runtime_makepad::tabs::focused(cx, w))\n\
                  \x20           .map(|(c, _)| *c);\n\
                  \x20           for hit in &self.crawrad_focus.route(event, &hits, &[{}], crawrad_key_focus) {{\n{}            }}\n",
                 focusable.join(", "),
