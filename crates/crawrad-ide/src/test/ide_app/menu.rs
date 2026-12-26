@@ -1135,6 +1135,23 @@ fn the_code_action_rows_apply_by_index() {
     assert!(crawrad_actions::by_id("editor.apply_code_action").is_some());
 }
 
+/// **The tabs out of sight:** each row brings its own tab to the front, by its place in the
+/// strip and not in the list; the one in front is checked and unsaved work is marked.
+#[test]
+fn the_unseen_tab_rows_show_the_tab_by_its_place_in_the_strip() {
+    let rows = crawrad_actions::menu::unseen_tab_rows(&[
+        (3, "main.crawform".to_string(), false, true),
+        (9, "lib.rs".to_string(), true, false),
+    ]);
+    let labels: Vec<_> = rows.iter().map(|r| r.label.as_ref()).collect();
+    assert_eq!(labels, ["   main.crawform  \u{25CF}", "\u{2713} lib.rs"]);
+    for (row, place) in rows.iter().zip([3.0, 9.0]) {
+        assert_eq!(row.action.as_deref(), Some("editor.show_tab"));
+        assert_eq!(row.args.as_number("index"), Some(place));
+    }
+    assert!(crawrad_actions::menu::unseen_tab_rows(&[]).is_empty());
+}
+
 /// **The teacher in the quick fixes:** a line with a compiler error
 /// ends the list with "Fix and Explain" after a rule, and alone when the
 /// server offers nothing; without an error the list is the server's only.

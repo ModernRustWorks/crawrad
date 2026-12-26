@@ -717,6 +717,19 @@ pub fn editor_more_rows(ctx: &Context) -> Vec<Row> {
     ]
 }
 
+/// The open tabs that do not fit in the strip above the editor. Each of `tabs` has its place
+/// in the strip, its label, whether it is in front and whether it has unsaved work. Each row
+/// runs `editor.show_tab`.
+pub fn unseen_tab_rows(tabs: &[(usize, String, bool, bool)]) -> Vec<Row> {
+    let row = |(place, label, front, dirty): &(usize, String, bool, bool)| {
+        let check = if *front { "✓ " } else { "   " };
+        let unsaved = if *dirty { "  ●" } else { "" };
+        let args = Args::none().and("index", Value::Int(*place as i64));
+        pick_row("editor.show_tab", format!("{check}{label}{unsaved}"), args)
+    };
+    tabs.iter().map(row).collect()
+}
+
 /// The Designer bar's language popup: `English (source)` first, then each project language,
 /// a check on the previewed one. Each row runs `designer.language` (empty code = English).
 pub fn designer_language_rows(codes: &[String], current: Option<&str>) -> Vec<Row> {
