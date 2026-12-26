@@ -298,10 +298,18 @@ pub fn control_events(
     let (mut needs_button, mut needs_modifiers, mut needs_key, mut needs_swipe) =
         (false, false, false, false);
     // no hint while a menu is open — it would show over the menu
-    let no_menu_open = match super::menus::none_open(doc, emitted)? {
+    let none_open = super::menus::none_open(doc, emitted)?;
+    let no_menu_open = match &none_open {
         Some(c) => format!(" && {c}"),
         None => String::new(),
     };
+    // with a menu open, what is pressed is the menu, not what is under it
+    let cover = none_open.map_or_else(String::new, |none_open| {
+        format!(
+            "            let no_menu = {none_open};\n\
+             \x20           self.crawrad_pointer.cover(!no_menu);\n"
+        )
+    });
     let mut rects = String::new();
     let mut focusable = Vec::new();
     // the widget of each control that can take the focus, to tell
@@ -496,6 +504,7 @@ pub fn control_events(
          {rects}\
          \x20           let held = cx.fingers.first_mouse_button.is_some();\n\
          \x20           self.crawrad_pointer.check_press(event, held);\n\
+         {cover}\
          \x20           let hits = self.crawrad_pointer.route(event, &rects);\n\
          \x20           let mut called = false;\n\
          {pointer_loop}\

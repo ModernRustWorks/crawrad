@@ -105,6 +105,8 @@ fn a_menu_with_a_name_of_its_own_opens_at_a_right_click() {
     item.set_text("Rename");
     doc.add_child("popup_menu1", item).unwrap();
     let mut label = Node::new("label1", "Label");
+    doc.add_child("Form1", Node::new("track1", "TrackBar"))
+        .unwrap();
     label
         .props
         .insert("popup_menu".into(), Value::Ref("popup_menu1".into()));
@@ -116,5 +118,16 @@ fn a_menu_with_a_name_of_its_own_opens_at_a_right_click() {
     let designer = &designer.expect("designer file must exist").conteudo;
     let either = "popup_menu.as_str(), \"popup_menu1\" | \"pop_options\")";
     assert!(designer.contains(either), "{designer}");
+    let free = "![id!(pop_options_list)].into_iter().any(|w| self.ui.widget(w).visible())";
+    let track = designer
+        .find("crawrad_runtime_makepad::slider::press_track(")
+        .expect("the bar");
+    assert!(
+        designer[..track]
+            .trim_end()
+            .ends_with(&format!("if {free} {{"))
+    );
+    assert!(designer.contains(&format!("let no_menu = {free};")));
+    assert!(designer.contains("self.crawrad_pointer.cover(!no_menu);"));
     assert!(designer.contains("menu::body_of(&self.ui)") && !designer.contains("id!(body)"));
 }

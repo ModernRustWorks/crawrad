@@ -55,6 +55,12 @@ pub trait MakepadComponentCodegen: Send + Sync {
         EnterKey::Untouched
     }
 
+    /// Whether the text is selected when Tab or the form's code brings the keyboard,
+    /// to be typed over: a field of one line, as in classic RAD.
+    fn selects_its_text(&self) -> bool {
+        false
+    }
+
     #[crawrad_note::note("targets-makepad-components-codegen-fills-background")]
     fn fills_background(&self, _node: &Node) -> Option<String> {
         None

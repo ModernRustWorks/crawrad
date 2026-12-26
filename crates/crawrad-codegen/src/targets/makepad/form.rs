@@ -459,6 +459,7 @@ fn form_designer_rs_inner(
     let synced: Vec<(&Document, &Node, bool)> = synced
         .chain(emitted.iter().map(|n| (doc, *n, false)))
         .collect();
+    let none_open = super::menus::none_open(doc, emitted)?;
     for (doc, n, is_inherited) in synced {
         let field = identificador(n.name())?;
         if crate::heirs::own_desc(reg, n).and_then(|d| d.inherits) == Some("SpinEdit") {
@@ -477,7 +478,13 @@ fn form_designer_rs_inner(
         }
         let component = components::for_class(reg.effective_class(&n.class));
         if let Some(line) = component.and_then(|c| c.before_widgets(n, &field)) {
-            app.handle.push_str(&line);
+            // with a menu open, what is pressed is the menu, not what is under it
+            match &none_open {
+                Some(none_open) => app.handle.push_str(&format!(
+                    "        if {none_open} {{\n    {line}        }}\n"
+                )),
+                None => app.handle.push_str(&line),
+            }
         }
         if has_widget(reg, &n.class) {
             let vis_expr = visibility_expression(doc, reg, n)?;
@@ -631,15 +638,11 @@ fn form_designer_rs_inner(
     } else {
         String::new()
     };
-    let pecas_set = crate::targets::compartilhado::pecas_necessarias(doc, reg);
     let wired_handlers = crate::events::wired_handlers(root, emitted)?;
     // The types the handlers name come from the runtime, one of each for every
     // form, so a function that takes one serves two of them. Only what this
     // form's handlers name comes out — the why is in `crate::events`.
     let mut named = crate::events::named_types(reg, &wired_handlers);
-    if pecas_set.contains("shortcut") {
-        named.remove("Key"); // the prelude brings the same one
-    }
     let mut event_types = String::new();
     if named.remove("Canvas") {
         event_types.push_str(

@@ -214,3 +214,30 @@ fn a_form_with_no_stop_reads_no_list() {
         "and nothing may read a list that was never declared"
     );
 }
+
+/// Tab and the form's code bring the keyboard with the text selected, to be typed over;
+/// a `Memo` keeps its caret.
+#[test]
+fn a_field_of_one_line_comes_with_its_text_selected() {
+    let r = crawrad_registry::Registry::builtin();
+    let mut d = Document::new("form_main", "Form");
+    for class in ["Edit", "MaskEdit", "SpinEdit", "Memo", "Button"] {
+        let at = Rect::new(0.0, 0.0, 90.0, 30.0);
+        let node = r
+            .instantiate(class, class.to_lowercase().as_str(), at)
+            .unwrap();
+        d.add_child("form_main", node).unwrap();
+    }
+    let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
+    let code = tab_key_call(&r, &d, &emitted, false).unwrap();
+    let selects = |name: &str| {
+        let on = format!("self.form.{name}.visible && self.form.{name}.enabled, ");
+        let line = code.lines().find(|line| line.contains(&on));
+        let line = line.unwrap_or_else(|| panic!("`{name}` is no stop: {code}"));
+        line.split(", ").nth(2) == Some("true")
+    };
+    for name in ["edit", "maskedit", "spinedit"] {
+        assert!(selects(name), "{name}: {code}");
+    }
+    assert!(!selects("memo") && !selects("button"), "{code}");
+}

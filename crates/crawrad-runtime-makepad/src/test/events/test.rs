@@ -89,6 +89,30 @@ fn a_drag_goes_on_outside_the_control_pressed() {
     );
 }
 
+/// What is chosen in a menu is not done to the control that is under the menu too.
+#[test]
+fn a_press_on_an_open_menu_is_not_a_press_on_the_control_under_it() {
+    let mut r = PointerRouter::default();
+    let (button, label) = (dvec2(30.0, 25.0), dvec2(320.0, 15.0));
+    r.route_at(Raw::Move, button, 0.0, &form());
+    r.route_at(Raw::Down, button, 0.0, &form());
+    r.cover(true);
+    let kinds = |hits: Vec<(usize, Pointer, _)>| {
+        let kinds = hits.into_iter().map(|(control, kind, _)| (control, kind));
+        kinds.collect::<Vec<_>>()
+    };
+    let opened = kinds(r.route_at(Raw::Up, button, 0.0, &form()));
+    assert_eq!(opened, [(1, Pointer::Up)], "the press that opened it ends");
+    let moved = kinds(r.route_at(Raw::Move, label, 0.0, &form()));
+    assert_eq!(moved, [(1, Pointer::Leave)]);
+    for raw in [Raw::Down, Raw::Up, Raw::Wheel(120)] {
+        assert_eq!(kinds(r.route_at(raw, label, 0.0, &form())), []);
+    }
+    r.cover(false);
+    let pressed = kinds(r.route_at(Raw::Down, label, 0.0, &form()));
+    assert_eq!(pressed, [(2, Pointer::Down)], "closed, the control is back");
+}
+
 /// A press that opens a dialog is released on the dialog: the form never hears it.
 #[test]
 fn a_release_that_never_came_does_not_hold_the_pointer() {

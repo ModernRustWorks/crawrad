@@ -1,6 +1,6 @@
 //! Where the text and the rows of an `OnPaint` go. Every letter here is 10 points wide.
 
-use super::{Command, Ink, Layers, Piece, place_row, place_text};
+use super::{Command, Ink, Layers, Piece, join, place_row, place_text};
 
 fn wide(text: &str) -> f64 {
     text.chars().count() as f64 * 10.0
@@ -102,4 +102,32 @@ fn drawings_of_one_layer_share_a_draw_call() {
     for (at, (ink, opens)) in inks.into_iter().enumerate() {
         assert_eq!(layers.opens(ink), opens, "drawing {at}");
     }
+}
+
+/// **Two lines of a curve share the join**: each point of it is drawn once.
+#[test]
+fn lines_that_go_on_share_their_join() {
+    let line = |x0: f32, y0: f32, x1: f32, y1: f32, width: f32| Command::Line {
+        x0,
+        y0,
+        x1,
+        y1,
+        color: [255; 4],
+        width,
+    };
+    let across = line(0.0, 0.0, 10.0, 0.0, 2.0);
+    let down = line(10.0, 0.0, 10.0, 5.0, 2.0);
+    let shared = join(Some(&across), Some(&down));
+    assert_eq!((shared.x, shared.y), (1.0, 1.0));
+    let alone = [
+        line(11.0, 0.0, 10.0, 5.0, 2.0),
+        line(10.0, 0.0, 10.0, 5.0, 3.0),
+        line(10.0, 0.0, 10.0, 0.0, 2.0),
+    ];
+    for other in alone {
+        let none = join(Some(&across), Some(&other));
+        assert_eq!((none.x, none.y), (0.0, 0.0), "{other:?}");
+    }
+    let last = join(Some(&across), None);
+    assert_eq!((last.x, last.y), (0.0, 0.0));
 }

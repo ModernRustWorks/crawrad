@@ -13,6 +13,10 @@ impl MakepadComponentCodegen for EditCodegen {
         "Edit"
     }
 
+    fn selects_its_text(&self) -> bool {
+        true
+    }
+
     fn default_cursor(&self) -> &'static str {
         "text"
     }

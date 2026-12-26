@@ -290,6 +290,19 @@ fn the_types_of_an_event_are_shared_by_the_forms() {
     }
 }
 
+/// A form that gets a menu goes on giving its files the keys: what was written with them
+/// before still builds.
+#[test]
+fn a_form_with_a_menu_still_gives_its_keys() {
+    let (mut doc, _) = com_o_evento_ligado("Button", "on_key_down");
+    doc.add_child("form_main", Node::new("popup_menu1", "PopupMenu"))
+        .unwrap();
+    doc.add_child("popup_menu1", Node::new("menu_item1", "MenuItem"))
+        .unwrap();
+    let (_, designer) = arquivos(&crate::targets::makepad::GeradorMakepad, &doc);
+    assert!(re_exports(&designer, "Key"), "{designer}");
+}
+
 /// What a target writes in the project is what the runtime has, word for word.
 #[test]
 fn the_written_types_are_those_of_the_runtime() {
