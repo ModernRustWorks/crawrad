@@ -1,6 +1,17 @@
 //! The caption a menu item shows.
 
-use super::{caption, entry, without_accelerator};
+use super::{caption, entry, placed, without_accelerator};
+use makepad_widgets::dvec2;
+
+#[test]
+fn a_list_opens_whole_in_the_form() {
+    let place = |x, y| placed(dvec2(x, y), (140.0, 100.0), dvec2(400.0, 300.0));
+    assert_eq!(place(50.0, 60.0), dvec2(50.0, 60.0));
+    assert_eq!(place(390.0, 290.0), dvec2(260.0, 200.0), "in the corner");
+    assert_eq!(place(-5.0, 60.0), dvec2(0.0, 60.0));
+    let small = placed(dvec2(10.0, 10.0), (140.0, 100.0), dvec2(90.0, 50.0));
+    assert_eq!(small, dvec2(0.0, 0.0), "a form smaller than the list");
+}
 
 #[test]
 fn the_accelerator_mark_is_not_shown() {

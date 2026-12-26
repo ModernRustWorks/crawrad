@@ -271,7 +271,7 @@ fn a_track_bar_is_a_slider_that_moves_and_reports() {
         s[..s.find("\n            }").expect("its end")].to_string()
     };
     assert!(
-        block("tb_h").contains("min: 0.0, max: 10.0, step: 1.0, default: 4.0"),
+        block("tb_h").contains("min: 0.0, max: 10.0, step: 0.0, default: 4.0"),
         "{}",
         block("tb_h")
     );

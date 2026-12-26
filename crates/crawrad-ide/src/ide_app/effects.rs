@@ -18,8 +18,19 @@ impl IdeApp {
         action_id: &str,
         args: crawrad_actions::Args,
     ) {
+        let _ = self.run_action(cx, action_id, args); // the status bar says why
+    }
+
+    /// Runs an action, or answers why it was not done.
+    pub(super) fn run_action(
+        &mut self,
+        cx: &mut Cx,
+        action_id: &str,
+        args: crawrad_actions::Args,
+    ) -> Result<(), String> {
         if let Some(undo) = self.flow_history_action(action_id) {
-            return self.flow_history(cx, undo);
+            self.flow_history(cx, undo);
+            return Ok(());
         }
         // 1. Dynamic dispatch via unified CapabilityRegistry
         if self.capabilities.contains(action_id) {
@@ -31,8 +42,7 @@ impl IdeApp {
                 Ok(efeito) => {
                     // Also executes any procedural handler active in the extension host
                     let _ = self.extensions.execute_command(action_id);
-                    let _ = self.apply_effect(cx, efeito);
-                    return;
+                    return self.apply_effect(cx, efeito);
                 }
                 Err(crawrad_actions::capability::CapabilityError::Disabled(_)) => {
                     let label = self
@@ -40,12 +50,10 @@ impl IdeApp {
                         .get(action_id)
                         .map(|c| c.label.as_str())
                         .unwrap_or(action_id);
-                    self.status = Some(format!("{} is not available now", label));
-                    return;
+                    return self.not_done(format!("{label} is not available now"));
                 }
                 Err(err) => {
-                    self.status = Some(format!("{err}"));
-                    return;
+                    return self.not_done(err.to_string());
                 }
             }
         }
@@ -54,7 +62,7 @@ impl IdeApp {
         // 2. If it is a command registered directly in ShellExtensionHost
         if self.extensions.execute_command(action_id).is_ok() {
             self.sincronizar_extensoes();
-            return;
+            return Ok(());
         }
 
         // 3. Fallback to legacy native catalogue
@@ -62,15 +70,18 @@ impl IdeApp {
             .into_iter()
             .find(|a| a.id == action_id)
         else {
-            self.status = Some(format!("unknown action: {action_id}"));
-            return;
+            return self.not_done(format!("unknown action: {action_id}"));
         };
         if !action.enabled.allows(&ctx) {
-            self.status = Some(format!("{} is not available now", action.label));
-            return;
+            return self.not_done(format!("{} is not available now", action.label));
         }
         let efeito = (action.execute)(&ctx);
-        let _ = self.apply_effect(cx, efeito);
+        self.apply_effect(cx, efeito)
+    }
+
+    fn not_done(&mut self, why: String) -> Result<(), String> {
+        self.status = Some(why.clone());
+        Err(why)
     }
 
     #[note("ide-app-effects-ideapp-action-context")]

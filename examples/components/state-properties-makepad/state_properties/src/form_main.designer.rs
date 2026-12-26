@@ -1933,7 +1933,7 @@ live_design! {
                     margin: {left: 280, top: 674}
                     width: 230, height: 44,
                     text: "", precision: 0,
-                    min: 0.0, max: 10.0, step: 1.0, default: 0.0,
+                    min: 0.0, max: 10.0, step: 0.0, default: 0.0,
                     axis: Horizontal,
                     text_input: { width: 0.0, height: 0.0, empty_text: "", draw_text: { color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000, color_empty: #0000, color_empty_hover: #0000 } }
                 }
@@ -4584,6 +4584,7 @@ impl AppMain for App {
             self.sync_ui(cx);
             self.ui.redraw(cx);
         }
+        crawrad_runtime_makepad::slider::press_track(cx, event, &self.ui.slider(id!(track_bar1)), (self.form.track_bar1.min as f64, self.form.track_bar1.max as f64), 0.0);
         // the focus moves a pass after it is asked for: the ring
         // round the open tab follows it then
         if let Event::KeyFocus(_) | Event::KeyFocusLost(_) = event {

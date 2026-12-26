@@ -77,18 +77,41 @@ impl MakepadComponentCodegen for TrackBarCodegen {
         field: &str,
         _emitted: &[&Node],
     ) -> Result<String, crate::Erro> {
-        let on_change = match layout::handler(node, "on_change") {
-            Some(h) => format!("            self.form.{}();\n", identificador(&h)?),
-            None => String::new(),
-        };
-        // Only a drag moves the bar (`slid_by_hand`, #378): a number typed
+        // Only the hand moves the bar (`slid_by_hand`, #378): a number typed
         // into the hidden value box does not, and the next sync puts the
-        // slider back on `position`.
+        // slider back on `position`. `OnChange` is told of a new position, not
+        // of every pixel of a drag nor of a press on the thumb.
+        let (before, on_change) = match layout::handler(node, "on_change") {
+            Some(h) => (
+                format!("            let before = self.form.{field}.position;\n"),
+                format!(
+                    "            if self.form.{field}.position != before {{\n\
+                     \x20               self.form.{}();\n\
+                     \x20           }}\n",
+                    identificador(&h)?
+                ),
+            ),
+            None => (String::new(), String::new()),
+        };
         Ok(format!(
             "        if let Some(_val) = self.ui.slider(id!({field})).slid_by_hand(actions) {{\n\
+             {before}\
              \x20           self.form.{field}.position = _val.round() as i64;\n\
              {on_change}\
              \x20       }}\n"
+        ))
+    }
+
+    fn before_widgets(&self, node: &Node, field: &str) -> Option<String> {
+        // half the thumb each look draws
+        let ends = match widget_of(node) {
+            "CrawradKnobSlider" => 8.0,
+            "SliderRound" => 9.0,
+            "Slider" => 10.0,
+            _ => 0.0,
+        };
+        Some(format!(
+            "        crawrad_runtime_makepad::slider::press_track(cx, event, &self.ui.slider(id!({field})), (self.form.{field}.min as f64, self.form.{field}.max as f64), {ends:.1});\n"
         ))
     }
 
@@ -111,14 +134,11 @@ impl MakepadComponentCodegen for TrackBarCodegen {
     ) -> Result<String, crate::Erro> {
         let pos = layout::posicao(x, y);
         let name = identificador(node.name())?;
-        let widget = match node.props.get("makepad.look") {
-            Some(Value::Enum(l) | Value::Str(l)) if l == "Box" => "Slider",
-            Some(Value::Enum(l) | Value::Str(l)) if l == "Round" => "SliderRound",
-            Some(Value::Enum(l) | Value::Str(l)) if l == "Knob" => "CrawradKnobSlider",
-            _ => "SliderMinimal",
-        };
+        let widget = widget_of(node);
         let (min, max) = (int(node, "min", 0), int(node, "max", 10));
-        // the slider takes `f64`s: written as such, not as whole numbers
+        // the slider takes `f64`s: written as such, not as whole numbers. It has no
+        // step: Makepad's rounds down twice and never gives some values (29 of 100),
+        // and the position is rounded where it is taken (see `emit_actions`)
         let position = int(node, "position", min).clamp(min, max.max(min)) as f64;
         let (min, max) = (min as f64, max as f64);
         let vertical =
@@ -149,13 +169,23 @@ impl MakepadComponentCodegen for TrackBarCodegen {
              \x20                   {pos}\n\
              \x20                   width: {w}, height: {h},\n\
              \x20                   text: \"\", precision: 0,\n\
-             \x20                   min: {min:.1}, max: {max:.1}, step: 1.0, default: {position:.1},\n\
+             \x20                   min: {min:.1}, max: {max:.1}, step: 0.0, default: {position:.1},\n\
              \x20                   axis: {axis},{label}\n\
              \x20                   {NO_VALUE}\n\
              {accent}\
              \x20               }}\n\
              \x20           }}\n"
         ))
+    }
+}
+
+/// The slider of Makepad, or ours, that draws the look of the bar.
+fn widget_of(node: &Node) -> &'static str {
+    match node.props.get("makepad.look") {
+        Some(Value::Enum(l) | Value::Str(l)) if l == "Box" => "Slider",
+        Some(Value::Enum(l) | Value::Str(l)) if l == "Round" => "SliderRound",
+        Some(Value::Enum(l) | Value::Str(l)) if l == "Knob" => "CrawradKnobSlider",
+        _ => "SliderMinimal",
     }
 }
 

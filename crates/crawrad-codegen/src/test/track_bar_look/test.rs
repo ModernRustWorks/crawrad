@@ -284,3 +284,18 @@ fn a_mark_says_its_colour_and_its_size() {
         assert!(dsl.contains("left: 19.0"), "words at 25: {dsl}");
     }
 }
+
+/// Makepad's slider does nothing with a press on its track: the window takes the thumb
+/// there before the slider sees the event, and tells the form only of a new position.
+#[test]
+fn a_press_on_the_track_moves_the_bar() {
+    let mut node = Node::new("track_bar1", "TrackBar");
+    let line = |node: &Node| TrackBarCodegen.before_widgets(node, "trk_volume");
+    let plain = line(&node).expect("a line");
+    assert!(plain.contains("slider::press_track(cx, event, &self.ui.slider(id!(trk_volume))"));
+    assert!(plain.contains(".max as f64), 0.0);"), "{plain}");
+    let look = Value::Enum("Knob".to_string());
+    node.props.insert("makepad.look".to_string(), look);
+    let knob = line(&node).expect("a line");
+    assert!(knob.contains(".max as f64), 8.0);"), "{knob}");
+}

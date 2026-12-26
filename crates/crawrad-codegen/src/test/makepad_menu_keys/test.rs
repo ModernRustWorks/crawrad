@@ -61,3 +61,59 @@ fn menu_list_item_puts_shortcut_in_its_own_column() {
     assert!(designer.contains("id!(mni_open_key)"), "{designer}");
     assert!(designer.contains("id!(mni_open_row)"), "{designer}");
 }
+
+/// A menu behind a button opens at a click, asked by the form: `popup(x, y)`.
+#[test]
+fn a_form_opens_its_own_popup_menu() {
+    let mut doc = Document::new("Form1", "Form");
+    let mut menu = Node::new("popup_menu1", "PopupMenu");
+    menu.set_name("pop_options");
+    menu.events
+        .insert("on_popup".into(), "before_options".into());
+    doc.add_child("Form1", menu).unwrap();
+    for (id, text) in [("item1", "Rename"), ("item2", "-"), ("item3", "Remove")] {
+        let mut item = Node::new(id, "MenuItem");
+        item.set_name(id);
+        item.set_text(text);
+        doc.add_child("popup_menu1", item).unwrap();
+    }
+    let files = GeradorMakepad.gerar(&doc, "my_app", &Registry::builtin());
+    let files = files.expect("must generate successfully");
+    let designer = files
+        .iter()
+        .find(|f| f.caminho.ends_with("Form1.designer.rs"));
+    let designer = &designer.expect("designer file must exist").conteudo;
+    assert!(designer.contains("pub fn popup(&mut self, x: f32, y: f32)"));
+    let asked = designer.find("if let Some((x, y)) = self.form.pop_options.asked.take()");
+    let asked = &designer[asked.expect("the window looks at what was asked")..];
+    let handler = asked.find("self.form.before_options();");
+    let open = asked.find("menu::open(cx, &self.ui.widget(id!(pop_options_list))");
+    assert!(handler.is_some() && handler < open, "OnPopup comes first");
+    // Two items of 24, a line of 7 and the 3 of each edge
+    assert!(asked.contains(", at, (140.0, 61.0));"), "{asked}");
+}
+
+/// The form file names a menu by its id, and the menu has a name of its own: a right
+/// click opens it by either.
+#[test]
+fn a_menu_with_a_name_of_its_own_opens_at_a_right_click() {
+    let mut doc = Document::new("Form1", "Form");
+    let mut menu = Node::new("popup_menu1", "PopupMenu");
+    menu.set_name("pop_options");
+    doc.add_child("Form1", menu).unwrap();
+    let mut item = Node::new("menu_item1", "MenuItem");
+    item.set_text("Rename");
+    doc.add_child("popup_menu1", item).unwrap();
+    let mut label = Node::new("label1", "Label");
+    label
+        .props
+        .insert("popup_menu".into(), Value::Ref("popup_menu1".into()));
+    doc.add_child("Form1", label).unwrap();
+    let files = GeradorMakepad.gerar(&doc, "my_app", &Registry::builtin());
+    let files = files.expect("must generate successfully");
+    let mut files = files.iter();
+    let designer = files.find(|f| f.caminho.ends_with("Form1.designer.rs"));
+    let designer = &designer.expect("designer file must exist").conteudo;
+    let either = "popup_menu.as_str(), \"popup_menu1\" | \"pop_options\")";
+    assert!(designer.contains(either), "{designer}");
+}

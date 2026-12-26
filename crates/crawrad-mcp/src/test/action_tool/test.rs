@@ -1,4 +1,4 @@
-use crate::action_tool::{StateSnapshot, format_action_result};
+use crate::action_tool::{StateSnapshot, answered, format_action_result};
 
 fn snapshot(dialog_open: bool) -> StateSnapshot {
     StateSnapshot::capture(None, "code", false, dialog_open)
@@ -36,4 +36,16 @@ fn what_the_ide_says_in_its_status_bar_is_part_of_the_answer() {
     );
     assert!(r.contains("The IDE says: Opened form_main.crawform"), "{r}");
     assert!(!r.contains("no document or state change"), "{r}");
+}
+
+/// `ide.run_action` said "executed" of an action the IDE had refused.
+#[test]
+fn an_action_the_ide_refused_is_an_error_with_its_why() {
+    let still = snapshot(false);
+    let why = Err("refused: `mni_open` is not an item of `menu1`".to_string());
+    let (answer, outcome) = answered("menu.set_items", why, &still, &still);
+    assert!(answer.is_error && outcome == "error");
+    assert!(format!("{answer:?}").contains("is not an item of"));
+    let (answer, outcome) = answered("menu.set_items", Ok(()), &still, &still);
+    assert!(!answer.is_error && outcome == "applied");
 }

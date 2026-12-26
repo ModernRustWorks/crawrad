@@ -10,11 +10,11 @@ tags: []
 signature: "pub trait SlidByHand"
 ---
 
-A slider's value moved by a drag, never by a number typed into its value box.
+A slider's value moved by hand: a press on its track or a drag.
 
 A generated TrackBar shows no value, so the number Makepad's slider would
 take from its hidden value box is not a change: `slid_by_hand` answers only
-`SliderAction::Slide`, where `slided` answers `TextSlide` too.
+`SliderAction::Slide` and the press that starts it, where `slided` answers `TextSlide` too.
 
 # Examples
 

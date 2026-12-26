@@ -115,6 +115,12 @@ pub trait MakepadComponentCodegen: Send + Sync {
         Ok(None)
     }
 
+    /// Its line in `handle_event`, before the widgets see the event, in the window of
+    /// the form and of every form that inherits it.
+    fn before_widgets(&self, _node: &Node, _field: &str) -> Option<String> {
+        None
+    }
+
     #[crawrad_note::note(
         "targets-makepad-components-codegen-makepadcomponentcodegen-app-state-doc"
     )]

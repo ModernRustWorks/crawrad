@@ -652,12 +652,17 @@ fn o_zoom_do_efeito_chega_ao_canvas() {
 /// **Wire 5** — copied content survives until `Ctrl+V`.
 ///
 /// The clipboard was newly created on each call
-/// (`Clipboard::default()` inside `execute_with`), so `Ctrl+C` wrote
+/// (`Clipboard::default()` where the action runs), so `Ctrl+C` wrote
 /// to an area that died on the same line and `Ctrl+V` answered
 /// `clipboard is empty` forever.
 #[test]
 fn a_area_de_transferencia_sobrevive_entre_as_acoes() {
-    let corpo = method_body("execute_with");
+    let ran = method_body("run_action");
+    assert!(
+        ran.contains("letctx=self.action_context(args);"),
+        "an action runs in a context of its own, away from the clipboard of the IDE"
+    );
+    let corpo = method_body("action_context");
     assert!(
         corpo.contains("clipboard:&self.transferencia"),
         "`Contexto` received a freshly born clipboard again: \
