@@ -27,6 +27,7 @@ pub mod drawing;
 /// `crawrad-ir` is what both sides already have — it is the same reason `Value`
 /// lives here.
 pub mod field;
+pub mod form_files;
 pub mod icon;
 
 pub mod binding;

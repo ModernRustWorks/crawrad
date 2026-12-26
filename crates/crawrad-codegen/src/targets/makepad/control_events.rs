@@ -496,6 +496,8 @@ pub fn control_events(
     } else {
         "Pointer as CrawradPointer, "
     };
+    // The focus goes first: a press that opens a dialog only comes back when it closes,
+    // and the control left behind has to know before that
     let handle = format!(
         "        // ---- THE CONTROLS' POINTER, FOCUS AND KEYBOARD EVENTS --\n\
          \x20       // Observed, not taken: the widgets still get this event below.\n\
@@ -507,8 +509,8 @@ pub fn control_events(
          {cover}\
          \x20           let hits = self.crawrad_pointer.route(event, &rects);\n\
          \x20           let mut called = false;\n\
-         {pointer_loop}\
          {focus_route}\
+         {pointer_loop}\
          {resize_route}\
          \x20           if called {{\n\
          \x20               self.sync_ui(cx);\n\

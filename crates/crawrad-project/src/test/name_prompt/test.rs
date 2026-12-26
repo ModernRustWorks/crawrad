@@ -156,6 +156,14 @@ fn delete_asks_first_and_only_deletes_when_confirmed() {
     assert!(!file.exists());
     let folder = dir.join("sub");
     std::fs::create_dir_all(folder.join("deep")).unwrap();
+    let form = folder.with_file_name("form_x.crawform");
+    std::fs::write(&form, "{}").unwrap();
+    std::fs::write(form.with_extension("rs"), "").unwrap();
+    let p = NamePrompt::new(NameAsk::Delete(form.clone()));
+    assert_eq!(p.what(), "Delete the form `form_x.crawform` and its code?");
+    assert_eq!(p.left_behind(), [form.clone(), form.with_extension("rs")]);
+    p.apply().unwrap();
+    assert!(!form.exists() && !form.with_extension("rs").exists());
     let p = NamePrompt::new(NameAsk::Delete(folder.clone()));
     assert_eq!(p.what(), "Delete the folder `sub` and everything in it?");
     p.apply().unwrap();

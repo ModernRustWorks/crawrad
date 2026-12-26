@@ -1005,7 +1005,7 @@ pub fn build_tools_list_with_registry(
     list.push(ToolDefinition {
         name: "editor.open_file".to_string(),
         description:
-            "[Operation: Read] Opens a specific file in a code editor tab and switches view to Code"
+            "[Operation: Read] Opens a specific file in a code editor tab and switches view to Code; a form (`.crawform`) opens in the Form Designer"
                 .to_string(),
         input_schema: json!({
             "type": "object",
@@ -1089,7 +1089,7 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "project.delete_file".to_string(),
-        description: "[Operation: Write] Moves a file of the workspace project to the Recycle Bin (the Trash on Linux and macOS) and closes any open editor buffers for it".to_string(),
+        description: "[Operation: Write] Moves a file of the workspace project to the Recycle Bin (the Trash on Linux and macOS); a form (`.crawform`) takes its `.rs`, its `.designer.rs` and the folder of its modules along. Closes any open editor buffers for it".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {

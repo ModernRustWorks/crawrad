@@ -1138,9 +1138,9 @@ impl HostModel {
 
     pub fn workspace_root(&self) -> Option<PathBuf> {
         let mut cur = self.active_path.as_ref()?.as_path();
-        if cur.is_file()
-            && let Some(parent) = cur.parent()
-        {
+        // A file that is gone, with its folder or not, is still not a folder
+        let is_file = cur.is_file() || (!cur.exists() && cur.extension().is_some());
+        if is_file && let Some(parent) = cur.parent() {
             cur = parent;
         }
         let mut check = cur;

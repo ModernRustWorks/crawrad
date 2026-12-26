@@ -442,13 +442,15 @@ impl Workbook {
             .collect()
     }
 
-    /// The English text a key holds today — the `from` of a new translation.
-    pub fn source_text(&self, key: &str) -> Option<&str> {
-        self.forms
-            .iter()
-            .flat_map(|(_, s)| s)
-            .find(|s| s.key == key)
-            .map(|s| s.text.as_str())
+    /// The text called `key`: by its key, or by its form, the `Name` of its component
+    /// and its property, as in `form_main.btn_ok.text`.
+    pub fn source(&self, key: &str) -> Option<&SourceText> {
+        let mut all = self.forms.iter().flat_map(|(_, s)| s);
+        all.find(|s| s.key == key).or_else(|| {
+            let (form, label) = key.split_once('.')?;
+            let (_, texts) = self.forms.iter().find(|(name, _)| name == form)?;
+            texts.iter().find(|s| s.label == label)
+        })
     }
 
     /// The code of the locale in column `index`.

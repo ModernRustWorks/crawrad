@@ -32,4 +32,8 @@ fn cargo_runs_in_the_workspace_not_in_the_open_files_member() {
     host.set_active_file(None);
     assert_eq!(host.cargo_root(), None);
     let _ = std::fs::remove_dir_all(&ws);
+
+    let gone = ws.join("app").join("src");
+    host.set_active_file(Some(gone.join("form_main.crawform")));
+    assert_eq!(host.workspace_root(), Some(gone), "never the form's file");
 }

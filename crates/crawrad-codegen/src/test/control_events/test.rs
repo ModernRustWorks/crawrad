@@ -144,3 +144,17 @@ fn touch_events_route_through_pointer_router() {
     assert!(h.contains("(0, CrawradPointer::Swipe(dir))"), "{h}");
     assert!(h.contains("self.form.btn_sw("), "{h}");
 }
+
+/// The press can open a dialog, and only comes back when it closes: who had the focus
+/// is told before it.
+#[test]
+fn the_focus_changes_before_the_press_is_told() {
+    let h = handle(
+        "Button",
+        &[("on_exit", "btn_out"), ("on_mouse_down", "btn_down")],
+    )
+    .expect("both routers");
+    let left = h.find("self.form.btn_out()").expect("the exit");
+    let pressed = h.find("self.form.btn_down(").expect("the press");
+    assert!(left < pressed, "{h}");
+}

@@ -28,7 +28,10 @@ pub fn active_member_folder(root: &Path) -> Option<PathBuf> {
                 return Some(folder);
             }
         }
-        crate::workspace::members(root).into_iter().next()
+        // With none said, one that runs: the first may be a library
+        let members = crate::workspace::members(root);
+        let runs = |folder: &&PathBuf| folder.join("src/main.rs").is_file();
+        members.iter().find(runs).or(members.first()).cloned()
     } else if root.join(MANIFEST).is_file() {
         Some(root.to_path_buf())
     } else {

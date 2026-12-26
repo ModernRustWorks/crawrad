@@ -49,12 +49,12 @@ impl IdeApp {
         let cancel = input.escaped(actions) || dlg.button(id!(rename_cancel)).clicked(actions);
         let submit =
             input.returned(actions).is_some() || dlg.button(id!(rename_ok)).clicked(actions);
+        let gone = p.left_behind();
         match p.answer(input.changed(actions), cancel, submit) {
             Answer::Open if !submit => return,
             Answer::Open => {}
             Answer::Closed => self.name_prompt = None,
             Answer::Done(made, status) => {
-                let gone = p.left_behind();
                 (self.status, self.name_prompt) = (Some(status), None);
                 self.close_gone(cx, &gone);
                 if !gone.is_empty() && made.is_file() && is_form(&made) {
