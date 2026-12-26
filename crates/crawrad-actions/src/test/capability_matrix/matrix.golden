@@ -54,6 +54,7 @@ editor.show_hover                        .    x       x       .    .        x
 editor.parameter_hints                   .    x       x       .    .        x    
 editor.context_menu                      .    x       x       .    .        x    
 editor.code_actions                      .    x       x       .    .        x    
+editor.show_tab                          x    x       x       x    x        x    
 editor.apply_code_action                 x    x       x       x    x        x    
 chat.fix_explain                         x    x       x       x    x        x    
 ai.add_file_to_chat                      .    x       x       .    .        x    

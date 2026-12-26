@@ -290,6 +290,7 @@ impl IdeApp {
             Some(EditorCommand::ShowHover) => self.hover_at_caret(cx),
             Some(EditorCommand::ParameterHints) => self.signature_at_caret(cx),
             Some(EditorCommand::CodeActions) => self.code_actions_at_caret(cx),
+            Some(EditorCommand::ShowTab(i)) => self.show_tab(cx, i),
             Some(EditorCommand::ApplyCodeAction(i)) => self.apply_code_action(cx, i),
             Some(EditorCommand::FormatDocument) => self.format_document(),
             Some(EditorCommand::FindReferences) => self.find_references(cx),

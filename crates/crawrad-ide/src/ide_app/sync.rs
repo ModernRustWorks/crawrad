@@ -135,23 +135,16 @@ impl IdeApp {
         self.sincronizar_barra_do_designer(cx);
         self.sync_toolbox_empty_state(cx);
 
-        let p_des = self.painel(Panel::Design);
+        let end = id!(editor_tabs_bar.editor_tabs_actions);
+        let end = self.painel(Panel::Design).widget(end);
         let brush = self.chrome_brush(cx);
         for (caminho, papel) in [
-            (
-                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai),
-                icon::Chrome::Sparkle,
-            ),
-            (
-                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_split),
-                icon::Chrome::SplitHorizontal,
-            ),
-            (
-                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more),
-                icon::Chrome::More,
-            ),
+            (id!(btn_editor_tabs), icon::Chrome::ChevronDown),
+            (id!(btn_editor_ai), icon::Chrome::Sparkle),
+            (id!(btn_editor_split), icon::Chrome::SplitHorizontal),
+            (id!(btn_editor_more), icon::Chrome::More),
         ] {
-            let face = p_des.widget(caminho).view(id!(icone.glyph));
+            let face = end.widget(caminho).view(id!(icone.glyph));
             crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush);
         }
     }
@@ -328,9 +321,7 @@ impl IdeApp {
         }
         let design = self.painel(Panel::Design);
         design.view(id!(center_tabs_bar)).redraw(cx);
-        design
-            .portal_list(id!(editor_tabs_bar.editor_tabs))
-            .redraw(cx);
+        self.redraw_editor_tabs(cx);
     }
 
     #[note("ide-app-sync-ideapp-show-center")]
