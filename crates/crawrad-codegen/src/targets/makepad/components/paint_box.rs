@@ -51,19 +51,7 @@ impl MakepadComponentCodegen for PaintBoxCodegen {
             .collect::<Vec<_>>()
             .join(", ");
         let mut out = format!("        let _ = ({reads});\n");
-        // OnPaint draws on a Canvas of the box's size; its commands go
-        // to the CrawradPaintBox, which draws them (and redraws on a change)
-        if let Some(h) = layout::handler(node, "on_paint") {
-            let Ok(h) = identificador(&h) else {
-                return out;
-            };
-            out.push_str(&canvas_to_box(
-                &format!("self.form.{h}(&mut canvas);"),
-                &format!("self.form.{field}.width.max(1.0)"),
-                &format!("self.form.{field}.height.max(1.0)"),
-                field,
-            ));
-        }
+        out.push_str(&paint(node).unwrap_or_default());
         out
     }
 
@@ -109,6 +97,22 @@ impl MakepadComponentCodegen for PaintBoxCodegen {
              \x20           }}\n"
         ))
     }
+}
+
+/// Runs the box's `OnPaint` on a Canvas of its size; the commands go to the
+/// `CrawradPaintBox`, which draws them (and redraws on a change). Nothing for a
+/// control that is not a PaintBox, or has no `OnPaint`.
+pub fn paint(node: &Node) -> Result<String, crate::Erro> {
+    let Some(h) = layout::handler(node, "on_paint").filter(|_| node.class == "PaintBox") else {
+        return Ok(String::new());
+    };
+    let (h, field) = (identificador(&h)?, identificador(node.name())?);
+    Ok(canvas_to_box(
+        &format!("self.form.{h}(&mut canvas);"),
+        &format!("self.form.{field}.width.max(1.0)"),
+        &format!("self.form.{field}.height.max(1.0)"),
+        &field,
+    ))
 }
 
 #[crawrad_note::note("targets-makepad-components-paint-box-canvas-to-box")]

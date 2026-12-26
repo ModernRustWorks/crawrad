@@ -458,8 +458,14 @@ pub fn form_events_for_screen(
              \x20           // off. The veto was the step before.\n\
              \x20           Event::WindowClosed(_) => {{\n\
              \x20               self.form.{f}();\n\
+             \x20               self.crawrad_closed = true;\n\
              \x20           }}\n"
         ));
+        out.field.push_str(
+            "    /// The window is gone: nothing of the form is drawn again.\n\
+             \x20   #[rust]\n\
+             \x20   pub crawrad_closed: bool,\n",
+        );
     }
     if let Some(f) = &destroy {
         arms.push_str(&format!(
@@ -752,14 +758,18 @@ fn crawrad_button(b: makepad_widgets::MouseButton) -> Option<MouseButton> {
 "#;
 
 pub(super) const MODIFIERS: &str = r#"
-/// The three modifiers classic RAD's `TShiftState` reports. Makepad's `logo` — the
-/// Windows or Command key — is not among them, because classic RAD does not have
-/// it and the contract follows classic RAD here.
+/// What classic RAD's `TShiftState` reports: three modifiers and the mouse buttons.
+/// Makepad's `logo` — the Windows or Command key — is not among them, because classic
+/// RAD does not have it and the contract follows classic RAD here.
 fn crawrad_shift(m: &KeyModifiers) -> ShiftState {
+    let held = crawrad_runtime_makepad::events::held_buttons();
     ShiftState {
         shift: m.shift,
         ctrl: m.control,
         alt: m.alt,
+        left: held.is_primary(),
+        right: held.is_secondary(),
+        middle: held.is_middle(),
     }
 }
 "#;

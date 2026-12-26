@@ -3638,6 +3638,14 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
         let _ = doc.add_child("Form1", n);
     }
 
+    // Inside a container too, with it: a panel in a panel stayed bright
+    let mut inner = Node::new("inner1", "Panel");
+    inner.set_name("inner1");
+    inner.set_rect(Rect::new(4.0, 4.0, 40.0, 20.0));
+    doc.add_child("panel1", inner).unwrap();
+    let mut cases = cases.to_vec();
+    cases.push(("Panel", "inner1"));
+
     let files = GeradorMakepad
         .gerar(&doc, "meu_app", &crawrad_registry::Registry::builtin())
         .expect("must generate successfully");

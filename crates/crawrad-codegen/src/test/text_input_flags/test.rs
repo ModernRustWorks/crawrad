@@ -160,24 +160,48 @@ fn a_timer_keeps_a_ticker_and_its_tick_calls_on_timer() {
     // the tick is handled before the widgets see the event
     let handle = &code[code.find("fn handle_event(").expect("handle_event")..];
     assert!(handle.find("fired(event)") < handle.find("self.match_event(cx, event)"));
+    // and a tick that changes nothing draws nothing
+    assert!(code.contains("state.add(&self.form.tmr_tick);"), "{code}");
+    let tick = &handle[..handle.find("self.match_event(").unwrap()];
+    assert!(!tick[tick.find("fired(event)").unwrap()..].contains("self.sync_ui(cx)"));
+
+    // what the form paints itself is in none of its controls: each tick draws it
+    let painted = d.node_mut("form_main").unwrap();
+    painted
+        .events
+        .insert("on_paint".into(), "form_paint".into());
+    painted
+        .events
+        .insert("on_close".into(), "form_close".into());
+    let root = d.node("form_main").unwrap();
+    let code = super::form_designer_rs(&d, &r, root, "FormMain", &[d.node("n0").unwrap()]).unwrap();
+    assert!(!code.contains("state.add("), "{code}");
+    // and after `OnClose` nothing is handed to the widgets, nor painted
+    let sync = &code[code.find("pub fn sync_ui(").unwrap()..];
+    assert!(
+        sync.lines()
+            .nth(1)
+            .unwrap()
+            .contains("if self.crawrad_closed {")
+    );
 }
 
 /// **A ProgressBar shows its Position**: the bar starts empty in the
-/// DSL and the sync sizes it to the position's fraction of the control.
+/// DSL and the sync fills it, whatever size the control has by then.
 #[test]
 fn a_progress_bar_is_sized_to_its_position() {
     let code = designer(&[("ProgressBar", "pb_load", &[("position", Value::Int(35))])]);
     let dsl = &code[code.find("pb_load = <View>").expect("its DSL")..];
     let dsl = &dsl[..dsl.find("\n            }").expect("its end")];
     assert!(
-        dsl.contains("width: 0.0, height: Fill"),
+        dsl.contains("draw_bg: <CrawradProgressFill>"),
         "never drawn full by the DSL:\n{dsl}"
     );
     for want in [
         "crawrad_runtime_makepad::progress::fraction(",
         "self.form.pb_load.position,",
         "let vertical = self.form.pb_load.orientation == \"Vertical\";",
-        "crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(pb_load), fraction, vertical, 198.0, 30.0);",
+        "crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(pb_load), fraction, vertical);",
     ] {
         assert!(code.contains(want), "{want}\n{code}");
     }

@@ -641,6 +641,7 @@ fn crawrad_shift(m: &egui::Modifiers) -> ShiftState {
         shift: m.shift,
         ctrl: m.ctrl,
         alt: m.alt,
+        ..ShiftState::default()
     }
 }
 "#;

@@ -231,6 +231,13 @@ impl From<Color> for [u8; 4] {
     }
 }
 
+impl From<[u8; 4]> for Color {
+    /// Red, green, blue and alpha.
+    fn from([r, g, b, a]: [u8; 4]) -> Self {
+        Self::rgba(r, g, b, a)
+    }
+}
+
 impl Default for Color {
     /// Opaque black, which is what a colour with nothing said is everywhere.
     fn default() -> Self {
@@ -629,7 +636,7 @@ pub struct Pixels {
 /// A graphic picture asset holding binary or vector data, or a live pixel frame.
 ///
 /// Corresponds to the classic RAD `TPicture` / graphic holder.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, PartialEq, Eq, Hash, Default)]
 pub struct Picture {
     /// Raw binary data of the graphic asset.
     pub bytes: Vec<u8>,
@@ -706,6 +713,22 @@ impl Picture {
         self.frame
             .as_deref()
             .map(|p| (p.width, p.height, self.frame_version, p.bgra.as_slice()))
+    }
+}
+
+impl std::fmt::Debug for Picture {
+    /// Says which picture it is, not each of its bytes: how many, and their digest.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use std::hash::{Hash, Hasher};
+        let mut digest = std::hash::DefaultHasher::new();
+        self.bytes.hash(&mut digest);
+        f.debug_struct("Picture")
+            .field("source", &self.source)
+            .field("bytes", &self.bytes.len())
+            .field("digest", &digest.finish())
+            .field("frame", &self.frame.as_ref().map(|p| (p.width, p.height)))
+            .field("frame_version", &self.frame_version)
+            .finish()
     }
 }
 
@@ -1941,14 +1964,13 @@ live_design! {
             progress_bar1 = <View> {
                 margin: {left: 800, top: 132}
                 width: 230, height: 44,
-                align: { x: 0.0, y: 1.0 },
                 show_bg: true,
                 padding: 1.0,
                 draw_bg: <CrawradEdgedFill> { color: (CRAWRAD_COLOR_PROGRESS_TRACK), edge_color: (CRAWRAD_COLOR_BORDER) },
                 bar = <View> {
-                    width: 0.0, height: Fill,
+                    width: Fill, height: Fill,
                     show_bg: true,
-                    draw_bg: { color: #007acc }
+                    draw_bg: <CrawradProgressFill> { color: #007acc }
                 }
             }
             scroll_bar1 = <View> {
@@ -3074,7 +3096,7 @@ impl App {
             self.form.progress_bar1.max,
         );
         let vertical = self.form.progress_bar1.orientation == "Vertical";
-        crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(progress_bar1), fraction, vertical, 228.0, 42.0);
+        crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(progress_bar1), fraction, vertical);
         let _ = (&self.form.progress_bar1.enabled, &self.form.progress_bar1.visible, &self.form.progress_bar1.hint, &self.form.progress_bar1.show_hint, &self.form.progress_bar1.cursor, &self.form.progress_bar1.popup_menu, &self.form.progress_bar1.step, &self.form.progress_bar1.smooth);
         self.ui.widget(id!(scroll_bar1)).set_visible(cx, self.form.scroll_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(scroll_bar1), self.form.scroll_bar1.enabled);

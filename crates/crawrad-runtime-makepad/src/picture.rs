@@ -106,11 +106,13 @@ pub fn show(cx: &mut Cx, ui: &WidgetRef, path: &[LiveId], bytes: &[u8], shown: &
     }
     shown.fingerprint = Some(print);
     let img = ui.widget(path).image(id!(img));
-    let _ = match kind_of(bytes) {
-        Some(Kind::Png) => img.load_png_from_data(cx, bytes),
-        Some(Kind::Jpeg) => img.load_jpg_from_data(cx, bytes),
-        None => Ok(()),
+    let loaded = match kind_of(bytes) {
+        Some(Kind::Png) => img.load_png_from_data(cx, bytes).is_ok(),
+        Some(Kind::Jpeg) => img.load_jpg_from_data(cx, bytes).is_ok(),
+        None => false,
     };
+    // With no texture the widget draws whatever the graphics card has at hand
+    img.set_visible(cx, loaded);
     ui.widget(path).redraw(cx);
 }
 
@@ -154,9 +156,9 @@ pub fn show_frame(
         ),
     };
     texture.put_back_vec_u32(cx, pixels.to_vec(), None);
-    ui.widget(path)
-        .image(id!(img))
-        .set_texture(cx, Some(texture.clone()));
+    let img = ui.widget(path).image(id!(img));
+    img.set_texture(cx, Some(texture.clone()));
+    img.set_visible(cx, true);
     shown.version = Some(version);
     shown.size = (w, h);
     shown.texture = Some(texture);

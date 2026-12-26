@@ -334,12 +334,19 @@ fn e_parte_de_nome(b: u8) -> bool {
 }
 
 const SHIFT_STATE: &str = r#"
-/// Modifiers for keyboard and mouse (Shift, Ctrl, Alt).
+/// What is held down when an event comes: the keys (Shift, Ctrl, Alt) and, in a Makepad
+/// project, the mouse buttons.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ShiftState {
     pub shift: bool,
     pub ctrl: bool,
     pub alt: bool,
+    /// The left mouse button.
+    pub left: bool,
+    /// The right mouse button.
+    pub right: bool,
+    /// The middle mouse button.
+    pub middle: bool,
 }
 "#;
 

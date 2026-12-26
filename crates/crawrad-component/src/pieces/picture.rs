@@ -26,7 +26,7 @@ pub struct Pixels {
 /// A graphic picture asset holding binary or vector data, or a live pixel frame.
 ///
 /// Corresponds to the classic RAD `TPicture` / graphic holder.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, PartialEq, Eq, Hash, Default)]
 pub struct Picture {
     /// Raw binary data of the graphic asset.
     pub bytes: Vec<u8>,
@@ -103,6 +103,22 @@ impl Picture {
         self.frame
             .as_deref()
             .map(|p| (p.width, p.height, self.frame_version, p.bgra.as_slice()))
+    }
+}
+
+impl std::fmt::Debug for Picture {
+    /// Says which picture it is, not each of its bytes: how many, and their digest.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use std::hash::{Hash, Hasher};
+        let mut digest = std::hash::DefaultHasher::new();
+        self.bytes.hash(&mut digest);
+        f.debug_struct("Picture")
+            .field("source", &self.source)
+            .field("bytes", &self.bytes.len())
+            .field("digest", &digest.finish())
+            .field("frame", &self.frame.as_ref().map(|p| (p.width, p.height)))
+            .field("frame_version", &self.frame_version)
+            .finish()
     }
 }
 

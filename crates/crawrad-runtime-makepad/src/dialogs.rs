@@ -189,6 +189,7 @@ pub fn handle_dialog_actions(cx: &mut Cx, view: &WidgetRef, actions: &Actions) -
 
 #[note("dialogs-handle-dialog-key")]
 pub fn handle_dialog_key(cx: &mut Cx, view: &WidgetRef, event: &Event) -> bool {
+    crate::events::watch_buttons(event);
     if !is_dialog_open() {
         return false;
     }
