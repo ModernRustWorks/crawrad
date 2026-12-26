@@ -100,6 +100,13 @@ impl From<Color> for [u8; 4] {
     }
 }
 
+impl From<[u8; 4]> for Color {
+    /// Red, green, blue and alpha.
+    fn from([r, g, b, a]: [u8; 4]) -> Self {
+        Self::rgba(r, g, b, a)
+    }
+}
+
 impl Default for Color {
     /// Opaque black, which is what a colour with nothing said is everywhere.
     fn default() -> Self {

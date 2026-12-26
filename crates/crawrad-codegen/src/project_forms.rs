@@ -8,6 +8,10 @@ use std::path::Path;
 
 use crate::{Erro, identificador};
 
+/// Goes over the declaration of a module only the generator writes: `cargo fmt`
+/// leaves it as it is, and so finds nothing to say about a project of the IDE.
+pub const GENERATED_MODULE: &str = "#[rustfmt::skip]\n";
+
 /// The forms belonging to a project and which one `main()` opens.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectForms {
@@ -26,7 +30,7 @@ impl ProjectForms {
             .iter()
             .map(|form| {
                 format!(
-                    "mod {form};\n#[path = \"{form}{}\"]\npub mod {form}_designer;\n",
+                    "mod {form};\n{GENERATED_MODULE}#[path = \"{form}{}\"]\npub mod {form}_designer;\n",
                     crate::SUFIXO_GERADO
                 )
             })

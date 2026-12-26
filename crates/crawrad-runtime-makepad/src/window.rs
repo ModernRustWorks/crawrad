@@ -92,6 +92,13 @@ pub fn followed(event: &Event, maximized: &mut bool, restore_to: &mut Option<Scr
     true
 }
 
+/// Whether a press at `at` is outside `popup`, which is on screen: what is
+/// hidden, or was not laid out yet, is not pressed around.
+pub fn pressed_outside(cx: &Cx, popup: &ViewRef, at: DVec2) -> bool {
+    let rect = popup.area().rect(cx);
+    popup.visible() && rect.size.x > 10.0 && rect.size.y > 10.0 && !rect.contains(at)
+}
+
 #[cfg(test)]
 #[path = "test/window/test.rs"]
 mod tests;

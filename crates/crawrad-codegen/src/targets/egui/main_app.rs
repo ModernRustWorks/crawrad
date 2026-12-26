@@ -1,5 +1,6 @@
 //! Generating the `src/main.rs` file for applications based on `eframe` / `egui`.
 
+use crate::project_forms::GENERATED_MODULE;
 use crate::{SUFIXO_GERADO, literal};
 use crawrad_ir::Node;
 
@@ -56,16 +57,19 @@ pub fn main_rs(form: &str, tipo: &str, raiz: &Node) -> String {
 /// Generates `src/main.rs` declaring every form in `project_forms` and opening `project_forms.main`.
 pub fn main_rs_for_forms(project_forms: &crate::ProjectForms, tipo: &str, raiz: &Node) -> String {
     let form = project_forms.main.as_str();
-    let form_mods = project_forms
+    let mut form_mods: Vec<String> = project_forms
         .forms
         .iter()
         .map(|f| format!("mod {f};"))
-        .collect::<Vec<_>>()
-        .join("\n");
+        .collect();
+    form_mods.sort();
+    let form_mods = form_mods.join("\n");
     let designer_mods = project_forms
         .forms
         .iter()
-        .map(|f| format!("#[path = \"{f}{SUFIXO_GERADO}\"]\npub mod {f}_designer;"))
+        .map(|f| {
+            format!("{GENERATED_MODULE}#[path = \"{f}{SUFIXO_GERADO}\"]\npub mod {f}_designer;")
+        })
         .collect::<Vec<_>>()
         .join("\n");
     // the form's Theme, installed once; `thSystem` leaves it to eframe,
@@ -91,7 +95,7 @@ pub fn main_rs_for_forms(project_forms: &crate::ProjectForms, tipo: &str, raiz: 
     let (locales_mod, language_pick, language_init, window_title) = if super::has_locales() {
         let key = crawrad_ir::text_key(form, &raiz.id, "text");
         (
-            "mod locales;\n".to_string(),
+            format!("{GENERATED_MODULE}mod locales;\n"),
             "    let language = crate::locales::language();\n".to_string(),
             "    form.apply_language(&language);\n".to_string(),
             format!("crate::locales::text(&language, {key:?}).unwrap_or({english_title})"),

@@ -3,7 +3,8 @@
 use super::{Focus, FocusRouter, Pointer, PointerHit, PointerRouter, Raw, SizeWatch};
 use crate::events::wheel_delta;
 use makepad_widgets::{
-    Area, CxWindowPool, DVec2, Event, KeyModifiers, MouseMoveEvent, Rect, dvec2,
+    Area, CxWindowPool, DVec2, Event, KeyModifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Rect, dvec2,
 };
 use std::cell::Cell;
 
@@ -536,4 +537,33 @@ fn leaving_the_keyboard_tells_the_one_that_had_it() {
     // and it can come back
     let back = f.route(&Event::Pause, &[], &[1, 2], Some(1));
     assert_eq!(back[0].kind, Focus::Enter);
+}
+
+#[test]
+fn a_button_is_held_from_its_press_to_its_release() {
+    use super::{held_buttons, watch_buttons};
+    let press = |button| {
+        watch_buttons(&Event::MouseDown(MouseDownEvent {
+            abs: DVec2::default(),
+            button,
+            window_id: CxWindowPool::id_zero(),
+            modifiers: KeyModifiers::default(),
+            handled: Cell::new(Area::Empty),
+            time: 0.0,
+        }));
+    };
+    press(MouseButton::PRIMARY);
+    press(MouseButton::SECONDARY);
+    assert!(held_buttons().is_primary() && held_buttons().is_secondary());
+    watch_buttons(&Event::MouseUp(MouseUpEvent {
+        abs: DVec2::default(),
+        button: MouseButton::PRIMARY,
+        window_id: CxWindowPool::id_zero(),
+        modifiers: KeyModifiers::default(),
+        time: 0.0,
+    }));
+    assert_eq!(held_buttons(), MouseButton::SECONDARY);
+    // let go in another window, where nobody tells it
+    watch_buttons(&Event::AppLostFocus);
+    assert_eq!(held_buttons(), MouseButton::empty());
 }

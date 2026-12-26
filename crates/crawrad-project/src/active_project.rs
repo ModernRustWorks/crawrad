@@ -89,6 +89,24 @@ pub fn window_title_of(
     window_title(root.and_then(active_project_name).as_deref(), file)
 }
 
+/// The widest a letter of the top bar's title is taken to be, in design units.
+const TITLE_LETTER: f64 = 7.0;
+
+/// What of `title` fits in `room` design units: all of it, or without the
+/// IDE's own name, or cut with `…`. Nothing where not even a word would fit,
+/// and all of it while the bar was not drawn (`room` 0).
+pub fn title_in(title: &str, room: f64) -> String {
+    let fits = (room / TITLE_LETTER) as usize;
+    let own = title.split_once(" — ").map_or(title, |(_, own)| own);
+    if room <= 0.0 || title.chars().count() <= fits {
+        title.to_string()
+    } else if own.chars().count() <= fits || fits >= 8 {
+        crate::workspace::shorten_end(own, fits)
+    } else {
+        String::new()
+    }
+}
+
 /// The status bar's project cell for the workspace at `root`: the active
 /// member's name, or nothing without a workspace.
 pub fn status_project_text_of(root: Option<&std::path::Path>) -> String {

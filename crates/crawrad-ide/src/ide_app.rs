@@ -432,6 +432,9 @@ pub struct IdeApp {
     /// The (Save, Save All) lit state last applied to the toolbar.
     #[rust]
     save_buttons_drawn: Option<(bool, bool)>,
+    /// The window's whole title; the top bar shows what fits of it.
+    #[rust]
+    title: String,
     /// The project member whose framework the generator target follows.
     #[rust]
     framework_of: Option<std::path::PathBuf>,

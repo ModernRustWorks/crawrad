@@ -7,11 +7,10 @@ author:
 created: 
 title: "ProgressBarCodegen::emit_sync"
 tags: []
-signature: "fn emit_sync (& self , doc : & Document , node : & Node , field : & str) -> String"
+signature: "fn emit_sync (& self , _doc : & Document , _node : & Node , field : & str) -> String"
 ---
 
 Emits synchronization code for progress bar position and range.
 
-#436: the inner `bar` sized to the position's fraction of the range
-(`crawrad_runtime_makepad::progress`); the control's design size is the
-whole. `step` and `smooth` are not drawn yet — they stay read here.
+#436: the inner `bar` filled up to the position's fraction of the range
+(`crawrad_runtime_makepad::progress`), whatever size the control has by then. `step` and `smooth` are not drawn yet — they stay read here.

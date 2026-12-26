@@ -50,6 +50,26 @@ pub enum Pointer {
     Swipe(SwipeDirection),
 }
 
+thread_local! {
+    static HELD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// The mouse buttons that are down now.
+pub fn held_buttons() -> MouseButton {
+    MouseButton::from_bits_retain(HELD.get())
+}
+
+/// Follows the mouse buttons. The app shows it every event, before its forms see it.
+pub fn watch_buttons(event: &Event) {
+    match event {
+        Event::MouseDown(e) => HELD.set(HELD.get() | e.button.bits()),
+        Event::MouseUp(e) => HELD.set(HELD.get() & !e.button.bits()),
+        // A button let go in another window is told to nobody
+        Event::AppLostFocus => HELD.set(0),
+        _ => {}
+    }
+}
+
 #[note("events-double-click-seconds")]
 pub const DOUBLE_CLICK_SECONDS: f64 = 0.5;
 

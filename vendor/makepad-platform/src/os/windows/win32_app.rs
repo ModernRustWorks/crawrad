@@ -130,6 +130,32 @@ pub fn with_win32_app<R>(f: impl FnOnce(&mut Win32App) -> R) -> R {
     })
 }
 
+/// Keeps `event` for when the app leaves the handler it is in. What repeats is kept
+/// once, and what wants its answer now is not kept.
+fn hold_back(held: &mut Vec<Win32Event>, event: Win32Event) {
+    match event {
+        // The app cannot be asked, so the window stays: closing it would skip `OnCloseQuery`
+        Win32Event::WindowCloseRequested(e) => e.accept_close.set(false),
+        Win32Event::Paint
+        | Win32Event::WindowDragQuery(_)
+        | Win32Event::Drag(_)
+        | Win32Event::TextCopy(_)
+        | Win32Event::TextCut(_) => {}
+        Win32Event::Timer(e) => {
+            held.retain(|h| !matches!(h, Win32Event::Timer(t) if t.timer_id == e.timer_id));
+            held.push(Win32Event::Timer(e));
+        }
+        Win32Event::MouseMove(e) => {
+            if let Some(Win32Event::MouseMove(_)) = held.last() {
+                held.pop();
+            }
+            held.push(Win32Event::MouseMove(e));
+        }
+        Win32Event::Signal if held.iter().any(|h| matches!(h, Win32Event::Signal)) => {}
+        event => held.push(event),
+    }
+}
+
 pub fn init_win32_app_global(event_callback: Box<dyn FnMut(Win32Event) -> EventFlow>) {
     WIN32_APP.with(|app| {
         *app.borrow_mut() = Some(Win32App::new(event_callback));
@@ -149,6 +175,8 @@ P1: IntoParam<IDropSource>,
 
 pub struct Win32App {
     event_callback: Option<Box<dyn FnMut(Win32Event) -> EventFlow >>,
+    /// What came while the app was inside a handler.
+    held_back: Vec<Win32Event>,
     pub window_class_name: Vec<u16>,
     pub all_windows: Vec<HWND>,
     pub time: Win32Time,
@@ -243,6 +271,7 @@ impl Win32App {
             was_signal_poll: false,
             time: Win32Time::new(),
             event_callback: Some(event_callback),
+            held_back: Vec::new(),
             event_flow: EventFlow::Poll,
             all_windows: Vec::new(),
             timers: Vec::new(),
@@ -297,16 +326,25 @@ impl Win32App {
         }
     }
     
+    // CrawRAD patch: an event that comes while the app is inside a handler (a file
+    // dialog runs a message loop of its own) waits for that handler. It was dropped: a
+    // one-shot timer never fired, and a resize was never told.
     pub fn do_callback(event: Win32Event) {
         let cb = with_win32_app(|app| app.event_callback.take());
-        if let Some(mut callback) = cb {
+        let Some(mut callback) = cb else {
+            with_win32_app(|app| hold_back(&mut app.held_back, event));
+            return;
+        };
+        let mut next = Some(event);
+        while let Some(event) = next {
             let event_flow = callback(event);
             with_win32_app(|app| app.event_flow = event_flow);
             if let EventFlow::Exit = event_flow {
                 unsafe {ExitProcess(0);}
             }
-            with_win32_app(|app| app.event_callback = Some(callback));
+            next = with_win32_app(|app| (!app.held_back.is_empty()).then(|| app.held_back.remove(0)));
         }
+        with_win32_app(|app| app.event_callback = Some(callback));
     }
     
     pub unsafe extern "system" fn timer_proc(_hwnd: HWND, _arg1: u32, in_win32_id: usize, _arg2: u32) {

@@ -139,3 +139,14 @@ fn test_status_project_text() {
     assert_eq!(status_project_text(Some("app")), "Project: app");
     assert_eq!(status_project_text(None), "");
 }
+
+#[test]
+fn the_title_says_what_fits_in_the_room_it_has() {
+    use crate::active_project::title_in;
+    let title = "CrawRAD — app_a · form_main.crawform";
+    assert_eq!(title_in(title, 400.0), title);
+    assert_eq!(title_in(title, 0.0), title, "not drawn yet");
+    assert_eq!(title_in(title, 200.0), "app_a · form_main.crawform");
+    assert_eq!(title_in(title, 90.0), "app_a · for…");
+    assert_eq!(title_in(title, 40.0), "");
+}

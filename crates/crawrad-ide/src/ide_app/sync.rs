@@ -122,10 +122,8 @@ impl IdeApp {
         self.refresh_footer(cx);
 
         let (root, front) = (self.raiz(), self.host.active_file());
-        let title = crawrad_project::active_project::window_title_of(root.as_deref(), front);
-        self.ui
-            .label(id!(top_titlebar.title_container.title_lbl))
-            .set_text(cx, &title);
+        self.title = crawrad_project::active_project::window_title_of(root.as_deref(), front);
+        self.fit_title(cx);
 
         // Save and Save All follow what is left to save.
         self.follow_save_buttons(cx);
@@ -147,6 +145,8 @@ impl IdeApp {
             let face = end.widget(caminho).view(id!(icone.glyph));
             crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush);
         }
+        // Two editors side by side do not exist yet: the button waits, grey
+        Self::habilitar_desenhado(cx, &end.widget(id!(btn_editor_split)), false);
     }
 
     fn sync_toolbox_empty_state(&mut self, cx: &mut Cx) {
@@ -424,6 +424,18 @@ impl IdeApp {
         // Through the whole widget: a command whose icon is a drawing has to
         // grey the drawing too, and `bar_button` hands back only the button.
         Self::habilitar_desenhado(cx, &self.bar_face(cmd), enabled);
+    }
+
+    /// Writes the window's title in the room the top bar leaves it now.
+    pub(super) fn fit_title(&self, cx: &mut Cx) {
+        let bar = self.ui.view(id!(top_titlebar.title_container));
+        let room = bar.area().rect(cx).size.x;
+        let fits = crawrad_project::active_project::title_in(&self.title, room);
+        let label = bar.label(id!(title_lbl));
+        if label.text() != fits {
+            label.set_text(cx, &fits);
+            bar.redraw(cx);
+        }
     }
 
     #[note("ide-app-sync-ideapp-follow-save-buttons")]

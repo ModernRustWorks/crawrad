@@ -202,35 +202,15 @@ fn form_designer_rs_inner(
 
     // **THE GREY-OUT LAYER, AFTER EVERY CONTROL SO IT DRAWS ON TOP.**
     //
-    // A class whose id lands on a `View` cannot grey itself out: makepad's
-    // `set_disabled` default is an empty body and `view.rs` does not override
-    // it, so the call is accepted and discarded. See the note on
-    // `needs_dim_overlay`. The layer is switched by `set_visible`, the one
-    // call a `View` does honour, so nothing has to know the colours beneath.
+    // The grey-out layers, over every control; those of a container's children go
+    // in it, with them
     for &(d, n) in &drawn {
-        if is_inside_container(d, reg, &n.id) {
-            continue;
+        if !is_inside_container(d, reg, &n.id) {
+            let rect = d
+                .rect_in_form(&n.id)
+                .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 80.0, 24.0));
+            components_dsl.push_str(&components::dim_layer(reg, n, rect)?);
         }
-        let effective = reg.effective_class(&n.class);
-        if !components::needs_dim_overlay(effective) || !components::has_enabled_field(effective) {
-            continue;
-        }
-        let rect = d
-            .rect_in_form(&n.id)
-            .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 80.0, 24.0));
-        let field = identificador(n.name())?;
-        let pos = super::layout::posicao(rect.x, rect.y);
-        let (w, h) = (rect.w, rect.h);
-        components_dsl.push_str(&format!(
-            "            {field}_dim = <View> {{\n\
-             \x20               {pos}\n\
-             \x20               width: {w}, height: {h}\n\
-             \x20               visible: false\n\
-             \x20               cursor: Arrow\n\
-             \x20               show_bg: true\n\
-             \x20               draw_bg: {{ color: #0000008c }}\n\
-             \x20           }}\n"
-        ));
     }
 
     let mut fields = String::new();
@@ -924,6 +904,37 @@ fn form_designer_rs_inner(
     } else {
         ""
     };
+    // Once the window is gone nothing is drawn: an `OnPaint` would run on what
+    // `OnClose` has already let go
+    let closed = if eventos.field.contains("crawrad_closed") {
+        "        if self.crawrad_closed {\n            return;\n        }\n"
+    } else {
+        ""
+    };
+    // A tick that changes nothing the controls show draws nothing. Handing the widgets
+    // what they already have would draw them all again
+    let ticked = match components::timer::state_body(doc, reg, emitted, !inherited.is_empty())? {
+        None => String::new(),
+        Some(body) => {
+            let boxes = emitted.iter().map(|n| components::paint_box::paint(n));
+            let boxes = boxes.collect::<Result<String, _>>()?;
+            format!(
+                "    /// What the controls show now; `None` when it cannot be told.\n\
+                 \x20   fn crawrad_state(&self) -> Option<u64> {{\n{body}    }}\n\
+                 \x20   /// After an `OnTimer`: draws the form again if it changed since `before`.\n\
+                 \x20   fn crawrad_ticked(&mut self, cx: &mut Cx, before: Option<u64>) {{\n{closed}\
+                 \x20       if before.is_none() || self.crawrad_state() != before {{\n\
+                 \x20           self.sync_ui(cx);\n\
+                 {else_paint}\
+                 \x20       }}\n\
+                 \x20   }}\n",
+                else_paint = match boxes.is_empty() {
+                    true => String::new(),
+                    false => format!("        }} else {{\n{boxes}"),
+                },
+            )
+        }
+    };
     let handle_dialog_actions_line = if is_main {
         format!(
             "        crawrad_runtime_makepad::dialogs::handle_dialog_actions(cx, &self.ui.view(id!(crawrad_message_dialog)), {actions_param});\n"
@@ -1251,12 +1262,14 @@ fn form_designer_rs_inner(
          \n\
          impl App {{\n\
          \x20   pub fn sync_ui(&mut self, cx: &mut Cx) {{\n\
+         {closed}\
          {place_sync}\
          {sync_lines}\
          {sync_dialog_line}\
          {caption_sync}\
          \x20       self.ui.redraw(cx);\n\
          \x20   }}\n\
+         {ticked}\
          {place_method}\
          }}\n\
          \n\

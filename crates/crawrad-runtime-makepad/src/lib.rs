@@ -198,6 +198,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::canvas::live_design(cx);
     crate::card::live_design(cx);
     crate::picture::live_design(cx);
+    crate::progress::live_design(cx);
     crate::pages::live_design(cx);
     crate::panel::live_design(cx);
     crate::accent::live_design(cx);

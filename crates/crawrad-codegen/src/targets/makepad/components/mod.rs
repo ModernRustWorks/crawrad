@@ -571,6 +571,38 @@ pub fn emit_children(
             dsl.push_str(line);
             dsl.push('\n');
         }
+        for line in dim_layer(reg, child, r)?.lines() {
+            dsl.push_str(indent);
+            dsl.push_str(line);
+            dsl.push('\n');
+        }
     }
     Ok(dsl)
+}
+
+/// The layer that greys out a control Makepad cannot (see `needs_dim_overlay`), over
+/// its box `r`; nothing for the others. `set_visible` switches it, the one call a
+/// `View` does honour, so nothing has to know the colours beneath.
+pub fn dim_layer(
+    reg: &crawrad_registry::Registry,
+    node: &Node,
+    r: crawrad_ir::Rect,
+) -> Result<String, Erro> {
+    let effective = reg.effective_class(&node.class);
+    if !needs_dim_overlay(effective) || !has_enabled_field(effective) {
+        return Ok(String::new());
+    }
+    let field = crate::identificador(node.name())?;
+    let pos = super::layout::posicao(r.x, r.y);
+    let (w, h) = (r.w, r.h);
+    Ok(format!(
+        "            {field}_dim = <View> {{\n\
+         \x20               {pos}\n\
+         \x20               width: {w}, height: {h}\n\
+         \x20               visible: false\n\
+         \x20               cursor: Arrow\n\
+         \x20               show_bg: true\n\
+         \x20               draw_bg: {{ color: #0000008c }}\n\
+         \x20           }}\n"
+    ))
 }

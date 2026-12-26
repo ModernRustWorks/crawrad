@@ -147,3 +147,18 @@ fn check_project_detects_stale_generator_drift_and_form_drift_and_unstamped() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_project_with_languages_is_not_regenerated_without_them() {
+    let dir = temp_project("languages", AlvoGerador::Makepad, "Form");
+    let locales = dir.join("locales");
+    std::fs::create_dir_all(&locales).expect("locales folder");
+    std::fs::write(locales.join("notes.txt"), "").expect("notes");
+    let reg = Registry::builtin();
+    regenerate_project(&dir, None, &reg).expect("no language yet");
+    std::fs::write(locales.join("de.toml"), "").expect("a language");
+    let refused = regenerate_project(&dir, None, &reg);
+    let _ = std::fs::remove_dir_all(&dir);
+    let refused = refused.expect_err("its texts would be lost").to_string();
+    assert!(refused.contains("project.generate"), "{refused}");
+}

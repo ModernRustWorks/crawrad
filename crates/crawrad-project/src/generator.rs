@@ -807,13 +807,15 @@ fn with_project_locales(
         .filter(|f| f.caminho == Path::new("src/main.rs"))
     {
         if !f.conteudo.contains("mod locales;") {
+            let skip = crawrad_codegen::project_forms::GENERATED_MODULE;
             // before `fn main()`, never before the first `pub mod`: a Makepad
             // main writes `#[path = "…designer.rs"]` over its designer module,
             // and a line slipped in between takes the attribute (#414)
             if let Some(pos) = f.conteudo.find("fn main()") {
-                f.conteudo.insert_str(pos, "mod locales;\n\n");
+                f.conteudo
+                    .insert_str(pos, &format!("{skip}mod locales;\n\n"));
             } else {
-                f.conteudo.insert_str(0, "mod locales;\n");
+                f.conteudo.insert_str(0, &format!("{skip}mod locales;\n"));
             }
         }
     }

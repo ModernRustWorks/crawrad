@@ -41,6 +41,31 @@ fn what_is_not_a_text_written_in_place_is_left_out() {
 }
 
 #[test]
+fn a_text_that_has_a_name_is_found_by_it() {
+    let source = r#"
+        const TODAY: &str = "Today";
+        mod texts { pub const DEEP: &str = "Deep"; }
+        fn a(n: usize) {
+            let line = "One line";
+            say("app.today", TODAY);
+            if n > 1 { let line = "Another"; say("app.inner", line); }
+            say("app.line", line);
+        }
+        fn b(line: &str) { say("app.given", line); }
+        fn c() { let t = "One"; let t = "Two"; say("app.twice", t); say("app.made", &format!("x")); }
+        fn d() { let s = "Cut".len(); say("app.len", s); }
+    "#;
+    assert_eq!(
+        pairs(&in_source(source)),
+        [
+            ("app.today", "Today"),
+            ("app.inner", "Another"),
+            ("app.line", "One line"),
+        ]
+    );
+}
+
+#[test]
 fn a_project_is_read_without_its_generated_files_and_a_key_counts_once() {
     let root = std::env::temp_dir().join(format!("crawrad_code_texts_{}", std::process::id()));
     let src = root.join("src/form_main");
@@ -49,9 +74,12 @@ fn a_project_is_read_without_its_generated_files_and_a_key_counts_once() {
         |file: &str, text: &str| std::fs::write(root.join("src").join(file), text).expect(file);
     write(
         "form_main/view.rs",
-        r#"fn a() { say("app.b", "B"); say("app.a", "A"); }"#,
+        r#"fn a() { say("app.b", "B"); say("app.a", "A"); say("app.c", crate::z::TEXT); }"#,
     );
-    write("z.rs", r#"fn a() { say("app.b", "Later B"); }"#);
+    write(
+        "z.rs",
+        r#"pub const TEXT: &str = "C"; fn a() { say("app.b", "Later B"); }"#,
+    );
     write(
         "form_main.designer.rs",
         r#"fn a() { say("form_main.x.text", "X"); }"#,
@@ -59,5 +87,8 @@ fn a_project_is_read_without_its_generated_files_and_a_key_counts_once() {
     write("locales.rs", r#"fn a() { say("app.none", "None"); }"#);
     let found = read(&root);
     let _ = std::fs::remove_dir_all(&root);
-    assert_eq!(pairs(&found), [("app.a", "A"), ("app.b", "B")]);
+    assert_eq!(
+        pairs(&found),
+        [("app.a", "A"), ("app.b", "B"), ("app.c", "C")]
+    );
 }

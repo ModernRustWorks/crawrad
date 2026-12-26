@@ -110,10 +110,7 @@ pub fn anchors_call(
         };
         place(&f, "now");
         let effective = reg.effective_class(&n.class);
-        if components::needs_dim_overlay(effective)
-            && components::has_enabled_field(effective)
-            && !super::layout::is_inside_container(doc, reg, &n.id)
-        {
+        if components::needs_dim_overlay(effective) && components::has_enabled_field(effective) {
             // The grey-out layer covers the control wherever it went
             place(&format!("{f}_dim"), "now");
         }

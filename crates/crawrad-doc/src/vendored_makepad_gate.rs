@@ -97,6 +97,11 @@ pub(super) const PATCHES: &[Patch] = &[
         breaks: "the window wears the stock Windows logo instead of the app's own icon",
     },
     Patch {
+        file: "src/os/windows/win32_app.rs",
+        marker: "fn hold_back",
+        breaks: "a resize or a one-shot timer that comes while a file dialog is open is lost",
+    },
+    Patch {
         file: "src/os/windows/win32_window.rs",
         marker: "pending_high_surrogate",
         breaks: "a character past U+FFFF (emoji) arrives broken from WM_CHAR",

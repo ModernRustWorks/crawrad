@@ -194,6 +194,20 @@ pub fn generate_owned_files(
         Some(t) => t,
         None => detect_target(project_root)?,
     };
+    // Its languages are read by the IDE, not here: written from here, the
+    // project would come out without any
+    let locales = std::fs::read_dir(project_root.join("locales"));
+    let is_language = |e: std::fs::DirEntry| {
+        e.path()
+            .extension()
+            .is_some_and(|x| x.eq_ignore_ascii_case("toml"))
+    };
+    if locales.is_ok_and(|mut d| d.any(|e| e.is_ok_and(is_language))) {
+        return Err(Erro::Message(format!(
+            "{} has languages: generate it from the IDE (`project.generate`)",
+            project_root.display()
+        )));
+    }
     let crate_name = package_name(project_root);
     let form_paths = find_forms(project_root)?;
 

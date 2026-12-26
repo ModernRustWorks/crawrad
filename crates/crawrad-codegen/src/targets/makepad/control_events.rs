@@ -367,14 +367,6 @@ pub fn control_events(
                 link.clone(),
             );
         }
-        // the secondary press opens the control's PopupMenu
-        if let Some(open) = &c.popup {
-            push_arm(
-                &mut pointer_arms,
-                format!("({index}, CrawradPointer::Down)"),
-                open.clone(),
-            );
-        }
         for (kind, h) in &c.pointer {
             let h = identificador(h)?;
             let call = match *kind {
@@ -422,6 +414,15 @@ pub fn control_events(
                 _ => format!("({index}, CrawradPointer::{kind})"),
             };
             push_arm(&mut pointer_arms, pattern, call);
+        }
+        // the secondary press opens the control's PopupMenu, after its
+        // `OnMouseDown`: that is where a handler prepares the menu
+        if let Some(open) = &c.popup {
+            push_arm(
+                &mut pointer_arms,
+                format!("({index}, CrawradPointer::Down)"),
+                open.clone(),
+            );
         }
         for (kind, h) in &c.focus {
             let h = identificador(h)?;

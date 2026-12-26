@@ -87,13 +87,9 @@ impl IdeApp {
             }
         }
 
-        // The other two buttons at the end of the tabs: the chat, and Split
         if self.tabs_button(id!(btn_editor_ai)).clicked(actions) {
             let chat = crawrad_actions::Args::text("panel", "chat");
             self.execute_with(cx, "layout.toggle_panel", chat);
-            self.sincronizar(cx);
-        } else if self.tabs_button(id!(btn_editor_split)).clicked(actions) {
-            self.status = Some("Editor: Split view".into());
             self.sincronizar(cx);
         }
 
