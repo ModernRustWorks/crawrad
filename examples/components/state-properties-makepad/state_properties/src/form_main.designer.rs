@@ -1933,7 +1933,7 @@ live_design! {
                     margin: {left: 280, top: 674}
                     width: 230, height: 44,
                     text: "", precision: 0,
-                    min: 0.0, max: 10.0, step: 1.0, default: 0.0,
+                    min: 0.0, max: 10.0, step: 0.0, default: 0.0,
                     axis: Horizontal,
                     text_input: { width: 0.0, height: 0.0, empty_text: "", draw_text: { color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000, color_empty: #0000, color_empty_hover: #0000 } }
                 }
@@ -4584,6 +4584,7 @@ impl AppMain for App {
             self.sync_ui(cx);
             self.ui.redraw(cx);
         }
+        crawrad_runtime_makepad::slider::press_track(cx, event, &self.ui.slider(id!(track_bar1)), (self.form.track_bar1.min as f64, self.form.track_bar1.max as f64), 0.0);
         // the focus moves a pass after it is asked for: the ring
         // round the open tab follows it then
         if let Event::KeyFocus(_) | Event::KeyFocusLost(_) = event {
@@ -4683,6 +4684,8 @@ impl AppMain for App {
             if self.form.color_box1.enabled { rects.push((43usize, self.ui.widget(id!(color_box1)).area().rect(cx))); }
             if self.form.date_time_picker1.enabled { rects.push((44usize, self.ui.widget(id!(date_time_picker1)).area().rect(cx))); }
             if self.form.radio_group1.enabled { rects.push((45usize, self.ui.widget(id!(radio_group1)).area().rect(cx))); }
+            let held = cx.fingers.first_mouse_button.is_some();
+            self.crawrad_pointer.check_press(event, held);
             let hits = self.crawrad_pointer.route(event, &rects);
             let mut called = false;
             for hit in &hits {

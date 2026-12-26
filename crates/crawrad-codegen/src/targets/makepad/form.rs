@@ -475,6 +475,10 @@ fn form_designer_rs_inner(
             app.field.push_str(&part.field);
             app.handle.push_str(&part.handle);
         }
+        let component = components::for_class(reg.effective_class(&n.class));
+        if let Some(line) = component.and_then(|c| c.before_widgets(n, &field)) {
+            app.handle.push_str(&line);
+        }
         if has_widget(reg, &n.class) {
             let vis_expr = visibility_expression(doc, reg, n)?;
             // A class that adopts a makepad leaf widget drives visibility on

@@ -46,6 +46,30 @@ pub fn list_id(owner: &Node) -> Result<String, Erro> {
     Ok(format!("{}_list", identificador(owner.name())?))
 }
 
+impl List<'_> {
+    /// Its width and its height with every item in it: wide enough for both columns, the
+    /// longest caption and the longest shortcut.
+    fn size(&self) -> (f32, f32) {
+        let longest = |text: fn(&Node) -> String| {
+            let sizes = self.items.iter().map(|i| text(i).chars().count());
+            sizes.max().unwrap_or(0) as f32
+        };
+        let width = (longest(caption) + longest(shortcut_text)) * 7.5 + 72.0;
+        let row = |i: &&Node| if is_separator(i) { 7.0 } else { 24.0 };
+        let height = self.items.iter().map(row).sum::<f32>() + 6.0;
+        (width.max(140.0), height)
+    }
+
+    /// The line that opens it at the point the code `at` gives.
+    fn open_at(&self, at: &str) -> String {
+        let (width, height) = self.size();
+        format!(
+            "crawrad_runtime_makepad::menu::open(cx, &self.ui.widget(id!({})), &crawrad_runtime_makepad::menu::body_of(&self.ui), {at}, ({width:.1}, {height:.1}));",
+            self.id
+        )
+    }
+}
+
 fn collect<'a>(
     doc: &'a Document,
     owner: &'a Node,
@@ -150,21 +174,7 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
         out.push_str("                }\n");
     }
     for l in lists(doc, emitted)? {
-        // wide enough for both columns: the longest caption and the longest shortcut
-        let longest_caption = l
-            .items
-            .iter()
-            .map(|i| caption(i).chars().count())
-            .max()
-            .unwrap_or(0);
-        let longest_shortcut = l
-            .items
-            .iter()
-            .map(|i| shortcut_text(i).chars().count())
-            .max()
-            .unwrap_or(0);
-        let width =
-            (longest_caption as f32 * 7.5 + longest_shortcut as f32 * 7.5 + 72.0).max(140.0);
+        let (width, _) = l.size();
         out.push_str(&format!(
             "                {} = <RoundedView> {{\n\
              \x20                   visible: false,\n\
@@ -291,17 +301,18 @@ pub fn item_click(doc: &Document, emitted: &[&Node], item: &Node) -> Result<Opti
              {close}\
              \x20           if !open {{\n\
              \x20               let at = crawrad_runtime_makepad::menu::below(cx, &self.ui.widget(id!({f})));\n\
-             \x20               crawrad_runtime_makepad::menu::open(cx, &self.ui.widget(id!({id})), &self.ui.widget(id!(body)), at);\n\
+             \x20               {open}\n\
              \x20           }}\n",
             id = own.id,
+            open = own.open_at("at"),
             close = close_lists(&lists, &[], 12)
         )
     } else {
         format!(
             "{close}\
              \x20           let at = crawrad_runtime_makepad::menu::beside(cx, &self.ui.widget(id!({f})));\n\
-             \x20           crawrad_runtime_makepad::menu::open(cx, &self.ui.widget(id!({id})), &self.ui.widget(id!(body)), at);\n",
-            id = own.id,
+             \x20           {open}\n",
+            open = own.open_at("at"),
             close = close_lists(&lists, &own.ancestors, 12)
         )
     };
@@ -320,12 +331,16 @@ pub fn popup_open(doc: &Document, emitted: &[&Node], field: &str) -> Result<Opti
             ),
             None => String::new(),
         };
+        // The form file says the id; the user's code, the name
+        let mut names = vec![literal(&l.owner.id)];
+        names.push(literal(&identificador(l.owner.name())?));
+        names.dedup();
         arms.push((
-            literal(&identificador(l.owner.name())?),
+            names.join(" | "),
             format!(
                 "{on_popup}\
-                 \x20                           crawrad_runtime_makepad::menu::open(cx, &self.ui.widget(id!({})), &self.ui.widget(id!(body)), hit.at);\n",
-                l.id
+                 \x20                           {}\n",
+                l.open_at("hit.at")
             ),
         ));
     }
@@ -334,7 +349,7 @@ pub fn popup_open(doc: &Document, emitted: &[&Node], field: &str) -> Result<Opti
     }
     let open = if let [(name, body)] = arms.as_slice() {
         format!(
-            "                        if self.form.{field}.popup_menu == {name} {{\n\
+            "                        if matches!(self.form.{field}.popup_menu.as_str(), {name}) {{\n\
              {body}\
              \x20                       }}\n"
         )
@@ -359,6 +374,34 @@ pub fn popup_open(doc: &Document, emitted: &[&Node], field: &str) -> Result<Opti
          \x20                   }}",
         close_lists(&lists, &[], 24)
     )))
+}
+
+/// The lines that open the menu `popup` where its `popup(x, y)` asked, after its
+/// `OnPopup`.
+pub fn popup_asked(doc: &Document, popup: &Node) -> Result<String, Erro> {
+    let emitted: Vec<&Node> = doc.nodes.values().collect();
+    let lists = lists(doc, &emitted)?;
+    let name = identificador(popup.name())?;
+    // a form that never asks is not warned about it
+    let used = "        let _ = PopupMenu::popup;\n";
+    let Some(own) = lists.iter().find(|l| l.owner.id == popup.id) else {
+        return Ok(format!("        let _ = &self.form.{name}.asked;\n{used}"));
+    };
+    let on_popup = match super::layout::handler(popup, "on_popup") {
+        Some(h) => format!("            self.form.{}();\n", identificador(&h)?),
+        None => String::new(),
+    };
+    Ok(format!(
+        "{used}\
+         \x20       if let Some((x, y)) = self.form.{name}.asked.take() {{\n\
+         {on_popup}\
+         {}\
+         \x20           let at = crawrad_runtime_makepad::menu::body_of(&self.ui).area().rect(cx).pos + dvec2(x as f64, y as f64);\n\
+         \x20           {}\n\
+         \x20       }}\n",
+        close_lists(&lists, &[], 12),
+        own.open_at("at")
+    ))
 }
 
 #[cfg(test)]

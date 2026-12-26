@@ -279,6 +279,19 @@ pub fn plan_action_execution(
     Ok((effect, snap_antes))
 }
 
+/// The answer of an action that was let run: what changed, or why the IDE refused it.
+pub fn answered(
+    name: &str,
+    ran: Result<(), String>,
+    before: &StateSnapshot,
+    after: &StateSnapshot,
+) -> Answer {
+    match ran {
+        Ok(()) => (format_action_result(name, before, after), "applied"),
+        Err(why) => (ToolCallResult::error_text("effect-error", why), "error"),
+    }
+}
+
 /// Formats the result or failure of applying an action effect.
 pub fn finish_action_execution(
     name: &str,

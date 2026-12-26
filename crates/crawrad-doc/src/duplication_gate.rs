@@ -73,7 +73,7 @@ pub const MIN_COPIES: usize = 3;
 ///
 /// Lowered to 307 on 23/12/2026 (#466): the check box and the radio button ask
 /// one helper for their mark.
-pub const MAX_DUPLICATED_WINDOWS: usize = 307;
+pub const MAX_DUPLICATED_WINDOWS: usize = 304;
 
 /// A code window duplicated at multiple locations within a crate.
 #[derive(Debug, PartialEq, Eq, Clone)]

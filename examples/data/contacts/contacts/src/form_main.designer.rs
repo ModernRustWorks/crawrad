@@ -860,6 +860,8 @@ impl AppMain for App {
         {
             let mut rects = Vec::new();
             if self.form.grid1.enabled { rects.push((0usize, self.ui.widget(id!(grid1)).area().rect(cx))); }
+            let held = cx.fingers.first_mouse_button.is_some();
+            self.crawrad_pointer.check_press(event, held);
             let hits = self.crawrad_pointer.route(event, &rects);
             let mut called = false;
             for hit in &hits {

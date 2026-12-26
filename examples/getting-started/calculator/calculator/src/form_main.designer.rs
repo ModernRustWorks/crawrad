@@ -1320,6 +1320,8 @@ impl AppMain for App {
             if self.form.btn_0.enabled { rects.push((14usize, self.ui.widget(id!(btn_0)).area().rect(cx))); }
             if self.form.btn_equals.enabled { rects.push((15usize, self.ui.widget(id!(btn_equals)).area().rect(cx))); }
             if self.form.btn_add.enabled { rects.push((16usize, self.ui.widget(id!(btn_add)).area().rect(cx))); }
+            let held = cx.fingers.first_mouse_button.is_some();
+            self.crawrad_pointer.check_press(event, held);
             let hits = self.crawrad_pointer.route(event, &rects);
             let mut called = false;
             for hit in &hits {

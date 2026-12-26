@@ -299,6 +299,9 @@ impl PointerRouter {
                 }
             }
             Raw::Move => {
+                // while a button is held, the control it was pressed on has the
+                // pointer: a drag goes on outside it, and starts nothing elsewhere
+                let under = self.pressed.or(under);
                 if under != self.hovered {
                     if let Some(i) = self.hovered {
                         out.push((i, Pointer::Leave, local(i)));
@@ -324,6 +327,14 @@ impl PointerRouter {
             }
         }
         out
+    }
+
+    /// Forgets the press at a mouse move that comes with no button `held`: the
+    /// release went to a dialog opened by the press, and never came here.
+    pub fn check_press(&mut self, event: &Event, held: bool) {
+        if !held && matches!(event, Event::MouseMove(_)) {
+            self.pressed = None;
+        }
     }
 
     /// Whether a touch gesture (long press or swipe) suppressed the trailing click.

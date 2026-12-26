@@ -60,14 +60,30 @@ pub fn without_accelerator(text: &str) -> String {
     out
 }
 
+/// What holds the controls and the menus of the form `ui`: the `body` of the main form,
+/// which is a window, and the form itself when another one shows it, as a page or a dialog.
+pub fn body_of(ui: &WidgetRef) -> WidgetRef {
+    if ui.borrow::<Window>().is_some() {
+        ui.widget(id!(body))
+    } else {
+        ui.clone()
+    }
+}
+
 #[note("menu-open")]
-pub fn open(cx: &mut Cx, list: &WidgetRef, body: &WidgetRef, at: DVec2) {
-    let origin = body.area().rect(cx).pos;
-    let x = (at.x - origin.x).max(0.0);
-    let y = (at.y - origin.y).max(0.0);
+pub fn open(cx: &mut Cx, list: &WidgetRef, body: &WidgetRef, at: DVec2, size: (f64, f64)) {
+    let room = body.area().rect(cx);
+    let DVec2 { x, y } = placed(at - room.pos, size, room.size);
     list.apply_over(cx, live! { margin: { left: (x), top: (y) } });
     list.set_visible(cx, true);
     list.redraw(cx);
+}
+
+/// Where a list of `size` opens when asked `at` in a form with this much `room`: there,
+/// or as far back as it takes to be seen whole.
+fn placed(at: DVec2, size: (f64, f64), room: DVec2) -> DVec2 {
+    let fit = |at: f64, size: f64, room: f64| at.min(room - size).max(0.0);
+    dvec2(fit(at.x, size.0, room.x), fit(at.y, size.1, room.y))
 }
 
 #[note("menu-below")]

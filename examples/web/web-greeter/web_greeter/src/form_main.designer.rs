@@ -880,6 +880,8 @@ impl AppMain for App {
             if self.form.edit1.enabled { rects.push((1usize, self.ui.widget(id!(edit1)).area().rect(cx))); }
             if self.form.button1.enabled { rects.push((2usize, self.ui.widget(id!(button1)).area().rect(cx))); }
             if self.form.label2.enabled { rects.push((3usize, self.ui.widget(id!(label2)).area().rect(cx))); }
+            let held = cx.fingers.first_mouse_button.is_some();
+            self.crawrad_pointer.check_press(event, held);
             let hits = self.crawrad_pointer.route(event, &rects);
             let mut called = false;
             for hit in &hits {

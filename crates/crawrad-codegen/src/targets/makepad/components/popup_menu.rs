@@ -1,7 +1,7 @@
 //! Makepad component implementation for `PopupMenu`.
 
 use super::codegen::MakepadComponentCodegen;
-use crate::targets::makepad::state;
+use crate::targets::makepad::{menus, state};
 use crawrad_ir::{Document, Node};
 
 pub struct PopupMenuCodegen;
@@ -16,7 +16,15 @@ impl MakepadComponentCodegen for PopupMenuCodegen {
         let desc = r.get("PopupMenu").expect("PopupMenu desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
-        format!("#[derive(Debug, Clone, Default)]\npub struct PopupMenu {{\n{body}\n}}\n")
+        format!(
+            "#[derive(Debug, Clone, Default)]\npub struct PopupMenu {{\n{body}\n\
+             \x20   asked: Option<(f32, f32)>,\n}}\n\n\
+             impl PopupMenu {{\n\
+             \x20   /// Opens the menu at a point of the form, as a right click there does.\n\
+             \x20   pub fn popup(&mut self, x: f32, y: f32) {{\n\
+             \x20       self.asked = Some((x, y));\n\
+             \x20   }}\n}}\n"
+        )
     }
 
     fn emit_default(&self, node: &Node) -> String {
@@ -28,15 +36,18 @@ impl MakepadComponentCodegen for PopupMenuCodegen {
             .map(|(n, v)| format!("{n}: {v}"))
             .collect::<Vec<_>>()
             .join(", ");
-        format!("PopupMenu {{ {body} }}")
+        let comma = if body.is_empty() { "" } else { ", " };
+        format!("PopupMenu {{ {body}{comma}asked: None }}")
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+    fn emit_sync(&self, doc: &Document, node: &Node, field: &str) -> String {
+        // a name that is no identifier was refused before any sync is written
+        let open = menus::popup_asked(doc, node).unwrap_or_default();
         let r = crawrad_registry::Registry::builtin();
         let desc = r.get("PopupMenu").expect("PopupMenu desc");
         let fields = state::fields_of(desc);
         if fields.is_empty() {
-            return String::new();
+            return open;
         }
         let reads = fields
             .iter()
@@ -45,9 +56,9 @@ impl MakepadComponentCodegen for PopupMenuCodegen {
             .join(", ");
         // one field is no tuple (`unused_parens`)
         if fields.len() == 1 {
-            format!("        let _ = {reads};\n")
+            format!("        let _ = {reads};\n{open}")
         } else {
-            format!("        let _ = ({reads});\n")
+            format!("        let _ = ({reads});\n{open}")
         }
     }
 

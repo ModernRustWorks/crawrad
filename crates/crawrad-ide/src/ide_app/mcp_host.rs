@@ -257,8 +257,13 @@ impl McpServer {
                         let refused = view_tool::refused(id, &why);
                         return self.audited(name, args, refused);
                     }
-                    app.execute_with(cx, id, given);
+                    let (before, earlier) = (app.action_snapshot(), app.status.take());
+                    let ran = app.run_action(cx, id, given);
                     app.reabrir_no_canvas(cx);
+                    app.sincronizar(cx);
+                    let a = action_tool::answered(id, ran, &before, &app.action_snapshot());
+                    app.status = app.status.take().or(earlier);
+                    return self.audited(name, args, a);
                 }
                 Drive::ShowPanel(p) => {
                     app.aplicar_arranjo(cx, crawrad_actions::LayoutCommand::Show(*p))
@@ -504,14 +509,8 @@ impl McpServer {
             }
 
             let ctx = crawrad_actions::Context {
-                doc: app.doc(),
-                registry: &crawrad_project::installed::ide_catalog().catalog,
-                clipboard: app.area_transferencia(),
-                args: convert_json_args_to_crawrad(args),
-                project: app.projeto_contexto(),
                 author: crawrad_actions::Author::Agent(format!("mcp-{}", self.session_id)),
-                editor_dirty: app.is_editor_dirty(),
-                text: app.editor_text(),
+                ..app.action_context(convert_json_args_to_crawrad(args))
             };
 
             if let Err(refused) = action_tool::check_action_enabled(&action, &ctx) {
@@ -520,13 +519,8 @@ impl McpServer {
 
             let (snap_antes, efeito) = (app.action_snapshot(), (action.execute)(&ctx));
             let earlier = app.status.take(); // the answer carries what this action says
-            let answer = match app.apply_effect(cx, efeito) {
-                Ok(()) => (
-                    action_tool::format_action_result(name, &snap_antes, &app.action_snapshot()),
-                    "applied",
-                ),
-                Err(e) => (ToolCallResult::error_text("effect-error", e), "error"),
-            };
+            let ran = app.apply_effect(cx, efeito);
+            let answer = action_tool::answered(name, ran, &snap_antes, &app.action_snapshot());
             app.status = app.status.take().or(earlier);
             self.audited(name, args, answer)
         } else if let Some(cap_id) = app.capabilities().resolve_id(name) {
@@ -551,17 +545,10 @@ impl McpServer {
                             .flatten();
                     }
 
-                    let msgs: Vec<Value> = app
-                        .take_extension_messages()
-                        .iter()
-                        .map(|(lvl, msg)| json!({ "level": format!("{lvl:?}"), "message": msg }))
-                        .collect();
+                    let msgs = app.take_extension_messages();
                     let status_msg = efeito.status.clone();
                     let _ = app.apply_effect(cx, efeito);
-                    let said = action_tool::format_capability_result(
-                        &cap_id, status_msg, ext_result, &msgs,
-                    );
-                    (said, "applied")
+                    action_tool::finish_capability_messages(&cap_id, status_msg, ext_result, &msgs)
                 }
                 Err(cap_err) => (action_tool::format_capability_error(cap_err), "rejected"),
             };
