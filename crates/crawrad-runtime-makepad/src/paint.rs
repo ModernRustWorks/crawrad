@@ -415,6 +415,14 @@ fn line_size(cx: &mut Cx2d, pen: &DrawText, text: &str) -> DVec2 {
     )
 }
 
+/// Writes a line of `text` at `at`, cut with an ellipsis when it is wider than `room`.
+pub(crate) fn write_within(cx: &mut Cx2d, pen: &mut DrawText, at: DVec2, room: f64, text: &str) {
+    let (_, shown) = place_text(text, at.x, 0.0, Some(room.max(0.0)), |t| {
+        line_size(cx, pen, t).x
+    });
+    pen.draw_abs(cx, at, &shown);
+}
+
 /// The pens that write text, one for each face.
 struct TextPens<'a> {
     regular: &'a mut DrawText,

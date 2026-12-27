@@ -84,3 +84,19 @@ fn only_a_narrow_phone_or_page_gets_a_sheet() {
     assert!(!is_phone(ScreenPlatform::Web, 1100.0));
     assert!(!is_phone(ScreenPlatform::Desktop, 412.0));
 }
+
+/// A long name went over the arrow, and out of the field and of the open list:
+/// these widgets write only through what cuts a line to its room.
+#[test]
+fn a_field_with_a_list_never_writes_past_its_room() {
+    for (name, source) in [
+        ("combo_box.rs", include_str!("../../combo_box.rs")),
+        ("multi_select.rs", include_str!("../../multi_select.rs")),
+    ] {
+        let source: String = source.split_whitespace().collect();
+        for raw in ["draw_text.draw_abs(", "draw_text_selected.draw_abs("] {
+            assert!(!source.contains(raw), "{name} writes with {raw}");
+        }
+        assert!(source.matches("write_within(").count() >= 2, "{name}");
+    }
+}
