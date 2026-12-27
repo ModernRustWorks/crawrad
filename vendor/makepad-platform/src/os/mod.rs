@@ -54,5 +54,13 @@ pub mod web;
 #[cfg(target_arch = "wasm32")]
 pub use crate::os::web::*;
 
-
-
+/// CrawRAD patch: the folder of a packaged app's resources, which `MAKEPAD_PACKAGE_DIR`
+/// says at build time, is beside its program and not in the folder it was started from.
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+pub(crate) fn beside_program(package_dir: &str) -> String {
+    let program = std::env::current_exe().ok();
+    match program.as_deref().and_then(std::path::Path::parent) {
+        Some(folder) => folder.join(package_dir).to_string_lossy().into_owned(),
+        None => package_dir.to_string(),
+    }
+}

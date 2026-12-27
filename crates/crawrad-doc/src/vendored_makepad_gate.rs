@@ -161,6 +161,11 @@ pub(super) const PATCHES: &[Patch] = &[
         marker: "CRAWRAD: device lost",
         breaks: "a graphics driver restart (TDR) kills the IDE and its unsaved work (#363)",
     },
+    Patch {
+        file: "src/os/mod.rs",
+        marker: "fn beside_program",
+        breaks: "a published program finds its fonts only when started from its own folder",
+    },
 ];
 
 /// The stamp that says which fork commit this tree was materialized from.

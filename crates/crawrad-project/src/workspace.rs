@@ -1775,6 +1775,8 @@ pub(crate) struct Metadata {
     pub(crate) packages: Vec<CargoPackage>,
     #[serde(default)]
     pub(crate) target_directory: PathBuf,
+    #[serde(default)]
+    pub(crate) workspace_root: PathBuf,
 }
 
 #[derive(serde::Deserialize)]
@@ -1784,17 +1786,47 @@ pub(crate) struct CargoPackage {
     pub(crate) targets: Vec<CargoTarget>,
     #[serde(default)]
     pub(crate) manifest_path: PathBuf,
+    #[serde(default)]
+    pub(crate) version: String,
+    #[serde(default)]
+    pub(crate) license: Option<String>,
+    #[serde(default)]
+    pub(crate) authors: Vec<String>,
+    #[serde(default)]
+    pub(crate) dependencies: Vec<CargoDependency>,
+}
+
+impl CargoPackage {
+    /// The programs it makes, by name.
+    pub(crate) fn programs(&self) -> impl Iterator<Item = &str> {
+        let programs = self.targets.iter().filter(|one| one.is("bin"));
+        programs.map(|one| one.name.as_str())
+    }
+}
+
+/// What a package needs, as its manifest names it.
+#[derive(serde::Deserialize)]
+pub(crate) struct CargoDependency {
+    pub(crate) name: String,
 }
 
 #[derive(serde::Deserialize)]
 pub(crate) struct CargoTarget {
+    #[serde(default)]
+    pub(crate) name: String,
     /// `["bin"]`, `["lib"]`, `["cdylib"]`, `["test"]`, `["custom-build"]`…
     ///
     /// **List**, not text: a target can have more than one type — such as
     /// `crate-type = ["rlib", "cdylib"]`, which ADR 0018 already names. `kind`
     /// and `crate_types` travel together and say almost the same; only `kind`
     /// distinguishes `bin` from `lib`, which is the question here.
-    kind: Vec<String>,
+    pub(crate) kind: Vec<String>,
+}
+
+impl CargoTarget {
+    fn is(&self, kind: &str) -> bool {
+        self.kind.iter().any(|one| one == kind)
+    }
 }
 
 #[note("workspace-executables")]
@@ -1803,7 +1835,7 @@ pub fn executables(json: &str) -> Result<std::collections::BTreeMap<String, bool
     Ok(m.packages
         .into_iter()
         .map(|p| {
-            let runs = p.targets.iter().any(|t| t.kind.iter().any(|k| k == "bin"));
+            let runs = p.programs().next().is_some();
             (p.name, runs)
         })
         .collect())

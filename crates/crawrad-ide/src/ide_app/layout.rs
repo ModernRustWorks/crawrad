@@ -46,11 +46,7 @@ pub fn tab_item(panel: Panel) -> DockItem {
 
 #[note("ide-app-layout-lone-group")]
 pub fn lone_group(panel: Panel) -> DockItem {
-    DockItem::Tabs {
-        tabs: vec![tab_of(panel)],
-        selected: 0,
-        closable: true,
-    }
+    crawrad_runtime_makepad::dock::lone_group(tab_of(panel))
 }
 
 // --------------------------------------------------------------- persistence

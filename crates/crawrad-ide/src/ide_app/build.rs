@@ -502,10 +502,7 @@ impl IdeApp {
     pub(super) fn bombear_build(&mut self, cx: &mut Cx) {
         // A browser Run writes its own card, and the window adopts it (#159).
         // A browser or Android Run writes its own card (#159, #157).
-        for card in [self.web_run.card(), self.android_run.card()]
-            .into_iter()
-            .flatten()
-        {
+        for card in self.background_cards() {
             self.build.adopt(BuildMode::Run, card);
             self.draw_build(cx);
             self.draw_build_run(cx);
@@ -514,7 +511,8 @@ impl IdeApp {
             url.map(|u| crawrad_runtime::shell::open_url(&u));
             status
         });
-        if let Some(status) = web.or_else(|| self.android_run.pump()) {
+        let status = web.or_else(|| self.android_run.pump());
+        if let Some(status) = status.or_else(|| self.publishing.pump()) {
             self.status = Some(status);
             self.refresh(cx);
         }
@@ -699,6 +697,29 @@ impl IdeApp {
 }
 
 impl IdeApp {
+    /// The cards that are written in the background, each by its own work.
+    fn background_cards(&mut self) -> impl Iterator<Item = build_progress::BuildProgress> + use<> {
+        let cards = [
+            self.web_run.card(),
+            self.android_run.card(),
+            self.publishing.card(),
+        ];
+        cards.into_iter().flatten()
+    }
+
+    /// Publishes the active project for other computers, with what is on the screen saved.
+    pub(super) fn publish_desktop(&mut self, cx: &mut Cx) {
+        if !self.prepare_build(cx) {
+            return;
+        }
+        let (root, member) = (self.raiz(), self.active_member_folder());
+        self.status = Some(
+            self.publishing
+                .start_program(root.as_deref(), member.as_deref()),
+        );
+        self.sincronizar(cx);
+    }
+
     /// **Publishes the active web project as a plain folder** (#156).
     ///
     /// Into `<project>/publish`, which is a place the person keeps, and not
@@ -708,8 +729,10 @@ impl IdeApp {
     #[note("ide-app-build-ideapp-publish-web")]
     pub(super) fn publish_web(&mut self, cx: &mut Cx) {
         let (root, member) = (self.raiz(), self.active_member_folder());
-        let said = crawrad_project::web_run::publish_member(root.as_deref(), member.as_deref());
-        self.status = Some(said);
+        self.status = Some(
+            self.publishing
+                .start_page(root.as_deref(), member.as_deref()),
+        );
         self.sincronizar(cx);
     }
 }

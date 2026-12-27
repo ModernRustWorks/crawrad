@@ -206,6 +206,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Refresh Schema Snapshot | — | — | Read the database's tables and columns into portadb-schema.json, the snapshot query! checks SQL against | `project.refresh_schema_snapshot` |
 | Build... | `Ctrl+Shift+B` | `Shift+F9` | Configure targets, profiles and build project | `project.build_manager` |
 | Build All | — | — | Build all workspace members with cargo build --workspace | `project.build_all` |
+| Publish for Other Computers | — | — | Write the program into <project>/dist with all it needs to run elsewhere, and its setup | `project.publish_desktop` |
 | Publish as a Static Folder | — | — | Write the browser build into <project>/publish, ready for any static host | `project.publish_web` |
 | Clean All | — | — | Remove what every workspace member built, with cargo clean | `project.clean_all` |
 | Options... | — | — | Configure project title and icon | `project.options` |

@@ -1248,6 +1248,9 @@ pub enum FileEffect {
     /// dev server already serves, copied out of `target/` to a folder the
     /// person keeps.
     PublishWeb,
+    /// Publish the active desktop project as a folder that runs on another computer, and
+    /// its setup program.
+    PublishDesktop,
 }
 
 #[note("componenteffect")]
@@ -3793,6 +3796,16 @@ fn base_catalogue() -> Vec<Action> {
             ..Default::default()
         },
     });
+
+    v.push(project_item(
+        "project.publish_desktop",
+        "Publish for Other Computers",
+        "Write the program into <project>/dist with all it needs to run elsewhere, and its setup",
+        |_| Effect {
+            file: Some(FileEffect::PublishDesktop),
+            ..Default::default()
+        },
+    ));
 
     v.push(project_item(
         "project.publish_web",

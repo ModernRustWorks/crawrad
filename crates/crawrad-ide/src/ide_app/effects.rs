@@ -250,6 +250,7 @@ impl IdeApp {
             Some(FileEffect::BuildAll) => self.execute_build_all(cx, BuildMode::Build),
             Some(FileEffect::CleanAll) => self.execute_build_all(cx, BuildMode::Clean),
             Some(FileEffect::PublishWeb) => self.publish_web(cx),
+            Some(FileEffect::PublishDesktop) => self.publish_desktop(cx),
             None => {}
         }
         if let Some(comando) = efeito.layout {
