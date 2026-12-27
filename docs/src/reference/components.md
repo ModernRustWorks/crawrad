@@ -1232,6 +1232,7 @@ Class `OpenDialog` · born as `open_dialog1` · targets: all
 | FileName | text | — | Behavior |
 | InitialDir | text | — | Behavior |
 | DefaultExt | text | — | Behavior |
+| MultiSelect | true / false | false | Behavior |
 
 ### SaveDialog
 

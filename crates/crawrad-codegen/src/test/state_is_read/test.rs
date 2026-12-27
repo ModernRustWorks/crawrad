@@ -557,8 +557,8 @@ fn every_state_field_is_read_by_the_drawing_makepad() {
 /// and fails, and a field that gets honoured drops it below 462 and fails
 /// until the number is lowered. It only goes down.
 ///
-/// **462 today, zero in the end.**
-const DIVIDA_SLINT: usize = 462;
+/// **458 today, zero in the end.**
+const DIVIDA_SLINT: usize = 458;
 
 /// **Verification of the slint target** — the gate #69 exists for.
 ///

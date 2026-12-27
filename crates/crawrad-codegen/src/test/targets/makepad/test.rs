@@ -1641,6 +1641,9 @@ fn makepad_open_dialog_and_save_dialog_emit_execute_and_state() {
     open_dlg
         .props
         .insert("default_ext".into(), crawrad_ir::Value::Str("rs".into()));
+    open_dlg
+        .props
+        .insert("multi_select".into(), crawrad_ir::Value::Bool(true));
     doc.add_child("Form1", open_dlg).unwrap();
 
     let mut save_dlg = Node::new("dlg_save", "SaveDialog");
@@ -1684,6 +1687,10 @@ fn makepad_open_dialog_and_save_dialog_emit_execute_and_state() {
             .conteudo
             .contains("crawrad_runtime::file_dialog::pick_open(&req)")
     );
+
+    // Several files are asked for only when the property says so
+    assert!(designer_rs.conteudo.contains("multi: self.multi_select,"));
+    assert!(designer_rs.conteudo.contains("multi_select: true"));
 
     // SaveDialog struct definition and execute() calling pick_save
     assert!(designer_rs.conteudo.contains("pub struct SaveDialog {"));
