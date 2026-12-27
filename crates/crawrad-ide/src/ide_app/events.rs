@@ -74,6 +74,9 @@ impl AppMain for IdeApp {
             let edits = self.host.editor_edits();
             crawrad_project::reopen::after_device_lost(why, &self.recover, edits);
         }
+        if matches!(event, Event::MouseDown(_) | Event::KeyDown(_)) {
+            ask_path::by_person();
+        }
         let escalado = self.com_ponteiro_na_escala(cx, event);
         let event = escalado.as_ref().unwrap_or(event);
         if self.pointer_outside_modal(cx, event) {

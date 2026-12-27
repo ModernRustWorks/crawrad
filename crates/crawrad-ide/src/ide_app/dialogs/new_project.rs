@@ -222,7 +222,7 @@ impl IdeApp {
         cx: &mut Cx,
         c: crawrad_actions::FileEffect,
     ) {
-        let pick = || rfd::FileDialog::new().pick_folder();
+        let pick = || ask_path::folder("Project folder");
         match crawrad_project::workspace_edit::run(self.raiz().as_deref(), c, pick) {
             Step::OpenProject(p) => self.open_created_project(cx, &p),
             Step::AskInDialog(root) => self.open_new_project(cx, Some(root)),
@@ -541,9 +541,7 @@ impl IdeApp {
 
         // Browse folder
         if dlg.button(id!(np_browse)).clicked(actions)
-            && let Some(pasta) = rfd::FileDialog::new()
-                .set_title("Select Project Location")
-                .pick_folder()
+            && let Some(pasta) = ask_path::folder("Select Project Location")
         {
             dados.pasta = Some(pasta);
             dados.refresh_folder_refusal();

@@ -660,7 +660,7 @@ impl IdeApp {
         }
 
         if dlg.button(id!(opt_default_dir_btn)).clicked(actions)
-            && let Some(pasta) = rfd::FileDialog::new().pick_folder()
+            && let Some(pasta) = ask_path::folder("Default projects folder")
         {
             workspace::update_preferences(|p| p.default_projects_dir = Some(pasta));
             self.redraw_options(cx);

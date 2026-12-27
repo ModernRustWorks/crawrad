@@ -345,7 +345,7 @@ impl IdeApp {
                 self.name_splitter.ask(width)
             }
             crawrad_actions::InspectorCommand::PickPicture { node, key, file } => {
-                match crawrad_runtime::file_dialog::pick_picture(file.as_deref()) {
+                match ask_path::picture(file.map(PathBuf::from)) {
                     Some(Ok(p)) => self.write_property(cx, vec![node], &key, Value::Picture(p)),
                     Some(Err(why)) => self.status = Some(why),
                     None => {}

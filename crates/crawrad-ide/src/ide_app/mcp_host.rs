@@ -18,6 +18,7 @@ use crawrad_mcp::protocol::{JsonRpcResponse, ToolCallResult};
 use crawrad_mcp::review_tool;
 use crawrad_mcp::tools::tools_list_result;
 use crawrad_mcp::{action_tool, project_tool, run_tool, view_tool};
+use crawrad_project::ask_path;
 use makepad_widgets::Cx;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -163,6 +164,7 @@ impl McpServer {
             Err(refusal) => return self.audited(&refusal.0, &refusal.1, (refusal.2, refusal.3)),
         };
         let args = &args_val;
+        ask_path::by_agent(args["path"].as_str().map(PathBuf::from));
         if let Some(answer) = app.scm_tool(cx, name, args) {
             return self.audited(name, args, crawrad_mcp::scm_tool::result(name, answer));
         }
@@ -262,6 +264,10 @@ impl McpServer {
                     let ran = app.run_action(cx, id, given);
                     app.reabrir_no_canvas(cx);
                     app.sincronizar(cx);
+                    if let Some(why) = ask_path::refusal() {
+                        app.status = earlier;
+                        return self.audited(name, args, view_tool::refused(id, &why));
+                    }
                     let a = action_tool::answered(id, ran, &before, &app.action_snapshot());
                     app.status = app.status.take().or(earlier);
                     return self.audited(name, args, a);

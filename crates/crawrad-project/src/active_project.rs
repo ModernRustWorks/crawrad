@@ -77,16 +77,22 @@ pub fn status_project_text(project: Option<&str>) -> String {
     }
 }
 
-/// The window's title for the workspace at `root` and the file in front:
-/// the active member's name and the file's own name.
+/// The name of the project in `member`, the one Run works on.
+fn name_of(member: Option<&Path>) -> Option<String> {
+    let project = member.filter(|folder| folder.join(MANIFEST).is_file());
+    project.map(project_name)
+}
+
+/// The window's title for the project in `member` and the file in front:
+/// its name and the file's own name.
 pub fn window_title_of(
-    root: Option<&std::path::Path>,
+    member: Option<&std::path::Path>,
     active_file: Option<&std::path::Path>,
 ) -> String {
     let file = active_file
         .and_then(|p| p.file_name())
         .and_then(|n| n.to_str());
-    window_title(root.and_then(active_project_name).as_deref(), file)
+    window_title(name_of(member).as_deref(), file)
 }
 
 /// The widest a letter of the top bar's title is taken to be, in design units.
@@ -107,10 +113,10 @@ pub fn title_in(title: &str, room: f64) -> String {
     }
 }
 
-/// The status bar's project cell for the workspace at `root`: the active
-/// member's name, or nothing without a workspace.
-pub fn status_project_text_of(root: Option<&std::path::Path>) -> String {
-    status_project_text(root.and_then(active_project_name).as_deref())
+/// The status bar's project cell: the name of the project in `member`, or nothing
+/// without one.
+pub fn status_project_text_of(member: Option<&std::path::Path>) -> String {
+    status_project_text(name_of(member).as_deref())
 }
 
 #[cfg(test)]

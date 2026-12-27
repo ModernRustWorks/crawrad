@@ -84,6 +84,8 @@ pub fn publish(
     let own = about.packages.iter().find(|one| one.name == package);
     let own = own.ok_or_else(|| format!("{package} is not in this workspace"))?;
     let others = companions(&about.packages, own, &about.workspace_root);
+    let title = crate::project_options::read(member).title;
+    crate::project_options::refresh_rc(member, &title, &own.version)?;
     build(root, package, &others, watch, stopped)?;
 
     let what = format!("{package} with its fonts and licences");
@@ -119,7 +121,6 @@ pub fn publish(
     }
 
     let icon = member.join("icon.ico");
-    let title = crate::project_options::read(member).title;
     let program = Program {
         name: package,
         title: &title,

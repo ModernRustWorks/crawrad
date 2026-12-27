@@ -51,7 +51,7 @@ impl IdeApp {
         let mensagem = self.status.clone().unwrap_or_else(file);
         let target = generator::target_label(self.project_kind.as_deref());
         let project =
-            crawrad_project::active_project::status_project_text_of(self.raiz().as_deref());
+            crawrad_project::active_project::status_project_text_of(self.membro().as_deref());
         documento::status_bar_cells(documento::StatusBarInputs {
             errors: erros,
             warnings: avisos,

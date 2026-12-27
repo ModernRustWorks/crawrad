@@ -121,8 +121,8 @@ impl IdeApp {
         self.escrever_rodape_do_editor(cx);
         self.refresh_footer(cx);
 
-        let (root, front) = (self.raiz(), self.host.active_file());
-        self.title = crawrad_project::active_project::window_title_of(root.as_deref(), front);
+        let (member, front) = (self.membro(), self.host.active_file());
+        self.title = crawrad_project::active_project::window_title_of(member.as_deref(), front);
         self.fit_title(cx);
 
         // Save and Save All follow what is left to save.

@@ -1,7 +1,7 @@
 //! Code templates manager dialog.
 //!
 //! Visual shell glue: draws the Manage Code Templates modal dialog,
-//! dispatches button clicks, imports and exports files via `rfd::FileDialog`.
+//! dispatches button clicks, imports and exports files via `ask_path`.
 //! State and validation logic live in `crawrad_insight::templates::TemplateManager`.
 //! File I/O lives in `crawrad_project::code_templates`.
 
@@ -143,11 +143,7 @@ impl IdeApp {
             }
         }
         let clicked = |name| dlg.button(name).clicked(actions);
-        let picker = |title| {
-            rfd::FileDialog::new()
-                .set_title(title)
-                .add_filter("TOML Templates", &["toml"])
-        };
+        const TOML: &str = "TOML Templates|*.toml";
         if clicked(id!(tpl_btn_new)) {
             mgr.add_new();
         } else if clicked(id!(tpl_btn_duplicate)) {
@@ -155,7 +151,7 @@ impl IdeApp {
         } else if clicked(id!(tpl_delete)) {
             mgr.delete();
         } else if clicked(id!(tpl_btn_import)) {
-            let Some(path) = picker("Import Code Templates").pick_file() else {
+            let Some(path) = ask_path::file("Import Code Templates", TOML) else {
                 return TemplatesStep::Same;
             };
             match file::read_file(&path) {
@@ -163,8 +159,8 @@ impl IdeApp {
                 Err(why) => mgr.problem = Some(why),
             }
         } else if clicked(id!(tpl_btn_export)) {
-            let save = picker("Export Code Templates").set_file_name("templates.toml");
-            let Some(path) = save.save_file() else {
+            let asked = ask_path::new_file("Export Code Templates", TOML, "templates.toml");
+            let Some(path) = asked else {
                 return TemplatesStep::Same;
             };
             mgr.problem = file::write_file(&path, &mgr.mine).err();

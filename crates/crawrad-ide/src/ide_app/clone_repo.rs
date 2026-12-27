@@ -69,7 +69,7 @@ impl IdeApp {
         if !dialog.is_cloning() {
             step = dialog.typed(url.changed(actions), folder.changed(actions));
             if dlg.button(id!(clone_browse)).clicked(actions)
-                && let Some(picked) = rfd::FileDialog::new().pick_folder()
+                && let Some(picked) = ask_path::folder("Clone into")
             {
                 let picked = picked.display().to_string();
                 folder.set_text(cx, &picked);

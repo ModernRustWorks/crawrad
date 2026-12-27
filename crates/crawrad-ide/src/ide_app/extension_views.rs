@@ -6,6 +6,7 @@
 use crawrad_actions::Panel;
 use crawrad_extension_host::views::{Installed, ViewRow};
 use crawrad_host::navigation::Place;
+use crawrad_project::ask_path;
 use makepad_code_editor::line_mark::kind_rgb;
 use makepad_widgets::*;
 
@@ -177,7 +178,7 @@ impl IdeApp {
             self.write_extension_views(cx);
         }
         if panel.button(id!(btn_install)).clicked(actions)
-            && let Some(folder) = rfd::FileDialog::new().pick_folder()
+            && let Some(folder) = ask_path::folder("Extension folder")
         {
             let _ = self.install_extension(cx, &folder);
         }

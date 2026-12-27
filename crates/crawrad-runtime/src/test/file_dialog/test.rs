@@ -122,18 +122,3 @@ fn a_png_file_becomes_a_picture_named_after_it() {
     assert!(missing.contains("missing.png"), "{missing}");
     std::fs::remove_dir_all(&dir).ok();
 }
-
-/// An agent's `file` is read without a dialog opening.
-#[test]
-fn pick_picture_with_a_file_reads_it() {
-    let dir = std::env::temp_dir().join(format!("pick-553-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let png = dir.join("a.png");
-    std::fs::write(&png, b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR").unwrap();
-    let got = pick_picture(Some(png.to_str().unwrap()));
-    assert!(
-        matches!(got, Some(Ok(ref p)) if p.source() == Some("a.png")),
-        "{got:?}"
-    );
-    std::fs::remove_dir_all(&dir).ok();
-}

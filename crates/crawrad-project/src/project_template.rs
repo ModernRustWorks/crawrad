@@ -863,10 +863,11 @@ pub(crate) const APP_BUILD_RS: &str = r#"fn main() {
 fn write_app_icon(folder: &Path) -> Result<(), String> {
     write_file(folder, "build.rs", APP_BUILD_RS)?;
     let title = crate::project_options::read(folder).title;
+    let version = crate::project_options::version_in(folder);
     write_file(
         folder,
         crate::project_options::APP_RC,
-        crate::project_options::app_rc(&title),
+        crate::project_options::app_rc(&title, &version),
     )?;
     let manifest = folder.join(crate::workspace::MANIFEST);
     let mut toml =
