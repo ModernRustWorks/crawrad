@@ -219,6 +219,20 @@ pub fn sheet(window: DVec2, header: bool, len: usize) -> Placement {
     }
 }
 
+/// Starts drawing a list over everything else in the window. The panels its field is in
+/// do not cut it: a list is as long as it needs, wherever its field is.
+pub(crate) fn begin_over(cx: &mut Cx2d, list: &mut DrawList2d) {
+    list.begin_overlay_reuse(cx);
+    cx.begin_pass_sized_turtle(Layout::flow_overlay());
+}
+
+/// Ends it. The list goes along when the box its field is in moves `drawn` elsewhere, as
+/// one that is centred does once its size is known.
+pub(crate) fn end_over(cx: &mut Cx2d, list: &mut DrawList2d, field: Area, drawn: Rect) {
+    cx.end_pass_sized_turtle_with_shift(field, -drawn.pos);
+    list.end(cx);
+}
+
 thread_local! {
     /// The widget whose list is open.
     static OPEN: Cell<Option<WidgetUid>> = const { Cell::new(None) };

@@ -48,6 +48,7 @@ pub mod items_editor;
 pub mod key_routing;
 pub mod menu;
 pub mod menu_items;
+mod names;
 pub mod style_rule_check;
 pub use menu::{Menu, Row, menu_path};
 pub mod panel;
@@ -1980,7 +1981,7 @@ pub fn catalogue_with_scheme(scheme: KeymapScheme) -> Vec<Action> {
 const COMPONENT_ID_PARAM: Param = Param {
     name: "id",
     kind: ParamKind::String,
-    description: "Id of the component to select",
+    description: "Id or name of the component to select",
     list: false,
     required: true,
     domain: None,
@@ -4371,9 +4372,11 @@ fn base_catalogue() -> Vec<Action> {
         enabled: Need::Form.only(),
         execute: |c| {
             let id = c.args.as_text("id").unwrap_or_default();
-            let known = c.ir().is_some_and(|ir| ir.node(id).is_some());
+            let known = c
+                .ir()
+                .and_then(|ir| ir.node(id).or_else(|| ir.node_by_name(id)));
             Effect {
-                selection: known.then(|| vec![id.to_string()]),
+                selection: known.map(|node| vec![node.id.clone()]),
                 ..Effect::none()
             }
         },
