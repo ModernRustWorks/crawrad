@@ -1,6 +1,6 @@
 //! Unit tests for dialog_tool.
 
-use super::{DialogOp, done, plan};
+use super::{ASK_A_PATH, DialogOp, Takes, done, plan};
 use crate::dialogs::{NEW_PROJECT, OPTIONS};
 use crate::protocol::{ToolCallResult, ToolContent};
 use serde_json::{Value, json};
@@ -465,4 +465,34 @@ fn done_refuses_a_control_that_is_not_on_screen() {
         msg,
         "Control 'np_card_2' is not on screen in dialog 'new_project': show its page first."
     );
+}
+
+/// **A button that asks for a path is pressed with one**: the window it opens for a person
+/// is not one an agent sees. And the table names buttons that are there.
+#[test]
+fn a_button_that_asks_for_a_path_takes_it_with_the_press() {
+    let dialogs = crate::dialogs::all();
+    for (button, takes) in ASK_A_PATH {
+        let spec = dialogs
+            .iter()
+            .find(|d| d.expanded().iter().any(|c| c.name == button))
+            .unwrap_or_else(|| panic!("no dialog has '{button}'"));
+        let press = |args: Value| plan("dialog.press", &args, Some(spec)).unwrap();
+        assert!(press(json!({"control": button})).is_err(), "{button}");
+        let nowhere = json!({"control": button, "path": "no/such/place/at all"});
+        assert!(press(nowhere).is_err(), "{button}");
+        let here = std::env::current_dir().unwrap();
+        let path = match takes {
+            Takes::Folder => here,
+            Takes::File => here.join("Cargo.toml"),
+            Takes::NewFile => here.join("new.toml"),
+        };
+        assert!(
+            press(json!({"control": button, "path": path})).is_ok(),
+            "{button}"
+        );
+    }
+    let clone = dialogs.iter().find(|d| d.name == "clone").unwrap();
+    let extra = json!({"control": "clone_cancel", "path": "x"});
+    assert!(plan("dialog.press", &extra, Some(clone)).unwrap().is_err());
 }

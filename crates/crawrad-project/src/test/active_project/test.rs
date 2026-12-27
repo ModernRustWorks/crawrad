@@ -150,3 +150,21 @@ fn the_title_says_what_fits_in_the_room_it_has() {
     assert_eq!(title_in(title, 90.0), "app_a · for…");
     assert_eq!(title_in(title, 40.0), "");
 }
+
+/// **The title and the status bar name the project Run works on**, that of the open file,
+/// and not the one its workspace builds by default.
+#[test]
+fn the_title_names_the_project_of_the_open_file() {
+    let ws = make_temp_dir("test_title_of_member");
+    for name in ["engine", "studio"] {
+        fs::create_dir_all(ws.join(name)).unwrap();
+        let manifest = format!("[package]\nname = \"{name}\"\n");
+        fs::write(ws.join(name).join(MANIFEST), manifest).unwrap();
+    }
+    let member = ws.join("studio");
+    let title = window_title_of(Some(&member), Some(Path::new("src/form_main.crawform")));
+    assert_eq!(title, "CrawRAD — studio · form_main.crawform");
+    assert_eq!(status_project_text_of(Some(&member)), "Project: studio");
+    assert_eq!(status_project_text_of(Some(&ws.join("nowhere"))), "");
+    let _ = fs::remove_dir_all(&ws);
+}

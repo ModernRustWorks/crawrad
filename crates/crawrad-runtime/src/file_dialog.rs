@@ -165,6 +165,22 @@ pub fn pick_save(req: &FileDialogRequest) -> Option<PathBuf> {
     }
 }
 
+/// Asks for a folder; `None` when the person gives up.
+pub fn pick_folder(req: &FileDialogRequest) -> Option<PathBuf> {
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+    {
+        match std::env::var(CRAWRAD_FILE_DIALOG_ANSWER) {
+            Ok(answer) => open_answer(&answer, req)?.into_iter().next(),
+            Err(_) => build_rfd(req).pick_folder(),
+        }
+    }
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    {
+        let _ = req;
+        None
+    }
+}
+
 #[note("file-dialog-open-answer")]
 pub fn open_answer(answer: &str, req: &FileDialogRequest) -> Option<Vec<PathBuf>> {
     let paths: Vec<PathBuf> = answer
@@ -187,20 +203,6 @@ pub fn save_answer(answer: &str, req: &FileDialogRequest) -> Option<PathBuf> {
 
 #[note("file-dialog-picture-filter")]
 pub const PICTURE_FILTER: &str = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.svg;*.ico";
-
-#[note("file-dialog-pick-picture")]
-pub fn pick_picture(file: Option<&str>) -> Option<Result<crawrad_ir::Picture, String>> {
-    let req = FileDialogRequest {
-        title: "Pick a picture".to_string(),
-        filter: PICTURE_FILTER.to_string(),
-        ..FileDialogRequest::default()
-    };
-    let path = match file {
-        Some(f) => PathBuf::from(f),
-        None => pick_open(&req)?.into_iter().next()?,
-    };
-    Some(picture_from_file(&path))
-}
 
 #[note("file-dialog-picture-from-file")]
 pub fn picture_from_file(path: &Path) -> Result<crawrad_ir::Picture, String> {

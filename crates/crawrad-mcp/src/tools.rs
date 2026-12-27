@@ -614,6 +614,10 @@ pub fn build_tools_list_with_registry(
                 "control": {
                     "type": "string",
                     "description": "The name of the button or check box control to press"
+                },
+                "path": {
+                    "type": "string",
+                    "description": "For a button that asks a person for a file or a folder (Browse, Load icon, Import, Export): the full path to give it"
                 }
             },
             "required": ["control"]

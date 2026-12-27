@@ -87,15 +87,12 @@ impl IdeApp {
             icon = Some(po::DEFAULT_ICON.to_vec());
         }
         if dlg.button(id!(popt_load_btn)).clicked(actions)
-            && let Some(path) = rfd::FileDialog::new()
-                .set_title("Load icon")
-                .add_filter("Icon (*.ico, *.png)", &["ico", "png"])
-                .pick_file()
+            && let Some(path) = ask_path::file("Load icon", "Icon (*.ico, *.png)|*.ico;*.png")
         {
             icon = st.load_result(path.clone(), po::icon_bytes(&IconSource::File(path)));
         }
         if dlg.button(id!(plog_browse)).clicked(actions)
-            && let Some(folder) = rfd::FileDialog::new().set_title("Log folder").pick_folder()
+            && let Some(folder) = ask_path::folder("Log folder")
         {
             st.set_custom_folder(folder.display().to_string());
         }

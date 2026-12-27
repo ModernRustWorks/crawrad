@@ -24,12 +24,7 @@ use crawrad_note::note;
 impl IdeApp {
     #[note("ide-app-components-ideapp-instalar-componente")]
     pub(super) fn instalar_componente(&mut self, cx: &mut Cx, folder: Option<PathBuf>) {
-        let pick = || {
-            rfd::FileDialog::new()
-                .set_title(ESCOLHER_PACOTE)
-                .pick_folder()
-        };
-        let Some(origem) = folder.or_else(pick) else {
+        let Some(origem) = folder.or_else(|| ask_path::folder(ESCOLHER_PACOTE)) else {
             return;
         };
         let veredito = crawrad_project::installation::install_now(&origem);

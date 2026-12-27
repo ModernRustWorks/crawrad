@@ -213,7 +213,7 @@ fn desktop_templates_born_with_icon_build_script_and_resource() {
     assert!(build_rs.contains("embed_resource::compile(\"app.rc\", embed_resource::NONE);"));
 
     let app_rc = std::fs::read_to_string(member.join("app.rc")).unwrap();
-    assert_eq!(app_rc, crate::project_options::app_rc("desk_app"));
+    assert_eq!(app_rc, crate::project_options::app_rc("desk_app", "0.1.0"));
 
     let toml = std::fs::read_to_string(member.join("Cargo.toml")).unwrap();
     assert!(toml.contains("[build-dependencies]"));

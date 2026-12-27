@@ -611,7 +611,7 @@ impl CrawradHistoryPanel {
         for btn_id in [id!(btn_prev), id!(btn_next), id!(btn_restore)] {
             let btn = self.view.button(btn_id);
             btn.as_button().set_enabled(cx, enabled);
-            btn.clone().set_disabled(cx, !enabled);
+            crate::enabled::dim(cx, &btn, enabled);
         }
         let text = format_changes_text(blocks, current_block);
         self.view.label(id!(lbl_changes)).set_text(cx, &text);
