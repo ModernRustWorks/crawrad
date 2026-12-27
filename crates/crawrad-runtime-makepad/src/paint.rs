@@ -6,8 +6,15 @@
 //! set arrives. One shader draws the rectangles, circles and lines,
 //! `DrawText` the text, and the pictures come from one atlas the boxes share.
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
+use makepad_widgets::makepad_draw::cx_draw::CxDraw;
+use makepad_widgets::makepad_draw::text::fonts::Fonts;
+use makepad_widgets::makepad_draw::text::layouter::{
+    BorrowedLayoutParams, LayoutOptions, Span, Style,
+};
 use makepad_widgets::*;
 
 use crate::canvas::DrawPicture;
@@ -249,7 +256,7 @@ pub struct DrawPaint {
 }
 
 #[crawrad_note::note("paint-crawradpaintbox")]
-#[derive(Live, LiveHook, Widget)]
+#[derive(Live, Widget)]
 pub struct CrawradPaintBox {
     #[visible]
     #[live(true)]
@@ -274,9 +281,43 @@ pub struct CrawradPaintBox {
     draw_picture: DrawPicture,
     #[rust]
     commands: Vec<Command>,
+    /// The fonts of the three pens, regular, bold and monospaced, as Makepad names them.
+    #[rust]
+    families: [u64; 3],
     #[live(false)]
     // Disabled controls refuse input; see `enabled::crawrad_disabled`.
     pub disabled: bool,
+}
+
+impl LiveHook for CrawradPaintBox {
+    fn after_apply(&mut self, _: &mut Cx, _: &mut Apply, index: usize, nodes: &[LiveNode]) {
+        let pens = [
+            live_id!(draw_text),
+            live_id!(draw_bold),
+            live_id!(draw_mono),
+        ];
+        for (family, pen) in self.families.iter_mut().zip(pens) {
+            if let Some(name) = family_of(nodes, index, pen) {
+                *family = name;
+            }
+        }
+    }
+}
+
+/// The name Makepad gives to the fonts of `pen`: it is made of theirs, and the pen, that
+/// has it, does not tell it.
+fn family_of(nodes: &[LiveNode], index: usize, pen: LiveId) -> Option<u64> {
+    let path = [pen, live_id!(text_style), live_id!(font_family)];
+    let family = nodes.child_by_field_path(index, &path)?;
+    let mut name = LiveId::seeded();
+    let mut child = Some(family + 1);
+    while let Some(at) = child {
+        if let LiveValue::Font(font) = &nodes[at].value {
+            name = name.id_append(font.to_live_id());
+        }
+        child = nodes.next_child(at);
+    }
+    Some(name.0)
 }
 
 fn color(c: [u8; 4]) -> Vec4 {
@@ -729,6 +770,62 @@ pub fn paint(cx: &mut Cx2d, pens: Pens, origin: DVec2, commands: &[Command]) {
     }
 }
 
+impl CrawradPaintBox {
+    fn faces(&self) -> [TextFace; 3] {
+        let pens = [&self.draw_text, &self.draw_bold, &self.draw_mono];
+        [0, 1, 2].map(|face| (self.families[face], pens[face].font_scale))
+    }
+
+    /// How wide it writes a text: see [`CrawradPaintBoxRef::text_measure`].
+    pub fn text_measure(&self, cx: &mut Cx) -> impl Fn(&str, f32, bool, bool) -> f32 + 'static {
+        measure(cx, Some(self.faces()))
+    }
+}
+
+/// A pen's fonts, as Makepad names them, and how much larger it writes.
+type TextFace = (u64, f32);
+
+/// Measures a line of text with one of these faces: regular, bold and monospaced.
+fn measure(
+    cx: &mut Cx,
+    faces: Option<[TextFace; 3]>,
+) -> impl Fn(&str, f32, bool, bool) -> f32 + 'static {
+    CxDraw::lazy_construct_fonts(cx);
+    let fonts = cx.get_global::<Rc<RefCell<Fonts>>>().clone();
+    move |text, size, bold, mono| {
+        let mut fonts = fonts.borrow_mut();
+        let known = |family: u64| fonts.is_font_family_known(family.into());
+        let Some([regular, thick, even]) =
+            faces.filter(|faces| faces.iter().all(|(family, _)| known(*family)))
+        else {
+            return 0.0;
+        };
+        // As the pens are picked: a monospaced text has no bold
+        let (family, scale) = match (mono, bold) {
+            (true, _) => even,
+            (false, true) => thick,
+            (false, false) => regular,
+        };
+        let style = Style {
+            font_family_id: family.into(),
+            font_size_in_pts: size,
+            color: None,
+        };
+        let line = fonts.get_or_layout(BorrowedLayoutParams {
+            text,
+            spans: &[Span {
+                style,
+                len: text.len(),
+            }],
+            options: LayoutOptions {
+                wrap: false,
+                ..LayoutOptions::default()
+            },
+        });
+        line.size_in_lpxs.width * scale
+    }
+}
+
 impl CrawradPaintBoxRef {
     pub fn is_visible(&self) -> bool {
         self.borrow().is_some_and(|inner| inner.visible)
@@ -739,6 +836,12 @@ impl CrawradPaintBoxRef {
             inner.visible = visible;
             inner.redraw(cx);
         }
+    }
+
+    /// How wide this box writes a text: given it, its size in points, and whether it is
+    /// bold and monospaced. It is what the box draws with, so what is measured fits.
+    pub fn text_measure(&self, cx: &mut Cx) -> impl Fn(&str, f32, bool, bool) -> f32 + 'static {
+        measure(cx, self.borrow().map(|inner| inner.faces()))
     }
 
     #[crawrad_note::note("paint-crawradpaintboxref-set-commands")]

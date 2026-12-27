@@ -97,9 +97,39 @@ pub enum TextAlign {
     Right,
 }
 
+type Measure = dyn Fn(&str, f32, bool, bool) -> f32;
+
+/// How wide a text comes out where the box is drawn. Two canvases with the same drawing
+/// are the same, whoever measures for them.
+#[derive(Clone)]
+struct Ruler(std::rc::Rc<Measure>);
+
+impl Default for Ruler {
+    /// A guess, for a canvas nobody draws: letters a little over half as wide as tall.
+    fn default() -> Self {
+        let guess = |text: &str, size: f32, _: bool, _: bool| {
+            text.chars().count() as f32 * size * 4.0 / 3.0 * 0.55
+        };
+        Self(std::rc::Rc::new(guess))
+    }
+}
+
+impl std::fmt::Debug for Ruler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Ruler")
+    }
+}
+
+impl PartialEq for Ruler {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
 /// **What a PaintBox's `OnPaint` draws on**: the box's own coordinates,
 /// `(0, 0)` at its top-left corner. The names are the Canvas 2D ones —
-/// `fill_rect`, `stroke_rect`, `move_to`, `line_to`, `fill_text`, `draw_image` — with
+/// `fill_rect`, `stroke_rect`, `move_to`, `line_to`, `fill_text`, `measure_text`,
+/// `draw_image` — with
 /// colours as red, green, blue and alpha bytes (a `Color` converts).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Canvas {
@@ -116,6 +146,7 @@ pub struct Canvas {
     pen: (f32, f32),
     row: Vec<RowPiece>,
     commands: Vec<PaintCommand>,
+    ruler: Ruler,
 }
 
 impl Canvas {
@@ -136,6 +167,7 @@ impl Canvas {
             pen: (0.0, 0.0),
             row: Vec::new(),
             commands: Vec::new(),
+            ruler: Ruler::default(),
         }
     }
 
@@ -287,6 +319,18 @@ impl Canvas {
     /// Text aligned between `x` and `x + w`, ending in "…" when it is wider.
     pub fn fill_text_within(&mut self, text: &str, x: f32, y: f32, w: f32) {
         self.push_text(text, x, y, Some(w.max(0.0)));
+    }
+
+    /// How wide `fill_text` would write `text` with the size and the face there are now:
+    /// where the next word goes, and which one the pointer is on.
+    pub fn measure_text(&self, text: &str) -> f32 {
+        (self.ruler.0)(text, self.font_size, self.bold, self.mono)
+    }
+
+    /// Has `measure` answer `measure_text`: it is given the text, its size in points, and
+    /// whether it is bold and monospaced. Who draws the box says it before `OnPaint`.
+    pub fn set_text_measure(&mut self, measure: impl Fn(&str, f32, bool, bool) -> f32 + 'static) {
+        self.ruler = Ruler(std::rc::Rc::new(measure));
     }
 
     /// A PNG or JPEG picture, stretched to the rectangle.

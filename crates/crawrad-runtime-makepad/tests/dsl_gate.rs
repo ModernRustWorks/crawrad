@@ -508,6 +508,42 @@ fn probe_list_view() {
     println!("{MARK_OK}");
 }
 
+/// The PaintBox probe: it measures with the fonts its three pens write with.
+#[test]
+#[ignore = "gate probe; the parent runs it in a child process"]
+fn probe_paint_box() {
+    if std::env::var(PROBE_VAR).is_err() {
+        return;
+    }
+    use crawrad_runtime_makepad::paint::CrawradPaintBox;
+    let mut cx = prepare::<CrawradPaintBox>(|cx| {
+        // its pictures are drawn by the canvas's own shader
+        crawrad_runtime_makepad::canvas::live_design(cx);
+        crawrad_runtime_makepad::paint::live_design(cx);
+    });
+    let Some(paint_box) = CrawradPaintBox::new_main(&mut cx) else {
+        panic!("the CrawradPaintBox was not found in the expanded DSL");
+    };
+    let wide = paint_box.text_measure(&mut cx);
+    let (word, words) = (
+        wide("word", 12.0, false, false),
+        wide("word word", 12.0, false, false),
+    );
+    let space = wide("a b", 12.0, false, false) - wide("ab", 12.0, false, false);
+    assert!(word > 20.0 && word < 40.0 && space > 2.0, "{word} {space}");
+    assert!((words - word * 2.0 - space).abs() < 1.0, "{words}");
+    assert!((wide("word", 24.0, false, false) - word * 2.0).abs() < 1.0);
+    assert!(wide("word", 12.0, true, false) > word, "bold is wider");
+    let (thin, thick) = (
+        wide("iiii", 12.0, false, false),
+        wide("WWWW", 12.0, false, false),
+    );
+    assert!(thick > thin * 2.0, "{thin} {thick}");
+    let even = wide("iiii", 12.0, true, true);
+    assert_eq!(even, wide("WWWW", 12.0, false, true), "monospaced");
+    println!("{MARK_OK}");
+}
+
 /// The DataGrid probe: the visual `CrawradDataGrid`, with its row template instanced.
 #[test]
 #[ignore = "gate probe; the parent runs it in a child process"]
@@ -683,6 +719,12 @@ fn the_check_list_box_dsl_is_sound() {
 #[test]
 fn the_list_view_dsl_is_sound() {
     demand("probe_list_view");
+}
+
+/// The gate over the PaintBox (`src/paint.rs`), and how it measures a text.
+#[test]
+fn the_paint_box_dsl_is_sound() {
+    demand("probe_paint_box");
 }
 
 /// The gate over the visual DataGrid (`src/data_grid.rs`).
