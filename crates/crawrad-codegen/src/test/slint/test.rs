@@ -864,7 +864,7 @@ fn test_slint_generator_emits_timer_and_dialogs() {
     assert!(
         designer_file
             .conteudo
-            .contains("crawrad_runtime_slint::show_open_dialog(&self.file_name, &self.filter)")
+            .contains("crawrad_runtime_slint::pick_open(&req)")
     );
     assert!(
         designer_file

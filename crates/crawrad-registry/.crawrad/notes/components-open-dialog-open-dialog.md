@@ -12,6 +12,9 @@ signature: "pub fn open_dialog () -> ComponentDesc"
 
 `OpenDialog`: standard system dialog for choosing a file to open.
 
+With `MultiSelect` on, several can be chosen: after `execute()`, `files` has the
+whole path of each and `file_name` the first.
+
 # Examples
 
 ```rust

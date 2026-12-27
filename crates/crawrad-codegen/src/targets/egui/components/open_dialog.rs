@@ -48,7 +48,7 @@ impl OpenDialog {
             initial_dir: self.initial_dir.clone(),
             file_name: self.file_name.clone(),
             default_ext: self.default_ext.clone(),
-            multi: false,
+            multi: self.multi_select,
         };
         if let Some(paths) = crawrad_runtime::file_dialog::pick_open(&req) {
             self.files = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();

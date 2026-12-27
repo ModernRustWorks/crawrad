@@ -32,7 +32,7 @@ impl OpenDialog {{
             initial_dir: self.initial_dir.clone(),
             file_name: self.file_name.clone(),
             default_ext: self.default_ext.clone(),
-            multi: false,
+            multi: self.multi_select,
         }};
         let Some(paths) = crawrad_runtime::file_dialog::pick_open(&req) else {{
             return false;
