@@ -2875,11 +2875,6 @@ impl App {
             }
             crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_up), self.form.spin_edit1.enabled);
             crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_down), self.form.spin_edit1.enabled);
-            // the DRAWN arrow follows the button it sits over: a font
-            // character never could, and a bright arrow on a dead
-            // field is the lie this replaces
-            crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_up_icon), self.form.spin_edit1.enabled);
-            crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_down_icon), self.form.spin_edit1.enabled);
         }
         self.ui.widget(id!(combo_box1)).set_visible(cx, self.form.combo_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(combo_box1), self.form.combo_box1.enabled);
@@ -4528,7 +4523,6 @@ impl AppMain for App {
             self.sync_ui(cx);
             self.ui.redraw(cx);
         }
-        crawrad_runtime_makepad::slider::press_track(cx, event, &self.ui.slider(id!(track_bar1)), (self.form.track_bar1.min as f64, self.form.track_bar1.max as f64), 0.0);
         // the focus moves a pass after it is asked for: the ring
         // round the open tab follows it then
         if let Event::KeyFocus(_) | Event::KeyFocusLost(_) = event {
@@ -5330,6 +5324,7 @@ impl AppMain for App {
             }
         }
         self.match_event(cx, event);
+        crawrad_runtime_makepad::slider::press_track(cx, event, &self.ui.slider(id!(track_bar1)), (self.form.track_bar1.min as f64, self.form.track_bar1.max as f64), 0.0);
         self.ui.handle_event(cx, event, &mut Scope::empty());
         // A disabled control refuses the keyboard: makepad's widgets
 

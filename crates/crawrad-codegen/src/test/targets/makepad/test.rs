@@ -1339,17 +1339,12 @@ fn spin_edit_buttons_sit_inside_the_field() {
         2,
         "both step buttons must carry an EMPTY caption"
     );
-    // And the drawn arrow follows the control's state, which a font character
-    // never did. Named, not counted: the number of `enabled::apply` calls in
-    // the file belongs to whoever emits them, and an assertion on the total
-    // would break on a change that has nothing to do with the icons.
-    for id in ["sp_up_icon", "sp_down_icon"] {
-        assert!(
-            all.contains(&format!(
-                "enabled::apply(cx, &self.ui, id!({id}), self.form.sp.enabled)"
-            )),
-            "{id} must be dimmed with the button it sits over"
-        );
+    // The layer over the whole control fades the arrows with it, once. The buttons are
+    // told too, for they stop taking clicks.
+    assert!(all.contains("set_visible(cx, self.form.sp.visible && !self.form.sp.enabled)"));
+    for (id, told) in [("up", true), ("up_icon", false), ("down_icon", false)] {
+        let call = format!("enabled::apply(cx, &self.ui, id!(sp_{id}), self.form.sp.enabled)");
+        assert_eq!(all.contains(&call), told, "{id}");
     }
     // Each step button zeroes radius, border and all five `draw_bg` fill
     // uniforms to `#0000` so only the arrow paints directly on top of the

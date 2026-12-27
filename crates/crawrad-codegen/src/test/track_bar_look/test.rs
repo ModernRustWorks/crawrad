@@ -299,3 +299,29 @@ fn a_press_on_the_track_moves_the_bar() {
     let knob = line(&node).expect("a line");
     assert!(knob.contains(".max as f64), 8.0);"), "{knob}");
 }
+
+/// A form that hears the mouse writes every control from its own values after its
+/// handlers: a bar moved before them was back in its place when it saw the press.
+#[test]
+fn a_press_on_the_track_is_after_what_the_form_does_with_it() {
+    let mut doc = form_with_track_bar(None);
+    let form = doc.node_mut("form_main").expect("form root");
+    for event in ["on_mouse_down", "on_mouse_wheel"] {
+        form.events.insert(event.into(), "hear_it".into());
+    }
+    let bar = doc.node_mut("tb_1").expect("the bar");
+    bar.events.insert("on_mouse_down".into(), "press_it".into());
+    let files = crate::targets::makepad::GeradorMakepad.gerar(&doc, "my_app", &Registry::builtin());
+    let files = files.expect("generated");
+    let mut files = files.iter();
+    let designer = files.find(|f| f.caminho.ends_with("form_main.designer.rs"));
+    let designer = &designer.expect("designer file").conteudo;
+    let track = designer.find("slider::press_track(").expect("the bar");
+    let widgets = designer
+        .find("        self.ui.handle_event(")
+        .expect("widgets");
+    assert!(track < widgets);
+    let between = &designer[track..widgets];
+    assert!(!between.contains("sync_ui"), "{between}");
+    assert!(designer[..track].contains("self.form.press_it("));
+}

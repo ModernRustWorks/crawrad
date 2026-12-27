@@ -199,7 +199,8 @@ fn emit_sync_inner(field: &str, is_inheriting: bool) -> String {
         // `enabled` is NOT folded in here (same rule as `util::text_input_flags_sync`):
         // a read-only control keeps focus, caret and selection and refuses only the
         // edit, while a disabled control loses focus via `release_disabled` and is
-        // dimmed by the `{field}_dim` layer.
+        // dimmed by the `{field}_dim` layer, the arrows with it: dimmed by themselves too
+        // they were fainter than the number.
         "        // the number, typed only when writable and EditorEnabled\n\
          \x20       {{\n\
          \x20           let ti = self.ui.text_input(id!({field}_edit));\n\
@@ -213,11 +214,6 @@ fn emit_sync_inner(field: &str, is_inheriting: bool) -> String {
          \x20           }}\n\
          \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_up), self.form.{field}.enabled);\n\
          \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_down), self.form.{field}.enabled);\n\
-         \x20           // the DRAWN arrow follows the button it sits over: a font\n\
-         \x20           // character never could, and a bright arrow on a dead\n\
-         \x20           // field is the lie this replaces\n\
-         \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_up_icon), self.form.{field}.enabled);\n\
-         \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_down_icon), self.form.{field}.enabled);\n\
          \x20       }}\n"
     )
 }

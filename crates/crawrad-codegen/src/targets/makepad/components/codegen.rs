@@ -121,8 +121,9 @@ pub trait MakepadComponentCodegen: Send + Sync {
         Ok(None)
     }
 
-    /// Its line in `handle_event`, before the widgets see the event, in the window of
-    /// the form and of every form that inherits it.
+    /// Its line in `handle_event`, right before the widgets see the event: after the
+    /// form's own handlers, whose sync writes every control from the form. In the window
+    /// of the form and of every form that inherits it.
     fn before_widgets(&self, _node: &Node, _field: &str) -> Option<String> {
         None
     }
