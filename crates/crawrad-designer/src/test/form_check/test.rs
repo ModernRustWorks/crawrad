@@ -153,6 +153,48 @@ fn a_control_past_its_parent_is_fitted_back_inside() {
 }
 
 #[test]
+fn what_an_area_scrolls_to_is_not_outside_it() {
+    let mut doc = form();
+    let area = Rect::new(0.0, 0.0, 200.0, 100.0);
+    add(&mut doc, "form1", "area", "ScrollBox", area);
+    let below = Rect::new(20.0, 90.0, 60.0, 24.0);
+    add(&mut doc, "area", "memo", "Memo", below);
+    assert_eq!(run(&doc), [], "it scrolls down");
+    doc.node_mut("memo")
+        .unwrap()
+        .set_rect(Rect::new(190.0, 90.0, 60.0, 24.0));
+    assert_eq!(run(&doc), [], "and to the right");
+
+    let area = doc.node_mut("area").unwrap();
+    area.props
+        .insert("vert_scroll_bar".into(), Value::Bool(false));
+    let f = run(&doc);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!(f[0].text, "memo ends 14 px past the bottom edge of area");
+    let Some(Fix::FitInside { rect, .. }) = f[0].fix else {
+        panic!()
+    };
+    assert_eq!(rect, Rect::new(190.0, 76.0, 60.0, 24.0), "its side stays");
+
+    let area = doc.node_mut("area").unwrap();
+    area.props
+        .insert("vert_scroll_bar".into(), Value::Bool(true));
+    doc.node_mut("memo")
+        .unwrap()
+        .set_rect(Rect::new(-8.0, 90.0, 60.0, 24.0));
+    let f = run(&doc);
+    assert_eq!(f[0].text, "memo ends 8 px past the left edge of area");
+    let Some(Fix::FitInside { rect, .. }) = f[0].fix else {
+        panic!()
+    };
+    assert_eq!(
+        rect,
+        Rect::new(0.0, 90.0, 60.0, 24.0),
+        "nor is it pulled up"
+    );
+}
+
+#[test]
 fn a_control_bigger_than_its_parent_is_shrunk_to_fit() {
     let mut doc = form();
     add(
