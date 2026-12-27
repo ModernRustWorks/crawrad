@@ -440,6 +440,7 @@ fn form_designer_rs_inner(
         .chain(emitted.iter().map(|n| (doc, *n, false)))
         .collect();
     let none_open = super::menus::none_open(doc, emitted)?;
+    let mut before_widgets = String::new();
     for (doc, n, is_inherited) in synced {
         let field = identificador(n.name())?;
         if crate::heirs::own_desc(reg, n).and_then(|d| d.inherits) == Some("SpinEdit") {
@@ -458,12 +459,16 @@ fn form_designer_rs_inner(
         }
         let component = components::for_class(reg.effective_class(&n.class));
         if let Some(line) = component.and_then(|c| c.before_widgets(n, &field)) {
-            // with a menu open, what is pressed is the menu, not what is under it
-            match &none_open {
-                Some(none_open) => app.handle.push_str(&format!(
-                    "        if {none_open} {{\n    {line}        }}\n"
-                )),
-                None => app.handle.push_str(&line),
+            // with a menu open, what is pressed is the menu, not what is under it; it is
+            // asked before the press closes the menu
+            if let Some(none_open) = &none_open {
+                if before_widgets.is_empty() {
+                    (app.handle).push_str(&format!("        let no_menu_open = {none_open};\n"));
+                }
+                before_widgets.push_str("        if no_menu_open {\n    ");
+                before_widgets.push_str(&format!("{line}        }}\n"));
+            } else {
+                before_widgets.push_str(&line);
             }
         }
         if has_widget(reg, &n.class) {
@@ -1140,6 +1145,7 @@ fn form_designer_rs_inner(
              {app_handle}\
              {event_handle}\
              \x20       self.match_event(cx, event);\n\
+             {before_widgets}\
              \x20       self.ui.handle_event(cx, event, &mut Scope::empty());\n\
              {focus_after}\
              {cursor_after}\
@@ -1195,6 +1201,7 @@ fn form_designer_rs_inner(
              {app_handle}\
              {event_handle}\
              \x20       self.match_event(cx, event);\n\
+             {before_widgets}\
              \x20       self.ui.handle_event(cx, event, &mut Scope::empty());\n\
              {focus_after}\
              {cursor_after}\
