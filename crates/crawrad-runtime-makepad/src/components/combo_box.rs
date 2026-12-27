@@ -6,6 +6,7 @@ use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::components::comum::*;
 use crate::components::{ComponentDrawing, Scene, text_color};
+use crate::paint::place_text;
 
 #[crawrad_note::note("components-combo-box-classe")]
 pub const CLASSE: &str = "ComboBox";
@@ -54,7 +55,9 @@ impl ComponentDrawing for Desenho {
             pos: dentro.pos,
             size: dvec2((left - dentro.pos.x - 2.0).max(0.0), dentro.size.y),
         };
-        p.write(campo, &escolhido, text_color(c), false);
+        let room = Some(campo.size.x);
+        let (_, shown) = place_text(&escolhido, 0.0, 0.0, room, |t| p.measure(t).x);
+        p.write(campo, &shown, text_color(c), false);
     }
 
     fn carries_floating_label(&self) -> bool {

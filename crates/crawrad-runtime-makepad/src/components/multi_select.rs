@@ -8,6 +8,7 @@ use crate::canvas::Brush;
 use crate::components::comum::*;
 use crate::components::{ComponentDrawing, Scene, fill_of};
 use crate::multi_select::multi_select_summary;
+use crate::paint::place_text;
 use crawrad_note::note;
 
 #[note("components-multi-select-class")]
@@ -65,6 +66,8 @@ impl ComponentDrawing for Drawing {
             pos: dvec2(r.pos.x + margin, r.pos.y),
             size: dvec2(max_text_w as f64, r.size.y),
         };
-        p.write(text_area, &summary, text_col, false);
+        let room = Some(text_area.size.x);
+        let (_, shown) = place_text(&summary, 0.0, 0.0, room, |t| p.measure(t).x);
+        p.write(text_area, &shown, text_col, false);
     }
 }

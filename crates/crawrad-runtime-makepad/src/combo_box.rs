@@ -6,6 +6,7 @@ use makepad_widgets::*;
 use crate::drop_list::{self, DrawListCaret, DrawListCell, DrawListCheck, ListSheet, Placement};
 use crate::list::ListLook;
 use crate::list_pointer::{ListPointer, ListPointerReader, scrolled};
+use crate::paint::write_within;
 use crate::screens::ScreenPlatform;
 use crawrad_note::note;
 
@@ -502,9 +503,12 @@ impl Widget for CrawradComboBox {
                 field_text_color.z,
                 field_text_color.w * alpha_factor,
             );
-            self.draw_text.draw_abs(
+            // the text stops where the arrow begins, as in the designer
+            write_within(
                 cx,
+                &mut self.draw_text,
                 dvec2(field_rect.pos.x + self.text_margin, text_top as f64),
+                field_rect.size.x - 18.0 - 2.0 - self.text_margin,
                 selected_text,
             );
         }
@@ -647,6 +651,7 @@ impl CrawradComboBox {
                     font_px,
                 ));
             let at = dvec2(list_rect.pos.x + text_x, top);
+            let room = pad + row_w - check_gap - text_x;
             if self.selected == Some(item_idx) {
                 let check_rect = Rect {
                     pos: dvec2(
@@ -656,10 +661,11 @@ impl CrawradComboBox {
                     size: dvec2(check_size, check_size),
                 };
                 self.draw_check.draw_abs(cx, check_rect);
-                self.draw_text_selected
-                    .draw_abs(cx, at, &self.items[item_idx]);
+                let room = room - check_size - check_gap;
+                let pen = &mut self.draw_text_selected;
+                write_within(cx, pen, at, room, &self.items[item_idx]);
             } else {
-                self.draw_text.draw_abs(cx, at, &self.items[item_idx]);
+                write_within(cx, &mut self.draw_text, at, room, &self.items[item_idx]);
             }
         }
         self.draw_text.text_style.font_size = font_size;

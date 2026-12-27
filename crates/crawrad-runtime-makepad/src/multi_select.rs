@@ -6,6 +6,7 @@ use crate::combo_box::SHEET_FONT_SIZE;
 use crate::drop_list::{self, DrawListCaret, DrawListCell, DrawListCheck, ListSheet, Placement};
 use crate::list::ListLook;
 use crate::list_pointer::{ListPointer, ListPointerReader, scrolled};
+use crate::paint::write_within;
 use crate::screens::ScreenPlatform;
 
 live_design! {
@@ -298,10 +299,12 @@ impl Widget for CrawradMultiSelect {
         let text_top = field_rect.pos.y as f32
             + crawrad_component::text_line::cap_centred_top(field_h, font_px);
 
-        // Draw summary text
-        self.draw_text.draw_abs(
+        // Draw summary text: one long name alone still stops before the arrow
+        write_within(
             cx,
+            &mut self.draw_text,
             dvec2(field_rect.pos.x + self.text_margin, text_top as f64),
+            field_rect.size.x - 18.0 - 2.0 - self.text_margin,
             &summary_text,
         );
 
@@ -414,8 +417,9 @@ impl CrawradMultiSelect {
                     row_h as f32,
                     font_px,
                 ));
-            self.draw_text
-                .draw_abs(cx, dvec2(left + text_x, top), item_text);
+            let room = width - pad - text_x - 4.0;
+            let at = dvec2(left + text_x, top);
+            write_within(cx, &mut self.draw_text, at, room, item_text);
         }
         self.draw_text.text_style.font_size = font_size;
 
