@@ -418,6 +418,11 @@ mod tests;
 #[path = "test/dialogs/test.rs"]
 mod test_dialogs;
 
+// Not in `painting.rs`: a generated egui app carries a copy of that file.
+#[cfg(test)]
+#[path = "test/painting/test.rs"]
+mod test_painting;
+
 #[cfg(test)]
 #[path = "test/startup/test.rs"]
 mod test_startup;

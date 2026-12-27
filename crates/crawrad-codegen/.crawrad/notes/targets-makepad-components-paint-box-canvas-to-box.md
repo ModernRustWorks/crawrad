@@ -24,4 +24,5 @@ use crawrad_codegen::targets::makepad::components::paint_box::canvas_to_box;
 let code = canvas_to_box("self.paint(&mut canvas);", "100.0", "50.0", "box1");
 assert!(code.contains("let mut canvas = Canvas::new(100.0, 50.0);"));
 assert!(code.contains("self.paint(&mut canvas);"));
+assert!(code.contains("canvas.set_text_measure("), "it measures as the box writes");
 ```

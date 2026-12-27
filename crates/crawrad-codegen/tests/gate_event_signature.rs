@@ -1436,6 +1436,8 @@ fn com_o_desenho(fonte: &str) -> String {
         canvas.fill_circle(96.0, 60.0, 12.0);
         canvas.set_fill_style([235, 235, 235, 255]);
         canvas.fill_text(\"OnPaint\", 6.0, 4.0);
+        let room = canvas.measure_text(\"OnPaint\");
+        canvas.fill_text(\"measured\", 10.0 + room, 4.0);
         canvas.set_font_bold(true);
         canvas.set_font_mono(true);
         canvas.set_global_alpha(0.5);

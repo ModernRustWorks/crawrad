@@ -120,6 +120,7 @@ pub fn canvas_to_box(call: &str, w: &str, h: &str, path: &str) -> String {
     format!(
         "        {{\n\
          \x20           let mut canvas = Canvas::new({w}, {h});\n\
+         \x20           canvas.set_text_measure(self.ui.crawrad_paint_box(id!({path})).text_measure(cx));\n\
          \x20           {call}\n\
          \x20           use crawrad_runtime_makepad::paint::{{Command, Piece}};\n\
          \x20           let commands = canvas.commands().iter().map(|c| match c {{\n\
