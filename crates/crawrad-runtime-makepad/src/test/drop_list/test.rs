@@ -1,6 +1,6 @@
 use makepad_widgets::*;
 
-use crate::drop_list::{hanging, is_phone, sheet};
+use crate::drop_list::{begin_over, end_over, hanging, is_phone, sheet};
 use crate::screens::ScreenPlatform;
 
 const WINDOW: DVec2 = DVec2 { x: 400.0, y: 800.0 };
@@ -99,4 +99,53 @@ fn a_field_with_a_list_never_writes_past_its_room() {
         }
         assert!(source.matches("write_within(").count() >= 2, "{name}");
     }
+}
+
+/// **A list is not cut by the panel its field is in**, and what is in the panel still is.
+#[test]
+fn the_panel_of_the_field_does_not_cut_the_list() {
+    let mut cx = Cx::new(Box::new(|_, _| {}));
+    View::register_main_module(&mut cx);
+    makepad_widgets::live_design(&mut cx);
+    let mut errors = Vec::new();
+    let registry = cx.live_registry.clone();
+    registry.borrow_mut().expand_all_documents(&mut errors);
+    assert!(errors.is_empty(), "{errors:?}");
+    cx.live_scan_dependencies();
+    cx.native_load_dependencies();
+    let pass = Pass::new(&mut cx);
+    pass.set_size(&mut cx, WINDOW);
+    let (mut window, mut list) = (DrawList2d::new(&mut cx), DrawList2d::new(&mut cx));
+    let overlay = Overlay::new(&mut cx);
+    let event = DrawEvent::default();
+    let (mut own, mut hung, mut after) = (Area::Empty, Area::Empty, Area::Empty);
+    let field = field(20.0);
+    let long = Rect {
+        pos: dvec2(10.0, 62.0),
+        size: dvec2(300.0, 400.0),
+    };
+    {
+        let mut draw = CxDraw::new(&mut cx, &event);
+        let cx = &mut Cx2d::new(&mut draw);
+        cx.begin_pass(&pass, Some(1.0));
+        window.begin_always(cx);
+        cx.begin_pass_sized_turtle(Layout::flow_overlay());
+        overlay.begin(cx);
+        cx.begin_turtle(
+            Walk::fixed_size(dvec2(350.0, 100.0)),
+            Layout::flow_overlay(),
+        );
+        cx.add_aligned_rect_area(&mut own, field);
+        begin_over(cx, &mut list);
+        cx.add_aligned_rect_area(&mut hung, long);
+        end_over(cx, &mut list, own, field);
+        cx.add_aligned_rect_area(&mut after, long);
+        cx.end_turtle();
+        cx.end_pass_sized_turtle();
+        overlay.end(cx);
+        window.end(cx);
+        cx.end_pass(&pass);
+    }
+    assert_eq!(hung.clipped_rect(&cx), long);
+    assert_eq!(after.clipped_rect(&cx).size.y, 38.0);
 }

@@ -93,7 +93,7 @@ impl IdeApp {
             doc: self.host.doc(),
             registry: &crawrad_project::installed::ide_catalog().catalog,
             clipboard: &self.transferencia,
-            args,
+            args: args.by_id(self.host.doc().map(crawrad_doc::Doc::ir)),
             project: self.projeto_contexto(),
             author: crawrad_actions::Author::User,
             editor_dirty: self.editor_sujo(),

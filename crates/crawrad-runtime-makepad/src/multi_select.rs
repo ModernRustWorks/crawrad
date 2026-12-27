@@ -351,7 +351,7 @@ impl CrawradMultiSelect {
         self.place = place;
         self.scroll_offset = self.scroll_offset.min(len.saturating_sub(place.rows));
 
-        self.draw_list.begin_overlay_reuse(cx);
+        drop_list::begin_over(cx, &mut self.draw_list);
         let place = if place.sheet {
             let moving = self.sheet.draw_back(cx, place);
             self.sheet
@@ -423,7 +423,7 @@ impl CrawradMultiSelect {
         }
         self.draw_text.text_style.font_size = font_size;
 
-        self.draw_list.end(cx);
+        drop_list::end_over(cx, &mut self.draw_list, self.draw_field.area(), field);
     }
 
     fn open_drop_down(&mut self, cx: &mut Cx) {
