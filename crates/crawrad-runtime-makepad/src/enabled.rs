@@ -95,18 +95,23 @@ pub fn disabled_mark(cx: &mut Cx, ui: &WidgetRef, path: &[LiveId], checked: bool
         .apply_over(cx, live! { draw_bg: { mark_color_disabled: (mark) } });
 }
 
+/// Shows `widget` as `enabled` or not, when it is not shown so already.
+///
+/// The widgets of Makepad begin their animation again each time they are told, even
+/// what they are: a form with a `Timer` was drawn at every refresh of the screen.
+pub fn dim(cx: &mut Cx, widget: &WidgetRef, enabled: bool) {
+    if widget.disabled(cx) == enabled {
+        widget.set_disabled(cx, !enabled);
+    }
+}
+
 #[note("enabled-apply")]
 pub fn apply(cx: &mut Cx, ui: &WidgetRef, path: &[LiveId], enabled: bool) {
     let widget = ui.widget(path);
-    // No early return on the widget's current state. It read `disabled()`,
-    // whose Makepad default answers a flat `false` for any widget that does
-    // not override it, so re-enabling matched the guard and returned BEFORE
-    // reaching `set_enabled` below: a combo box switched off stayed off for
-    // the rest of the session. Every widget answers truthfully now, but the
-    // guard bought nothing -- `set_disabled` already compares before storing,
-    // and `set_enabled` is a field write -- while it keeps a way for the two
-    // halves of this call to drift apart. Idempotence belongs in the setters.
-    widget.set_disabled(cx, !enabled);
+    // No early return for the whole of it: a widget that does not say whether it is
+    // disabled would then never reach `set_enabled` below, and a combo box switched
+    // off stayed off for the rest of the session.
+    dim(cx, &widget, enabled);
     let button = ui.button(path);
     if button.borrow().is_some() {
         button.set_enabled(cx, enabled);
@@ -116,3 +121,7 @@ pub fn apply(cx: &mut Cx, ui: &WidgetRef, path: &[LiveId], enabled: bool) {
         combo_box.set_enabled(cx, enabled);
     }
 }
+
+#[cfg(test)]
+#[path = "test/enabled/test.rs"]
+mod tests;

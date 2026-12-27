@@ -246,7 +246,7 @@ impl IdeApp {
     #[note("ide-app-dialogs-actions-ideapp-habilitar")]
     pub(in super::super) fn habilitar(cx: &mut Cx, botao: &WidgetRef, ligado: bool) {
         botao.as_button().set_enabled(cx, ligado);
-        botao.clone().set_disabled(cx, !ligado);
+        crawrad_runtime_makepad::enabled::dim(cx, botao, ligado);
     }
 
     /// **The same, for a button that DRAWS its icon** (#181).
