@@ -10,10 +10,11 @@ use std::time::Duration;
 
 use crawrad_note::note;
 
+use crate::background_card::{BackgroundCard, STOPPED, write_card};
 use crate::rust_target::TargetGate;
 
 /// The one target a browser build needs.
-const WEB_TARGET: &str = "wasm32-unknown-unknown";
+pub(crate) const WEB_TARGET: &str = "wasm32-unknown-unknown";
 
 /// Something a browser Run just did, on its way to the page (#159).
 ///
@@ -34,7 +35,9 @@ pub enum Step<'a> {
 }
 
 /// `cargo metadata` of the workspace at `root` (`call` says whether with dependencies).
-fn metadata(call: crawrad_os::process::CargoCall) -> Result<crate::workspace::Metadata, String> {
+pub(crate) fn metadata(
+    call: crawrad_os::process::CargoCall,
+) -> Result<crate::workspace::Metadata, String> {
     let out = crawrad_os::process::wait(&mut call.command())?;
     if !out.success {
         return Err(out
@@ -98,7 +101,7 @@ let app = new MyWasmApp(wasm);\n\
     )
 }
 
-fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
+pub(crate) fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dst)?;
     for entry in std::fs::read_dir(src)? {
         let entry = entry?;
@@ -137,7 +140,7 @@ pub fn explain_failure(report: &str) -> String {
 
 #[note("web-run-build-package")]
 pub fn build_package(root: &Path, package: &str) -> Result<PathBuf, String> {
-    build_package_watched(root, package, &mut |_| {})
+    build_package_watched(root, package, &mut |_| {}, &|| false)
 }
 
 /// The same, telling `watch` every step as it happens (#159).
@@ -150,6 +153,7 @@ pub fn build_package_watched(
     root: &Path,
     package: &str,
     watch: &mut dyn FnMut(Step<'_>),
+    stopped: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
     // With dependencies: their `resources/` folders go into the page.
     let call = crawrad_os::process::CargoCall::new(["metadata", "--format-version", "1"], root);
@@ -164,8 +168,11 @@ pub fn build_package_watched(
     let outcome = crawrad_os::process::stream(
         &mut command,
         |pipe, line| watch(Step::Cargo { pipe, line }),
-        || false,
+        stopped,
     )?;
+    if stopped() {
+        return Err(STOPPED.into());
+    }
     if !outcome.success {
         return Err(explain_failure(
             &outcome
@@ -295,65 +302,28 @@ pub fn clear_destination(into: &Path) -> Result<(), String> {
         return Ok(());
     }
     Err(format!(
-        "{} already holds something that is not a published page. Choose an          empty folder, or one published before.",
+        "{} already holds something CrawRAD did not publish. Move it elsewhere, or choose \
+         another folder.",
         into.display()
     ))
 }
 
-/// **Publishes a web project as a plain folder**, ready for any static host.
-///
-/// It is the page the dev server already serves, copied out of
-/// `target/` to somewhere the person keeps: `index.html`, the `.wasm`, the
-/// JavaScript that loads it, and every `resources/` folder the build
-/// gathered. Nothing of ours runs in the middle -- that is the whole point
-/// of the issue (#156).
+/// Builds the page and puts it in `into`, telling `watch` every step as it happens.
 ///
 /// # Errors
 ///
-/// With the build's own words when the build failed, and with a sentence of
-/// ours when the folder is somebody else's: an existing folder is emptied
-/// ONLY when it carries [`PUBLISH_MARKER`], which no folder has unless a
-/// publish of ours wrote it.
-#[note("web-run-publish")]
-pub fn publish(root: &Path, package: &str, into: &Path) -> Result<PathBuf, String> {
-    publish_watched(root, package, into, &mut |_| {})
-}
-
-/// Publishes the web member into `<member>/publish`; returns a status line.
-#[note("web-run-publish-member")]
-pub fn publish_member(root: Option<&Path>, member: Option<&Path>) -> String {
-    let Some(root) = root else {
-        return "no Cargo project open — nothing to publish".into();
-    };
-    let Some(member) = member else {
-        return "no project selected — nothing to publish".into();
-    };
-    if !is_web_member(member) {
-        return "this project does not build for the browser — choose the Web platform first"
-            .into();
-    }
-    let package = crate::generator::package_name_in(member);
-    let into = member.join("publish");
-    match publish(root, &package, &into) {
-        Ok(folder) => format!("published — {}", folder.display()),
-        Err(why) => why,
-    }
-}
-
-/// The same, telling `watch` every step as it happens.
-///
-/// # Errors
-///
-/// As [`publish`].
+/// In the words of the build when it fails, when `stopped` says so, and when `into` has
+/// files that no publish of ours wrote: nothing of them is touched.
 #[note("web-run-publish-watched")]
 pub fn publish_watched(
     root: &Path,
     package: &str,
     into: &Path,
     watch: &mut dyn FnMut(Step<'_>),
+    stopped: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
     clear_destination(into)?;
-    let built = build_package_watched(root, package, watch)?;
+    let built = build_package_watched(root, package, watch, stopped)?;
     watch(Step::Stage {
         action: "Publishing",
         what: &format!("{package} to {}", into.display()),
@@ -614,45 +584,13 @@ impl Drop for WebServer {
 /// The packaging task's answer: the served folder and the package, or cargo's error.
 type Packaged = Result<(PathBuf, String), String>;
 
-/// The Run card of a browser Run, written by the task and read by the
-/// window (#159).
-///
-/// Shared and not sent through the task's progress channel because that
-/// channel carries one answer per frame: cargo writes its lines faster than
-/// the window draws, and a card fed from a channel that collapses would
-/// count the crates wrong. Here nothing is dropped, and the window reads
-/// whatever the truth is when it draws.
-type Card = std::sync::Arc<std::sync::Mutex<crate::build_progress::BuildProgress>>;
-
-/// Changes the card, through a panic in another thread if need be.
-///
-/// A poisoned lock means some other step panicked while holding it. The
-/// card is a progress report: losing the rest of it, and with it the
-/// person's only sight of what the Run is doing, is a worse answer than
-/// writing to a card whose last line may be odd.
-fn write_card(card: &Card, change: impl FnOnce(&mut crate::build_progress::BuildProgress)) {
-    change(&mut card.lock().unwrap_or_else(|e| e.into_inner()));
-    // The window draws when it is woken. Writing the card without waking it
-    // would leave the card right and the screen a minute behind -- the
-    // desktop build wakes once per cargo line through its reporter, and this
-    // is the same cost by the same measure.
-    crawrad_os::tasks::wake();
-}
-
-/// The card as it stands.
-fn read_card(card: &Card) -> crate::build_progress::BuildProgress {
-    card.lock().unwrap_or_else(|e| e.into_inner()).clone()
-}
-
 #[note("web-run-webrun")]
 #[derive(Default)]
 pub struct WebRun {
     tasks: crawrad_os::tasks::TaskManager<Packaged>,
     server: Option<WebServer>,
     pub target: TargetGate,
-    card: Option<Card>,
-    /// When the Run was clicked, which is what the card's clock counts.
-    started: Option<std::time::Instant>,
+    card: BackgroundCard,
     /// The rebuild in flight, when one is (#155).
     ///
     /// By id and not by kind: a finished task has already left the manager's
@@ -689,15 +627,8 @@ impl WebRun {
     pub fn start(&mut self, root: &Path, package: &str) -> String {
         let (root, owned) = (root.to_path_buf(), package.to_string());
         let (missing, install) = (self.target.missing, self.target.install);
-        let card: Card = std::sync::Arc::new(std::sync::Mutex::new(
-            crate::build_progress::BuildProgress::new(
-                "Running",
-                package,
-                &format!("cargo build --target {WEB_TARGET} --release -p {package}"),
-            ),
-        ));
-        self.card = Some(std::sync::Arc::clone(&card));
-        self.started = Some(std::time::Instant::now());
+        let command = format!("cargo build --target {WEB_TARGET} --release -p {package}");
+        let card = self.card.begin("Running", package, &command);
         self.tasks.spawn("web-run", move |reporter| {
             let say = |action: &str, what: &str| write_card(&card, |c| c.stage(action, what));
             // A browser build needs a target the machine may not have, and
@@ -714,10 +645,11 @@ impl WebRun {
                 }
             }
             reporter.progress(format!("building {owned} for the browser…"));
-            let built = build_package_watched(&root, &owned, &mut |step| match step {
+            let mut watch = |step: Step<'_>| match step {
                 Step::Stage { action, what } => say(action, what),
                 Step::Cargo { pipe, line } => write_card(&card, |c| c.feed(pipe, line)),
-            });
+            };
+            let built = build_package_watched(&root, &owned, &mut watch, &|| card.stopped());
             if let Err(ref why) = built {
                 write_card(&card, |c| c.append_log_line(why.clone()));
             }
@@ -728,9 +660,13 @@ impl WebRun {
 
     /// The Run card as it stands, for the window to draw.
     #[note("web-run-webrun-card")]
-    pub fn card(&self) -> Option<crate::build_progress::BuildProgress> {
-        let card = self.card.as_ref()?;
-        Some(read_card(card))
+    pub fn card(&mut self) -> Option<crate::build_progress::BuildProgress> {
+        self.card.news()
+    }
+
+    /// Stops the build of the Run that began.
+    pub fn cancel(&self) {
+        self.card.stop();
     }
 
     #[note("web-run-webrun-pump")]
@@ -780,7 +716,7 @@ impl WebRun {
             answer = Some(match served {
                 Ok((server, package)) => {
                     let url = server.url();
-                    self.end_card(true, &format!("Serving at {url}"));
+                    self.card.end(true, &format!("Serving at {url}"));
                     // Replacing the server stops the one a previous Run left up.
                     self.server = Some(server);
                     (
@@ -789,34 +725,12 @@ impl WebRun {
                     )
                 }
                 Err(e) => {
-                    self.end_card(false, &e);
+                    self.card.end(false, &e);
                     (format!("web build failed: {e}"), None)
                 }
             });
         }
         answer
-    }
-
-    /// Closes the Run card: the last line, and whether it worked.
-    ///
-    /// The elapsed time is the Run's own, measured from the click, and not
-    /// the build's: the install and the packaging are part of what the
-    /// person waited for.
-    fn end_card(&mut self, success: bool, last: &str) {
-        let Some(card) = self.card.as_ref() else {
-            return;
-        };
-        let elapsed = self.started.map(|t| t.elapsed()).unwrap_or_default();
-        write_card(card, |c| {
-            c.append_log_line(last.to_string());
-            c.finish(crate::build_progress::Finish {
-                success,
-                cancelled: false,
-                errors: usize::from(!success),
-                warnings: 0,
-                elapsed,
-            });
-        });
     }
 
     #[note("web-run-webrun-serving")]

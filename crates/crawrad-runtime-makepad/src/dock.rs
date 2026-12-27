@@ -102,6 +102,38 @@ pub fn side_by_side(a: LiveId, b: LiveId, align: SplitterAlign) -> DockItem {
     }
 }
 
+/// The group of one tab.
+pub fn lone_group(tab: LiveId) -> DockItem {
+    DockItem::Tabs {
+        tabs: vec![tab],
+        selected: 0,
+        closable: true,
+    }
+}
+
+/// Three columns, each its group, the tab in it and what the tab is; the outer ones as
+/// wide as said.
+pub fn three_columns(
+    columns: [(LiveId, LiveId, DockItem); 3],
+    (first, last): (f64, f64),
+) -> HashMap<LiveId, DockItem> {
+    let ([left, center, right], rest) = (columns.each_ref().map(|one| one.0), live_id!(dock_rest));
+    let mut all = HashMap::from([
+        (
+            live_id!(root),
+            side_by_side(left, rest, SplitterAlign::FromA(first)),
+        ),
+        (
+            rest,
+            side_by_side(center, right, SplitterAlign::FromB(last)),
+        ),
+    ]);
+    for (group, tab, item) in columns {
+        all.extend([(group, lone_group(tab)), (tab, item)]);
+    }
+    all
+}
+
 /// The tabs of the group that holds `tab`, and which of them is selected.
 #[note("dock-group-of")]
 pub fn group_of(

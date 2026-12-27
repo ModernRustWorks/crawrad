@@ -377,6 +377,7 @@ type CreationTasks = crawrad_os::tasks::TaskManager<()>;
 type BuildTasks = crawrad_os::tasks::TaskManager<crawrad_os::process::Outcome>;
 type WebRun = crawrad_project::web_run::WebRun;
 type AndroidRun = crawrad_project::android_run::AndroidRun;
+type Publishing = crawrad_project::publishing::Publishing;
 type AppRun = crawrad_project::app_run::AppRun;
 type TestPanel = crawrad_project::test_run::TestPanel;
 type DataExplorer = crawrad_host::data_explorer::DataExplorer;
@@ -1086,6 +1087,8 @@ pub struct IdeApp {
     build_tasks: BuildTasks,
     #[rust]
     web_run: WebRun,
+    #[rust]
+    publishing: Publishing,
     #[rust]
     android_run: AndroidRun,
     #[rust]

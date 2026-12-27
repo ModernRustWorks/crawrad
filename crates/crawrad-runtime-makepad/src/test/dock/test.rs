@@ -145,3 +145,28 @@ fn with_root_restored_ambiguous_two_orphans_returns_none() {
     ]);
     assert!(with_root_restored(&ambiguous).is_none());
 }
+
+/// **Three columns: the outer ones keep the width that was said**, and each group holds the
+/// tab it came with.
+#[test]
+fn three_columns_hold_their_tabs() {
+    let ids = [
+        [live_id!(dock_left), live_id!(tab_a)],
+        [live_id!(dock_center), live_id!(tab_b)],
+        [live_id!(dock_right), live_id!(tab_c)],
+    ];
+    let all = three_columns(ids.map(|[g, t]| (g, t, tab_item("one"))), (300.0, 410.0));
+    assert_eq!(all.len(), 8);
+    let split = |id: LiveId| match &all[&id] {
+        DockItem::Splitter { align, a, b, .. } => (*align, *a, *b),
+        _ => panic!("not a splitter"),
+    };
+    let (align, a, rest) = split(live_id!(root));
+    assert!(matches!(align, SplitterAlign::FromA(wide) if wide == 300.0) && a == ids[0][0]);
+    let (align, a, b) = split(rest);
+    assert!(matches!(align, SplitterAlign::FromB(wide) if wide == 410.0));
+    assert_eq!([a, b], [ids[1][0], ids[2][0]]);
+    for [_, tab] in ids {
+        assert_eq!(group_of(&all, tab), Some((vec![tab], 0)));
+    }
+}

@@ -40,4 +40,15 @@ Select an expression in the editor, or put the caret on a word, and use
 **Add Watch** (<kbd>Ctrl</kbd>+<kbd>F5</kbd> in the Classic keymap). The value
 is shown in the **Run and Debug** panel each time the program stops.
 
+## Give the program to someone else
+
+What a run leaves in `target` works only on the computer that built it. Choose
+**Project ▸ Publish for Other Computers**: the program goes to
+`dist/<name>`, with its fonts and the licences of what it is made of. Copy that
+folder to another computer and open the program there; nothing else is needed.
+
+On Windows a setup program is made too, beside the folder, when
+[Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed. Without it you
+find its script there, ready to be compiled.
+
 All the commands are listed in [Menus and commands](../reference/commands.md).

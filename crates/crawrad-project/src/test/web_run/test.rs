@@ -292,6 +292,7 @@ fn the_card_names_every_step_the_person_waited_for() {
     let card = run.card().expect("the card outlives the Run");
     assert!(!card.is_running(), "{}", card.headline());
     assert_eq!(card.headline(), "Running demo failed");
+    assert!(run.card().is_none(), "it is told once");
 
     // The reason is in the log, where the Output chip reads it.
     let log = card.log_text();
@@ -328,7 +329,7 @@ fn a_folder_that_is_not_ours_is_refused_with_everything_still_in_it() {
 
     let why = super::clear_destination(&dir).expect_err("somebody else's folder");
     assert!(
-        why.contains("not a published page"),
+        why.contains("did not publish"),
         "it said something else: {why}"
     );
     assert!(
