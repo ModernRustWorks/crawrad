@@ -85,12 +85,14 @@ pub mod edit;
 pub mod enabled;
 pub mod events;
 pub mod faces;
+pub mod flow_inspector;
 pub mod flow_view;
 pub mod game;
 mod game_sound;
 pub mod glyph;
 pub mod grid_scroll;
 pub mod group_frame;
+pub mod hint_place;
 pub mod history_panel;
 pub mod icon;
 pub mod keys;
@@ -144,6 +146,10 @@ pub use data_grid::{
 pub use diff_view::{
     CrawradDiffView, CrawradDiffViewRef, CrawradDiffViewWidgetExt, CrawradDiffViewWidgetRefExt,
     DiffRowKind, DiffViewRow,
+};
+pub use flow_inspector::{
+    CrawradFlowInspector, CrawradFlowInspectorRef, CrawradFlowInspectorWidgetExt,
+    CrawradFlowInspectorWidgetRefExt,
 };
 pub use flow_view::{
     CrawradFlowView, CrawradFlowViewRef, CrawradFlowViewWidgetExt, CrawradFlowViewWidgetRefExt,
@@ -216,6 +222,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::diff_view::live_design(cx);
     crate::drawer::live_design(cx);
     crate::flow_view::live_design(cx);
+    crate::flow_inspector::live_design(cx);
     crate::game::live_design(cx);
     crate::icon::live_design(cx);
     crate::group_frame::live_design(cx);

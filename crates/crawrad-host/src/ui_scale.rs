@@ -37,13 +37,14 @@ pub fn next_step(current: f64, inward: bool) -> f64 {
 /// At 100% the canvas readout says nothing and competes with the IDE one —
 /// side by side, two bare percentages read as a single confused number. When
 /// it differs it is worth saying, because then the form on screen is not at
-/// its real size. Both readouts are named, never bare.
-pub fn zoom_label(canvas_zoom: f64, ui_zoom: f64) -> String {
+/// its real size. Both readouts are named, never bare: `what` is on the canvas,
+/// a form or the flow of a game.
+pub fn zoom_label((what, canvas_zoom): (&str, f64), ui_zoom: f64) -> String {
     let ide = format!("IDE {:.0}%", ui_zoom * 100.0);
     if (canvas_zoom - ONE).abs() < 0.005 {
         return ide;
     }
-    format!("Form {:.0}%  ·  {ide}", canvas_zoom * 100.0)
+    format!("{what} {:.0}%  ·  {ide}", canvas_zoom * 100.0)
 }
 
 #[cfg(test)]

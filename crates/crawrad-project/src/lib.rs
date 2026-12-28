@@ -39,6 +39,7 @@ pub mod frameworks;
 pub mod gallery;
 mod game_project;
 pub mod generator;
+pub mod hints;
 pub mod icon_strip;
 pub mod icons;
 pub mod inherited_form;

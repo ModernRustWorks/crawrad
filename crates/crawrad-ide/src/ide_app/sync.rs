@@ -112,19 +112,14 @@ impl IdeApp {
             self.host.active_file().map(Into::into),
         );
         if kind_key != self.project_kind_key {
-            let (kind, without_form) = self.project_kind_now();
-            self.project_kind = kind.map(str::to_string);
-            self.project_without_form = without_form;
+            self.follow_project_kind();
             self.project_kind_key = kind_key;
         }
         self.follow_recovery(cx);
         self.escrever_rodape_do_editor(cx);
         self.refresh_footer(cx);
 
-        let flow = self.flow_in_front().map(|doc| doc.path.as_path());
-        let (member, front) = (self.membro(), flow.or(self.host.active_file()));
-        self.title = crawrad_project::active_project::window_title_of(member.as_deref(), front);
-        self.fit_title(cx);
+        self.retitle(cx);
 
         // Save and Save All follow what is left to save.
         self.follow_save_buttons(cx);
@@ -133,6 +128,7 @@ impl IdeApp {
         self.sync_run_on(cx);
         self.sincronizar_barra_do_designer(cx);
         self.sync_toolbox_empty_state(cx);
+        self.sync_flow_inspector(cx);
 
         let end = id!(editor_tabs_bar.editor_tabs_actions);
         let end = self.painel(Panel::Design).widget(end);
@@ -167,8 +163,15 @@ impl IdeApp {
         empty.set_visible(cx, no_form);
         let blank = empty.view(id!(icon));
         self.paint_chrome_icon(cx, &blank, icon::Chrome::NewForm);
-        let hint = crawrad_project::creation::new_form_hint(self.project_kind.is_some());
-        empty.label(id!(hint)).set_text(cx, hint);
+        let said = crawrad_project::creation::no_form_words(
+            self.project_is_game,
+            self.project_kind.is_some(),
+        );
+        for (part, text) in [id!(title), id!(body), id!(hint)].into_iter().zip(said) {
+            empty.label(part).set_text(cx, text);
+        }
+        let add = empty.button(id!(new_form));
+        add.set_visible(cx, !self.project_is_game);
     }
 
     #[note("ide-app-sync-ideapp-sincronizar-minimap")]
@@ -261,6 +264,7 @@ impl IdeApp {
             design.widget(path).set_visible(cx, on);
         }
         self.paint_form_check(cx);
+        self.retitle(cx);
         self.sincronizar_barra_do_designer(cx);
         self.write_center_tabs(cx);
         if nova.is_text() {
@@ -339,6 +343,19 @@ impl IdeApp {
     }
 
     /// Writes the window's title in the room the top bar leaves it now.
+    /// The title says the project and the file in front: the flow, the form or the code.
+    fn retitle(&mut self, cx: &mut Cx) {
+        let front = match self.flow_in_front() {
+            Some(doc) => Some(doc.path.clone()),
+            None if self.center().is_text() => self.active_file_path(),
+            None => self.host.active_file().map(Into::into),
+        };
+        let member = self.membro();
+        self.title =
+            crawrad_project::active_project::window_title_of(member.as_deref(), front.as_deref());
+        self.fit_title(cx);
+    }
+
     pub(super) fn fit_title(&self, cx: &mut Cx) {
         let bar = self.ui.view(id!(top_titlebar.title_container));
         let room = bar.area().rect(cx).size.x;

@@ -357,15 +357,8 @@ impl IdeApp {
 
     #[note("ide-app-arrangement-ideapp-escrever-x-dos-paineis")]
     pub(super) fn escrever_x_dos_paineis(&mut self, cx: &mut Cx) {
-        // The X of every closeable panel DRAWS itself (#181).
-        //
-        // Every panel, and not a list of the closeable ones kept by hand:
-        // that list was missing Source Control, so its X was an empty
-        // square that also did nothing when pressed. A panel with no such
-        // button answers with an empty widget, and painting an empty widget
-        // does nothing -- so the only way to get the X wrong now is to leave
-        // it out of the panel itself, where it would be visibly absent
-        // rather than visibly broken.
+        // The X of every closeable panel DRAWS itself (#181). Every panel, and not a
+        // list kept by hand: painting the empty widget of one without it does nothing.
         for p in Panel::ALL {
             let x = self
                 .dock()

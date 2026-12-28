@@ -756,7 +756,8 @@ impl IdeApp {
         self.designer.registry = Some(registry);
         self.close_current_project(cx);
         self.lsp_leaves_for(raiz);
-        match workspace::documents_in(raiz).into_iter().next() {
+        let mut forms = workspace::documents_in(raiz).into_iter();
+        match forms.find(|form| !workspace::in_a_game(form)) {
             Some(d) => {
                 self.abrir_formulario(cx, &d);
                 self.show_center(cx, self.centro_das_abas());

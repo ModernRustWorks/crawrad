@@ -190,6 +190,26 @@ impl FlowPicture {
         })
     }
 
+    /// What the nodes, lines and labels take: left, top, right and bottom.
+    #[note("flow-view-picture-bounds")]
+    pub fn bounds(&self) -> Option<(f64, f64, f64, f64)> {
+        let nodes = self.nodes.iter().map(|n| n.rect);
+        let boxes = nodes.map(|r| (r.x, r.y, r.x + r.w, r.y + r.h));
+        let points = self.arrows.iter().flat_map(|a| &a.points);
+        let points = points.map(|&(x, y)| (x, y, x, y));
+        let labels = self.arrows.iter().map(|a| {
+            let ((x, y), half) = (a.label_at, pill_width(&a.label) * 0.5);
+            (
+                x - half,
+                y - PILL_HEIGHT * 0.5,
+                x + half,
+                y + PILL_HEIGHT * 0.5,
+            )
+        });
+        let all = boxes.chain(points).chain(labels);
+        all.reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+    }
+
     /// The size the canvas needs to show every node and arrow, plus a 60 px margin.
     #[note("flow-view-picture-extent")]
     pub fn extent(&self) -> (f64, f64) {
@@ -309,13 +329,15 @@ fn ahead_route(src: FlowRect, dst: FlowRect, lane: (usize, usize)) -> Route {
 }
 
 fn across_route(src: FlowRect, dst: FlowRect, lane: (usize, usize), pill: f64) -> Route {
-    // Wide enough for a label to stay clear of the line beside it.
-    let off = spread(lane, pill * 0.5 + 10.0, src.w.min(dst.w) * 0.8);
-    let (sx, dx) = (src.x + src.w * 0.5 + off, dst.x + dst.w * 0.5 + off);
+    // A straight line, inside what the two scenes have in common from side to side:
+    // wide enough for a label to stay clear of the line beside it.
+    let left = src.x.max(dst.x);
+    let common = (src.x + src.w).min(dst.x + dst.w) - left;
+    let x = left + common * 0.5 + spread(lane, pill * 0.5 + 10.0, common * 0.8);
     let (from, to) = if src.y < dst.y {
-        ((sx, src.y + src.h), (dx, dst.y))
+        ((x, src.y + src.h), (x, dst.y))
     } else {
-        ((sx, src.y), (dx, dst.y + dst.h))
+        ((x, src.y), (x, dst.y + dst.h))
     };
     // Their labels go down the lines like steps, never side by side.
     let (upper, lower) = if from.1 < to.1 {
@@ -325,7 +347,7 @@ fn across_route(src: FlowRect, dst: FlowRect, lane: (usize, usize), pill: f64) -
     };
     let part = (lane.0 + 1) as f64 / (lane.1 + 1) as f64;
     let at = |a: f64, b: f64| a + (b - a) * part;
-    let label_at = (at(upper.0, lower.0), at(upper.1, lower.1));
+    let label_at = (x, at(upper.1, lower.1));
     (vec![from, to], label_at)
 }
 

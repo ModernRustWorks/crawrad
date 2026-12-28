@@ -10,6 +10,14 @@ A handler receives three things:
 
 The field is 800 by 600 whatever the size of the window.
 
+## The flow on the screen
+
+Click a scene, or the label of a transition: the **Inspector** shows its name, its events or when it goes. Double-click an event there to open its code. Drag from the dot of a scene to another scene to connect them.
+
+A large game does not fit at its own size. `Ctrl` and the mouse wheel zoom where the mouse is, dragging the background moves, and **Fit** shows all of it. The same is in **View > Zoom**.
+
+A game has no forms: its screens are the scenes, so New Form is not offered in it.
+
 ## Drawing from code
 
 What changes too much to be placed in the flow is drawn in every frame with `world.sketch`, from the back to the front. It starts each frame empty.

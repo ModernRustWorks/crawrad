@@ -53,53 +53,9 @@ impl IdeApp {
             "show_tab_order": self.show_tab_order,
             "grid_size": self.designer.grid,
             "language": self.design_language.as_deref().unwrap_or("en"),
-            "snap_tooltip": self.snap_hint,
+            "snap_tooltip": self.hint.as_deref() == Some(crawrad_designer::SNAP_HINT),
             "controls": controls,
         })
-    }
-
-    #[note("ide-app-actions-designer-ideapp-hint-toolbox-row")]
-    pub(in super::super) fn hint_toolbox_row(&mut self, cx: &mut Cx, at: DVec2) {
-        let list = self
-            .painel(Panel::Components)
-            .portal_list(id!(toolbox_palette.toolbox_list));
-        let rows = self.linhas_da_paleta();
-        let first = list.first_id();
-        let over = (first..first + list.visible_items() + 1).find_map(|i| {
-            let (_, item) = list.get_item(i)?;
-            let why = item
-                .area()
-                .rect(cx)
-                .contains(at)
-                .then(|| rows.get(i)?.hint())??;
-            Some((i, why))
-        });
-        if over.as_ref().map(|(i, _)| *i) == self.toolbox_hint {
-            return;
-        }
-        let tip = self.ui.tooltip(id!(ide_tooltip));
-        match &over {
-            Some((_, why)) => tip.show_with_options(cx, at + dvec2(12.0, 20.0), why),
-            None => tip.hide(cx),
-        }
-        self.toolbox_hint = over.map(|(i, _)| i);
-    }
-
-    #[note("ide-app-actions-designer-ideapp-hint-designer-bar")]
-    pub(in super::super) fn hint_designer_bar(&mut self, cx: &mut Cx, at: DVec2) {
-        let snap = self
-            .painel(Panel::Design)
-            .button(id!(designer_options_bar.btn_designer_snap));
-        let over = snap.area().rect(cx).contains(at);
-        if over != self.snap_hint {
-            self.snap_hint = over;
-            let tip = self.ui.tooltip(id!(ide_tooltip));
-            if over {
-                tip.show_with_options(cx, at + dvec2(12.0, 20.0), crawrad_designer::SNAP_HINT);
-            } else {
-                tip.hide(cx);
-            }
-        }
     }
 
     #[note("ide-app-actions-designer-ideapp-handle-designer-actions")]

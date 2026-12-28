@@ -2640,6 +2640,13 @@ pub fn has_flow(member: &Path) -> bool {
     !member_flows(member).is_empty()
 }
 
+/// Whether `path` is in the package of a game.
+pub fn in_a_game(path: &Path) -> bool {
+    let mut above = path.ancestors();
+    let package = above.find(|dir| dir.join("Cargo.toml").is_file());
+    package.is_some_and(has_flow)
+}
+
 pub(crate) fn member_flows(member: &Path) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(member)
         .ok()

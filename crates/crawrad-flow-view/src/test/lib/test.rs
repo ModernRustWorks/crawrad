@@ -158,7 +158,7 @@ fn route_arrows_handles_forward_backward_vertical_self_and_stacking() {
     assert!((pic.arrows[2].label_at.1 - pic.arrows[1].label_at.1 - 26.0).abs() < 1e-6);
 
     // Overlapping X -> vertical.
-    assert_eq!(pic.arrows[3].points, vec![(210.0, 180.0), (260.0, 260.0)]);
+    assert_eq!(pic.arrows[3].points, vec![(235.0, 180.0), (235.0, 260.0)]);
 
     // Self-loop goes above the box.
     assert_eq!(pic.arrows[4].points.len(), 4);
@@ -275,4 +275,57 @@ fn transition_title_and_panel_title_reflect_selected_arrow() {
     pic.selected_arrow = None;
     assert_eq!(pic.transition_title(), "");
     assert_eq!(pic.panel_title(), "Title Scene");
+}
+
+#[test]
+fn the_bounds_hold_every_scene() {
+    let node = |x: f64, y: f64| FlowNode {
+        rect: FlowRect {
+            x,
+            y,
+            w: 100.0,
+            h: 60.0,
+        },
+        ..FlowNode::default()
+    };
+    let picture = FlowPicture {
+        nodes: vec![node(40.0, 30.0), node(500.0, 300.0)],
+        ..FlowPicture::default()
+    };
+    let (left, top, right, bottom) = picture.bounds().expect("two scenes");
+    assert!(left <= 40.0 && top <= 30.0);
+    assert!(right >= 600.0 && bottom >= 360.0);
+}
+
+#[test]
+fn scenes_out_of_line_are_joined_by_straight_lines() {
+    let node = |x: f64, y: f64| FlowNode {
+        rect: FlowRect {
+            x,
+            y,
+            w: 220.0,
+            h: 62.0,
+        },
+        ..FlowNode::default()
+    };
+    let arrow = |from, to| FlowArrow {
+        from,
+        to,
+        label: "Key Space".into(),
+        ..FlowArrow::default()
+    };
+    for shift in [-200.0, -20.0, 0.0, 35.0, 210.0] {
+        let mut picture = FlowPicture {
+            nodes: vec![node(400.0, 100.0), node(400.0 + shift, 400.0)],
+            arrows: vec![arrow(0, 1), arrow(1, 0)],
+            ..FlowPicture::default()
+        };
+        picture.route_arrows();
+        for arrow in &picture.arrows {
+            for pair in arrow.points.windows(2) {
+                let straight = pair[0].0 == pair[1].0 || pair[0].1 == pair[1].1;
+                assert!(straight, "{shift}: {:?}", arrow.points);
+            }
+        }
+    }
 }

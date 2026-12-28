@@ -250,8 +250,12 @@ pub enum Need {
     FormInProject,
     /// Something drawn that code is generated from: a form, or the flow of a game.
     Drawing,
+    /// A place for a form: any project but a game, whose screens are scenes.
+    PlaceForForm,
     Binary,
     Form,
+    /// What the zoom of the canvas is about: a form, or the flow of a game.
+    Canvas,
     OpenFile,
     Selection,
     CodeEditor,
@@ -273,8 +277,10 @@ impl Need {
             Need::Project => c.project.open,
             Need::FormInProject => c.project.has_forms,
             Need::Drawing => c.project.has_forms || c.project.has_flow,
+            Need::PlaceForForm => !c.project.has_flow,
             Need::Binary => c.project.has_binary,
             Need::Form => c.doc.is_some(),
+            Need::Canvas => c.doc.is_some() || c.project.has_flow,
             Need::OpenFile => c.doc.is_some() || c.text.code_in_front,
             Need::Selection => c.doc.is_some_and(|d| !d.selection().is_empty()),
             Need::CodeEditor => c.text.code_in_front,
@@ -295,7 +301,8 @@ impl Need {
             Need::Project | Need::FormInProject | Need::Drawing => {
                 "Call 'project.open' and resend."
             }
-            Need::Form => "Call 'project.open' with a form path and resend.",
+            Need::Form | Need::Canvas => "Call 'project.open' with a form path and resend.",
+            Need::PlaceForForm => "Add a scene to the flow instead, with 'flow.add_scene'.",
             Need::OpenFile => {
                 "Call 'editor.open_file' or 'project.open' with a form path and resend."
             }
@@ -333,6 +340,10 @@ impl Need {
             Need::Drawing => "a form or a game flow in the project",
             Need::Binary => "a binary target (this project is a library)",
             Need::Form => "a form open in the designer",
+            Need::PlaceForForm => {
+                "a project that is not a game (its screens are the scenes of its flow)"
+            }
+            Need::Canvas => "a form or a game flow open",
             Need::OpenFile => "a file open in the editor or the designer",
             Need::Selection => "a selected component",
             Need::CodeEditor => "a code editor in front",
@@ -1025,6 +1036,8 @@ pub enum Zoom {
     /// because 100% is not just any zoom: it is the only one in which the design measures what
     /// the application will measure. Returning there is the gesture of *checking*.
     Reset,
+    /// As large as shows all of it.
+    Fit,
 }
 
 #[note("designermode")]
@@ -2250,7 +2263,7 @@ fn base_catalogue() -> Vec<Action> {
             shortcut: None,
             params: &[],
             view: ViewAffinity::Any,
-            enabled: Need::Nothing.only(),
+            enabled: Need::PlaceForForm.only(),
             execute: |_| Effect {
                 file: Some(FileEffect::NewForm),
                 ..Default::default()
@@ -4290,15 +4303,15 @@ fn base_catalogue() -> Vec<Action> {
     v.push(Action {
         id: "view.zoom_in",
         label: "Zoom in",
-        hint: "Enlarge the form on the canvas — the form itself does not change",
+        hint: "Enlarge what is on the canvas — the form or the flow itself does not change",
         group: "View",
         place: Place::submenu(1, "Zoom", 0),
         shortcut: Some("Ctrl+Shift+."),
         params: &[],
         // Without a form the canvas is the welcome screen, and zooming in on a welcome
         // screen is a lit command that does nothing.
-        view: ViewAffinity::Design,
-        enabled: Need::Form.only(),
+        view: ViewAffinity::Any,
+        enabled: Need::Canvas.only(),
         execute: |_| Effect {
             zoom: Some(Zoom::In),
             ..Effect::none()
@@ -4308,13 +4321,13 @@ fn base_catalogue() -> Vec<Action> {
     v.push(Action {
         id: "view.zoom_out",
         label: "Zoom out",
-        hint: "Shrink the form on the canvas — the form itself does not change",
+        hint: "Shrink what is on the canvas — the form or the flow itself does not change",
         group: "View",
         place: Place::submenu(1, "Zoom", 0),
         shortcut: Some("Ctrl+Shift+,"),
         params: &[],
-        view: ViewAffinity::Design,
-        enabled: Need::Form.only(),
+        view: ViewAffinity::Any,
+        enabled: Need::Canvas.only(),
         execute: |_| Effect {
             zoom: Some(Zoom::Out),
             ..Effect::none()
@@ -4329,10 +4342,26 @@ fn base_catalogue() -> Vec<Action> {
         place: Place::submenu(1, "Zoom", 0),
         shortcut: Some("Ctrl+1"),
         params: &[],
-        view: ViewAffinity::Design,
-        enabled: Need::Form.only(),
+        view: ViewAffinity::Any,
+        enabled: Need::Canvas.only(),
         execute: |_| Effect {
             zoom: Some(Zoom::Reset),
+            ..Effect::none()
+        },
+    });
+
+    v.push(Action {
+        id: "view.zoom_fit",
+        label: "Zoom to Fit",
+        hint: "Show the whole form, or all the scenes of a game",
+        group: "View",
+        place: Place::submenu(1, "Zoom", 0),
+        shortcut: None,
+        params: &[],
+        view: ViewAffinity::Any,
+        enabled: Need::Canvas.only(),
+        execute: |_| Effect {
+            zoom: Some(Zoom::Fit),
             ..Effect::none()
         },
     });
@@ -5012,7 +5041,7 @@ fn explorer_actions() -> Vec<Action> {
                 domain: None,
             }],
             view: ViewAffinity::Any,
-            enabled: Need::Project.only(),
+            enabled: Need::Project.and(|c| !c.project.has_flow),
             execute: |ctx| {
                 let p = path_arg(ctx);
                 Effect {

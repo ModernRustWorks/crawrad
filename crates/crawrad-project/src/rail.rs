@@ -67,15 +67,15 @@ pub const RAIL: &[Panel] = &[
 ];
 
 #[note("rail-visible")]
-pub fn visible(has_form: bool) -> Vec<Panel> {
-    if has_form {
-        RAIL.to_vec()
-    } else {
-        RAIL.iter()
-            .copied()
-            .filter(|p| *p != Panel::Inspector)
-            .collect()
-    }
+pub fn visible(has_form: bool, is_game: bool) -> Vec<Panel> {
+    // A game has no components, and its scenes are edited in the Inspector.
+    let out = match (is_game, has_form) {
+        (true, _) => Some(Panel::Components),
+        (false, false) => Some(Panel::Inspector),
+        (false, true) => None,
+    };
+    let shown = RAIL.iter().copied();
+    shown.filter(|p| Some(*p) != out).collect()
 }
 
 /// The rail's icons live beside the chrome table they come from (`crawrad_project::icons`).

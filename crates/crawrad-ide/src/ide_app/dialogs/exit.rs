@@ -107,6 +107,7 @@ impl IdeApp {
         self.desktop_root = None;
         self.close_saved_tabs();
         self.abas.show_design();
+        self.flow_doc = None;
         if !self.has_anything_to_save() {
             self.host.close_every_form();
         }

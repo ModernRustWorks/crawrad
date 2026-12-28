@@ -1,6 +1,10 @@
 //! Thin IDE glue for the `.crawflow` flow canvas.
 
-use crawrad_runtime_makepad::{CrawradFlowViewRef, CrawradFlowViewWidgetRefExt};
+use crawrad_runtime_makepad::flow_view::FlowViewAction;
+use crawrad_runtime_makepad::{
+    CrawradFlowInspectorRef, CrawradFlowInspectorWidgetRefExt, CrawradFlowViewRef,
+    CrawradFlowViewWidgetRefExt,
+};
 
 use super::*;
 use crawrad_host::flow_tool::Answer;
@@ -12,30 +16,93 @@ impl IdeApp {
         design.crawrad_flow_view(id!(designer_row.flow_container.flow_view))
     }
 
+    fn flow_inspector(&self) -> CrawradFlowInspectorRef {
+        let side = self.painel(Panel::Inspector);
+        side.crawrad_flow_inspector(id!(flow_inspector))
+    }
+
+    /// Writes the flow on the canvas and in the Inspector.
+    fn show_flow(&self, cx: &mut Cx) {
+        if let Some(doc) = &self.flow_doc {
+            self.flow_widget().set_picture(cx, doc.picture());
+            self.flow_inspector().set_picture(cx, doc.picture());
+        }
+    }
+
+    /// In a game the Inspector is about the flow; with a form in front, about it.
+    pub(super) fn sync_flow_inspector(&mut self, cx: &mut Cx) {
+        let on = self.flow_at_hand().is_some();
+        let (side, flow) = (self.painel(Panel::Inspector), self.flow_inspector());
+        if flow.is_visible() == on {
+            return;
+        }
+        flow.set_visible(cx, on);
+        for part in [
+            id!(inspector_picker),
+            id!(inspector_tabs),
+            id!(inspector_panel),
+        ] {
+            side.view(part).set_visible(cx, !on);
+        }
+        side.redraw(cx);
+    }
+
+    /// The zoom of the View menu, over the flow.
+    pub(super) fn zoom_flow(&mut self, cx: &mut Cx, asked: crawrad_actions::Zoom) {
+        use crawrad_actions::Zoom;
+        let view = self.flow_widget();
+        let next = |up| f64::from(crawrad_runtime::adjacent_zoom(view.zoom() as f32, up));
+        let scale = match asked {
+            Zoom::In => Some(next(true)),
+            Zoom::Out => Some(next(false)),
+            Zoom::Reset => Some(1.0),
+            Zoom::Fit => None,
+        };
+        view.set_zoom(cx, scale);
+        self.status = Some(format!("zoom {}%", (view.zoom() * 100.0).round()));
+    }
+
+    /// What is on the canvas in front, and how large it is drawn.
+    pub(super) fn canvas_zoom(&self) -> (&'static str, f64) {
+        match self.flow_in_front() {
+            Some(_) => ("Flow", self.flow_widget().zoom()),
+            None => ("Form", f64::from(self.zoom)),
+        }
+    }
+
     /// NOT the active file: that one is the form's, and saving writes the form there.
     pub(crate) fn open_flow(&mut self, cx: &mut Cx, path: &std::path::Path) {
         match crawrad_host::flow_doc::FlowDoc::open(path) {
             Ok(doc) => {
-                self.flow_widget().set_picture(cx, doc.picture());
                 self.flow_doc = Some(doc);
+                self.show_flow(cx);
                 self.show_center(cx, Center::Flow);
+                self.sync_flow_inspector(cx);
             }
             Err(said) => self.status = Some(said),
         }
     }
 
     pub(crate) fn flow_actions(&mut self, cx: &mut Cx, actions: &Actions) {
-        let (view, Some(doc)) = (self.flow_widget(), self.flow_doc.as_mut()) else {
+        let (view, side) = (self.flow_widget(), self.flow_inspector().action(actions));
+        let Some(doc) = self.flow_doc.as_mut() else {
             return;
         };
-        view.selected(actions).inspect(|i| doc.select(*i));
-        let opened = match view.edit(actions).map(|e| doc.edit(e)) {
-            Some(edited) => edited
-                .inspect(|_| view.set_picture(cx, doc.picture()))
-                .transpose(),
-            None => view.open(actions).map(|(s, h)| doc.target(s, h)),
+        let picked = view.selected(actions).inspect(|i| doc.select(*i));
+        let (edit, open) = match side {
+            FlowViewAction::Edit(e) => (Some(e), None),
+            FlowViewAction::Open(s, h) => (None, Some((s, h))),
+            _ => (view.edit(actions), view.open(actions)),
         };
-        if view.edit(actions).is_some() {
+        let edited = edit.is_some();
+        let opened = match edit.map(|e| doc.edit(e)) {
+            Some(done) => done.transpose(),
+            None => open.map(|(s, h)| doc.target(s, h)),
+        };
+        if edited || picked.is_some() {
+            self.show_flow(cx);
+        }
+        if edited {
             self.paint_form_check(cx);
         }
         match opened {
@@ -44,6 +111,12 @@ impl IdeApp {
             Some(Err(said)) => self.say_on_status(cx, said),
             None => {}
         }
+    }
+
+    /// The flow the panels are about: with a form open too, only while it is in front.
+    pub(super) fn flow_at_hand(&self) -> Option<&crawrad_host::flow_doc::FlowDoc> {
+        let alone = self.host.doc().is_none() || self.center() == Center::Flow;
+        self.flow_doc.as_ref().filter(|_| alone)
     }
 
     /// The flow on the canvas, when that is what the center shows.
@@ -60,7 +133,7 @@ impl IdeApp {
 
     pub(super) fn flow_history(&mut self, cx: &mut Cx, undo: bool) {
         match self.flow_doc.as_mut().map(|doc| doc.step(undo)) {
-            Some(Ok(Some(picture))) => self.flow_widget().set_picture(cx, picture),
+            Some(Ok(Some(_))) => self.show_flow(cx),
             Some(Err(said)) => self.say_on_status(cx, said),
             _ => {}
         }
@@ -69,8 +142,8 @@ impl IdeApp {
 
     pub(super) fn flow_tool(&mut self, cx: &mut Cx, name: &str, args: &Json) -> Option<Answer> {
         let answer = crawrad_host::flow_tool::run(self.flow_doc.as_mut(), name, args)?;
-        if let (Ok(_), Some(doc)) = (&answer, &self.flow_doc) {
-            self.flow_widget().set_picture(cx, doc.picture());
+        if answer.is_ok() && self.flow_doc.is_some() {
+            self.show_flow(cx);
             self.paint_form_check(cx);
         }
         Some(answer)

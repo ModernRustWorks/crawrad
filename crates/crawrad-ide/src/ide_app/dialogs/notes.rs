@@ -110,14 +110,9 @@ impl IdeApp {
             }
         }
 
-        // The veil stops the pointer, but makepad's key focus is a separate
-        // thing: without this the editor behind keeps it, and what the user
-        // types into this dialog is written into their source file instead.
-        //
-        // Taken once per opening, and NOT guarded by "the field is empty":
-        // this dialog arrives with the title already filled in, so an
-        // empty-field guard would never fire — which is exactly how the leak
-        // survived its first fix.
+        // The veil stops the pointer, not the key focus: without this, what is typed
+        // here goes to the editor behind. Once per opening, and not "while the field
+        // is empty": the dialog arrives with the title filled in.
         if !self.note_took_the_keyboard {
             cx.set_key_focus(dlg.text_input(id!(note_title_input)).area());
             self.note_took_the_keyboard = true;

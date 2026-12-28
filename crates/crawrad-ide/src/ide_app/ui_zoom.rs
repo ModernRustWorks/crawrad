@@ -16,7 +16,7 @@ impl IdeApp {
         let fator = match pedido {
             crawrad_actions::Zoom::In => degrau_vizinho(self.zoom_da_ide, true),
             crawrad_actions::Zoom::Out => degrau_vizinho(self.zoom_da_ide, false),
-            crawrad_actions::Zoom::Reset => UM,
+            crawrad_actions::Zoom::Reset | crawrad_actions::Zoom::Fit => UM,
         };
         self.set_ide_zoom(cx, fator);
     }

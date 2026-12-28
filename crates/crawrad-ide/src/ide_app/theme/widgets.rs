@@ -255,17 +255,8 @@ live_design! {
         }
     }
 
-    // **An icon button that DRAWS its icon** (#181): the button underneath,
-    // the drawing laid over it. A Button cannot hold a child and a texture
-    // can only be bound on a View, so the icon is a sibling in an overlay --
-    // the shape `CrawradCaptionButton` already had.
-    //
-    // It is a second template, not a change to `CrawradIconButton`, because
-    // fifty-one buttons use that one and they move panel by panel, each with
-    // its screen looked at. When the last one has moved, the font goes and
-    // this one takes the name.
-    // The face of a drawn button: the drawing, centred over whatever is
-    // underneath. One template, so an overlay is three lines and not six.
+    // The face of a drawn button (#181): the drawing, centred over whatever is
+    // underneath. A Button cannot hold a child, so the icon is a sibling.
     pub CrawradIconFace = <View> {
         width: Fill, height: Fill,
         align: { x: 0.5, y: 0.5 }
@@ -273,17 +264,9 @@ live_design! {
     }
 
     // **The frame of every drawn button**: something underneath, the drawing
-    // centred over it (#194). Whoever derives it says what the thing
-    // underneath is, by REPLACING the empty one below.
-    //
-    // Both layers are declared here, in painting order, and that is the
-    // whole point: an `Overlay` paints its children in the order they are
-    // DECLARED, and a field replaced by a derived shape keeps the place it
-    // was declared in. This frame used to declare the drawing alone, so
-    // every shape that added its button afterwards painted the button OVER
-    // its own icon -- the whole rail and the whole toolbar went blank that
-    // way, in plain sight, until the owner asked why the IDE had no icons.
-    // `test/ide_app/rail.rs` pins the order now.
+    // centred over it (#194). Whoever derives it REPLACES the empty one below.
+    // An `Overlay` paints in the order of DECLARATION, and a replaced field keeps
+    // its place: declare both here. `test/ide_app/rail.rs` pins the order.
     pub CrawradDrawnOver = <View> {
         flow: Overlay,
         button = <View> {}
@@ -360,13 +343,7 @@ live_design! {
     }
 
     // A toolbar command with its name: the icon (own colour) is a label over the button.
-    // The room the caption leaves for the drawing beside it: where the icon
-    // starts, how wide it is, and a gap before the word.
-    //
-    // It was a plain 32, which is 9 + 16 + 7 -- a number that only worked
-    // while an icon was 16 wide. The drawing grew to 28 and the hammer
-    // landed on top of "Build". It is written as the sum now, so the next
-    // size change moves the word with it.
+    // The room the caption leaves for it is a sum: where the icon starts, its width, a gap.
     pub CrawradCaptionButton = <View> {
         width: Fit, height: (CRAWRAD_ALVO_ICONE),
         flow: Overlay,
@@ -606,18 +583,8 @@ live_design! {
         draw_bg: { mark: 4.0, color_hover: (CRAWRAD_FECHAR_HOVER), color_down: (CRAWRAD_FECHAR_HOVER), color_mark_hover: #fff }
     }
 
-    // **48 and not 36 since 08/12/2026**, which is the reference's own bar.
-    // The owner put it beside the IDE three times: the rail there is wider
-    // AND its icons are absolutely bigger, not bigger in proportion. A
-    // drawing that fills the right fraction of too small a button is still
-    // too small.
-    // **44 inside a 48 column**, with 2 of air on each side.
-    //
-    // It was 48 WITH a margin of 2 beside it -- 52 in a 48 column -- so four
-    // pixels went off the right edge: a thin margin on the left, nothing on
-    // the right, and the owner photographed it twice. The button and its
-    // margins have to add up to the column, or the column clips what is
-    // past it and only the right-hand side pays.
+    // **44 inside a 48 column**, with 2 of air on each side: the button and its
+    // margins add up to the column, or the column clips the right-hand side.
     pub CrawradRailButton = <CrawradEdgeMarkButton> {
         width: 44.0, height: 44.0,
         margin: { left: 2.0, right: 2.0, top: 2.0, bottom: 2.0 },
