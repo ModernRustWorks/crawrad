@@ -41,16 +41,16 @@ fn emitted_rust_files_parse_with_syn() {
 
 #[test]
 fn the_example_games_match_what_is_generated() {
-    for name in ["pong", "dusk_drive"] {
-        matches_what_is_committed(name);
+    for (name, title) in [("pong", "pong"), ("dusk_drive", "Dusk Drive")] {
+        matches_what_is_committed(name, title);
     }
 }
 
-fn matches_what_is_committed(name: &str) {
+fn matches_what_is_committed(name: &str, title: &str) {
     let root = repo_root().join(format!("examples/games/{name}/{name}"));
     let json = std::fs::read_to_string(root.join(format!("{name}.crawflow"))).expect("the flow");
     let flow = Flow::from_json(&json).expect("a flow");
-    let files = emit(&flow, name).expect("emit");
+    let files = emit(&flow, title).expect("emit");
 
     let mut checked = 0usize;
     for file in &files {
