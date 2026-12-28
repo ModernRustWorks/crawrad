@@ -218,7 +218,7 @@ impl IdeApp {
                 }
             }
         }
-        if let Some(raiz) = self.raiz_projeto() {
+        if let Some(raiz) = self.project_folder() {
             let instance =
                 std::env::var("CRAWRAD_INSTANCE").unwrap_or_else(|_| "default".to_string());
             crate::ide_app::mcp_host::sync_workspace_mcp_config(&raiz, &instance);

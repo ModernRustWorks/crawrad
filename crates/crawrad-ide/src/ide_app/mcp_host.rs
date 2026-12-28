@@ -434,13 +434,13 @@ impl McpServer {
             _ => {}
         }
         // 6. Project & Build tools
-        if let Some(a) = project_tool::dispatch_workspace(name, app.host.workspace_root(), args)
+        if let Some(a) = project_tool::dispatch_workspace(name, app.project_folder(), args)
             .or_else(|| run_tool::dispatch_build(name, app.host.cargo_root(), args))
         {
             return self.audited(name, args, a);
         }
         if name == "project.info" {
-            return self.tool_project_info(&app.host);
+            return self.tool_project_info(&app.host, app.project_folder());
         }
         if name == "project.create_file" {
             return self.tool_project_create_file(app, cx, args);
@@ -485,7 +485,7 @@ impl McpServer {
                     return ToolCallResult::error_text("generate-refused", said);
                 }
             }
-            return self.tool_run_start(&app.host, args);
+            return self.tool_run_start(app.project_folder(), args);
         }
         if name == "run.stop" {
             let a = self.running_process.stop_or(|| app.app_run.stop());
@@ -680,12 +680,9 @@ impl McpServer {
         )
     }
 
-    fn tool_project_info(&mut self, host: &HostModel) -> ToolCallResult {
-        let member = host.workspace_root();
-        let group = host
-            .active_file()
-            .and_then(crawrad_project::explorer::group_root_of);
-        let roots = (group.as_deref().or(member.as_deref()), member.as_deref());
+    fn tool_project_info(&mut self, host: &HostModel, member: Option<PathBuf>) -> ToolCallResult {
+        let group = (member.as_deref()).map(crawrad_project::explorer::group_of_member);
+        let roots = (group.as_deref(), member.as_deref());
         let (open, center) = (host.open_file_paths(), host.center().as_str());
         self.record_audit("project.info", &json!({}), "applied");
         let file = host.active_file();
@@ -758,8 +755,8 @@ impl McpServer {
         self.running_process.running().or_else(|| app_run.running())
     }
 
-    fn tool_run_start(&mut self, host: &HostModel, args: &Value) -> ToolCallResult {
-        let a = self.running_process.start(host.workspace_root(), args);
+    fn tool_run_start(&mut self, folder: Option<PathBuf>, args: &Value) -> ToolCallResult {
+        let a = self.running_process.start(folder, args);
         self.audited("run.start", args, a)
     }
 }

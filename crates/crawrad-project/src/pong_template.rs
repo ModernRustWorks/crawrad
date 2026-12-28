@@ -1,13 +1,11 @@
 //! Generator and wizard options for the built-in Pong game template.
 
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
 
-use crawrad_codegen::{Arquivo, Dono};
 use crawrad_game::{CollideHandler, Entity, Flow, Key, Rect, Scene, Transition, Trigger, Visual};
 use crawrad_note::note;
 
-use crate::project_template::families_of_template;
+use crate::game_project::ReadyGame;
 use crate::template_options::{Answers, OptionChoice, TemplateOption};
 
 const PLAYER_CHOICES: &[OptionChoice] = &[
@@ -508,52 +506,17 @@ pub fn pong_state_rs() -> String {
     .to_string()
 }
 
-fn replace_or_push_user_file(files: &mut Vec<Arquivo>, rel_path: &str, contents: String) {
-    let path = PathBuf::from(rel_path);
-    if let Some(existing) = files.iter_mut().find(|f| f.caminho == path) {
-        existing.conteudo = contents;
-    } else {
-        files.push(Arquivo {
-            caminho: path,
-            conteudo: contents,
-            dono: Dono::Usuario,
-            adicoes: Vec::new(),
-        });
+/// The game ready to be written, from the wizard's `answers`.
+pub(crate) fn pong_game(answers: &Answers) -> ReadyGame<'static> {
+    ReadyGame {
+        template: "game_pong",
+        flow: pong_flow(answers),
+        sources: vec![
+            ("src/game/playing.rs", pong_playing_rs(answers)),
+            ("src/game/game_over.rs", pong_game_over_rs(answers)),
+            ("src/game/state.rs", pong_state_rs()),
+        ],
     }
-}
-
-pub(crate) fn write_pong_template(
-    folder: &Path,
-    name: &str,
-    manifest: &dyn Fn(crawrad_codegen::AlvoGerador, bool, bool) -> String,
-    answers: &Answers,
-) -> Result<(), String> {
-    let mut toml = manifest(crawrad_codegen::AlvoGerador::Makepad, true, false);
-    toml.push_str(&crate::platforms::manifest_block(families_of_template(
-        "game_pong",
-    )));
-    std::fs::write(folder.join("Cargo.toml"), toml)
-        .map_err(|e| format!("Failed to write Cargo.toml: {e}"))?;
-
-    let flow = pong_flow(answers);
-    let flow_json = flow
-        .to_json()
-        .map_err(|e| format!("Failed to serialize Pong .crawflow: {e}"))?;
-    std::fs::write(folder.join(format!("{name}.crawflow")), flow_json)
-        .map_err(|e| format!("Failed to write {name}.crawflow: {e}"))?;
-
-    let crate_name = name.replace('-', "_");
-    let mut files =
-        crawrad_game::emit(&flow, &crate_name).map_err(|problems| problems[0].to_string())?;
-    replace_or_push_user_file(&mut files, "src/game/playing.rs", pong_playing_rs(answers));
-    replace_or_push_user_file(
-        &mut files,
-        "src/game/game_over.rs",
-        pong_game_over_rs(answers),
-    );
-    replace_or_push_user_file(&mut files, "src/game/state.rs", pong_state_rs());
-    crawrad_codegen::escrever(folder, &files).map_err(|e| e.to_string())?;
-    Ok(())
 }
 
 #[cfg(test)]

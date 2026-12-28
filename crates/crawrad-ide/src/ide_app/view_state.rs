@@ -353,7 +353,7 @@ impl IdeApp {
                 crawrad_project::workspace::update_preferences(move |p| {
                     p.last_form = Some(opened);
                 });
-                if let Some(raiz) = self.raiz_projeto() {
+                if let Some(raiz) = self.project_folder() {
                     Self::remember_recent(&raiz);
                     let instance =
                         std::env::var("CRAWRAD_INSTANCE").unwrap_or_else(|_| "default".to_string());

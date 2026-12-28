@@ -86,6 +86,7 @@ pub mod events;
 pub mod faces;
 pub mod flow_view;
 pub mod game;
+mod game_sound;
 pub mod glyph;
 pub mod grid_scroll;
 pub mod group_frame;

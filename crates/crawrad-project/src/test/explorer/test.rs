@@ -1,6 +1,6 @@
 //! Unit tests for pure Explorer operations.
 
-use super::{Folds, resolve_path, target_folder};
+use super::{Folds, group_of_member, resolve_path, target_folder};
 use std::path::{Path, PathBuf};
 
 #[test]
@@ -306,4 +306,25 @@ fn only_a_form_that_is_gone_leaves_stale_code() {
     );
     assert_eq!(of("form_gone.designer.rs"), (FileState::Stale, None));
     std::fs::remove_dir_all(member).unwrap();
+}
+
+/// A game has no form, so its workspace is found from the project's folder.
+#[test]
+fn the_group_of_a_member_is_the_workspace_that_lists_it() {
+    let tmp = std::env::temp_dir().join(format!("crawrad_group_of_{}", std::process::id()));
+    let (game, alone) = (tmp.join("race"), tmp.join("alone"));
+    for dir in [&game, &alone] {
+        std::fs::create_dir_all(dir).expect("folder");
+        std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"x\"\n").expect("member");
+    }
+    std::fs::write(
+        tmp.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"race\"]\n",
+    )
+    .expect("workspace");
+
+    assert_eq!(group_of_member(&game), tmp);
+    assert_eq!(group_of_member(&alone), alone);
+
+    let _ = std::fs::remove_dir_all(&tmp);
 }

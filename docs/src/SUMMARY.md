@@ -24,6 +24,7 @@
   - [Run and debug your app](how-to/run-and-debug.md)
   - [Add notes and documentation to your code](how-to/notes.md)
   - [Work in the code editor](how-to/code-editor.md)
+  - [Make a game](how-to/games.md)
   - [Reuse a form and make your own components](how-to/inherited-forms-and-components.md)
   - [Use the AI assistant](how-to/ai-assistant.md)
   - [Install and manage extensions](how-to/extensions.md)

@@ -15,7 +15,7 @@ Returns all project forms from open documents and disk files.
 Returns the workspace root by walking up from `active_path` until a
 `Cargo.toml` is found, or `None` if no file is active.
 
-This is the same heuristic that `IdeApp::raiz_projeto` uses, centralised
+This is the same heuristic that `IdeApp::project_folder` uses, centralised
 here so MCP tools can call `host.workspace_root()` directly.
 Every form of the project: the open one as it is in memory, the
 others from the disk — a handler bound in any of them is the form's.

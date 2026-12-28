@@ -203,8 +203,8 @@ impl IdeApp {
         self.host.active_file()
     }
 
-    pub fn raiz_projeto(&self) -> Option<std::path::PathBuf> {
-        self.host.workspace_root()
+    pub fn project_folder(&self) -> Option<std::path::PathBuf> {
+        (self.host.workspace_root()).or_else(|| self.active_member_folder())
     }
 
     pub fn abas(&self) -> &crate::view_models::editor_tabs::EditorTabs {

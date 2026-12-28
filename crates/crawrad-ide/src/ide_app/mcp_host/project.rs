@@ -20,7 +20,7 @@ impl McpServer {
                 Err(refused) => return self.audited(tool, args, refused),
             };
         let target_path =
-            crawrad_mcp::project_tree::resolve(path_str, app.raiz_projeto().as_deref());
+            crawrad_mcp::project_tree::resolve(path_str, app.project_folder().as_deref());
         let pending = app.has_pending_diff_review(&target_path);
         if let Some(busy) = self.review_busy(pending, tool, args, path_str) {
             return busy;
@@ -84,7 +84,7 @@ impl McpServer {
         args: &Value,
     ) -> ToolCallResult {
         let create = crawrad_project::creation::create_named_form;
-        let (a, form) = crawrad_mcp::project_tool::create_form(app.raiz_projeto(), args, create);
+        let (a, form) = crawrad_mcp::project_tool::create_form(app.project_folder(), args, create);
         if let Some(form) = form {
             let _ = app.abrir_formulario(cx, &form);
         }
@@ -97,7 +97,8 @@ impl McpServer {
         cx: &mut Cx,
         args: &Value,
     ) -> ToolCallResult {
-        let (a, gone) = crawrad_mcp::project_tool::delete_file(app.raiz_projeto().as_deref(), args);
+        let (a, gone) =
+            crawrad_mcp::project_tool::delete_file(app.project_folder().as_deref(), args);
         app.close_gone(cx, &gone);
         self.audited("project.delete_file", args, a)
     }

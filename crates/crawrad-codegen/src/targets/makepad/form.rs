@@ -1,6 +1,7 @@
 //! Makepad native `<form>.designer.rs` code generation.
 
 use super::actions::gerar_despacho_acoes;
+use super::caption_bar;
 use super::components;
 use super::drawing;
 use super::layout::{has_widget, is_inside_container, text, visibility_expression};
@@ -377,23 +378,14 @@ fn form_designer_rs_inner(
     // The title bar is drawn inside the window: the form keeps its height (#420).
     if is_main {
         let caption = if frameless(root) { "hide" } else { "make_room" };
-        app.handle.push_str(&format!(
-            "        if let Event::Startup = event {{\n\
-             \x20           crawrad_runtime_makepad::caption::{caption}(cx, &self.ui, dvec2({:.1}, {:.1}));\n\
-             \x20       }}\n",
-            rect_form.w, rect_form.h
-        ));
+        app.handle
+            .push_str(&caption_bar::opening_rs(caption, rect_form.w, rect_form.h));
     }
     // Maximized within the work area (#405): tried on every event until the
     // window is there to take it -- the first geometry event comes before
     // the window is visible, and the next may already be a maximize. The
     // maximize button shows the restore glyph while maximized (#404).
-    app.handle.push_str(
-        "        crawrad_runtime_makepad::window::keep_off_taskbar();\n\
-         \x20       if let Event::WindowGeomChange(e) = event {\n\
-         \x20           crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);\n\
-         \x20       }\n",
-    );
+    app.handle.push_str(caption_bar::FOLLOW_WINDOW_RS);
     // The form's controls follow the window by their Anchors
     let splits = !crate::targets::splitters::splits(doc).is_empty();
     let shown = resolved.as_ref().unwrap_or(doc);
@@ -830,6 +822,7 @@ fn form_designer_rs_inner(
         } else {
             ""
         };
+        let caption_bar = caption_bar::dsl(&titulo);
         format!(
             "        ui: <Window> {{\n\
              \x20           window: {{inner_size: vec2({max_w:.1}, {max_h:.1}), title: {titulo}}},\n\
@@ -841,7 +834,7 @@ fn form_designer_rs_inner(
              \x20           // the SYSTEM title, this is the label Makepad paints.\n\
              \x20           // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow\n\
              \x20           // window it leaves no room and the title is not drawn at all.\n\
-             \x20           caption_bar = {{ caption_label = {{ label = {{ text: {titulo}, margin: {{left: 0}} }} }}, windows_buttons = {{ max = <CrawradCaptionMax> {{}}, close = <CrawradCaptionClose> {{}} }} }},\n\
+             \x20           {caption_bar}\n\
              \x20           pass: {{clear_color: {bg_color}}},\n\
              \x20           body = <View> {{\n\
              \x20               flow: Overlay,\n\

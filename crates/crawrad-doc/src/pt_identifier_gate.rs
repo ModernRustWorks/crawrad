@@ -418,7 +418,6 @@ pub const PT_WORDS: &[&str] = &[
     "viva",
     "vivo",
     "voltar",
-    "volume",
     "zoom",
 ];
 

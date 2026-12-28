@@ -210,7 +210,7 @@ impl IdeApp {
         file: &std::path::Path,
         change: impl FnOnce(&str) -> Result<String, String>,
     ) -> Result<Option<std::path::PathBuf>, String> {
-        let path = resolve(&file.to_string_lossy(), self.raiz_projeto().as_deref());
+        let path = resolve(&file.to_string_lossy(), self.project_folder().as_deref());
         // The agent spells paths its own way; land on the tab already open for the file.
         let mut open = self.edicoes_paths();
         open.extend(self.editavel.clone());

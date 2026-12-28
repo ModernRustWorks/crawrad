@@ -7,6 +7,7 @@ pub mod action_link;
 pub mod actions;
 pub mod anchors;
 pub mod binding;
+pub mod caption_bar;
 pub mod components;
 pub mod control_events;
 pub mod cursor;
