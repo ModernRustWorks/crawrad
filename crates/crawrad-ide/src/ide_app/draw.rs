@@ -159,7 +159,7 @@ impl IdeApp {
 
         let mut rail_rects: Vec<(Panel, Rect)> = Vec::new();
         let mut rects_dos_eventos: Option<Vec<(usize, Rect)>> = None;
-        let visible_rail = rail::visible(!self.no_form_in_project());
+        let visible_rail = rail::visible(!self.no_form_in_project(), self.project_is_game);
 
         // Looked up BEFORE the draw loop: inside it the Inspector list is borrowed, and a lookup
         // that misses the cache walks the panel, reaches that list and panics.
@@ -185,20 +185,9 @@ impl IdeApp {
                 |item, i, rotulo| {
                 item.button(id!(tab_label)).set_text(cx, rotulo);
                 let dirty = f64::from(u8::from(dirty_tabs.get(i) == Some(&true)));
-                // **The tab's X stays on the font, and it is the only one.**
-                // Its alpha is `mix(1.0, hover, dirty)` INSIDE the button's
-                // shader -- the X hides while the file is dirty and comes
-                // back under the mouse, where the dot is. A drawing laid over
-                // the button cannot know the button's hover, so converting it
-                // would have quietly dropped that behaviour. It moves when
-                // the strip can be sampled from the button's own shader, or
-                // when hover is driven from the tab rects the IDE already
-                // tracks (#181).
-                // The X is a DRAWING now (#194), and it carries the rule the
-                // button's text used to: it gives its place to the orange dot
-                // while the file is unsaved, and comes back under the mouse.
-                // The hover comes from the rect, because a drawing laid over
-                // a button cannot see that button's own hover.
+                // The tab's X is a drawing (#194): it gives its place to the orange dot
+                // while the file is unsaved, and comes back under the mouse. The hover
+                // comes from the rect: a drawing over a button cannot see the button's.
                 let close = item.widget(id!(tab_close));
                 // The button's own hover stays on when its tab is closed under the mouse
                 let hovered = f64::from(u8::from(self.tab_strip.closing() == Some(i)));
@@ -499,6 +488,7 @@ impl IdeApp {
                 before {
                     let rows = explorer_rows.get_or_insert_with(|| self.linhas_do_explorer());
                     let mut exp_rects = Vec::new();
+                    let forms = !self.project_is_game;
                     // The brush is taken BEFORE the rows: inside the closure
                     // `self` is already borrowed (#181).
                     let brush = self.chrome_brush(cx);
@@ -510,7 +500,7 @@ impl IdeApp {
                         strip::chrome_on_button(cx, &item, id!(btn_ws_more), icon::Chrome::More, &brush);
                     }
                     t if t.starts_with("Member") => {
-                        Self::write_project_actions(cx, &item, &brush);
+                        Self::write_project_actions(cx, &item, &brush, forms);
                         // A long name ends in "…" so the actions never wrap.
                         let name = crawrad_project::workspace::shorten_end(linha.text(), PROJECT_NAME_MAX);
                         // Icon and name live in the project's frame.
@@ -739,7 +729,7 @@ impl IdeApp {
     }
 
     /// The Explorer's actions, on the project's name line (owner, 13/11).
-    fn write_project_actions(cx: &mut Cx, item: &WidgetRef, brush: &(Texture, f64)) {
+    fn write_project_actions(cx: &mut Cx, item: &WidgetRef, brush: &(Texture, f64), forms: bool) {
         let roles = [
             (id!(btn_exp_new_file), icon::Chrome::NewFile),
             (id!(btn_exp_new_form), icon::Chrome::NewForm),
@@ -747,6 +737,7 @@ impl IdeApp {
             (id!(btn_exp_refresh), icon::Chrome::Refresh),
             (id!(btn_exp_collapse), icon::Chrome::CollapseAll),
         ];
+        item.view(id!(btn_exp_new_form)).set_visible(cx, forms);
         for (button, role) in roles {
             strip::chrome_on_button(cx, item, button, role, brush);
         }

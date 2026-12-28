@@ -96,36 +96,10 @@ impl IdeApp {
         };
         self.host.select_one(node);
         self.sincronizar(cx);
-        if self.badge_hint.take().is_some() {
-            self.ui.tooltip(id!(ide_tooltip)).hide(cx);
-        }
+        self.drop_hint(cx);
         self.open_menu = Some(Aberto::ComponentContext { em: at });
         self.show_menu(cx);
         true
-    }
-
-    #[note("ide-app-link-ideapp-hint-inherited-badge")]
-    pub(super) fn hint_inherited_badge(&mut self, cx: &mut Cx, at: DVec2) {
-        let canvas = self.canvas();
-        let over = (self.open_menu.is_none() && !self.host.center().is_text())
-            .then(|| canvas.borrow::<DesignCanvas>()?.inherited_badge_at(at))
-            .flatten();
-        if over == self.badge_hint {
-            return;
-        }
-        let tip = self.ui.tooltip(id!(ide_tooltip));
-        let base = self
-            .host
-            .doc()
-            .and_then(|d| d.ir().inherits().map(str::to_string));
-        match (&over, base) {
-            (Some(_), Some(base)) => {
-                let text = format!("Inherited from {base}");
-                tip.show_with_options(cx, at + dvec2(12.0, 20.0), &text);
-            }
-            _ => tip.hide(cx),
-        }
-        self.badge_hint = over;
     }
 
     #[note("ide-app-link-ideapp-show-inspector-tab")]

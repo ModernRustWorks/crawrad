@@ -126,6 +126,9 @@ live_design! {
             tab_events = <CrawradInspectorTab> { text: "" }
         }
 
+        // A game: the scene or the transition selected on its flow.
+        flow_inspector = <CrawradFlowInspector> { visible: false }
+
         inspector_panel = <View> {
             width: Fill, height: Fill,
             // Overlay: the name/value splitter lies over the rows.

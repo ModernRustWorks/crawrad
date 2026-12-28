@@ -14,16 +14,10 @@ impl IdeApp {
         let trilho = self.ui.portal_list(id!(activity_rail.rail_list));
         if trilho.any_items_with_actions(actions) {
             let mut escolhido = None;
-            let visible_rail = rail::visible(!self.no_form_in_project());
+            let visible_rail = rail::visible(!self.no_form_in_project(), self.project_is_game);
             for (i, item) in trilho.items_with_actions(actions) {
-                // The button is INSIDE the item, not the item itself. A rail
-                // destination became a drawing laid over a button (#194) --
-                // a Button cannot hold a child -- and asking the item to BE
-                // the button has answered "not clicked" ever since: the
-                // whole rail stopped switching panels, and nobody noticed
-                // because `view.show_panel` reaches the same place by
-                // another road. The owner found it with the mouse,
-                // 09/12/2026.
+                // The button is INSIDE the item: a destination is a drawing over a
+                // button (#194), and asking the item itself answers "not clicked".
                 if item.button(id!(button)).clicked(actions) {
                     escolhido = visible_rail.get(i).copied();
                 }

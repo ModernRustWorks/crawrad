@@ -10,7 +10,7 @@ tags: []
 signature: "pub struct CrawradFlowView"
 ---
 
-Interactive flow diagram canvas and scene events column.
+Interactive flow diagram canvas, with its own zoom.
 
 # Examples
 

@@ -490,6 +490,22 @@ pub fn new_form_hint(framework_missing: bool) -> &'static str {
     }
 }
 
+/// What the Toolbox says with nothing to put on a form: title, body and hint.
+pub fn no_form_words(is_game: bool, framework_missing: bool) -> [&'static str; 3] {
+    if is_game {
+        return [
+            "This project is a game",
+            "Its screens are the scenes of its flow: add and connect them there.",
+            "",
+        ];
+    }
+    [
+        "This project has no form",
+        "Components go on a form. Add one and the Toolbox and the Structure fill in.",
+        new_form_hint(framework_missing),
+    ]
+}
+
 #[note("creation-third-party-dependencies")]
 pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) -> Option<String> {
     let inst = crate::installed::ide_catalog();
@@ -643,12 +659,19 @@ fn snake_case(name: &str) -> String {
     out
 }
 
+/// Why a form is refused in a game: its code would start the form, and not the game.
+pub const NO_FORM_IN_A_GAME: &str =
+    "a game has no forms: its screens are the scenes of its flow \u{2014} add a scene there";
+
 fn write_new_form(
     folder: &Path,
     stem: &str,
     caption: &str,
     reg: &crawrad_registry::Registry,
 ) -> Result<CreatedForm, String> {
+    if crate::workspace::in_a_game(folder) {
+        return Err(NO_FORM_IN_A_GAME.to_string());
+    }
     std::fs::create_dir_all(folder).map_err(|e| format!("Failed to create folder: {e}"))?;
     let dest = folder.join(format!("{stem}.crawform"));
     let mut doc = crawrad_ir::Document::new(stem, "Form");

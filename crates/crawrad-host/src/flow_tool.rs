@@ -2,14 +2,17 @@
 
 use std::path::Path;
 
+use crawrad_flow_view::{FieldEdit, FlowEdit};
 use crawrad_game::{
-    Trigger, add_scene, add_transition, move_scene, remove_scene, remove_transition, rename_scene,
-    scene_file, set_start, set_trigger, wire_event,
+    Trigger, add_entity, add_scene, add_transition, move_scene, order_entity, remove_entity,
+    remove_scene, remove_transition, rename_scene, scene_file, set_entity, set_start, set_trigger,
+    unwire_event, wire_event,
 };
 use crawrad_note::note;
 use serde_json::Value;
 
 use crate::flow_doc::{FlowDoc, NO_FLOW_OPEN};
+use crate::flow_piece;
 
 /// What one `flow.*` tool answers: the flow as `view.get_flow` shows it, or the refusal.
 pub type Answer = Result<Value, String>;
@@ -92,10 +95,15 @@ fn dispatch(doc: &mut FlowDoc, name: &str, args: &Value) -> Result<Value, String
             let Some(at) = at else {
                 return doc.change(|flow| wire_event(flow, scene, event).map(|_| Value::Null));
             };
-            let opened = doc.edit(crawrad_flow_view::FlowEdit::Wire(at, event.to_string()))?;
+            let opened = doc.edit(FlowEdit::Wire(at, event.to_string()))?;
             let (file, handler) = opened.ok_or("the event was not wired")?;
             let file = file.display().to_string();
             return Ok(serde_json::json!({ "handler": handler, "file": file }));
+        }
+        "flow.unwire_event" => {
+            let scene = req_str(args, "scene")?;
+            let event = req_str(args, "event")?;
+            doc.change(|flow| unwire_event(flow, scene, event))?;
         }
         "flow.remove_transition" => {
             let idx = req_usize(args, "index")?;
@@ -106,6 +114,48 @@ fn dispatch(doc: &mut FlowDoc, name: &str, args: &Value) -> Result<Value, String
             let x = req_f64(args, "x")?;
             let y = req_f64(args, "y")?;
             doc.change(|flow| move_scene(flow, scene, x, y))?;
+        }
+        "flow.add_entity" => {
+            let scene = req_str(args, "scene")?;
+            let mut piece = flow_piece::with(flow_piece::of_kind(req_str(args, "kind")?)?, args)?;
+            piece.name = opt_str(args, "name")?.unwrap_or_default().to_string();
+            let name = doc.change(|flow| add_entity(flow, scene, piece))?;
+            note = Some(format!("`{name}` is in `{scene}`"));
+        }
+        "flow.set_entity" => {
+            let scene = req_str(args, "scene")?;
+            let name = req_str(args, "name")?;
+            let new_name = opt_str(args, "new_name")?.unwrap_or(name);
+            let place = args.get("place").map(|_| req_usize(args, "place"));
+            let place = place.transpose()?;
+            doc.change(|flow| {
+                let old = flow.scenes.iter().find(|s| s.name == scene);
+                let old = old.and_then(|s| s.entities.iter().find(|e| e.name == name));
+                let Some(old) = old.cloned() else {
+                    // The refusal lists the scenes, or the pieces of this one.
+                    return remove_entity(flow, scene, name);
+                };
+                let mut piece = flow_piece::with(old, args)?;
+                piece.name = new_name.to_string();
+                set_entity(flow, scene, name, piece)?;
+                place.map_or(Ok(()), |at| order_entity(flow, scene, new_name, at))
+            })?;
+        }
+        "flow.remove_entity" => {
+            let scene = req_str(args, "scene")?;
+            let name = req_str(args, "name")?;
+            doc.change(|flow| remove_entity(flow, scene, name))?;
+        }
+        "flow.open_scene" => {
+            let edit = match opt_str(args, "scene")? {
+                Some(name) => {
+                    let at = doc.flow.scenes.iter().position(|s| s.name == name);
+                    FlowEdit::OpenField(at.ok_or_else(|| format!("no scene named `{name}`"))?)
+                }
+                None if doc.field_is_open() => FlowEdit::Field(FieldEdit::Close),
+                None => return Ok(doc.describe()),
+            };
+            doc.edit(edit)?;
         }
         "flow.undo" => {
             doc.undo()?;

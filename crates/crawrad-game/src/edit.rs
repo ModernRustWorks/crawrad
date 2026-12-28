@@ -205,10 +205,11 @@ pub fn next_free_trigger(flow: &Flow, from: &str, to: &str) -> Trigger {
     }
 }
 
-/// Names the handler of a scene's `OnEnter`, `OnUpdate` or `OnExit` and returns it.
+/// Names the handler of an event of a scene and returns it.
 ///
 /// # Errors
-/// Returns an error if `scene` does not exist or `event` is not `OnEnter`, `OnUpdate`, or `OnExit`.
+/// Returns an error if `scene` does not exist or `event` is not `OnEnter`, `OnUpdate`, `OnExit`,
+/// `Key Left` or `player hits coin`.
 #[note("game-edit-wire-event")]
 pub fn wire_event(flow: &mut Flow, scene: &str, event: &str) -> Result<String, String> {
     let idx = find_scene_index(flow, scene)?;
@@ -216,12 +217,7 @@ pub fn wire_event(flow: &mut Flow, scene: &str, event: &str) -> Result<String, S
         "OnEnter" => (&mut flow.scenes[idx].on_enter, "on_enter"),
         "OnUpdate" => (&mut flow.scenes[idx].on_update, "on_update"),
         "OnExit" => (&mut flow.scenes[idx].on_exit, "on_exit"),
-        _ => {
-            return Err(
-                "`OnKey`/`OnCollide` rows are wired through MCP for now — the canvas wires OnEnter, OnUpdate and OnExit"
-                    .to_string(),
-            );
-        }
+        _ => return crate::event::wire(flow, idx, event),
     };
     if let Some(existing) = slot {
         return Ok(existing.clone());
@@ -278,7 +274,7 @@ fn validate_trigger(trigger: &Trigger) -> Result<(), String> {
     Ok(())
 }
 
-fn parse_key(s: &str) -> Option<Key> {
+pub(crate) fn parse_key(s: &str) -> Option<Key> {
     match s.to_ascii_lowercase().as_str() {
         "space" => Some(Key::Space),
         "enter" => Some(Key::Enter),
@@ -321,7 +317,7 @@ fn validate_new_scene_name(flow: &Flow, name: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn find_scene_index(flow: &Flow, name: &str) -> Result<usize, String> {
+pub(crate) fn find_scene_index(flow: &Flow, name: &str) -> Result<usize, String> {
     flow.scenes
         .iter()
         .position(|s| s.name == name)

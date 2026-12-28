@@ -371,11 +371,17 @@ impl IdeApp {
         if let Some(pedido) = efeito.ui_zoom {
             self.aplicar_zoom_da_ide(cx, pedido);
         }
-        if let Some(pedido) = efeito.zoom {
+        if let Some(pedido) = efeito.zoom.filter(|_| self.flow_in_front().is_some()) {
+            self.zoom_flow(cx, pedido);
+        } else if let Some(pedido) = efeito.zoom {
+            let fit = |c: &DesignCanvas| c.scale_to_fit();
             let scale = match pedido {
                 crawrad_actions::Zoom::In => crawrad_runtime::adjacent_zoom(self.zoom, true),
                 crawrad_actions::Zoom::Out => crawrad_runtime::adjacent_zoom(self.zoom, false),
                 crawrad_actions::Zoom::Reset => crawrad_runtime::ZOOM_ONE,
+                crawrad_actions::Zoom::Fit => {
+                    (self.canvas().borrow().as_deref()).map_or(self.zoom, fit)
+                }
             };
             self.set_designer_scale(cx, scale);
             self.status = Some(format!("zoom {}%", (scale * 100.0).round()));

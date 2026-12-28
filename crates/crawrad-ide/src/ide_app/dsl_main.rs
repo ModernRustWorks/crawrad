@@ -167,14 +167,8 @@ pub CrawradMainUi = <Window> {
                                 // fixed destinations and does not scroll.
                                 scroll_bar: <CrawradScrollBar> { bar_size: 0.0 }
 
-                                // The TEMPLATE of a destination: see `rail.rs`.
-                                // A rail destination DRAWS its icon (#194):
-                                // button underneath, drawing over it.
-                                // The layer underneath, and the one size in
-                                // the IDE that is meant to stand out. The
-                                // drawing itself is the frame's, declared
-                                // after the button: replacing a field keeps
-                                // its place in the painting order.
+                                // The TEMPLATE of a destination: see `rail.rs`. The button is
+                                // underneath and the drawing, declared by the frame, over it (#194).
                                 Destino = <CrawradDrawnOver> {
                                     width: Fit, height: Fit,
                                     button = <CrawradRailButton> { text: "" }

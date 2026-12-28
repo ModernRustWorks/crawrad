@@ -123,9 +123,10 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Apply Desktop Profile | — | — | Put the window, docks, Inspector split, font and zoom as the profile has them | `layout.apply_profile` |
 | Save Desktop Profile | — | — | Keep the window, docks, Inspector split, font and zoom under a name | `layout.save_profile` |
 | Delete Desktop Profile | — | — | Forget a saved desktop profile | `layout.delete_profile` |
-| Zoom in | `Ctrl+Shift+.` | `Ctrl+Shift+.` | Enlarge the form on the canvas — the form itself does not change | `view.zoom_in` |
-| Zoom out | `Ctrl+Shift+,` | `Ctrl+Shift+,` | Shrink the form on the canvas — the form itself does not change | `view.zoom_out` |
+| Zoom in | `Ctrl+Shift+.` | `Ctrl+Shift+.` | Enlarge what is on the canvas — the form or the flow itself does not change | `view.zoom_in` |
+| Zoom out | `Ctrl+Shift+,` | `Ctrl+Shift+,` | Shrink what is on the canvas — the form or the flow itself does not change | `view.zoom_out` |
 | Zoom 100% | `Ctrl+1` | `Ctrl+1` | Back to actual size — the only zoom where the canvas measures what the app will | `view.zoom_reset` |
+| Zoom to Fit | — | — | Show the whole form, or all the scenes of a game | `view.zoom_fit` |
 | Zoom in (interface) | — | — | Enlarge the whole IDE — menus, panels and the canvas together | `view.ui_zoom_in` |
 | Zoom out (interface) | — | — | Shrink the whole IDE — menus, panels and the canvas together | `view.ui_zoom_out` |
 | Zoom 100% (interface) | — | — | Back to the system size — the IDE at the scale the desktop asked for | `view.ui_zoom_reset` |

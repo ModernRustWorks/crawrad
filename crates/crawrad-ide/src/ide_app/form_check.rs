@@ -110,7 +110,7 @@ impl IdeApp {
             .host
             .doc()
             .map(|_| (self.form_check.summary(), self.form_check.counts()));
-        let (text, tone) = crawrad_host::flow_doc::foot(self.flow_in_front(), form);
+        let (text, tone) = crawrad_host::flow_doc::foot(self.flow_at_hand(), form);
         let color = [COLOR_MUTED, COLOR_OK, COLOR_WARNING, COLOR_ERROR][tone as usize];
         let badge = self
             .painel(Panel::Design)

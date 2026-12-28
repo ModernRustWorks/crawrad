@@ -47,7 +47,10 @@ impl IdeApp {
     #[note("ide-app-status-bar-ideapp-celulas-do-rodape")]
     pub(super) fn celulas_do_rodape(&self) -> Vec<String> {
         let (erros, avisos) = self.conta_dos_problemas();
-        let file = || documento::file_label(self.host.active_file(), self.falha.as_deref());
+        let file = || match self.flow_in_front() {
+            Some(_) => String::new(),
+            None => documento::file_label(self.host.active_file(), self.falha.as_deref()),
+        };
         let mensagem = self.status.clone().unwrap_or_else(file);
         let target = generator::target_label(self.project_kind.as_deref());
         let project =
@@ -73,9 +76,20 @@ impl IdeApp {
         generator::project_kind_now(p.open, p.has_forms, p.has_binary, ui.is_some())
     }
 
+    /// Reads again what kind of project is open: what the panels offer follows it.
+    pub(super) fn follow_project_kind(&mut self) {
+        let (kind, without_form) = self.project_kind_now();
+        self.project_kind = kind.map(str::to_string);
+        self.project_without_form = without_form;
+        let member = self.membro();
+        self.project_is_game = member
+            .as_deref()
+            .is_some_and(crawrad_project::workspace::has_flow);
+    }
+
     #[note("ide-app-status-bar-ideapp-celula-do-zoom")]
     fn celula_do_zoom(&self) -> String {
-        crawrad_host::ui_scale::zoom_label(f64::from(self.zoom), self.zoom_da_ide)
+        crawrad_host::ui_scale::zoom_label(self.canvas_zoom(), self.zoom_da_ide)
     }
 
     #[note("ide-app-status-bar-ideapp-conta-dos-problemas")]

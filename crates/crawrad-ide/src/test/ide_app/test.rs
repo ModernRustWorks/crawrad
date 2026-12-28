@@ -91,6 +91,7 @@ const MAKEPAD: &str = concat!(
     include_str!("../../ide_app/dialogs/dsl/tools_dialogs.rs"),
     include_str!("../../ide_app/panels.rs"),
     include_str!("../../ide_app/panels/side_panels.rs"),
+    include_str!("../../../../crawrad-runtime-makepad/src/flow_inspector.rs"),
     include_str!("../../ide_app/panels/design.rs"),
     include_str!("../../ide_app/panels/chat.rs"),
     include_str!("../../ide_app/panels/terminal.rs"),

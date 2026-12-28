@@ -6,7 +6,7 @@ use crawrad_flow_view::{FlowEdit, FlowPicture};
 use crawrad_game::{
     Flow, add_scene, add_transition, move_scene, next_free_trigger, parse_trigger, picture,
     remove_scene, remove_transition, rename_scene, scene_events, scene_file, set_start,
-    set_trigger, wire_event,
+    set_trigger, unwire_event, wire_event,
 };
 use crawrad_note::note;
 
@@ -17,7 +17,13 @@ pub struct FlowDoc {
     pub path: PathBuf,
     pub flow: Flow,
     pub selected: Option<usize>,
-    selected_transition: Option<usize>,
+    pub(crate) selected_transition: Option<usize>,
+    /// The selected scene is open, with what is in it.
+    pub(crate) in_field: bool,
+    /// The piece that is selected in the open scene.
+    pub(crate) piece: Option<String>,
+    /// The kind of piece the Toolbox has in hand.
+    pub(crate) placing: Option<String>,
     undo: Vec<Flow>,
     redo: Vec<Flow>,
 }
@@ -36,6 +42,9 @@ impl FlowDoc {
             flow,
             selected,
             selected_transition: None,
+            in_field: false,
+            piece: None,
+            placing: None,
             undo: Vec::new(),
             redo: Vec::new(),
         })
@@ -134,6 +143,13 @@ impl FlowDoc {
             FlowEdit::Disconnect(i) => {
                 self.change(|flow| remove_transition(flow, i))?;
                 self.selected_transition = None;
+                Ok(None)
+            }
+            FlowEdit::OpenField(i) => self.open_field(i).map(|()| None),
+            FlowEdit::Field(asked) => self.edit_field(asked).map(|()| None),
+            FlowEdit::Unwire(scene, event) => {
+                let name = self.scene_name(scene)?.to_string();
+                self.change(|flow| unwire_event(flow, &name, &event))?;
                 Ok(None)
             }
             FlowEdit::Wire(scene, event) => {
@@ -236,6 +252,7 @@ impl FlowDoc {
     pub fn picture(&self) -> FlowPicture {
         let mut pic = picture(&self.flow, self.selected);
         pic.selected_arrow = self.selected_transition.filter(|&i| i < pic.arrows.len());
+        pic.field = self.field();
         pic
     }
 
@@ -302,7 +319,8 @@ impl FlowDoc {
             .zip(pic.nodes.iter())
             .enumerate()
             .map(|(i, (scene, node))| {
-                let entities: Vec<&str> = scene.entities.iter().map(|e| e.name.as_str()).collect();
+                let pieces = scene.entities.iter();
+                let entities: Vec<_> = pieces.map(crate::flow_piece::describe).collect();
                 let events: Vec<serde_json::Value> = scene_events(&self.flow, i)
                     .into_iter()
                     .map(|ev| serde_json::json!({ "label": ev.label, "handler": ev.handler }))
@@ -345,6 +363,8 @@ impl FlowDoc {
             "file": self.path.display().to_string(),
             "start": self.flow.start,
             "selected": selected,
+            "open_scene": self.field().map(|f| f.scene),
+            "selected_entity": self.selected_piece().map(|p| &p.name),
             "selected_transition": selected_transition,
             "scenes": scenes,
             "transitions": transitions,

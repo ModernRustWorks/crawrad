@@ -128,14 +128,11 @@ impl AppMain for IdeApp {
             return;
         }
         if let Event::MouseMove(mm) = event {
-            self.hint_designer_bar(cx, mm.abs);
-            self.hint_inherited_badge(cx, mm.abs);
+            self.follow_hint(cx, mm.abs);
             self.hint_form_check_pin(cx, mm.abs);
-            self.hint_menu_row(cx, mm.abs);
             if (self.tab_strip).hover(cx, &self.tab_list(), id!(tab_close), mm.abs) {
                 self.redraw_editor_tabs(cx);
             }
-            self.hint_toolbox_row(cx, mm.abs);
             // Back to the arrow only on LEAVING our divisor: a dock splitter sets
             // its own resize cursor once, on hover-in, and a reset every move undid it.
             let on_divisor = self.arrastando_divisor || self.mouse_no_divisor(cx, mm.abs);
@@ -311,6 +308,7 @@ impl AppMain for IdeApp {
                 self.status = Some(status);
             }
             self.draw_build(cx);
+            self.draw_build_run(cx);
             if self.build.needs_tick() {
                 self.build_clock = cx.start_timeout(0.1);
             }

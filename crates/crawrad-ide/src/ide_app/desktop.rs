@@ -120,9 +120,7 @@ impl IdeApp {
         // gets their repository back either way.
         Desktop::leave_project(root);
         self.read_project_sizes(root);
-        let (kind, without_form) = self.project_kind_now();
-        self.project_kind = kind.map(str::to_string);
-        self.project_without_form = without_form;
+        self.follow_project_kind();
         self.refresh_footer(cx);
         let keep = read_preferences().save_desktop;
         let Some(d) = Desktop::read(root).filter(|_| keep) else {

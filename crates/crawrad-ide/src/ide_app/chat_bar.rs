@@ -248,14 +248,8 @@ impl IdeApp {
         self.render_attachment_chips(cx);
     }
 
-    /// **The agents on the shelf**, filling it once if it was never filled.
-    ///
-    /// A config written before the shelf existed has an empty one, and an
-    /// empty shelf shows an empty list: the reader opens the chooser and
-    /// finds nothing, with the agent plainly working. The seeding cannot
-    /// happen at load, because the catalogue arrives later -- it has to run
-    /// where the list is READ, so it takes the first time there is anything
-    /// to take. Measured on 10/12/2026 with a live IDE: an empty combo.
+    /// **The agents on the shelf**, filling it once if it was never filled: the
+    /// catalogue arrives after the load, so it is seeded where the list is READ.
     pub fn agents_on_shelf(&mut self) -> Vec<crawrad_agent::acp_registry::AcpAgentEntry> {
         let agents = crawrad_agent::acp_registry::search_registry("");
         if crawrad_agent::acp_shelf::seed_once(&agents, &mut self.acp_config) {

@@ -1478,6 +1478,7 @@ fn canvas_zoom_does_not_touch_document() {
         ("view.zoom_in", Zoom::In),
         ("view.zoom_out", Zoom::Out),
         ("view.zoom_reset", Zoom::Reset),
+        ("view.zoom_fit", Zoom::Fit),
     ] {
         let action = by_id(id).unwrap_or_else(|| panic!("{id} must be in catalogue"));
         assert_eq!(action.group, "View", "{id} switches neither file nor tab");
@@ -1497,7 +1498,28 @@ fn without_form_there_is_no_canvas_to_zoom() {
     // conclude IDE is broken.
     let (r, a) = (Registry::builtin(), Clipboard::default());
     let c = ctx_without_document(&r, &a);
-    for id in ["view.zoom_in", "view.zoom_out", "view.zoom_reset"] {
+    let mut game = ctx_without_document(&r, &a);
+    game.project.has_flow = true;
+    for id in [
+        "view.zoom_in",
+        "view.zoom_out",
+        "view.zoom_reset",
+        "view.zoom_fit",
+    ] {
+        assert!(!by_id(id).unwrap().enabled.allows(&c), "{id}");
+        let on_flow = by_id(id).unwrap().enabled.allows(&game);
+        assert!(on_flow, "{id}: the flow of a game zooms too");
+    }
+}
+
+#[test]
+fn a_game_offers_no_new_form() {
+    let (r, a) = (Registry::builtin(), Clipboard::default());
+    let mut c = ctx_without_document(&r, &a);
+    for id in ["file.new_form", "explorer.new_form"] {
+        c.project.has_flow = false;
+        assert!(by_id(id).unwrap().enabled.allows(&c), "{id}");
+        c.project.has_flow = true;
         assert!(!by_id(id).unwrap().enabled.allows(&c), "{id}");
     }
 }
@@ -3630,18 +3652,19 @@ fn submenu_rows_panels_and_scale() {
     }
 
     let scale = menu::submenu_rows(Menu::View, "Zoom", &c, KeymapScheme::Modern);
-    assert_eq!(scale.len(), 7, "Zoom should have 6 commands and 1 rule");
+    assert_eq!(scale.len(), 8, "Zoom should have 7 commands and 1 rule");
     let commands = scale.iter().filter(|r| !r.separator).count();
     let rules = scale.iter().filter(|r| r.separator).count();
-    assert_eq!(commands, 6);
+    assert_eq!(commands, 7);
     assert_eq!(rules, 1);
     assert_eq!(scale[0].action.as_deref(), Some("view.zoom_in"));
     assert_eq!(scale[1].action.as_deref(), Some("view.zoom_out"));
     assert_eq!(scale[2].action.as_deref(), Some("view.zoom_reset"));
-    assert!(scale[3].separator);
-    assert_eq!(scale[4].action.as_deref(), Some("view.ui_zoom_in"));
-    assert_eq!(scale[5].action.as_deref(), Some("view.ui_zoom_out"));
-    assert_eq!(scale[6].action.as_deref(), Some("view.ui_zoom_reset"));
+    assert_eq!(scale[3].action.as_deref(), Some("view.zoom_fit"));
+    assert!(scale[4].separator);
+    assert_eq!(scale[5].action.as_deref(), Some("view.ui_zoom_in"));
+    assert_eq!(scale[6].action.as_deref(), Some("view.ui_zoom_out"));
+    assert_eq!(scale[7].action.as_deref(), Some("view.ui_zoom_reset"));
 }
 
 #[test]

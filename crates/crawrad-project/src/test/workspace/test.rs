@@ -1761,6 +1761,23 @@ fn the_default_location_prefers_where_the_last_project_lives() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// The last project may be a member of a workspace: the folder above it is the project.
+#[test]
+fn the_default_location_is_never_inside_the_last_project() {
+    let root = std::env::temp_dir().join(format!("crawrad-default-member-{}", std::process::id()));
+    let projects = root.join("CrawRAD-Projects");
+    let member = projects.join("my_app").join("my_app");
+    std::fs::create_dir_all(&member).expect("the member");
+    for package in [projects.join("my_app"), member.clone()] {
+        std::fs::write(package.join("Cargo.toml"), "").expect("a manifest");
+    }
+
+    let offered = default_project_parent(None, Some(&member), None, None, None);
+    let _ = std::fs::remove_dir_all(&root);
+
+    assert_eq!(offered, Some(projects));
+}
+
 /// `Create` creates. A folder that does not exist yet is made, not answered with
 /// a file picker — the picker is what the folder button beside the field is for.
 #[test]

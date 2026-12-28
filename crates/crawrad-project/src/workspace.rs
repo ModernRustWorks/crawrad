@@ -2135,12 +2135,19 @@ pub fn default_project_parent(
     {
         return Some(c.to_path_buf());
     }
-    if let Some(r) = recent
-        && let Some(parent) = r.parent()
+    // Above every `Cargo.toml`: the recent one may be a member of a workspace, and the
+    // folder that holds it is then the project itself.
+    let beside = |r: &Path| {
+        let mut above = r.ancestors().skip(1);
+        above
+            .find(|dir| !dir.join("Cargo.toml").is_file())
+            .map(Path::to_path_buf)
+    };
+    if let Some(parent) = recent.and_then(beside)
         && parent.is_dir()
-        && !is_inside(parent, app_dir)
+        && !is_inside(&parent, app_dir)
     {
-        return Some(parent.to_path_buf());
+        return Some(parent);
     }
     if let Some(h) = home {
         return Some(h.join("CrawRAD-Projects"));
@@ -2638,6 +2645,13 @@ pub fn project_entry(root: &Path) -> Option<PathBuf> {
 /// Whether the project in `member` is a game: its scenes are in a `.crawflow`.
 pub fn has_flow(member: &Path) -> bool {
     !member_flows(member).is_empty()
+}
+
+/// Whether `path` is in the package of a game.
+pub fn in_a_game(path: &Path) -> bool {
+    let mut above = path.ancestors();
+    let package = above.find(|dir| dir.join("Cargo.toml").is_file());
+    package.is_some_and(has_flow)
 }
 
 pub(crate) fn member_flows(member: &Path) -> Vec<PathBuf> {

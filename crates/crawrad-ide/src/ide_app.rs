@@ -1,21 +1,7 @@
-//! CrawRAD Studio IDE in Native Makepad (`makepad-widgets` & `makepad-code-editor`).
+//! The window of CrawRAD: its state, and the events that reach it.
 //!
-//! Native GPU-accelerated IDE shell featuring:
-//! - Titlebar & Top Menu Bar (File, Edit, View, Project, Run, Help, Undo, Redo, Save, Run).
-//! - Centered Project Title and Top Status Badges (Preview, + AI, saved).
-//! - Leftmost modern Activity Rail (Files, Search, Source Control, Debug, Settings).
-//! - Left Dock: Collapsible Toolbox (with Filter and Categories: Additional, Standard, System),
-//!   Structure Object Tree (Form Hierarchy) and the Object Inspector.
-//! - Center Area: the `DesignCanvas` of the open form (which draws its own rulers) and
-//!   bottom Design / Code tabs.
-//! - Right Dock: Aefos AI panel — a **mockup**, marked as such on its own header;
-//!   it calls no model and the chat backend arrives in Phase 4.
-//! - Bottom Status Bar: Open file path, node count, selection status, revision indicator, and GUI framework.
-//!
-//! # Presentation shell
-//!
-//! Connects `.crawform` on disk to `DesignCanvas` and `crawrad-designer` (ADR 0027).
-//! Dispatches UI events, translates gestures, and hosts presentation components.
+//! It shows and asks. What the IDE knows lives in the other crates (ADR 0027, ADR 0043);
+//! the subjects of the window are the modules under `ide_app/`, all of one `impl IdeApp`.
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
@@ -168,6 +154,8 @@ mod events;
 mod explorer_actions;
 #[path = "ide_app/flow_canvas.rs"]
 mod flow_canvas;
+#[path = "ide_app/hints.rs"]
+mod hints;
 #[path = "ide_app/history.rs"]
 mod history;
 #[path = "ide_app/host_api.rs"]
@@ -580,6 +568,9 @@ pub struct IdeApp {
     /// Whether the open project has no form files.
     #[rust]
     project_without_form: bool,
+    /// Whether it is a game: scenes on a flow, and no forms.
+    #[rust]
+    project_is_game: bool,
     /// The project root and active file it was measured for: it reads the
     /// disk, so `sincronizar` measures again only when they change.
     #[rust]
@@ -870,21 +861,12 @@ pub struct IdeApp {
     /// What the "Recover unsaved work" dialog offers; empty, it is closed.
     #[rust]
     recover_offer: RecoveryOffer,
-    /// The Snap button's tooltip is on screen.
+    /// What the tooltip on the screen says.
     #[rust]
-    snap_hint: bool,
-    /// The inherited component whose badge has the tooltip.
-    #[rust]
-    badge_hint: Option<NodeId>,
-    /// The greyed Toolbox row whose reason is in the tooltip.
-    #[rust]
-    toolbox_hint: Option<usize>,
+    hint: Option<String>,
     /// The form check finding whose pin has the hover tip.
     #[rust]
     form_check_tip: Option<usize>,
-    /// The greyed menu row (submenu?, row) whose reason is in the tooltip.
-    #[rust]
-    menu_hint: Option<((bool, usize), String)>,
     /// `Rename`: put the cursor in the Name field when it is drawn.
     #[rust]
     name_focus_pending: bool,
@@ -976,14 +958,8 @@ pub struct IdeApp {
     /// [`IdeApp::barra_na_tela`].
     #[rust]
     pad_na_tela: Option<String>,
-    /// The top menu that is OPEN, if any.
-    ///
-    /// `Option` because having no menu open is the normal state, and clicking
-    /// the title of an open menu closes it — as in any menu bar.
-    /// Its content does not live here: it is reassembled from the catalog on every
-    /// draw (`menu::rows`), because `Action::habilitada` depends on
-    /// selection and document revision, which change underneath an
-    /// open menu.
+    /// The top menu that is OPEN, if any. Its rows are made again from the catalogue on
+    /// every draw (`menu::rows`): what is enabled changes underneath an open menu.
     #[rust]
     open_menu: Option<Aberto>,
     #[rust]
@@ -1009,14 +985,8 @@ pub struct IdeApp {
     /// the same line activates it instead of folding it again (owner, 13/11).
     #[rust]
     last_member_click: Option<(usize, std::time::Instant)>,
-    /// The panel the activity rail last put in front, or none.
-    ///
-    /// The rail used to toggle blind, and the question it asked -- is this
-    /// tab the selected one of SOME dock area -- is not the question a
-    /// person asks with the mouse. A panel left selected in an area nobody
-    /// is looking at counted as in front, so the first click hid something
-    /// invisible and the screen did not change. Measured on the running IDE
-    /// on 09/12/2026: it took two clicks.
+    /// The panel the activity rail last put in front, or none: a panel left
+    /// selected in an area nobody looks at does not count as in front.
     #[rust]
     rail_front: Option<Panel>,
     #[rust]
@@ -1192,7 +1162,8 @@ impl IdeApp {
 
     #[note("ide-app-ideapp-no-form-in-project")]
     pub(crate) fn no_form_in_project(&self) -> bool {
-        self.project_without_form && self.host.doc().is_none()
+        let bare = self.project_without_form || self.project_is_game;
+        bare && self.host.doc().is_none() && !self.scene_is_open()
     }
 
     /// Reads the project's locale codes from disk (`en` is the source, never a file).

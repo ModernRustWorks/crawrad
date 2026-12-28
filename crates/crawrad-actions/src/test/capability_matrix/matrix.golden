@@ -124,6 +124,7 @@ layout.delete_profile                    x    x       x       x    x        x
 view.zoom_in                             .    .       .       x    x        .    
 view.zoom_out                            .    .       .       x    x        .    
 view.zoom_reset                          .    .       .       x    x        .    
+view.zoom_fit                            .    .       .       x    x        .    
 view.ui_zoom_in                          x    x       x       x    x        x    
 view.ui_zoom_out                         x    x       x       x    x        x    
 view.ui_zoom_reset                       x    x       x       x    x        x    

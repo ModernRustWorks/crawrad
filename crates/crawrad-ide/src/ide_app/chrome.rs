@@ -1,11 +1,5 @@
-//! Chrome of the shell: language, title bar, menus, and panel tabs.
-//!
-//! What is WRITTEN to the screen and not read from the document — button label, panel
-//! title, menu item. Split from `ide_app.rs` on 2026-09-17, when the file
-//! exceeded ten thousand lines and the owner asked: *"create a folder and break this up"*.
-//!
-//! It is part of `impl IdeApp`, not a new type: the shell remains
-//! ONE, and the child module accesses its private fields.
+//! Chrome of the shell: language, title bar, menus and panel tabs: what is written on the
+//! screen and not read from the document.
 
 use super::*;
 use crawrad_note::note;
@@ -173,7 +167,7 @@ impl IdeApp {
 
     // A captioned command (Build, Run) is a `CrawradCaptionButton`: its button and
     // its glyph are children named `part`; every other command IS its button.
-    fn bar_widget(&self, c: toolbar::Command, part: LiveId) -> WidgetRef {
+    pub(super) fn bar_widget(&self, c: toolbar::Command, part: LiveId) -> WidgetRef {
         let id = LiveId::from_str(c.widget());
         // A command whose button DRAWS its icon (#181) has the same shape a
         // captioned one always had: the button is a child named `button`,
@@ -542,45 +536,9 @@ impl IdeApp {
         }
         self.open_menu = None;
         self.open_submenu = None;
-        if self.menu_hint.take().is_some() {
-            self.ui.tooltip(id!(ide_tooltip)).hide(cx);
-        }
+        self.drop_hint(cx);
         self.show_menu(cx);
         true
-    }
-
-    #[note("ide-app-chrome-ideapp-hint-menu-row")]
-    pub(super) fn hint_menu_row(&mut self, cx: &mut Cx, at: DVec2) {
-        let over = self.open_menu.and_then(|_| {
-            [(id!(menu_sub_popup), true), (id!(menu_popup), false)]
-                .into_iter()
-                .filter(|(_, sub)| !sub || self.open_submenu.is_some())
-                .find_map(|(panel, sub)| {
-                    let rect = self.ui.widget(panel).area().rect(cx);
-                    let rows = if sub {
-                        self.submenu_rows()
-                    } else {
-                        self.menu_rows()
-                    };
-                    let y = at.y - rect.pos.y - MENU_PADDING;
-                    let i = rect.contains(at).then(|| {
-                        menu::row_at(&rows, y, MENU_ROW_HEIGHT, MENU_SEPARATOR_HEIGHT)
-                    })??;
-                    let row = rows.get(i)?;
-                    let why = (!row.enabled && !row.separator)
-                        .then(|| self.refusal(row.action.as_deref()?, &row.args))??;
-                    Some(((sub, i), why))
-                })
-        });
-        if over.as_ref().map(|(k, _)| k) == self.menu_hint.as_ref().map(|(k, _)| k) {
-            return;
-        }
-        let tip = self.ui.tooltip(id!(ide_tooltip));
-        match &over {
-            Some((_, why)) => tip.show_with_options(cx, at + dvec2(12.0, 20.0), why),
-            None => tip.hide(cx),
-        }
-        self.menu_hint = over;
     }
 
     #[note("ide-app-chrome-ideapp-point-in-menu")]

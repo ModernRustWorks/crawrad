@@ -81,6 +81,9 @@ impl IdeApp {
 
     #[note("ide-app-view-state-ideapp-arm-tool")]
     pub fn arm_tool(&mut self, cx: &mut Cx, class_name: &str) {
+        if self.take_piece(cx, class_name) {
+            return;
+        }
         self.tool_armed = Some(class_name.to_string());
         self.status = Some(format!("{class_name} armed — click the form to place it"));
         self.sincronizar(cx);
@@ -242,6 +245,9 @@ impl IdeApp {
 
     #[note("ide-app-view-state-ideapp-linhas-da-paleta")]
     pub(super) fn linhas_da_paleta(&self) -> Vec<palette::Row> {
+        if self.scene_is_open() {
+            return palette::rows_of("Scene", &crawrad_host::flow_piece::TOOLBOX, &self.filtro);
+        }
         let families = crawrad_project::platforms::active_families();
         self.designer
             .registry

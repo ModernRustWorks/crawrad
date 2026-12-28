@@ -290,3 +290,31 @@ fn a_form_created_by_name_has_the_code_of_any_other_form() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_form_is_refused_in_a_game_and_nothing_is_written() {
+    let dir = std::env::temp_dir().join(format!("crawrad_game_form_{}", std::process::id()));
+    let src = dir.join("src");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(dir.join("Cargo.toml"), "[package]\nname = \"game\"\n").unwrap();
+    std::fs::write(dir.join("game.crawflow"), "{}").unwrap();
+    std::fs::write(src.join("main.rs"), "fn main() {}\n").unwrap();
+    let reg = crawrad_registry::Registry::builtin();
+
+    let refused = crate::creation::create_form_file(&src, &reg).err();
+    let named = crate::creation::create_named_form(&src, "FormScore").err();
+
+    assert_eq!(refused.as_deref(), Some(crate::creation::NO_FORM_IN_A_GAME));
+    assert_eq!(named, refused);
+    let left: Vec<_> = std::fs::read_dir(&src)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert_eq!(left, ["main.rs"]);
+    assert_eq!(
+        std::fs::read_to_string(src.join("main.rs")).unwrap(),
+        "fn main() {}\n"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

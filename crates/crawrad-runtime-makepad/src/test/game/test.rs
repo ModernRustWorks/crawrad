@@ -196,3 +196,20 @@ fn sketch_preserves_order_looks_and_clears() {
     sketch.clear();
     assert!(sketch.shapes().is_empty());
 }
+
+#[test]
+fn a_text_is_written_again_and_a_box_is_not() {
+    let white = vec4(1.0, 1.0, 1.0, 1.0);
+    let mut entity = Entity::rect(0.0, 0.0, 10.0, 10.0, white);
+    let before = entity.clone();
+    entity.set_text("COINS 1");
+    assert_eq!(entity, before);
+    let text = |said: &str| Look::Text {
+        text: said.to_string(),
+        size: 24.0,
+        color: white,
+    };
+    entity.look = text("COINS 0");
+    entity.set_text("COINS 1");
+    assert_eq!(entity.look, text("COINS 1"));
+}

@@ -122,3 +122,16 @@ fn web_blocks_dialogs_and_reports_reason_in_json() {
     assert_eq!(od_json["disabled"], "a web page has no native file dialog");
     assert_eq!(od_json["only"], serde_json::Value::Null);
 }
+
+#[test]
+fn a_toolbox_of_other_things_has_its_group_and_its_filter() {
+    let pieces = [("Shape", "Box"), ("Label", "Text")];
+    let rows = crate::palette::rows_of("Scene", &pieces, "");
+    assert_eq!(rows[0].text(), "Scene");
+    assert_eq!(rows[1].class(), Some("Shape"));
+    assert_eq!(rows[2].text(), "Text");
+    let found = crate::palette::rows_of("Scene", &pieces, " tex");
+    assert_eq!(found.len(), 2);
+    let none = crate::palette::rows_of("Scene", &pieces, "button");
+    assert_eq!(none, [crate::palette::Row::Empty]);
+}

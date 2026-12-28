@@ -1142,7 +1142,11 @@ impl SourceControlView {
 
     /// Writes the message box, for a caller that changed it elsewhere.
     pub fn set_message(&mut self, cx: &mut Cx, message: &str) {
-        self.view.text_input(id!(message)).set_text(cx, message);
+        let field = self.view.text_input(id!(message));
+        // Only when it changed: writing over what is being typed moves the caret.
+        if field.text() != message {
+            field.set_text(cx, message);
+        }
     }
 
     /// What the user did this frame.

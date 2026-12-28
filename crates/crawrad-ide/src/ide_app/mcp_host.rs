@@ -342,7 +342,7 @@ impl McpServer {
                     .as_ref()
                     .map(|(n, ..)| (n.as_ref(), sub_rows.as_slice()));
                 let open = app.open_menu.map(|m| format!("{m:?}"));
-                let hint = app.menu_hint.as_ref().map(|(_, why)| why.clone());
+                let hint = app.hint.clone().filter(|_| app.open_menu.is_some());
                 return view_tool::open_menu_result(
                     open,
                     app.menu_highlight(),
