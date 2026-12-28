@@ -208,7 +208,9 @@ pub fn generate_game(member: &Path) -> Option<Result<String, String>> {
             format!("the flow has problems: {}", all.join("; "))
         })?;
         crawrad_codegen::escrever(member, &files).map_err(|e| e.to_string())?;
-        Ok(format!("game generated from {}", flow_path.display()))
+        let mut said = format!("game generated from {}", flow_path.display());
+        said.push_str(&refreshed_note(member));
+        Ok(said)
     })();
     Some(made)
 }
@@ -652,13 +654,7 @@ pub fn write(destination: &Path, plan: Plan, pending: &mut dyn PendingEdits) -> 
                 plan.saved.as_deref(),
                 report_sentence(target, destination, &report),
             );
-            let unrefreshed = refresh_owned_dependencies(destination);
-            if !unrefreshed.is_empty() {
-                sentence.push_str(&format!(
-                    " Could not refresh the runtime paths in: {}.",
-                    unrefreshed.join(", ")
-                ));
-            }
+            sentence.push_str(&refreshed_note(destination));
             if let Some(note) = stale_note(&stale) {
                 sentence.push_str(&note);
             }
@@ -666,6 +662,19 @@ pub fn write(destination: &Path, plan: Plan, pending: &mut dyn PendingEdits) -> 
         }
         Err(e) => refusal(e),
     }
+}
+
+/// Refreshes what the project takes from CrawRAD, a form's or a game's alike, and says
+/// what could not be: nothing when all went well.
+fn refreshed_note(member: &Path) -> String {
+    let failed = refresh_owned_dependencies(member);
+    if failed.is_empty() {
+        return String::new();
+    }
+    format!(
+        " Could not refresh the runtime paths in: {}.",
+        failed.join(", ")
+    )
 }
 
 /// The runtime path dependencies are written once, at project creation, so a
