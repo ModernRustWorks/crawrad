@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["dusk_drive"]
+default-members = ["dusk_drive"]
+
+[patch.crates-io]
+makepad-platform = { path = "../../../vendor/makepad-platform" }
