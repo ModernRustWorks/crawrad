@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::serve_hover"
 tags: []
-signature: "fn serve_hover (& mut self , cx : & mut Cx)"
+signature: "pub (super) fn serve_hover (& mut self , cx : & mut Cx)"
 ---
 
 The mouse's rest and moves (from the editor) and the hover's answers.

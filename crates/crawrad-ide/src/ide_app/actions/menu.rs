@@ -4,6 +4,19 @@ use super::super::*;
 use crawrad_note::note;
 
 impl IdeApp {
+    /// With a menu of the bar open, passing over another opens it, as in any
+    /// Windows program: no second click.
+    pub(in super::super) fn menu_under(&mut self, cx: &mut Cx, at: DVec2) {
+        let Some(Aberto::Barra(open)) = self.open_menu else {
+            return;
+        };
+        let under = |m: &&menu::Menu| self.menu_button(**m).area().rect(cx).contains(at);
+        if let Some(m) = menu::Menu::ALL.iter().find(under).filter(|m| **m != open) {
+            (self.open_menu, self.open_submenu) = (Some(Aberto::Barra(*m)), None);
+            self.show_menu(cx);
+        }
+    }
+
     #[note("ide-app-actions-menu-ideapp-handle-menu-actions")]
     pub(in super::super) fn handle_menu_actions(&mut self, cx: &mut Cx, actions: &Actions) {
         let mut alternar = None;

@@ -34,7 +34,7 @@ impl IdeApp {
 
     #[note("ide-app-dialogs-notes-ideapp-raiz-do-projeto")]
     pub(in super::super) fn raiz_do_projeto(&self) -> PathBuf {
-        self.alvo_do_cargo()
+        self.cargo_root_and_member()
             .map(|(r, _)| r)
             .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
     }
@@ -217,7 +217,7 @@ impl IdeApp {
     pub(in super::super) fn pump_doctest(&mut self, cx: &mut Cx) {
         if self.doctest.poll(self.nota.as_mut()) {
             self.draw_note(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
     }
 

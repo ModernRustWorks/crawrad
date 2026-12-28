@@ -24,7 +24,7 @@ fn the_mode_cell_tells_the_truth_about_a_read_only_view() {
 /// screen, with nothing failing.
 #[test]
 fn the_three_cells_do_not_share_a_slot() {
-    assert_eq!(SLOTS.len(), 6, "the editor footer has six cells");
+    assert_eq!(SLOTS.len(), 7, "the editor footer has seven cells");
     let fonte = include_str!("../../ide_app/editor/footer.rs");
     for nome in [
         "lbl_caret",
@@ -33,6 +33,7 @@ fn the_three_cells_do_not_share_a_slot() {
         "lbl_spaces",
         "lbl_encoding",
         "lbl_language",
+        "lbl_release",
     ] {
         assert_eq!(
             fonte.matches(nome).count(),
@@ -68,4 +69,42 @@ fn a_real_file_is_read_from_its_bytes() {
     let e = file_encoding(Some(&p));
     let _ = std::fs::remove_file(&p);
     assert_eq!(e.label(), "UTF-8 BOM  CRLF");
+}
+
+/// **A window nobody touches draws nothing**, with a code file open.
+///
+/// The footer wrote its cells at every event, writing asks for a drawing, and a
+/// drawing is an event: the IDE drew itself without end, a whole processor with
+/// nobody near it (#535). The mouse passing over is held to the same rule.
+#[test]
+fn an_event_that_changes_nothing_asks_for_no_drawing() {
+    use makepad_widgets::*;
+
+    let (mut cx, mut app) = crate::ide_app::tests::create_test_ide_app();
+    let file = std::env::temp_dir().join(format!("crawrad-idle-{}.rs", std::process::id()));
+    std::fs::write(&file, "fn main() {\n    let one = 1;\n}\n").expect("write fixture");
+    app.abrir_no_editor(&mut cx, file.clone());
+
+    let all = || {
+        Event::Draw(DrawEvent {
+            redraw_all: true,
+            ..DrawEvent::default()
+        })
+    };
+    app.handle_event(&mut cx, &all());
+    app.ui.redraw(&mut cx);
+    assert!(
+        cx.new_draw_event.will_redraw(),
+        "nothing was drawn here, so this test would not see a drawing asked for"
+    );
+    // A few rounds for what follows the opening: the caret, the colours.
+    for _ in 0..4 {
+        app.handle_event(&mut cx, &Event::Signal);
+        app.handle_event(&mut cx, &all());
+    }
+    cx.new_draw_event = DrawEvent::default();
+    app.handle_event(&mut cx, &Event::Signal);
+    let asked = cx.new_draw_event.will_redraw();
+    let _ = std::fs::remove_file(&file);
+    assert!(!asked, "an event that changed nothing asked for a drawing");
 }

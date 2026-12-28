@@ -56,6 +56,6 @@ impl IdeApp {
             }
             None => panel.set_visible(cx, false),
         }
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 }

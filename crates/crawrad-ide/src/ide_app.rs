@@ -301,14 +301,8 @@ use packages::model::PackageManagerState as PackageStore;
 #[note("ide-app-audiosessioninstance")]
 pub type AudioSessionInstance = crawrad_audio::AudioSession<crawrad_audio::CpalAudioRecorder>;
 pub type ShrinkDialog = crawrad_project::release_size::ShrinkDialog;
-/// (code file, desktop root) and what they measure: (member, group root).
-type CodePlace = (
-    Option<PathBuf>,
-    Option<PathBuf>,
-    Option<PathBuf>,
-    Option<PathBuf>,
-);
-type CodePlaceCell = std::cell::RefCell<CodePlace>;
+type Places = crawrad_project::project_place::Places;
+type BulbAt = Option<(bool, f64, f64)>;
 type ExplorerTarget = Option<(std::path::PathBuf, bool)>;
 type ExplorerRects = Vec<(usize, Rect)>;
 type ExplorerDrawn = serde_json::Value;
@@ -531,7 +525,10 @@ pub struct IdeApp {
     lsp_shown: (LspCell, String),
     /// The frame that turns the busy pill's arc.
     #[rust]
-    lsp_spin: NextFrame,
+    lsp_spin: Timer,
+    /// The light bulb on screen: whether it has a preferred fix, and where.
+    #[rust]
+    bulb_at: BulbAt,
     #[rust]
     goto_dialog_aberto: bool,
     #[rust]
@@ -575,9 +572,9 @@ pub struct IdeApp {
     /// disk, so `sincronizar` measures again only when they change.
     #[rust]
     project_kind_key: (Option<PathBuf>, Option<PathBuf>),
-    /// Where the code file in front lives, see `code_file_place`.
+    /// Where the files in front live.
     #[rust]
-    code_file_place: CodePlaceCell,
+    places: Places,
     /// The dialog was just opened or its base changed: refill the name and preview.
     #[rust]
     inherit_form_fresh: bool,
@@ -1103,6 +1100,12 @@ pub struct IdeApp {
     /// Is the user dragging a panel splitter?
     #[rust]
     arrastando_divisor: bool,
+    /// Four times a second: what was answered by who does not wake the window.
+    #[rust]
+    pulse: Timer,
+    /// A button of the mouse is down.
+    #[rust]
+    mouse_down: bool,
     /// The resize cursor is ours to take back when the mouse leaves the divisor.
     #[rust]
     cursor_on_divisor: bool,

@@ -249,7 +249,7 @@ impl IdeApp {
             dlg.text_input(id!(rename_input))
                 .set_text(cx, &self.nav.rename.new.clone());
         }
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-rename-ideapp-focus-rename")]

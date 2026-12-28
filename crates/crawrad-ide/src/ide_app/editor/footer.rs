@@ -15,6 +15,7 @@ pub(super) const SLOTS: &[&[LiveId]] = &[
     id!(editor_status_bar.lbl_spaces),
     id!(editor_status_bar.lbl_encoding),
     id!(editor_status_bar.lbl_language),
+    id!(editor_status_bar.lbl_release),
 ];
 
 #[cfg(test)]
@@ -64,35 +65,32 @@ impl IdeApp {
     pub(super) fn escrever_rodape_do_editor(&mut self, cx: &mut Cx) {
         let mostrar = self.host.center().is_text();
         let panel = self.painel(Panel::Design);
-        panel.view(id!(editor_status_bar)).set_visible(cx, mostrar);
-        panel
-            .view(id!(editor_breadcrumbs_bar))
-            .set_visible(cx, mostrar);
-        panel
-            .view(id!(center_tabs_spacer))
-            .set_visible(cx, !mostrar);
+        for (bar, on) in [
+            (id!(editor_status_bar), mostrar),
+            (id!(editor_breadcrumbs_bar), mostrar),
+            (id!(center_tabs_spacer), !mostrar),
+        ] {
+            panel.view(bar).set_visible(cx, on);
+        }
         if !mostrar {
             return;
         }
-        self.escrever_breadcrumbs_do_editor(cx);
-        let rel_text = self.build.status_text().unwrap_or_default();
-        let panel = self.painel(Panel::Design);
-        panel
-            .label(id!(editor_status_bar.lbl_release))
-            .set_text(cx, &rel_text);
-        panel
-            .widget(id!(editor_status_bar.lbl_release))
-            .set_visible(cx, !rel_text.is_empty());
-        let celulas = self.celulas_do_editor(cx);
+        let mut celulas = self.celulas_do_editor(cx);
+        celulas.push(self.build.status_text().unwrap_or_default());
+        // Not a cell: the breadcrumbs above say which file these belong to.
+        let file = self.abas.active_file();
+        celulas.push(file.map_or_else(String::new, |f| f.to_string_lossy().into_owned()));
         if celulas == self.rodape_do_editor_na_tela {
             return;
         }
+        self.escrever_breadcrumbs_do_editor(cx);
         for (slot, texto) in SLOTS.iter().zip(&celulas) {
-            let panel = self.painel(Panel::Design);
             panel.label(slot).set_text(cx, texto);
             // An empty cell (Modified on a clean file) leaves no gap behind.
             panel.widget(slot).set_visible(cx, !texto.is_empty());
         }
+        // A cell that was never drawn cannot ask for its own drawing.
+        panel.view(id!(editor_status_bar)).redraw(cx);
         self.rodape_do_editor_na_tela = celulas;
     }
 

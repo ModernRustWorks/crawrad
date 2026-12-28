@@ -385,7 +385,7 @@ impl IdeApp {
         let found = answer.outcome.unwrap_or_default().into_iter();
         let found = found.map(|s| (s.name, s.container, s.file, s.line).into());
         if self.nav.links.answered(answer.ticket, found.collect()) {
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
     }
 
@@ -426,11 +426,11 @@ impl IdeApp {
                 }
             }
         });
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-lsp-service-ideapp-serve-hover")]
-    fn serve_hover(&mut self, cx: &mut Cx) {
+    pub(super) fn serve_hover(&mut self, cx: &mut Cx) {
         use crawrad_host::hover_card::Anchor;
         let view = self.code_view();
         let Some(mut cv) = view.borrow_mut::<CodeView>() else {
@@ -514,7 +514,7 @@ impl IdeApp {
             Outcome::Nothing if by_key => self.status = Some("No hover information here".into()),
             _ => {}
         }
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-lsp-service-ideapp-place-card")]
@@ -526,14 +526,17 @@ impl IdeApp {
         size: (f64, f64),
     ) {
         let container = self.painel(Panel::Design).view(id!(code_container));
-        let origin = container.area().rect(cx).pos;
-        let window = self.ui.area().rect(cx);
-        let w = (window.pos.x, window.pos.y, window.size.x, window.size.y);
+        // Inside the editor, not the window: past its edge the card is cut.
+        let Rect {
+            pos: origin,
+            size: room,
+        } = container.area().rect(cx);
+        let w = (origin.x, origin.y, room.x, room.y);
         let (x, y) = crawrad_host::hover_card::place(anchor, size, w);
         let (x, y) = (x - origin.x, y - origin.y);
         card.apply_over(cx, live! { margin: { left: (x), top: (y) } });
         card.set_visible(cx, true);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-lsp-service-ideapp-hover-box")]
@@ -548,7 +551,7 @@ impl IdeApp {
         if was {
             let card = self.hover_box();
             card.set_visible(cx, false);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
         was
     }
@@ -601,7 +604,7 @@ impl IdeApp {
                 }
             },
         );
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-lsp-service-ideapp-navigate")]
@@ -692,24 +695,24 @@ impl IdeApp {
         let icon = self.ui.view(id!(bottom_status_bar.cell_lsp.lsp_icon));
         icon.apply_over(cx, live! { draw_bg: { phase: (phase) } });
         icon.redraw(cx);
-        if cell.phase == LspPhase::Busy {
-            self.lsp_spin = cx.new_next_frame();
+        if cell.phase == LspPhase::Busy && self.lsp_shown.0.phase != LspPhase::Busy {
+            self.lsp_spin = cx.start_timeout(lsp_cell::SPIN_STEP);
         }
         self.lsp_shown = (cell, shown);
         self.refresh_footer(cx);
     }
 
     #[note("ide-app-lsp-service-ideapp-spin-lsp-icon")]
-    pub(super) fn spin_lsp_icon(&mut self, cx: &mut Cx, event: &Event) {
-        if let Some(frame) = self.lsp_spin.is_event(event)
-            && self.lsp_shown.0.phase == LspPhase::Busy
-        {
-            let turn = lsp_cell::turn(frame.time);
+    pub(super) fn spin_lsp_icon(&mut self, cx: &mut Cx, event: &Event) -> bool {
+        let ours = self.lsp_spin.is_event(event).is_some();
+        if ours && self.lsp_shown.0.phase == LspPhase::Busy {
+            let turn = lsp_cell::turn(cx.seconds_since_app_start());
             let icon = self.ui.view(id!(bottom_status_bar.cell_lsp.lsp_icon));
             icon.apply_over(cx, live! { draw_bg: { turn: (turn) } });
             icon.redraw(cx);
-            self.lsp_spin = cx.new_next_frame();
+            self.lsp_spin = cx.start_timeout(lsp_cell::SPIN_STEP);
         }
+        ours
     }
 
     #[note("ide-app-lsp-service-ideapp-squiggles-json")]

@@ -30,7 +30,7 @@ impl IdeApp {
                 dlg.text_input(id!(rename_input)).set_text(cx, &p.text);
             }
         }
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     pub(super) fn focus_name_prompt(&mut self, cx: &mut Cx) {

@@ -152,11 +152,11 @@ impl IdeApp {
             .text_input(id!(toolbox_filter.filter_input));
         if let Some(texto) = campo.changed(actions) {
             self.filtro = texto;
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
         if campo.escaped(actions) && !self.filtro.is_empty() {
             self.set_toolbox_filter(cx, &"".into());
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
 
         let toolbox = self
@@ -306,7 +306,7 @@ impl IdeApp {
             if descartar {
                 self.edicao = None;
                 self.edicao_de_evento = None;
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
             if confirmar {
                 self.confirmar_edicao(cx);

@@ -101,22 +101,10 @@ impl IdeApp {
     #[note("ide-app-comp-rename-poll")]
     pub(super) fn poll_component_rename(&mut self, cx: &mut Cx) {
         let Some(ticket) = self.component_rename_ticket else {
-            let due = self
-                .component_rename
-                .as_ref()
-                .and_then(|cr| cr.retry_at)
-                .map(|at| std::time::Instant::now() >= at);
-            match due {
-                Some(true) => {
-                    if let Some(cr) = self.component_rename.as_mut() {
-                        cr.retry_at = None;
-                    }
-                    let _ = self.ask_component_refs();
-                }
-                Some(false) => {
-                    cx.new_next_frame();
-                }
-                None => {}
+            let past = |at: &mut std::time::Instant| std::time::Instant::now() >= *at;
+            let asking = self.component_rename.as_mut();
+            if asking.and_then(|cr| cr.retry_at.take_if(past)).is_some() {
+                let _ = self.ask_component_refs();
             }
             return;
         };
@@ -156,7 +144,7 @@ impl IdeApp {
             // rust-analyzer still loading: ask again in 2 s while the card is up.
             if !answered && cr.needs_card() {
                 cr.retry_at = Some(std::time::Instant::now() + std::time::Duration::from_secs(2));
-                cx.new_next_frame();
+                cx.start_timeout(2.05);
                 return self.draw_component_rename(cx);
             }
             if !cr.needs_card() {
@@ -221,7 +209,7 @@ impl IdeApp {
         dlg.check_box(id!(check_refs)).set_active(cx, refs_active);
         dlg.label(id!(detail_refs)).set_text(cx, &cr.refs_line());
 
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-comp-rename-atender")]

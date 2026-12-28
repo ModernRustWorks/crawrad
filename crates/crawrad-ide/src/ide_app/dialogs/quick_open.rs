@@ -134,7 +134,7 @@ impl IdeApp {
             (Some(_), None) => self.status = Some("Link item needs rust-analyzer".into()),
             _ => {}
         }
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-dialogs-quick-open-ideapp-pick-link")]
@@ -235,7 +235,7 @@ impl IdeApp {
                 self.quick_open_filtrados =
                     filter_files(&self.quick_open_arquivos, &self.quick_open_filtro);
             }
-            self.ui.redraw(cx);
+            cx.redraw_all();
             return;
         }
 

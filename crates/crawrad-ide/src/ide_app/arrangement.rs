@@ -81,7 +81,7 @@ impl IdeApp {
         }
         self.restore_root_if_lost(cx);
         self.escrever_rotulos_das_abas(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-arrangement-ideapp-restore-root-if-lost")]
@@ -160,7 +160,7 @@ impl IdeApp {
             Panel::FormCheck => self.paint_form_check(cx),
             _ => {}
         }
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-arrangement-ideapp-reconstruir-painel-no-arranjo")]
@@ -183,7 +183,7 @@ impl IdeApp {
         self.dock().close_tab(cx, layout::tab_of(p));
         self.settle(cx, p, &before);
         self.paint_area_tabs(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-arrangement-ideapp-mover-painel")]
@@ -233,7 +233,7 @@ impl IdeApp {
             self.drop_panel(cx, p, at);
             self.dock().select_tab(cx, tab);
             self.paint_area_tabs(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
         ours
     }
@@ -262,7 +262,7 @@ impl IdeApp {
         self.dock()
             .drop_move(cx, destino.center(), layout::tab_of(p));
         self.dock().select_tab(cx, layout::tab_of(p));
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-arrangement-ideapp-grupo-padrao")]
@@ -277,7 +277,7 @@ impl IdeApp {
     #[note("ide-app-arrangement-ideapp-restaurar-arranjo")]
     pub(super) fn restaurar_arranjo(&mut self, cx: &mut Cx) {
         self.load_state(cx, Self::arranjo_padrao());
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-arrangement-ideapp-repovoar-paineis")]

@@ -56,7 +56,7 @@ impl IdeApp {
             Pump::Open => self.open_environment(cx),
             Pump::Redraw if self.environment_open => {
                 self.draw_environment(cx);
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
             _ => {}
         }

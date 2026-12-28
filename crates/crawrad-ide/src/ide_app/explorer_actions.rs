@@ -28,29 +28,14 @@ impl IdeApp {
 
     pub(crate) fn membro(&self) -> Option<std::path::PathBuf> {
         (self.explorer_document().as_deref())
-            .and_then(crawrad_project::workspace::document_member)
-            .or_else(|| self.code_file_place().2)
+            .and_then(|f| self.places.of(f).0)
+            .or_else(|| self.places.of(&self.active_file_path()?).0)
             .or_else(|| crawrad_project::active_project::active_member_folder(&self.raiz()?))
     }
 
     fn explorer_document(&self) -> Option<std::path::PathBuf> {
         let flow = self.flow_doc.as_ref().map(|d| d.path.as_path());
         self.host.active_file().or(flow).map(|p| p.to_path_buf())
-    }
-
-    #[note("ide-app-explorer-actions-ideapp-code-file-place")]
-    fn code_file_place(&self) -> CodePlace {
-        let key = (self.active_file_path(), self.desktop_root.clone());
-        let cached = self.code_file_place.borrow().clone();
-        if (&cached.0, &cached.1) == (&key.0, &key.1) {
-            return cached;
-        }
-        let file = key.0.as_deref();
-        let root = file.and_then(explorer::group_root_of);
-        let member = file.and_then(crawrad_project::workspace::document_member);
-        let place = (key.0, key.1, member, root);
-        *self.code_file_place.borrow_mut() = place.clone();
-        place
     }
 
     #[note("ide-app-explorer-actions-ideapp-follow-project-framework")]
@@ -69,10 +54,9 @@ impl IdeApp {
 
     #[note("ide-app-explorer-actions-ideapp-raiz")]
     pub(crate) fn raiz(&self) -> Option<std::path::PathBuf> {
-        let (_, desktop, _, root) = self.code_file_place();
-        let host = self.host.active_file().and_then(explorer::group_root_of);
-        host.or(root)
-            .or(desktop)
+        let host = self.host.active_file().and_then(|f| self.places.of(f).1);
+        host.or_else(|| self.places.of(&self.active_file_path()?).1)
+            .or_else(|| self.desktop_root.clone())
             .map(|r| explorer::group_of_member(&r))
     }
 
@@ -103,15 +87,12 @@ impl IdeApp {
     }
 
     /// The workspace the open file belongs to, and the member inside it.
-    fn cargo_root_and_member(&self) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
+    pub(crate) fn cargo_root_and_member(&self) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
         let form = self.host.active_file().filter(|f| is_form(f));
         let file = form.map(Into::into).or_else(|| self.active_file_path());
-        let file = file.as_deref();
-        let root = file
-            .and_then(explorer::group_root_of)
-            .or_else(|| self.desktop_root.clone())?;
-        let membro = file
-            .and_then(crawrad_project::workspace::document_member)
+        let (member, root) = file.map(|f| self.places.of(&f)).unwrap_or_default();
+        let root = root.or_else(|| self.desktop_root.clone())?;
+        let membro = member
             .or_else(|| crawrad_project::active_project::active_member_folder(&root))
             .unwrap_or(root.clone());
         Some((root, membro))
@@ -220,7 +201,7 @@ impl IdeApp {
             Err(why) => self.status = Some(why),
         }
         self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     pub(super) fn create_new_folder(&mut self, cx: &mut Cx, p: Option<&std::path::Path>) {
@@ -293,7 +274,7 @@ impl IdeApp {
             .item(layout::tab_of(Panel::Explorer))
             .portal_list(id!(explorer_body.explorer_list))
             .redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-explorer-actions-ideapp-aplicar-comando-do-inspector")]
@@ -366,7 +347,7 @@ impl IdeApp {
         self.painel(Panel::Inspector)
             .portal_list(id!(inspector_panel.inspector_list))
             .redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-explorer-actions-ideapp-linhas-dos-pacotes")]

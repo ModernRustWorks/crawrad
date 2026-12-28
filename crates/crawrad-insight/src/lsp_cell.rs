@@ -86,6 +86,10 @@ impl LspCell {
     }
 }
 
+/// Seconds between two steps of the turning icon: smooth to the eye, and not a
+/// whole frame of the IDE for each one the screen can show.
+pub const SPIN_STEP: f64 = 0.06;
+
 #[note("lsp-cell-turn")]
 pub fn turn(seconds: f64) -> f64 {
     (seconds / 0.9).rem_euclid(1.0)

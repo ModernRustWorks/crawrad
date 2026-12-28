@@ -42,7 +42,7 @@ impl IdeApp {
             says.set_text(cx, &dialog.says());
             dlg.button(id!(clone_ok)).set_text(cx, dialog.button());
         }
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     /// Gives the address the keyboard, and reads what git said.

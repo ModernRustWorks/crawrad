@@ -5,8 +5,8 @@ use super::super::*;
 impl IdeApp {
     pub(in super::super) fn draw_build_run(&mut self, cx: &mut Cx) {
         let at_work = self.build.at_work();
-        let target = self.alvo_do_cargo().map(|(r, _)| r.join("target"));
         let content = at_work.and_then(|(mode, since)| {
+            let target = self.cargo_root_and_member().map(|(r, _)| r.join("target"));
             let (run, passed) = (self.build.run(mode)?, since.elapsed());
             let content = crawrad_project::build_dialog::dialog_content;
             Some(content(run, target.as_deref(), passed))

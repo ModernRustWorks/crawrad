@@ -47,7 +47,7 @@ impl IdeApp {
         }
         let panics = self.mark_panics(&mut doc);
         doc.set_line_messages(&panics);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     // --- SELECTION AND WHAT THE UI REPORTS ABOUT IT ---
@@ -379,17 +379,9 @@ impl IdeApp {
 
     #[note("ide-app-view-state-ideapp-mouse-no-divisor")]
     pub(super) fn mouse_no_divisor(&self, cx: &mut Cx, pos: DVec2) -> bool {
-        let center_rect = self
-            .dock()
-            .item(layout::tab_of(Panel::Design))
-            .area()
-            .rect(cx);
-        let arranjo = self.arranjo();
-        let left_open = self.painel_a_vista(&arranjo, Panel::Components)
-            || self.painel_a_vista(&arranjo, Panel::Explorer)
-            || self.painel_a_vista(&arranjo, Panel::Inspector);
-        let right_open = self.painel_a_vista(&arranjo, Panel::Chat)
-            || self.painel_a_vista(&arranjo, Panel::Packages);
-        crawrad_runtime_makepad::canvas::on_center_divider(center_rect, pos, left_open, right_open)
+        let center = self.painel(Panel::Design).area().rect(cx);
+        // A divider is inside the dock: with nothing at a side, that side has none.
+        self.dock().area().rect(cx).contains(pos)
+            && crawrad_runtime_makepad::canvas::on_center_divider(center, pos, true, true)
     }
 }

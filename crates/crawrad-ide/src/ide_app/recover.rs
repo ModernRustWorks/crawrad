@@ -51,7 +51,7 @@ impl IdeApp {
     pub(super) fn draw_recover(&mut self, cx: &mut Cx) {
         let open = !self.recover_offer.rows.is_empty();
         self.show_veil(cx, id!(recover_dialog), open);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-recover-ideapp-handle-recover-dialog")]

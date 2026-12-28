@@ -227,7 +227,7 @@ impl IdeApp {
             exp_item
                 .portal_list(id!(explorer_body.explorer_list))
                 .redraw(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
         if create.as_ref().is_some_and(|c| c.0 == 4) {
             let documento = self.host.active_file();
@@ -237,7 +237,7 @@ impl IdeApp {
             exp_item
                 .portal_list(id!(explorer_body.explorer_list))
                 .redraw(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
     }
 }
