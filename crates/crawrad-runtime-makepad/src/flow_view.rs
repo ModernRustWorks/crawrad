@@ -6,6 +6,8 @@ use crawrad_note::note;
 use makepad_widgets::*;
 
 use crate::canvas::{DrawCaixa, DrawDot, DrawRisca, DrawSelo, DrawSeta};
+use crate::canvas_pane::Pane;
+use crate::field_view::{CrawradFieldViewRef, CrawradFieldViewWidgetExt};
 
 const GRID_STEP: f64 = 20.0;
 const NODE_HEADER_H: f64 = 30.0;
@@ -20,27 +22,15 @@ pub(crate) const ZOOM_MIN: f64 = 0.1;
 pub(crate) const ZOOM_MAX: f64 = 4.0;
 /// Around the flow when all of it is shown.
 const FIT_MARGIN: f64 = 24.0;
-/// The nearest two dots of the grid are drawn on the screen.
-const GRID_MIN: f64 = 12.0;
 
 live_design! {
     link crawrad;
     use link::widgets::*;
     use link::theme::*;
     use crate::canvas::*;
+    use crate::field_view::*;
 
     pub CrawradFlowViewBase = {{CrawradFlowView}} {}
-
-    FlowSmallButton = <Button> {
-        width: Fit, height: 24.0,
-        padding: { left: 8.0, right: 8.0, top: 2.0, bottom: 2.0 },
-        draw_bg: {
-            color: #2b2d30, color_hover: #35373b, color_down: #3c3f41,
-            border_color_1: #4a4d52, border_color_2: #4a4d52,
-        }
-        draw_text: { color: #dfe1e5, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }
-        text: ""
-    }
 
     pub CrawradFlowView = <CrawradFlowViewBase> {
         width: Fill, height: Fill,
@@ -85,6 +75,9 @@ live_design! {
             show_bg: true,
             draw_bg: { color: #1b1d23 }
         }
+
+        // The scene that is open, in the place of the flow.
+        field = <CrawradFieldView> { visible: false }
     }
 }
 
@@ -149,22 +142,17 @@ pub struct CrawradFlowView {
     #[rust]
     picture: FlowPicture,
     #[rust]
-    pan_x: f64,
-    #[rust]
-    pan_y: f64,
-    #[rust]
     dragging: bool,
     #[rust]
     drag_start: DVec2,
     #[rust]
-    pan_start: (f64, f64),
+    pan_start: DVec2,
     #[rust]
     node_drag: Option<NodeDrag>,
     #[rust]
     link_drag: Option<LinkDrag>,
-    /// How large the flow is drawn; the pan is in pixels of the screen.
-    #[rust(1.0)]
-    scale: f64,
+    #[rust]
+    pane: Pane,
 }
 
 /// Clamps canvas pan `(pan_x, pan_y)` so the picture never leaves the viewport.
@@ -181,7 +169,7 @@ pub fn clamp_pan(pan_x: f64, pan_y: f64, extent: (f64, f64), viewport: (f64, f64
 }
 
 /// The next of the designer's steps of zoom.
-fn next_zoom(now: f64, nearer: bool) -> f64 {
+pub(crate) fn next_zoom(now: f64, nearer: bool) -> f64 {
     f64::from(crawrad_runtime::adjacent_zoom(now as f32, nearer))
 }
 
@@ -192,12 +180,12 @@ fn draw_round(pill: &mut DrawSelo, cx: &mut Cx2d, at: DVec2, radius: f64) {
 }
 
 /// The pan that keeps the point under `at` still when the zoom goes from `old` to `new`.
-fn zoomed_pan(pan: DVec2, at: DVec2, old: f64, new: f64) -> DVec2 {
+pub(crate) fn zoomed_pan(pan: DVec2, at: DVec2, old: f64, new: f64) -> DVec2 {
     (at + pan) / old * new - at
 }
 
 /// The zoom that shows `size` whole in `room`, never larger than its own size.
-fn fit_zoom(size: DVec2, room: DVec2) -> f64 {
+pub(crate) fn fit_zoom(size: DVec2, room: DVec2) -> f64 {
     let room = room - dvec2(FIT_MARGIN, FIT_MARGIN) * 2.0;
     (room.x / size.x.max(1.0))
         .min(room.y / size.y.max(1.0))
@@ -208,8 +196,26 @@ impl CrawradFlowView {
     /// Replaces the displayed [`FlowPicture`] and schedules a redraw.
     #[note("flow-view-set-picture")]
     pub fn set_picture(&mut self, cx: &mut Cx, picture: FlowPicture) {
+        let (field, open) = (self.field(), picture.field.is_some());
+        if let Some(scene) = picture.field.clone() {
+            field.set_picture(cx, scene);
+        }
+        if field.is_visible() != open {
+            field.set_visible(cx, open);
+            self.view.view(id!(bar)).set_visible(cx, !open);
+            self.view.view(id!(canvas_pane)).set_visible(cx, !open);
+        }
         self.picture = picture;
         self.redraw(cx);
+    }
+
+    fn field(&self) -> CrawradFieldViewRef {
+        self.view.crawrad_field_view(id!(field))
+    }
+
+    /// The field of the open scene, when that is what is shown.
+    fn open_field(&self) -> Option<CrawradFieldViewRef> {
+        self.picture.field.as_ref().map(|_| self.field())
     }
 
     /// Draws the flow at `scale`, keeping what is under `at` where it is; with no
@@ -217,12 +223,13 @@ impl CrawradFlowView {
     #[note("flow-view-set-zoom")]
     pub fn set_zoom(&mut self, cx: &mut Cx, scale: f64, at: Option<DVec2>) {
         let rect = self.view.view(id!(canvas_pane)).area().rect(cx);
-        let at = at.unwrap_or(rect.pos + rect.size * 0.5) - rect.pos;
-        let scale = scale.clamp(ZOOM_MIN, ZOOM_MAX);
-        let pan = zoomed_pan(dvec2(self.pan_x, self.pan_y), at, self.scale, scale);
-        self.scale = scale;
-        self.pan_to(rect, pan);
-        let said = format!("{:.0}%", scale * 100.0);
+        self.pane.scale_to(rect, scale, at, self.picture.extent());
+        self.zoomed(cx);
+    }
+
+    /// Says the new zoom on the bar, and to who draws the status.
+    fn zoomed(&mut self, cx: &mut Cx) {
+        let said = format!("{:.0}%", self.pane.scale * 100.0);
         self.view.button(id!(bar.btn_zoom_val)).set_text(cx, &said);
         let (uid, path) = (self.widget_uid(), HeapLiveIdPath::default());
         cx.widget_action(uid, &path, FlowViewAction::Zoomed);
@@ -240,27 +247,9 @@ impl CrawradFlowView {
         if rect.size.x <= 0.0 || rect.size.y <= 0.0 {
             return;
         }
-        let fit = fit_zoom(dvec2(right - left, bottom - top), rect.size);
-        self.set_zoom(cx, fit, None);
-        let middle = dvec2(left + right, top + bottom) * 0.5 * self.scale;
-        self.pan_to(rect, middle - rect.size * 0.5);
-    }
-
-    fn pan_to(&mut self, rect: Rect, pan: DVec2) {
-        let extent = self.picture.extent();
-        let extent = (extent.0 * self.scale, extent.1 * self.scale);
-        (self.pan_x, self.pan_y) = clamp_pan(pan.x, pan.y, extent, (rect.size.x, rect.size.y));
-    }
-
-    /// Where a point of the flow is on the screen.
-    fn shown_at(&self, rect: Rect, x: f64, y: f64) -> DVec2 {
-        rect.pos + dvec2(x, y) * self.scale - dvec2(self.pan_x, self.pan_y)
-    }
-
-    /// The point of the flow under a point of the screen.
-    fn flow_at(&self, rect: Rect, at: DVec2) -> (f64, f64) {
-        let p = (at - rect.pos + dvec2(self.pan_x, self.pan_y)) / self.scale;
-        (p.x, p.y)
+        let (from, to) = (dvec2(left, top), dvec2(right, bottom));
+        self.pane.fit(rect, from, to, self.picture.extent());
+        self.zoomed(cx);
     }
 
     fn draw_canvas(&mut self, cx: &mut Cx2d, rect: Rect) {
@@ -270,23 +259,9 @@ impl CrawradFlowView {
 
         // 1. Dotted grid (#ffffff14 every 20 px)
         self.draw_dot.cor = vec4(0.204, 0.216, 0.251, 1.0); // #34373f
-        let mut step = GRID_STEP * self.scale;
-        while step < GRID_MIN {
-            step *= 2.0;
-        }
-        let (first_x, first_y) = (
-            step - self.pan_x.rem_euclid(step),
-            step - self.pan_y.rem_euclid(step),
-        );
-        let (mut x, size) = (first_x % step, dvec2(2.0, 2.0));
-        while x < rect.size.x {
-            let mut y = first_y % step;
-            while y < rect.size.y {
-                let pos = rect.pos + dvec2(x, y);
-                self.draw_dot.draw_abs(cx, Rect { pos, size });
-                y += step;
-            }
-            x += step;
+        let size = dvec2(2.0, 2.0);
+        for pos in self.pane.dots(rect, GRID_STEP) {
+            self.draw_dot.draw_abs(cx, Rect { pos, size });
         }
 
         // 2. Arrow lines BEFORE the boxes: a line that passes a box goes behind it.
@@ -330,8 +305,8 @@ impl CrawradFlowView {
             let selected = (on_scene && self.picture.selected == Some(idx))
                 || self.link_drag.is_some_and(|d| d.hover == Some(idx));
             let shown = Rect {
-                pos: self.shown_at(rect, node.rect.x, node.rect.y),
-                size: dvec2(node.rect.w, node.rect.h) * self.scale,
+                pos: self.pane.shown_at(rect, node.rect.x, node.rect.y),
+                size: dvec2(node.rect.w, node.rect.h) * self.pane.scale,
             };
             if !shown.intersects(rect) {
                 continue;
@@ -344,7 +319,7 @@ impl CrawradFlowView {
                 self.draw_box.borda = vec4(0.227, 0.247, 0.294, 1.0); // #3a3f4b
                 self.draw_box.espessura = 1.0;
             }
-            self.draw_box.raio = (6.0 * self.scale) as f32;
+            self.draw_box.raio = (6.0 * self.pane.scale) as f32;
             self.draw_box.draw_abs(cx, shown);
         }
 
@@ -354,15 +329,15 @@ impl CrawradFlowView {
             let cx_circle = start_node.rect.x - START_OFFSET_X;
 
             // Start circle (#8a93a6, radius 6) + "Start" label below it
-            let at = self.shown_at(rect, cx_circle, cy);
+            let at = self.pane.shown_at(rect, cx_circle, cy);
             self.draw_pill.fundo = vec4(0.541, 0.576, 0.651, 1.0);
             self.draw_pill.borda = vec4(0.541, 0.576, 0.651, 1.0);
             self.draw_pill.espessura = 1.0;
-            draw_round(&mut self.draw_pill, cx, at, START_RADIUS * self.scale);
+            draw_round(&mut self.draw_pill, cx, at, START_RADIUS * self.pane.scale);
         }
         for (idx, node) in self.picture.nodes.iter().enumerate() {
             let (px, py) = node.port();
-            let at = self.shown_at(rect, px, py);
+            let at = self.pane.shown_at(rect, px, py);
             self.draw_pill.fundo = if self.picture.selected == Some(idx) {
                 vec4(0.310, 0.765, 0.969, 1.0) // #4fc3f7
             } else {
@@ -370,7 +345,7 @@ impl CrawradFlowView {
             };
             self.draw_pill.borda = vec4(0.541, 0.576, 0.651, 1.0);
             self.draw_pill.espessura = 1.0;
-            draw_round(&mut self.draw_pill, cx, at, PORT_RADIUS * self.scale);
+            draw_round(&mut self.draw_pill, cx, at, PORT_RADIUS * self.pane.scale);
         }
 
         // 4. Label pills (on top of arrow lines)
@@ -378,8 +353,8 @@ impl CrawradFlowView {
             if arrow.label.is_empty() {
                 continue;
             }
-            let at = self.shown_at(rect, arrow.label_at.0, arrow.label_at.1);
-            let size = dvec2(pill_width(&arrow.label), PILL_HEIGHT) * self.scale;
+            let at = self.pane.shown_at(rect, arrow.label_at.0, arrow.label_at.1);
+            let size = dvec2(pill_width(&arrow.label), PILL_HEIGHT) * self.pane.scale;
             self.draw_pill.fundo = vec4(0.169, 0.184, 0.220, 1.0); // #2b2f38
             self.draw_pill.borda = if self.picture.selected_arrow == Some(idx) {
                 vec4(0.310, 0.765, 0.969, 1.0) // #4fc3f7
@@ -387,7 +362,7 @@ impl CrawradFlowView {
                 vec4(0.227, 0.247, 0.294, 1.0) // #3a3f4b
             };
             self.draw_pill.espessura = 1.0;
-            self.draw_pill.raio = (8.0 * self.scale) as f32;
+            self.draw_pill.raio = (8.0 * self.pane.scale) as f32;
             let pos = at - size * 0.5;
             self.draw_pill.draw_abs(cx, Rect { pos, size });
         }
@@ -397,10 +372,10 @@ impl CrawradFlowView {
     }
 
     fn draw_canvas_texts(&mut self, cx: &mut Cx2d, rect: Rect) {
-        let (scale, pan) = (self.scale, dvec2(self.pan_x, self.pan_y));
-        let at = |x: f64, y: f64| rect.pos + dvec2(x, y) * scale - pan;
-        self.draw_title.font_scale = scale as f32;
-        self.draw_body.font_scale = scale as f32;
+        let pane = self.pane;
+        let at = |x: f64, y: f64| pane.shown_at(rect, x, y);
+        self.draw_title.font_scale = pane.scale as f32;
+        self.draw_body.font_scale = pane.scale as f32;
         self.draw_title.color = vec4(0.902, 0.902, 0.902, 1.0); // #e6e6e6
         self.draw_body.color = vec4(0.604, 0.627, 0.667, 1.0); // #9aa0aa
         for node in &self.picture.nodes {
@@ -430,8 +405,8 @@ impl CrawradFlowView {
 
     fn draw_polyline(&mut self, cx: &mut Cx2d, rect: Rect, points: &[(f64, f64)]) {
         for pair in points.windows(2) {
-            let a = self.shown_at(rect, pair[0].0, pair[0].1);
-            let b = self.shown_at(rect, pair[1].0, pair[1].1);
+            let a = self.pane.shown_at(rect, pair[0].0, pair[0].1);
+            let b = self.pane.shown_at(rect, pair[1].0, pair[1].1);
             let (min_x, min_y) = (a.x.min(b.x), a.y.min(b.y));
             let w = (b.x - a.x).abs().max(1.5);
             let h = (b.y - a.y).abs().max(1.5);
@@ -450,8 +425,8 @@ impl CrawradFlowView {
             let dy = last.1 - prev.1;
             let len = (dx * dx + dy * dy).sqrt().max(1.0);
             self.draw_arrow.direcao = vec2((dx / len) as f32, (dy / len) as f32);
-            let size = dvec2(ARROW_HEAD_SIZE, ARROW_HEAD_SIZE) * self.scale.max(0.5);
-            let pos = self.shown_at(rect, last.0, last.1) - size * 0.5;
+            let size = dvec2(ARROW_HEAD_SIZE, ARROW_HEAD_SIZE) * self.pane.scale.max(0.5);
+            let pos = self.pane.shown_at(rect, last.0, last.1) - size * 0.5;
             self.draw_arrow.draw_abs(cx, Rect { pos, size });
         }
     }
@@ -470,15 +445,22 @@ impl Widget for CrawradFlowView {
             return;
         }
         let child_actions = cx.capture_actions(|cx| self.view.handle_event(cx, event, scope));
+        if let Some(field) = self.open_field() {
+            if let Some(asked) = field.edit(&child_actions) {
+                let asked = FlowViewAction::Edit(FlowEdit::Field(asked));
+                cx.widget_action(self.widget_uid(), &scope.path, asked);
+            }
+            return;
+        }
         let bar = self.view.view(id!(bar));
         if bar.button(id!(btn_add_scene)).clicked(&child_actions) {
             let add = FlowViewAction::Edit(FlowEdit::AddScene);
             cx.widget_action(self.widget_uid(), &scope.path, add);
         }
         for (button, scale) in [
-            (id!(btn_zoom_out), next_zoom(self.scale, false)),
+            (id!(btn_zoom_out), next_zoom(self.pane.scale, false)),
             (id!(btn_zoom_val), 1.0),
-            (id!(btn_zoom_in), next_zoom(self.scale, true)),
+            (id!(btn_zoom_in), next_zoom(self.pane.scale, true)),
         ] {
             if bar.button(button).clicked(&child_actions) {
                 self.set_zoom(cx, scale, None);
@@ -492,7 +474,7 @@ impl Widget for CrawradFlowView {
         let rect = canvas_area.rect(cx);
         match event.hits(cx, canvas_area) {
             Hit::FingerDown(fe) if fe.is_primary_hit() => {
-                let (cx_pt, cy_pt) = self.flow_at(rect, fe.abs);
+                let (cx_pt, cy_pt) = self.pane.point_at(rect, fe.abs);
                 if let Some(from) = self.picture.port_at(cx_pt, cy_pt) {
                     self.link_drag = Some(LinkDrag {
                         from,
@@ -503,7 +485,7 @@ impl Widget for CrawradFlowView {
                 } else if let Some(idx) = self.picture.node_at(cx_pt, cy_pt) {
                     let action = if fe.tap_count == 2 {
                         self.node_drag = None;
-                        FlowViewAction::Open(idx, None)
+                        FlowViewAction::Edit(FlowEdit::OpenField(idx))
                     } else {
                         let orig = (
                             self.picture.nodes[idx].rect.x,
@@ -531,11 +513,11 @@ impl Widget for CrawradFlowView {
                 } else {
                     self.dragging = true;
                     self.drag_start = fe.abs;
-                    self.pan_start = (self.pan_x, self.pan_y);
+                    self.pan_start = self.pane.pan;
                 }
             }
             Hit::FingerMove(fe) if self.link_drag.is_some() => {
-                let (cx_pt, cy_pt) = self.flow_at(rect, fe.abs);
+                let (cx_pt, cy_pt) = self.pane.point_at(rect, fe.abs);
                 let hover = self.picture.node_at(cx_pt, cy_pt);
                 if let Some(ref mut drag) = self.link_drag {
                     drag.pointer = (cx_pt, cy_pt);
@@ -545,8 +527,8 @@ impl Widget for CrawradFlowView {
             }
             Hit::FingerMove(fe) if self.node_drag.is_some() => {
                 if let Some(ref mut drag) = self.node_drag {
-                    let dx = (fe.abs.x - drag.start.x) / self.scale;
-                    let dy = (fe.abs.y - drag.start.y) / self.scale;
+                    let dx = (fe.abs.x - drag.start.x) / self.pane.scale;
+                    let dy = (fe.abs.y - drag.start.y) / self.pane.scale;
                     if drag.moved || dx.hypot(dy) > 4.0 {
                         drag.moved = true;
                         let nx = (((drag.orig.0 + dx) / GRID_STEP).round() * GRID_STEP).max(0.0);
@@ -561,9 +543,8 @@ impl Widget for CrawradFlowView {
                 }
             }
             Hit::FingerMove(fe) if self.dragging => {
-                let dx = fe.abs.x - self.drag_start.x;
-                let dy = fe.abs.y - self.drag_start.y;
-                self.pan_to(rect, dvec2(self.pan_start.0 - dx, self.pan_start.1 - dy));
+                let pan = self.pan_start - (fe.abs - self.drag_start);
+                self.pane.pan_to(rect, pan, self.picture.extent());
                 self.redraw(cx);
             }
             Hit::FingerUp(_) => {
@@ -591,7 +572,7 @@ impl Widget for CrawradFlowView {
             }
             Hit::FingerScroll(se) if se.modifiers.control => {
                 let nearer = se.scroll.y < 0.0;
-                self.set_zoom(cx, next_zoom(self.scale, nearer), Some(se.abs));
+                self.set_zoom(cx, next_zoom(self.pane.scale, nearer), Some(se.abs));
             }
             Hit::FingerScroll(se) => {
                 let (dx, dy) = if se.modifiers.shift {
@@ -599,7 +580,8 @@ impl Widget for CrawradFlowView {
                 } else {
                     (se.scroll.x, se.scroll.y)
                 };
-                self.pan_to(rect, dvec2(self.pan_x + dx, self.pan_y + dy));
+                let pan = self.pane.pan + dvec2(dx, dy);
+                self.pane.pan_to(rect, pan, self.picture.extent());
                 self.redraw(cx);
             }
             _ => {}
@@ -612,6 +594,9 @@ impl Widget for CrawradFlowView {
             return DrawStep::done();
         }
         while self.view.draw_walk(cx, scope, walk).step().is_some() {}
+        if self.picture.field.is_some() {
+            return DrawStep::done();
+        }
         let rect = self.view.view(id!(canvas_pane)).area().rect(cx);
         let clip = Layout {
             clip_x: true,
@@ -648,7 +633,11 @@ impl CrawradFlowViewRef {
     /// How large the flow is drawn, 1 being its own size.
     #[note("flow-view-ref-zoom")]
     pub fn zoom(&self) -> f64 {
-        self.borrow().map_or(1.0, |inner| inner.scale)
+        let Some(inner) = self.borrow() else {
+            return 1.0;
+        };
+        let field = inner.open_field();
+        field.map_or(inner.pane.scale, |field| field.zoom())
     }
 
     /// Draws the flow at `scale`, or as large as shows all of it.
@@ -656,6 +645,7 @@ impl CrawradFlowViewRef {
     pub fn set_zoom(&self, cx: &mut Cx, scale: Option<f64>) {
         if let Some(mut inner) = self.borrow_mut() {
             match scale {
+                _ if inner.picture.field.is_some() => inner.field().set_zoom(cx, scale),
                 Some(scale) => inner.set_zoom(cx, scale, None),
                 None => inner.zoom_to_fit(cx),
             }

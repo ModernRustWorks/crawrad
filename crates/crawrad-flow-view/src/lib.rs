@@ -7,6 +7,10 @@
 
 use crawrad_note::note;
 
+mod field;
+
+pub use field::{FieldEdit, FieldPicture, FieldPiece, Grab, PieceLook, dragged};
+
 const BACKWARD_DROP: f64 = 30.0;
 const SELF_LOOP_RISE: f64 = 28.0;
 /// Between two lines that would otherwise be one: a pill and a gap.
@@ -73,6 +77,12 @@ pub enum FlowEdit {
     Retrigger(usize, String),
     Disconnect(usize),
     Wire(usize, String),
+    /// Takes the handler off an event of a scene, by its label.
+    Unwire(usize, String),
+    /// Shows what is in a scene.
+    OpenField(usize),
+    /// What the open scene asks for.
+    Field(FieldEdit),
 }
 
 /// One row in the right-hand scene events list.
@@ -93,6 +103,8 @@ pub struct FlowPicture {
     pub selected_arrow: Option<usize>,
     /// The events of every scene, by node index.
     pub scene_events: Vec<Vec<FlowEventRow>>,
+    /// The scene that is open; `None` while the flow is what is shown.
+    pub field: Option<FieldPicture>,
 }
 
 impl FlowNode {
@@ -425,3 +437,7 @@ fn point_to_segment_dist(px: f64, py: f64, a: (f64, f64), b: (f64, f64)) -> f64 
 #[cfg(test)]
 #[path = "test/lib/test.rs"]
 mod lib_test;
+
+#[cfg(test)]
+#[path = "test/field/test.rs"]
+mod field_test;

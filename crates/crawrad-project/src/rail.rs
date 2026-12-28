@@ -68,11 +68,11 @@ pub const RAIL: &[Panel] = &[
 
 #[note("rail-visible")]
 pub fn visible(has_form: bool, is_game: bool) -> Vec<Panel> {
-    // A game has no components, and its scenes are edited in the Inspector.
+    // A game has something in the Toolbox only while one of its scenes is open.
     let out = match (is_game, has_form) {
-        (true, _) => Some(Panel::Components),
+        (true, false) => Some(Panel::Components),
         (false, false) => Some(Panel::Inspector),
-        (false, true) => None,
+        (_, true) => None,
     };
     let shown = RAIL.iter().copied();
     shown.filter(|p| Some(*p) != out).collect()

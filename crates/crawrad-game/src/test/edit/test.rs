@@ -234,6 +234,6 @@ fn wire_event_sets_handler_is_idempotent_and_validates() {
     let bad_scene = wire_event(&mut flow, "Nope", "OnEnter").unwrap_err();
     assert!(bad_scene.contains("Title, Playing"), "{bad_scene}");
 
-    let bad_ev = wire_event(&mut flow, "Title", "OnKey Space").unwrap_err();
-    assert!(bad_ev.contains("OnEnter, OnUpdate and OnExit"), "{bad_ev}");
+    let bad_ev = wire_event(&mut flow, "Title", "OnClick").unwrap_err();
+    assert!(bad_ev.contains("`Key Left`"), "{bad_ev}");
 }

@@ -1,15 +1,4 @@
-//! **THE SIX DOCK PANELS, in DSL** — partitioned into submodules under `panels/`.
-//!
-//! Under ADR 0043, this root module acts as the entry point and registry
-//! for the IDE panel templates, keeping each file well below the ceiling of
-//! 1,500 lines.
-//!
-//! # Submodules
-//!
-//! - `side_panels`: Components, Inspector, Explorer, Packages, and Debug.
-//! - `design`: The central panel for Form / Designer / Code Editor / Minimap.
-//! - `chat`: The AI / Aefos Chat panel.
-//! - `terminal`: The Terminal and Output panel.
+//! The dock panels, in DSL: one submodule under `panels/` for each kind.
 
 use makepad_widgets::*;
 

@@ -143,6 +143,27 @@ pub fn rows(
     out
 }
 
+/// The rows of a Toolbox that is not of components, from `(class, label)`.
+#[note("palette-rows-of")]
+pub fn rows_of(
+    group: &'static str,
+    items: &[(&'static str, &'static str)],
+    filter: &str,
+) -> Vec<Row> {
+    let query = filter.trim().to_lowercase();
+    let found = items.iter().filter(|i| i.1.to_lowercase().contains(&query));
+    let mut out = vec![Row::Section(group)];
+    out.extend(found.map(|&(class, label)| Row::Item {
+        class,
+        label,
+        blocked: None,
+    }));
+    if out.len() == 1 {
+        out = vec![Row::Empty];
+    }
+    out
+}
+
 #[note("palette-matches-filter")]
 fn matches_filter(d: &ComponentDesc, query: &str) -> bool {
     query.is_empty()

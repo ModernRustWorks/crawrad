@@ -132,6 +132,53 @@ pub fn definitions() -> Vec<ToolDefinition> {
             }),
         ),
         def(
+            "flow.open_scene",
+            "[Operation: Write] Shows what is in `scene` on the canvas, in the place of the flow; with no `scene`, goes back to the flow",
+            json!({
+                "type": "object",
+                "properties": {
+                    "scene": { "type": "string", "description": "Scene name; absent goes back to the flow" }
+                }
+            }),
+        ),
+        def(
+            "flow.add_entity",
+            "[Operation: Write] Puts a piece in `scene`, in front of the others: `kind` is box or text, places are pixels of the 800x600 field",
+            json!({
+                "type": "object",
+                "properties": piece_properties(json!({
+                    "kind": { "type": "string", "enum": ["box", "text"], "description": "What the piece is" },
+                    "name": { "type": "string", "description": "snake_case name; box1, box2 or text1, ... when absent" }
+                })),
+                "required": ["scene", "kind"]
+            }),
+        ),
+        def(
+            "flow.set_entity",
+            "[Operation: Write] Changes only what is given of the piece `name` in `scene`; a new name is followed by its collisions",
+            json!({
+                "type": "object",
+                "properties": piece_properties(json!({
+                    "name": { "type": "string", "description": "The piece to change" },
+                    "new_name": { "type": "string", "description": "New snake_case name" },
+                    "place": { "type": "integer", "minimum": 0, "description": "Place in the drawing order: 0 is behind everything" }
+                })),
+                "required": ["scene", "name"]
+            }),
+        ),
+        def(
+            "flow.remove_entity",
+            "[Operation: Write] Takes the piece `name` out of `scene`, with the collisions that name it",
+            json!({
+                "type": "object",
+                "properties": {
+                    "scene": { "type": "string", "description": "Scene name" },
+                    "name": { "type": "string", "description": "The piece to remove" }
+                },
+                "required": ["scene", "name"]
+            }),
+        ),
+        def(
             "flow.undo",
             "[Operation: Write] Undoes the last edit to the open flow and writes the file",
             json!({ "type": "object", "properties": {} }),
@@ -162,7 +209,7 @@ pub fn definitions() -> Vec<ToolDefinition> {
         ),
         def(
             "flow.wire_event",
-            "[Operation: Write] Wires `OnEnter`, `OnUpdate`, or `OnExit` on `scene`, returning `{handler, file}`",
+            "[Operation: Write] Makes the handler of an event of `scene`, returning `{handler, file}`",
             json!({
                 "type": "object",
                 "properties": {
@@ -172,13 +219,40 @@ pub fn definitions() -> Vec<ToolDefinition> {
                     },
                     "event": {
                         "type": "string",
-                        "description": "Event label: OnEnter, OnUpdate, or OnExit"
+                        "description": "OnEnter, OnUpdate, OnExit, a key as `Key Left`, or two pieces as `player hits coin`"
                     }
                 },
                 "required": ["scene", "event"]
             }),
         ),
+        def(
+            "flow.unwire_event",
+            "[Operation: Write] Takes the handler off an event of `scene`; its function stays in the code",
+            json!({
+                "type": "object",
+                "properties": {
+                    "scene": { "type": "string", "description": "Scene name" },
+                    "event": { "type": "string", "description": "The event, as `view.get_flow` labels it" }
+                },
+                "required": ["scene", "event"]
+            }),
+        ),
     ]
+}
+
+/// What both tools of a piece take, and `more` that only one of them does.
+fn piece_properties(mut more: serde_json::Value) -> serde_json::Value {
+    let number = |says: &str| json!({ "type": "number", "description": says });
+    more["scene"] = json!({ "type": "string", "description": "Scene name" });
+    more["x"] = number("Left edge");
+    more["y"] = number("Top edge");
+    more["w"] = number("Width, above zero");
+    more["h"] = number("Height, above zero");
+    more["color"] = json!({ "type": "string", "description": "#rrggbb or #rrggbbaa" });
+    more["text"] = json!({ "type": "string", "description": "What a text says" });
+    more["size"] = number("Height of the letters of a text");
+    more["collides"] = json!({ "type": "boolean", "description": "Whether it can be hit" });
+    more
 }
 
 /// Wraps a `flow.*` tool answer into an MCP `ToolCallResult` and audit status.

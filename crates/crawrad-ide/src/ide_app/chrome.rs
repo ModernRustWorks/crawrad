@@ -1,11 +1,5 @@
-//! Chrome of the shell: language, title bar, menus, and panel tabs.
-//!
-//! What is WRITTEN to the screen and not read from the document — button label, panel
-//! title, menu item. Split from `ide_app.rs` on 2026-09-17, when the file
-//! exceeded ten thousand lines and the owner asked: *"create a folder and break this up"*.
-//!
-//! It is part of `impl IdeApp`, not a new type: the shell remains
-//! ONE, and the child module accesses its private fields.
+//! Chrome of the shell: language, title bar, menus and panel tabs: what is written on the
+//! screen and not read from the document.
 
 use super::*;
 use crawrad_note::note;

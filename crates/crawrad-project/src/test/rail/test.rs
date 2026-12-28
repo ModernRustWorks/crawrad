@@ -19,11 +19,10 @@ fn visible_without_form_omits_inspector_and_keeps_order() {
 }
 
 #[test]
-fn a_game_shows_the_inspector_and_no_components() {
-    for has_form in [true, false] {
-        let panels = visible(has_form, true);
-        assert!(panels.contains(&Panel::Inspector));
-        assert!(!panels.contains(&Panel::Components));
-        assert_eq!(panels.len(), RAIL.len() - 1);
-    }
+fn a_game_has_the_toolbox_only_with_a_scene_open() {
+    let panels = visible(false, true);
+    assert!(panels.contains(&Panel::Inspector));
+    assert!(!panels.contains(&Panel::Components));
+    assert_eq!(panels.len(), RAIL.len() - 1);
+    assert_eq!(visible(true, true), RAIL.to_vec());
 }

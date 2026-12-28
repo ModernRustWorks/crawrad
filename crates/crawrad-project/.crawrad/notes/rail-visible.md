@@ -14,7 +14,8 @@ The rail panels visible depending on whether the project has a form.
 
 When `has_form` is false, `Panel::Inspector` is omitted from the rail,
 preserving the order of all other panels. When true, it returns `RAIL`.
-A game keeps the Inspector, for its scenes, and has no `Panel::Components`.
+A game keeps the Inspector, for its scenes, and has `Panel::Components` only while
+one of them is open.
 
 # Examples
 

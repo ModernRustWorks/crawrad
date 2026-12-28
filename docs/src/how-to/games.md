@@ -18,6 +18,33 @@ A large game does not fit at its own size. `Ctrl` and the mouse wheel zoom where
 
 A game has no forms: its screens are the scenes, so New Form is not offered in it.
 
+## What is in a scene
+
+Double-click a scene to see inside it: the field, with its pieces where the game shows them. **Flow** at the top, or `Escape`, goes back.
+
+- **Place**: the Toolbox has the two pieces of a game, **Box** and **Text**. Click one, then click the scene.
+- **Move and resize** with the mouse, on a grid; `Alt` lets go of the grid. The arrow keys move too, with `Ctrl` by one pixel, and with `Shift` they change the size.
+- **Change** the selected piece in the Inspector: its name, place, size, colour and text. `Enter` applies.
+- `Delete` takes it away, and `Ctrl+Z` brings it back.
+
+The name is how your code finds it. A box called `player` in the scene `Playing` is `world.playing.player`:
+
+```rust,ignore
+world.playing.player.x += 300.0 * ctx.dt;
+world.playing.score.set_text(format!("COINS {}", state.coins));
+```
+
+## Keys and collisions
+
+With nothing selected in it, the Inspector is about the scene. Write what should happen in the field under **Events**, and `Enter` makes the function and opens it:
+
+| Write | The function runs |
+|---|---|
+| `Key Left` | when that key is pressed |
+| `player hits coin` | in every frame in which the two pieces touch |
+
+The keys are `Left`, `Right`, `Up`, `Down`, `Space`, `Enter`, `Escape`, `W`, `A`, `S` and `D`. For something that goes on while a key is held, ask `ctx.down(Key::Left)` in `OnUpdate`. The cross at the end of an event takes its function off; the code you wrote stays in the file.
+
 ## Drawing from code
 
 What changes too much to be placed in the flow is drawn in every frame with `world.sketch`, from the back to the front. It starts each frame empty.

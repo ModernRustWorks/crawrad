@@ -1,11 +1,5 @@
-//! DOCK ARRANGEMENT: which panel is where, and how it returns to its place.
-//!
-//! Show, hide, move, stack, and restore — plus saving the arrangement
-//! to disk. It is a self-contained topic: nothing here knows about documents, canvas, or
-//! code.
-//!
-//! It is part of `impl IdeApp`, not a new type: the shell remains
-//! ONE, and the child module accesses its private fields.
+//! The dock: which panel is where, and how it returns to its place, saved to disk.
+//! Nothing here knows about documents, canvas or code.
 
 use super::*;
 use crawrad_note::note;

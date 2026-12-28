@@ -135,6 +135,14 @@ pub struct Entity {
 }
 
 impl Entity {
+    /// Writes `to` in an entity that is a text; any other stays as it is.
+    #[note("game-entity-set-text")]
+    pub fn set_text(&mut self, to: impl Into<String>) {
+        if let Look::Text { text, .. } | Look::AlignedText { text, .. } = &mut self.look {
+            *text = to.into();
+        }
+    }
+
     /// Returns `true` when both entities are visible and their AABBs overlap.
     #[note("game-entity-overlaps")]
     pub fn overlaps(&self, other: &Entity) -> bool {
@@ -525,6 +533,81 @@ pub struct GameView {
     speaker: Speaker,
 }
 
+/// Draws `entities` as a game shows them, its field starting at `from` of the screen.
+pub(crate) fn paint_entities(
+    cx: &mut Cx2d,
+    (quad, letters): (&mut DrawGameQuad, &mut DrawText),
+    entities: &[Entity],
+    from: DVec2,
+    scale: f64,
+) {
+    for entity in entities {
+        if !entity.visible {
+            continue;
+        }
+        let x = from.x + entity.x * scale;
+        let y = from.y + entity.y * scale;
+        let w = entity.w * scale;
+        let h = entity.h * scale;
+        match &entity.look {
+            // A box is a quad of the same shader: Makepad batches by shader,
+            // and two shaders would lose the draw order (a car behind the road).
+            Look::Box(color) => {
+                let (fw, fh) = (w as f32, h as f32);
+                quad.c0 = vec2(0.0, 0.0);
+                quad.c1 = vec2(fw, 0.0);
+                quad.c2 = vec2(fw, fh);
+                quad.c3 = vec2(0.0, fh);
+                quad.color = *color;
+                quad.draw_abs(
+                    cx,
+                    Rect {
+                        pos: dvec2(x, y),
+                        size: dvec2(w, h),
+                    },
+                );
+            }
+            Look::Quad { corners, color } => {
+                let corner_px = |c: (f64, f64)| {
+                    vec2(
+                        ((c.0 - entity.x) * scale) as f32,
+                        ((c.1 - entity.y) * scale) as f32,
+                    )
+                };
+                quad.c0 = corner_px(corners[0]);
+                quad.c1 = corner_px(corners[1]);
+                quad.c2 = corner_px(corners[2]);
+                quad.c3 = corner_px(corners[3]);
+                quad.color = *color;
+                quad.draw_abs(
+                    cx,
+                    Rect {
+                        pos: dvec2(x, y),
+                        size: dvec2(w, h),
+                    },
+                );
+            }
+            Look::Text { text, size, color } => {
+                letters.color = *color;
+                letters.text_style.font_size = (*size * scale).max(1.0) as f32;
+                letters.draw_abs(cx, dvec2(x, y), text);
+            }
+            Look::AlignedText {
+                text,
+                size,
+                color,
+                align,
+            } => {
+                letters.color = *color;
+                letters.text_style.font_size = (*size * scale).max(1.0) as f32;
+                let wide = crate::paint::line_size(cx, letters, text).x;
+                let from = dvec2(x - wide * align.clamp(0.0, 1.0), y);
+                letters.draw_abs(cx, from, text);
+            }
+        }
+    }
+}
+
 impl Widget for GameView {
     crate::crawrad_disabled!();
 
@@ -556,71 +639,8 @@ impl Widget for GameView {
                 ..Layout::default()
             };
             cx.begin_turtle(Walk::abs_rect(field), clip);
-            for entity in &self.entities {
-                if !entity.visible {
-                    continue;
-                }
-                let x = rect.pos.x + ox + entity.x * scale;
-                let y = rect.pos.y + oy + entity.y * scale;
-                let w = entity.w * scale;
-                let h = entity.h * scale;
-                match &entity.look {
-                    // A box is a quad of the same shader: Makepad batches by shader,
-                    // and two shaders would lose the draw order (a car behind the road).
-                    Look::Box(color) => {
-                        let (fw, fh) = (w as f32, h as f32);
-                        self.draw_quad.c0 = vec2(0.0, 0.0);
-                        self.draw_quad.c1 = vec2(fw, 0.0);
-                        self.draw_quad.c2 = vec2(fw, fh);
-                        self.draw_quad.c3 = vec2(0.0, fh);
-                        self.draw_quad.color = *color;
-                        self.draw_quad.draw_abs(
-                            cx,
-                            Rect {
-                                pos: dvec2(x, y),
-                                size: dvec2(w, h),
-                            },
-                        );
-                    }
-                    Look::Quad { corners, color } => {
-                        let corner_px = |c: (f64, f64)| {
-                            vec2(
-                                ((c.0 - entity.x) * scale) as f32,
-                                ((c.1 - entity.y) * scale) as f32,
-                            )
-                        };
-                        self.draw_quad.c0 = corner_px(corners[0]);
-                        self.draw_quad.c1 = corner_px(corners[1]);
-                        self.draw_quad.c2 = corner_px(corners[2]);
-                        self.draw_quad.c3 = corner_px(corners[3]);
-                        self.draw_quad.color = *color;
-                        self.draw_quad.draw_abs(
-                            cx,
-                            Rect {
-                                pos: dvec2(x, y),
-                                size: dvec2(w, h),
-                            },
-                        );
-                    }
-                    Look::Text { text, size, color } => {
-                        self.draw_text.color = *color;
-                        self.draw_text.text_style.font_size = (*size * scale).max(1.0) as f32;
-                        self.draw_text.draw_abs(cx, dvec2(x, y), text);
-                    }
-                    Look::AlignedText {
-                        text,
-                        size,
-                        color,
-                        align,
-                    } => {
-                        self.draw_text.color = *color;
-                        self.draw_text.text_style.font_size = (*size * scale).max(1.0) as f32;
-                        let wide = crate::paint::line_size(cx, &self.draw_text, text).x;
-                        let from = dvec2(x - wide * align.clamp(0.0, 1.0), y);
-                        self.draw_text.draw_abs(cx, from, text);
-                    }
-                }
-            }
+            let (quad, letters) = (&mut self.draw_quad, &mut self.draw_text);
+            paint_entities(cx, (quad, letters), &self.entities, field.pos, scale);
             cx.end_turtle();
         }
         step

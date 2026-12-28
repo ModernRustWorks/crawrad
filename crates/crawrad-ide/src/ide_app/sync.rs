@@ -150,13 +150,19 @@ impl IdeApp {
     fn sync_toolbox_empty_state(&mut self, cx: &mut Cx) {
         let no_form = self.no_form_in_project();
         let p = self.painel(Panel::Components);
-        for v in [
-            id!(toolbox_filter),
-            id!(toolbox_palette),
-            id!(structure_tree),
-        ] {
+        for v in [id!(toolbox_filter), id!(toolbox_palette)] {
             p.view(v).set_visible(cx, !no_form);
         }
+        let how = match self.scene_is_open() {
+            true => "click a piece, then click the scene",
+            false => "click a component, then draw it on the form",
+        };
+        p.label(id!(toolbox_filter.sub)).set_text(cx, how);
+        // A scene has pieces, and no structure.
+        let tree = !no_form && !self.scene_is_open();
+        p.view(id!(structure_tree)).set_visible(cx, tree);
+        p.view(id!(structure_header))
+            .set_visible(cx, tree || no_form);
         p.button(id!(structure_header.add_item))
             .set_visible(cx, !no_form);
         let empty = p.view(id!(no_form));

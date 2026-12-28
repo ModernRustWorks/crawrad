@@ -26,6 +26,8 @@ pub mod editor_footer;
 pub mod editor_tabs;
 pub mod find;
 pub mod flow_doc;
+pub mod flow_field;
+pub mod flow_piece;
 pub mod flow_tool;
 pub mod history;
 pub mod history_view;

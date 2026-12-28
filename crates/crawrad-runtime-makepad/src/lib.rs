@@ -45,6 +45,7 @@ pub(crate) fn pair_vec4(
 pub mod accent;
 pub mod breadcrumb;
 pub mod canvas;
+mod canvas_pane;
 pub mod caption;
 pub mod chips;
 pub mod components;
@@ -85,6 +86,7 @@ pub mod edit;
 pub mod enabled;
 pub mod events;
 pub mod faces;
+pub mod field_view;
 pub mod flow_inspector;
 pub mod flow_view;
 pub mod game;
@@ -146,6 +148,9 @@ pub use data_grid::{
 pub use diff_view::{
     CrawradDiffView, CrawradDiffViewRef, CrawradDiffViewWidgetExt, CrawradDiffViewWidgetRefExt,
     DiffRowKind, DiffViewRow,
+};
+pub use field_view::{
+    CrawradFieldView, CrawradFieldViewRef, CrawradFieldViewWidgetExt, CrawradFieldViewWidgetRefExt,
 };
 pub use flow_inspector::{
     CrawradFlowInspector, CrawradFlowInspectorRef, CrawradFlowInspectorWidgetExt,
@@ -221,9 +226,10 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::dialogs::live_design(cx);
     crate::diff_view::live_design(cx);
     crate::drawer::live_design(cx);
+    crate::game::live_design(cx);
+    crate::field_view::live_design(cx);
     crate::flow_view::live_design(cx);
     crate::flow_inspector::live_design(cx);
-    crate::game::live_design(cx);
     crate::icon::live_design(cx);
     crate::group_frame::live_design(cx);
     crate::history_panel::live_design(cx);
@@ -872,6 +878,10 @@ mod floating_label_test;
 #[cfg(test)]
 #[path = "test/screens/test.rs"]
 mod screens_test;
+
+#[cfg(test)]
+#[path = "test/live_order/test.rs"]
+mod live_order_test;
 
 #[cfg(test)]
 #[path = "test/game/test.rs"]

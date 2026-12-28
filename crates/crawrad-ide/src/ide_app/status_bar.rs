@@ -47,7 +47,10 @@ impl IdeApp {
     #[note("ide-app-status-bar-ideapp-celulas-do-rodape")]
     pub(super) fn celulas_do_rodape(&self) -> Vec<String> {
         let (erros, avisos) = self.conta_dos_problemas();
-        let file = || documento::file_label(self.host.active_file(), self.falha.as_deref());
+        let file = || match self.flow_in_front() {
+            Some(_) => String::new(),
+            None => documento::file_label(self.host.active_file(), self.falha.as_deref()),
+        };
         let mensagem = self.status.clone().unwrap_or_else(file);
         let target = generator::target_label(self.project_kind.as_deref());
         let project =

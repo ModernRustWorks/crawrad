@@ -1,21 +1,7 @@
-//! CrawRAD Studio IDE in Native Makepad (`makepad-widgets` & `makepad-code-editor`).
+//! The window of CrawRAD: its state, and the events that reach it.
 //!
-//! Native GPU-accelerated IDE shell featuring:
-//! - Titlebar & Top Menu Bar (File, Edit, View, Project, Run, Help, Undo, Redo, Save, Run).
-//! - Centered Project Title and Top Status Badges (Preview, + AI, saved).
-//! - Leftmost modern Activity Rail (Files, Search, Source Control, Debug, Settings).
-//! - Left Dock: Collapsible Toolbox (with Filter and Categories: Additional, Standard, System),
-//!   Structure Object Tree (Form Hierarchy) and the Object Inspector.
-//! - Center Area: the `DesignCanvas` of the open form (which draws its own rulers) and
-//!   bottom Design / Code tabs.
-//! - Right Dock: Aefos AI panel — a **mockup**, marked as such on its own header;
-//!   it calls no model and the chat backend arrives in Phase 4.
-//! - Bottom Status Bar: Open file path, node count, selection status, revision indicator, and GUI framework.
-//!
-//! # Presentation shell
-//!
-//! Connects `.crawform` on disk to `DesignCanvas` and `crawrad-designer` (ADR 0027).
-//! Dispatches UI events, translates gestures, and hosts presentation components.
+//! It shows and asks. What the IDE knows lives in the other crates (ADR 0027, ADR 0043);
+//! the subjects of the window are the modules under `ide_app/`, all of one `impl IdeApp`.
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
@@ -972,14 +958,8 @@ pub struct IdeApp {
     /// [`IdeApp::barra_na_tela`].
     #[rust]
     pad_na_tela: Option<String>,
-    /// The top menu that is OPEN, if any.
-    ///
-    /// `Option` because having no menu open is the normal state, and clicking
-    /// the title of an open menu closes it — as in any menu bar.
-    /// Its content does not live here: it is reassembled from the catalog on every
-    /// draw (`menu::rows`), because `Action::habilitada` depends on
-    /// selection and document revision, which change underneath an
-    /// open menu.
+    /// The top menu that is OPEN, if any. Its rows are made again from the catalogue on
+    /// every draw (`menu::rows`): what is enabled changes underneath an open menu.
     #[rust]
     open_menu: Option<Aberto>,
     #[rust]
@@ -1182,7 +1162,8 @@ impl IdeApp {
 
     #[note("ide-app-ideapp-no-form-in-project")]
     pub(crate) fn no_form_in_project(&self) -> bool {
-        (self.project_without_form || self.project_is_game) && self.host.doc().is_none()
+        let bare = self.project_without_form || self.project_is_game;
+        bare && self.host.doc().is_none() && !self.scene_is_open()
     }
 
     /// Reads the project's locale codes from disk (`en` is the source, never a file).

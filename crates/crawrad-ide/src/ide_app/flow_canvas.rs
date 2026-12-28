@@ -29,6 +29,34 @@ impl IdeApp {
         }
     }
 
+    /// A scene is open, in front or behind its code: the Toolbox has its pieces.
+    pub(crate) fn scene_is_open(&self) -> bool {
+        self.flow_at_hand().is_some_and(|doc| doc.field_is_open())
+    }
+
+    /// Opening a scene brings the Toolbox, with its pieces, and closing it the Explorer.
+    fn follow_scene(&mut self, cx: &mut Cx, was_open: bool) {
+        let panel = match self.scene_is_open() {
+            true => Panel::Components,
+            false => Panel::Explorer,
+        };
+        if self.scene_is_open() != was_open {
+            self.show_panel(cx, panel);
+        }
+        self.sincronizar(cx);
+    }
+
+    /// Takes a piece of the Toolbox in hand for the open scene; `false` when none is.
+    pub(super) fn take_piece(&mut self, cx: &mut Cx, class: &str) -> bool {
+        let open = self.scene_is_open();
+        if open && let Some(doc) = self.flow_doc.as_mut() {
+            doc.take(class);
+            self.show_flow(cx);
+            self.say_on_status(cx, "Click the scene to place it".to_string());
+        }
+        open
+    }
+
     /// In a game the Inspector is about the flow; with a form in front, about it.
     pub(super) fn sync_flow_inspector(&mut self, cx: &mut Cx) {
         let on = self.flow_at_hand().is_some();
@@ -85,6 +113,7 @@ impl IdeApp {
 
     pub(crate) fn flow_actions(&mut self, cx: &mut Cx, actions: &Actions) {
         let (view, side) = (self.flow_widget(), self.flow_inspector().action(actions));
+        let was_open = self.scene_is_open();
         let Some(doc) = self.flow_doc.as_mut() else {
             return;
         };
@@ -103,6 +132,8 @@ impl IdeApp {
             self.show_flow(cx);
         }
         if edited {
+            self.status = None;
+            self.follow_scene(cx, was_open);
             self.paint_form_check(cx);
         }
         match opened {
@@ -142,9 +173,11 @@ impl IdeApp {
     }
 
     pub(super) fn flow_tool(&mut self, cx: &mut Cx, name: &str, args: &Json) -> Option<Answer> {
+        let was_open = self.scene_is_open();
         let answer = crawrad_host::flow_tool::run(self.flow_doc.as_mut(), name, args)?;
         if answer.is_ok() && self.flow_doc.is_some() {
             self.show_flow(cx);
+            self.follow_scene(cx, was_open);
             self.paint_form_check(cx);
         }
         Some(answer)
