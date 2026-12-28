@@ -21,6 +21,11 @@ pub struct FormEntry {
     pub depth: usize,
 }
 
+/// Whether there is any form in `dir`.
+pub fn any_in(dir: &Path) -> bool {
+    !forms_in(dir).is_empty()
+}
+
 #[note("inherited-form-forms-in")]
 pub fn forms_in(dir: &Path) -> Vec<FormEntry> {
     let mut found: Vec<FormEntry> = std::fs::read_dir(dir)

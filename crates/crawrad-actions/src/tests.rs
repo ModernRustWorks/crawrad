@@ -1244,7 +1244,7 @@ fn the_debugger_commands_follow_the_session() {
 }
 
 #[test]
-fn generate_needs_a_form_in_the_project() {
+fn generate_needs_a_form_or_a_game_flow_in_the_project() {
     let reg = Registry::builtin();
     let clipboard = Clipboard::default();
     let mut c = ctx_without_document(&reg, &clipboard);
@@ -1256,6 +1256,8 @@ fn generate_needs_a_form_in_the_project() {
         !generate.enabled.allows(&c),
         "a console project has nothing to generate"
     );
+    c.project.has_flow = true;
+    assert!(generate.enabled.allows(&c), "a game has its flow");
 }
 
 #[test]

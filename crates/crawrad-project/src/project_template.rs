@@ -820,9 +820,8 @@ fn write_game_template(
         .map_err(|e| format!("Failed to serialize starter .crawflow: {e}"))?;
     write_file(folder, &format!("{name}.crawflow"), flow_json)?;
 
-    let crate_name = name.replace('-', "_");
-    let mut files =
-        crawrad_game::emit(&flow, &crate_name).map_err(|problems| problems[0].to_string())?;
+    let mut files = crawrad_game::emit(&flow, &window_title(name))
+        .map_err(|problems| problems[0].to_string())?;
     let playing_path = PathBuf::from("src/game/playing.rs");
     if let Some(playing_file) = files.iter_mut().find(|f| f.caminho == playing_path) {
         playing_file.conteudo = starter_playing_rs();

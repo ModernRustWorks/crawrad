@@ -161,3 +161,25 @@ fn emit_flow_includes_sketch_clear_and_ordering() {
         "pub fn entities(world: &World) -> Vec<&Entity> {\n    let mut all: Vec<&Entity> = world.sketch.shapes().iter().collect();\n    all.extend(match world.scene {"
     ));
 }
+
+#[test]
+fn a_game_that_draws_everything_itself_has_nothing_idle() {
+    let mut flow = pong_flow();
+    let written = |flow: &Flow| {
+        let files = emit(flow, "Pong").expect("a valid flow");
+        let flow_rs = files.iter().find(|f| f.caminho.ends_with("flow.rs"));
+        flow_rs.expect("the flow").conteudo.clone()
+    };
+    assert!(written(&flow).contains("Key, Look, Sketch, Sound, parse_hex_color}"));
+
+    for scene in &mut flow.scenes {
+        scene.entities.clear();
+        scene.on_collide.clear();
+    }
+    let text = written(&flow);
+    assert!(text.contains("{Ctx, Entity, GameViewWidgetRefExt, Key, Sketch, Sound};"));
+    // An empty list for each scene has no type the compiler could tell
+    assert!(!text.contains("vec![]"), "{text}");
+    assert!(!text.contains("PlayingWorld"), "{text}");
+    assert!(text.contains("    world.sketch.shapes().iter().collect()\n}"));
+}

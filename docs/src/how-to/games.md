@@ -18,6 +18,16 @@ What changes too much to be placed in the flow is drawn in every frame with `wor
 world.sketch.rect(0.0, 300.0, 800.0, 300.0, parse_hex_color("#1d5c4a"));
 ```
 
+A text goes over every shape. `text` starts at its place; `text_aligned` ends there, or has its middle there:
+
+```rust,ignore
+world.sketch.text_aligned((400.0, 200.0), 0.5, "PAUSED", 32.0, white);
+```
+
+## Files of your own
+
+`src/game/mod.rs` lists the scenes and is rewritten. A module that is yours is declared in `state.rs`, which never is: `pub mod road;` there is the file `src/game/state/road.rs`.
+
 ## Sound
 
 Sounds are made from numbers, so there are no audio files to ship. Say it once for an effect:

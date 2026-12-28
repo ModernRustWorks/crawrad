@@ -222,6 +222,8 @@ pub struct Project {
     pub has_binary: bool,
     /// The project has a form to inherit from: a console one has none.
     pub has_forms: bool,
+    /// The project is a game: its scenes are drawn in a flow.
+    pub has_flow: bool,
     /// A project is open: the Explorer's commands are about its folder.
     pub open: bool,
     /// Is the open root a workspace with multiple members?
@@ -246,6 +248,8 @@ pub enum Need {
     Nothing,
     Project,
     FormInProject,
+    /// Something drawn that code is generated from: a form, or the flow of a game.
+    Drawing,
     Binary,
     Form,
     OpenFile,
@@ -268,6 +272,7 @@ impl Need {
             Need::Nothing => true,
             Need::Project => c.project.open,
             Need::FormInProject => c.project.has_forms,
+            Need::Drawing => c.project.has_forms || c.project.has_flow,
             Need::Binary => c.project.has_binary,
             Need::Form => c.doc.is_some(),
             Need::OpenFile => c.doc.is_some() || c.text.code_in_front,
@@ -287,7 +292,9 @@ impl Need {
     #[note("need-remedy")]
     pub fn remedy(self) -> &'static str {
         match self {
-            Need::Project | Need::FormInProject => "Call 'project.open' and resend.",
+            Need::Project | Need::FormInProject | Need::Drawing => {
+                "Call 'project.open' and resend."
+            }
             Need::Form => "Call 'project.open' with a form path and resend.",
             Need::OpenFile => {
                 "Call 'editor.open_file' or 'project.open' with a form path and resend."
@@ -323,6 +330,7 @@ impl Need {
             Need::Nothing => "nothing",
             Need::Project => "an open project",
             Need::FormInProject => "a form in the project",
+            Need::Drawing => "a form or a game flow in the project",
             Need::Binary => "a binary target (this project is a library)",
             Need::Form => "a form open in the designer",
             Need::OpenFile => "a file open in the editor or the designer",
@@ -361,6 +369,7 @@ impl Default for Project {
         Self {
             has_binary: true,
             has_forms: true,
+            has_flow: false,
             open: true,
             is_workspace: false,
             debug: DebugSession::None,
@@ -3768,7 +3777,7 @@ fn base_catalogue() -> Vec<Action> {
         shortcut: Some("Ctrl+Shift+B"),
         params: &[],
         view: ViewAffinity::Any,
-        enabled: Need::FormInProject.only(),
+        enabled: Need::Drawing.only(),
         execute: |_| Effect {
             file: Some(FileEffect::Generate),
             ..Effect::none()

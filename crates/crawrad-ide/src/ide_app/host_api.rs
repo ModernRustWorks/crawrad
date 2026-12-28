@@ -18,7 +18,6 @@ impl IdeApp {
         let cargo_target = self.alvo_do_cargo();
         let tem_bin = (cargo_target.as_ref())
             .is_none_or(|(raiz, pacote)| crawrad_project::workspace::has_binary(raiz, pacote));
-        let src = self.explorer_target_folder(None);
         let debug = match self.host.debug().phase() {
             crawrad_host::debug::Phase::Stopped => crawrad_actions::DebugSession::Stopped,
             crawrad_host::debug::Phase::Starting | crawrad_host::debug::Phase::Running => {
@@ -31,7 +30,8 @@ impl IdeApp {
         };
         crawrad_actions::Project {
             has_binary: tem_bin,
-            has_forms: !crawrad_project::inherited_form::forms_in(&src).is_empty(),
+            has_forms: crawrad_project::inherited_form::any_in(&self.explorer_target_folder(None)),
+            has_flow: (self.membro().as_deref()).is_some_and(crawrad_project::workspace::has_flow),
             open: cargo_target.is_some(),
             is_workspace: self
                 .raiz()

@@ -168,10 +168,7 @@ pub fn game_lines(member: &Path) -> Vec<Line> {
         .next()
         .and_then(|flow_path| std::fs::read_to_string(flow_path).ok())
         .and_then(|text| crawrad_game::Flow::from_json(&text).ok())
-        .and_then(|flow| {
-            let crate_name = crate::generator::package_name_in(member).replace('-', "_");
-            crawrad_game::emit(&flow, &crate_name).ok()
-        })
+        .and_then(|flow| crawrad_game::emit(&flow, &crate::generator::game_title(member)).ok())
         .unwrap_or_default();
 
     let planned: BTreeSet<&Path> = plan.iter().map(|a| a.caminho.as_path()).collect();

@@ -203,8 +203,7 @@ pub fn generate_game(member: &Path) -> Option<Result<String, String>> {
     let made = (|| {
         let text = std::fs::read_to_string(&flow_path).map_err(|e| e.to_string())?;
         let flow = crawrad_game::Flow::from_json(&text).map_err(|e| e.to_string())?;
-        let crate_name = package_name_in(member).replace('-', "_");
-        let files = crawrad_game::emit(&flow, &crate_name).map_err(|problems| {
+        let files = crawrad_game::emit(&flow, &game_title(member)).map_err(|problems| {
             let all: Vec<String> = problems.iter().map(ToString::to_string).collect();
             format!("the flow has problems: {}", all.join("; "))
         })?;
@@ -212,6 +211,26 @@ pub fn generate_game(member: &Path) -> Option<Result<String, String>> {
         Ok(format!("game generated from {}", flow_path.display()))
     })();
     Some(made)
+}
+
+/// Generates a project with no form open, and says how it went: a game from its flow, and
+/// a refusal for any other.
+pub fn with_no_form(member: &Path) -> String {
+    match generate_game(member) {
+        Some(Ok(said)) => said,
+        Some(Err(why)) => refusal(why),
+        None => refusal(NO_DOCUMENT),
+    }
+}
+
+/// What the window of the game at `member` says: the title of its Project Options, and
+/// the name of the project written as a title when it has none.
+pub(crate) fn game_title(member: &Path) -> String {
+    let title = crate::project_options::read(member).title;
+    if title == package_name_in(member) {
+        return crate::project_template::window_title(&title);
+    }
+    title
 }
 
 pub fn package_name_in(member: &Path) -> String {

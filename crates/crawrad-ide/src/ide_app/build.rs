@@ -394,7 +394,7 @@ impl IdeApp {
         let plano = match self.host.doc() {
             Some(d) => generator::prepare(&destino, &mut (), &d.own_ir(), &pacote, empty),
             None => {
-                self.status = Some(generator::refusal(generator::NO_DOCUMENT));
+                self.status = Some(generator::with_no_form(&destino));
                 return;
             }
         };

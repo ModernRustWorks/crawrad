@@ -7,7 +7,7 @@ author:
 created: 
 title: "emit"
 tags: []
-signature: "pub fn emit(flow: &Flow, crate_name: &str) -> Result<Vec<Arquivo>, Vec<Problem>>"
+signature: "pub fn emit(flow: &Flow, title: &str) -> Result<Vec<Arquivo>, Vec<Problem>>"
 ---
 
 Emits all generated and user files for a `.crawflow` game.

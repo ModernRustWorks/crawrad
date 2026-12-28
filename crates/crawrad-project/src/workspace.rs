@@ -2613,6 +2613,11 @@ pub fn project_entry(root: &Path) -> Option<PathBuf> {
         .or_else(|| candidates.into_iter().next())
 }
 
+/// Whether the project in `member` is a game: its scenes are in a `.crawflow`.
+pub fn has_flow(member: &Path) -> bool {
+    !member_flows(member).is_empty()
+}
+
 pub(crate) fn member_flows(member: &Path) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(member)
         .ok()

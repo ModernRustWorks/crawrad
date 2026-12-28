@@ -166,6 +166,11 @@ pub(super) const PATCHES: &[Patch] = &[
         marker: "fn beside_program",
         breaks: "a published program finds its fonts only when started from its own folder",
     },
+    Patch {
+        file: "src/os/windows/d3d11.rs",
+        marker: "self.buffer = None;",
+        breaks: "a program that draws a different number of shapes each frame grows by 7 MB a second (#513)",
+    },
 ];
 
 /// The stamp that says which fork commit this tree was materialized from.
