@@ -44,6 +44,23 @@
         "sha256": "e442f2c10bb50856d8b7fede8d37da09afd78626b7bdbc7261a1ebaddb35790f",
         "size": 5227
       }
+    ],
+    "macos-arm64": [
+      {
+        "file": "lldb-dap",
+        "sha256": "45d3c285f68ae611de5ebbd9df5008f49363409b0b471dee1fd4d9c8cb71d77c",
+        "size": 566735
+      },
+      {
+        "file": "liblldb.23.1.dylib",
+        "sha256": "f5849e9c4f70e8bd9c4760b40b9227b9585531676851487377a0061444ca73b5",
+        "size": 34144732
+      },
+      {
+        "file": "LICENSE.TXT",
+        "sha256": "951704784b8d7d4d47a9fea71209c706ff083ded1bd2ffba391e32f06b85963a",
+        "size": 5217
+      }
     ]
   }
 }

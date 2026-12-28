@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::arranjo"
 tags: []
-signature: "pub (super) fn arranjo (& self) -> std :: collections :: HashMap < LiveId , DockItem >"
+signature: "pub (super) fn arranjo (& self) -> HashMap < LiveId , DockItem >"
 ---
 
 The current layout, or an empty one when the dock does not yet exist.

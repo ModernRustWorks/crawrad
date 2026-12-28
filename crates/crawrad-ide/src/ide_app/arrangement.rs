@@ -5,14 +5,11 @@ use super::*;
 use crawrad_note::note;
 use crawrad_runtime_makepad::dock;
 use makepad_code_editor::group_tabs::GroupTabsWidgetRefExt;
+use std::collections::HashMap;
 
 impl IdeApp {
     #[note("ide-app-arrangement-ideapp-load-state")]
-    pub(super) fn load_state(
-        &mut self,
-        cx: &mut Cx,
-        arranjo: std::collections::HashMap<LiveId, DockItem>,
-    ) {
+    pub(super) fn load_state(&mut self, cx: &mut Cx, arranjo: HashMap<LiveId, DockItem>) {
         if let Some(mut d) = self.dock().borrow_mut() {
             d.load_state(cx, arranjo);
         }
@@ -32,11 +29,7 @@ impl IdeApp {
     }
 
     #[note("ide-app-arrangement-ideapp-painel-a-vista")]
-    pub(super) fn painel_a_vista(
-        &self,
-        arranjo: &std::collections::HashMap<LiveId, DockItem>,
-        p: Panel,
-    ) -> bool {
+    pub(super) fn painel_a_vista(&self, arranjo: &HashMap<LiveId, DockItem>, p: Panel) -> bool {
         let aba = layout::tab_of(p);
         arranjo.values().any(|item| match item {
             DockItem::Tabs { tabs, selected, .. } => tabs.get(*selected) == Some(&aba),
@@ -45,7 +38,7 @@ impl IdeApp {
     }
 
     #[note("ide-app-arrangement-ideapp-arranjo")]
-    pub(super) fn arranjo(&self) -> std::collections::HashMap<LiveId, DockItem> {
+    pub(super) fn arranjo(&self) -> HashMap<LiveId, DockItem> {
         self.dock().clone_state().unwrap_or_default()
     }
 
@@ -107,10 +100,7 @@ impl IdeApp {
         let layout_now = self.arranjo();
         // PLACED, not merely declared: a saved tab in no group was
         // "shown" and appeared nowhere (11/12/2026). An orphan is reborn.
-        let placed = layout_now.values().any(|item| match item {
-            DockItem::Tabs { tabs, .. } => tabs.contains(&aba),
-            _ => false,
-        });
+        let placed = dock::group_of(&layout_now, aba).is_some();
         if !placed && layout_now.contains_key(&aba) {
             let mut without_orphan = layout_now;
             without_orphan.remove(&aba);
@@ -123,10 +113,8 @@ impl IdeApp {
             let mut bottom_now = self.arranjo();
             bottom_now.insert(aba, layout::tab_item(p));
             let bottom: Vec<LiveId> = Panel::BOTTOM.iter().map(|q| layout::tab_of(*q)).collect();
-            let (h, editor) = (
-                crawrad_project::desktop::PROBLEMS_HEIGHT,
-                layout::tab_of(Panel::Design),
-            );
+            let h = crawrad_project::desktop::PROBLEMS_HEIGHT;
+            let editor = layout::tab_of(Panel::Design);
             let born = dock::joined_group(bottom_now.clone(), aba, &bottom)
                 .or_else(|| dock::born_under(bottom_now, aba, editor, h));
             match born {
@@ -136,8 +124,7 @@ impl IdeApp {
             self.paint_notes(cx);
         } else {
             let grupo = Self::grupo_padrao(p);
-            let mut criado = false;
-            if self.arranjo().contains_key(&grupo)
+            let criado = self.arranjo().contains_key(&grupo)
                 && doca
                     .create_and_select_tab(
                         cx,
@@ -148,10 +135,7 @@ impl IdeApp {
                         layout::TAB_TEMPLATE,
                         None,
                     )
-                    .is_some()
-            {
-                criado = true;
-            }
+                    .is_some();
             if !criado {
                 self.reconstruir_painel_no_arranjo(cx, p);
             }
@@ -181,65 +165,23 @@ impl IdeApp {
 
     #[note("ide-app-arrangement-ideapp-reconstruir-painel-no-arranjo")]
     pub(super) fn reconstruir_painel_no_arranjo(&mut self, cx: &mut Cx, p: Panel) {
-        let mut arr = self.arranjo();
-        let grupo = Self::grupo_padrao(p);
-        let (root, rest) = (live_id!(root), live_id!(dock_rest));
-        let chat = SplitterAlign::FromB(layout::CHAT_WIDTH);
-        if grupo == layout::RIGHT_GROUP {
-            let mut substituiu = false;
-            for item in arr.values_mut() {
-                if let DockItem::Splitter { a, b, .. } = item {
-                    for lado in [a, b] {
-                        if *lado == layout::CENTER_GROUP {
-                            *lado = rest;
-                            substituiu = true;
-                        }
-                    }
-                }
-            }
-            if substituiu {
-                arr.insert(
-                    rest,
-                    layout::side_by_side(layout::CENTER_GROUP, grupo, chat),
-                );
-            } else if let Some(item) = arr.remove(&root) {
-                arr.insert(layout::CENTER_GROUP, item);
-                arr.insert(
-                    root,
-                    layout::side_by_side(layout::CENTER_GROUP, grupo, chat),
-                );
-            }
-            arr.insert(grupo, layout::lone_group(p));
-        } else if grupo == layout::LEFT_GROUP {
-            let antigo = live_id!(antigo_root);
-            let dock = SplitterAlign::FromA(layout::DOCK_WIDTH);
-            let Some(item) = arr.remove(&root) else {
-                return;
-            };
-            arr.insert(antigo, item);
-            arr.insert(root, layout::side_by_side(grupo, antigo, dock));
-            arr.insert(grupo, layout::lone_group(p));
-        } else {
-            let aba = layout::tab_of(p);
-            let grupo = arr.values_mut().find_map(|item| match item {
-                DockItem::Tabs { tabs, selected, .. } => Some((tabs, selected)),
-                _ => None,
-            });
-            let Some((tabs, selected)) = grupo else {
-                return;
-            };
-            if !tabs.contains(&aba) {
-                tabs.push(aba);
-            }
-            *selected = tabs.len().saturating_sub(1);
+        let (arr, group) = (self.arranjo(), Self::grupo_padrao(p));
+        let place = match group {
+            layout::RIGHT_GROUP => dock::Side::Right(layout::CENTER_GROUP, layout::CHAT_WIDTH),
+            layout::LEFT_GROUP => dock::Side::Left(layout::DOCK_WIDTH),
+            _ => dock::Side::Among(layout::CENTER_GROUP),
+        };
+        let panel = (group, layout::tab_of(p), layout::tab_item(p));
+        if let Some(arr) = dock::put_back(arr, panel, place) {
+            self.load_state(cx, arr);
         }
-        arr.insert(layout::tab_of(p), layout::tab_item(p));
-        self.load_state(cx, arr);
     }
 
     #[note("ide-app-arrangement-ideapp-esconder-painel")]
     pub(super) fn esconder_painel(&mut self, cx: &mut Cx, p: Panel) {
+        let before = self.arranjo();
         self.dock().close_tab(cx, layout::tab_of(p));
+        self.settle(cx, p, &before);
         self.paint_area_tabs(cx);
         self.ui.redraw(cx);
     }
@@ -251,21 +193,61 @@ impl IdeApp {
             self.status = Some("the dock has not been drawn yet".into());
             return;
         }
-        self.dock_at_edge(cx, p, r, lado);
-    }
-
-    fn dock_at_edge(&mut self, cx: &mut Cx, p: Panel, r: Rect, side: crawrad_actions::DockSide) {
         use crawrad_actions::DockSide;
-        let target = match side {
+        let target = match lado {
             DockSide::Left => dvec2(r.pos.x + 2.0, r.pos.y + r.size.y * 0.5),
             DockSide::Right => dvec2(r.pos.x + r.size.x - 2.0, r.pos.y + r.size.y * 0.5),
             DockSide::Bottom => dvec2(r.pos.x + r.size.x * 0.5, r.pos.y + r.size.y - 2.0),
         };
         self.show_panel(cx, p);
-        self.dock().drop_move(cx, target, layout::tab_of(p));
-        if let Some(a) = dock::as_wide(self.arranjo(), layout::tab_of(p), layout::DOCK_WIDTH) {
-            self.load_state(cx, a);
+        self.drop_panel(cx, p, target);
+    }
+
+    fn drop_panel(&mut self, cx: &mut Cx, p: Panel, at: DVec2) {
+        let before = self.arranjo();
+        self.dock().drop_move(cx, at, layout::tab_of(p));
+        self.settle(cx, p, &before);
+    }
+
+    /// The columns as wide as they should be after `p` moved or left.
+    fn settle(&mut self, cx: &mut Cx, p: Panel, before: &HashMap<LiveId, DockItem>) {
+        let (after, tab) = (self.arranjo(), layout::tab_of(p));
+        if let Some(all) = dock::settled(before, after, tab, layout::DOCK_WIDTH) {
+            self.load_state(cx, all);
         }
+    }
+
+    /// A panel dragged by its header: shown over the place it would take, and
+    /// docked there. `true` when the event was all about it.
+    pub(super) fn follow_panel_drag(&mut self, cx: &mut Cx, event: &Event) -> bool {
+        use Event::{Drag, DragEnd, Drop, MouseUp};
+        if !matches!(event, Drag(_) | Drop(_) | DragEnd | MouseUp(_)) {
+            return false;
+        }
+        let tabs: Vec<LiveId> = Panel::ALL.iter().map(|p| layout::tab_of(*p)).collect();
+        let dock = self.dock();
+        let (ours, dropped) = self.panel_drag.follow(cx, event, &dock, &tabs);
+        if let Some((tab, at)) = dropped
+            && let Some(p) = layout::panel_of_tab(tab)
+        {
+            self.drop_panel(cx, p, at);
+            self.dock().select_tab(cx, tab);
+            self.paint_area_tabs(cx);
+            self.ui.redraw(cx);
+        }
+        ours
+    }
+
+    /// The press and the move that start dragging a panel, after the widgets.
+    pub(super) fn pull_panel(&mut self, cx: &mut Cx, event: &Event) {
+        let mut panels = Vec::new();
+        if matches!(event, Event::MouseDown(_)) && self.open_dialog_spec().is_none() {
+            let all = self.arranjo();
+            let shown = Panel::ALL.iter().filter(|p| self.painel_a_vista(&all, **p));
+            panels.extend(shown.map(|p| layout::tab_of(*p)));
+        }
+        let dock = self.dock();
+        self.panel_drag.pull(cx, event, &dock, &panels);
     }
 
     #[note("ide-app-arrangement-ideapp-empilhar-painel")]
@@ -338,7 +320,7 @@ impl IdeApp {
     ];
 
     #[note("ide-app-arrangement-ideapp-arranjo-padrao")]
-    pub(super) fn arranjo_padrao() -> std::collections::HashMap<LiveId, DockItem> {
+    pub(super) fn arranjo_padrao() -> HashMap<LiveId, DockItem> {
         let one = |group, panel| (group, layout::tab_of(panel), layout::tab_item(panel));
         let columns = [
             one(layout::LEFT_GROUP, Panel::Components),
@@ -488,8 +470,7 @@ impl IdeApp {
                 let tinha_pacotes = arranjo.contains_key(&layout::tab_of(Panel::Packages));
                 self.load_state(cx, arranjo);
                 if tinha_pacotes {
-                    let membro = self.membro();
-                    let alvo = self.nome_do_pacote();
+                    let (membro, alvo) = (self.membro(), self.nome_do_pacote());
                     self.packages.open(membro.as_deref(), alvo.as_deref());
                     self.show_package_job_started(cx);
                 }

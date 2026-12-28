@@ -126,6 +126,7 @@ fn the_list_is_well_written_and_brings_what_the_ide_looks_for() {
     for (host, adapter) in [
         (Host::WindowsX64, "lldb-dap.exe"),
         (Host::LinuxX64, "lldb-dap"),
+        (Host::MacArm64, "lldb-dap"),
     ] {
         let files = published_for(host);
         assert!(files.iter().any(|f| f.file == adapter), "{host:?}");

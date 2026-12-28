@@ -135,6 +135,14 @@ impl Panel {
         ) || Self::BOTTOM.contains(&self)
     }
 
+    /// Whether the panel is a whole card wherever it is docked.
+    ///
+    /// The others are open to the rail of icons when they are beside it.
+    #[note("panel-panel-draws-own-card")]
+    pub fn draws_own_card(self) -> bool {
+        matches!(self, Self::Design | Self::Chat | Self::DataGrid) || Self::BOTTOM.contains(&self)
+    }
+
     #[note("panel-panel-tab-name")]
     pub fn tab_name(self) -> String {
         format!("tab_{}", self.id())

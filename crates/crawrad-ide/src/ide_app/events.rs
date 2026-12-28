@@ -168,6 +168,9 @@ impl AppMain for IdeApp {
             self.fit_title(cx);
             return;
         }
+        if self.follow_panel_drag(cx, event) {
+            return;
+        }
         let canvas = self.canvas();
         match event.drag_hits(cx, canvas.area()) {
             DragHit::Drag(f) if classe_arrastada(&f.items).is_some() => {
@@ -181,7 +184,7 @@ impl AppMain for IdeApp {
                     (classe_arrastada(&f.items), ponto, self.host.doc())
                 {
                     self.colocar(cx, self.designer.placing(d.ir(), &classe, at, at));
-                    self.tool_armed = None;
+                    (self.tool_armed, self.status) = (None, None);
                 }
             }
             _ => {}
@@ -314,6 +317,7 @@ impl AppMain for IdeApp {
             }
         }
         self.ui.handle_event(cx, event, &mut Scope::empty());
+        self.pull_panel(cx, event);
         self.follow_editor_focus(cx);
         self.follow_diff_review(cx);
         self.bombear(cx);

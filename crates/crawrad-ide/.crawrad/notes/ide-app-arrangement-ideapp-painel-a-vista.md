@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::painel_a_vista"
 tags: []
-signature: "pub (super) fn painel_a_vista (& self , arranjo : & std :: collections :: HashMap < LiveId , DockItem > , p : Panel ,) -> bool"
+signature: "pub (super) fn painel_a_vista (& self , arranjo : & HashMap < LiveId , DockItem > , p : Panel ,) -> bool"
 ---
 
 The panel that is **in view** right now, panel by panel.

@@ -27,7 +27,7 @@ use makepad_widgets::*;
 // `set_marquee`, `set_guides`, `set_grid`, and `drain_events` for the canvas.
 use crawrad_runtime::{Runtime, RuntimeEvent, Scale, ViewportPx};
 use crawrad_runtime_makepad::CrawradColumnSplitterWidgetRefExt;
-use crawrad_runtime_makepad::{CrawradSegmentListWidgetRefExt, DesignCanvas};
+use crawrad_runtime_makepad::{CrawradSegmentListWidgetRefExt, DesignCanvas, dock::PanelDrag};
 
 /// Shell theme DSL bindings. Explicit `#[path]` ensures resolution across binaries.
 #[path = "ide_app/theme.rs"]
@@ -824,6 +824,8 @@ pub struct IdeApp {
     terminal: TerminalModel,
     #[rust] // where the area under the editor was before it was maximized
     area_was: Option<SplitterAlign>,
+    #[rust]
+    panel_drag: PanelDrag,
     /// The strip of the open tabs: which X the pointer is over, and what it shows.
     #[rust]
     tab_strip: TabStrip,

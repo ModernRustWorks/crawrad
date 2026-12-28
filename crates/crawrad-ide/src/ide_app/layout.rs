@@ -7,6 +7,9 @@ use makepad_widgets::*;
 #[note("ide-app-layout-dock")]
 pub const DOCK: &[LiveId] = id!(dock);
 
+/// What is around a panel drawn as a card: the DSL's `CRAWRAD_CARD_GAP`.
+pub const CARD_GAP: f64 = 3.0;
+
 #[note("ide-app-layout-left-group")]
 pub const LEFT_GROUP: LiveId = live_id!(dock_left);
 pub const CENTER_GROUP: LiveId = live_id!(dock_center);
@@ -44,14 +47,9 @@ pub fn tab_item(panel: Panel) -> DockItem {
     }
 }
 
-#[note("ide-app-layout-lone-group")]
-pub fn lone_group(panel: Panel) -> DockItem {
-    crawrad_runtime_makepad::dock::lone_group(tab_of(panel))
-}
-
 // --------------------------------------------------------------- persistence
 
-pub use crawrad_runtime_makepad::dock::{encode, side_by_side, with_root_restored};
+pub use crawrad_runtime_makepad::dock::{encode, fit_frame, touches_left, with_root_restored};
 
 #[note("ide-app-layout-decode")]
 pub fn decode(text: &str) -> Option<HashMap<LiveId, DockItem>> {

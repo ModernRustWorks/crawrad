@@ -61,10 +61,13 @@ live_design! {
             uniform border_color: (CRAWRAD_DIVISOR)
             uniform border_radius: (CRAWRAD_CARD_RADIUS)
             color: (CRAWRAD_PAINEL)
+            // 1 beside the rail, open to it; 0 anywhere else, a whole card (#534)
+            instance joined: 1.0
             fn pixel(self) -> vec4 {
                 let sdf = Sdf2d::viewport(self.pos * self.rect_size);
                 let r = self.border_radius;
-                sdf.box(-self.rect_size.x, 0.5, self.rect_size.x * 2.0 - 0.5, self.rect_size.y - 1.0, r);
+                let left = mix(0.5, -self.rect_size.x, self.joined);
+                sdf.box(left, 0.5, self.rect_size.x - 0.5 - left, self.rect_size.y - 1.0, r);
                 sdf.fill_keep(self.color);
                 sdf.stroke(self.border_color, 1.0);
                 return sdf.result;
