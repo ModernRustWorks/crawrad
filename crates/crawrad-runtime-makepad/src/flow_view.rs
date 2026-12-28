@@ -13,7 +13,6 @@ const NODE_LINE_H: f64 = 18.0;
 const START_OFFSET_X: f64 = 40.0;
 const START_RADIUS: f64 = 6.0;
 const ARROW_HEAD_SIZE: f64 = 10.0;
-const PILL_PAD_X: f64 = 8.0;
 const PILL_HEIGHT: f64 = 20.0;
 const PAN_MARGIN: f64 = 80.0;
 const EVENT_ROW_H: f64 = 26.0;
@@ -488,11 +487,11 @@ impl CrawradFlowView {
         }
         self.draw_body.color = vec4(0.788, 0.808, 0.847, 1.0); // #c9ced8
         for arrow in &self.picture.arrows {
-            let pill_w = pill_width(&arrow.label);
-            let (x, y) = (
-                arrow.label_at.0 - pill_w * 0.5 + PILL_PAD_X,
-                arrow.label_at.1 - 6.5,
-            );
+            // The pill is wide enough for any letters; these are in its middle.
+            let text =
+                (self.draw_body).layout(cx, 0.0, 0.0, None, false, Align::default(), &arrow.label);
+            let text_w = f64::from(text.size_in_lpxs.width);
+            let (x, y) = (arrow.label_at.0 - text_w * 0.5, arrow.label_at.1 - 6.5);
             self.draw_body.draw_abs(cx, at(x, y, pan), &arrow.label);
         }
     }

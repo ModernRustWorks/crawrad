@@ -685,8 +685,14 @@ fn refreshed_note(member: &Path) -> String {
 ///
 /// Returns the manifests that exist but could not be read or written; a missing
 /// manifest is not a failure.
+///
+/// A project that lives inside the CrawRAD source it uses, as the examples do, is
+/// left as it is: it moves with that source, and not with the IDE that opens it.
 pub fn refresh_owned_dependencies(member_dir: &Path) -> Vec<String> {
     let mut failed = Vec::new();
+    if lives_in_its_source(member_dir) {
+        return failed;
+    }
     let mut targets = vec![member_dir.to_path_buf()];
     if let Some(root) = member_dir.parent() {
         targets.push(root.to_path_buf());
@@ -708,6 +714,27 @@ pub fn refresh_owned_dependencies(member_dir: &Path) -> Vec<String> {
     }
     failed.extend(pin_crates(member_dir));
     failed
+}
+
+/// Whether the runtime the project uses is in a source tree the project is part of.
+fn lives_in_its_source(member_dir: &Path) -> bool {
+    let manifest = std::fs::read_to_string(member_dir.join("Cargo.toml")).unwrap_or_default();
+    let runtime = manifest.lines().find_map(|line| {
+        let (name, _) = line.split_once('=')?;
+        let (start, end) = path_value(line)?;
+        (name.trim() == "crawrad-runtime").then(|| member_dir.join(&line[start..end]))
+    });
+    let source = runtime
+        .filter(|runtime| runtime.join("Cargo.toml").is_file())
+        .and_then(|runtime| runtime.canonicalize().ok());
+    // `<source>/crates/crawrad-runtime`
+    let source = source
+        .as_deref()
+        .and_then(|runtime| runtime.ancestors().nth(2));
+    match (source, member_dir.canonicalize()) {
+        (Some(source), Ok(member)) => member.starts_with(source),
+        _ => false,
+    }
 }
 
 /// Moves the CrawRAD paths of a project to the public, pinned crates (#355).

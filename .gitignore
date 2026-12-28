@@ -3,6 +3,8 @@ target/
 .DS_Store
 Thumbs.db
 *.stackdump
+# The platform Run was last answered, one for each machine.
+**/.crawrad/platform.txt
 .mcp.json
 **/.mcp.json
 

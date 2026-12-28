@@ -34,7 +34,8 @@ The first build takes a few minutes; the next ones take seconds.
 
 ### In the IDE
 
-**File › Open Project…**, choose `examples/games/dusk_drive`, and press **Run**.
+**File › Open Project…**, choose `examples/games/dusk_drive`, and press **Run**. The
+first time it asks for the platform: **Desktop**.
 Double-click `dusk_drive.crawflow` to see the scenes on the canvas. To make an
 installer of it, use **Project › Publish for Other Computers**.
 
