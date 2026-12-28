@@ -8,7 +8,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 
 use crate::environment::{
-    Host, InstallStep, Probe, Tool, ToolState, ToolStatus, check, install_plan, needs_dialog,
+    Host, InstallStep, Probe, Tool, ToolState, ToolStatus, check, debugger_step, install_plan,
+    needs_dialog,
 };
 use crate::environment_install::{InstallError, InstallEvent, run_plan};
 
@@ -57,7 +58,9 @@ pub fn heading_text(required_missing: usize) -> String {
 /// Returns the button label corresponding to an installation step.
 pub fn button_label(step: &InstallStep) -> &'static str {
     match step {
-        InstallStep::DownloadAndRun { .. } => "Download and install",
+        InstallStep::DownloadAndRun { .. } | InstallStep::InstallFiles { .. } => {
+            "Download and install"
+        }
         InstallStep::Run { .. } | InstallStep::RunOwned { .. } => "Install",
         InstallStep::OpenUrl { .. } => "Open download page",
         InstallStep::CopyCommand { .. } => "Copy command",
@@ -68,16 +71,7 @@ pub fn button_label(step: &InstallStep) -> &'static str {
 /// Counts how many steps in an installation plan can be run automatically.
 /// Excludes OpenUrl, CopyCommand, and Manual steps.
 pub fn install_all_count(plan: &[InstallStep]) -> usize {
-    plan.iter()
-        .filter(|s| {
-            matches!(
-                s,
-                InstallStep::DownloadAndRun { .. }
-                    | InstallStep::Run { .. }
-                    | InstallStep::RunOwned { .. }
-            )
-        })
-        .count()
+    plan.iter().filter(|s| s.is_automatic()).count()
 }
 
 /// Returns the small mono tag for a given tool.
@@ -188,10 +182,7 @@ pub fn tool_install_step(tool: Tool, statuses: &[ToolStatus], host: Host) -> Opt
             program: "rustup",
             args: vec!["target", "add", "wasm32-unknown-unknown"],
         }),
-        Tool::Debugger => Some(InstallStep::Manual {
-            tool: Tool::Debugger,
-            how: "Install lldb-dap via your system package manager or LLVM distribution.",
-        }),
+        Tool::Debugger => Some(debugger_step(host)),
         Tool::AndroidTargets => Some(InstallStep::Run {
             program: "rustup",
             args: vec![
@@ -427,7 +418,8 @@ impl EnvironmentSession {
             }
             InstallStep::DownloadAndRun { .. }
             | InstallStep::Run { .. }
-            | InstallStep::RunOwned { .. } => {
+            | InstallStep::RunOwned { .. }
+            | InstallStep::InstallFiles { .. } => {
                 self.run_install_plan(vec![(tool, step)]);
                 None
             }
@@ -444,12 +436,7 @@ impl EnvironmentSession {
         let mut plan_pairs = Vec::new();
         for &tool in &TOOL_ORDER {
             if let Some(step) = tool_install_step(tool, &self.statuses, host)
-                && matches!(
-                    step,
-                    InstallStep::DownloadAndRun { .. }
-                        | InstallStep::Run { .. }
-                        | InstallStep::RunOwned { .. }
-                )
+                && step.is_automatic()
             {
                 plan_pairs.push((tool, step));
             }

@@ -14,9 +14,26 @@ import plistlib
 import tempfile
 import unittest
 
-from verify_package import EXPECTED, FLOOR, verify
+import json
+
+import debugger
+import verify_package
+from verify_package import EXPECTED, FLOOR
 
 VERSION = "9.9.9"
+ADAPTER = {"file": "lldb-dap", "sha256": "", "size": 1}
+HOSTS = {"windows-x64": [ADAPTER], "linux-x64": [ADAPTER], "macos-arm64": [ADAPTER]}
+
+
+def verify(out: pathlib.Path, runner_os: str, version: str, hosts: dict = HOSTS) -> list[str]:
+    """The gate, against a list of the debugger's files that belongs to the test."""
+    listed = out / "debugger.json"
+    listed.write_text(json.dumps({"release": "", "hosts": hosts}))
+    kept, debugger.LIST = debugger.LIST, listed
+    try:
+        return verify_package.verify(out, runner_os, version, out / "bundle")
+    finally:
+        debugger.LIST = kept
 
 
 def write(path: pathlib.Path, size: int = FLOOR + 1) -> None:
@@ -26,6 +43,7 @@ def write(path: pathlib.Path, size: int = FLOOR + 1) -> None:
 
 def good_tree(out: pathlib.Path, runner_os: str) -> None:
     """A release tree the gate must accept."""
+    write(out / "bundle" / "lldb" / "lldb-dap", 4096)
     for pattern in EXPECTED[runner_os]:
         write(out / pattern.format(v=VERSION))
     if runner_os == "Linux":
@@ -160,6 +178,27 @@ class TestRefusesWhatAlreadyShippedTwice(unittest.TestCase):
             (out / "dmg" / "CrawRAD.app").rmdir()
             problems = verify(out, "macOS", VERSION)
             self.assertTrue(any("built from nothing" in p for p in problems), problems)
+
+
+class TestDebugger(unittest.TestCase):
+    """#504: v0.1.4 shipped with no debugger, on the three platforms."""
+
+    def test_a_package_without_the_debugger_is_refused(self) -> None:
+        for runner_os in ("Windows", "Linux", "macOS"):
+            with tempfile.TemporaryDirectory() as d:
+                out = pathlib.Path(d)
+                good_tree(out, runner_os)
+                (out / "bundle" / "lldb" / "lldb-dap").unlink()
+                problems = verify(out, runner_os, VERSION)
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn("#504", problems[0])
+
+    def test_a_system_with_none_published_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d)
+            good_tree(out, "macOS")
+            problems = verify(out, "macOS", VERSION, {"linux-x64": [ADAPTER]})
+            self.assertTrue(any("#504" in p for p in problems), problems)
 
 
 class TestArguments(unittest.TestCase):

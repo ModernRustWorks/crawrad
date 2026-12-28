@@ -142,8 +142,13 @@ gimli = { version = "0.34", default-features = false, features = ["read", "std"]
 notify = "8"
 # The OS password store (Windows Credential Manager, macOS Keychain, Secret
 # Service on Linux through zbus, pure Rust): a saved database connection keeps
-# its password here, never in the project (#298).
-keyring = "4.2"
+# its password here, never in the project (#298). The `keyring` crate is a thin
+# choice among these stores, and its version 4 holds zbus at 5, which a message
+# can cut off from D-Bus (RUSTSEC-2026-0724, #505); so the choice is ours.
+keyring-core = "1.1"
+windows-native-keyring-store = "1"
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
 object = { version = "0.40", default-features = false, features = ["read", "std", "pe", "elf", "macho", "coff"] }
 pdb2 = "0.10"
 png = "0.17"

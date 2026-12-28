@@ -19,6 +19,15 @@ SOURCE=${1:?the extracted llvm-project source tree}
 OUT=${2:?where the three files are copied}
 BUILD=${3:-$(dirname "$SOURCE")/build-$(uname -s | tr '[:upper:]' '[:lower:]')}
 
+# On macOS the program is held by `debugserver`, which needs a right only Apple's
+# signature gives: the one of the Command Line Tools, which Rust needs too, is used.
+SERVER=lldb-server
+SYSTEM=()
+if [ "$(uname -s)" = Darwin ]; then
+  SERVER=
+  SYSTEM=(-DLLDB_USE_SYSTEM_DEBUGSERVER=ON)
+fi
+
 cmake -G Ninja -S "$SOURCE/llvm" -B "$BUILD" \
   -DCMAKE_BUILD_TYPE=Release \
   -DLLVM_ENABLE_PROJECTS='clang;lldb' \
@@ -41,13 +50,13 @@ cmake -G Ninja -S "$SOURCE/llvm" -B "$BUILD" \
   -DLLVM_INCLUDE_DOCS=OFF \
   -DCLANG_INCLUDE_TESTS=OFF \
   -DCLANG_INCLUDE_DOCS=OFF \
-  -DLLDB_INCLUDE_TESTS=OFF
+  -DLLDB_INCLUDE_TESTS=OFF ${SYSTEM[@]+"${SYSTEM[@]}"}
 
 # JOBS=4 keeps the memory down: LLVM at full width can exhaust a 32 GB machine.
-ninja -C "$BUILD" ${JOBS:+-j "$JOBS"} lldb-dap lldb-server liblldb
+ninja -C "$BUILD" ${JOBS:+-j "$JOBS"} lldb-dap $SERVER liblldb
 
 mkdir -p "$OUT"
-cp "$BUILD/bin/lldb-dap" "$BUILD/bin/lldb-server" "$OUT/"
+cp "$BUILD/bin/lldb-dap" ${SERVER:+"$BUILD/bin/$SERVER"} "$OUT/"
 case "$(uname -s)" in
   Linux)
     # The real file, under the name the adapter asks for (its SONAME).
@@ -61,6 +70,8 @@ case "$(uname -s)" in
     name=$(otool -D "$lib" | tail -1)
     cp "$lib" "$OUT/$(basename "$name")"
     install_name_tool -add_rpath @loader_path "$OUT/lldb-dap"
+    # A changed program has to be signed again, or an Apple processor refuses it.
+    codesign --force --sign - "$OUT/lldb-dap"
     ;;
 esac
 ls -l "$OUT"

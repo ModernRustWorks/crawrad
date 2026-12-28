@@ -4,8 +4,8 @@
 //!
 //! # When it runs
 //!
-//! Only when `CRAWRAD_LLDB_DAP` names an `lldb-dap` executable — the installer
-//! does not carry one yet. Without it the test says so on
+//! Only when `CRAWRAD_LLDB_DAP` names an `lldb-dap` executable — a
+//! checkout does not carry one. Without it the test says so on
 //! stderr and passes; that pass proves nothing, and the message says exactly
 //! that. `CRAWRAD_DAP_TOOLCHAIN` (e.g. `stable-x86_64-pc-windows-gnu`) picks the
 //! toolchain the program is built with: `-gnu` (layouts from DWARF) and
@@ -200,7 +200,7 @@ fn a_real_lldb_dap_stops_and_the_presenter_reads_the_locals() {
     assert_eq!(session.wait_for_stop(T).unwrap(), &SessionState::Terminated);
     let printed = session.output().concat();
     assert!(
-        printed.contains("Olá, CrawRAD"),
+        printed.contains("Hello, CrawRAD"),
         "the program's output must reach the session: {printed:?}"
     );
     if presenter.has_layouts() {
@@ -265,7 +265,7 @@ fn the_controller_drives_a_real_lldb_dap_without_blocking_the_caller() {
     };
     assert_eq!(stop.frames[0].line, BREAKPOINT_LINE);
     let greeting = stop.locals.iter().find(|v| v.name == "greeting").unwrap();
-    assert_eq!(greeting.value, "\"Olá, CrawRAD\"");
+    assert_eq!(greeting.value, "\"Hello, CrawRAD\"");
 
     controller.send(Command::StepOver);
     let Update::Stopped(stop) = until(&|u| matches!(u, Update::Stopped(_) | Update::Failed(_)))
@@ -348,7 +348,7 @@ fn a_logpoint_writes_with_the_presenter_and_never_stops() {
         })
         .collect();
     assert!(
-        output.contains(r#"greeting="Olá, CrawRAD" numbers=[10, 20, 30] some=Some(7)"#),
+        output.contains(r#"greeting="Hello, CrawRAD" numbers=[10, 20, 30] some=Some(7)"#),
         "the logpoint's line, written by the presenter, is missing: {output:?}"
     );
     drop(controller);

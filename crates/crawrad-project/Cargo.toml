@@ -38,6 +38,9 @@ rustc-demangle.workspace = true
 # platforms without requiring a C compiler for `ring`.
 ureq.workspace = true
 rustls-graviola.workspace = true
+# The debugger Check Environment installs: each file is unpacked and checked.
+flate2.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

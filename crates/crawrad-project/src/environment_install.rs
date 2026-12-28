@@ -255,7 +255,11 @@ impl std::fmt::Display for InstallError {
 impl std::error::Error for InstallError {}
 
 /// Reports the step as failed and returns the error to propagate.
-fn failed(step: usize, message: String, on_event: &mut dyn FnMut(InstallEvent)) -> InstallError {
+pub(crate) fn failed(
+    step: usize,
+    message: String,
+    on_event: &mut dyn FnMut(InstallEvent),
+) -> InstallError {
     on_event(InstallEvent::Finished {
         step,
         ok: false,
@@ -265,7 +269,7 @@ fn failed(step: usize, message: String, on_event: &mut dyn FnMut(InstallEvent)) 
 }
 
 /// Reports the step as cancelled and returns the error to propagate.
-fn cancelled(step: usize, on_event: &mut dyn FnMut(InstallEvent)) -> InstallError {
+pub(crate) fn cancelled(step: usize, on_event: &mut dyn FnMut(InstallEvent)) -> InstallError {
     on_event(InstallEvent::Finished {
         step,
         ok: false,
@@ -565,6 +569,20 @@ pub fn run_plan(
                 args,
             } => {
                 run_download_and_run(step, url, file_name, args, work_dir, cancel, on_event)?;
+            }
+            InstallStep::InstallFiles { files, folder } => {
+                let agent = create_ureq_agent();
+                crate::debugger_files::install(
+                    step,
+                    files,
+                    folder,
+                    &mut |url| match agent.get(url).call() {
+                        Ok(answer) => Ok(Box::new(answer.into_body().into_reader())),
+                        Err(e) => Err(e.to_string()),
+                    },
+                    cancel,
+                    on_event,
+                )?;
             }
             InstallStep::Run { program, args } => {
                 run_command_step(step, program, args, cancel, on_event)?;

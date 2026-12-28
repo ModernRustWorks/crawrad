@@ -45,9 +45,13 @@ does not check signatures: nothing here is signed yet, on purpose for the
 """
 
 import argparse
+import json
 import pathlib
 import plistlib
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import debugger  # noqa: E402
 
 MIB = 1024 * 1024
 FLOOR = 1 * MIB
@@ -139,13 +143,27 @@ def check_macos_icon(out: pathlib.Path):
     return []
 
 
-def verify(out: pathlib.Path, runner_os: str, version: str):
+def check_debugger(bundle: pathlib.Path, runner_os: str):
+    """#504: v0.1.4 went out with no debugger, and the IDE said so to whoever ran it."""
+    listed = json.loads(debugger.LIST.read_text(encoding="utf-8"))["hosts"]
+    prefix = {"Windows": "windows-", "Linux": "linux-", "macOS": "macos-"}[runner_os]
+    names = {f["file"] for host, files in listed.items() if host.startswith(prefix) for f in files}
+    if not names:
+        return ["no debugger is published for %s in %s (#504)" % (runner_os, debugger.LIST.name)]
+    return [
+        "%s is missing or empty: whoever installs this has no debugger (#504)" % path
+        for path in (bundle / "lldb" / name for name in sorted(names))
+        if not path.is_file() or path.stat().st_size == 0
+    ]
+
+
+def verify(out: pathlib.Path, runner_os: str, version: str, bundle: pathlib.Path):
     if runner_os not in EXPECTED:
         raise SystemExit(
             "unknown runner OS %r: expected one of %s"
             % (runner_os, ", ".join(sorted(EXPECTED)))
         )
-    problems = check_files(out, runner_os, version)
+    problems = check_files(out, runner_os, version) + check_debugger(bundle, runner_os)
     if runner_os == "Linux":
         problems += check_linux_icon(out)
     if runner_os == "macOS":
@@ -164,7 +182,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     out = pathlib.Path(args.out)
-    problems = verify(out, args.runner_os, args.version)
+    bundle = out.parent / "bundle" / "CrawRAD"
+    problems = verify(out, args.runner_os, args.version, bundle)
 
     if problems:
         print(

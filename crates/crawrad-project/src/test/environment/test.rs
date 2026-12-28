@@ -288,11 +288,16 @@ fn only_optional_tools_missing_no_dialog() {
         }
     );
     match &plan[1] {
-        InstallStep::Manual { tool, .. } => {
-            assert_eq!(*tool, Tool::Debugger);
+        InstallStep::InstallFiles { files, folder } => {
+            assert!(files.iter().any(|f| f.file == "lldb-dap.exe"));
+            // What is installed is what the IDE then looks for.
+            assert_eq!(*folder, crawrad_os::folders::debugger_dir());
         }
-        other => panic!("expected Manual for debugger, got {other:?}"),
+        other => panic!("expected the debugger's files, got {other:?}"),
     }
+    assert!(plan[1].is_automatic());
+    // A system with no debugger published is told so, and nothing is downloaded.
+    assert!(!install_plan(&statuses, Host::WindowsArm64)[1].is_automatic());
 }
 
 #[test]

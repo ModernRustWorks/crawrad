@@ -122,6 +122,7 @@ ignore = [
     { id = "RUSTSEC-2025-0057", reason = "2026-12-03: fxhash (unmaintained) via makepad-draw (makepad-widgets); transitive with no safe upgrade until upstream makepad replaces fxhash." },
     { id = "RUSTSEC-2026-0206", reason = "2026-12-03: rustybuzz (unmaintained) via usvg <- resvg <- i-slint-core (slint-interpreter); transitive with no safe upgrade until upstream slint/resvg migrates to harfrust." },
     { id = "RUSTSEC-2026-0192", reason = "2026-12-03: ttf-parser 0.24.1/0.25.1 (unmaintained) via fontdb/rustybuzz/i-slint-common (slint) and makepad-draw (makepad); transitive with no safe upgrade until upstream migrates to skrifa." },
+    { id = "RUSTSEC-2026-0319", reason = "2026-12-28: anymap2 (unmaintained) via liquid-core <- liquid (crawrad-project, project templates); no safe upgrade until liquid replaces it." },
 ]
 
 [sources]

@@ -684,6 +684,8 @@ pub mod console;
 #[cfg(feature = "full")]
 pub mod crash_report;
 #[cfg(feature = "full")]
+pub mod folders;
+#[cfg(feature = "full")]
 pub mod font;
 #[cfg(feature = "full")]
 pub mod ipc;

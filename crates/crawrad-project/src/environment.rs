@@ -5,6 +5,8 @@
 
 use std::path::PathBuf;
 
+use crate::debugger_files::PublishedFile;
+
 /// The minimum supported Rust version required for CrawRAD projects (Rust edition 2024).
 pub const MINIMUM_RUST_VERSION: &str = "1.85.0";
 /// `MINIMUM_RUST_VERSION` as (major, minor), for comparison.
@@ -211,6 +213,39 @@ pub enum InstallStep {
     CopyCommand { command: &'static str },
     /// Manual instructions when automatic installation is not available.
     Manual { tool: Tool, how: &'static str },
+    /// Download files the CrawRAD project publishes, check each one, and put them in a folder.
+    InstallFiles {
+        files: Vec<PublishedFile>,
+        folder: PathBuf,
+    },
+}
+
+impl InstallStep {
+    /// Whether the IDE carries the step out by itself.
+    pub fn is_automatic(&self) -> bool {
+        matches!(
+            self,
+            InstallStep::DownloadAndRun { .. }
+                | InstallStep::Run { .. }
+                | InstallStep::RunOwned { .. }
+                | InstallStep::InstallFiles { .. }
+        )
+    }
+}
+
+/// The step that brings the debugger to `host`.
+pub fn debugger_step(host: Host) -> InstallStep {
+    let files = crate::debugger_files::published_for(host);
+    if files.is_empty() {
+        return InstallStep::Manual {
+            tool: Tool::Debugger,
+            how: "CrawRAD has no debugger for this system yet. Run works without it.",
+        };
+    }
+    InstallStep::InstallFiles {
+        files,
+        folder: crawrad_os::folders::debugger_dir(),
+    }
 }
 
 /// Inspects the host machine through `probe` and returns the status of all 9 tools in enum order.
@@ -328,10 +363,7 @@ pub fn install_plan(statuses: &[ToolStatus], host: Host) -> Vec<InstallStep> {
 
     // 4. Debugger
     if is_missing(statuses, Tool::Debugger) {
-        plan.push(InstallStep::Manual {
-            tool: Tool::Debugger,
-            how: "Install lldb-dap via your system package manager or LLVM distribution.",
-        });
+        plan.push(debugger_step(host));
     }
 
     // 5. Android targets

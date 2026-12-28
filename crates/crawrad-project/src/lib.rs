@@ -22,6 +22,7 @@ pub mod codicons;
 pub mod color_scheme_file;
 pub mod creation;
 pub mod custom_templates;
+pub mod debugger_files;
 pub mod desktop;
 pub mod desktop_publish;
 pub mod diagnostics_model;
