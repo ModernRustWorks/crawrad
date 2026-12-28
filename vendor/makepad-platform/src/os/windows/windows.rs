@@ -155,6 +155,17 @@ impl Cx {
                 // ok here we send out to all our childprocesses
                 
                 self.handle_repaint(d3d11_windows, d3d11_cx);
+                
+                // CrawRAD patch: with nothing left to draw the loop waits for a message
+                // (the signal poll is one, each 8 ms). It used to spin until then, and
+                // every event cost milliseconds of processor.
+                if !self.any_passes_dirty()
+                    && !self.need_redrawing()
+                    && self.new_next_frames.len() == 0
+                    && self.platform_ops.is_empty()
+                {
+                    return EventFlow::Wait;
+                }
             }
             Win32Event::MouseDown(e) => {
                 self.fingers.process_tap_count(

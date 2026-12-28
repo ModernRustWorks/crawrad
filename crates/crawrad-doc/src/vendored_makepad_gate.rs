@@ -186,6 +186,16 @@ pub(super) const PATCHES: &[Patch] = &[
         marker: "XSetWMNormalHints",
         breaks: "a form's MinWidth and MinHeight are ignored on Linux (#508)",
     },
+    Patch {
+        file: "src/os/windows/windows.rs",
+        marker: "the loop waits for a message",
+        breaks: "after every event the app spins until the next 8 ms tick (#535)",
+    },
+    Patch {
+        file: "src/live_cx.rs",
+        marker: "does not watch the source of its screens",
+        breaks: "a finished program reads all its source files ten times a second (#535)",
+    },
 ];
 
 /// The stamp that says which fork commit this tree was materialized from.
