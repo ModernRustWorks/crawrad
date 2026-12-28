@@ -1066,6 +1066,28 @@ pub struct EditorTokenColors {
     pub bg: [f32; 4],
 }
 
+impl EditorTokenColors {
+    /// Every colour in the order the struct lists them, the background last.
+    pub fn rgba(&self) -> [[f32; 4]; 14] {
+        [
+            self.branch_keyword,
+            self.loop_keyword,
+            self.other_keyword,
+            self.typename,
+            self.function,
+            self.identifier,
+            self.comment,
+            self.number,
+            self.string,
+            self.constant,
+            self.delimiter,
+            self.delimiter_highlight,
+            self.punctuator,
+            self.bg,
+        ]
+    }
+}
+
 #[note("workspace-hex-to-rgba")]
 pub fn hex_to_rgba(hex: &str) -> Option<[f32; 4]> {
     let s = hex.trim().strip_prefix('#').unwrap_or(hex.trim());

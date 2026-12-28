@@ -15,7 +15,7 @@ Returns the saturation and value of the chosen color in `0.0..=1.0`.
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::ColorDialog;
+use crawrad_ir::color_dialog::ColorDialog;
 use crawrad_ir::Color;
 
 let dlg = ColorDialog::new("Pick", Color::rgb(255, 0, 0), vec![]);

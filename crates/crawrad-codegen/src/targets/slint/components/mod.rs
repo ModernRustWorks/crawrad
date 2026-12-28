@@ -46,6 +46,7 @@ pub mod memo;
 pub mod message_dialog;
 pub mod multi_select;
 // Navigation and dialogs
+pub mod folder_dialog;
 pub mod open_dialog;
 pub mod page_control;
 pub mod pagination;
@@ -113,6 +114,7 @@ static REGISTRY: &[&'static dyn SlintComponentCodegen] = &[
     &bevel::BevelCodegen,
     &timer::TimerCodegen,
     &open_dialog::OpenDialogCodegen,
+    &folder_dialog::FolderDialogCodegen,
     &save_dialog::SaveDialogCodegen,
     &message_dialog::MessageDialogCodegen,
     &badge::BadgeCodegen,

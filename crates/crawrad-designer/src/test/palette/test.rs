@@ -22,6 +22,7 @@ fn mobile_blocks_desktop_only_components_with_reasons() {
         ("PopupMenu", "there is no right click on a phone"),
         ("OpenDialog", "a phone app has no native file dialog"),
         ("SaveDialog", "a phone app has no native file dialog"),
+        ("FolderDialog", "a phone app has no native folder dialog"),
     ] {
         let row = find_item(&list, class);
         assert_eq!(row.class(), None, "{class} must not arm on Mobile");
@@ -51,6 +52,8 @@ fn desktop_allows_all_builtin_components() {
         "PopupMenu",
         "OpenDialog",
         "SaveDialog",
+        "FolderDialog",
+        "ColorDialog",
         "Button",
     ] {
         let row = find_item(&list, class);

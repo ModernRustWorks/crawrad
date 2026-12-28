@@ -15,7 +15,7 @@ Color channel identifier for manual component editing.
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::Channel;
+use crawrad_ir::color_dialog::Channel;
 
 let ch = Channel::Red;
 assert_eq!(ch, Channel::Red);

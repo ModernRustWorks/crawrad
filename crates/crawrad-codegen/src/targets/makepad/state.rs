@@ -221,6 +221,12 @@ pub const EXTRA_FIELDS: &[(&str, &str, &str)] = &[
     ("Splitter", "press", "f32"),
     ("MessageDialog", "modal_result", "ModalResult"),
     ("MessageDialog", "answer", "PendingAnswer"),
+    ("ColorDialog", "modal_result", "ModalResult"),
+    (
+        "ColorDialog",
+        "answer",
+        "crawrad_runtime::color_dialog::PendingColor",
+    ),
     ("OpenDialog", "files", "Vec<String>"),
     // Every row a ListBox marks; `item_index` is only the row in focus
     ("ListBox", "selection", "Vec<usize>"),

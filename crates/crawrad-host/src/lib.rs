@@ -411,7 +411,7 @@ impl HostModel {
             .iter()
             .map(|f| StripRow {
                 label: format!("\u{1FA9F} {}", form_label(f)),
-                dirty: f.doc.revision() != f.saved_revision,
+                dirty: f.doc.revision() != f.saved_revision || self.has_unsaved_code(f),
                 is_form: true,
             })
             .collect();
@@ -421,6 +421,13 @@ impl HostModel {
             is_form: false,
         }));
         rows
+    }
+
+    /// Whether the code behind `form`, which has no tab of its own, waits to be
+    /// saved.
+    fn has_unsaved_code(&self, form: &OpenForm) -> bool {
+        let code = form.path.as_ref().map(|p| p.with_extension("rs"));
+        code.is_some_and(|c| self.edited_text(&c).is_some())
     }
 
     /// Which row of `strip` is lit, given which loose file is active.
@@ -922,7 +929,11 @@ impl HostModel {
         };
         let mut open: Vec<&Path> = tabs.files().iter().map(PathBuf::as_path).collect();
         let more = self.editor_buffers.keys().map(PathBuf::as_path);
-        open.extend(more.chain(self.active_file()).chain(tabs.module_unit()));
+        open.extend(
+            more.chain(self.active_file())
+                .chain(tabs.module_unit())
+                .chain(tabs.beside()),
+        );
         let mut seen = std::collections::BTreeSet::new();
         open.retain(|p| seen.insert(*p));
         let files: Vec<serde_json::Value> = (open.into_iter())
@@ -930,6 +941,7 @@ impl HostModel {
                 serde_json::json!({
                     "path": p.display().to_string().replace('\\', "/"),
                     "is_active": front == Some(p),
+                    "is_beside": tabs.beside() == Some(p),
                     "is_dirty": self.buffer(p).is_some(),
                 })
             })

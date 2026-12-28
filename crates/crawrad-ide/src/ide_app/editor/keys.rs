@@ -3,7 +3,7 @@
 //! The request, and the framework's empty arms that made it necessary:
 //! the shell module notes, under *The editor keyboard*.
 
-use makepad_widgets::{Cx, Event, KeyCode, KeyModifiers, LiveId, WidgetRef, id};
+use makepad_widgets::{Cx, Event, KeyCode, KeyModifiers};
 
 pub(super) use crawrad_host::word_motion::target as alvo;
 
@@ -132,7 +132,7 @@ impl super::IdeApp {
         if !self.editor_com_foco(cx) {
             return false;
         }
-        let vista: WidgetRef = self.painel(super::Panel::Design).widget(id!(code_view));
+        let vista = self.code_view();
         let Some(mut cv) = vista.borrow_mut::<CodeView>() else {
             return false;
         };

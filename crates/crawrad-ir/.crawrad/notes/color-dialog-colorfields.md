@@ -15,7 +15,7 @@ Text representation of color channels and hex code for input fields.
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::ColorFields;
+use crawrad_ir::color_dialog::ColorFields;
 
 let fields = ColorFields {
     hex: "#FFFFFF".to_string(),

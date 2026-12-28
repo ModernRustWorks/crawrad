@@ -111,6 +111,8 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Preview | — | — | Run the form inside the IDE — no ruler, no handles, no grid | `view.toggle_live` |
 | Problems | `Ctrl+Shift+M` | `Ctrl+Shift+M` | Show what the last build reported, and click to go there | `view.toggle_problems` |
 | Inlay Hints | — | — | Show or hide the types rust-analyzer infers, in grey inside the lines | `editor.toggle_inlay_hints` |
+| Split Editor | — | — | A second editor beside this one, on two files or two places of one file; again, back to one | `editor.split` |
+| Other Editor | — | — | The caret to the editor beside this one; the tabs then act on it | `editor.other_editor` |
 | Toggle panel | — | — | Show the panel, or hide it when it is already the visible tab | `layout.toggle_panel` |
 | Reset Layout | — | — | Put every panel back where the IDE ships it | `layout.reset` |
 | Show panel | — | — | Open the panel if it was closed, and focus it | `layout.show_panel` |

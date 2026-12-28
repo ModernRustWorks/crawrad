@@ -1814,6 +1814,17 @@ impl Props {
         )
     }
 
+    /// The folder a `FolderDialog` was answered with, and the one it opens on.
+    pub fn folder(default: impl Into<String>) -> PropDesc {
+        PropDesc::new_typed(
+            "folder",
+            "Folder",
+            Value::Str(default.into()),
+            Category::Behavior,
+            PropKind::String,
+        )
+    }
+
     #[note("props-props-default-ext")]
     pub fn default_ext(default: impl Into<String>) -> PropDesc {
         PropDesc::new_typed(

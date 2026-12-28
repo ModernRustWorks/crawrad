@@ -15,12 +15,11 @@ fn what_is_copied_is_read_back() {
     }
     let text = "Ação: 12,50 €\nsecond line";
     if !copy_text(text) {
-        assert!(
-            cfg!(all(unix, not(target_os = "macos"))),
-            "this system always has a clipboard"
-        );
-        eprintln!("SKIPPED: this Linux has no desktop");
-        return;
+        if cfg!(all(unix, not(target_os = "macos"))) {
+            eprintln!("SKIPPED: this Linux has no desktop");
+            return;
+        }
+        panic!("this system always has a clipboard");
     }
     assert_eq!(read_text().as_deref(), Some(text));
     assert!(copy_text("another"));

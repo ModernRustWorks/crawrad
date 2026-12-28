@@ -15,7 +15,7 @@ Returns formatted field strings for hex and decimal channel values.
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::ColorDialog;
+use crawrad_ir::color_dialog::ColorDialog;
 use crawrad_ir::Color;
 
 let dlg = ColorDialog::new("Pick", Color::rgb(255, 255, 255), vec![]);

@@ -229,6 +229,8 @@ mod editor_item_doc;
 mod editor_keys;
 #[path = "ide_app/editor/line_marks.rs"]
 mod editor_line_marks;
+#[path = "ide_app/editor/pair.rs"]
+mod editor_pair;
 #[path = "ide_app/editor/semantic.rs"]
 mod editor_semantic;
 #[path = "ide_app/editor/signature.rs"]

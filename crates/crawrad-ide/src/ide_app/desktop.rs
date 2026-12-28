@@ -21,7 +21,7 @@ impl IdeApp {
             .or(self.pouso_pendente);
     }
 
-    fn remember_front_caret(&mut self, cx: &Cx) {
+    pub(super) fn remember_front_caret(&mut self, cx: &Cx) {
         if let Some(h) = self.here(cx) {
             self.abas.remember_caret(&h.file, h.line, h.byte);
         }
@@ -40,6 +40,12 @@ impl IdeApp {
         let caret = |f: &std::path::Path| tabs.caret_of(f);
         let _ = d
             .with_tabs(&root, tabs.files(), tabs.active_index(), caret)
+            .with_beside(
+                &root,
+                tabs.beside(),
+                tabs.right_in_front(),
+                self.editor_pair().left(),
+            )
             .write(&root);
     }
 
@@ -147,6 +153,10 @@ impl IdeApp {
             self.abas.show_design();
             if let Some(i) = front {
                 self.switch_tab(cx, |a| a.activate(i));
+            }
+            if let Some((file, right, left)) = d.beside.filter(|_| front.is_some()) {
+                self.abas.set_beside(root.join(file), right);
+                self.editor_pair().set_left(left);
             }
             self.show_center(cx, self.centro_das_abas());
         }

@@ -15,7 +15,7 @@ The state of the Color dialog.
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::ColorDialog;
+use crawrad_ir::color_dialog::ColorDialog;
 use crawrad_ir::Color;
 
 let dlg = ColorDialog::new("Pick", Color::rgb(0, 0, 0), Vec::new());

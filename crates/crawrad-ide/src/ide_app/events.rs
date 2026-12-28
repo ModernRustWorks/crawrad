@@ -316,6 +316,7 @@ impl AppMain for IdeApp {
             }
         }
         self.ui.handle_event(cx, event, &mut Scope::empty());
+        self.follow_editor_focus(cx);
         self.follow_diff_review(cx);
         self.bombear(cx);
         self.remake_editor_view(cx);

@@ -80,6 +80,7 @@ pub const CASCA: &str = concat!(
     include_str!("../../ide_app/editor/code_actions.rs"),
     include_str!("../../ide_app/editor/item_doc.rs"),
     include_str!("../../ide_app/editor/line_marks.rs"),
+    include_str!("../../ide_app/editor/pair.rs"),
     include_str!("../../ide_app/extension_views.rs"),
     include_str!("../../ide_app/editor/semantic.rs"),
     include_str!("../../ide_app/editor/footer.rs"),

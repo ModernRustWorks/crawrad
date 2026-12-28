@@ -18,7 +18,7 @@ with the chosen color moved to the front (deduplicated and capped at [`RECENT_MA
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::ColorDialog;
+use crawrad_ir::color_dialog::ColorDialog;
 use crawrad_ir::Color;
 
 let dlg = ColorDialog::new("Pick", Color::rgb(255, 0, 0), vec![]);

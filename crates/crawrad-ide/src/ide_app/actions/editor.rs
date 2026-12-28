@@ -87,6 +87,9 @@ impl IdeApp {
             }
         }
 
+        if self.tabs_button(id!(btn_editor_split)).clicked(actions) {
+            self.split_editor(cx);
+        }
         if self.tabs_button(id!(btn_editor_ai)).clicked(actions) {
             let chat = crawrad_actions::Args::text("panel", "chat");
             self.execute_with(cx, "layout.toggle_panel", chat);

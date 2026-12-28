@@ -20,11 +20,13 @@ pub mod checkbox;
 pub mod chips;
 pub mod codegen;
 pub mod color_box;
+pub mod color_dialog;
 pub mod combobox;
 pub mod date_time_picker;
 pub mod drawer;
 pub mod edit;
 pub mod field_label;
+pub mod folder_dialog;
 pub mod grid;
 pub mod group_box;
 pub mod image;
@@ -129,6 +131,8 @@ static REGISTRY: &[&'static dyn MakepadComponentCodegen] = &[
     &paint_box::PaintBoxCodegen,
     &shape::ShapeCodegen,
     &open_dialog::OpenDialogCodegen,
+    &folder_dialog::FolderDialogCodegen,
+    &color_dialog::ColorDialogCodegen,
     &save_dialog::SaveDialogCodegen,
     &message_dialog::MessageDialogCodegen,
     &splitter::SplitterCodegen,

@@ -86,6 +86,9 @@ pub struct Desktop {
     pub tabs: Vec<TabPlace>,
     /// The tab in front, an index into `tabs`; `None` is the designer.
     pub active: Option<usize>,
+    /// The second editor: its file, whether the one in front is on the right,
+    /// and the left one's share of the width, in thousandths.
+    pub beside: Option<(PathBuf, bool, u16)>,
     /// The dock arrangement, in the dock's own text format, last in the file.
     pub dock: String,
 }
@@ -182,6 +185,13 @@ impl Desktop {
         self
     }
 
+    /// The second editor, when its file is inside `root`.
+    pub fn with_beside(mut self, root: &Path, file: Option<&Path>, right: bool, left: u16) -> Self {
+        let rel = file.and_then(|f| f.strip_prefix(root).ok());
+        self.beside = rel.map(|f| (f.to_path_buf(), right, left));
+        self
+    }
+
     #[note("desktop-desktop-encode")]
     pub fn encode(&self) -> String {
         let mut s = format!("{HEADER}\n");
@@ -195,6 +205,10 @@ impl Desktop {
         }
         if let Some(a) = self.active {
             s += &format!("active {a}\n");
+        }
+        if let Some((file, right, left)) = &self.beside {
+            let file = file.to_string_lossy().replace('\\', "/");
+            s += &format!("beside {} {left} {file}\n", u8::from(*right));
         }
         s + "dock\n" + &self.dock
     }
@@ -211,6 +225,9 @@ impl Desktop {
             match word {
                 "window" => d.window = window_of(rest),
                 "tab" => d.tabs.extend(tab_of(rest)),
+                "beside" => {
+                    d.beside = tab_of(rest).map(|t| (t.file, t.line == 1, t.byte.min(1000) as u16));
+                }
                 "active" => d.active = rest.trim().parse().ok(),
                 "dock" => {
                     d.dock = lines.collect::<Vec<_>>().join("\n");
@@ -230,6 +247,7 @@ impl Desktop {
         let mut d = Self::decode(&std::fs::read_to_string(file).ok()?)?;
         let active = d.active.map(|a| d.tabs[a].clone());
         d.tabs.retain(|t| root.join(&t.file).is_file());
+        d.beside = d.beside.filter(|(file, ..)| root.join(file).is_file());
         d.active = active.and_then(|t| d.tabs.iter().position(|x| *x == t));
         Some(d)
     }

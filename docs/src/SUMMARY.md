@@ -18,6 +18,7 @@
   - [Show real rows in the Designer](how-to/design-time-rows.md)
   - [Add an event handler](how-to/event-handler.md)
   - [Copy and paste from your code](how-to/clipboard.md)
+  - [Ask for a file, a folder or a colour](how-to/ask-for-a-file-folder-or-colour.md)
   - [Go from one form to another](how-to/several-forms.md)
   - [Make a form follow its window](how-to/resize.md)
   - [Translate your app](how-to/translate.md)

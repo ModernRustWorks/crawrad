@@ -828,6 +828,12 @@ fn check_makepad_runtime_and_assigned(
         if !is_registry_prop {
             continue;
         }
+        // The colour a `ColorDialog` was answered with has nothing on the form
+        // to reach: `execute` reads it, to open the window on it.
+        if (class.as_str(), target_prop) == ("ColorDialog", "color") {
+            assert!(designer.contains("self.answer.open(&self.title, self.color.into());"));
+            continue;
+        }
         checked_mutations += 1;
         if !contains_ident_access(sync_body, &format!("self.form.{field}.{target_prop}")) {
             violations.push(format!(
@@ -1238,6 +1244,8 @@ fn bindable_states_derives_from_catalogue_runtime_state() {
         "MessageDialog",
         "OpenDialog",
         "SaveDialog",
+        "FolderDialog",
+        "ColorDialog",
         "ActionList",
         "Action",
         "ImageList",

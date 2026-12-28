@@ -65,6 +65,8 @@ editor.keep_mine                         .    x       x       x    x        x
 editor.reload_from_disk                  .    x       x       x    x        x    
 editor.compare_with_disk                 .    x       x       x    x        x    
 editor.toggle_inlay_hints                x    x       x       x    x        x    
+editor.split                             .    x       x       .    .        x    
+editor.other_editor                      .    x       x       .    .        x    
 editor.toggle_bookmark                   .    x       x       .    .        x    
 editor.go_to_bookmark                    .    x       x       .    .        x    
 lsp.reload_workspace                     .    x       x       x    x        x    

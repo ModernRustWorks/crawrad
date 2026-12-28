@@ -33,6 +33,7 @@ pub mod icon;
 pub mod binding;
 pub mod bit_btn;
 pub mod char_case;
+pub mod color_dialog;
 pub mod contract;
 pub mod date_time;
 pub mod design_rows;

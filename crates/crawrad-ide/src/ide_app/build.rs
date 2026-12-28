@@ -413,6 +413,8 @@ impl IdeApp {
         }
         let had_target = generator::has_a_target(&destino);
         self.status = Some(generator::write(&destino, plano, &mut ()));
+        // rust-analyzer checks again: what it said was of the code before this.
+        self.lsp_notificar_salvamento(&destino.join("src/main.rs"));
         if let Some(aviso) = self
             .host
             .doc()

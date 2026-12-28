@@ -605,7 +605,7 @@ pub fn pecas_necessarias(
         if node.class == "Form" {
             continue;
         }
-        if node.class == "MessageDialog" {
+        if matches!(node.class.as_str(), "MessageDialog" | "ColorDialog") {
             out.insert("modal_result");
         }
         let mut descs = vec![desc];

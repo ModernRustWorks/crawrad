@@ -57,11 +57,6 @@ impl IdeApp {
         cx.windows.window_id_contains(p + dvec2(1.0, 1.0)).0
     }
 
-    /// The code editor of the centre.
-    pub(in crate::ide_app) fn code_view(&self) -> WidgetRef {
-        self.painel(Panel::Design).widget(id!(code_view))
-    }
-
     pub(super) fn canvas(&self) -> WidgetRef {
         self.painel(Panel::Design)
             .widget(id!(designer_row.designer_canvas.canvas))

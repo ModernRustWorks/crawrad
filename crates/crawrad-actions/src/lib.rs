@@ -917,6 +917,10 @@ pub enum EditorCommand {
     GoTo { line: u32, column: u32 },
     /// The types rust-analyzer infers, in grey inside the lines: on or off.
     ToggleInlayHints,
+    /// A second editor beside the first, or back to one.
+    Split,
+    /// The caret to the other of the two editors.
+    OtherEditor,
     /// Numbered bookmark 1–9 on the caret's line, or off it.
     ToggleBookmark(u8),
     /// The caret to numbered bookmark 1–9 of the file in the editor.
@@ -3362,6 +3366,43 @@ fn base_catalogue() -> Vec<Action> {
             ..Effect::none()
         },
     });
+
+    for (id, label, hint, command) in [
+        (
+            "editor.split",
+            "Split Editor",
+            "A second editor beside this one, on two files or two places of one file; again, back to one",
+            EditorCommand::Split,
+        ),
+        (
+            "editor.other_editor",
+            "Other Editor",
+            "The caret to the editor beside this one; the tabs then act on it",
+            EditorCommand::OtherEditor,
+        ),
+    ] {
+        v.push(Action {
+            id,
+            label,
+            hint,
+            group: "View",
+            place: Place::section(2),
+            shortcut: None,
+            params: &[],
+            view: ViewAffinity::Any,
+            enabled: Need::CodeEditor.only(),
+            execute: match command {
+                EditorCommand::Split => |_| Effect {
+                    editor: Some(EditorCommand::Split),
+                    ..Effect::none()
+                },
+                _ => |_| Effect {
+                    editor: Some(EditorCommand::OtherEditor),
+                    ..Effect::none()
+                },
+            },
+        });
+    }
 
     for (id, label, hint, set) in [
         (
