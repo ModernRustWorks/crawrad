@@ -16,14 +16,17 @@ pub fn progress() -> (usize, usize, usize) {
     (DONE.load(Ordering::Relaxed), TOTAL.load(Ordering::Relaxed), COMPILED.load(Ordering::Relaxed))
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) fn asked(count: usize) {
     TOTAL.fetch_add(count, Ordering::Relaxed);
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) fn ready() {
     DONE.fetch_add(1, Ordering::Relaxed);
 }
 
+#[cfg(target_os = "windows")]
 pub(crate) fn compiled() {
     COMPILED.fetch_add(1, Ordering::Relaxed);
 }
