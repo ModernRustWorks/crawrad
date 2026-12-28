@@ -343,10 +343,15 @@ impl Ctx {
     /// Creates a deterministic [`Ctx`] with `key` both pressed and down, for tests.
     #[note("game-ctx-test-with-key")]
     pub fn test_with_key(key: Key) -> Self {
-        let mut ctx = Self::test();
-        ctx.pressed[key.index()] = true;
-        ctx.down[key.index()] = true;
-        ctx
+        Self::test().with_key(key)
+    }
+
+    /// The same frame with `key` pressed and down too, for tests that use several.
+    #[note("game-ctx-with-key")]
+    pub fn with_key(mut self, key: Key) -> Self {
+        self.pressed[key.index()] = true;
+        self.down[key.index()] = true;
+        self
     }
 }
 
