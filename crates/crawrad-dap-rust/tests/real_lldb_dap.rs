@@ -55,6 +55,19 @@ fn main() {
 const BREAKPOINT_LINE: i64 = 30;
 const T: Duration = Duration::from_secs(60);
 
+/// A folder for the program. Reached through a link where links are common, as
+/// `/tmp` is on macOS: a person's project may be opened by one.
+fn folder(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("crawrad-dap-{tag}-{}", std::process::id()));
+    #[cfg(unix)]
+    {
+        let real = dir.with_extension("real");
+        std::fs::create_dir_all(&real).unwrap();
+        std::os::unix::fs::symlink(&real, &dir).unwrap();
+    }
+    dir
+}
+
 fn build(dir: &Path, toolchain: Option<&str>) -> PathBuf {
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(
@@ -92,7 +105,7 @@ fn a_real_lldb_dap_stops_and_the_presenter_reads_the_locals() {
         return;
     };
     let toolchain = std::env::var("CRAWRAD_DAP_TOOLCHAIN").ok();
-    let dir = std::env::temp_dir().join(format!("crawrad-dap-real-{}", std::process::id()));
+    let dir = folder("real");
     let program = build(&dir, toolchain.as_deref());
     let source = dir.join("src").join("main.rs");
 
@@ -211,6 +224,7 @@ fn a_real_lldb_dap_stops_and_the_presenter_reads_the_locals() {
             "HashMap/HashSet order: shown {expected:?}, printed {printed:?}"
         );
     }
+    let _ = std::fs::remove_dir_all(dir.with_extension("real"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -226,7 +240,7 @@ fn the_controller_drives_a_real_lldb_dap_without_blocking_the_caller() {
         return;
     };
     let toolchain = std::env::var("CRAWRAD_DAP_TOOLCHAIN").ok();
-    let dir = std::env::temp_dir().join(format!("crawrad-dap-ctl-{}", std::process::id()));
+    let dir = folder("ctl");
     let program = build(&dir, toolchain.as_deref());
     let source = dir.join("src").join("main.rs");
     let config = LaunchConfig {
@@ -283,6 +297,7 @@ fn the_controller_drives_a_real_lldb_dap_without_blocking_the_caller() {
         asked.elapsed()
     );
     drop(controller);
+    let _ = std::fs::remove_dir_all(dir.with_extension("real"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -300,7 +315,7 @@ fn a_logpoint_writes_with_the_presenter_and_never_stops() {
         return;
     };
     let toolchain = std::env::var("CRAWRAD_DAP_TOOLCHAIN").ok();
-    let dir = std::env::temp_dir().join(format!("crawrad-dap-log-{}", std::process::id()));
+    let dir = folder("log");
     let program = build(&dir, toolchain.as_deref());
     let source = dir.join("src").join("main.rs");
     let config = LaunchConfig {
@@ -352,5 +367,6 @@ fn a_logpoint_writes_with_the_presenter_and_never_stops() {
         "the logpoint's line, written by the presenter, is missing: {output:?}"
     );
     drop(controller);
+    let _ = std::fs::remove_dir_all(dir.with_extension("real"));
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -47,12 +47,32 @@ impl LaunchConfig {
         args.insert("program".into(), json!(self.program));
         if let Some(cwd) = &self.cwd {
             args.insert("cwd".into(), json!(cwd));
+            if let Some((real, opened)) = link_roots(cwd) {
+                args.entry("sourceMap")
+                    .or_insert_with(|| json!([[real, opened]]));
+            }
         }
         if !self.args.is_empty() {
             args.insert("args".into(), json!(self.args));
         }
         Value::Object(args)
     }
+}
+
+/// Where a folder opened through a link really is, and the link: the two paths
+/// up to where they start to agree. The compiler writes the real one into the
+/// program, so a breakpoint on the opened one would never be found.
+fn link_roots(opened: &Path) -> Option<(PathBuf, PathBuf)> {
+    // Windows answers every path in its long form, link or not.
+    if cfg!(windows) {
+        return None;
+    }
+    let (mut real, mut opened) = (opened.canonicalize().ok()?, opened.to_path_buf());
+    while real != opened && real.file_name().is_some() && real.file_name() == opened.file_name() {
+        real.pop();
+        opened.pop();
+    }
+    (real != opened).then_some((real, opened))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
