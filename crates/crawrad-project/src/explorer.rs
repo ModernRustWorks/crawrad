@@ -264,15 +264,17 @@ impl Folds {
 
 #[note("explorer-group-root-of")]
 pub fn group_root_of(document: &Path) -> Option<PathBuf> {
-    let member = workspace::document_member(document)?;
-    let parent = member.parent()?;
-    if workspace::members(parent)
-        .iter()
-        .any(|m| model::same_location(m, &member))
-    {
-        return Some(parent.to_path_buf());
-    }
-    Some(member)
+    Some(group_of_member(&workspace::document_member(document)?))
+}
+
+/// The folder of the workspace that lists `member`, or `member` itself when it
+/// is in none. Needs no open document: a game has no form to start from.
+pub fn group_of_member(member: &Path) -> PathBuf {
+    let parent = member.parent().filter(|parent| {
+        let members = workspace::members(parent);
+        members.iter().any(|m| model::same_location(m, member))
+    });
+    parent.unwrap_or(member).to_path_buf()
 }
 
 #[note("explorer-view")]

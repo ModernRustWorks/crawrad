@@ -681,9 +681,8 @@ impl McpServer {
     }
 
     fn tool_project_info(&mut self, host: &HostModel, member: Option<PathBuf>) -> ToolCallResult {
-        let manifest = member.as_ref().map(|m| m.join("Cargo.toml"));
-        let group = (manifest.as_deref()).and_then(crawrad_project::explorer::group_root_of);
-        let roots = (group.as_deref().or(member.as_deref()), member.as_deref());
+        let group = (member.as_deref()).map(crawrad_project::explorer::group_of_member);
+        let roots = (group.as_deref(), member.as_deref());
         let (open, center) = (host.open_file_paths(), host.center().as_str());
         self.record_audit("project.info", &json!({}), "applied");
         let file = host.active_file();
