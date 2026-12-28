@@ -985,6 +985,26 @@ fn keep_empty_handlers_preserves_existing_empty_stub_when_wiring_another() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A game kept the CrawRAD it was created with, whatever was fixed since.
+#[test]
+fn generate_game_moves_the_game_to_the_current_runtime() {
+    let (root, member) = scratch_project("game");
+    let manifest = format!("[package]\nname = \"pg2\"\nversion = \"0.1.0\"\n\n{STALE_MEMBER}");
+    std::fs::write(member.join("Cargo.toml"), manifest).unwrap();
+    let flow = crate::project_template::starter_game_flow();
+    std::fs::write(member.join("pg2.crawflow"), flow.to_json().unwrap()).unwrap();
+
+    let said = generate_game(&member).expect("a game").expect("generated");
+
+    assert!(!said.contains("Could not"), "{said}");
+    let after = read(&member.join("Cargo.toml"));
+    assert!(
+        !after.contains("crawrad-visible/crates/crawrad-runtime"),
+        "{after}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn generate_game_follows_the_edited_flow_and_keeps_user_code() {
     let member = std::env::temp_dir().join(format!("crawrad-gengame-{}", std::process::id()));
