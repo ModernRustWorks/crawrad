@@ -1065,3 +1065,26 @@ fn generate_game_follows_the_edited_flow_and_keeps_user_code() {
     assert!(refused(&with_no_form(&member)));
     let _ = std::fs::remove_dir_all(&member);
 }
+
+/// The examples live in the source they use: Run must not leave them changed.
+#[test]
+fn a_project_inside_the_source_it_uses_keeps_its_paths() {
+    let (root, _) = scratch_project("in_source");
+    let member = root.join("checkout/examples/games/g/g");
+    let runtime = root.join("checkout/crates/crawrad-runtime");
+    std::fs::create_dir_all(&member).unwrap();
+    std::fs::create_dir_all(&runtime).unwrap();
+    let own =
+        "[dependencies]\ncrawrad-runtime = { path = \"../../../../crates/crawrad-runtime\" }\n";
+    std::fs::write(member.join("Cargo.toml"), own).unwrap();
+
+    // No runtime there: the path is an old one, and it moves.
+    refresh_owned_dependencies(&member);
+    assert_ne!(read(&member.join("Cargo.toml")), own);
+
+    std::fs::write(member.join("Cargo.toml"), own).unwrap();
+    std::fs::write(runtime.join("Cargo.toml"), "[package]\n").unwrap();
+    assert!(refresh_owned_dependencies(&member).is_empty());
+    assert_eq!(read(&member.join("Cargo.toml")), own);
+    let _ = std::fs::remove_dir_all(&root);
+}

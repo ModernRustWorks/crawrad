@@ -40,26 +40,33 @@ fn emitted_rust_files_parse_with_syn() {
 }
 
 #[test]
-fn emit_pong_matches_committed_generator_files() {
-    let flow = pong_flow();
-    let files = emit(&flow, "pong").expect("emit pong");
-    let pong_root = repo_root().join("examples/games/pong/pong");
+fn the_example_games_match_what_is_generated() {
+    for (name, title) in [("pong", "pong"), ("dusk_drive", "Dusk Drive")] {
+        matches_what_is_committed(name, title);
+    }
+}
+
+fn matches_what_is_committed(name: &str, title: &str) {
+    let root = repo_root().join(format!("examples/games/{name}/{name}"));
+    let json = std::fs::read_to_string(root.join(format!("{name}.crawflow"))).expect("the flow");
+    let flow = Flow::from_json(&json).expect("a flow");
+    let files = emit(&flow, title).expect("emit");
 
     let mut checked = 0usize;
     for file in &files {
         if file.dono == Dono::Gerador {
             // CRAWRAD_BLESS=1 writes the example again after a change of the generator.
             if std::env::var_os("CRAWRAD_BLESS").is_some() {
-                std::fs::write(pong_root.join(&file.caminho), &file.conteudo).expect("bless");
+                std::fs::write(root.join(&file.caminho), &file.conteudo).expect("bless");
             }
-            let disk = std::fs::read_to_string(pong_root.join(&file.caminho))
+            let disk = std::fs::read_to_string(root.join(&file.caminho))
                 .unwrap_or_else(|e| panic!("read {}: {e}", file.caminho.display()))
                 .replace("\r\n", "\n");
             let generated = file.conteudo.replace("\r\n", "\n");
             assert_eq!(
                 disk,
                 generated,
-                "committed {} disagrees with emit()",
+                "{name}: committed {} disagrees with emit()",
                 file.caminho.display()
             );
             checked += 1;

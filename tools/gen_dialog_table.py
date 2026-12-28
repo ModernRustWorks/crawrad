@@ -5,7 +5,7 @@ Run from the repository root:  python tools/gen_dialog_table.py
 The test `every_generated_dialog_matches_its_dsl` (crates/crawrad-mcp) fails when the
 DSL and this table drift apart, in either direction: run this again.
 
-New Project, Build and Options are written by hand in dialogs.rs (they have
+New Project, Build, Options and Environment are written by hand in dialogs.rs (they have
 repeated rows with the label that carries their text); every other dialog that
 `dsl_main.rs` instantiates is generated here.
 """
@@ -14,7 +14,7 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHELL = os.path.join(ROOT, 'crates', 'crawrad-ide', 'src', 'ide_app')
-HAND_WRITTEN = {'newproject_dialog', 'build_dialog', 'options_dialog'}
+HAND_WRITTEN = {'newproject_dialog', 'build_dialog', 'options_dialog', 'environment_dialog'}
 
 
 def kind_of(ty):

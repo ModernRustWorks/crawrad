@@ -33,6 +33,7 @@ cargo run --manifest-path examples/getting-started/calculator/Cargo.toml
 | Example | What it shows |
 |---|---|
 | [pong](games/pong/) | A game as a flow of scenes (`pong.crawflow`): Title, Playing and Game Over. Two paddles read the keys every frame, OnCollide bounces the ball, and the condition `someone_won` ends the match. Open the `.crawflow` to see the scenes on the canvas. The Pong template in **New Project** builds the same game from your answers. |
+| [dusk_drive](games/dusk_drive/) | A finished game: an arcade race through four regions, with traffic, weather, points, pause and sound. Everything is drawn and heard from code, with no picture or sound file. It was made in CrawRAD from **New Project** to the installer. Its [README](games/dusk_drive/README.md) says how to build and play it. |
 
 ## Components
 

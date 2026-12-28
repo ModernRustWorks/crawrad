@@ -47,3 +47,5 @@ world.sound.hold("engine", Tone::new(Wave::Saw, 48.0 + speed, 0.0).volume(0.2));
 ## Ready games
 
 **Pong** and **Road Racer** are in New Project, with their choices explained: see [the templates](../reference/templates.md).
+
+**Dusk Drive** is a finished one, with its source in [`examples/games/dusk_drive`](https://github.com/ModernRustWorks/crawrad/tree/main/examples/games/dusk_drive): four regions, traffic, a clock, a pause, sound and a best score that is kept. It was made in CrawRAD from New Project to the installer.

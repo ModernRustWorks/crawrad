@@ -42,7 +42,7 @@ live_design! {
         draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.75 } color: #e7e7ea }
         text: ""
     }
-    EnvMuted = <EnvText> { draw_text: { color: #98989b } }
+    EnvMuted = <EnvText> { padding: 0.0, draw_text: { color: #98989b } }
     EnvCode = <EnvText> { draw_text: { text_style: <THEME_FONT_CODE> { font_size: 9.0 } color: #b7b7ba } }
 
     EnvButton = <Button> {
@@ -95,9 +95,11 @@ live_design! {
         text: "×"
     }
 
+    // What is said of a tool starts under its name, not under its dot
     EnvToolRow = <View> {
         width: Fill, height: Fit, flow: Right, align: { y: 0.5 },
-        padding: { left: 4.0, right: 4.0, top: 2.0, bottom: 2.0 },
+        // The right side keeps the button clear of the scroll bar
+        padding: { left: 4.0, right: 16.0, top: 2.0, bottom: 2.0 },
         info = <View> {
             width: Fill, height: Fit, flow: Down, spacing: 2.0,
             header = <View> {
@@ -110,10 +112,11 @@ live_design! {
                 tag = <EnvCode> { text: "" }
                 state = <EnvText> { text: "" }
             }
-            purpose = <EnvMuted> { width: Fill, height: Fit, text: "" }
-            detail = <View> { visible: false, width: Fill, height: Fit, text = <EnvMuted> { width: Fill, height: Fit, text: "" } }
+            // In a box: a label as wide as its place counts its own margin twice
+            what_for = <View> { margin: { left: 35.0 }, width: Fill, height: Fit, purpose = <EnvMuted> { width: Fill, height: Fit, text: "" } }
+            detail = <View> { visible: false, margin: { left: 35.0 }, width: Fill, height: Fit, text = <EnvMuted> { width: Fill, height: Fit, text: "" } }
             progress_bar = <View> {
-                visible: false, width: Fill, height: 4.0,
+                visible: false, margin: { left: 35.0 }, width: Fill, height: 4.0,
                 show_bg: true,
                 draw_bg: { color: #2b2b2d }
                 fill = <View> {
@@ -122,7 +125,7 @@ live_design! {
                     draw_bg: { color: #de5a2b }
                 }
             }
-            output_line = <View> { visible: false, width: Fill, height: Fit, text = <EnvCode> { width: Fill, height: Fit, text: "" } }
+            output_line = <View> { visible: false, margin: { left: 32.0 }, width: Fill, height: Fit, text = <EnvCode> { width: Fill, height: Fit, text: "" } }
         }
         btn = <EnvButton> { width: 170.0, height: 26.0, text: "" }
     }

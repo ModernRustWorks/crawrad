@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "start": "Title",
+  "scenes": [
+    {
+      "name": "Title",
+      "entities": [],
+      "on_enter": "title_on_enter",
+      "on_update": "title_on_update",
+      "on_exit": null,
+      "on_key": [],
+      "on_collide": [],
+      "at": [
+        60.0,
+        180.0
+      ]
+    },
+    {
+      "name": "Driving",
+      "entities": [],
+      "on_enter": "driving_on_enter",
+      "on_update": "driving_on_update",
+      "on_exit": "driving_on_exit",
+      "on_key": [],
+      "on_collide": [],
+      "at": [
+        380.0,
+        180.0
+      ]
+    },
+    {
+      "name": "OutOfTime",
+      "entities": [],
+      "on_enter": "out_of_time_on_enter",
+      "on_update": "out_of_time_on_update",
+      "on_exit": null,
+      "on_key": [],
+      "on_collide": [],
+      "at": [
+        720.0,
+        300.0
+      ]
+    },
+    {
+      "name": "Paused",
+      "entities": [],
+      "on_enter": null,
+      "on_update": "paused_on_update",
+      "on_exit": null,
+      "on_key": [],
+      "on_collide": [],
+      "at": [
+        380.0,
+        400.0
+      ]
+    },
+    {
+      "name": "Finish",
+      "entities": [],
+      "on_enter": "finish_on_enter",
+      "on_update": "finish_on_update",
+      "on_exit": null,
+      "on_key": [],
+      "on_collide": [],
+      "at": [
+        720.0,
+        60.0
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": "Title",
+      "to": "Driving",
+      "trigger": {
+        "Key": "Space"
+      }
+    },
+    {
+      "from": "OutOfTime",
+      "to": "Title",
+      "trigger": {
+        "Key": "Space"
+      }
+    },
+    {
+      "from": "Driving",
+      "to": "Finish",
+      "trigger": {
+        "Condition": "arrived"
+      }
+    },
+    {
+      "from": "Driving",
+      "to": "OutOfTime",
+      "trigger": {
+        "Condition": "out_of_time"
+      }
+    },
+    {
+      "from": "Driving",
+      "to": "Paused",
+      "trigger": {
+        "Key": "Escape"
+      }
+    },
+    {
+      "from": "Paused",
+      "to": "Driving",
+      "trigger": {
+        "Key": "Space"
+      }
+    },
+    {
+      "from": "Paused",
+      "to": "Title",
+      "trigger": {
+        "Key": "Escape"
+      }
+    },
+    {
+      "from": "Finish",
+      "to": "Title",
+      "trigger": {
+        "Key": "Space"
+      }
+    }
+  ]
+}

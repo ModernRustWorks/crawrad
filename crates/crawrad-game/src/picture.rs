@@ -175,7 +175,11 @@ fn compute_ranks(flow: &Flow, scene_index: &HashMap<&str, usize>) -> Vec<usize> 
 
 fn scene_lines(scene: &Scene) -> Vec<String> {
     if scene.entities.is_empty() {
-        return vec!["(empty)".to_string()];
+        return vec![match wired_events(scene) {
+            0 => "(empty)".to_string(),
+            1 => "1 event in code".to_string(),
+            n => format!("{n} events in code"),
+        }];
     }
     let format_entity = |idx: usize| -> String {
         let ent = &scene.entities[idx];
@@ -193,6 +197,12 @@ fn scene_lines(scene: &Scene) -> Vec<String> {
         scene.entities.len() - (MAX_BODY_LINES - 1)
     ));
     lines
+}
+
+/// How many of its events a scene answers in code.
+fn wired_events(scene: &Scene) -> usize {
+    let own = [&scene.on_enter, &scene.on_update, &scene.on_exit];
+    own.iter().filter(|e| e.is_some()).count() + scene.on_key.len() + scene.on_collide.len()
 }
 
 fn truncate_chars(s: &str) -> String {

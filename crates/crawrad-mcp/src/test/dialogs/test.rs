@@ -95,6 +95,27 @@ fn every_new_project_control_exists_in_the_dialog_dsl() {
     }
 }
 
+/// The screen says which tool is missing and installs it by the button of its row:
+/// an agent read no row at all, and could only install everything (#522).
+#[test]
+fn every_row_of_the_environment_check_is_told_with_its_button() {
+    let dsl = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../makepad-code-editor/src/environment_view.rs"
+    ))
+    .expect("the Environment Check");
+    let controls = crate::dialogs::ENVIRONMENT.expanded();
+    for part in controls.iter().flat_map(|c| c.name.split('.')) {
+        assert!(
+            dsl.contains(&format!("{part} = <")),
+            "{part} is not in the screen"
+        );
+    }
+    let rows = dsl.matches("= <EnvToolRow>").count();
+    let buttons = controls.iter().filter(|c| c.name.ends_with(".btn"));
+    assert_eq!(buttons.count(), rows, "one per row");
+}
+
 #[test]
 fn every_build_control_exists_in_the_dialog_dsl() {
     let dsl = std::fs::read_to_string(concat!(

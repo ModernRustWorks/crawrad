@@ -77,6 +77,12 @@ pub fn type_text(
     Ok(())
 }
 
+/// The path of a control named to an agent: `env_row_3.btn` is the `btn` of
+/// `env_row_3`, so the rows of a list can share the names inside them.
+pub fn path_of(name: &str) -> Vec<LiveId> {
+    name.split('.').map(LiveId::from_str).collect()
+}
+
 #[note("drive-click-card")]
 pub fn click_card(cx: &mut Cx, root: &WidgetRef, path: &[LiveId]) -> Result<(), Refused> {
     let card = root.widget(path);

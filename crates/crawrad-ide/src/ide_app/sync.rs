@@ -121,7 +121,8 @@ impl IdeApp {
         self.escrever_rodape_do_editor(cx);
         self.refresh_footer(cx);
 
-        let (member, front) = (self.membro(), self.host.active_file());
+        let flow = self.flow_in_front().map(|doc| doc.path.as_path());
+        let (member, front) = (self.membro(), flow.or(self.host.active_file()));
         self.title = crawrad_project::active_project::window_title_of(member.as_deref(), front);
         self.fit_title(cx);
 
@@ -259,6 +260,7 @@ impl IdeApp {
         for (path, on) in shown {
             design.widget(path).set_visible(cx, on);
         }
+        self.paint_form_check(cx);
         self.sincronizar_barra_do_designer(cx);
         self.write_center_tabs(cx);
         if nova.is_text() {

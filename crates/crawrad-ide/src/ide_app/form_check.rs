@@ -106,23 +106,12 @@ impl IdeApp {
             (v.chips, v.note, v.fix_all),
             rows.collect(),
         );
-        let (text, color) = match self.host.doc() {
-            Some(_) => {
-                let (errors, warnings) = self.form_check.counts();
-                let color = if errors > 0 {
-                    COLOR_ERROR
-                } else if warnings > 0 {
-                    COLOR_WARNING
-                } else {
-                    COLOR_OK
-                };
-                (
-                    format!("Form check \u{00b7} {}", self.form_check.summary()),
-                    color,
-                )
-            }
-            None => ("No form open".to_string(), COLOR_MUTED),
-        };
+        let form = self
+            .host
+            .doc()
+            .map(|_| (self.form_check.summary(), self.form_check.counts()));
+        let (text, tone) = crawrad_host::flow_doc::foot(self.flow_in_front(), form);
+        let color = [COLOR_MUTED, COLOR_OK, COLOR_WARNING, COLOR_ERROR][tone as usize];
         let badge = self
             .painel(Panel::Design)
             .button(id!(center_tabs_bar.form_check_badge));
@@ -198,9 +187,7 @@ impl IdeApp {
 
     /// `form.check` over MCP.
     pub(super) fn form_check_json(&self) -> serde_json::Value {
-        match self.host.doc() {
-            Some(d) => self.form_check.to_json(d.ir()),
-            None => serde_json::json!({ "summary": "No form open", "findings": [] }),
-        }
+        let none = serde_json::json!({ "summary": "No form open", "findings": [] });
+        (self.host.doc()).map_or(none, |d| self.form_check.to_json(d.ir()))
     }
 }

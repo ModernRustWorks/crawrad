@@ -722,6 +722,7 @@ dependencies = [
 name = "crawrad-runtime"
 version = "0.1.0"
 dependencies = [
+ "arboard",
  "crawrad-component",
  "crawrad-ir",
  "crawrad-note",
