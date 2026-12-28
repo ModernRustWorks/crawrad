@@ -1,0 +1,49 @@
+{
+  "release": "https://github.com/ModernRustWorks/crawrad/releases/download/debugger-23.1.2-1/",
+  "hosts": {
+    "windows-x64": [
+      {
+        "file": "lldb-dap.exe",
+        "sha256": "c75dfecc34da210a18ad077fb00e584cb25e001241a4c1a0571ba0a26d0fd9ea",
+        "size": 728451
+      },
+      {
+        "file": "liblldb.dll",
+        "sha256": "1f786df225c49c000811626bec973e14951b21d0bbef8d1a98855d2392a172b0",
+        "size": 36151650
+      },
+      {
+        "file": "lldb-server.exe",
+        "sha256": "9fc9d5492a4d7b0ac366030a4d585e2f4695be019427d745e56d6ab60a111a43",
+        "size": 5888349
+      },
+      {
+        "file": "LICENSE.TXT",
+        "sha256": "e442f2c10bb50856d8b7fede8d37da09afd78626b7bdbc7261a1ebaddb35790f",
+        "size": 5227
+      }
+    ],
+    "linux-x64": [
+      {
+        "file": "lldb-dap",
+        "sha256": "12c0cbf7b9e8c8ce9dd5bd3b6b112ad1727a6b3f3553a2929b09f29ad553bd01",
+        "size": 948838
+      },
+      {
+        "file": "liblldb.so.23.1",
+        "sha256": "f580814cf9c989466c817f3fae795875456232d42ac52b92b19438eaf1b64713",
+        "size": 50752933
+      },
+      {
+        "file": "lldb-server",
+        "sha256": "738501f2be8f468ceae17998a0693b4ca7e94f1cc5f4b325c379a9d2783085aa",
+        "size": 6427391
+      },
+      {
+        "file": "LICENSE.TXT",
+        "sha256": "e442f2c10bb50856d8b7fede8d37da09afd78626b7bdbc7261a1ebaddb35790f",
+        "size": 5227
+      }
+    ]
+  }
+}

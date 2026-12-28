@@ -356,6 +356,8 @@ fn the_egui_form_takes_its_color_state_and_position() {
             "border_style".into(),
             crawrad_ir::Value::Enum("bsNone".into()),
         );
+        form.props
+            .insert("min_width".into(), crawrad_ir::Value::Int(320));
     }
     let files = GeradorRxp
         .gerar(&doc, "meu_app", &crawrad_registry::Registry::builtin())
@@ -372,6 +374,10 @@ fn the_egui_form_takes_its_color_state_and_position() {
     assert!(main.contains(".with_maximized(true)"), "{main}");
     assert!(main.contains("centered: true,"), "{main}");
     assert!(main.contains(".with_decorations(false)"), "{main}");
+    assert!(
+        main.contains(".with_min_inner_size([320.0, 0.0])"),
+        "{main}"
+    );
     let designer = file("src/Form1.designer.rs");
     assert!(
         designer.contains("rect_filled(ui.max_rect(), 0.0, egui::Color32::from_rgba_unmultiplied(32, 48, 64, 255))"),

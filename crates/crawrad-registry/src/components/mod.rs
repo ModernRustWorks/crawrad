@@ -11,11 +11,13 @@ pub mod check_box;
 pub mod check_list_box;
 pub mod chips;
 pub mod color_box;
+pub mod color_dialog;
 pub mod combo_box;
 pub mod date_time_picker;
 pub mod drawer;
 pub mod edit;
 pub mod field;
+pub mod folder_dialog;
 pub mod form;
 pub mod grid;
 pub mod group_box;
@@ -70,11 +72,13 @@ pub use check_box::check_box;
 pub use check_list_box::check_list_box;
 pub use chips::chips;
 pub use color_box::color_box;
+pub use color_dialog::color_dialog;
 pub use combo_box::combo_box;
 use crawrad_note::note;
 pub use date_time_picker::date_time_picker;
 pub use drawer::drawer;
 pub use edit::edit;
+pub use folder_dialog::folder_dialog;
 pub use form::form;
 pub use grid::{grid, grid_column, style_rule};
 pub use group_box::group_box;
@@ -180,6 +184,8 @@ pub fn all_builtin() -> Vec<ComponentDesc> {
         splitter(),
         open_dialog(),
         save_dialog(),
+        folder_dialog(),
+        color_dialog(),
         message_dialog(),
         tab_bar(),
         toast(),

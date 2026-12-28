@@ -4,8 +4,9 @@
 //! an `lldb-dap` found there is whatever the machine happens to have —
 //! every ready-made LLDB for Windows needs Python, and a different version
 //! reads values differently. The IDE's own sits in [`ADAPTER_DIR`] beside its
-//! executable, the way installed components sit in `components/`. It is built
-//! without Python by `tools/lldb/build-lldb.ps1`.
+//! executable, the way installed components sit in `components/`; an IDE that came
+//! without it finds the one Check Environment installs for the user. Both are the
+//! same files, built without Python by `tools/lldb/build-lldb.ps1`.
 //!
 //! `CRAWRAD_LLDB_DAP` overrides the place, for development and for the tests that
 //! run against a real adapter.
@@ -43,14 +44,15 @@ impl fmt::Display for AdapterMissing {
             "The debugger that comes with the IDE is not installed: {} was not found",
             adapter_file_name()
         )?;
-        match self.looked_at.as_slice() {
-            [] => Ok(()),
-            [only] => write!(f, " in {}", only.display()),
-            many => {
-                let places: Vec<String> = many.iter().map(|p| p.display().to_string()).collect();
-                write!(f, " in {}", places.join(", "))
-            }
+        let places: Vec<String> = self
+            .looked_at
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect();
+        if !places.is_empty() {
+            write!(f, " in {}", places.join(", "))?;
         }
+        write!(f, ". Help > Check Environment installs it")
     }
 }
 
@@ -64,6 +66,7 @@ pub fn locate() -> Result<PathBuf, AdapterMissing> {
     locate_from(
         std::env::var_os(ADAPTER_ENV).map(PathBuf::from),
         exe_dir.as_deref(),
+        Some(&crawrad_os::folders::debugger_dir()),
     )
 }
 
@@ -71,6 +74,7 @@ pub fn locate() -> Result<PathBuf, AdapterMissing> {
 pub fn locate_from(
     overridden: Option<PathBuf>,
     exe_dir: Option<&Path>,
+    user_dir: Option<&Path>,
 ) -> Result<PathBuf, AdapterMissing> {
     let mut looked_at = Vec::new();
     if let Some(path) = overridden.filter(|p| !p.as_os_str().is_empty()) {
@@ -79,12 +83,13 @@ pub fn locate_from(
         }
         looked_at.push(path);
     }
-    if let Some(dir) = exe_dir {
-        let bundled = dir.join(ADAPTER_DIR).join(adapter_file_name());
-        if bundled.is_file() {
-            return Ok(bundled);
+    let bundled = exe_dir.map(|dir| dir.join(ADAPTER_DIR));
+    for dir in [bundled.as_deref(), user_dir].into_iter().flatten() {
+        let adapter = dir.join(adapter_file_name());
+        if adapter.is_file() {
+            return Ok(adapter);
         }
-        looked_at.push(bundled);
+        looked_at.push(adapter);
     }
     Err(AdapterMissing { looked_at })
 }

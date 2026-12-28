@@ -56,6 +56,18 @@ The active tab is highlighted, the unsaved dot clears immediately when saved, an
 
 ![An editor tab with the unsaved dot](../images/how-to/code-editor/tab-unsaved.png)
 
+### Two editors side by side
+
+See two files, or two places of one file, at the same time.
+
+1. With a file open in **Code**, click the split button at the right end of the tab strip, or select **View > Split Editor**.
+2. Click in the editor you want to work in. Its file name lights up, and the tabs, the menus and the footer act on it.
+3. Click a tab to put another file there. The other editor keeps its own.
+4. Drag the bar between them to give one of them more room.
+5. Click the split button again to go back to one editor.
+
+When both show the same file, what you type in one appears in the other. The arrangement comes back the next time the project opens. **View > Other Editor** takes the caret to the other side.
+
 ### Track location with breadcrumbs
 
 See the file path hierarchy and the symbol enclosing the caret at a glance.

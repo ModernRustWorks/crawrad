@@ -41,48 +41,4 @@ pub fn live_design(cx: &mut Cx) {
     explorer_dock::live_design(cx);
 }
 
-use crawrad_note::note;
-use crawrad_project::workspace::EditorTokenColors;
-use makepad_widgets::Vec4;
-
 pub use crawrad_runtime_makepad::rgba_to_vec4;
-
-#[note("ide-app-theme-editortokencolorsvec")]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct EditorTokenColorsVec {
-    pub branch_keyword: Vec4,
-    pub loop_keyword: Vec4,
-    pub other_keyword: Vec4,
-    pub typename: Vec4,
-    pub function: Vec4,
-    pub identifier: Vec4,
-    pub comment: Vec4,
-    pub number: Vec4,
-    pub string: Vec4,
-    pub constant: Vec4,
-    pub delimiter: Vec4,
-    pub delimiter_highlight: Vec4,
-    pub punctuator: Vec4,
-    pub bg: Vec4,
-}
-
-impl From<EditorTokenColors> for EditorTokenColorsVec {
-    fn from(c: EditorTokenColors) -> Self {
-        Self {
-            branch_keyword: rgba_to_vec4(c.branch_keyword),
-            loop_keyword: rgba_to_vec4(c.loop_keyword),
-            other_keyword: rgba_to_vec4(c.other_keyword),
-            typename: rgba_to_vec4(c.typename),
-            function: rgba_to_vec4(c.function),
-            identifier: rgba_to_vec4(c.identifier),
-            comment: rgba_to_vec4(c.comment),
-            number: rgba_to_vec4(c.number),
-            string: rgba_to_vec4(c.string),
-            constant: rgba_to_vec4(c.constant),
-            delimiter: rgba_to_vec4(c.delimiter),
-            delimiter_highlight: rgba_to_vec4(c.delimiter_highlight),
-            punctuator: rgba_to_vec4(c.punctuator),
-            bg: rgba_to_vec4(c.bg),
-        }
-    }
-}

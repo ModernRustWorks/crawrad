@@ -7,6 +7,7 @@
 use std::path::PathBuf;
 
 use super::*;
+use makepad_code_editor::editor_pair::EditorLook;
 use {super::source::Center, crate::ide_app::tema::rgba_to_vec4};
 
 impl IdeApp {
@@ -35,46 +36,14 @@ impl IdeApp {
     /// Applies active color scheme and visual settings to the Makepad `CodeEditor`.
     pub(crate) fn aplicar_tema_editor(&mut self, cx: &mut Cx) {
         let pref = crawrad_project::workspace::read_preferences();
-        let c: crate::ide_app::tema::EditorTokenColorsVec = pref.editor_colors().into();
-        let (show_gutter, current_line) = (pref.editor_line_numbers, pref.editor_current_line);
-        let d = pref.editor_diagnostic_colors.rgba().map(rgba_to_vec4);
+        let look = EditorLook {
+            colors: pref.editor_colors().rgba().map(rgba_to_vec4),
+            diagnostics: pref.editor_diagnostic_colors.rgba().map(rgba_to_vec4),
+            line_numbers: pref.editor_line_numbers,
+            current_line: pref.editor_current_line,
+        };
         self.bulb().set_dark(cx, pref.is_dark());
-
-        let vista = self.code_view();
-        vista.apply_over(
-            cx,
-            live! {
-                editor: {
-                    show_gutter: (show_gutter),
-                    highlight_current_line: (current_line),
-                    draw_bg: { color: (c.bg) },
-                    token_colors: {
-                        branch_keyword: (c.branch_keyword),
-                        loop_keyword: (c.loop_keyword),
-                        other_keyword: (c.other_keyword),
-                        typename: (c.typename),
-                        function: (c.function),
-                        identifier: (c.identifier),
-                        comment: (c.comment),
-                        number: (c.number),
-                        string: (c.string),
-                        constant: (c.constant),
-                        delimiter: (c.delimiter),
-                        delimiter_highlight: (c.delimiter_highlight),
-                        punctuator: (c.punctuator),
-                    }
-                    diagnostic_colors: {
-                        error: (d[0]),
-                        warning: (d[1]),
-                        info: (d[2]),
-                        error_band: (d[3]),
-                        warning_band: (d[4]),
-                        info_band: (d[5]),
-                    }
-                }
-            },
-        );
-        vista.redraw(cx);
+        self.editor_pair().paint(cx, &look);
     }
 
     /// The text the editor is holding right now — its own, not our copy.
@@ -121,6 +90,7 @@ impl IdeApp {
             self.host.set_buffer(arquivo.clone(), texto.clone());
         }
         self.texto_na_vista = texto.clone();
+        self.editor_pair().redraw(cx);
         self.refresh_change_bars(cx);
         self.auto_save_typed(cx);
         self.lsp_notificar_mudanca(&arquivo, &texto);

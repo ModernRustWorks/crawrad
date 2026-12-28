@@ -95,6 +95,11 @@ impl CodeDocument {
         self.update_after_edit(None, None, &edits);
     }
 
+    /// Whether `other` is this very document, and not one with the same text.
+    pub fn is(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+
     pub fn as_text(&self) -> Ref<'_, Text> {
         Ref::map(self.0.history.borrow(), |history| history.as_text())
     }

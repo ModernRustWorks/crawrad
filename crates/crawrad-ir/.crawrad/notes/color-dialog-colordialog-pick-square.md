@@ -17,7 +17,7 @@ Updates chosen color from saturation and value across the square picker, preserv
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::ColorDialog;
+use crawrad_ir::color_dialog::ColorDialog;
 use crawrad_ir::Color;
 
 let mut dlg = ColorDialog::new("Pick", Color::rgb(255, 0, 0), vec![]);

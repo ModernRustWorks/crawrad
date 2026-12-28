@@ -19,8 +19,8 @@ Returns an error string if the text is not a valid decimal number between 0 and 
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::Channel;
-use crawrad_actions::color_dialog::ColorDialog;
+use crawrad_ir::color_dialog::Channel;
+use crawrad_ir::color_dialog::ColorDialog;
 use crawrad_ir::Color;
 
 let mut dlg = ColorDialog::new("Pick", Color::rgb(0, 0, 0), vec![]);

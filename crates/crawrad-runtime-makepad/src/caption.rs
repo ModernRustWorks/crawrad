@@ -48,6 +48,27 @@ pub fn hide(cx: &mut Cx, ui: &WidgetRef, form: DVec2) {
     ui.view(id!(caption_bar)).set_visible(cx, false);
 }
 
+/// The person cannot make the window smaller than a form of `smallest`, with
+/// the title bar where Makepad draws it.
+///
+/// Called once the window exists. A browser's page and a phone's screen have
+/// the size they have: there it does nothing.
+pub fn limit(cx: &mut Cx, ui: &WidgetRef, window: WindowId, smallest: DVec2) {
+    if cfg!(any(windows, target_os = "macos", target_os = "linux")) {
+        let size = opening_size(smallest, ui.view(id!(caption_bar)).visible());
+        cx.limit_window_size(window, size);
+    }
+}
+
+/// What a project on the published `makepad-platform` gets from [`limit`]:
+/// nothing, but it compiles. On CrawRAD's own copy `Cx` has a method of this
+/// name, and a type's own method always comes before a trait's.
+pub trait WithoutWindowLimit {
+    fn limit_window_size(&mut self, _window: WindowId, _size: DVec2) {}
+}
+
+impl WithoutWindowLimit for Cx {}
+
 fn opening_size(form: DVec2, caption: bool) -> DVec2 {
     let bar = if caption {
         crate::anchors::CAPTION_BAR

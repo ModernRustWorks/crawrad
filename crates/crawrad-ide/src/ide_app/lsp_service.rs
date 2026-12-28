@@ -281,6 +281,8 @@ impl IdeApp {
             Some(EditorCommand::GoTo { line, column }) => {
                 go(self, cx, line as usize, column as usize)
             }
+            Some(EditorCommand::Split) => self.split_editor(cx),
+            Some(EditorCommand::OtherEditor) => self.cross_editors(cx),
             Some(EditorCommand::ToggleInlayHints) => self.set_inlay_hints(cx, self.inlay_hints_off),
             Some(EditorCommand::Complete) => self.disparar_autocomplete(cx),
             Some(EditorCommand::Templates) => self.open_templates(cx),

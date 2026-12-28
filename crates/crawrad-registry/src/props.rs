@@ -1814,6 +1814,17 @@ impl Props {
         )
     }
 
+    /// The folder a `FolderDialog` was answered with, and the one it opens on.
+    pub fn folder(default: impl Into<String>) -> PropDesc {
+        PropDesc::new_typed(
+            "folder",
+            "Folder",
+            Value::Str(default.into()),
+            Category::Behavior,
+            PropKind::String,
+        )
+    }
+
     #[note("props-props-default-ext")]
     pub fn default_ext(default: impl Into<String>) -> PropDesc {
         PropDesc::new_typed(
@@ -2519,9 +2530,14 @@ impl Props {
         .with_options(&["taLeftJustify", "taCenter", "taRightJustify"])
     }
 
-    /// Minimum column width for free columns.
+    /// The smallest width: of a column of the Grid, or of the window of a form.
     pub fn min_width(default: i64) -> PropDesc {
         Self::appearance_extent("min_width", "MinWidth", default)
+    }
+
+    /// The smallest height of the window of a form; 0 leaves it free.
+    pub fn min_height(default: i64) -> PropDesc {
+        Self::appearance_extent("min_height", "MinHeight", default)
     }
 
     /// Maximum column width for free columns.

@@ -6,6 +6,7 @@ the runtime crates the same way it does in a checkout:
 
     <bundle>/
         crawrad-ide(.exe)  crawrad-dbprobe(.exe)  crawrad-mcp-bridge(.exe)
+        lldb/           the debugger, as published in crates/crawrad-project/debugger.json
         resources/      fonts and icons, read at start (MAKEPAD_PACKAGE_DIR)
         Cargo.toml      a workspace that lists only the shipped crates
         Cargo.lock
@@ -30,6 +31,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import debugger  # noqa: E402
 import third_party  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -193,6 +195,8 @@ def main() -> None:
 
     for b in BINARIES:
         shutil.copy2(release / f"{b}{EXE}", out / f"{b}{EXE}")
+
+    debugger.install(out / "lldb", ROOT / "target" / "debugger")
 
     # Fonts: makepad opens `<package_root>/<crate_snake>/resources/...`.
     resources = out / "resources"

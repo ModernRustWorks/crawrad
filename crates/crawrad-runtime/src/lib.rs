@@ -14,6 +14,8 @@
 #![forbid(unsafe_code)]
 
 pub mod base;
+pub mod clipboard;
+pub mod color_dialog;
 pub mod db_url;
 pub mod dialogs;
 pub mod events;

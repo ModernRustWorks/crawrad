@@ -5,6 +5,7 @@
 //! translucent viewport slider synchronized in real time with Makepad's native
 //! `CodeEditor` scrolling. Allows direct navigation by clicking or dragging the slider.
 
+use crate::code_view::CodeView;
 pub use crate::minimap_model::{MinimapLine, MinimapMetrics, TokenKind};
 use makepad_widgets::*;
 use std::collections::hash_map::DefaultHasher;
@@ -95,10 +96,15 @@ pub struct CrawradMinimap {
     pub target_scroll_y: Option<f64>,
     #[rust]
     pub target_line: Option<usize>,
+    #[rust(true)]
+    visible: bool,
 }
 
 impl Widget for CrawradMinimap {
     fn draw_walk(&mut self, cx: &mut Cx2d, _scope: &mut Scope, walk: Walk) -> DrawStep {
+        if !self.visible {
+            return DrawStep::done();
+        }
         cx.begin_turtle(walk, Layout::default());
         let rect = cx.turtle().rect();
         self.rect = rect;
@@ -275,6 +281,9 @@ impl Widget for CrawradMinimap {
     }
 
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
+        if !self.visible {
+            return;
+        }
         match event.hits(cx, self.area) {
             Hit::FingerHoverIn(_) => {
                 self.is_hovered = true;
@@ -314,6 +323,57 @@ impl CrawradMinimap {
         }
         self.text_hash = novo_hash;
         self.lines = texto.lines().map(MinimapLine::parse).collect();
+        true
+    }
+
+    pub fn set_visible(&mut self, cx: &mut Cx, visible: bool) {
+        if self.visible != visible {
+            self.visible = visible;
+            self.redraw(cx);
+        }
+    }
+
+    /// Shows the text of `code` and where it stands, and takes `code` to the
+    /// place the person pressed. `typed` is the text the IDE knows; empty, it is
+    /// filled. `true` when the editor moved.
+    pub fn follow(&mut self, cx: &mut Cx, code: &WidgetRef, typed: &mut String) -> bool {
+        let Some(mut view) = code.borrow_mut::<CodeView>() else {
+            return false;
+        };
+        view.lazy_init_session();
+        if typed.is_empty() {
+            *typed = view.live_text().unwrap_or_else(|| view.text());
+        }
+        let total_lines = typed.lines().count().max(1);
+        let or = |measured: f64, otherwise: f64| match measured > 0.0 {
+            true => measured,
+            false => otherwise,
+        };
+        let cell_h = or(view.cell_size().y, 19.0);
+        let height = view.area().rect(cx).size.y.max(100.0);
+        let visible_h = or(view.get_scroll_view_visible().y, height);
+        let total_h = or(view.get_scroll_view_total().y, total_lines as f64 * cell_h);
+        let new_lines = self.update_lines(typed);
+        let moved = self.update_scroll_state(
+            view.get_scroll_pos().y,
+            total_h,
+            visible_h,
+            cell_h,
+            view.line_start(),
+            view.line_end(),
+            total_lines,
+        );
+        if new_lines || moved {
+            self.redraw(cx);
+        }
+        match (self.target_scroll_y.take(), self.target_line.take()) {
+            (Some(y), _) => {
+                view.set_scroll_pos(cx, dvec2(0.0, y));
+                view.editor.redraw(cx);
+            }
+            (None, Some(line)) => view.scroll_to_line(cx, line),
+            (None, None) => return false,
+        }
         true
     }
 

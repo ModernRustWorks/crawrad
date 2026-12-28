@@ -310,6 +310,11 @@ impl Cx {
                         window.xlib_window.set_inner_size(size);
                     }
                 },
+                CxOsOp::LimitWindowSize(window_id, size) => {
+                    if let Some(window) = opengl_windows.iter_mut().find( | w | w.window_id == window_id) {
+                        window.xlib_window.set_smallest_size(size);
+                    }
+                },
                 CxOsOp::RepositionWindow(window_id, size) => {
                     if let Some(window) = opengl_windows.iter_mut().find( | w | w.window_id == window_id) {
                         window.xlib_window.set_position(size);

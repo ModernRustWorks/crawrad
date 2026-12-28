@@ -145,8 +145,9 @@ impl IdeApp {
             let face = end.widget(caminho).view(id!(icone.glyph));
             crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush);
         }
-        // Two editors side by side do not exist yet: the button waits, grey
-        Self::habilitar_desenhado(cx, &end.widget(id!(btn_editor_split)), false);
+        if self.host.center().is_text() {
+            self.show_beside(cx);
+        }
     }
 
     fn sync_toolbox_empty_state(&mut self, cx: &mut Cx) {
@@ -175,103 +176,13 @@ impl IdeApp {
             return;
         }
 
-        let minimap_widget = self.painel(Panel::Design).widget(id!(editor_minimap));
-        if minimap_widget.is_empty() {
-            return;
-        }
-
-        minimap_widget.set_visible(cx, self.minimap_visivel);
-        if !self.minimap_visivel {
-            return;
-        }
-
-        let vista = self.code_view();
-        let (
-            scroll_pos,
-            scroll_view_total,
-            scroll_view_visible,
-            cell_size,
-            line_start,
-            line_end,
-            code_text,
-        ) = {
-            let Some(mut cv) = vista.borrow_mut::<makepad_code_editor::code_view::CodeView>()
-            else {
-                return;
-            };
-            cv.lazy_init_session();
-
-            let scroll_pos = cv.get_scroll_pos();
-            let scroll_view_total = cv.get_scroll_view_total();
-            let scroll_view_visible = cv.get_scroll_view_visible();
-            let cell_size = cv.cell_size();
-            let line_start = cv.line_start();
-            let line_end = cv.line_end();
-            let text = cv.live_text().unwrap_or_else(|| cv.text());
-            (
-                scroll_pos,
-                scroll_view_total,
-                scroll_view_visible,
-                cell_size,
-                line_start,
-                line_end,
-                text,
-            )
-        };
-        if self.texto_na_vista.is_empty() && !code_text.is_empty() {
-            self.texto_na_vista = code_text;
-        }
-        let total_lines = self.texto_na_vista.lines().count().max(1);
-
-        let view_rect = vista.area().rect(cx);
-        let fallback_visible_h = view_rect.size.y.max(100.0);
-        let visible_h = if scroll_view_visible.y > 0.0 {
-            scroll_view_visible.y
-        } else {
-            fallback_visible_h
-        };
-
-        let cell_h = if cell_size.y > 0.0 { cell_size.y } else { 19.0 };
-        let total_h = if scroll_view_total.y > 0.0 {
-            scroll_view_total.y
-        } else {
-            total_lines as f64 * cell_h
-        };
-
-        let Some(mut minimap) = minimap_widget.borrow_mut::<CrawradMinimap>() else {
+        let widget = self.painel(Panel::Design).widget(id!(editor_minimap));
+        let shown = self.minimap_visivel && self.abas.beside().is_none();
+        let Some(mut minimap) = widget.borrow_mut::<CrawradMinimap>() else {
             return;
         };
-
-        let mudou_linhas = minimap.update_lines(&self.texto_na_vista);
-        let mudou_scroll = minimap.update_scroll_state(
-            scroll_pos.y,
-            total_h,
-            visible_h,
-            cell_h,
-            line_start,
-            line_end,
-            total_lines,
-        );
-
-        if mudou_linhas || mudou_scroll {
-            minimap.redraw(cx);
-        }
-
-        // If the user interacted with the minimap to navigate:
-        let target_scroll_y = minimap.target_scroll_y.take();
-        let target_line = minimap.target_line.take();
-        drop(minimap);
-
-        if let Some(target_y) = target_scroll_y {
-            if let Some(mut cv) = vista.borrow_mut::<makepad_code_editor::code_view::CodeView>() {
-                cv.set_scroll_pos(cx, dvec2(0.0, target_y));
-                cv.editor.redraw(cx);
-            }
-            self.ui.redraw(cx);
-        } else if let Some(target_l) = target_line {
-            if let Some(mut cv) = vista.borrow_mut::<makepad_code_editor::code_view::CodeView>() {
-                cv.scroll_to_line(cx, target_l);
-            }
+        minimap.set_visible(cx, shown);
+        if shown && minimap.follow(cx, &self.code_view(), &mut self.texto_na_vista) {
             self.ui.redraw(cx);
         }
     }
@@ -304,20 +215,16 @@ impl IdeApp {
             id!(center_tabs_bar.tab_sizes),
             id!(center_tabs_bar.tab_translations),
         ] {
-            if tab_id != acesa
-                && let Some(mut r) = self.painel(Panel::Design).radio_button(tab_id).borrow_mut()
-            {
-                r.animator_play(cx, id!(active.off));
+            // Not `select`: it answers as a click, which came back when another
+            // tab was already in front and took its place.
+            let lit = tab_id == acesa && centro != Center::Welcome;
+            if let Some(mut r) = self.painel(Panel::Design).radio_button(tab_id).borrow_mut() {
+                match lit {
+                    true => r.animator_cut(cx, id!(active.on)),
+                    false => r.animator_cut(cx, id!(active.off)),
+                }
                 r.animator_play(cx, id!(focus.off));
             }
-        }
-        if centro != Center::Welcome {
-            self.painel(Panel::Design)
-                .radio_button(acesa)
-                .select(cx, &mut Scope::empty());
-        }
-        if let Some(mut r) = self.painel(Panel::Design).radio_button(acesa).borrow_mut() {
-            r.animator_play(cx, id!(focus.off));
         }
         let design = self.painel(Panel::Design);
         design.view(id!(center_tabs_bar)).redraw(cx);
@@ -365,6 +272,8 @@ impl IdeApp {
             let in_review = review.is_some();
             let shown = review.as_ref().map_or(&texto, |r| &r.text);
             self.close_caret_popups(cx);
+            self.code_offer = CodeOffer::default();
+            self.before_editor_text(cx, shown);
             self.show_text_with_undo(cx, self.editavel.clone().as_deref(), shown);
             self.aplicar_somente_leitura(cx);
             self.set_editor_review(cx, review.as_ref().map_or(&[][..], |r| &r.rows));
@@ -390,6 +299,7 @@ impl IdeApp {
             if !in_review {
                 self.refresh_change_bars(cx);
             }
+            self.show_beside(cx);
             self.sincronizar_minimap(cx);
         }
         if nova == Center::Sizes {

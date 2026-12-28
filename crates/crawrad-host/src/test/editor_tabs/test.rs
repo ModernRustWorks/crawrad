@@ -1,6 +1,7 @@
 //! The gate over the editor tab strip.
 
 use super::*;
+use std::path::Path;
 
 fn tabs(paths: &[&str]) -> EditorTabs {
     let mut t = EditorTabs::default();
@@ -355,4 +356,46 @@ fn open_files_lists_every_tab_and_flags_the_one_in_front() {
         .expect("the form")
         .clone();
     assert_eq!(form["is_active"], true, "Design in front: the form is");
+}
+
+#[test]
+fn the_strip_acts_on_the_editor_in_front() {
+    let mut tabs = EditorTabs::default();
+    tabs.split();
+    assert_eq!(tabs.beside(), None, "nothing open, nothing to split");
+    assert!(!tabs.cross());
+
+    tabs.open("a.txt");
+    tabs.split();
+    assert_eq!(tabs.beside(), Some(Path::new("a.txt")));
+    assert!(tabs.right_in_front());
+
+    // The other one stays while this one goes to another file.
+    tabs.open("b.txt");
+    assert_eq!(tabs.beside(), Some(Path::new("a.txt")));
+    assert!(tabs.cross());
+    assert_eq!(tabs.active_file(), Some(Path::new("a.txt")));
+    assert_eq!(tabs.beside(), Some(Path::new("b.txt")));
+    assert!(!tabs.right_in_front());
+
+    // Back to one: the one in front stays.
+    tabs.split();
+    assert_eq!(tabs.active_file(), Some(Path::new("a.txt")));
+    assert_eq!(tabs.beside(), None);
+    assert_eq!(tabs.len(), 2);
+}
+
+#[test]
+fn closing_the_file_beside_leaves_one_editor() {
+    let mut tabs = EditorTabs::default();
+    tabs.open("a.txt");
+    tabs.split();
+    tabs.open("b.txt");
+    tabs.close(0);
+    assert_eq!(tabs.beside(), None);
+    assert_eq!(tabs.active_file(), Some(Path::new("b.txt")));
+
+    tabs.split();
+    tabs.close_all();
+    assert_eq!(tabs.beside(), None);
 }

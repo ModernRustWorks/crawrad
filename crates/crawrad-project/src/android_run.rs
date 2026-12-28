@@ -99,34 +99,7 @@ pub struct SetupItem {
 /// assert!(sdk.ends_with("android-sdk"));
 /// ```
 pub fn android_sdk_dir() -> PathBuf {
-    #[cfg(windows)]
-    {
-        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            return PathBuf::from(local).join("CrawRAD").join("android-sdk");
-        }
-        if let Some(profile) = std::env::var_os("USERPROFILE") {
-            return PathBuf::from(profile)
-                .join("AppData")
-                .join("Local")
-                .join("CrawRAD")
-                .join("android-sdk");
-        }
-        PathBuf::from("CrawRAD").join("android-sdk")
-    }
-    #[cfg(not(windows))]
-    {
-        if let Some(home) = std::env::var_os("HOME") {
-            return PathBuf::from(home)
-                .join(".local")
-                .join("share")
-                .join("CrawRAD")
-                .join("android-sdk");
-        }
-        PathBuf::from(".local")
-            .join("share")
-            .join("CrawRAD")
-            .join("android-sdk")
-    }
+    crawrad_os::folders::tools_dir().join("android-sdk")
 }
 
 fn exe_name(base: &str) -> String {

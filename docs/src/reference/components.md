@@ -1196,6 +1196,39 @@ Class `TreeView` · born as `tree_view1` · targets: all
 
 ## Dialogs
 
+### ColorDialog
+
+Class `ColorDialog` · born as `color_dialog1` · targets: makepad
+
+#### Properties
+
+| Property | Kind | Default | Category |
+|---|---|---|---|
+| Name | text | — | Identity |
+| Rect | position and size | 0, 0, 28 × 28 | Layout |
+| Title | text | Color | Appearance |
+| Color | color | #000000 | Appearance |
+
+#### Events
+
+| Event | Handler signature |
+|---|---|
+| `OnClose` | `fn(&mut self)` |
+
+### FolderDialog
+
+Class `FolderDialog` · born as `folder_dialog1` · targets: all
+
+#### Properties
+
+| Property | Kind | Default | Category |
+|---|---|---|---|
+| Name | text | — | Identity |
+| Rect | position and size | 0, 0, 28 × 28 | Layout |
+| Title | text | Select a folder | Appearance |
+| InitialDir | text | — | Behavior |
+| Folder | text | — | Behavior |
+
 ### MessageDialog
 
 Class `MessageDialog` · born as `message_dialog1` · targets: all

@@ -6,6 +6,7 @@ live_design! {
     use link::widgets::*;
     use link::shaders::*;
     use link::crawrad_theme::*;
+    use makepad_code_editor::editor_pair::EditorSide;
     pub CrawradIconRow = <View> {
         width: Fill, height: (CRAWRAD_LINHA_ALTURA),
         flow: Overlay,
@@ -318,6 +319,23 @@ live_design! {
         }
         draw_cursor: { color: (CRAWRAD_ACENTO_FOCO) }
     }
+    // One of the two code editors side by side.
+    pub CrawradEditorSide = <EditorSide> {
+        head = {
+            draw_bg: { color: (CRAWRAD_ELEVADO) }
+            name = { draw_text: { color: (CRAWRAD_TEXTO_SECUNDARIO), color_front: (CRAWRAD_ACENTO_TEXTO) } }
+        }
+        code_view = {
+            editor: {
+                width: Fill, height: Fill,
+                pad_left_top: vec2(0.0, 0.0),
+                glyph_margin: 28.0,
+                gutter_pad: 4,
+                show_gutter: true,
+                draw_bg: { color: (CRAWRAD_PAINEL) }
+            }
+        }
+    }
     pub CrawradScrollBar = <ScrollBar> {
         draw_bg: {
             color: (CRAWRAD_BORDA_CONTROLE)
@@ -328,7 +346,7 @@ live_design! {
     // Horizontal scrollbar for the editor file tabs.
     // Thin (3px) and positioned at the base of the tab bar, with breathing room identical to a modern editor.
     pub CrawradTabsScrollBar = <ScrollBar> {
-        bar_size: 4.0,
+        bar_size: 0.0, // 4 while a tab is out of sight
         bar_side_margin: 0.0,
         min_handle_size: 20.0,
         draw_bg: {

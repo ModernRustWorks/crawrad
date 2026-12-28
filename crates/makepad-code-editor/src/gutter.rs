@@ -1,8 +1,41 @@
 use {
-    crate::{document::LineChange, layout::BlockElement, session::CodeSession, str::StrExt},
+    crate::{
+        document::LineChange,
+        layout::{BlockElement, Layout, Line},
+        session::CodeSession,
+        str::StrExt,
+    },
     makepad_widgets::*,
     std::fmt::Write,
 };
+
+/// Every visible line of the text with where it is drawn, in rows of text: the
+/// one walk the numbers, the dots, the bars, the flags and the arrow share. The
+/// lens or widget above the first line is counted once, and a collapsed note
+/// link, which has no height, is left out.
+pub(crate) fn visible_lines<'a>(
+    layout: &'a Layout<'a>,
+    line_start: usize,
+    line_end: usize,
+) -> impl Iterator<Item = (usize, Line<'a>, f64)> + 'a {
+    let (mut index, mut y) = (line_start, layout.top_of(line_start));
+    layout
+        .block_elements(line_start, line_end)
+        .filter_map(move |element| {
+            let top = y;
+            let BlockElement::Line { line, .. } = element else {
+                y += element.height();
+                return None;
+            };
+            let at = index;
+            index += 1;
+            if line.is_collapsed() {
+                return None;
+            }
+            y += line.height();
+            Some((at, line, top))
+        })
+}
 
 /// Computes the total gutter width: glyph margin, digit column and right padding.
 pub fn calculate_gutter_width(
@@ -72,64 +105,50 @@ pub fn draw_gutter_layer(
     if total_lines == 0 || line_start >= total_lines || line_start >= line_end {
         return;
     }
-    let mut line_index = line_start;
-    let mut origin_y = session.layout().top_of(line_start);
     let mut buf = String::new();
     let num_col_width = gutter_chars as f64 * cell_size.x;
 
-    for element in session.layout().block_elements(line_start, line_end) {
-        match element {
-            BlockElement::Line { line, .. } => {
-                // A collapsed note link has no height and draws nothing.
-                if line.is_collapsed() {
-                    line_index += 1;
-                    continue;
-                }
-                let is_current = highlighted_lines.binary_search(&line_index).is_ok();
-                let drawer = if is_current {
-                    &mut *draw_gutter_current_line
-                } else {
-                    &mut *draw_gutter
-                };
-                drawer.font_scale = line.scale() as f32;
-                let plain = drawer.color;
-                if let Some((_, color)) = message_numbers.iter().find(|(l, _)| *l == line_index) {
-                    drawer.color = *color;
-                }
-                buf.clear();
-                let has_num = match review_numbers {
-                    Some(nums) => match nums.get(line_index) {
-                        Some(Some(n)) => {
-                            let _ = write!(buf, "{}", n);
-                            true
-                        }
-                        _ => false,
-                    },
-                    None => {
-                        let _ = write!(buf, "{}", line_index + 1);
-                        true
-                    }
-                };
-                if has_num {
-                    let digits_width = buf.len() as f64 * cell_size.x * line.scale();
-                    let num_x = gutter_rect.pos.x
-                        + glyph_margin
-                        + (num_col_width * line.scale() - digits_width);
-                    drawer.draw_abs(
-                        cx,
-                        DVec2 {
-                            x: num_x,
-                            y: origin_y * cell_size.y + gutter_rect.pos.y + cell_offset_y,
-                        },
-                        &buf,
-                    );
-                }
-                drawer.color = plain;
-                line_index += 1;
-                origin_y += line.height();
-            }
-            other => origin_y += other.height(),
+    let layout = session.layout();
+    for (line_index, line, origin_y) in visible_lines(&layout, line_start, line_end) {
+        let is_current = highlighted_lines.binary_search(&line_index).is_ok();
+        let drawer = if is_current {
+            &mut *draw_gutter_current_line
+        } else {
+            &mut *draw_gutter
+        };
+        drawer.font_scale = line.scale() as f32;
+        let plain = drawer.color;
+        if let Some((_, color)) = message_numbers.iter().find(|(l, _)| *l == line_index) {
+            drawer.color = *color;
         }
+        buf.clear();
+        let has_num = match review_numbers {
+            Some(nums) => match nums.get(line_index) {
+                Some(Some(n)) => {
+                    let _ = write!(buf, "{}", n);
+                    true
+                }
+                _ => false,
+            },
+            None => {
+                let _ = write!(buf, "{}", line_index + 1);
+                true
+            }
+        };
+        if has_num {
+            let digits_width = buf.len() as f64 * cell_size.x * line.scale();
+            let num_x =
+                gutter_rect.pos.x + glyph_margin + (num_col_width * line.scale() - digits_width);
+            drawer.draw_abs(
+                cx,
+                DVec2 {
+                    x: num_x,
+                    y: origin_y * cell_size.y + gutter_rect.pos.y + cell_offset_y,
+                },
+                &buf,
+            );
+        }
+        drawer.color = plain;
     }
 }
 
@@ -159,36 +178,23 @@ pub fn draw_gutter_marks(
     if total_lines == 0 || line_start >= total_lines || line_start >= line_end {
         return;
     }
-    let mut line_index = line_start;
-    let mut origin_y = session.layout().line(line_start).y();
-    for element in session.layout().block_elements(line_start, line_end) {
-        match element {
-            BlockElement::Line { line, .. } => {
-                // A collapsed note link has no height and draws nothing.
-                if line.is_collapsed() {
-                    line_index += 1;
-                    continue;
-                }
-                let height = line.height() * cell_size.y;
-                let size = (cell_size.y * line.scale() * 0.8).min(glyph_margin * 0.6);
-                let dot = Rect {
-                    pos: DVec2 {
-                        x: gutter_rect.pos.x + (glyph_margin - size) * 0.5,
-                        y: origin_y * cell_size.y + gutter_rect.pos.y + (height - size) * 0.5,
-                    },
-                    size: DVec2 { x: size, y: size },
-                };
-                if breakpoints.contains(&line_index) {
-                    draw_mark.draw_abs(cx, dot);
-                } else if hover_line == Some(line_index)
-                    && let Some(draw) = draw_hint.as_deref_mut()
-                {
-                    draw.draw_abs(cx, dot);
-                }
-                line_index += 1;
-                origin_y += line.height();
-            }
-            other => origin_y += other.height(),
+    let layout = session.layout();
+    for (line_index, line, origin_y) in visible_lines(&layout, line_start, line_end) {
+        let height = line.height() * cell_size.y;
+        let size = (cell_size.y * line.scale() * 0.8).min(glyph_margin * 0.6);
+        let dot = Rect {
+            pos: DVec2 {
+                x: gutter_rect.pos.x + (glyph_margin - size) * 0.5,
+                y: origin_y * cell_size.y + gutter_rect.pos.y + (height - size) * 0.5,
+            },
+            size: DVec2 { x: size, y: size },
+        };
+        if breakpoints.contains(&line_index) {
+            draw_mark.draw_abs(cx, dot);
+        } else if hover_line == Some(line_index)
+            && let Some(draw) = draw_hint.as_deref_mut()
+        {
+            draw.draw_abs(cx, dot);
         }
     }
 }
@@ -213,39 +219,26 @@ pub fn draw_change_bars(
         return;
     }
     let x = gutter_rect.pos.x + gutter_rect.size.x - CHANGE_BAR_WIDTH - cell_size.x * 0.5;
-    let mut line_index = line_start;
-    let mut origin_y = session.layout().line(line_start).y();
-    for element in session.layout().block_elements(line_start, line_end) {
-        match element {
-            BlockElement::Line { line, .. } => {
-                // A collapsed note link has no height and draws nothing.
-                if line.is_collapsed() {
-                    line_index += 1;
-                    continue;
-                }
-                if let Ok(i) = changes.binary_search_by_key(&line_index, |(l, _)| *l) {
-                    let draw = match changes[i].1 {
-                        LineChange::Saved => &mut *draw_saved,
-                        LineChange::Unsaved => &mut *draw_unsaved,
-                    };
-                    draw.draw_abs(
-                        cx,
-                        Rect {
-                            pos: DVec2 {
-                                x,
-                                y: origin_y * cell_size.y + gutter_rect.pos.y,
-                            },
-                            size: DVec2 {
-                                x: CHANGE_BAR_WIDTH,
-                                y: line.height() * cell_size.y,
-                            },
-                        },
-                    );
-                }
-                line_index += 1;
-                origin_y += line.height();
-            }
-            other => origin_y += other.height(),
+    let layout = session.layout();
+    for (line_index, line, origin_y) in visible_lines(&layout, line_start, line_end) {
+        if let Ok(i) = changes.binary_search_by_key(&line_index, |(l, _)| *l) {
+            let draw = match changes[i].1 {
+                LineChange::Saved => &mut *draw_saved,
+                LineChange::Unsaved => &mut *draw_unsaved,
+            };
+            draw.draw_abs(
+                cx,
+                Rect {
+                    pos: DVec2 {
+                        x,
+                        y: origin_y * cell_size.y + gutter_rect.pos.y,
+                    },
+                    size: DVec2 {
+                        x: CHANGE_BAR_WIDTH,
+                        y: line.height() * cell_size.y,
+                    },
+                },
+            );
         }
     }
 }
@@ -265,45 +258,32 @@ pub fn draw_bookmarks(
     if bookmarks.is_empty() {
         return;
     }
-    let mut line_index = line_start;
-    let mut origin_y = session.layout().line(line_start).y();
-    for element in session.layout().block_elements(line_start, line_end) {
-        match element {
-            BlockElement::Line { line, .. } => {
-                // A collapsed note link has no height and draws nothing.
-                if line.is_collapsed() {
-                    line_index += 1;
-                    continue;
-                }
-                if let Some((n, _)) = bookmarks.iter().find(|(_, l)| *l == line_index) {
-                    let height = line.height() * cell_size.y;
-                    let h = (height * 0.86).max(8.0);
-                    let w = (h * 0.72).max(8.0);
-                    let pos = DVec2 {
-                        x: gutter_rect.pos.x + 1.0,
-                        y: origin_y * cell_size.y + gutter_rect.pos.y + (height - h) * 0.5,
-                    };
-                    draw_flag.draw_abs(
-                        cx,
-                        Rect {
-                            pos,
-                            size: DVec2 { x: w, y: h },
-                        },
-                    );
-                    let digit = n.to_string();
-                    draw_digit.draw_abs(
-                        cx,
-                        pos + DVec2 {
-                            x: w * 0.24,
-                            y: h * 0.08,
-                        },
-                        &digit,
-                    );
-                }
-                line_index += 1;
-                origin_y += line.height();
-            }
-            other => origin_y += other.height(),
+    let layout = session.layout();
+    for (line_index, line, origin_y) in visible_lines(&layout, line_start, line_end) {
+        if let Some((n, _)) = bookmarks.iter().find(|(_, l)| *l == line_index) {
+            let height = line.height() * cell_size.y;
+            let h = (height * 0.86).max(8.0);
+            let w = (h * 0.72).max(8.0);
+            let pos = DVec2 {
+                x: gutter_rect.pos.x + 1.0,
+                y: origin_y * cell_size.y + gutter_rect.pos.y + (height - h) * 0.5,
+            };
+            draw_flag.draw_abs(
+                cx,
+                Rect {
+                    pos,
+                    size: DVec2 { x: w, y: h },
+                },
+            );
+            let digit = n.to_string();
+            draw_digit.draw_abs(
+                cx,
+                pos + DVec2 {
+                    x: w * 0.24,
+                    y: h * 0.08,
+                },
+                &digit,
+            );
         }
     }
 }
@@ -333,50 +313,41 @@ pub fn draw_execution_point(
     if target < line_start || target >= line_end {
         return;
     }
-    let mut line_index = line_start;
-    let mut origin_y = session.layout().line(line_start).y();
-    for element in session.layout().block_elements(line_start, line_end) {
-        match element {
-            BlockElement::Line { line, .. } => {
-                // A collapsed note link has no height and draws nothing.
-                if line.is_collapsed() {
-                    line_index += 1;
-                    continue;
-                }
-                if line_index == target {
-                    let height = line.height() * cell_size.y;
-                    let y = origin_y * cell_size.y + gutter_rect.pos.y;
-                    draw_band.draw_abs(
-                        cx,
-                        Rect {
-                            pos: DVec2 {
-                                x: gutter_rect.pos.x,
-                                y,
-                            },
-                            size: DVec2 {
-                                x: band_width + gutter_rect.size.x,
-                                y: height,
-                            },
-                        },
-                    );
-                    let w = glyph_margin * 0.62;
-                    let h = (height * 0.7).min(w);
-                    draw_arrow.draw_abs(
-                        cx,
-                        Rect {
-                            pos: DVec2 {
-                                x: gutter_rect.pos.x + (glyph_margin - w) * 0.5,
-                                y: y + (height - h) * 0.5,
-                            },
-                            size: DVec2 { x: w, y: h },
-                        },
-                    );
-                    return;
-                }
-                line_index += 1;
-                origin_y += line.height();
-            }
-            other => origin_y += other.height(),
+    let layout = session.layout();
+    for (line_index, line, origin_y) in visible_lines(&layout, line_start, line_end) {
+        if line_index == target {
+            let height = line.height() * cell_size.y;
+            let y = origin_y * cell_size.y + gutter_rect.pos.y;
+            draw_band.draw_abs(
+                cx,
+                Rect {
+                    pos: DVec2 {
+                        x: gutter_rect.pos.x,
+                        y,
+                    },
+                    size: DVec2 {
+                        x: band_width + gutter_rect.size.x,
+                        y: height,
+                    },
+                },
+            );
+            let w = glyph_margin * 0.62;
+            let h = (height * 0.7).min(w);
+            draw_arrow.draw_abs(
+                cx,
+                Rect {
+                    pos: DVec2 {
+                        x: gutter_rect.pos.x + (glyph_margin - w) * 0.5,
+                        y: y + (height - h) * 0.5,
+                    },
+                    size: DVec2 { x: w, y: h },
+                },
+            );
+            return;
         }
     }
 }
+
+#[cfg(test)]
+#[path = "test/gutter/test.rs"]
+mod tests;

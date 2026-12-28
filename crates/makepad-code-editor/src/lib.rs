@@ -16,6 +16,7 @@ pub mod data_grid_view;
 pub mod data_tree_view;
 pub mod decoration;
 pub mod document;
+pub mod editor_pair;
 pub mod environment_view;
 pub mod form_check_view;
 pub mod group_tabs;
@@ -122,6 +123,7 @@ pub fn live_design(cx: &mut Cx) {
     crate::release_size_view::live_design(cx);
     crate::code_editor::live_design(cx);
     crate::code_view::live_design(cx);
+    crate::editor_pair::live_design(cx);
 }
 
 #[cfg(test)]

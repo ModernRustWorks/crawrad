@@ -3,6 +3,7 @@
 //! Provides Makepad DSL and synchronization logic for native dark message dialogs
 //! with SDF rounded boxes, Rust Orange buttons, and Enter/Esc keyboard cycle.
 
+use crate::color_dialog;
 use crawrad_note::note;
 use crawrad_runtime::dialogs::{
     DialogButtons, ModalResult, active_dialog, is_dialog_open, resolve_dialog,
@@ -22,6 +23,8 @@ live_design! {
         align: { x: 0.5, y: 0.5 },
         show_bg: true,
         draw_bg: { color: vec4(0.0, 0.0, 0.0, 0.6) }
+
+        color_box = <CrawradColorBox> {}
 
         dlg_box = <View> {
             width: 440.0, height: Fit,
@@ -123,7 +126,10 @@ live_design! {
 #[note("dialogs-sync-message-dialog")]
 pub fn sync_message_dialog(cx: &mut Cx, view: &WidgetRef) {
     let open = is_dialog_open();
-    view.set_visible(cx, open);
+    // A message is answered before the colour under it.
+    view.set_visible(cx, open || color_dialog::is_open());
+    view.view(id!(dlg_box)).set_visible(cx, open);
+    color_dialog::sync(cx, &view.view(id!(color_box)));
     if !open {
         return;
     }
@@ -160,7 +166,12 @@ pub fn sync_message_dialog(cx: &mut Cx, view: &WidgetRef) {
 #[note("dialogs-handle-dialog-actions")]
 pub fn handle_dialog_actions(cx: &mut Cx, view: &WidgetRef, actions: &Actions) -> bool {
     if !is_dialog_open() {
-        return false;
+        let closed_or_changed =
+            color_dialog::handle_actions(cx, &view.view(id!(color_box)), actions);
+        if closed_or_changed {
+            sync_message_dialog(cx, view);
+        }
+        return closed_or_changed;
     }
 
     if view.button(id!(dlg_btn_ok)).clicked(actions) {
@@ -191,7 +202,11 @@ pub fn handle_dialog_actions(cx: &mut Cx, view: &WidgetRef, actions: &Actions) -
 pub fn handle_dialog_key(cx: &mut Cx, view: &WidgetRef, event: &Event) -> bool {
     crate::events::watch_buttons(event);
     if !is_dialog_open() {
-        return false;
+        let closed = color_dialog::handle_event(cx, &view.view(id!(color_box)), event);
+        if closed {
+            sync_message_dialog(cx, view);
+        }
+        return closed;
     }
 
     if let Event::KeyDown(ke) = event

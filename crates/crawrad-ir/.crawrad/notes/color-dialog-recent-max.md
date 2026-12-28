@@ -15,7 +15,7 @@ Maximum number of recent colors retained in the dialog history.
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::RECENT_MAX;
+use crawrad_ir::color_dialog::RECENT_MAX;
 
 assert_eq!(RECENT_MAX, 8);
 ```

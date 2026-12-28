@@ -1300,26 +1300,19 @@ fn ui_zoom_reaches_screen_with_pointer() {
 fn center_strip_disables_background_tab() {
     let c = compacto();
     assert!(
-        c.contains("r.animator_play(cx,id!(active.off));"),
+        c.contains("false=>r.animator_cut(cx,id!(active.off)),"),
         "the `Design`/`Code` strip writer stopped TURNING OFF the tab not \
          in front. Both stay lit, and from then on neither emits \
          `Clicked` — the strip becomes a drawing, and nothing breaks"
     );
-    // AND THE ORDER: turn off BEFORE turning on.
-    //
-    // Inverted, `select` activates the new one and `animator_play` right after
-    // deactivates the one that was just activated when both are the same — the case of
-    // `Alt+F12`, where the center switches mode without switching tabs.
-    let desliga = c
-        .find("r.animator_play(cx,id!(active.off));")
-        .expect("already asserted above");
-    let liga = c
-        .find(".radio_button(acesa).select(cx,&mutScope::empty());")
-        .expect("the writer stopped activating the foreground tab");
+    // And it lights the other without `select`, which answers as a click: opening a
+    // project then processed "Design" after the front tab was back, and lost it.
+    let writer = c.find("fnwrite_center_tabs(").expect("the writer");
+    let writer = &c[writer..writer + c[writer..].find("fnshow_center(").expect("its end")];
+    assert!(writer.contains("true=>r.animator_cut(cx,id!(active.on)),"));
     assert!(
-        desliga < liga,
-        "the strip activates the tab before turning off the other. When both are the \
-         same, turning off undoes activating"
+        !writer.contains(".select("),
+        "lighting a tab came back as a click"
     );
 }
 

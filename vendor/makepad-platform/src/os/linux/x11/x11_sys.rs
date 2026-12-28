@@ -349,6 +349,12 @@ extern "C" {
         arg12: *mut XSetWindowAttributes,
     ) -> Window;
     
+    pub fn XSetWMNormalHints(
+        arg1: *mut Display,
+        arg2: Window,
+        arg3: *mut XSizeHints,
+    );
+
     pub fn XSetWMProtocols(
         arg1: *mut Display,
         arg2: Window,
@@ -1123,3 +1129,27 @@ pub union _XEvent {
     _bindgen_union_align: [u64; 24usize],
 }
 
+/// CrawRAD patch: what `XSetWMNormalHints` tells the window manager.
+#[repr(C)]
+#[derive(Default)]
+pub struct XSizeHints {
+    pub flags: c_long,
+    pub x: c_int,
+    pub y: c_int,
+    pub width: c_int,
+    pub height: c_int,
+    pub min_width: c_int,
+    pub min_height: c_int,
+    pub max_width: c_int,
+    pub max_height: c_int,
+    pub width_inc: c_int,
+    pub height_inc: c_int,
+    pub min_aspect: [c_int; 2],
+    pub max_aspect: [c_int; 2],
+    pub base_width: c_int,
+    pub base_height: c_int,
+    pub win_gravity: c_int,
+}
+
+/// `XSizeHints::flags`: `min_width` and `min_height` are set.
+pub const PMinSize: c_long = 1 << 4;

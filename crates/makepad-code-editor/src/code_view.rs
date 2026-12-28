@@ -193,6 +193,55 @@ impl CodeView {
         }
     }
 
+    /// Whether both views edit the same document.
+    pub fn shares(&self, other: &CodeView) -> bool {
+        (self.session.as_ref().zip(other.session.as_ref()))
+            .is_some_and(|(a, b)| a.document().is(b.document()))
+    }
+
+    /// Edits the document `other` shows, from the place it stands on: what is
+    /// typed in one is seen in the other, and there is one history to undo.
+    pub fn share(&mut self, cx: &mut Cx, other: &mut CodeView) {
+        other.lazy_init_session();
+        let Some(theirs) = other.session.as_ref().filter(|_| !self.shares(other)) else {
+            return;
+        };
+        let session = CodeSession::new(theirs.document().clone());
+        if let Some((line_index, byte_index)) = other.caret() {
+            session.set_selection(
+                crate::text::Position {
+                    line_index,
+                    byte_index,
+                },
+                crate::selection::Affinity::Before,
+                crate::session::SelectionMode::Simple,
+                crate::history::NewGroup::Yes,
+            );
+        }
+        self.session = Some(session);
+        self.settle();
+        self.set_scroll_pos(cx, other.get_scroll_pos());
+        self.redraw(cx);
+    }
+
+    /// Takes what is typed as the text this view was given, so handing it over
+    /// again starts nothing anew. The marks of the margin come from the IDE.
+    pub fn settle(&mut self) {
+        if let Some(now) = self.live_text() {
+            self.text.as_mut_empty().push_str(&now);
+        }
+        self.breakpoints_owner = None;
+        self.bookmarks_owner = None;
+    }
+
+    /// Lets go of the document: the next text is another file's.
+    pub fn part(&mut self) {
+        self.text.as_mut_empty();
+        self.session = None;
+        self.breakpoints_owner = None;
+        self.bookmarks_owner = None;
+    }
+
     /// Did the user edit the text since the last call? Clears the flag.
     pub fn take_text_changed(&mut self) -> bool {
         std::mem::take(&mut self.text_changed)
@@ -677,6 +726,8 @@ impl Widget for CodeView {
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
         self.lazy_init_session();
         let session = self.session.as_mut().unwrap();
+        // Another view of this document may have edited it since the last draw.
+        session.handle_changes();
         for action in self
             .editor
             .handle_event(cx, event, &mut Scope::empty(), session)

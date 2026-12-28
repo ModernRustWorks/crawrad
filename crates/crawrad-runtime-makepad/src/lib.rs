@@ -67,6 +67,7 @@ pub mod bounds;
 pub mod card;
 pub mod check;
 pub mod check_list;
+pub mod color_dialog;
 pub mod color_picker;
 pub mod column_splitter;
 pub mod combo_box;
@@ -207,6 +208,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::touch_scroll::live_design(cx);
     crate::check_list::live_design(cx);
     crate::color_picker::live_design(cx);
+    crate::color_dialog::live_design(cx);
     crate::column_splitter::live_design(cx);
     crate::chips::live_design(cx);
     crate::data_grid::live_design(cx);

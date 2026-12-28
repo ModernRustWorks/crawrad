@@ -605,7 +605,7 @@ pub fn pecas_necessarias(
         if node.class == "Form" {
             continue;
         }
-        if node.class == "MessageDialog" {
+        if matches!(node.class.as_str(), "MessageDialog" | "ColorDialog") {
             out.insert("modal_result");
         }
         let mut descs = vec![desc];
@@ -852,6 +852,16 @@ pub fn with_show_hint_const(doc: &crawrad_ir::Document, code: String) -> String 
          const CRAWRAD_FORM_SHOW_HINT: bool = {show};
 "
     )
+}
+
+/// The smallest width and height the person may give the window of the form
+/// `root` (`MinWidth`, `MinHeight`); zero leaves a side free.
+pub fn smallest_window(root: &crawrad_ir::Node) -> (f32, f32) {
+    let side = |key: &str| match root.props.get(key) {
+        Some(crawrad_ir::Value::Int(n)) => (*n).max(0) as f32,
+        _ => 0.0,
+    };
+    (side("min_width"), side("min_height"))
 }
 
 #[note("targets-shared-standard-colors-const")]

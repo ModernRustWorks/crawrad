@@ -79,6 +79,8 @@ thiserror.workspace = true
 # an explicit backend feature (xdg-portal). Not on a phone: rfd has no
 # Android or iOS backend, and a generated mobile app must still build (#157).
 rfd = { version = "0.17", default-features = false }
+# The clipboard for the code of the program. Text only: no image formats.
+arboard = { workspace = true }
 
 # THE LINUX DIALOG BACKEND, and only Linux: `all(unix, not(macos))` covers
 # Linux and the BSDs, which are exactly the targets where rfd's `build.rs` requires

@@ -4970,6 +4970,8 @@ fn e_visual_no_canvas(class: &str) -> bool {
             | "PopupMenu"
             | "OpenDialog"
             | "SaveDialog"
+            | "FolderDialog"
+            | "ColorDialog"
             | "MessageDialog"
             | "StatusPanel"
             | "ListColumn"

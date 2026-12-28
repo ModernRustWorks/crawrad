@@ -4624,3 +4624,37 @@ fn the_items_of_a_list_change_language_in_makepad() {
     assert!(were < change && change < now);
     assert!(code.contains("rename([&mut self.combobox.text], &combobox_items);"));
 }
+
+/// **A program asks for a folder and for a colour with a component each.** The
+/// folder answers on the spot; the colour arrives later, before `OnClose`.
+#[test]
+fn a_program_asks_for_a_folder_and_for_a_colour() {
+    let reg = crawrad_registry::Registry::builtin();
+    let mut doc = Document::new("Form1", "Form");
+    for (name, class) in [
+        ("folder_dialog1", "FolderDialog"),
+        ("color_dialog1", "ColorDialog"),
+    ] {
+        let mut dialog = reg
+            .instantiate(class, name, Rect::new(8.0, 8.0, 28.0, 28.0))
+            .expect("in the catalogue");
+        dialog.set_name(name);
+        if class == "ColorDialog" {
+            let closed = "color_dialog1_close".to_string();
+            dialog.events.insert("on_close".to_string(), closed);
+        }
+        doc.add_child("Form1", dialog).expect("a child");
+    }
+    let designer = GeradorMakepad
+        .gerar(&doc, "asks", &reg)
+        .expect("generates")
+        .into_iter()
+        .find(|f| f.caminho.to_string_lossy().ends_with(".designer.rs"))
+        .expect("the designer")
+        .conteudo;
+    assert!(designer.contains("crawrad_runtime::file_dialog::pick_folder(&req)"));
+    assert!(designer.contains("self.answer.open(&self.title, self.color.into());"));
+    let colour = designer.find("self.form.color_dialog1.color = color.into();");
+    let closed = designer.find("self.form.color_dialog1_close();");
+    assert!(colour.is_some() && colour < closed, "{designer}");
+}

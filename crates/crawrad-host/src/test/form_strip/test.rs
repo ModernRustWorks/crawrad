@@ -414,3 +414,12 @@ fn a_form_with_unsaved_code_is_not_ready_to_be_renamed() {
     assert!(host.forget(std::path::Path::new("a")), "a folder takes all");
     assert!(host.forms().is_empty() && host.editor_buffers().is_empty());
 }
+
+#[test]
+fn code_that_waits_to_be_saved_marks_its_forms_tab() {
+    let (mut host, _) = two_forms_on_disk();
+    let code = std::path::PathBuf::from("a/form_main.rs");
+    host.set_buffer(code, "fn typed() {}".to_string());
+    let dirty: Vec<_> = host.strip(&[]).iter().map(|r| r.dirty).collect();
+    assert_eq!(dirty, [true, false]);
+}

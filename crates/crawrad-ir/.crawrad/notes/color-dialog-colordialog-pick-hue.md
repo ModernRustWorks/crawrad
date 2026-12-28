@@ -17,7 +17,7 @@ Updates chosen color and hue from a fraction down the hue strip, preserving satu
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::ColorDialog;
+use crawrad_ir::color_dialog::ColorDialog;
 use crawrad_ir::Color;
 
 let mut dlg = ColorDialog::new("Pick", Color::rgb(255, 0, 0), vec![]);

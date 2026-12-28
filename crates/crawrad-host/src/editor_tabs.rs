@@ -66,9 +66,54 @@ pub struct EditorTabs {
     carets: std::collections::BTreeMap<PathBuf, (usize, usize)>,
     /// Active module unit file when viewing a form's code, without adding to `files`.
     module_unit: Option<PathBuf>,
+    /// The file of the other editor, when there are two side by side. The one
+    /// in front is always `active_file`: the strip acts on the editor that has
+    /// the focus.
+    beside: Option<PathBuf>,
+    /// The editor in front is the one on the right.
+    right: bool,
 }
 
 impl EditorTabs {
+    /// The file of the editor beside the one in front, when there are two.
+    pub fn beside(&self) -> Option<&Path> {
+        self.beside.as_deref()
+    }
+
+    /// Whether the editor in front is the one on the right.
+    pub fn right_in_front(&self) -> bool {
+        self.right
+    }
+
+    /// Two editors when there was one, both on the file in front and with the
+    /// right one in front; one when there were two, and it is the one in front.
+    pub fn split(&mut self) {
+        if self.beside.take().is_none() {
+            self.beside = self.active_file().map(Path::to_path_buf);
+            self.right = self.beside.is_some();
+        }
+    }
+
+    /// Two editors, as a project was left: `file` beside the one in front.
+    pub fn set_beside(&mut self, file: PathBuf, right_in_front: bool) {
+        self.beside = Some(file);
+        self.right = right_in_front;
+    }
+
+    /// The other editor comes to the front; `false` when there is only one.
+    pub fn cross(&mut self) -> bool {
+        let Some(front) = self.active_file().map(Path::to_path_buf) else {
+            return false;
+        };
+        let Some(other) = self.beside.replace(front) else {
+            self.beside = None;
+            return false;
+        };
+        self.right = !self.right;
+        self.open(other);
+        true
+    }
+
     #[note("editor-tabs-editortabs-files")]
     pub fn files(&self) -> &[PathBuf] {
         &self.files
@@ -202,6 +247,7 @@ impl EditorTabs {
         }
         let gone = self.files.remove(i);
         self.carets.remove(&gone);
+        self.beside.take_if(|b| *b == gone);
         self.active = match self.active {
             None => None,
             Some(a) if a < i => Some(a),
@@ -233,6 +279,7 @@ impl EditorTabs {
     #[note("editor-tabs-editortabs-close-all")]
     pub fn close_all(&mut self) {
         self.files.clear();
+        self.beside = None;
         self.active = None;
         self.last_active = None;
         self.module_unit = None;

@@ -61,6 +61,8 @@ pub enum CxOsOp {
     CreateWindow(WindowId),
     ResizeWindow(WindowId, DVec2),
     RepositionWindow(WindowId, DVec2),
+    /// CrawRAD patch: the smallest inner size the user may give the window.
+    LimitWindowSize(WindowId, DVec2),
     CloseWindow(WindowId),
     MinimizeWindow(WindowId),
     Deminiaturize(WindowId),
@@ -178,6 +180,7 @@ impl std::fmt::Debug for CxOsOp {
             Self::SelectFolderDialog(..)=>write!(f, "SelectFolderDialog"),
             Self::ResizeWindow(..)=>write!(f, "ResizeWindow"),
             Self::RepositionWindow(..)=>write!(f, "RepositionWindow"),
+            Self::LimitWindowSize(..)=>write!(f, "LimitWindowSize"),
             
             Self::XrStartPresenting=>write!(f, "XrStartPresenting"),
             Self::XrStopPresenting=>write!(f, "XrStopPresenting"),
@@ -277,6 +280,12 @@ impl Cx {
         if self.platform_ops.iter().find(|o| **o == op).is_none() {
             self.platform_ops.push(op);
         }
+    }
+
+    /// The smallest size the user may give a window. A method of its own, so a
+    /// library that also builds on a makepad without it can fall back to a trait.
+    pub fn limit_window_size(&mut self, window: WindowId, size: DVec2) {
+        self.push_unique_platform_op(CxOsOp::LimitWindowSize(window, size));
     }
 
     pub fn show_text_ime(&mut self, area: Area, pos: DVec2) {

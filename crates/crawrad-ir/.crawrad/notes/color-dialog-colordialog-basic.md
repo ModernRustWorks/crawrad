@@ -15,7 +15,7 @@ Returns the 16 standard palette colors with their classic display names.
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::ColorDialog;
+use crawrad_ir::color_dialog::ColorDialog;
 
 let basic = ColorDialog::basic();
 assert_eq!(basic.len(), 16);

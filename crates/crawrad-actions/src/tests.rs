@@ -3593,12 +3593,17 @@ fn view_menu_top_rows_section_order() {
     assert_eq!(sections[1].len(), 2);
     assert_eq!(sections[1][0].label, "Panels");
     assert_eq!(sections[1][1].label, "Zoom");
-    // Section 2: Inlay hints
-    assert_eq!(sections[2].len(), 1);
-    assert_eq!(
-        sections[2][0].action.as_deref(),
-        Some("editor.toggle_inlay_hints")
-    );
+    // Section 2: the text editor
+    let editor: Vec<_> = sections[2]
+        .iter()
+        .filter_map(|r| r.action.as_deref())
+        .collect();
+    let want = [
+        "editor.toggle_inlay_hints",
+        "editor.split",
+        "editor.other_editor",
+    ];
+    assert_eq!(editor, want);
     // Section 3: layout.reset and view.command_palette
     assert_eq!(sections[3].len(), 2);
     assert_eq!(sections[3][0].action.as_deref(), Some("layout.reset"));

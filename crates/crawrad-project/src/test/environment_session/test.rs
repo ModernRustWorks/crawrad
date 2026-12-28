@@ -50,7 +50,7 @@ fn button_label_per_install_step() {
 
     let manual_step = InstallStep::Manual {
         tool: Tool::Debugger,
-        how: "Install lldb-dap via your system package manager or LLVM distribution.",
+        how: "Plug in a phone.",
     };
     assert_eq!(button_label(&manual_step), "How to install");
 }
@@ -343,7 +343,7 @@ fn install_all_on_plan_of_only_non_interactive_starts_nothing() {
                 },
             },
             ToolStatus {
-                tool: Tool::Debugger,
+                tool: Tool::AndroidEmulator,
                 state: ToolState::Missing,
             },
             ToolStatus {

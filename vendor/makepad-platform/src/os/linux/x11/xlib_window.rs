@@ -386,6 +386,25 @@ impl XlibWindow {
     pub fn set_outer_size(&self, _size: DVec2) {
     }
     
+    /// CrawRAD patch: the smallest inner size the user may give the window.
+    pub fn set_smallest_size(&self, size: DVec2) {
+        let Some(window) = self.window else {
+            return;
+        };
+        let dpi = self.get_dpi_factor();
+        let mut hints = x11_sys::XSizeHints {
+            flags: x11_sys::PMinSize,
+            min_width: (size.x * dpi).round().max(1.0) as i32,
+            min_height: (size.y * dpi).round().max(1.0) as i32,
+            ..Default::default()
+        };
+        unsafe {
+            let display = get_xlib_app_global().display;
+            x11_sys::XSetWMNormalHints(display, window, &mut hints);
+            x11_sys::XFlush(display);
+        }
+    }
+
     pub fn set_inner_size(&self, _size: DVec2) {
     }
     

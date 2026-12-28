@@ -22,6 +22,7 @@ fn sample() -> Desktop {
             },
         ],
         active: Some(1),
+        beside: None,
         dock: "dock v1\nline two".into(),
     }
 }
@@ -259,4 +260,22 @@ fn a_desktop_saved_since_the_move_wins_over_the_old_one() {
     set_config_folder_override(None);
     let _ = std::fs::remove_dir_all(&cfg);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_second_editor_comes_back() {
+    let root = Path::new("/work/app");
+    let file = root.join("src/a file.rs");
+    let d = Desktop::default().with_beside(root, Some(&file), true, 620);
+    let back = Desktop::decode(&d.encode()).expect("reads");
+    let kept = Some((PathBuf::from("src/a file.rs"), true, 620));
+    assert_eq!(back.beside, kept);
+
+    // Outside the project, or none: one editor.
+    let outside = Desktop::default().with_beside(root, Some(Path::new("/x.rs")), true, 500);
+    assert_eq!(outside.beside, None);
+    assert_eq!(
+        Desktop::decode(&outside.encode()).expect("reads").beside,
+        None
+    );
 }

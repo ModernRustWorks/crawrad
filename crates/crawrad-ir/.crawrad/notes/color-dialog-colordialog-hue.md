@@ -15,7 +15,7 @@ The active hue in degrees `0.0..360.0`.
 # Examples
 
 ```rust
-use crawrad_actions::color_dialog::ColorDialog;
+use crawrad_ir::color_dialog::ColorDialog;
 use crawrad_ir::Color;
 
 let dlg = ColorDialog::new("Pick", Color::rgb(255, 0, 0), vec![]);

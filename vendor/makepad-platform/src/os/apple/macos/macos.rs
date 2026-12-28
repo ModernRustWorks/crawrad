@@ -468,6 +468,11 @@ impl Cx {
                         metal_window.cocoa_window.set_outer_size(size);
                     }
                 }
+                CxOsOp::LimitWindowSize(window_id, size) => {
+                    if let Some(metal_window) = metal_windows.iter_mut().find( | w | w.window_id == window_id) {
+                        metal_window.cocoa_window.set_smallest_size(size);
+                    }
+                }
                 CxOsOp::RepositionWindow(window_id, pos ) => {
                     if let Some(metal_window) = metal_windows.iter_mut().find( | w | w.window_id == window_id) {
                         metal_window.cocoa_window.set_position(pos);

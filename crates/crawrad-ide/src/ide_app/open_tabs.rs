@@ -66,7 +66,7 @@ impl IdeApp {
     }
 
     /// Once the strip was drawn: the tab that came to the front comes into sight, and the
-    /// arrow is there only while some tab is not.
+    /// arrow and the bar are there only while some tab is not.
     pub(super) fn follow_tabs(&mut self, cx: &mut Cx, front: Option<usize>, count: usize) {
         let list = self.tab_list();
         self.tab_strip.follow(cx, &list, front, count);
@@ -75,6 +75,9 @@ impl IdeApp {
         let arrow = bar.widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_tabs));
         if arrow.visible() != hidden {
             arrow.set_visible(cx, hidden);
+            // The list draws its bar for two tabs that fit.
+            let bar_size = if hidden { 4.0 } else { 0.0 };
+            list.apply_over(cx, live! { scroll_bar: { bar_size: (bar_size) } });
             bar.redraw(cx);
         }
     }

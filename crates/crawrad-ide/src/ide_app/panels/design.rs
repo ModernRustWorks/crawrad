@@ -10,7 +10,7 @@ live_design! {
     use link::crawrad_minimap::*;
     use link::crawrad::*;
     use makepad_code_editor::action_bulb_view::*;
-    use makepad_code_editor::code_view::CodeView;
+    use makepad_code_editor::editor_pair::*;
     use makepad_code_editor::data_grid_view::CenterDockBar;
     // The central Form / Designer / Code Editor panel as an independent floating card.
     pub CrawradPanelDesign = <CrawradPanel> {
@@ -246,15 +246,10 @@ live_design! {
                         width: Fill, height: Fill,
                         flow: Right,
 
-                        code_view = <CodeView> {
-                            editor: {
-                                width: Fill, height: Fill,
-                                pad_left_top: vec2(0.0, 0.0),
-                                glyph_margin: 28.0,
-                                gutter_pad: 4,
-                                show_gutter: true,
-                                draw_bg: { color: (CRAWRAD_PAINEL) }
-                            }
+                        editor_pair = <EditorPair> {
+                            first = <CrawradEditorSide> {}
+                            bar = { draw_bg: { color: (CRAWRAD_DIVISOR) } }
+                            second = <CrawradEditorSide> { visible: false }
                         }
                         editor_minimap = <CrawradMinimap> { draw_bg: { color: (CRAWRAD_PAINEL) } draw_border: { color: (CRAWRAD_DIVISOR) } }
                     }

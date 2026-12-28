@@ -40,6 +40,7 @@ pub mod check_box;
 pub mod check_list_box;
 pub mod chips;
 pub mod color_box;
+pub mod color_dialog;
 pub mod combo_box;
 pub mod comum;
 pub mod date_time_picker;
@@ -48,6 +49,7 @@ pub mod drawer;
 pub mod drawing;
 pub mod edit;
 pub mod field;
+pub mod folder_dialog;
 pub mod generic;
 pub mod grid;
 pub mod grid_column;
@@ -126,6 +128,8 @@ static DESENHOS: &[&'static dyn ComponentDrawing] = &[
     &menu_item::DRAWING,
     &memo::Desenho,
     &open_dialog::DESENHO,
+    &folder_dialog::DESENHO,
+    &color_dialog::DESENHO,
     &message_dialog::DESENHO,
     &page_control::Desenho,
     &paint_box::Desenho,
