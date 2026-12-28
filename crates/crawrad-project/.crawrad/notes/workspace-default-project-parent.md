@@ -24,7 +24,8 @@ The order is the useful one:
 1. the folder chosen in Options (`default_projects_dir`), because a person who set
    it already said where their projects go — it was being written and shown there,
    and never read by this dialog;
-2. beside the project last opened, because a person keeps their projects together;
+2. beside the project last opened, because a person keeps their projects together
+   (beside the whole workspace, when the last one opened was a member of it);
 3. a `CrawRAD-Projects` folder under the home folder;
 4. the working directory, but only when it is not inside the install folder.
 
