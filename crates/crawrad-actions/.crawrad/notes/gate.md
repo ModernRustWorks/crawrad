@@ -23,5 +23,5 @@ unmet need always greys, and it is the reason the IDE and the MCP give.
 use crawrad_actions::{Need, by_id};
 
 let generate = by_id("project.generate").unwrap();
-assert_eq!(generate.enabled.need, Need::FormInProject);
+assert_eq!(generate.enabled.need, Need::Drawing);
 ```

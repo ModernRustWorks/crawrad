@@ -892,6 +892,9 @@ impl D3d11Buffer {
             }
         } else {
             self.last_size = len_slots;
+            // CrawRAD patch: the call writes over what is here and does not release it: a
+            // buffer was lost each time the number of instances changed
+            self.buffer = None;
             unsafe { d3d11_cx.device.CreateBuffer(buffer_desc, Some(sub_data), Some(&mut self.buffer)).unwrap() }
         }
     }

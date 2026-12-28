@@ -33,6 +33,7 @@ fn context<'a>(profile: &str, doc: &'a Doc, r: &'a Registry, a: &'a Clipboard) -
         open: profile != "none",
         has_binary: profile != "none" && profile != "library",
         has_forms: designer,
+        has_flow: false,
         is_workspace: false,
         debug: match profile {
             "debug" => DebugSession::Stopped,

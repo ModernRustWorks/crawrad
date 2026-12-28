@@ -107,6 +107,13 @@ pub enum Look {
         size: f64,
         color: Vec4,
     },
+    /// Text label with `align` of its width before the `x` of its entity.
+    AlignedText {
+        text: String,
+        size: f64,
+        color: Vec4,
+        align: f64,
+    },
 }
 
 /// A runtime entity drawn on the 800x600 logical playfield.
@@ -221,6 +228,33 @@ impl Sketch {
                 text: text.into(),
                 size,
                 color,
+            },
+        });
+    }
+
+    /// Appends a text label whose middle, or end, is at `x`.
+    ///
+    /// `align` is how much of its width goes before `x`: 0.5 is its middle and 1.0 its end.
+    #[note("game-sketch-text-aligned")]
+    pub fn text_aligned(
+        &mut self,
+        (x, y): (f64, f64),
+        align: f64,
+        text: impl Into<String>,
+        size: f64,
+        color: Vec4,
+    ) {
+        self.shapes.push(Entity {
+            x,
+            y,
+            w: 0.0,
+            h: 0.0,
+            visible: true,
+            look: Look::AlignedText {
+                text: text.into(),
+                size,
+                color,
+                align,
             },
         });
     }
@@ -567,6 +601,18 @@ impl Widget for GameView {
                         self.draw_text.color = *color;
                         self.draw_text.text_style.font_size = (*size * scale).max(1.0) as f32;
                         self.draw_text.draw_abs(cx, dvec2(x, y), text);
+                    }
+                    Look::AlignedText {
+                        text,
+                        size,
+                        color,
+                        align,
+                    } => {
+                        self.draw_text.color = *color;
+                        self.draw_text.text_style.font_size = (*size * scale).max(1.0) as f32;
+                        let wide = crate::paint::line_size(cx, &self.draw_text, text).x;
+                        let from = dvec2(x - wide * align.clamp(0.0, 1.0), y);
+                        self.draw_text.draw_abs(cx, from, text);
                     }
                 }
             }

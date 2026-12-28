@@ -1026,7 +1026,22 @@ fn generate_game_follows_the_edited_flow_and_keeps_user_code() {
         "the user's file was rewritten:\n{playing}"
     );
 
+    let says = |title: &str| {
+        let flow_rs = read(&member.join("src/game/flow.rs"));
+        flow_rs.contains(&format!("vec2(800.0, 600.0), title: \"{title}\""))
+    };
+    assert!(
+        says("Edgame"),
+        "the name of the project, written as a title"
+    );
+    crate::project_options::save(&member, "Dusk Drive", None).unwrap();
+    generate_game(&member).expect("a game").expect("generated");
+    assert!(says("Dusk Drive"), "the title of Project Options");
+    assert!(crate::workspace::has_flow(&member));
+    assert!(!refused(&with_no_form(&member)));
+
     std::fs::write(member.join("edgame.crawflow"), "{ not json").unwrap();
     assert!(generate_game(&member).expect("still a game").is_err());
+    assert!(refused(&with_no_form(&member)));
     let _ = std::fs::remove_dir_all(&member);
 }
