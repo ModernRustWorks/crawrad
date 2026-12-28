@@ -264,3 +264,14 @@ fn enter_after_opening_brace_indents_new_line() {
     assert_eq!(line(&s, 0), "fn f() {");
     assert_eq!(line(&s, 1), "    ");
 }
+
+/// What the menu's Undo and Redo ask before they are offered.
+#[test]
+fn the_document_tells_whether_there_is_a_step_each_way() {
+    let mut s = session("");
+    assert_eq!(s.document().history_ends(), (false, false));
+    type_keys(&mut s, "a");
+    assert_eq!(s.document().history_ends(), (true, false));
+    assert!(s.undo());
+    assert_eq!(s.document().history_ends(), (false, true));
+}

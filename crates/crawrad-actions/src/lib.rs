@@ -179,6 +179,10 @@ pub struct EditorText {
     /// The file in front is the open form's unit: `F12` (Toggle Form/Unit)
     /// has a form to go to.
     pub unit_has_form: bool,
+    /// The file in the editor has a change to undo.
+    pub can_undo: bool,
+    /// The file in the editor has an undone change to redo.
+    pub can_redo: bool,
 }
 
 impl EditorText {
@@ -195,7 +199,19 @@ impl EditorText {
             clipboard: code_in_front && has_clipboard,
             code_in_front,
             unit_has_form: code_in_front && is_form_unit,
+            ..Self::default()
         }
+    }
+}
+
+/// Undo and Redo act on what is in front: the text of the code editor, or the
+/// form in the designer.
+fn history_effect(c: &Context, form: History, text: EditorCommand) -> Effect {
+    let code = c.text.code_in_front;
+    Effect {
+        history: (!code).then_some(form),
+        editor: code.then_some(text),
+        ..Default::default()
     }
 }
 
@@ -868,6 +884,23 @@ fn bookmark_effect(c: &Context, make: fn(u8) -> EditorCommand) -> Effect {
     }
 }
 
+/// What the menu and an agent ask of the text in the code editor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextCommand {
+    /// The editor's selection to the clipboard and deleted.
+    Cut,
+    /// The editor's selection to the clipboard.
+    Copy,
+    /// The clipboard's text at the editor's selection.
+    Paste,
+    /// Everything in the editor selected.
+    SelectAll,
+    /// The editor's last change taken back.
+    Undo,
+    /// The editor's last undone change made again.
+    Redo,
+}
+
 #[note("editorcommand")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditorCommand {
@@ -908,14 +941,8 @@ pub enum EditorCommand {
     FindReferences,
     /// Rename the symbol at the caret everywhere, after a preview.
     RenameSymbol,
-    /// The editor's selection to the clipboard and deleted.
-    Cut,
-    /// The editor's selection to the clipboard.
-    Copy,
-    /// The clipboard's text at the editor's selection.
-    Paste,
-    /// Everything in the editor selected.
-    SelectAll,
+    /// An operation on the editor's text: see [`TextCommand`].
+    Text(TextCommand),
     /// The editor's context menu, at the caret.
     ContextMenu,
     /// Fix the diagnostic on the caret's line and explain why in chat.
@@ -2362,11 +2389,11 @@ fn base_catalogue() -> Vec<Action> {
             shortcut: Some("Ctrl+Z"),
             params: &[],
             view: ViewAffinity::Any,
-            enabled: Need::Form.and(|c| c.doc.is_some_and(|d| d.can_undo())),
-            execute: |_| Effect {
-                history: Some(History::Undo),
-                ..Default::default()
-            },
+            enabled: Need::OpenFile.and(|c| match c.text.code_in_front {
+                true => c.text.can_undo,
+                false => c.doc.is_some_and(|d| d.can_undo()),
+            }),
+            execute: |c| history_effect(c, History::Undo, EditorCommand::Text(TextCommand::Undo)),
         },
         Action {
             id: "edit.redo",
@@ -2377,11 +2404,11 @@ fn base_catalogue() -> Vec<Action> {
             shortcut: Some("Ctrl+Y"),
             params: &[],
             view: ViewAffinity::Any,
-            enabled: Need::Form.and(|c| c.doc.is_some_and(|d| d.can_redo())),
-            execute: |_| Effect {
-                history: Some(History::Redo),
-                ..Default::default()
-            },
+            enabled: Need::OpenFile.and(|c| match c.text.code_in_front {
+                true => c.text.can_redo,
+                false => c.doc.is_some_and(|d| d.can_redo()),
+            }),
+            execute: |c| history_effect(c, History::Redo, EditorCommand::Text(TextCommand::Redo)),
         },
         Action {
             id: "edit.cut",
@@ -2507,7 +2534,7 @@ fn base_catalogue() -> Vec<Action> {
             view: ViewAffinity::Code,
             enabled: Need::TextSelection.only(),
             execute: |_| Effect {
-                editor: Some(EditorCommand::Cut),
+                editor: Some(EditorCommand::Text(TextCommand::Cut)),
                 ..Effect::none()
             },
         },
@@ -2524,7 +2551,7 @@ fn base_catalogue() -> Vec<Action> {
             view: ViewAffinity::Code,
             enabled: Need::TextSelection.only(),
             execute: |_| Effect {
-                editor: Some(EditorCommand::Copy),
+                editor: Some(EditorCommand::Text(TextCommand::Copy)),
                 ..Effect::none()
             },
         },
@@ -2541,7 +2568,7 @@ fn base_catalogue() -> Vec<Action> {
             view: ViewAffinity::Code,
             enabled: Need::TextClipboard.only(),
             execute: |_| Effect {
-                editor: Some(EditorCommand::Paste),
+                editor: Some(EditorCommand::Text(TextCommand::Paste)),
                 ..Effect::none()
             },
         },
@@ -2558,7 +2585,7 @@ fn base_catalogue() -> Vec<Action> {
             view: ViewAffinity::Code,
             enabled: Need::CodeEditor.only(),
             execute: |_| Effect {
-                editor: Some(EditorCommand::SelectAll),
+                editor: Some(EditorCommand::Text(TextCommand::SelectAll)),
                 ..Effect::none()
             },
         },

@@ -734,6 +734,12 @@ impl CodeDocument {
         self.0.history.borrow_mut().force_new_group()
     }
 
+    /// Is there a change to undo, and an undone one to redo?
+    pub fn history_ends(&self) -> (bool, bool) {
+        let history = self.0.history.borrow();
+        (history.can_undo(), history.can_redo())
+    }
+
     pub fn undo(&self, origin_id: SessionId, selections: &SelectionSet) -> bool {
         let mut changes = Vec::new();
         let selections = self.0.history.borrow_mut().undo(selections, &mut changes);

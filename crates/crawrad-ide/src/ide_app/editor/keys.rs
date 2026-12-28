@@ -202,7 +202,7 @@ impl super::IdeApp {
                 self.texto_na_vista = novo_texto.clone();
 
                 drop(cv);
-                vista.set_text(cx, &novo_texto);
+                makepad_code_editor::code_view::follow_text(&vista, cx, &novo_texto);
                 let Some(mut cv) = vista.borrow_mut::<CodeView>() else {
                     return true;
                 };

@@ -138,10 +138,9 @@ impl IdeApp {
                 .get(&doc.ir().root)
                 .map(|n| n.name().to_string())
                 .unwrap_or_default();
-            lbl_form.set_visible(cx, true);
             lbl_form.set_text(cx, &format!("📐 Form: {root_name}"));
         } else {
-            lbl_form.set_visible(cx, false);
+            lbl_form.set_text(cx, "");
         }
 
         let grid_txt = if self.ver_grade {

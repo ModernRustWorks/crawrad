@@ -444,7 +444,7 @@ fn releasing_drag_disarms_tool() {
     assert!(
         codigo
             .iter()
-            .any(|l| l.contains("self.colocar(cx, &classe, x, y);")),
+            .any(|l| l.contains("self.colocar(cx, self.designer.placing(")),
         "drop stopped creating the component"
     );
     assert!(

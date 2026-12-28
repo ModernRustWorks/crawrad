@@ -788,6 +788,9 @@ impl Runtime for MakepadRuntime {
         self.ordem.clear();
         self.form_font = None;
         self.aberto = false;
+        // No form: neither its sheet nor its handles stay on the screen.
+        self.form_rect = Rect::new(0.0, 0.0, 0.0, 0.0);
+        self.sel.clear();
     }
 }
 

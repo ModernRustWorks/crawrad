@@ -33,7 +33,7 @@ impl IdeApp {
             if let RuntimeEvent::PointerDown { x, y, .. } = ev {
                 self.status = None;
                 if let Some(classe) = self.tool_armed.take() {
-                    self.colocar(cx, &classe, x, y);
+                    self.designer.start_placing(&classe, x, y);
                     continue;
                 }
                 if let Some(acao) = self
@@ -84,6 +84,9 @@ impl IdeApp {
                     self.status = Some(format!("doc: {e}"));
                 }
                 self.reacomodar(cx);
+            }
+            if let Some(place) = out.place {
+                self.colocar(cx, place);
             }
             marquee = out.marquee;
             guias = out.guides;
@@ -316,8 +319,12 @@ impl IdeApp {
         self.design_language = None;
         self.design_locale = None;
         self.reabrir_no_canvas(cx);
-        let code = self.abas.front_after_form(self.host.doc().is_some());
-        self.show_center(cx, if code { Center::Code } else { Center::Design });
+        let form = self.host.doc().is_some();
+        match self.abas.front_after_form(form) {
+            true => self.show_center(cx, Center::Code),
+            false if form => self.show_center(cx, Center::Design),
+            false => self.show_welcome(cx),
+        }
         self.sincronizar(cx);
         self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
     }
@@ -423,7 +430,7 @@ impl IdeApp {
         self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
         if self.host.center().is_text() {
             let texto = self.texto_do_centro();
-            self.code_view().set_text(cx, &texto);
+            makepad_code_editor::code_view::follow_text(&self.code_view(), cx, &texto);
             // The unit exists on disk now, so it becomes editable.
             self.editavel = self.editable_file();
             self.aplicar_somente_leitura(cx);

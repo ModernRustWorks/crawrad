@@ -138,7 +138,7 @@ impl IdeApp {
         if let Some(arq) = self.editavel.clone() {
             self.host.set_buffer(arq, text.clone());
         }
-        self.code_view().set_text(cx, &text);
+        makepad_code_editor::code_view::follow_text(&self.code_view(), cx, &text);
         self.texto_na_vista = text;
         self.refresh_change_bars(cx);
         self.redraw_editor_tabs(cx);
@@ -173,22 +173,25 @@ impl IdeApp {
     pub fn editor_text(&self) -> crawrad_actions::EditorText {
         let code_in_front = self.host.center().is_text();
         let form_unit = self.host.active_file().map(super::source::unit_path);
-        crawrad_actions::EditorText::for_view(
+        let ends = self.with_code_view(|c| c.history_ends());
+        let (can_undo, can_redo) = ends.filter(|_| code_in_front).unwrap_or_default();
+        let text = crawrad_actions::EditorText::for_view(
             code_in_front,
             code_in_front && self.with_code_view(|c| c.has_selection()) == Some(true),
             code_in_front && crawrad_os::clipboard::read_text().is_some(),
             self.abas.active_file() == form_unit.as_deref(),
-        )
+        );
+        crawrad_actions::EditorText {
+            can_undo,
+            can_redo,
+            ..text
+        }
     }
 
     /// Cut, Copy, Paste and Select All from the catalog (the menu): the same
     /// editor operations the system's clipboard events reach by key.
-    pub(super) fn editor_clipboard(
-        &mut self,
-        cx: &mut Cx,
-        command: crawrad_actions::EditorCommand,
-    ) {
-        use crawrad_actions::EditorCommand::{Copy, Cut, Paste};
+    pub(super) fn editor_clipboard(&mut self, cx: &mut Cx, command: crawrad_actions::TextCommand) {
+        use crawrad_actions::TextCommand::{Copy, Cut, Paste, Redo, SelectAll, Undo};
         let view = self.code_view();
         let Some(mut cv) = view.borrow_mut::<makepad_code_editor::code_view::CodeView>() else {
             return;
@@ -206,7 +209,8 @@ impl IdeApp {
                 Some(text) => cv.paste_text(cx, &text),
                 None => self.status = Some("The clipboard has no text".into()),
             },
-            _ => cv.select_all(cx),
+            Undo | Redo => cv.step_history(cx, command == Undo),
+            SelectAll => cv.select_all(cx),
         }
     }
 

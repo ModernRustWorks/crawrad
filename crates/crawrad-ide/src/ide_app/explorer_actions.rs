@@ -30,6 +30,7 @@ impl IdeApp {
         (self.explorer_document().as_deref())
             .and_then(crawrad_project::workspace::document_member)
             .or_else(|| self.code_file_place().2)
+            .or_else(|| crawrad_project::active_project::active_member_folder(&self.raiz()?))
     }
 
     fn explorer_document(&self) -> Option<std::path::PathBuf> {
@@ -70,7 +71,9 @@ impl IdeApp {
     pub(crate) fn raiz(&self) -> Option<std::path::PathBuf> {
         let (_, desktop, _, root) = self.code_file_place();
         let host = self.host.active_file().and_then(explorer::group_root_of);
-        host.or(root).or(desktop)
+        host.or(root)
+            .or(desktop)
+            .map(|r| explorer::group_of_member(&r))
     }
 
     #[note("ide-app-explorer-actions-ideapp-nome-do-pacote")]

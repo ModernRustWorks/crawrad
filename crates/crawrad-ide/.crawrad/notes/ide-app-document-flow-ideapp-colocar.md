@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::colocar"
 tags: []
-signature: "pub (crate) fn colocar (& mut self , cx : & mut Cx , classe : & str , x : f32 , y : f32)"
+signature: "pub (crate) fn colocar (& mut self , cx : & mut Cx , place : crawrad_designer :: Placing)"
 ---
 
 Inserts the armed component into the container under the point.

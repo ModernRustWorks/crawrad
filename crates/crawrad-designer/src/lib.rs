@@ -139,6 +139,24 @@ enum Drag {
         add: bool,
         base: Vec<NodeId>,
     },
+    /// A component of the palette being drawn on the form.
+    Place {
+        class: String,
+        origin: (f32, f32),
+        current: (f32, f32),
+    },
+}
+
+/// Where a component drawn on the form goes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Placing {
+    pub class: String,
+    pub parent: NodeId,
+    /// Left and top, relative to `parent`.
+    pub at: (f32, f32),
+    /// Width and height that were drawn. `None` when it was only a click: the
+    /// component takes the default size of its class.
+    pub size: Option<(f32, f32)>,
 }
 
 #[note("arrownudge")]
@@ -286,6 +304,8 @@ pub struct Outcome {
     /// While a move snaps: the anchor and how far the pointer is from where it
     /// lands. `None` when nothing snapped (Snap off, `Alt`, no grid).
     pub ghost: Option<SnapGhost>,
+    /// The component whose drawing ended, for the shell to create.
+    pub place: Option<Placing>,
 }
 
 impl Designer {
@@ -342,6 +362,7 @@ impl Designer {
             // The marquee does not move anything: it selects. Locking it would lock multiple
             // selection, which is precisely what the lock exists to preserve.
             Drag::Marquee { .. } => true,
+            Drag::Place { .. } => true,
         }
     }
 
@@ -733,6 +754,18 @@ impl Designer {
             };
         }
 
+        if let Some(Drag::Place {
+            origin, current, ..
+        }) = &mut self.drag
+        {
+            *current = (x, y);
+            return Outcome {
+                marquee: Some(Rect::from_points(origin.0, origin.1, x, y)),
+                dragging: true,
+                ..Default::default()
+            };
+        }
+
         let Some(drag) = &self.drag else {
             return Outcome::default();
         };
@@ -833,7 +866,7 @@ impl Designer {
                     })
             }
             // handled at the beginning of the function
-            Drag::Marquee { .. } => return Outcome::default(),
+            Drag::Marquee { .. } | Drag::Place { .. } => return Outcome::default(),
         };
 
         self.moved = true;
@@ -885,6 +918,19 @@ impl Designer {
         {
             return Outcome {
                 tx: Some(tx),
+                ..Default::default()
+            };
+        }
+
+        if let Some(Drag::Place {
+            class,
+            origin,
+            current,
+        }) = drag
+        {
+            return Outcome {
+                place: Some(self.placing(doc, &class, origin, current)),
+                marquee: Some(Rect::new(0.0, 0.0, 0.0, 0.0)),
                 ..Default::default()
             };
         }
@@ -962,7 +1008,7 @@ impl Designer {
                     .no_gesto(self.current_gesture())
                     .with(Command::SetRect { node, rect: start }),
             ),
-            Some(Drag::Marquee { .. }) | None => None,
+            Some(Drag::Marquee { .. } | Drag::Place { .. }) | None => None,
         };
         self.moved = false;
         Outcome {
@@ -1357,6 +1403,43 @@ impl Designer {
         match best {
             Some((id, _, px, py)) => (id, x - px, y - py),
             None => (doc.root.clone(), x, y),
+        }
+    }
+
+    /// The button went down with `class` chosen in the palette: from here to
+    /// `pointer_up` the person draws it.
+    pub fn start_placing(&mut self, class: &str, x: f32, y: f32) {
+        self.moved = false;
+        self.drag = Some(Drag::Place {
+            class: class.to_string(),
+            origin: (x, y),
+            current: (x, y),
+        });
+    }
+
+    /// Where `class` goes when drawn from `from` to `to`, in form units. The
+    /// container is the one where the drawing began, and the edges take the
+    /// grid as those of a move and of a resize do.
+    pub fn placing(
+        &self,
+        doc: &Document,
+        class: &str,
+        from: (f32, f32),
+        to: (f32, f32),
+    ) -> Placing {
+        let (parent, px, py) = self.parent_for_drop(doc, from.0, from.1);
+        let drawn = Rect::from_points(px, py, px + to.0 - from.0, py + to.1 - from.1);
+        let size = (drawn.w >= MARQUEE_THRESHOLD && drawn.h >= MARQUEE_THRESHOLD).then_some(());
+        let (x, y) = match size {
+            Some(()) => (self.snap(drawn.x).max(0.0), self.snap(drawn.y).max(0.0)),
+            None => (self.snap(px), self.snap(py)),
+        };
+        let far = |edge: f32, near: f32| (self.snap(edge) - near).max(self.min_size);
+        Placing {
+            class: class.to_string(),
+            parent,
+            at: (x, y),
+            size: size.map(|()| (far(drawn.x + drawn.w, x), far(drawn.y + drawn.h, y))),
         }
     }
 
