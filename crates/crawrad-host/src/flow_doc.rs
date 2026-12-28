@@ -373,6 +373,45 @@ pub fn view_answer(doc: Option<&FlowDoc>) -> serde_json::Value {
     )
 }
 
+/// How what the foot of the canvas says is to be shown.
+#[note("flow-doc-foot-tone")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FootTone {
+    Quiet,
+    Good,
+    Warning,
+    Error,
+}
+
+/// What the foot of the canvas says: of the open flow, or of the form.
+#[note("flow-doc-foot")]
+pub fn foot(flow: Option<&FlowDoc>, form: Option<(String, (usize, usize))>) -> (String, FootTone) {
+    let tone = |errors: usize, warnings: usize| match (errors, warnings) {
+        (0, 0) => FootTone::Good,
+        (0, _) => FootTone::Warning,
+        _ => FootTone::Error,
+    };
+    let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+    let Some(doc) = flow else {
+        return match form {
+            Some((said, (e, w))) => (format!("Form check \u{00b7} {said}"), tone(e, w)),
+            None => ("No form open".to_string(), FootTone::Quiet),
+        };
+    };
+    let problems = crawrad_game::validate(&doc.flow);
+    let warnings = problems.iter().filter(|p| p.is_warning()).count();
+    let said = match problems.first() {
+        Some(first) => first.to_string(),
+        None => format!(
+            "{}, {}",
+            count(doc.flow.scenes.len(), "scene"),
+            count(doc.flow.transitions.len(), "transition")
+        ),
+    };
+    let tone = tone(problems.len() - warnings, warnings);
+    (format!("Flow \u{00b7} {said}"), tone)
+}
+
 /// Whether an action id is Undo (`Some(true)`), Redo (`Some(false)`) or neither.
 #[note("flow-doc-history-of")]
 pub fn history_of(action_id: &str) -> Option<bool> {

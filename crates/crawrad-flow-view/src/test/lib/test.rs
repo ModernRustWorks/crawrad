@@ -152,10 +152,10 @@ fn route_arrows_handles_forward_backward_vertical_self_and_stacking() {
     assert_eq!(pic.arrows[0].points[0], (320.0, 140.0));
     assert_eq!(pic.arrows[0].points[3], (420.0, 200.0));
 
-    // Backward goes below both boxes, second label stacked 20 px down.
+    // Backward goes below both boxes, the second on its own line.
     let max_bottom = 180.0_f64.max(240.0);
     assert!(pic.arrows[1].points.iter().any(|&(_, y)| y > max_bottom));
-    assert!((pic.arrows[2].label_at.1 - pic.arrows[1].label_at.1 - 20.0).abs() < 1e-6);
+    assert!((pic.arrows[2].label_at.1 - pic.arrows[1].label_at.1 - 26.0).abs() < 1e-6);
 
     // Overlapping X -> vertical.
     assert_eq!(pic.arrows[3].points, vec![(210.0, 180.0), (260.0, 260.0)]);

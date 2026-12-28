@@ -212,3 +212,18 @@ fn wire_event_generates_game_and_returns_scene_file_and_handler() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_foot_speaks_of_the_flow_and_of_what_is_wrong_in_it() {
+    use crate::flow_doc::{FootTone, foot};
+    let path = temp_flow_file("foot", PONG_FLOW);
+    let mut doc = FlowDoc::open(&path).expect("open pong flow");
+    let said = foot(Some(&doc), Some(("No problems".into(), (0, 0))));
+    let counted = "Flow \u{00b7} 3 scenes, 4 transitions".to_string();
+    assert_eq!(said, (counted, FootTone::Good));
+
+    doc.flow.start = "Nowhere".into();
+    let (said, tone) = foot(Some(&doc), None);
+    assert!(said.contains("`Nowhere` does not exist"), "{said}");
+    assert_eq!(tone, FootTone::Error);
+}

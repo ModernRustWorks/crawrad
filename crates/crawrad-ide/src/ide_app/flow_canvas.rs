@@ -35,6 +35,9 @@ impl IdeApp {
                 .transpose(),
             None => view.open(actions).map(|(s, h)| doc.target(s, h)),
         };
+        if view.edit(actions).is_some() {
+            self.paint_form_check(cx);
+        }
         match opened {
             Some(Ok((file, Some(handler)))) => _ = self.open_unit_at_handler(cx, file, &handler),
             Some(Ok((file, None))) => self.abrir_no_editor(cx, file),
@@ -43,10 +46,16 @@ impl IdeApp {
         }
     }
 
+    /// The flow on the canvas, when that is what the center shows.
+    pub(super) fn flow_in_front(&self) -> Option<&crawrad_host::flow_doc::FlowDoc> {
+        self.flow_doc
+            .as_ref()
+            .filter(|_| self.center() == Center::Flow)
+    }
+
     /// `Some(undo?)` when Undo/Redo belongs to the open flow.
     pub(super) fn flow_history_action(&self, id: &str) -> Option<bool> {
-        let on_flow = self.flow_doc.is_some() && self.center() == Center::Flow;
-        crawrad_host::flow_doc::history_of(id).filter(|_| on_flow)
+        crawrad_host::flow_doc::history_of(id).filter(|_| self.flow_in_front().is_some())
     }
 
     pub(super) fn flow_history(&mut self, cx: &mut Cx, undo: bool) {
@@ -55,12 +64,14 @@ impl IdeApp {
             Some(Err(said)) => self.say_on_status(cx, said),
             _ => {}
         }
+        self.paint_form_check(cx);
     }
 
     pub(super) fn flow_tool(&mut self, cx: &mut Cx, name: &str, args: &Json) -> Option<Answer> {
         let answer = crawrad_host::flow_tool::run(self.flow_doc.as_mut(), name, args)?;
         if let (Ok(_), Some(doc)) = (&answer, &self.flow_doc) {
             self.flow_widget().set_picture(cx, doc.picture());
+            self.paint_form_check(cx);
         }
         Some(answer)
     }

@@ -9,7 +9,12 @@ use crawrad_note::note;
 
 const BACKWARD_DROP: f64 = 30.0;
 const SELF_LOOP_RISE: f64 = 28.0;
-const LABEL_STACK_DY: f64 = 20.0;
+/// Between two lines that would otherwise be one: a pill and a gap.
+const LANE_STEP: f64 = 26.0;
+/// Between two lines that meet the same side of a scene.
+const PORT_STEP: f64 = 16.0;
+/// Between a line and a scene it goes around.
+const CLEARANCE: f64 = 18.0;
 const PILL_PAD_X: f64 = 8.0;
 const PILL_HEIGHT: f64 = 20.0;
 
@@ -208,21 +213,178 @@ impl FlowPicture {
     /// Recomputes every arrow's polyline and label position from current node rects.
     #[note("flow-view-picture-route-arrows")]
     pub fn route_arrows(&mut self) {
-        let mut pair_counts: std::collections::HashMap<(usize, usize), usize> =
-            std::collections::HashMap::new();
         let Self { nodes, arrows, .. } = self;
-        for arrow in arrows.iter_mut() {
-            let (Some(src), Some(dst)) = (nodes.get(arrow.from), nodes.get(arrow.to)) else {
+        let rects: Vec<FlowRect> = nodes.iter().map(|n| n.rect).collect();
+        let mut back = Vec::new();
+        for i in 0..arrows.len() {
+            let (from, to) = (arrows[i].from, arrows[i].to);
+            let (Some(&src), Some(&dst)) = (rects.get(from), rects.get(to)) else {
                 continue;
             };
-            let is_self = arrow.from == arrow.to;
-            let (points, mut label_at) = route_arrow(src.rect, dst.rect, is_self, nodes);
-            let count = pair_counts.entry((arrow.from, arrow.to)).or_insert(0);
-            label_at.1 += (*count as f64) * LABEL_STACK_DY;
-            *count += 1;
-            arrow.points = points;
-            arrow.label_at = label_at;
+            let side = side_of(src, dst, from == to);
+            if side == Side::Back {
+                back.push(i);
+                continue;
+            }
+            let lane = lane_of(arrows, i, side == Side::Across);
+            let (points, label_at) = match side {
+                Side::Own => own_route(src, lane.0 as f64),
+                Side::Ahead => ahead_route(src, dst, lane),
+                _ => across_route(src, dst, lane, widest_pill(arrows, from, to)),
+            };
+            arrows[i].points = points;
+            arrows[i].label_at = label_at;
         }
+        back_routes(&rects, arrows, back);
+    }
+}
+
+/// Where a scene stands from the one that leads to it.
+#[derive(Clone, Copy, PartialEq)]
+enum Side {
+    Own,
+    Ahead,
+    Back,
+    Across,
+}
+
+fn side_of(src: FlowRect, dst: FlowRect, is_self: bool) -> Side {
+    if is_self {
+        Side::Own
+    } else if dst.x >= src.x + src.w {
+        Side::Ahead
+    } else if dst.x + dst.w <= src.x {
+        Side::Back
+    } else {
+        Side::Across
+    }
+}
+
+/// Which of the arrows between its two scenes arrow `i` is, and of how many. One that
+/// comes the other way counts when it shares the way (`both`).
+fn lane_of(arrows: &[FlowArrow], i: usize, both: bool) -> (usize, usize) {
+    let (from, to) = (arrows[i].from, arrows[i].to);
+    let between = |a: &&FlowArrow| (a.from, a.to) == (from, to) || both && joins(a, from, to);
+    let before = arrows[..i].iter().filter(between).count();
+    (before, arrows.iter().filter(between).count())
+}
+
+fn joins(arrow: &FlowArrow, one: usize, other: usize) -> bool {
+    (arrow.from, arrow.to) == (one, other) || (arrow.from, arrow.to) == (other, one)
+}
+
+fn widest_pill(arrows: &[FlowArrow], from: usize, to: usize) -> f64 {
+    let between = arrows.iter().filter(|a| joins(a, from, to));
+    between.map(|a| pill_width(&a.label)).fold(0.0, f64::max)
+}
+
+/// How far lane `lane` stands from the middle, all of them within `room`.
+fn spread((lane, of): (usize, usize), step: f64, room: f64) -> f64 {
+    let gaps = of.saturating_sub(1).max(1) as f64;
+    (lane as f64 - of.saturating_sub(1) as f64 * 0.5) * step.min(room / gaps)
+}
+
+type Route = (Vec<(f64, f64)>, (f64, f64));
+
+fn own_route(r: FlowRect, lane: f64) -> Route {
+    let out = lane * PORT_STEP * 0.5;
+    let (x1, x2) = (r.x + r.w * 2.0 / 3.0 + out, r.x + r.w / 3.0 - out);
+    let top = r.y - SELF_LOOP_RISE - lane * LANE_STEP;
+    let points = vec![(x1, r.y), (x1, top), (x2, top), (x2, r.y)];
+    (points, ((x1 + x2) * 0.5, top))
+}
+
+fn ahead_route(src: FlowRect, dst: FlowRect, lane: (usize, usize)) -> Route {
+    let off = spread(lane, LANE_STEP, src.h.min(dst.h) * 0.8);
+    let (sx, sy) = (src.x + src.w, src.y + src.h * 0.5 + off);
+    let (dx, dy) = (dst.x, dst.y + dst.h * 0.5 + off);
+    if (sy - dy).abs() < 0.5 {
+        return (vec![(sx, sy), (dx, dy)], ((sx + dx) * 0.5, sy));
+    }
+    // Going down, the upper line turns last, and so they do not cross.
+    let turn = spread(lane, PORT_STEP, (dx - sx) * 0.6) * if dy > sy { -1.0 } else { 1.0 };
+    let mid = (sx + dx) * 0.5 + turn;
+    let points = vec![(sx, sy), (mid, sy), (mid, dy), (dx, dy)];
+    (points, (mid, (sy + dy) * 0.5))
+}
+
+fn across_route(src: FlowRect, dst: FlowRect, lane: (usize, usize), pill: f64) -> Route {
+    // Wide enough for a label to stay clear of the line beside it.
+    let off = spread(lane, pill * 0.5 + 10.0, src.w.min(dst.w) * 0.8);
+    let (sx, dx) = (src.x + src.w * 0.5 + off, dst.x + dst.w * 0.5 + off);
+    let (from, to) = if src.y < dst.y {
+        ((sx, src.y + src.h), (dx, dst.y))
+    } else {
+        ((sx, src.y), (dx, dst.y + dst.h))
+    };
+    // Their labels go down the lines like steps, never side by side.
+    let (upper, lower) = if from.1 < to.1 {
+        (from, to)
+    } else {
+        (to, from)
+    };
+    let part = (lane.0 + 1) as f64 / (lane.1 + 1) as f64;
+    let at = |a: f64, b: f64| a + (b - a) * part;
+    let label_at = (at(upper.0, lower.0), at(upper.1, lower.1));
+    (vec![from, to], label_at)
+}
+
+/// The arrows that go back run under the scenes, the shorter ones nearer to them,
+/// so that one is inside the other and none covers another.
+fn back_routes(rects: &[FlowRect], arrows: &mut [FlowArrow], mut back: Vec<usize>) {
+    let ends = |a: &FlowArrow| (rects[a.from], rects[a.to]);
+    let span = |a: &FlowArrow| rects[a.from].x - rects[a.to].x;
+    back.sort_by(|&a, &b| {
+        let (a, b) = (&arrows[a], &arrows[b]);
+        let low = |a: &FlowArrow| -ends(a).0.y;
+        (span(a).total_cmp(&span(b))).then(low(a).total_cmp(&low(b)))
+    });
+    let mut runs: Vec<(f64, f64, f64)> = Vec::new();
+    for (k, &i) in back.iter().enumerate() {
+        let (from, to) = (arrows[i].from, arrows[i].to);
+        let (src, dst) = ends(&arrows[i]);
+        let same = |end: fn(&FlowArrow) -> usize, whose: usize| {
+            let is = |j: &&usize| end(&arrows[**j]) == whose;
+            (
+                back[..k].iter().filter(is).count(),
+                back.iter().filter(is).count(),
+            )
+        };
+        // Out by the right part of the box and in by the left one: neither meets the other.
+        let out = spread(same(|a| a.from, from), PORT_STEP, src.w * 0.3);
+        let into = spread(same(|a| a.to, to), PORT_STEP, src.w.min(dst.w) * 0.3);
+        let (sx, sy) = (src.x + src.w * 0.7 + out, src.y + src.h);
+        let (dx, dy) = (dst.x + dst.w * 0.3 - into, dst.y + dst.h);
+        // A scene right below is gone around, by its right side.
+        let below = |x: f64, y: f64| {
+            let hit = |r: &&FlowRect| r.y >= y && x >= r.x - 2.0 && x <= r.x + r.w + 2.0;
+            let hit = rects.iter().filter(hit);
+            hit.map(|r| r.x + r.w + CLEARANCE).fold(x, f64::max)
+        };
+        let (down, up) = (below(sx, sy), below(dx, dy));
+        let down = down + if down > sx { k as f64 * PORT_STEP } else { 0.0 };
+        let up = up + if up > dx { k as f64 * PORT_STEP } else { 0.0 };
+        let (lo, hi) = (up.min(down), up.max(down));
+        let floor = rects
+            .iter()
+            .filter(|r| r.x <= hi && r.x + r.w >= lo)
+            .fold(sy.max(dy), |deepest, r| deepest.max(r.y + r.h));
+        let mut low = floor + BACKWARD_DROP;
+        for &(_, _, y) in runs.iter().filter(|r| r.0 <= hi && r.1 >= lo) {
+            low = low.max(y + LANE_STEP);
+        }
+        runs.push((lo, hi, low));
+        let mut points = vec![(sx, sy)];
+        if down > sx {
+            points.extend([(sx, sy + CLEARANCE), (down, sy + CLEARANCE)]);
+        }
+        points.extend([(down, low), (up, low)]);
+        if up > dx {
+            points.extend([(up, dy + CLEARANCE), (dx, dy + CLEARANCE)]);
+        }
+        points.push((dx, dy));
+        arrows[i].points = points;
+        arrows[i].label_at = ((down + up) * 0.5, low);
     }
 }
 
@@ -236,55 +398,6 @@ fn point_to_segment_dist(px: f64, py: f64, a: (f64, f64), b: (f64, f64)) -> f64 
     let t = ((px - a.0) * dx + (py - a.1) * dy) / len_sq;
     let t = t.clamp(0.0, 1.0);
     (px - (a.0 + t * dx)).hypot(py - (a.1 + t * dy))
-}
-
-fn route_arrow(
-    sr: FlowRect,
-    dr: FlowRect,
-    is_self: bool,
-    nodes: &[FlowNode],
-) -> (Vec<(f64, f64)>, (f64, f64)) {
-    if is_self {
-        let x1 = sr.x + sr.w * 2.0 / 3.0;
-        let x2 = sr.x + sr.w / 3.0;
-        let y_top = sr.y - SELF_LOOP_RISE;
-        let pts = vec![(x1, sr.y), (x1, y_top), (x2, y_top), (x2, sr.y)];
-        return (pts, ((x1 + x2) * 0.5, y_top));
-    }
-    if dr.x >= sr.x + sr.w {
-        let sx = sr.x + sr.w;
-        let sy = sr.y + sr.h * 0.5;
-        let dx = dr.x;
-        let dy = dr.y + dr.h * 0.5;
-        if (sy - dy).abs() < 0.5 {
-            return (vec![(sx, sy), (dx, dy)], ((sx + dx) * 0.5, sy));
-        }
-        let mid_x = (sx + dx) * 0.5;
-        let pts = vec![(sx, sy), (mid_x, sy), (mid_x, dy), (dx, dy)];
-        return (pts, (mid_x, (sy + dy) * 0.5));
-    }
-    if dr.x + dr.w <= sr.x {
-        let sx = sr.x + sr.w * 0.5;
-        let sy = sr.y + sr.h;
-        let dx = dr.x + dr.w * 0.5;
-        let dy = dr.y + dr.h;
-        // Under every box the run passes, not only its own two.
-        let (lo, hi) = (dx.min(sx), dx.max(sx));
-        let floor = nodes
-            .iter()
-            .map(|n| n.rect)
-            .filter(|r| r.x <= hi && r.x + r.w >= lo)
-            .fold(sy.max(dy), |deepest, r| deepest.max(r.y + r.h));
-        let low_y = floor + BACKWARD_DROP;
-        let pts = vec![(sx, sy), (sx, low_y), (dx, low_y), (dx, dy)];
-        return (pts, ((sx + dx) * 0.5, low_y));
-    }
-    let (p0, p1) = if sr.y < dr.y {
-        ((sr.x + sr.w * 0.5, sr.y + sr.h), (dr.x + dr.w * 0.5, dr.y))
-    } else {
-        ((sr.x + sr.w * 0.5, sr.y), (dr.x + dr.w * 0.5, dr.y + dr.h))
-    };
-    (vec![p0, p1], ((p0.0 + p1.0) * 0.5, (p0.1 + p1.1) * 0.5))
 }
 
 #[cfg(test)]

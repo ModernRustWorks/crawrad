@@ -53,11 +53,11 @@ fn pong_flow_ranks_and_back_arrow_and_stacked_labels() {
     assert!(back.points.iter().any(|&(_, y)| y > max_box_bottom));
     assert_eq!(back.label, "Key Enter");
 
-    // Second GameOver -> Title transition has label shifted 20 px down.
+    // Second GameOver -> Title transition has a line of its own, 26 px down.
     let back2 = &pic.arrows[3];
     assert_eq!(back2.label, "After 3 s");
     assert_ne!(back.label_at, back2.label_at);
-    assert!((back2.label_at.1 - back.label_at.1 - 20.0).abs() < 1e-6);
+    assert!((back2.label_at.1 - back.label_at.1 - 26.0).abs() < 1e-6);
 
     assert_eq!(pic.panel_title(), "Playing Scene");
     let labels: Vec<&str> = pic.events().iter().map(|e| e.label.as_str()).collect();
@@ -123,6 +123,9 @@ fn starter_loop_and_trigger_labels_and_self_loop() {
     assert_eq!(pic.nodes[1].rect.x, 440.0);
     assert_eq!(pic.nodes[2].rect.x, 760.0);
     assert_eq!(pic.nodes[2].lines, vec!["(empty)"]);
+    // A scene drawn from code is not an empty one.
+    assert_eq!(pic.nodes[0].lines, vec!["2 events in code"]);
+    assert_eq!(pic.nodes[1].lines, vec!["1 event in code"]);
 
     assert_eq!(pic.arrows[0].label, "Key Space");
     assert_eq!(pic.arrows[1].label, "After 1.5 s");
@@ -201,4 +204,57 @@ fn scene_with_at_uses_saved_position() {
     assert_eq!(pic.nodes[0].rect.x, 300.0);
     assert_eq!(pic.nodes[0].rect.y, 220.0);
     assert_eq!(pic.nodes[1].rect.x, 440.0);
+}
+
+/// Every line and every label of a finished game can be told from the others.
+#[test]
+fn a_whole_game_has_no_line_or_label_over_another() {
+    const DUSK: &str =
+        include_str!("../../../../../examples/games/dusk_drive/dusk_drive/dusk_drive.crawflow");
+    let pic = picture(&Flow::from_json(DUSK).expect("a flow"), None);
+    let pill = |i: usize| {
+        let a = &pic.arrows[i];
+        let w = crawrad_flow_view::pill_width(&a.label);
+        (a.label_at.0 - w / 2.0, a.label_at.1 - 10.0, w, 20.0)
+    };
+    let apart = |a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)| {
+        a.0 + a.2 <= b.0 || b.0 + b.2 <= a.0 || a.1 + a.3 <= b.1 || b.1 + b.3 <= a.1
+    };
+    // A segment as a box, without its ends: there it touches a scene, or turns.
+    let segments = |i: usize| {
+        let ps = &pic.arrows[i].points;
+        let boxed = |s: &[(f64, f64)]| {
+            let ((ax, ay), (bx, by)) = (s[0], s[1]);
+            let (x, y) = (ax.min(bx), ay.min(by));
+            let (w, h) = ((ax - bx).abs(), (ay - by).abs());
+            if w > h {
+                (x + 1.0, y, (w - 2.0).max(0.0), 0.1)
+            } else {
+                (x, y + 1.0, 0.1, (h - 2.0).max(0.0))
+            }
+        };
+        ps.windows(2).map(boxed).collect::<Vec<_>>()
+    };
+    for i in 0..pic.arrows.len() {
+        let name = &pic.arrows[i].label;
+        for node in &pic.nodes {
+            let r = (node.rect.x, node.rect.y, node.rect.w, node.rect.h);
+            assert!(apart(pill(i), r), "{i} {name} over {}", node.title);
+            for s in segments(i) {
+                assert!(apart(s, r), "{i} {name} crosses {}", node.title);
+            }
+        }
+        for j in (0..pic.arrows.len()).filter(|&j| j != i) {
+            assert!(apart(pill(i), pill(j)), "{i} {name} over label {j}");
+            // Two that leave by the same dot fork from one stem.
+            let fork = pic.arrows[i].from == pic.arrows[j].from;
+            for s in segments(i) {
+                let clear = segments(j).iter().all(|&t| {
+                    let along = (s.2 > s.3) == (t.2 > t.3);
+                    !along || apart(s, t)
+                });
+                assert!(fork || clear, "{i} {name} shares a line with {j}");
+            }
+        }
+    }
 }
