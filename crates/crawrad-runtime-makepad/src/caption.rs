@@ -56,9 +56,18 @@ pub fn hide(cx: &mut Cx, ui: &WidgetRef, form: DVec2) {
 pub fn limit(cx: &mut Cx, ui: &WidgetRef, window: WindowId, smallest: DVec2) {
     if cfg!(any(windows, target_os = "macos", target_os = "linux")) {
         let size = opening_size(smallest, ui.view(id!(caption_bar)).visible());
-        cx.push_unique_platform_op(CxOsOp::LimitWindowSize(window, size));
+        cx.limit_window_size(window, size);
     }
 }
+
+/// What a project on the published `makepad-platform` gets from [`limit`]:
+/// nothing, but it compiles. On CrawRAD's own copy `Cx` has a method of this
+/// name, and a type's own method always comes before a trait's.
+pub trait WithoutWindowLimit {
+    fn limit_window_size(&mut self, _window: WindowId, _size: DVec2) {}
+}
+
+impl WithoutWindowLimit for Cx {}
 
 fn opening_size(form: DVec2, caption: bool) -> DVec2 {
     let bar = if caption {

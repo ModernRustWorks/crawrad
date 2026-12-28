@@ -32,19 +32,35 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
+      # Hours of compiling, and only these two things change what comes out.
+      - name: The debugger already built
+        id: built
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/out
+          key: lldb-macos-arm64-${{ env.LLVM }}-${{ hashFiles('tools/lldb/build-lldb.sh') }}
       - name: Sources of LLVM
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           curl -fsSL -o src.tar.xz "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM/llvm-project-$LLVM.src.tar.xz"
           echo "$LLVM_SHA256  src.tar.xz" | shasum -a 256 -c -
           mkdir -p "$RUNNER_TEMP/llvm" && tar -xf src.tar.xz -C "$RUNNER_TEMP/llvm" && rm src.tar.xz
           command -v ninja || brew install ninja
       - name: Build
-        run: bash tools/lldb/build-lldb.sh "$RUNNER_TEMP/llvm/llvm-project-$LLVM.src" "$RUNNER_TEMP/out"
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          bash tools/lldb/build-lldb.sh "$RUNNER_TEMP/llvm/llvm-project-$LLVM.src" "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP/llvm/llvm-project-$LLVM.src/llvm/LICENSE.TXT" "$RUNNER_TEMP/out/LICENSE.TXT"
+      - name: Keep it, whatever the proof says
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/out
+          key: ${{ steps.built.outputs.cache-primary-key }}
       - name: It stops at a breakpoint
         run: |
           if otool -L "$RUNNER_TEMP"/out/lldb-dap "$RUNNER_TEMP"/out/liblldb* | tee /dev/stderr | grep -i python; then echo "it links Python"; exit 1; fi
           # Away from the folder it was built in: only what is shipped may be used.
-          cp "$RUNNER_TEMP/llvm/llvm-project-$LLVM.src/llvm/LICENSE.TXT" "$RUNNER_TEMP/out/LICENSE.TXT"
           rm -rf "$RUNNER_TEMP/llvm"
           CRAWRAD_LLDB_DAP="$RUNNER_TEMP/out/lldb-dap" cargo test -p crawrad-dap-rust --test real_lldb_dap -- --nocapture
       - name: Files to publish

@@ -282,6 +282,12 @@ impl Cx {
         }
     }
 
+    /// The smallest size the user may give a window. A method of its own, so a
+    /// library that also builds on a makepad without it can fall back to a trait.
+    pub fn limit_window_size(&mut self, window: WindowId, size: DVec2) {
+        self.push_unique_platform_op(CxOsOp::LimitWindowSize(window, size));
+    }
+
     pub fn show_text_ime(&mut self, area: Area, pos: DVec2) {
         if !self.keyboard.text_ime_dismissed {
             self.ime_area = area;
