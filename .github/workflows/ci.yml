@@ -109,6 +109,14 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Tests
         run: cargo test --workspace --no-fail-fast
+      # The suite above has no desktop to copy to, and the test says so and passes.
+      - name: The clipboard, on a desktop
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb
+          xvfb-run -a cargo test -p crawrad-runtime clipboard -- --nocapture 2>&1 | tee clipboard.log
+          grep -q "1 passed" clipboard.log
+          ! grep -q SKIPPED clipboard.log
 
   # The ONE required check on main: green only when every job above says
   # `success`, or `skipped` because there is no source yet.

@@ -23,8 +23,10 @@ pub fn form_slint(
     let rect = root
         .rect()
         .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 800.0, 600.0));
-    let width = rect.w;
-    let height = rect.h;
+    // The window keeps the size it opens with, so the smallest one is its floor.
+    let smallest = crate::targets::shared::smallest_window(root);
+    let width = rect.w.max(smallest.0);
+    let height = rect.h.max(smallest.1);
 
     let mut callbacks = Vec::new();
     let mut properties = Vec::new();

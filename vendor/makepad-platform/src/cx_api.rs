@@ -61,6 +61,8 @@ pub enum CxOsOp {
     CreateWindow(WindowId),
     ResizeWindow(WindowId, DVec2),
     RepositionWindow(WindowId, DVec2),
+    /// CrawRAD patch: the smallest inner size the user may give the window.
+    LimitWindowSize(WindowId, DVec2),
     CloseWindow(WindowId),
     MinimizeWindow(WindowId),
     Deminiaturize(WindowId),
@@ -178,6 +180,7 @@ impl std::fmt::Debug for CxOsOp {
             Self::SelectFolderDialog(..)=>write!(f, "SelectFolderDialog"),
             Self::ResizeWindow(..)=>write!(f, "ResizeWindow"),
             Self::RepositionWindow(..)=>write!(f, "RepositionWindow"),
+            Self::LimitWindowSize(..)=>write!(f, "LimitWindowSize"),
             
             Self::XrStartPresenting=>write!(f, "XrStartPresenting"),
             Self::XrStopPresenting=>write!(f, "XrStopPresenting"),

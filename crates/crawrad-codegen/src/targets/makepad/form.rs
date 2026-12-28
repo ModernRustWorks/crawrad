@@ -149,8 +149,10 @@ fn form_designer_rs_inner(
     // A component outside the form is simply not seen when the app runs,
     // exactly as in the Designer, and the canvas already marks it with a
     // numbered badge on the edge.
-    let max_w = rect_form.w;
-    let max_h = rect_form.h;
+    // Only its own smallest size may open it larger.
+    let smallest = crate::targets::shared::smallest_window(root);
+    let max_w = rect_form.w.max(smallest.0);
+    let max_h = rect_form.h.max(smallest.1);
 
     let mut dsl_emitted = emitted.to_vec();
     dsl_emitted.sort_by_key(|n| {
@@ -379,7 +381,7 @@ fn form_designer_rs_inner(
     if is_main {
         let caption = if frameless(root) { "hide" } else { "make_room" };
         app.handle
-            .push_str(&caption_bar::opening_rs(caption, rect_form.w, rect_form.h));
+            .push_str(&caption_bar::opening_rs(caption, max_w, max_h));
     }
     // Maximized within the work area (#405): tried on every event until the
     // window is there to take it -- the first geometry event comes before
@@ -408,6 +410,19 @@ fn form_designer_rs_inner(
              \x20               cx.push_unique_platform_op(CxOsOp::{op}(e.window_id));\n\
              \x20           }}\n\
              \x20       }}\n"
+        ));
+    }
+    if is_main && smallest != (0.0, 0.0) {
+        app.field
+            .push_str("    #[rust]\n    pub crawrad_window_limited: bool,\n");
+        app.handle.push_str(&format!(
+            "        if let Event::WindowGeomChange(e) = event {{\n\
+             \x20           if !self.crawrad_window_limited {{\n\
+             \x20               self.crawrad_window_limited = true;\n\
+             \x20               crawrad_runtime_makepad::caption::limit(cx, &self.ui, e.window_id, dvec2({:.1}, {:.1}));\n\
+             \x20           }}\n\
+             \x20       }}\n",
+            smallest.0, smallest.1
         ));
     }
     // Position poScreenCenter — the window is centred on its monitor

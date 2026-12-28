@@ -19,6 +19,9 @@ pub fn form() -> ComponentDesc {
     props.push(Props::font(crate::components::base::theme_font()));
     props.push(Props::form_position("poDesigned"));
     props.push(Props::window_state("wsNormal"));
+    // Below this the person cannot drag the window; 0 leaves the side free
+    props.push(Props::min_width(0));
+    props.push(Props::min_height(0));
     props.push(Props::border_style("bsSizeable"));
     props.push(Props::form_theme("thSystem"));
     ComponentDesc {

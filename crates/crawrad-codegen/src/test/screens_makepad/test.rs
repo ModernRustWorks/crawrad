@@ -210,3 +210,31 @@ fn a_form_with_no_border_is_only_what_it_holds() {
     assert!(designer("form_main", "bsSizeable", None).contains("caption::make_room("));
     assert!(designer("form_main", "bsNone", None).contains("caption::hide("));
 }
+
+/// **`MinWidth` and `MinHeight` reach the window**, which opens no smaller than
+/// they say; a form that sets neither limits nothing.
+#[test]
+fn the_window_does_not_get_smaller_than_the_form_says() {
+    let designer = |smallest: &[(&str, i64)]| {
+        let mut doc = make_form("form_main", 390.0, 300.0);
+        let props = &mut doc.node_mut("form_main").unwrap().props;
+        for (key, side) in smallest {
+            props.insert(key.to_string(), crawrad_ir::Value::Int(*side));
+        }
+        GeradorMakepad
+            .gerar(&doc, "small_app", &Registry::builtin())
+            .expect("generates")
+            .into_iter()
+            .find(|f| f.caminho.to_string_lossy().ends_with(".designer.rs"))
+            .expect("the designer")
+            .conteudo
+    };
+    assert!(!designer(&[]).contains("caption::limit("));
+
+    let limited = designer(&[("min_width", 500), ("min_height", 200)]);
+    assert!(
+        limited.contains("caption::limit(cx, &self.ui, e.window_id, dvec2(500.0, 200.0));"),
+        "{limited}"
+    );
+    assert!(limited.contains("caption::make_room(cx, &self.ui, dvec2(500.0, 300.0));"));
+}

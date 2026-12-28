@@ -854,6 +854,16 @@ pub fn with_show_hint_const(doc: &crawrad_ir::Document, code: String) -> String 
     )
 }
 
+/// The smallest width and height the person may give the window of the form
+/// `root` (`MinWidth`, `MinHeight`); zero leaves a side free.
+pub fn smallest_window(root: &crawrad_ir::Node) -> (f32, f32) {
+    let side = |key: &str| match root.props.get(key) {
+        Some(crawrad_ir::Value::Int(n)) => (*n).max(0) as f32,
+        _ => 0.0,
+    };
+    (side("min_width"), side("min_height"))
+}
+
 #[note("targets-shared-standard-colors-const")]
 pub fn standard_colors_const() -> String {
     let rows: String = crawrad_ir::Color::STANDARD

@@ -288,6 +288,12 @@ impl MacosWindow {
         DVec2 {x: window_frame.size.width, y: window_frame.size.height}
     }
     
+    /// CrawRAD patch: the smallest inner size the user may give the window.
+    pub fn set_smallest_size(&self, size: DVec2) {
+        let size = NSSize {width: size.x, height: size.y};
+        unsafe {let () = msg_send![self.window, setContentMinSize: size];};
+    }
+
     pub fn set_outer_size(&self, size: DVec2) {
         let mut window_frame: NSRect = unsafe {msg_send![self.window, frame]};
         window_frame.size.width = size.x;

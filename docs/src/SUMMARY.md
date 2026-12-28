@@ -17,6 +17,7 @@
   - [Configure the columns of a Grid](how-to/grid-columns.md)
   - [Show real rows in the Designer](how-to/design-time-rows.md)
   - [Add an event handler](how-to/event-handler.md)
+  - [Copy and paste from your code](how-to/clipboard.md)
   - [Go from one form to another](how-to/several-forms.md)
   - [Make a form follow its window](how-to/resize.md)
   - [Translate your app](how-to/translate.md)

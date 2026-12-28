@@ -103,6 +103,8 @@ use {
                         SWP_NOSIZE,
                         WM_ACTIVATE,
                         WM_NCCALCSIZE,
+                        WM_GETMINMAXINFO,
+                        MINMAXINFO,
                         WM_NCHITTEST,
                         WA_ACTIVE,
                         WM_ERASEBKGND,
@@ -309,6 +311,9 @@ pub struct Win32Window {
     /// CrawRAD patch: the high half of a UTF-16 surrogate pair, held
     /// until its low half arrives in the next WM_CHAR.
     pub pending_high_surrogate: Option<u16>,
+    /// CrawRAD patch: the smallest size the user may drag the window to,
+    /// in logical pixels; zero leaves an axis free.
+    pub smallest_size: DVec2,
 }
 
 /// CrawRAD patch: one UTF-16 code unit from WM_CHAR, joined with a held
@@ -390,6 +395,7 @@ impl Win32Window {
             hwnd,
             track_mouse_event: false,
             pending_high_surrogate: None,
+            smallest_size: DVec2::default(),
         }
     }
 
@@ -420,6 +426,18 @@ impl Win32Window {
                 else {
                     window.do_callback(Win32Event::AppLostFocus);
                 }
+            },
+            WM_GETMINMAXINFO if window.smallest_size != DVec2::default() => {
+                // The client area is the whole window (WM_NCCALCSIZE below), so
+                // the inner size is the size of the window. The system fills
+                // the rest of the answer in first.
+                let result = DefWindowProcW(hwnd, msg, wparam, lparam);
+                let dpi = window.get_dpi_factor();
+                let info = &mut *(lparam.0 as *mut MINMAXINFO);
+                let smallest = window.smallest_size;
+                info.ptMinTrackSize.x = info.ptMinTrackSize.x.max((smallest.x * dpi).round() as i32);
+                info.ptMinTrackSize.y = info.ptMinTrackSize.y.max((smallest.y * dpi).round() as i32);
+                return result;
             },
             WM_NCCALCSIZE => {
                 // check if we are maximised
@@ -995,6 +1013,11 @@ impl Win32Window {
         }
     }
     
+    /// CrawRAD patch: the smallest inner size the user may give the window.
+    pub fn set_smallest_size(&mut self, size: DVec2) {
+        self.smallest_size = size;
+    }
+
     pub fn set_inner_size(&self, size: DVec2) {
         unsafe {
             let mut window_rect = RECT {left: 0, top: 0, bottom: 0, right: 0};

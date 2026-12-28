@@ -171,6 +171,21 @@ pub(super) const PATCHES: &[Patch] = &[
         marker: "self.buffer = None;",
         breaks: "a program that draws a different number of shapes each frame grows by 7 MB a second (#513)",
     },
+    Patch {
+        file: "src/os/windows/win32_window.rs",
+        marker: "WM_GETMINMAXINFO if window.smallest_size",
+        breaks: "a form's MinWidth and MinHeight are ignored on Windows (#508)",
+    },
+    Patch {
+        file: "src/os/apple/macos/macos_window.rs",
+        marker: "setContentMinSize",
+        breaks: "a form's MinWidth and MinHeight are ignored on macOS (#508)",
+    },
+    Patch {
+        file: "src/os/linux/x11/xlib_window.rs",
+        marker: "XSetWMNormalHints",
+        breaks: "a form's MinWidth and MinHeight are ignored on Linux (#508)",
+    },
 ];
 
 /// The stamp that says which fork commit this tree was materialized from.

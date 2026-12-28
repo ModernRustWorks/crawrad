@@ -13,3 +13,12 @@ fn the_form_keeps_its_height_under_the_title_bar() {
     }
     assert_eq!(opening_size(form, false), form);
 }
+
+/// The smallest window holds the smallest form AND its title bar.
+#[test]
+fn the_smallest_window_counts_the_title_bar() {
+    let bar = crate::anchors::CAPTION_BAR;
+    let smallest = dvec2(300.0, 200.0);
+    assert_eq!(opening_size(smallest, true), dvec2(300.0, 200.0 + bar));
+    assert_eq!(opening_size(smallest, false), smallest);
+}
