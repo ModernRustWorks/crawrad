@@ -170,3 +170,28 @@ fn three_columns_hold_their_tabs() {
         assert_eq!(group_of(&all, tab), Some((vec![tab], 0)));
     }
 }
+
+/// A column just made at a side takes the width asked for, measured from that
+/// side; a tab among others, or alone in the window, keeps its place.
+#[test]
+fn a_new_column_is_as_wide_as_said() {
+    let (left, right) = (live_id!(tab_design), live_id!(tab_inspector));
+    let arrangement = HashMap::from([
+        (
+            live_id!(root),
+            splitter(live_id!(group_a), live_id!(group_b)),
+        ),
+        (live_id!(group_a), tab_group(left)),
+        (live_id!(group_b), tab_group(right)),
+    ]);
+    let align = |tab| match as_wide(arrangement.clone(), tab, 300.0)
+        .expect("a column of its own")
+        .get(&live_id!(root))
+    {
+        Some(DockItem::Splitter { align, .. }) => *align,
+        _ => panic!("the root is a splitter"),
+    };
+    assert!(matches!(align(left), SplitterAlign::FromA(w) if w == 300.0));
+    assert!(matches!(align(right), SplitterAlign::FromB(w) if w == 300.0));
+    assert!(as_wide(minimal_arrangement(left), left, 300.0).is_none());
+}

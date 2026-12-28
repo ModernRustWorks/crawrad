@@ -27,7 +27,7 @@ live_design! {
             filter_input = <CrawradTextInput> { empty_text: "Filter" }
             sub = <CrawradLabelMuted> {
                 margin: { top: (CRAWRAD_ESPACO_S) },
-                text: "click a component, then click the form"
+                text: "click a component, then draw it on the form"
             }
         }
 

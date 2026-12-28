@@ -262,9 +262,6 @@ impl IdeApp {
 
     fn dock_at_edge(&mut self, cx: &mut Cx, p: Panel, r: Rect, side: crawrad_actions::DockSide) {
         use crawrad_actions::DockSide;
-        if r.size.x < 1.0 || r.size.y < 1.0 {
-            return;
-        }
         let target = match side {
             DockSide::Left => dvec2(r.pos.x + 2.0, r.pos.y + r.size.y * 0.5),
             DockSide::Right => dvec2(r.pos.x + r.size.x - 2.0, r.pos.y + r.size.y * 0.5),
@@ -272,7 +269,9 @@ impl IdeApp {
         };
         self.show_panel(cx, p);
         self.dock().drop_move(cx, target, layout::tab_of(p));
-        self.ui.redraw(cx);
+        if let Some(a) = dock::as_wide(self.arranjo(), layout::tab_of(p), layout::DOCK_WIDTH) {
+            self.load_state(cx, a);
+        }
     }
 
     #[note("ide-app-arrangement-ideapp-empilhar-painel")]

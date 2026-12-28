@@ -316,7 +316,7 @@ pub fn reopen_note(reopen: bool) -> &'static str {
 
 #[crawrad_note::note("welcome-list-height")]
 pub fn list_height(rows: usize) -> f64 {
-    rows.clamp(1, 8) as f64 * RECENT_ROW_HEIGHT
+    rows.min(8) as f64 * RECENT_ROW_HEIGHT
 }
 
 /// The room for a project's name in a list `width` wide: what the row's
