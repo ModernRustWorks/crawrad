@@ -34,10 +34,6 @@ GEMINI.md
 # The marketing site, built and deployed on its own.
 site/
 
-# Scratch projects used to exercise the IDE by hand. The published study
-# examples are in `examples/` — that folder IS versioned and ships.
-exemplos/
-
 # Snapshot the gate writes so the Linux container can measure the repository.
 .gate-tracked
 

@@ -336,19 +336,6 @@ pub const MEMORY: DialogSpec = DialogSpec {
     ],
 };
 
-#[note("dialogs-table-environment")]
-pub const ENVIRONMENT: DialogSpec = DialogSpec {
-    name: "environment",
-    root: ["environment_dialog", "dlg"],
-    controls: &[
-        one("env_close", ControlKind::Button),
-        one("btn_check_again", ControlKind::Button),
-        one("btn_stop", ControlKind::Button),
-        one("btn_install_all", ControlKind::Button),
-        one("btn_cancel", ControlKind::Button),
-    ],
-};
-
 #[note("dialogs-table-about")]
 pub const ABOUT: DialogSpec = DialogSpec {
     name: "about",
@@ -580,7 +567,7 @@ pub const SAVE_TEMPLATE: DialogSpec = DialogSpec {
 };
 
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 31] = [
+pub const GENERATED: [DialogSpec; 30] = [
     ITEMS,
     LINES,
     RENAME,
@@ -599,7 +586,6 @@ pub const GENERATED: [DialogSpec; 31] = [
     CREATING,
     ICONS,
     MEMORY,
-    ENVIRONMENT,
     ABOUT,
     MODEL_EFFORT,
     ACP_DIAGNOSTIC,

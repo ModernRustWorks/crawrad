@@ -99,7 +99,7 @@ impl IdeApp {
     ) -> crawrad_mcp::run_tool::Answer {
         use crawrad_mcp::dialog_tool::DialogOp;
         let root = self.ui.widget(&spec.root.map(LiveId::from_str));
-        let path = [LiveId::from_str(op.control())];
+        let path = drive::path_of(op.control());
         let driven = match op {
             DialogOp::Press { .. } => drive::press(cx, &root, &path),
             DialogOp::Toggle { .. } => drive::toggle(cx, &root, &path),
@@ -185,7 +185,7 @@ impl IdeApp {
             .map(|(t, r)| (t, xywh(r)))
             .collect();
         crawrad_mcp::dialogs::describe(&spec, &rows, |c| {
-            let id = [LiveId::from_str(&c.name)];
+            let id = drive::path_of(&c.name);
             let w = root.widget(&id);
             let r = w.area().rect(cx);
             let label = c

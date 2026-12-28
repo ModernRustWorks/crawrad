@@ -214,7 +214,7 @@ pub fn all() -> Vec<DialogSpec> {
         .into_iter()
         .partition(|d| d.name == crate::dialogs_table::COLOR.name);
     let mut all = over;
-    all.extend([NEW_PROJECT, BUILD, OPTIONS]);
+    all.extend([NEW_PROJECT, BUILD, OPTIONS, ENVIRONMENT]);
     all.extend(rest);
     all
 }
@@ -334,6 +334,23 @@ pub const OPTIONS: DialogSpec = DialogSpec {
         one("opt_profile_name_cancel", ControlKind::Button),
         one("opt_save", ControlKind::Button),
         one("opt_cancel", ControlKind::Button),
+    ],
+};
+
+#[note("dialogs-environment")]
+pub const ENVIRONMENT: DialogSpec = DialogSpec {
+    name: "environment",
+    root: ["environment_dialog", "dlg"],
+    controls: &[
+        one("env_heading", ControlKind::Label),
+        one("env_close", ControlKind::Button),
+        many("env_row_{i}.title", ControlKind::Label, 9),
+        many("env_row_{i}.state", ControlKind::Label, 9),
+        many("env_row_{i}.btn", ControlKind::Button, 9),
+        one("btn_check_again", ControlKind::Button),
+        one("btn_stop", ControlKind::Button),
+        one("btn_install_all", ControlKind::Button),
+        one("btn_cancel", ControlKind::Button),
     ],
 };
 
