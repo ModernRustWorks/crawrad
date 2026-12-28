@@ -172,9 +172,27 @@ impl CodeView {
         self.redraw(cx);
     }
 
-    /// The document as it is NOW, lines joined by `\n` — not `text()`, the
-    /// text the view was given: an emptied file is empty, not the old text
-    /// again. `None` before the session exists.
+    /// Is there a change to undo, and an undone one to redo?
+    pub fn history_ends(&self) -> (bool, bool) {
+        (self.session.as_ref()).map_or((false, false), |s| s.document().history_ends())
+    }
+
+    /// Undoes (or redoes) one step, as `Ctrl+Z` does with the text focused.
+    pub fn step_history(&mut self, cx: &mut Cx, undo: bool) {
+        let Some(session) = self
+            .session
+            .as_ref()
+            .filter(|_| !self.editor.is_read_only())
+        else {
+            return;
+        };
+        if if undo { session.undo() } else { session.redo() } {
+            self.text_changed = true;
+            self.editor.keep_cursor_in_view = crate::code_editor::KeepCursorInView::Once;
+            self.redraw(cx);
+        }
+    }
+
     /// Did the user edit the text since the last call? Clears the flag.
     pub fn take_text_changed(&mut self) -> bool {
         std::mem::take(&mut self.text_changed)
@@ -189,6 +207,24 @@ impl CodeView {
         self.redraw(cx);
     }
 
+    /// The same file, as its owner wrote it again (a build that regenerates
+    /// the code, an event created beside it). The caret, the scroll and the
+    /// undo history are the person's: `set_text` starts a session over and
+    /// drops the three, even when not one letter changed.
+    pub fn follow_text(&mut self, cx: &mut Cx, text: &str) {
+        match self.live_text() {
+            None => return self.set_text(cx, text),
+            Some(now) if now == text => {}
+            Some(_) => self.replace_all(cx, text),
+        }
+        // What the view was given is now this text: a later `set_text` with it
+        // has nothing to start over.
+        self.text.as_mut_empty().push_str(text);
+    }
+
+    /// The document as it is NOW, lines joined by `\n` — not `text()`, the
+    /// text the view was given: an emptied file is empty, not the old text
+    /// again. `None` before the session exists.
     pub fn live_text(&self) -> Option<String> {
         let session = self.session.as_ref()?;
         Some(session.document().as_text().as_lines().join("\n"))
@@ -602,6 +638,19 @@ impl CodeView {
             .document()
             .gutter_mark_lines(GutterMarkKind::Breakpoint);
         self.redraw(cx);
+    }
+}
+
+/// Does the focused editor act on this key by itself? All but `Y`: it has no
+/// `Ctrl+Y`, so that one belongs to the program's own shortcuts.
+pub fn owns_key(key: KeyCode) -> bool {
+    key != KeyCode::KeyY
+}
+
+/// [`CodeView::follow_text`] through a widget reference.
+pub fn follow_text(view: &WidgetRef, cx: &mut Cx, text: &str) {
+    if let Some(mut view) = view.borrow_mut::<CodeView>() {
+        view.follow_text(cx, text);
     }
 }
 

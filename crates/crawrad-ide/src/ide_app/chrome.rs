@@ -89,12 +89,13 @@ impl IdeApp {
             .select(cx, &mut Scope::empty());
         self.escrever_x_dos_paineis(cx);
         self.write_center_tabs(cx);
-        let (text, design) = (self.host.center().is_text(), self.painel(Panel::Design));
+        let (center, design) = (self.host.center(), self.painel(Panel::Design));
+        let (text, form) = (center.is_text(), center.is_design());
         for (bar, on) in [
             (id!(editor_tabs_bar), text),
             (id!(sep_editor_tabs), text),
-            (id!(designer_options_bar), !text),
-            (id!(sep_designer_options), !text),
+            (id!(designer_options_bar), form),
+            (id!(sep_designer_options), form),
         ] {
             design.view(bar).set_visible(cx, on);
         }

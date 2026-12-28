@@ -241,6 +241,34 @@ pub fn born_under(
     Some(arrangement)
 }
 
+/// The column of `tab` as wide as said. The dock gives a column just made half
+/// of the window. `None` when the tab is not alone in a column at a side.
+pub fn as_wide(
+    mut arrangement: HashMap<LiveId, DockItem>,
+    tab: LiveId,
+    width: f64,
+) -> Option<HashMap<LiveId, DockItem>> {
+    let group = group_id(&arrangement, tab)?;
+    if group_of(&arrangement, tab)?.0.len() > 1 {
+        return None;
+    }
+    let align = arrangement.values_mut().find_map(|item| match item {
+        DockItem::Splitter {
+            axis: SplitterAxis::Horizontal,
+            align,
+            a,
+            b,
+        } => match (*a == group, *b == group) {
+            (true, _) => Some((align, SplitterAlign::FromA(width))),
+            (_, true) => Some((align, SplitterAlign::FromB(width))),
+            _ => None,
+        },
+        _ => None,
+    })?;
+    *align.0 = align.1;
+    Some(arrangement)
+}
+
 /// Takes a tab out of whichever group holds it, keeping that group's
 /// selection inside its bounds.
 fn take_out(arrangement: &mut HashMap<LiveId, DockItem>, mine: LiveId) {

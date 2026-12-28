@@ -30,6 +30,27 @@ impl Args {
         }
         self
     }
+
+    /// What `component.add` takes for a component drawn on the form.
+    pub fn placing(place: crawrad_designer::Placing) -> Self {
+        let number = |v: f32| Value::Float(v.into());
+        let args = Self::text("class", place.class)
+            .and("parent", Value::Str(place.parent))
+            .and("x", number(place.at.0))
+            .and("y", number(place.at.1));
+        match place.size {
+            Some((w, h)) => args.and("w", number(w)).and("h", number(h)),
+            None => args,
+        }
+    }
+
+    /// What `component.set_property` takes to bring a page of `control` to the front.
+    pub fn open_page(control: String, page: usize) -> Self {
+        Self::texts("nodes", [control])
+            .and("key", Value::Str("active_page".into()))
+            .and("value", Value::Int(page as i64))
+            .and("label", Value::Str("Change page".into()))
+    }
 }
 
 fn to_id(form: &Document, told: &mut String) {

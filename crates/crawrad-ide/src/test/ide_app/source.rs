@@ -198,7 +198,7 @@ fn form_unit_is_sibling_with_rs_extension() {
 fn center_text_is_derived_on_demand() {
     let c = compacto();
     assert!(
-        c.contains("lettexto=self.texto_do_centro();self.code_view().set_text(cx,&texto);"),
+        c.contains("lettexto=self.texto_do_centro();makepad_code_editor::code_view::follow_text(&self.code_view(),cx,&texto);"),
         "code view stopped receiving text. It goes back to being the \
          EMPTY box this shell had: two `visible` toggling and nothing written."
     );

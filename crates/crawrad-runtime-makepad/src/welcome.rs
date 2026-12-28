@@ -79,8 +79,8 @@ live_design! {
                 lbl_name = <Label> { width: Fill, height: Fit, draw_text: { color: #f0f1f3, text_style: <THEME_FONT_BOLD> { font_size: 10.0 } }, text: "" }
                 lbl_place = <Label> { width: Fill, height: Fit, draw_text: { color: #a8abb3, text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "" }
             }
-            lbl_forms = <Label> { width: 90.0, height: Fit, draw_text: { color: #a8abb3, text_style: <THEME_FONT_REGULAR> { font_size: 9.5 } }, text: "" }
-            lbl_age = <Label> { width: 110.0, height: Fit, draw_text: { color: #a8abb3, text_style: <THEME_FONT_REGULAR> { font_size: 9.5 } }, text: "" }
+            lbl_forms = <Label> { width: 72.0, height: Fit, draw_text: { color: #a8abb3, text_style: <THEME_FONT_REGULAR> { font_size: 9.5 } }, text: "" }
+            lbl_age = <Label> { width: 88.0, height: Fit, draw_text: { color: #a8abb3, text_style: <THEME_FONT_REGULAR> { font_size: 9.5 } }, text: "" }
             btn_forget = <CrawradBorderlessButton> {
                 width: 28.0, height: 28.0,
                 draw_bg: {
@@ -97,6 +97,9 @@ live_design! {
 
     pub CrawradWelcomePage = <CrawradWelcomePageBase> {
         width: Fill, height: Fill,
+        // The faces of a row's name and folder, to measure them
+        draw_name: { text_style: <THEME_FONT_BOLD> { font_size: 10.0 } }
+        draw_place: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }
         flow: Down,
         show_bg: true,
         // The page reproduces the card it sits on (CrawradOutlined, radius
@@ -169,11 +172,11 @@ live_design! {
         body = <View> {
             width: Fill, height: Fill,
             flow: Right,
-            spacing: 56.0,
-            padding: { left: 64.0, right: 64.0, top: 48.0, bottom: 48.0 },
+            spacing: 40.0,
+            padding: { left: 48.0, right: 48.0, top: 48.0, bottom: 48.0 },
 
             left = <View> {
-                width: 300.0, height: Fill,
+                width: 264.0, height: Fill,
                 flow: Down,
                 spacing: 28.0,
 
@@ -313,7 +316,23 @@ pub fn reopen_note(reopen: bool) -> &'static str {
 
 #[crawrad_note::note("welcome-list-height")]
 pub fn list_height(rows: usize) -> f64 {
-    rows.clamp(1, 8) as f64 * RECENT_ROW_HEIGHT
+    rows.min(8) as f64 * RECENT_ROW_HEIGHT
+}
+
+/// The room for a project's name in a list `width` wide: what the row's
+/// padding, the two columns and the × leave.
+fn names_room(width: f64) -> f64 {
+    (width - (12.0 + 4.0) - (72.0 + 88.0 + 28.0) - NAMES_GAP).max(0.0)
+}
+
+/// What the label keeps at its own sides, and air before the next column.
+const NAMES_GAP: f64 = 22.0;
+
+/// `text` in one line of `room`, cut with an ellipsis: a label that wraps
+/// pushed the project's name out of its row in a narrow page.
+fn one_line(cx: &mut Cx2d, pen: &DrawText, text: &str, room: f64) -> String {
+    let width_of = |t: &str| crate::paint::line_size(cx, pen, t).x;
+    crate::paint::place_text(text, 0.0, 0.0, Some(room), width_of).1
 }
 
 /// The height of one row in the Recent list.
@@ -332,6 +351,12 @@ pub struct CrawradWelcomePage {
     pub visible: bool,
     #[deref]
     pub view: View,
+
+    #[live]
+    draw_name: DrawText,
+
+    #[live]
+    draw_place: DrawText,
 
     #[rust]
     rows: Vec<WelcomeRowView>,
@@ -378,8 +403,11 @@ impl Widget for CrawradWelcomePage {
                         continue;
                     };
                     let item = list.item(cx, i, live_id!(row));
-                    item.label(id!(lbl_name)).set_text(cx, &row.name);
-                    item.label(id!(lbl_place)).set_text(cx, &row.place);
+                    let room = names_room(cx.turtle().rect().size.x);
+                    let name = one_line(cx, &self.draw_name, &row.name, room);
+                    let place = one_line(cx, &self.draw_place, &row.place, room);
+                    item.label(id!(lbl_name)).set_text(cx, &name);
+                    item.label(id!(lbl_place)).set_text(cx, &place);
                     item.label(id!(lbl_forms)).set_text(cx, &row.forms);
                     item.label(id!(lbl_age)).set_text(cx, &row.age);
                     item.draw_all(cx, scope);

@@ -180,8 +180,10 @@ impl AppMain for IdeApp {
                 let ponto = canvas.borrow::<DesignCanvas>().map(|c| {
                     crawrad_runtime_makepad::canvas::point_in_design(&c.transformacao(), f.abs)
                 });
-                if let (Some(classe), Some((x, y))) = (classe_arrastada(&f.items), ponto) {
-                    self.colocar(cx, &classe, x, y);
+                if let (Some(classe), Some(at), Some(d)) =
+                    (classe_arrastada(&f.items), ponto, self.host.doc())
+                {
+                    self.colocar(cx, self.designer.placing(d.ir(), &classe, at, at));
                     self.tool_armed = None;
                 }
             }

@@ -1945,3 +1945,43 @@ fn default_size_of_newly_dropped_inheriting_component_matches_base() {
     assert!(designer.on_canvas(&doc, "ped1"));
     assert!(designer.visual(&doc, &crawrad_ir::NodeId::from("btn1")));
 }
+
+/// Press, drag, release: the component is born where and as large as it was drawn.
+#[test]
+fn a_component_is_drawn_with_the_mouse_and_takes_the_grid() {
+    let mut des = Designer::default();
+    let d = doc();
+    des.start_placing("Edit", 25.0, 23.4);
+    let moving = des.pointer_move(&d, 206.0, 61.0);
+    assert!(moving.marquee.is_some(), "the drawing shows while it grows");
+    let place = des.pointer_up(&d).place.expect("a component to create");
+    assert_eq!((place.class.as_str(), &place.parent), ("Edit", &d.root));
+    assert_eq!(place.at, (24.0, 24.0));
+    assert_eq!(place.size, Some((184.0, 40.0)));
+}
+
+/// Drawn from the right to the left, and past the edge of the form.
+#[test]
+fn a_component_drawn_backwards_stays_inside_its_form() {
+    let mut des = Designer::default();
+    let d = doc();
+    des.start_placing("Edit", 80.0, 40.0);
+    des.pointer_move(&d, -30.0, 16.0);
+    let place = des.pointer_up(&d).place.expect("a component to create");
+    assert_eq!((place.at, place.size), ((0.0, 16.0), Some((80.0, 24.0))));
+}
+
+/// A click has no size: the class says it. The place takes the grid all the same.
+#[test]
+fn a_click_places_the_default_size_on_the_grid_and_esc_places_nothing() {
+    let mut des = Designer::default();
+    let d = doc();
+    des.start_placing("Edit", 25.0, 23.4);
+    des.pointer_move(&d, 26.0, 24.0);
+    let place = des.pointer_up(&d).place.expect("a component to create");
+    assert_eq!((place.at, place.size), ((24.0, 24.0), None));
+
+    des.start_placing("Edit", 25.0, 23.4);
+    assert!(des.cancel().place.is_none());
+    assert!(des.pointer_up(&d).place.is_none());
+}

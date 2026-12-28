@@ -39,3 +39,20 @@ fn the_dirty_dot_takes_the_place_of_the_x() {
         "nothing tells the X whether the mouse is on it, so it would stay          hidden for ever on an unsaved file"
     );
 }
+
+/// Writing the open file again keeps the person's caret and undo history: only
+/// `show_text_with_undo`, which puts ANOTHER file in the view, starts over.
+#[test]
+fn the_shell_never_starts_the_open_file_over() {
+    for (name, source) in [
+        ("build", include_str!("../../ide_app/build.rs")),
+        ("link", include_str!("../../ide_app/link.rs")),
+        ("buffer", include_str!("../../ide_app/editor/buffer.rs")),
+        ("keys", include_str!("../../ide_app/editor/keys.rs")),
+    ] {
+        assert!(source.contains("code_view::follow_text("), "{name}");
+        for setter in ["code_view().set_text(", "vista.set_text("] {
+            assert!(!source.contains(setter), "{name} starts the editor over");
+        }
+    }
+}

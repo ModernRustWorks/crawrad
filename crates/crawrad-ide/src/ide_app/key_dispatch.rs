@@ -122,7 +122,8 @@ impl IdeApp {
         self.status = None;
         let c = self.host.center();
         let front = teclado::Front::of(c.is_design(), c.is_text());
-        let teclado_do_texto = self.editor_com_foco(cx);
+        let teclado_do_texto =
+            makepad_code_editor::code_view::owns_key(ke.key_code) && self.editor_com_foco(cx);
         for comando in comandos {
             if teclado::blocked(&comando, teclado_do_texto, front) {
                 continue;

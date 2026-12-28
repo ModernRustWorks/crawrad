@@ -959,6 +959,7 @@ fn text_cut_copy_and_paste_are_muted_without_their_input() {
                 clipboard,
                 code_in_front: true,
                 unit_has_form: false,
+                ..Default::default()
             },
         };
         rows(Menu::Edit, &ctx)

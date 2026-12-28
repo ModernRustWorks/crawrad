@@ -226,32 +226,20 @@ impl IdeApp {
     }
 
     #[note("ide-app-document-flow-ideapp-colocar")]
-    pub(crate) fn colocar(&mut self, cx: &mut Cx, classe: &str, x: f32, y: f32) {
-        let Some(d) = self.host.doc() else { return };
-        let (pai, rx, ry) = self.designer.parent_for_drop(d.ir(), x, y);
-        let args = crawrad_actions::Args::text("class", classe)
-            .and("parent", Value::Str(pai))
-            .and("x", Value::Float(rx as f64))
-            .and("y", Value::Float(ry as f64));
-        self.execute_with(cx, "component.add", args);
+    pub(crate) fn colocar(&mut self, cx: &mut Cx, place: crawrad_designer::Placing) {
+        self.execute_with(cx, "component.add", crawrad_actions::Args::placing(place));
     }
 
     #[note("ide-app-document-flow-ideapp-acao-de-aba")]
     pub(crate) fn acao_de_aba(&mut self, cx: &mut Cx, acao: TabAction) {
         match acao {
             TabAction::Open { control, page } => {
-                let args = crawrad_actions::Args::texts("nodes", [control])
-                    .and("key", Value::Str("active_page".into()))
-                    .and("value", Value::Int(page as i64))
-                    .and("label", Value::Str("Change page".into()));
+                let args = crawrad_actions::Args::open_page(control, page);
                 self.execute_with(cx, "component.set_property", args);
             }
             TabAction::Create { control } => {
-                self.execute_with(
-                    cx,
-                    "page.new",
-                    crawrad_actions::Args::text("control", control),
-                );
+                let args = crawrad_actions::Args::text("control", control);
+                self.execute_with(cx, "page.new", args);
             }
         }
     }

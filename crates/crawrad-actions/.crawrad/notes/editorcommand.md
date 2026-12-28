@@ -20,6 +20,6 @@ in the editor's module and the window's effect switch stays one line.
 ```rust
 use crawrad_actions::EditorCommand;
 
-let cmd = EditorCommand::SelectAll;
-assert_eq!(cmd, EditorCommand::SelectAll);
+let cmd = EditorCommand::ContextMenu;
+assert_eq!(cmd, EditorCommand::ContextMenu);
 ```

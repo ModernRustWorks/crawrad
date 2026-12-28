@@ -57,6 +57,14 @@ impl History {
         self.redo_stack.clear();
     }
 
+    pub fn can_undo(&self) -> bool {
+        !self.undo_stack.groups.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.redo_stack.groups.is_empty()
+    }
+
     pub fn undo(
         &mut self,
         selections: &SelectionSet,

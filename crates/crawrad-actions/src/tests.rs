@@ -4818,3 +4818,33 @@ fn project_build_all_produces_build_all_effect() {
     let effect = (action.execute)(&c);
     assert_eq!(effect.file, Some(FileEffect::BuildAll));
 }
+
+/// Undo and Redo act on what is in front: with the code there, the form
+/// behind it keeps its history untouched.
+#[test]
+fn undo_and_redo_act_on_the_code_when_it_is_in_front() {
+    let (r, clipboard) = (Registry::builtin(), Clipboard::default());
+    for (id, command) in [
+        ("edit.undo", TextCommand::Undo),
+        ("edit.redo", TextCommand::Redo),
+    ] {
+        let a = by_id(id).expect("in the catalog");
+        let with = |code_in_front, has| Context {
+            text: EditorText {
+                code_in_front,
+                can_undo: has,
+                can_redo: has,
+                ..Default::default()
+            },
+            ..ctx_without_document(&r, &clipboard)
+        };
+        assert!(a.enabled.allows(&with(true, true)), "{id}");
+        assert!(!a.enabled.allows(&with(true, false)), "{id}: nothing to do");
+        assert!(!a.enabled.allows(&with(false, true)), "{id}: no form open");
+        let text = (a.execute)(&with(true, true));
+        assert_eq!(text.editor, Some(EditorCommand::Text(command)), "{id}");
+        assert!(text.history.is_none(), "{id} touched the form");
+        let form = (a.execute)(&with(false, false));
+        assert!(form.editor.is_none() && form.history.is_some(), "{id}");
+    }
+}

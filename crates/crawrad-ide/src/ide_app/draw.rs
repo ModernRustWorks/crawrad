@@ -200,12 +200,13 @@ impl IdeApp {
                 // The hover comes from the rect, because a drawing laid over
                 // a button cannot see that button's own hover.
                 let close = item.widget(id!(tab_close));
+                // The button's own hover stays on when its tab is closed under the mouse
+                let hovered = f64::from(u8::from(self.tab_strip.closing() == Some(i)));
                 close
                     .button(id!(button))
-                    .apply_over(cx, live! { draw_bg: { dirty: (dirty) } });
+                    .apply_over(cx, live! { draw_bg: { dirty: (dirty), hover: (hovered) } });
                 let face = close.view(id!(icone));
                 strip::chrome_into(cx, &face, icon::Chrome::Close, &tab_brush);
-                let hovered = f64::from(u8::from(self.tab_strip.closing() == Some(i)));
                 face.apply_over(
                     cx,
                     live! { draw_bg: { dirty: (dirty), hovered: (hovered) } },

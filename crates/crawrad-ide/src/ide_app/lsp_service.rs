@@ -313,12 +313,7 @@ impl IdeApp {
             Some(EditorCommand::KeepMine) => self.keep_mine(cx),
             Some(EditorCommand::ReloadFromDisk) => self.reload_from_disk(cx),
             Some(EditorCommand::CompareWithDisk) => self.compare_with_disk(cx),
-            Some(
-                c @ (EditorCommand::Cut
-                | EditorCommand::Copy
-                | EditorCommand::Paste
-                | EditorCommand::SelectAll),
-            ) => self.editor_clipboard(cx, c),
+            Some(EditorCommand::Text(c)) => self.editor_clipboard(cx, c),
             Some(EditorCommand::ToggleBookmark(n)) => {
                 let Some(file) = self.editavel.clone() else {
                     return;

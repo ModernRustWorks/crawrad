@@ -71,7 +71,7 @@ impl IdeApp {
             self.lsp_notificar_mudanca(key, buf);
         }
         if showing && let Some(shown) = applied.buffer.or(applied.disk) {
-            self.code_view().set_text(cx, &shown);
+            makepad_code_editor::code_view::follow_text(&self.code_view(), cx, &shown);
             self.texto_na_vista = shown;
             self.refresh_change_bars(cx);
             self.redraw_editor_tabs(cx);

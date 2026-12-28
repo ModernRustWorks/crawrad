@@ -1123,7 +1123,7 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
     // file is unsaved leaves the person guessing whether a save happened.
     assert!(
         c.contains("self.host.buffer(file).is_some()")
-            && c.contains("draw_bg:{dirty:(dirty)}")
+            && c.contains("draw_bg:{dirty:(dirty),hover:(hovered)}")
             && c.contains("dirty:(dirty),hovered:(hovered)"),
         "the tab stopped marking the file with unsaved changes"
     );

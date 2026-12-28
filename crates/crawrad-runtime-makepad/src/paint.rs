@@ -407,7 +407,7 @@ pub fn place_row(widths: &[f64], x: f64, w: f64, align: f64) -> Vec<f64> {
 }
 
 /// The size of a line of `text` written with `pen`.
-fn line_size(cx: &mut Cx2d, pen: &DrawText, text: &str) -> DVec2 {
+pub(crate) fn line_size(cx: &mut Cx2d, pen: &DrawText, text: &str) -> DVec2 {
     let line = pen.layout(cx, 0.0, 0.0, None, false, Align::default(), text);
     dvec2(
         f64::from(line.size_in_lpxs.width * pen.font_scale),

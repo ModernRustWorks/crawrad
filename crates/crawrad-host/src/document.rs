@@ -305,7 +305,10 @@ pub fn status_bar_cells(i: StatusBarInputs<'_>) -> Vec<String> {
         i.project,
         i.message,
         i.counters.selection,
-        format!("{} nodes", i.counters.nodes),
+        match i.counters.nodes.as_str() {
+            "1" => "1 node".into(),
+            n => format!("{n} nodes"),
+        },
         format!("rev {}", i.counters.revision),
         i.zoom_cell,
         i.framework.to_string(),
