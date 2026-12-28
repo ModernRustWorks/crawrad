@@ -689,5 +689,8 @@ fn new_gui_app_sets_starter_form_caption_from_project_name() {
     let doc = crawrad_ir::Document::load(&form).expect("the starter form is on disk and opens");
     let root = doc.node(&doc.root).expect("form has a root node");
     assert_eq!(root.text(), Some("Aefos Video Studio"));
+    // and it opens as it was left (#532)
+    let remembers = root.props.get("makepad.remember_window");
+    assert_eq!(remembers, Some(&crawrad_ir::Value::Bool(true)));
     let _ = std::fs::remove_dir_all(&base);
 }

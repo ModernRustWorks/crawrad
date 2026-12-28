@@ -1264,6 +1264,57 @@ fn the_makepad_form_takes_its_color_and_window_state() {
     );
 }
 
+/// `RememberWindow`: the memory of the window is asked before `WindowState` and
+/// `Position`, which are only for the first opening; off, nothing of it is there.
+#[test]
+fn a_remembered_window_wins_over_the_designed_one() {
+    use crawrad_ir::Value;
+    let designer = |remember: bool, state: &str, position: &str| {
+        let mut doc = Document::new("form_main", "Form");
+        let form = doc.node_mut("form_main").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 640.0, 480.0));
+        form.set_name("form_main");
+        for (key, value) in [
+            ("window_state", Value::Enum(state.into())),
+            ("position", Value::Enum(position.into())),
+            ("makepad.remember_window", Value::Bool(remember)),
+        ] {
+            form.props.insert(key.into(), value);
+        }
+        let files = GeradorMakepad
+            .gerar(&doc, "app", &crawrad_registry::Registry::builtin())
+            .expect("generates");
+        let of = |a: &&crate::Arquivo| a.caminho.to_str().unwrap().ends_with(".designer.rs");
+        files.iter().find(of).unwrap().conteudo.clone()
+    };
+    let on = designer(true, "wsMaximized", "poScreenCenter");
+    let asked = on
+        .find("let remembered = self.crawrad_window_memory.follow(")
+        .expect("the memory is asked");
+    for first_time in [
+        "if !remembered { cx.push_unique_platform_op(CxOsOp::MaximizeWindow(e.window_id)); }",
+        "if !remembered { crawrad_runtime_makepad::window::centre(cx, e); }",
+    ] {
+        let at = on
+            .find(first_time)
+            .unwrap_or_else(|| panic!("{first_time}\n{on}"));
+        assert!(asked < at);
+    }
+    assert!(!designer(false, "wsMaximized", "poScreenCenter").contains("remembered"));
+
+    // Nothing to answer for: no variable left unused in the person's build
+    let plain = designer(true, "wsNormal", "poDesigned");
+    assert!(plain.contains("        self.crawrad_window_memory.follow("));
+    assert!(!plain.contains("remembered"), "{plain}");
+
+    // Makepad's `Live` refuses a path as the type of a field
+    for text in [&on, &plain] {
+        let app = text.split("pub struct App {").nth(1).unwrap();
+        let fields = app.split("\n}").next().unwrap();
+        assert!(!fields.contains("::"), "{fields}");
+    }
+}
+
 /// Edit and SpinEdit get the top padding that puts the capitals in
 /// the middle: 24 px at the theme's 10 pt is 12 − 0.567 × 13.33. The ComboBox
 /// is our own widget and centres them itself, by the same rule.

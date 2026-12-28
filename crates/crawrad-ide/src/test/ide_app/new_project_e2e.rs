@@ -22,7 +22,11 @@ fn get_shared_target_dir() -> PathBuf {
 
 fn run_cargo_check(cargo_toml_path: &Path) -> Result<(), String> {
     let target_dir = get_shared_target_dir();
+    // From the folder of the project, as the IDE does: Cargo looks for
+    // `.cargo/config.toml`, where this IDE's crates are, from there up
+    let project = cargo_toml_path.parent().expect("a manifest has a folder");
     let output = Command::new("cargo")
+        .current_dir(project)
         .arg("check")
         .arg("--manifest-path")
         .arg(cargo_toml_path)

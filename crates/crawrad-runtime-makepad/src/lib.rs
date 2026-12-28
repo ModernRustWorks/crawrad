@@ -115,6 +115,7 @@ pub mod press_travel;
 pub mod progress;
 pub mod progress_card;
 pub mod radio_group;
+pub mod remember;
 pub mod scheme_preview;
 pub mod screens;
 pub mod segment_list;
