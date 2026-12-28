@@ -586,100 +586,24 @@ live_design! {
         draw_bg: { color: (CRAWRAD_DIVISOR) }
     }
 
-    pub CrawradWindowButton = <Button> {
+    pub CrawradWindowButton = <CrawradTitleButton> {
         width: 44.0, height: (CRAWRAD_BARRA_ALTURA),
-        margin: 0., padding: 0.,
-        text: "",
         draw_bg: {
-            uniform color_mark: (CRAWRAD_TEXTO_PRIMARIO)
-            uniform color_mark_hover: (CRAWRAD_TEXTO_ENFASE)
+            color_mark: (CRAWRAD_TEXTO_PRIMARIO)
+            color_mark_hover: (CRAWRAD_TEXTO_ENFASE)
             color: (CRAWRAD_ELEVADO)
             color_hover: (CRAWRAD_CONTROLE)
             color_down: (CRAWRAD_CONTROLE)
-
-            fn pixel(self) -> vec4 {
-                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                sdf.rect(0.0, 0.0, self.rect_size.x, self.rect_size.y);
-                sdf.fill(mix(self.color, self.color_hover, max(self.hover, self.down)));
-                return sdf.result;
-            }
         }
     }
-
-    // Minimize: a dash.
-    pub CrawradMinButton = <CrawradWindowButton> {
-        draw_bg: {
-            fn pixel(self) -> vec4 {
-                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                sdf.rect(0.0, 0.0, self.rect_size.x, self.rect_size.y);
-                sdf.fill(mix(self.color, self.color_hover, max(self.hover, self.down)));
-                let c = self.rect_size * 0.5;
-                sdf.move_to(c.x - 5.0, c.y);
-                sdf.line_to(c.x + 5.0, c.y);
-                sdf.stroke(mix(self.color_mark, self.color_mark_hover, self.hover), 1.0);
-                return sdf.result;
-            }
-        }
-    }
-
-    // Maximize/restore: a rectangle.
-    pub CrawradMaxButton = <CrawradWindowButton> {
-        draw_bg: {
-            fn pixel(self) -> vec4 {
-                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                sdf.rect(0.0, 0.0, self.rect_size.x, self.rect_size.y);
-                sdf.fill(mix(self.color, self.color_hover, max(self.hover, self.down)));
-                let c = self.rect_size * 0.5;
-                sdf.rect(c.x - 4.5, c.y - 4.5, 9.0, 9.0);
-                sdf.stroke(mix(self.color_mark, self.color_mark_hover, self.hover), 1.0);
-                return sdf.result;
-            }
-        }
-    }
-
-    pub CrawradRestoreButton = <CrawradWindowButton> {
-        visible: false,
-        draw_bg: {
-            fn pixel(self) -> vec4 {
-                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                sdf.rect(0.0, 0.0, self.rect_size.x, self.rect_size.y);
-                sdf.fill(mix(self.color, self.color_hover, max(self.hover, self.down)));
-                let c = self.rect_size * 0.5;
-                let marca = mix(self.color_mark, self.color_mark_hover, self.hover);
-                // Back rectangle, offset upward and to the right.
-                sdf.rect(c.x - 2.5, c.y - 5.5, 8.0, 8.0);
-                sdf.stroke(marca, 1.0);
-                // And front rectangle, which covers the corner of the other.
-                sdf.rect(c.x - 5.5, c.y - 2.5, 8.0, 8.0);
-                sdf.fill(mix(self.color, self.color_hover, max(self.hover, self.down)));
-                sdf.rect(c.x - 5.5, c.y - 2.5, 8.0, 8.0);
-                sdf.stroke(marca, 1.0);
-                return sdf.result;
-            }
-        }
-    }
+    pub CrawradMinButton = <CrawradWindowButton> { draw_bg: { mark: 1.0 } }
+    pub CrawradMaxButton = <CrawradWindowButton> { draw_bg: { mark: 2.0 } }
+    pub CrawradRestoreButton = <CrawradWindowButton> { visible: false, draw_bg: { mark: 3.0 } }
 
     // CLOSE: an X. The only red element on the bar, and only under the mouse — missing
     // this button costs unsaved work.
     pub CrawradCloseButton = <CrawradWindowButton> {
-        draw_bg: {
-            color_hover: (CRAWRAD_FECHAR_HOVER)
-            color_down: (CRAWRAD_FECHAR_HOVER)
-            color_mark_hover: #fff
-
-            fn pixel(self) -> vec4 {
-                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                sdf.rect(0.0, 0.0, self.rect_size.x, self.rect_size.y);
-                sdf.fill(mix(self.color, self.color_hover, max(self.hover, self.down)));
-                let c = self.rect_size * 0.5;
-                sdf.move_to(c.x - 4.5, c.y - 4.5);
-                sdf.line_to(c.x + 4.5, c.y + 4.5);
-                sdf.move_to(c.x + 4.5, c.y - 4.5);
-                sdf.line_to(c.x - 4.5, c.y + 4.5);
-                sdf.stroke(mix(self.color_mark, self.color_mark_hover, self.hover), 1.0);
-                return sdf.result;
-            }
-        }
+        draw_bg: { mark: 4.0, color_hover: (CRAWRAD_FECHAR_HOVER), color_down: (CRAWRAD_FECHAR_HOVER), color_mark_hover: #fff }
     }
 
     // **48 and not 36 since 08/12/2026**, which is the reference's own bar.
@@ -694,37 +618,17 @@ live_design! {
     // the right, and the owner photographed it twice. The button and its
     // margins have to add up to the column, or the column clips what is
     // past it and only the right-hand side pays.
-    pub CrawradRailButton = <Button> {
+    pub CrawradRailButton = <CrawradEdgeMarkButton> {
         width: 44.0, height: 44.0,
         margin: { left: 2.0, right: 2.0, top: 2.0, bottom: 2.0 },
         padding: 0.,
         align: { x: 0.5, y: 0.5 }
         draw_bg: {
-            instance active: 0.0
-            uniform color_bar: (CRAWRAD_ACENTO)
+            color_bar: (CRAWRAD_ACENTO)
+            border_radius: (CRAWRAD_RAIO)
             color: #00000000
             color_hover: (CRAWRAD_CONTROLE)
             color_down: (CRAWRAD_SELECAO)
-
-            fn pixel(self) -> vec4 {
-                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                // **The selected one keeps the frame the mouse draws.**
-                // The frame used to appear under the cursor and vanish on
-                // the click that selected it, so nothing on the rail said
-                // where you were: the owner had to open a panel to find
-                // out which one was open.
-                let lit = max(max(self.hover, self.down), self.active);
-                let r = (CRAWRAD_RAIO);
-                sdf.box(0.5, 0.5, self.rect_size.x - 1.0, self.rect_size.y - 1.0, r);
-                sdf.fill(mix(self.color, self.color_hover, lit));
-
-                // Active tab indicator bar on the left (modern-editor style):
-                if self.active > 0.5 {
-                    sdf.box(0.5, 6.0, 2.5, self.rect_size.y - 12.0, 1.0);
-                    sdf.fill(self.color_bar);
-                }
-                return sdf.result;
-            }
         }
         draw_text: {
             color: (CRAWRAD_TEXTO_TERCIARIO)

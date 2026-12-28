@@ -60,6 +60,7 @@ fn probe_with(reg: &Registry, class: &str, props: &[(&str, Value)]) -> Result<Ve
         rt.modo,
         rt.form_rect,
         rt.form_font.as_ref(),
+        rt.paper(),
     );
     Ok(probe.marks().to_vec())
 }
@@ -226,4 +227,63 @@ fn the_grid_writes_its_design_time_cells() {
             && m.rect.pos.y + m.rect.size.y >= r.pos.y + r.size.y
     });
     assert!(!covered, "the title is painted over: {marks:?}");
+}
+
+/// Who has a `Color` in the Object Inspector shows it on the canvas, as the
+/// app does. The two listed have the property and paint it in neither side.
+#[test]
+fn every_class_with_a_colour_of_its_own_paints_it() {
+    const IN_NEITHER: &[&str] = &["Breadcrumb", "Pagination"];
+    let reg = Registry::builtin();
+    let own = crawrad_ir::Color {
+        r: 12,
+        g: 34,
+        b: 56,
+        a: 255,
+    };
+    let mut ignored = Vec::new();
+    for class in crate::components::classes() {
+        let Some(desc) = reg.get(class) else { continue };
+        if !desc.props.iter().any(|p| p.key == "parent_color") {
+            continue;
+        }
+        let mut props = vec![
+            ("parent_color", Value::Bool(false)),
+            ("color", Value::Color(own)),
+        ];
+        if desc.props.iter().any(|p| p.key == "items") {
+            props.push((
+                "items",
+                crawrad_ir::Item::list_to(&[crawrad_ir::Item::new("one")]),
+            ));
+        }
+        let marks = probe_with(&reg, class, &props).unwrap_or_else(|e| panic!("{class}: {e}"));
+        if !marks.iter().any(|m| colour(m.color) == "#0c2238ff") {
+            ignored.push(class);
+        }
+    }
+    ignored.sort_unstable();
+    assert_eq!(
+        ignored, IN_NEITHER,
+        "the colour chosen for these is not painted"
+    );
+}
+
+#[test]
+fn a_form_paints_the_colour_chosen_for_it() {
+    let mut doc = Document::new("form", "Form");
+    let mut rt = MakepadRuntime::new();
+    rt.open(&doc).expect("open");
+    assert_eq!(rt.paper(), crate::components::comum::MAKEPAD_PAPER);
+    let form = doc.node_mut("form").expect("form");
+    let own = crawrad_ir::Color {
+        r: 12,
+        g: 34,
+        b: 56,
+        a: 255,
+    };
+    form.props.insert("color".into(), Value::Color(own));
+    rt.update(&doc, &["form".to_string()].into())
+        .expect("update");
+    assert_eq!(colour(rt.paper()), "#0c2238ff");
 }

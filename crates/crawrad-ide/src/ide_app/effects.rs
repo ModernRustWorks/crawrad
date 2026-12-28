@@ -18,8 +18,19 @@ impl IdeApp {
         action_id: &str,
         args: crawrad_actions::Args,
     ) {
+        let _ = self.run_action(cx, action_id, args); // the status bar says why
+    }
+
+    /// Runs an action, or answers why it was not done.
+    pub(super) fn run_action(
+        &mut self,
+        cx: &mut Cx,
+        action_id: &str,
+        args: crawrad_actions::Args,
+    ) -> Result<(), String> {
         if let Some(undo) = self.flow_history_action(action_id) {
-            return self.flow_history(cx, undo);
+            self.flow_history(cx, undo);
+            return Ok(());
         }
         // 1. Dynamic dispatch via unified CapabilityRegistry
         if self.capabilities.contains(action_id) {
@@ -31,8 +42,7 @@ impl IdeApp {
                 Ok(efeito) => {
                     // Also executes any procedural handler active in the extension host
                     let _ = self.extensions.execute_command(action_id);
-                    let _ = self.apply_effect(cx, efeito);
-                    return;
+                    return self.apply_effect(cx, efeito);
                 }
                 Err(crawrad_actions::capability::CapabilityError::Disabled(_)) => {
                     let label = self
@@ -40,12 +50,10 @@ impl IdeApp {
                         .get(action_id)
                         .map(|c| c.label.as_str())
                         .unwrap_or(action_id);
-                    self.status = Some(format!("{} is not available now", label));
-                    return;
+                    return self.not_done(format!("{label} is not available now"));
                 }
                 Err(err) => {
-                    self.status = Some(format!("{err}"));
-                    return;
+                    return self.not_done(err.to_string());
                 }
             }
         }
@@ -54,7 +62,7 @@ impl IdeApp {
         // 2. If it is a command registered directly in ShellExtensionHost
         if self.extensions.execute_command(action_id).is_ok() {
             self.sincronizar_extensoes();
-            return;
+            return Ok(());
         }
 
         // 3. Fallback to legacy native catalogue
@@ -62,15 +70,18 @@ impl IdeApp {
             .into_iter()
             .find(|a| a.id == action_id)
         else {
-            self.status = Some(format!("unknown action: {action_id}"));
-            return;
+            return self.not_done(format!("unknown action: {action_id}"));
         };
         if !action.enabled.allows(&ctx) {
-            self.status = Some(format!("{} is not available now", action.label));
-            return;
+            return self.not_done(format!("{} is not available now", action.label));
         }
         let efeito = (action.execute)(&ctx);
-        let _ = self.apply_effect(cx, efeito);
+        self.apply_effect(cx, efeito)
+    }
+
+    fn not_done(&mut self, why: String) -> Result<(), String> {
+        self.status = Some(why.clone());
+        Err(why)
     }
 
     #[note("ide-app-effects-ideapp-action-context")]
@@ -82,7 +93,7 @@ impl IdeApp {
             doc: self.host.doc(),
             registry: &crawrad_project::installed::ide_catalog().catalog,
             clipboard: &self.transferencia,
-            args,
+            args: args.by_id(self.host.doc().map(crawrad_doc::Doc::ir)),
             project: self.projeto_contexto(),
             author: crawrad_actions::Author::User,
             editor_dirty: self.editor_sujo(),
@@ -117,6 +128,12 @@ impl IdeApp {
         cx: &mut Cx,
         efeito: crawrad_actions::Effect,
     ) -> Result<(), String> {
+        // A refusal changes nothing: the action's own why goes to the bar and
+        // back to the caller (the MCP answers it as an error, #390).
+        if efeito.refused {
+            self.status = efeito.status.clone();
+            return Err(efeito.status.unwrap_or_default());
+        }
         let mut err_res = Ok(());
         let antes = self
             .host
@@ -174,8 +191,9 @@ impl IdeApp {
                 self.status = Some(self.host.refresh_schema_snapshot(self.membro().as_deref()))
             }
             Some(FileEffect::NewProject) => self.after_saving(cx, AfterSaving::NewProject),
-            Some(FileEffect::OpenProject(p)) => {
-                self.after_saving(cx, AfterSaving::OpenProject(p));
+            Some(FileEffect::OpenProject(p)) => self.after_saving(cx, AfterSaving::OpenProject(p)),
+            Some(FileEffect::CloneRepository { url, folder }) => {
+                self.ask_clone(cx, url, folder);
             }
             Some(FileEffect::OpenForm(p)) => self.open_form_file(cx, p),
             Some(FileEffect::OpenBaseForm) => {
@@ -224,18 +242,15 @@ impl IdeApp {
             }
             Some(FileEffect::NewInheritedForm) => self.open_inherit_form(cx),
             Some(FileEffect::NewComponent) => self.open_new_component(cx),
-            Some(FileEffect::NewForm) => {
-                self.criar_novo_formulario(cx, None);
-            }
-            Some(FileEffect::NewFile) => {
-                self.create_new_file(cx, None);
-            }
+            Some(FileEffect::NewForm) => self.criar_novo_formulario(cx, None),
+            Some(FileEffect::NewFile) => self.create_new_file(cx, None),
             Some(FileEffect::Recover(f)) => self.answer_recovery(cx, f, false),
             Some(FileEffect::DiscardRecovery(f)) => self.answer_recovery(cx, f, true),
             Some(FileEffect::OpenInTab(rel)) => self.abrir_aba_relativa(cx, &rel),
             Some(FileEffect::BuildAll) => self.execute_build_all(cx, BuildMode::Build),
             Some(FileEffect::CleanAll) => self.execute_build_all(cx, BuildMode::Clean),
             Some(FileEffect::PublishWeb) => self.publish_web(cx),
+            Some(FileEffect::PublishDesktop) => self.publish_desktop(cx),
             None => {}
         }
         if let Some(comando) = efeito.layout {

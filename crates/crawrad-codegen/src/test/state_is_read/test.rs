@@ -310,7 +310,9 @@ fn campos_que_o_desenho_ignora(alvo: &Alvo) -> std::collections::BTreeSet<String
         .filter_map(|l| l.strip_prefix("pub ")?.strip_suffix(','))
         .filter_map(|l| l.split_once(": "))
         .map(|(n, t)| (n.to_string(), t.to_string()))
-        .filter(|(n, _)| n != "base" && campos_do_form.contains(n))
+        // `base` is the form's own base; `data` is the programmer's, declared
+        // in their file and drawn by nobody (#372). Neither is a component.
+        .filter(|(n, _)| n != "base" && n != "data" && campos_do_form.contains(n))
         .collect();
 
     assert!(
@@ -412,12 +414,8 @@ fn cobrar(alvo: &Alvo) {
 /// shifts to the runtime crate. **Fixing eighteen
 /// fields within an architecture being phased out means paying twice.**
 ///
-/// So the number stays visible as the metric: **10 today, zero in the end.**
+/// So the number stays visible as the metric: **6 today, zero in the end.**
 const DIVIDA_MAKEPAD: &[&str] = &[
-    "GroupBox.text",
-    "Panel.border_width",
-    "Panel.text",
-    "RadioButton.text",
     "ScrollBar.large_change",
     "ScrollBox.auto_scroll",
     "ScrollBox.horz_scroll_bar",
@@ -517,13 +515,13 @@ fn every_state_field_is_read_by_the_drawing_makepad() {
 
     assert_eq!(
         medida.len(),
-        10,
+        6,
         "Makepad debt changed size and both checks above \
          passed — this only happens if the sweep stopped measuring"
     );
 }
 
-/// **What slint ignores today: 464 of its fields.**
+/// **What slint ignores today: 462 of its fields.**
 ///
 /// The other two targets record their debt as a list of names. Slint gets a
 /// number, because hundreds of fields remain unbound while the target catches
@@ -549,15 +547,18 @@ fn every_state_field_is_read_by_the_drawing_makepad() {
 /// `RadioButton`, `RadioGroup`, `ScrollBox`, `Shape`, `Splitter`, `StatusBar`,
 /// `TabSheet`, `ToolBar`, `TreeView` — are now honoured too).
 ///
+/// **464 -> 462 is `Panel.border_width` and `Card.corner_radius`**, pushed with
+/// the outline both containers gained.
+///
 /// No visual `*.enabled` or `*.readonly` field is left in the measured set.
 ///
 /// The number is held by **equality**, not by a ceiling, so it keeps both
-/// halves of the list's discipline: a NEW ignored field pushes it above 464
-/// and fails, and a field that gets honoured drops it below 464 and fails
+/// halves of the list's discipline: a NEW ignored field pushes it above 462
+/// and fails, and a field that gets honoured drops it below 462 and fails
 /// until the number is lowered. It only goes down.
 ///
-/// **464 today, zero in the end.**
-const DIVIDA_SLINT: usize = 464;
+/// **458 today, zero in the end.**
+const DIVIDA_SLINT: usize = 458;
 
 /// **Verification of the slint target** — the gate #69 exists for.
 ///

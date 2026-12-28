@@ -14,6 +14,8 @@ use crawrad_data_explorer::{
     ConnectionOrigin, MessageLine, SavedConnection, Tone, Tree, make_url_absolute, save_saved,
 };
 
+use crawrad_project::ask_path;
+
 use super::{DataExplorer, WorkerResult, wake_ui};
 
 /// The dialog while it is open.
@@ -25,14 +27,8 @@ pub(super) struct ConnectState {
 
 /// The native file picker behind Browse… for a SQLite file.
 pub(super) fn default_file_picker(start: Option<&Path>) -> Option<PathBuf> {
-    let mut dialog = rfd::FileDialog::new()
-        .set_title("Choose a SQLite database")
-        .add_filter("SQLite", &["db", "sqlite", "sqlite3"])
-        .add_filter("All files", &["*"]);
-    if let Some(dir) = start {
-        dialog = dialog.set_directory(dir);
-    }
-    dialog.pick_file()
+    const FILES: &str = "SQLite|*.db;*.sqlite;*.sqlite3|All files|*.*";
+    ask_path::file_from(start, "Choose a SQLite database", FILES)
 }
 
 fn kind_of_view(kind: ConnectKindView) -> ConnectKind {

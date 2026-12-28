@@ -248,6 +248,7 @@ pub fn emit_dsl(
     // thing this class knows: whether it floats before anybody touches the
     // form -- Flutter's `auto`, settled for a form at rest. A Memo with no
     // `TextLabel` emits byte for byte what it emitted before.
+    let side = crawrad_ir::text_margin(&node.props);
     let label_dsl = super::field_label::label_for(doc, node, &name, x, y, lines.is_empty());
 
     if !has_scroll_bars(node) {
@@ -267,6 +268,7 @@ pub fn emit_dsl(
              \x20               {name} = <TextInput> {{\n\
              \x20                   {pos}\n\
              \x20                   width: {w}, height: {h}\n\
+             \x20                   padding: {{ left: {side:.1}, right: {side:.1} }}\n\
              \x20                   empty_text: \"\"\n\
              \x20                   text: \"{lines_esc}\"\n\
              {flags}\
@@ -310,6 +312,7 @@ pub fn emit_dsl(
          \x20               {name}_text = <TextInput> {{\n\
          \x20                   width: {inner_w}, height: Fit\n\
          \x20                   draw_bg: {{ color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_empty: #0000, color_disabled: #0000, border_size: 0.0 }}\n\
+         \x20                   padding: {{ left: {side:.1}, right: {side:.1} }}\n\
          \x20                   empty_text: \"\"\n\
          \x20                   text: \"{lines_esc}\"\n\
          {flags_inner}\

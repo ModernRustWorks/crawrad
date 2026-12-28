@@ -29,6 +29,11 @@
 // with no path.
 use crate::form_main_designer::*;
 
+/// Your own data for this form: add the fields your handlers share, and
+/// read them as `self.data.<field>`. CrawRAD never touches this struct.
+#[derive(Default)]
+pub struct FormMainData {}
+
 impl FormMain {
     /// `button1.on_click`
     pub fn button1_click(&mut self) {

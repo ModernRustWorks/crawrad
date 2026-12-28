@@ -15,6 +15,8 @@ Whether a list allows multiple row selection (`MultiSelect`, #439).
 Whether a list marks several rows: Ctrl+click toggles one, Shift+click
 marks a run (`MultiSelect`, #439).
 
+An `OpenDialog` that has it on lets several files be chosen at once.
+
 # Examples
 
 ```rust

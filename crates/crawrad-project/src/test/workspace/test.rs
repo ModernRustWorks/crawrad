@@ -2226,3 +2226,162 @@ fn document_member_recognizes_crawflow_at_member_root() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn project_entry_resolves_game_console_and_empty_workspaces() {
+    // Workspace with one game member -> returns the member's .crawflow.
+    let game_ws = group("crawrad_ws_entry_game", &["my_game"]);
+    let flow = game_ws.join("my_game").join("my_game.crawflow");
+    std::fs::write(&flow, "{}").unwrap();
+    std::fs::write(game_ws.join("my_game/src/main.rs"), "fn main() {}\n").unwrap();
+    assert_eq!(project_entry(&game_ws), Some(flow));
+    let _ = std::fs::remove_dir_all(&game_ws);
+
+    // Workspace with a console member -> returns the member's src/main.rs.
+    let console_ws = group("crawrad_ws_entry_console", &["cli"]);
+    let main_rs = console_ws.join("cli/src/main.rs");
+    std::fs::write(&main_rs, "fn main() {}\n").unwrap();
+    assert_eq!(project_entry(&console_ws), Some(main_rs));
+    let _ = std::fs::remove_dir_all(&console_ws);
+
+    // Empty folder -> None.
+    let empty = std::env::temp_dir().join(format!("crawrad_ws_entry_empty_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&empty);
+    std::fs::create_dir_all(&empty).unwrap();
+    assert_eq!(project_entry(&empty), None);
+    let _ = std::fs::remove_dir_all(&empty);
+}
+
+#[test]
+fn repository_files_only_accepts_starter_repo_files_and_rejects_others() {
+    let base = std::env::temp_dir().join(format!("crawrad-repo-only-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+
+    // Empty directory is true.
+    assert!(repository_files_only(&base));
+
+    // Standard repository starter files: .git + README.md + LICENSE + .gitignore -> true.
+    std::fs::create_dir_all(base.join(".git")).unwrap();
+    std::fs::write(base.join("README.md"), "hello").unwrap();
+    std::fs::write(base.join("LICENSE"), "MIT").unwrap();
+    std::fs::write(base.join(".gitignore"), "/build\n").unwrap();
+    assert!(repository_files_only(&base));
+
+    // Case-insensitive README and LICENSE-MIT variants -> true.
+    let variant = base.join("variant");
+    std::fs::create_dir_all(&variant).unwrap();
+    std::fs::write(variant.join("readme.MD"), "hi").unwrap();
+    std::fs::write(variant.join("LICENSE-MIT"), "MIT").unwrap();
+    assert!(repository_files_only(&variant));
+    let _ = std::fs::remove_dir_all(&variant);
+
+    // With Cargo.toml -> false.
+    let with_cargo =
+        std::env::temp_dir().join(format!("crawrad-repo-cargo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&with_cargo);
+    std::fs::create_dir_all(&with_cargo).unwrap();
+    std::fs::write(with_cargo.join("README.md"), "hello").unwrap();
+    std::fs::write(with_cargo.join("Cargo.toml"), "[package]\n").unwrap();
+    assert!(!repository_files_only(&with_cargo));
+    let _ = std::fs::remove_dir_all(&with_cargo);
+
+    // With src/ -> false.
+    std::fs::create_dir_all(base.join("src")).unwrap();
+    assert!(!repository_files_only(&base));
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn workspace_root_refusal_allows_missing_or_repo_only_and_refuses_other_files() {
+    let base = std::env::temp_dir().join(format!("crawrad-ws-refusal-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+
+    // Missing folder -> None.
+    assert_eq!(workspace_root_refusal(&base, "missing_app"), None);
+
+    // Repo-only folder -> None.
+    let repo = base.join("repo_app");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::write(repo.join("README.md"), "hello").unwrap();
+    assert_eq!(workspace_root_refusal(&base, "repo_app"), None);
+
+    // Folder with notes.txt -> Some(message containing "has files of its own").
+    let own = base.join("own_app");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("notes.txt"), "private").unwrap();
+    let msg =
+        workspace_root_refusal(&base, "own_app").expect("should refuse folder with notes.txt");
+    assert!(msg.contains("has files of its own"), "{msg}");
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn location_phrase_describes_existing_repository_when_target_holds_repo_files() {
+    let base = std::env::temp_dir().join(format!("crawrad-loc-phrase-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let repo = base.join("my_repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::write(repo.join("README.md"), "hello").unwrap();
+
+    let phrase = location_phrase(None, None, None, Some(&base), "my_repo");
+    assert_eq!(
+        phrase,
+        format!(
+            "Will create project `my_repo` in the existing repository `{}` (its README, LICENSE and .gitignore are kept)",
+            repo.display()
+        )
+    );
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// **No repository inside another (#368).** A `.git` anywhere above counts,
+/// a folder or a worktree's file; a plain folder is outside.
+#[test]
+fn inside_git_repository_looks_all_the_way_up() {
+    let base = std::env::temp_dir().join(format!("crawrad-inside-git-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (repo, worktree, plain) = (base.join("repo"), base.join("wt"), base.join("plain"));
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::create_dir_all(repo.join("a/b")).unwrap();
+    std::fs::create_dir_all(&worktree).unwrap();
+    std::fs::write(worktree.join(".git"), "gitdir: elsewhere").unwrap();
+    std::fs::create_dir_all(&plain).unwrap();
+    assert!(inside_git_repository(&repo.join("a/b")));
+    assert!(inside_git_repository(&worktree));
+    let outside = !base.ancestors().any(|a| a.join(".git").exists());
+    assert_eq!(
+        inside_git_repository(&plain),
+        !outside,
+        "the temp folder itself"
+    );
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// **New Project inside a repository makes no second one (#368).**
+#[test]
+fn new_project_in_a_repository_subfolder_makes_no_nested_repository() {
+    let base = std::env::temp_dir().join(format!("crawrad-nested-git-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(base.join(".git")).unwrap();
+    let parent = base.join("sub");
+    std::fs::create_dir_all(&parent).unwrap();
+    let makepad = crawrad_codegen::AlvoGerador::Makepad;
+    let made = crate::project_template::create_project_template(
+        &parent,
+        "inner",
+        "console_app",
+        true,
+        makepad,
+    );
+    assert!(made.is_ok(), "{made:?}");
+    assert!(
+        !parent.join("inner").join(".git").exists(),
+        "a repository nested in another"
+    );
+    let _ = std::fs::remove_dir_all(&base);
+}

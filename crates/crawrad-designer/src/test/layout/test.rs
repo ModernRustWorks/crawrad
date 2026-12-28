@@ -212,6 +212,35 @@ fn component_with_align_ignores_anchors() {
     let _ = &mut d;
 }
 
+#[test]
+fn what_is_in_a_panel_follows_the_panel() {
+    let follows = Anchors {
+        left: false,
+        top: false,
+        right: true,
+        bottom: true,
+    };
+    let wide = Anchors {
+        left: true,
+        top: true,
+        right: true,
+        bottom: false,
+    };
+    let panel = Rect::new(0.0, 0.0, 400.0, 40.0);
+    let mut doc = with_anchors("bar", panel, wide).ir().clone();
+    doc.node_mut("bar").unwrap().class = "Panel".to_string();
+    let mut inside = Node::new("status", "Label");
+    inside.set_rect(Rect::new(300.0, 10.0, 80.0, 20.0));
+    inside.props.insert("anchors".into(), follows.write());
+    doc.add_child("bar", inside).unwrap();
+    let mut d = Doc::new(doc);
+    let tx = apply_anchors(d.ir(), 100.0, 60.0).unwrap();
+    d.apply(tx).unwrap();
+    assert_eq!(rect(&d, "bar"), Rect::new(0.0, 0.0, 500.0, 40.0));
+    // The panel is no taller, so what holds its foot stays at its height
+    assert_eq!(rect(&d, "status"), Rect::new(400.0, 10.0, 80.0, 20.0));
+}
+
 /// The four anchor combinations of an axis, constructed in both axes.
 ///
 /// The pair is `(near, far)`: the origin edge and the opposite one. Constructing both

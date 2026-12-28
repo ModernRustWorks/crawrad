@@ -93,6 +93,7 @@ fn cargo(dest: &Path, args: &[&str]) -> (Option<i32>, String) {
     let out = Command::new(env!("CARGO"))
         .args(args)
         .env_remove("CARGO_TARGET_DIR")
+        .envs(comum::gate_target_env(dest))
         .env_remove("RUSTFLAGS")
         .current_dir(dest)
         .output()
@@ -171,6 +172,13 @@ fn the_live_design_of_this_application_expands_without_error() {
         app.is_some(),
         "the generated App was not found in the expanded DSL"
     );
+
+    // A face is chosen while the application runs, so its files have to be
+    // loaded even though no control names them.
+    use crawrad_runtime_makepad::faces::{Face, over};
+    for face in [Face::Regular, Face::Bold, Face::Italic, Face::BoldItalic] {
+        assert!(!over(&mut cx, face).is_empty(), "{face:?} is not loaded");
+    }
 
     println!("<<<CRAWRAD-GENERATED-DSL-OK>>>");
 }

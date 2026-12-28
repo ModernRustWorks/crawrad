@@ -513,6 +513,29 @@ impl HostModel {
             .is_some_and(|f| f.doc.revision() != f.saved_revision)
     }
 
+    /// Whether what is at `path`, a file or a folder, has work that is not on
+    /// disk; a form counts the code beside it.
+    pub fn has_unsaved(&self, path: &Path) -> bool {
+        let unit = path.with_extension("rs");
+        let is_form = path.extension().is_some_and(|e| e == "crawform");
+        let here = |p: &Path| p.starts_with(path) || (is_form && p == unit);
+        self.editor_buffers.keys().any(|p| here(p))
+            || (0..self.forms.len())
+                .any(|i| self.is_form_dirty(i) && self.forms[i].path.as_deref().is_some_and(here))
+    }
+
+    /// Lets go of what is open on `path`, a file or a folder that is no longer
+    /// there; `true` when a form was.
+    pub fn forget(&mut self, path: &Path) -> bool {
+        self.editor_buffers.retain(|p, _| !p.starts_with(path));
+        let gone = |f: &OpenForm| f.path.as_deref().is_some_and(|p| p.starts_with(path));
+        let mut any = false;
+        while let Some(i) = self.forms.iter().position(gone) {
+            any |= self.close_form(i);
+        }
+        any
+    }
+
     #[note("hostmodel-close-form")]
     pub fn close_form(&mut self, i: usize) -> bool {
         if i >= self.forms.len() {
@@ -892,17 +915,25 @@ impl HostModel {
     }
 
     #[note("hostmodel-open-files-json")]
-    pub fn open_files_json(&self) -> serde_json::Value {
-        let active = self.active_file();
-        let mut files: Vec<serde_json::Value> = self
-            .open_file_paths()
-            .iter()
-            .map(|p| serde_json::json!({ "path": p.display().to_string(),
-                                          "is_active": active == Some(p.as_path()), "is_dirty": true }))
+    pub fn open_files_json(&self, tabs: &editor_tabs::EditorTabs) -> serde_json::Value {
+        let front = match self.center().is_text() {
+            true => tabs.active_file(),
+            false => self.active_file(),
+        };
+        let mut open: Vec<&Path> = tabs.files().iter().map(PathBuf::as_path).collect();
+        let more = self.editor_buffers.keys().map(PathBuf::as_path);
+        open.extend(more.chain(self.active_file()).chain(tabs.module_unit()));
+        let mut seen = std::collections::BTreeSet::new();
+        open.retain(|p| seen.insert(*p));
+        let files: Vec<serde_json::Value> = (open.into_iter())
+            .map(|p| {
+                serde_json::json!({
+                    "path": p.display().to_string().replace('\\', "/"),
+                    "is_active": front == Some(p),
+                    "is_dirty": self.buffer(p).is_some(),
+                })
+            })
             .collect();
-        if let Some(a) = active.filter(|a| self.buffer(a).is_none()) {
-            files.push(serde_json::json!({ "path": a.display().to_string(), "is_active": true, "is_dirty": false }));
-        }
         let count = files.len();
         serde_json::json!({ "open_files": files, "count": count })
     }
@@ -973,6 +1004,12 @@ impl HostModel {
     #[note("hostmodel-editor-buffers")]
     pub fn editor_buffers(&self) -> &BTreeMap<PathBuf, String> {
         &self.editor_buffers
+    }
+
+    #[note("hostmodel-editor-edits")]
+    pub fn editor_edits(&self) -> impl Iterator<Item = (&Path, &str)> {
+        let buffers = self.editor_buffers.iter();
+        buffers.map(|(file, text)| (file.as_path(), text.as_str()))
     }
 
     #[note("hostmodel-editor-buffers-mut")]
@@ -1088,11 +1125,22 @@ impl HostModel {
         forms
     }
 
+    /// The folder cargo runs in: the workspace's, where `default-members`
+    /// (the active project) applies; the member's when it is in no
+    /// workspace. Running cargo in a member's folder builds that member only,
+    /// whatever project is active: Build and Test went to the open form's
+    /// crate while another was active.
+    pub fn cargo_root(&self) -> Option<PathBuf> {
+        let file = self.active_path.as_deref();
+        file.and_then(crawrad_project::explorer::group_root_of)
+            .or_else(|| self.workspace_root())
+    }
+
     pub fn workspace_root(&self) -> Option<PathBuf> {
         let mut cur = self.active_path.as_ref()?.as_path();
-        if cur.is_file()
-            && let Some(parent) = cur.parent()
-        {
+        // A file that is gone, with its folder or not, is still not a folder
+        let is_file = cur.is_file() || (!cur.exists() && cur.extension().is_some());
+        if is_file && let Some(parent) = cur.parent() {
             cur = parent;
         }
         let mut check = cur;
@@ -1431,3 +1479,7 @@ mod data_tool_test;
 #[cfg(test)]
 #[path = "test/data_connect/test.rs"]
 mod data_connect_test;
+
+#[cfg(test)]
+#[path = "test/cargo_root/test.rs"]
+mod cargo_root_test;

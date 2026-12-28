@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_PANEL"
 tags: []
-signature: "pub const MAKEPAD_PANEL : [f32 ; 4] = rgb (0x2F , 0x2F , 0x45)"
+signature: "pub const MAKEPAD_PANEL : [f32 ; 4] = rgb (0x2A , 0x2C , 0x2E)"
 ---
 
 The surface of a container on the form.

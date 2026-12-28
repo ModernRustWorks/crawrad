@@ -386,3 +386,31 @@ fn leaving_names_every_file_that_would_be_lost() {
     }
     assert!(host.unsaved_summary().ends_with("\nand 1 more"));
 }
+
+/// A rename moves the file under an open form: what is not on disk yet, in the
+/// form or in its code, has to stop it, and the old tab goes after it.
+#[test]
+fn a_form_with_unsaved_code_is_not_ready_to_be_renamed() {
+    let mut host = HostModel::new();
+    let first = std::path::Path::new("a/first.crawform");
+    host.open_form(a_form("first"), Some(first.into()));
+    host.open_form(a_form("second"), Some("a/second.crawform".into()));
+    host.bring_to_front(0);
+    host.set_saved_revision(host.doc().expect("in front").revision());
+    assert!(!host.has_unsaved(first));
+
+    host.set_buffer("a/first.rs".into(), "fn typed() {}".into());
+    assert!(host.has_unsaved(first), "its code is not on disk");
+    assert!(!host.has_unsaved(std::path::Path::new("a/second.rs")));
+
+    assert!(
+        host.has_unsaved(std::path::Path::new("a")),
+        "nor is its folder"
+    );
+
+    assert!(host.forget(first));
+    assert!(!host.forget(first), "it is gone");
+    assert_eq!(host.forms().len(), 1);
+    assert!(host.forget(std::path::Path::new("a")), "a folder takes all");
+    assert!(host.forms().is_empty() && host.editor_buffers().is_empty());
+}

@@ -7,7 +7,7 @@ author:
 created: 
 title: "MIN_THUMB"
 tags: []
-signature: "pub const MIN_THUMB : f32 = 8.0"
+signature: "pub const MIN_THUMB : f32 = crate :: shared_geometry :: BAR_THUMB . 1"
 ---
 
 The smallest thumb one can still grab — **when the track allows it**.

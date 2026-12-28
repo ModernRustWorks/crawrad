@@ -108,10 +108,9 @@ fn enabled_reaches_every_widget_and_guards_its_events() {
         );
         assert!(code.contains(&apply), "{apply}\n{code}");
     }
-    // a disabled box shows its tick only when it is checked (Makepad draws it always)
-    assert!(code.contains(
-        "crawrad_runtime_makepad::enabled::disabled_mark(cx, &self.ui, id!(chk_opt_box), self.form.chk_opt.checked);"
-    ));
+    // The box is faded by the layer over it alone: twice, it could not be read
+    assert!(code.contains("id!(chk_opt_dim)).set_visible"));
+    assert!(!code.contains("id!(chk_opt_box), self.form.chk_opt.enabled"));
     // The dispatch: the CheckBox's change reaches the form only while it is
     // enabled AND not read-only. The two ride one seam because for a box the
     // action IS the change, but they are not the same idea: `Enabled` also
@@ -160,24 +159,48 @@ fn a_timer_keeps_a_ticker_and_its_tick_calls_on_timer() {
     // the tick is handled before the widgets see the event
     let handle = &code[code.find("fn handle_event(").expect("handle_event")..];
     assert!(handle.find("fired(event)") < handle.find("self.match_event(cx, event)"));
+    // and a tick that changes nothing draws nothing
+    assert!(code.contains("state.add(&self.form.tmr_tick);"), "{code}");
+    let tick = &handle[..handle.find("self.match_event(").unwrap()];
+    assert!(!tick[tick.find("fired(event)").unwrap()..].contains("self.sync_ui(cx)"));
+
+    // what the form paints itself is in none of its controls: each tick draws it
+    let painted = d.node_mut("form_main").unwrap();
+    painted
+        .events
+        .insert("on_paint".into(), "form_paint".into());
+    painted
+        .events
+        .insert("on_close".into(), "form_close".into());
+    let root = d.node("form_main").unwrap();
+    let code = super::form_designer_rs(&d, &r, root, "FormMain", &[d.node("n0").unwrap()]).unwrap();
+    assert!(!code.contains("state.add("), "{code}");
+    // and after `OnClose` nothing is handed to the widgets, nor painted
+    let sync = &code[code.find("pub fn sync_ui(").unwrap()..];
+    assert!(
+        sync.lines()
+            .nth(1)
+            .unwrap()
+            .contains("if self.crawrad_closed {")
+    );
 }
 
 /// **A ProgressBar shows its Position**: the bar starts empty in the
-/// DSL and the sync sizes it to the position's fraction of the control.
+/// DSL and the sync fills it, whatever size the control has by then.
 #[test]
 fn a_progress_bar_is_sized_to_its_position() {
     let code = designer(&[("ProgressBar", "pb_load", &[("position", Value::Int(35))])]);
     let dsl = &code[code.find("pb_load = <View>").expect("its DSL")..];
     let dsl = &dsl[..dsl.find("\n            }").expect("its end")];
     assert!(
-        dsl.contains("width: 0.0, height: Fill"),
+        dsl.contains("draw_bg: <CrawradProgressFill>"),
         "never drawn full by the DSL:\n{dsl}"
     );
     for want in [
         "crawrad_runtime_makepad::progress::fraction(",
         "self.form.pb_load.position,",
         "let vertical = self.form.pb_load.orientation == \"Vertical\";",
-        "crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(pb_load), fraction, vertical, 200.0, 32.0);",
+        "crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(pb_load), fraction, vertical);",
     ] {
         assert!(code.contains(want), "{want}\n{code}");
     }
@@ -190,7 +213,14 @@ fn a_progress_bar_is_sized_to_its_position() {
 fn an_image_draws_its_picture_with_the_fit_its_switches_ask_for() {
     let code = designer(&[
         ("Image", "img_plain", &[]),
-        ("Image", "img_fill", &[("stretch", Value::Bool(true))]),
+        (
+            "Image",
+            "img_fill",
+            &[
+                ("stretch", Value::Bool(true)),
+                ("corner_radius", Value::Int(6)),
+            ],
+        ),
         (
             "Image",
             "img_fit",
@@ -204,13 +234,18 @@ fn an_image_draws_its_picture_with_the_fit_its_switches_ask_for() {
         let s = &code[code.find(&format!("{name} = <View>")).expect(name)..];
         s[..s.find("\n            }").expect("its end")].to_string()
     };
-    assert!(block("img_plain").contains("img = <Image> { width: Fit, height: Fit, fit: Size }"));
+    assert!(
+        block("img_plain")
+            .contains("img = <CrawradPicture> { width: Fit, height: Fit, fit: Size }")
+    );
     assert!(block("img_fill").contains("fit: Stretch"));
     assert!(
         block("img_fit").contains("fit: Smallest")
-            && block("img_fit").contains("align: { x: 0.5, y: 0.5 }")
+            && block("img_fit").contains("flow: Overlay, align: { x: 0.5, y: 0.5 }")
     );
     for want in [
+        "corner_radius: 6",
+        "crawrad_runtime_makepad::picture::round(cx, &self.ui, id!(img_fill), self.form.img_fill.corner_radius);",
         "use crawrad_runtime_makepad::picture::Shown as CrawradPictureShown;",
         "pub img_fit_shown: CrawradPictureShown,",
         "crawrad_runtime_makepad::picture::show(cx, &self.ui, id!(img_fit), self.form.img_fit.picture.bytes(), &mut self.img_fit_shown);",
@@ -259,7 +294,7 @@ fn a_track_bar_is_a_slider_that_moves_and_reports() {
         s[..s.find("\n            }").expect("its end")].to_string()
     };
     assert!(
-        block("tb_h").contains("min: 0.0, max: 10.0, step: 1.0, default: 4.0"),
+        block("tb_h").contains("min: 0.0, max: 10.0, step: 0.0, default: 4.0"),
         "{}",
         block("tb_h")
     );
@@ -267,7 +302,7 @@ fn a_track_bar_is_a_slider_that_moves_and_reports() {
     assert!(block("tb_v").contains("axis: Vertical"));
     for want in [
         "self.ui.slider(id!(tb_h)).set_value(cx, self.form.tb_h.position as f64);",
-        "let Some(_val) = self.ui.slider(id!(tb_h)).slided(actions) {",
+        "let Some(_val) = self.ui.slider(id!(tb_h)).slid_by_hand(actions) {",
         "self.form.tb_h.position = _val.round() as i64;",
     ] {
         assert!(code.contains(want), "{want}\n{code}");
@@ -297,4 +332,17 @@ fn the_form_takes_the_keyboard_back_from_a_disabled_control() {
         declared < handled && handled < release,
         "declared, then handled, then released:\n{code}"
     );
+}
+
+/// **A clicked link stays a link**: a click gives it the focus, and Makepad's
+/// focused, hovered and pressed colours are a plain label's.
+#[test]
+fn a_link_keeps_its_colour_in_every_state() {
+    let code = designer(&[("LinkLabel", "lnk_site", &[])]);
+    let dsl = &code[code.find("lnk_site_link = <LinkLabel>").expect("its DSL")..];
+    let dsl = &dsl[..dsl.find("text: \"").expect("its caption")];
+    for state in ["color", "color_focus", "color_hover", "color_down"] {
+        let want = format!("{state}: (CRAWRAD_COLOR_LINK");
+        assert_eq!(dsl.matches(&want).count(), 2, "{want}\n{dsl}");
+    }
 }

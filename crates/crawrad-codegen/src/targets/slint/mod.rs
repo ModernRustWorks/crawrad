@@ -45,13 +45,18 @@ impl Gerador for SlintGenerator {
         // Project generation context
         ctx: &crate::ProjectGeneration<'_>,
     ) -> Result<Vec<Arquivo>, Erro> {
+        // Every property and event against its class's catalog entry,
+        // before planning — whatever path the document came by.
+        crawrad_registry::class_property::check(doc, ctx.registry)?;
+        let written = doc;
+        let heirs = crate::heirs::Translated::new(doc, ctx.bases, ctx.registry);
+        let doc = heirs.doc.as_ref();
         // Resolve parent base document if visual inheritance is present.
-        let base_doc = crate::resolve_bases(ctx.bases);
+        let base_doc = crate::resolve_bases(&heirs.bases);
         let base_ref = base_doc.as_ref();
 
         // Extract the root form node from document tree.
         let root = doc.node(&doc.root).ok_or(Erro::SemRaiz)?;
-        crawrad_registry::class_property::check(doc, ctx.registry)?;
 
         // Slint target sanitized form and type names.
         let form_name = identificador(root.name())?;
@@ -92,7 +97,7 @@ impl Gerador for SlintGenerator {
                 root,
                 &form_type,
                 &emitted,
-                ctx.bases,
+                &heirs.bases,
                 ctx.is_base,
             )?,
             dono: Dono::Gerador,
@@ -109,7 +114,7 @@ impl Gerador for SlintGenerator {
         )?;
 
         let mut files = vec![main_file, designer_rs_file, user_stubs_file];
-        crate::stamp::stamp_project(&mut files, self.alvo(), doc, ctx.project_forms)?;
+        crate::stamp::stamp_project(&mut files, self.alvo(), written, ctx.project_forms)?;
         Ok(files)
     }
 }

@@ -140,7 +140,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
         description: "Creates a reusable Rust crate structured for sharing components, models, and business logic across projects. Includes crawrad.toml manifest and unit tests.",
-        supports_framework: true,
+        supports_framework: false,
         tree_format: "{name}/\n├── Cargo.toml\n├── crawrad.toml\n└── src/\n    └── lib.rs",
         app_icon: false,
         families: &[PlatformFamily::Desktop],
@@ -220,7 +220,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
         description: "Extends CrawRAD IDE with custom component palettes, visual inspectors, code generator backends, and tooling integrations.",
-        supports_framework: true,
+        supports_framework: false,
         tree_format: "{name}/\n├── Cargo.toml\n├── plugin.toml\n└── src/\n    └── lib.rs",
         app_icon: false,
         families: &[PlatformFamily::Desktop],
@@ -379,14 +379,8 @@ pub fn create_project_template_with_options(
     // the project goes inside it, in `<folder>/<name>/<name>/` — one `target/` and one
     // `Cargo.lock` for every project added later.
     let workspace_root = folder.join(name);
-    if workspace_root.exists()
-        && let Ok(entries) = std::fs::read_dir(&workspace_root)
-        && entries.count() > 0
-    {
-        return Err(format!(
-            "The folder '{}' already exists and is not empty.",
-            workspace_root.display()
-        ));
+    if let Some(refusal) = crate::workspace::workspace_root_refusal(folder, name) {
+        return Err(refusal);
     }
     refuse_a_platform_the_framework_cannot_reach(template_id, &options)?;
     refuse_old_toolchain(folder, template_id, &options)?;
@@ -399,11 +393,12 @@ pub fn create_project_template_with_options(
     let manifest = crate::workspace::workspace_manifest(name);
     std::fs::write(workspace_root.join(crate::workspace::MANIFEST), manifest)
         .map_err(|e| format!("Failed to write the workspace's Cargo.toml: {e}"))?;
-    write_file(&workspace_root, ".gitignore", "/target\n")?;
+    merge_gitignore(&workspace_root, "/target\n")?;
     let root = workspace_root.join(name);
     write_package(&root, name, template_id, &options)?;
 
-    if git_init {
+    // Never a repository inside another: the folder may sit deep in one (#368).
+    if git_init && !crate::workspace::inside_git_repository(&workspace_root) {
         let _ = crawrad_os::process::no_console("git")
             .arg("init")
             .current_dir(&workspace_root)
@@ -411,6 +406,32 @@ pub fn create_project_template_with_options(
     }
 
     Ok(root)
+}
+
+/// Appends only missing lines from `template_content` to an existing `.gitignore`
+/// while preserving existing content and order, and ending with a newline.
+pub(crate) fn merge_gitignore(folder: &Path, template_content: &str) -> Result<(), String> {
+    let path = folder.join(".gitignore");
+    if !path.exists() {
+        return write_file(folder, ".gitignore", template_content);
+    }
+    let mut existing =
+        std::fs::read_to_string(&path).map_err(|e| format!("Failed to read .gitignore: {e}"))?;
+    for line in template_content.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || existing.lines().any(|l| l.trim() == trimmed) {
+            continue;
+        }
+        if !existing.is_empty() && !existing.ends_with('\n') {
+            existing.push('\n');
+        }
+        existing.push_str(line);
+        existing.push('\n');
+    }
+    if !existing.is_empty() && !existing.ends_with('\n') {
+        existing.push('\n');
+    }
+    write_file(folder, ".gitignore", existing)
 }
 
 /// **The platform families a template produces**, by its id.
@@ -522,6 +543,7 @@ fn write_package(
             &options.extra_dependencies,
         )
     };
+    let title = window_title(name);
     match template_id {
         "console_app" => {
             let toml = manifest(options.framework, false, false);
@@ -572,7 +594,7 @@ fn write_package(
                 crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
             write_file(folder, "src/main.rs", main_rs)?;
             // A form, like the desktop app: the generated main shows it in the browser.
-            write_starter_form(folder, options.framework)?;
+            write_starter_form(folder, options.framework, &title)?;
         }
         "multi_platform_app" => {
             // A desktop app in every respect -- a form, a window, the crab in
@@ -589,7 +611,7 @@ fn write_package(
             let main_rs =
                 crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
             write_file(folder, "src/main.rs", main_rs)?;
-            write_starter_form(folder, options.framework)?;
+            write_starter_form(folder, options.framework, &title)?;
         }
         "mobile_app" => {
             let mut toml = manifest(options.framework, true, options.use_binding);
@@ -597,7 +619,7 @@ fn write_package(
                 template_id,
             )));
             write_file(folder, "Cargo.toml", toml)?;
-            write_starter_form_sized(folder, options.framework, Some((390.0, 844.0)))?;
+            write_starter_form_sized(folder, options.framework, Some((390.0, 844.0)), &title)?;
         }
         "multiwindow_app" => {
             let toml = manifest(options.framework, true, options.use_binding);
@@ -621,10 +643,10 @@ fn write_package(
             write_game_template(folder, name, &manifest)?;
         }
         "game_pong" => {
-            crate::pong_template::write_pong_template(folder, name, &manifest, &options.answers)?;
+            crate::pong_template::pong_game(&options.answers).write(folder, name, &manifest)?;
         }
         "game_racer" => {
-            crate::racer_template::write_racer_template(folder, name, &manifest, &options.answers)?;
+            crate::racer_template::racer_game(&options.answers).write(folder, name, &manifest)?;
         }
         _ => {
             // gui_app, custom_template, and any fallback
@@ -635,7 +657,7 @@ fn write_package(
                 crawrad_codegen::scaffold::scaffold_main_rs(options.framework, name, template_id);
             write_file(folder, "src/main.rs", main_rs)?;
             if template_id == "gui_app" {
-                write_starter_form(folder, options.framework)?;
+                write_starter_form(folder, options.framework, &title)?;
             } else if let Some(app_rs) =
                 crawrad_codegen::scaffold::scaffold_app_rs(options.framework, name, template_id)
             {
@@ -647,7 +669,11 @@ fn write_package(
     if app_icon {
         write_app_icon(folder)?;
     }
-    patch_group_platform(folder)
+    patch_group_platform(folder)?;
+    // Before the first commit can take the paths. A failure leaves them, the
+    // project builds here all the same, and Generate retries and reports it.
+    let _ = crate::generator::pin_crates(folder);
+    Ok(())
 }
 
 pub(crate) fn starter_game_flow() -> crawrad_game::Flow {
@@ -856,10 +882,11 @@ pub(crate) const APP_BUILD_RS: &str = r#"fn main() {
 fn write_app_icon(folder: &Path) -> Result<(), String> {
     write_file(folder, "build.rs", APP_BUILD_RS)?;
     let title = crate::project_options::read(folder).title;
+    let version = crate::project_options::version_in(folder);
     write_file(
         folder,
         crate::project_options::APP_RC,
-        crate::project_options::app_rc(&title),
+        crate::project_options::app_rc(&title, &version),
     )?;
     let manifest = folder.join(crate::workspace::MANIFEST);
     let mut toml =
@@ -872,22 +899,25 @@ fn write_app_icon(folder: &Path) -> Result<(), String> {
 fn write_starter_form(
     member: &std::path::Path,
     framework: crawrad_codegen::AlvoGerador,
+    title: &str,
 ) -> Result<(), String> {
-    write_starter_form_sized(member, framework, None)
+    write_starter_form_sized(member, framework, None, title)
 }
 
 fn write_starter_form_sized(
     member: &std::path::Path,
     framework: crawrad_codegen::AlvoGerador,
     size: Option<(f32, f32)>,
+    title: &str,
 ) -> Result<(), String> {
     let mut doc = crate::templates::Template::default_template()
         .document(&crawrad_registry::Registry::builtin())
         .ok_or("the blank form template is not in the catalogue")?;
-    if let Some((w, h)) = size
-        && let Some(root) = doc.node_mut(&doc.root.clone())
-    {
-        root.set_rect(crawrad_ir::Rect::new(0.0, 0.0, w, h));
+    if let Some(root) = doc.node_mut(&doc.root.clone()) {
+        if let Some((w, h)) = size {
+            root.set_rect(crawrad_ir::Rect::new(0.0, 0.0, w, h));
+        }
+        root.set_text(title);
     }
     doc.save(member.join("src").join("form_main.crawform"))
         .map_err(|e| format!("Failed to write src/form_main.crawform: {e}"))?;
@@ -1021,7 +1051,8 @@ pub fn structure_preview_with_framework(
     tree
 }
 
-/// Whether built-in template `def` at `idx` matches the active category filter and search query.
+/// Whether built-in template `def` at `idx` is listed: a search looks through
+/// every category (#348), and without one the open category decides.
 pub fn template_matches(
     idx: usize,
     def: &TemplateDef,
@@ -1029,17 +1060,31 @@ pub fn template_matches(
     favorites: &std::collections::HashSet<usize>,
     query: &str,
 ) -> bool {
-    let match_cat = if category_filter == 0 {
+    if !query.is_empty() {
+        return [def.name, def.subtitle, def.description, def.platforms_badge]
+            .iter()
+            .any(|text| text.to_lowercase().contains(query));
+    }
+    if category_filter == 0 {
         favorites.contains(&idx)
     } else {
         template_in_category(category_filter, def)
+    }
+}
+
+#[note("project-template-template-for-search")]
+pub fn template_for_search(selected: usize, query: &str) -> Option<usize> {
+    let query = query.trim().to_lowercase();
+    let none = std::collections::HashSet::new();
+    let listed = |i: usize| {
+        TEMPLATES
+            .get(i)
+            .is_some_and(|def| template_matches(i, def, 0, &none, &query))
     };
-    let match_busca = query.is_empty()
-        || def.name.to_lowercase().contains(query)
-        || def.subtitle.to_lowercase().contains(query)
-        || def.description.to_lowercase().contains(query)
-        || def.platforms_badge.to_lowercase().contains(query);
-    match_cat && match_busca
+    if query.is_empty() || listed(selected) {
+        return Some(selected);
+    }
+    (0..TEMPLATES.len()).find(|&i| listed(i))
 }
 
 #[note("project-template-default-project-name")]
@@ -1050,6 +1095,31 @@ pub fn name_or_default(typed: &str) -> String {
     match typed.trim() {
         "" => DEFAULT_PROJECT_NAME.to_string(),
         n => n.to_string(),
+    }
+}
+
+/// Converts a project name into a human-readable window title for its starter form.
+pub fn window_title(project_name: &str) -> String {
+    let parts: Vec<String> = project_name
+        .split(['-', '_', ' '])
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => {
+                    let mut titled = String::with_capacity(part.len());
+                    titled.extend(first.to_uppercase());
+                    titled.push_str(chars.as_str());
+                    titled
+                }
+                None => String::new(),
+            }
+        })
+        .collect();
+    if parts.is_empty() {
+        "Form1".to_string()
+    } else {
+        parts.join(" ")
     }
 }
 
@@ -1135,6 +1205,17 @@ pub enum Primary {
 }
 
 impl NewProjectDraft {
+    /// Asks again whether the chosen folder can take the project, after the
+    /// name or the folder changed: an unwritable folder, or a workspace
+    /// folder that already has files of its own (a fresh repository does not
+    /// count), refuses before `Create` is pressed.
+    pub fn refresh_folder_refusal(&mut self) {
+        let name = name_or_default(&self.nome);
+        let adding = self.add_to.is_some();
+        self.folder_refusal =
+            crate::workspace::new_project_folder_refusal(self.pasta.as_deref(), &name, adding);
+    }
+
     /// Decides what the primary button does in the current dialog state.
     #[note("project-template-newprojectdraft-primary")]
     pub fn primary(&self) -> Primary {
@@ -1276,6 +1357,13 @@ impl NewProjectDraft {
             answers,
             ..Default::default()
         }
+    }
+
+    #[note("project-template-newprojectdraft-search-finds")]
+    pub fn search_finds(&self) -> bool {
+        self.fonte_templates == 1
+            || self.wizard.is_some()
+            || template_for_search(self.template_selecionado, &self.busca).is_some()
     }
 
     /// Selects template `index`, dropping any open wizard and saved answers.

@@ -3,6 +3,7 @@
 
 pub mod action_tool;
 pub mod android_tool;
+pub mod arguments;
 pub mod audit;
 pub mod capture_tool;
 pub mod cargo_tool;

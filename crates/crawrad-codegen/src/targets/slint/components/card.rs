@@ -82,6 +82,14 @@ impl SlintComponentCodegen for CardCodegen {
         format!("Card {{ {body} }}")
     }
 
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        util::outline_sync(field)
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        util::outline_properties(node, 8)
+    }
+
     fn emit_actions(
         &self,
         // card action doc
@@ -118,25 +126,18 @@ impl SlintComponentCodegen for CardCodegen {
             _ => "",
         };
         let subtitle_esc = util::escape_slint_string(subtitle);
-        let corner_radius = match node.props.get("corner_radius") {
-            Some(Value::Int(i)) => *i,
-            _ => 8,
-        };
         let show_header = !matches!(node.props.get("show_header"), Some(Value::Bool(false)));
         let header_h = if subtitle.is_empty() { 28.0 } else { 42.0 };
         // card child nodes
         let children = super::emit_children(doc, reg, node, "    ")?;
 
         let mut out = util::emit_rectangle_header(node, x, y, w, h)?;
-        let cr_str = util::border_radius_px(node, corner_radius as f32);
-        out.push_str(&format!("            border-radius: {cr_str};\n"));
         // ParentColor: with the switch on the control paints the theme
         // surface and the form behind it reads through; with it off and a
         // real colour, it paints what the designer chose.
         let surface_value = util::surface(node, "Palette.alternate-background");
         out.push_str(&format!("            background: {surface_value};\n"));
-        out.push_str("            border-width: 1px;\n");
-        out.push_str("            border-color: Palette.border;\n");
+        out.push_str(&util::outline_lines(node, &name));
         out.push_str("            clip: true;\n");
         out.push_str(&format!("            visible: {vis};\n"));
         if show_header {

@@ -58,6 +58,27 @@ impl ActiveToast {
     }
 }
 
+/// Windows narrower than this are a phone's, where the toast goes edge to edge.
+const WIDE_WINDOW: f64 = 600.0;
+/// Room beside the text: the paddings, and the action's own.
+const TOAST_SIDES: f64 = 56.0;
+/// A generous width for a letter of the toast's text.
+const TOAST_LETTER: f64 = 7.5;
+
+/// How wide the toast is in a window `window` wide: the whole of it on a phone,
+/// as wide as its text in a larger one, where a bar from edge to edge would hide
+/// the bottom of the screen to say a few words.
+pub fn bar_width(window: f64, text: &str, action: &str) -> f64 {
+    let whole = (window - 28.0).max(80.0);
+    if window < WIDE_WINDOW {
+        return whole;
+    }
+    let letters = text.chars().count() + action.chars().count();
+    (letters as f64 * TOAST_LETTER + TOAST_SIDES)
+        .clamp(344.0, 672.0)
+        .min(whole)
+}
+
 /// Pure single-slot toast queue where a new toast replaces the current one.
 #[derive(Debug, Clone, Default)]
 pub struct ToastQueue {

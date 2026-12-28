@@ -11,6 +11,7 @@ pub fn shape() -> ComponentDesc {
         palette: "Additional",
         prefix: "shp",
         size: (64.0, 64.0),
+        provides: [crate::DRAWING],
         // a graphic control, as in the classic RAD IDE: it takes no focus, so
         // it has no TabOrder
         base: control_props(),

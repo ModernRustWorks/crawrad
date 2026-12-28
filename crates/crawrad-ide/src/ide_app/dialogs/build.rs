@@ -72,7 +72,7 @@ impl IdeApp {
         }
 
         let dlg = self.ui.view(id!(build_dialog.dlg));
-        super::fields::paint(cx, &dlg, &self.build);
+        crawrad_runtime_makepad::dialog_binder::paint(cx, &dlg, &self.build);
         dlg.button(id!(bld_btn_close)).set_text(cx, "Close");
         let is_opts = self.build.page == BuildPage::Options;
         let is_size = self.build.page == BuildPage::Size;
@@ -272,7 +272,7 @@ impl IdeApp {
             self.draw_build(cx);
         }
 
-        if super::fields::take_input(cx, &dlg, actions, &mut self.build) {
+        if crawrad_runtime_makepad::dialog_binder::take_input(cx, &dlg, actions, &mut self.build) {
             self.draw_build(cx);
         }
         if dlg.button(id!(bld_out_copy)).clicked(actions) {

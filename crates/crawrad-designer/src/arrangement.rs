@@ -353,11 +353,11 @@ fn reorder_one_parent(
 }
 
 #[note("arrangement-tab-order")]
-pub fn tab_order(doc: &Document) -> Vec<(NodeId, i64)> {
-    let Some(root) = doc.node(&doc.root) else {
+pub fn tab_order(doc: &Document, parent: &str) -> Vec<(NodeId, i64)> {
+    let Some(parent) = doc.node(parent) else {
         return Vec::new();
     };
-    let mut list: Vec<(NodeId, i64)> = root
+    let mut list: Vec<(NodeId, i64)> = parent
         .children
         .iter()
         .filter_map(|id| {
@@ -379,8 +379,8 @@ pub fn tab_order(doc: &Document) -> Vec<(NodeId, i64)> {
 }
 
 #[note("arrangement-next-tab-order")]
-pub fn next_tab_order(doc: &Document) -> i64 {
-    tab_order(doc)
+pub fn next_tab_order(doc: &Document, parent: &str) -> i64 {
+    tab_order(doc, parent)
         .iter()
         .map(|(_, t)| t + 1)
         .max()
@@ -390,16 +390,16 @@ pub fn next_tab_order(doc: &Document) -> i64 {
 
 #[note("arrangement-normalize-tab-order")]
 pub fn normalize_tab_order(doc: &Document) -> Option<Transaction> {
-    let list = tab_order(doc);
     let mut tx = Transaction::user("Renumber tab order");
-    for (i, (id, current)) in list.iter().enumerate() {
-        let new_val = i as i64;
-        if *current != new_val {
-            tx.push(Command::SetProp {
-                node: id.clone(),
-                key: "tab_order".into(),
-                value: Some(crawrad_ir::Value::Int(new_val)),
-            });
+    for (parent, _) in doc.nodes.iter().filter(|(_, n)| !n.children.is_empty()) {
+        for (new_val, (id, current)) in (0i64..).zip(tab_order(doc, parent)) {
+            if current != new_val {
+                tx.push(Command::SetProp {
+                    node: id,
+                    key: "tab_order".into(),
+                    value: Some(crawrad_ir::Value::Int(new_val)),
+                });
+            }
         }
     }
     (!tx.is_empty()).then_some(tx)
@@ -407,7 +407,7 @@ pub fn normalize_tab_order(doc: &Document) -> Option<Transaction> {
 
 #[note("arrangement-move-tab-order")]
 pub fn move_tab_order(doc: &Document, id: &NodeId, up: bool) -> Option<Transaction> {
-    let list = tab_order(doc);
+    let list = tab_order(doc, doc.parent_of(id)?);
     let pos = list.iter().position(|(i, _)| i == id)?;
     let other = if up {
         pos.checked_sub(1)?

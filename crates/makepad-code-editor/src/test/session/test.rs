@@ -234,3 +234,33 @@ fn text_after_the_line_does_not_wrap_it() {
         "the line's own text must still wrap"
     );
 }
+
+#[test]
+fn paste_preserves_text_without_reindenting_unclosed_delimiters() {
+    let mut s = session("");
+    at(&s, 0, 0);
+    let pasted = "a(\nb\n  c\n";
+    s.paste(Text::from(pasted));
+    s.handle_changes();
+    assert_eq!(s.document().as_text().to_string(), pasted);
+}
+
+#[test]
+fn paste_preserves_yaml_front_matter_indentation() {
+    let mut s = session("");
+    at(&s, 0, 0);
+    let pasted = "---\nmetadata:\n  type: x\n---\n";
+    s.paste_grouped(Text::from(pasted), 1);
+    s.handle_changes();
+    assert_eq!(s.document().as_text().to_string(), pasted);
+}
+
+#[test]
+fn enter_after_opening_brace_indents_new_line() {
+    let mut s = session("fn f() {");
+    at(&s, 0, 8);
+    s.enter();
+    s.handle_changes();
+    assert_eq!(line(&s, 0), "fn f() {");
+    assert_eq!(line(&s, 1), "    ");
+}

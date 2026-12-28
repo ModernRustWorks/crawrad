@@ -73,11 +73,53 @@ pub fn release_disabled_call(
     .to_string()
 }
 
+/// **The form's `active_control` is who has the keyboard**: written, it moves
+/// the keyboard; read, it says where it is. The call that follows
+/// [`release_disabled_call`], and the field of the App it needs.
+pub fn active_control_call(
+    reg: &crawrad_registry::Registry,
+    doc: &Document,
+    emitted: &[&Node],
+) -> Result<(String, &'static str), Erro> {
+    let stops = stops(reg, doc, emitted);
+    if stops.is_empty() {
+        return Ok((String::new(), ""));
+    }
+    let mut names = Vec::new();
+    for (_, _, n) in &stops {
+        names.push(crate::literal(&identificador(n.name())?));
+    }
+    let call = format!(
+        "        crawrad_runtime_makepad::tab_order::active_control(\n\
+         \x20           cx,\n\
+         \x20           &crawrad_tab,\n\
+         \x20           &[{}],\n\
+         \x20           &mut self.crawrad_active,\n\
+         \x20           &mut self.form.base_mut().active_control,\n\
+         \x20       );\n",
+        names.join(", ")
+    );
+    let field = "    /// Who had the keyboard when the form was last told of it.\n\
+                 \x20   #[rust]\n\
+                 \x20   pub crawrad_active: Option<String>,\n";
+    Ok((call, field))
+}
+
+/// `call`, of [`active_control_call`], in a form that hears who has the focus:
+/// when the form leaves the keyboard with nobody, the one that had it is told.
+pub fn and_leave(call: &str) -> String {
+    let Some(call) = call.trim().strip_suffix(';') else {
+        return String::new();
+    };
+    format!("        if {call} {{\n            self.crawrad_focus.leave();\n        }}\n")
+}
+
 #[note("targets-makepad-tab-order-tab-key-call")]
 pub fn tab_key_call(
     reg: &crawrad_registry::Registry,
     doc: &Document,
     emitted: &[&Node],
+    hosts_pages: bool,
 ) -> Result<String, Erro> {
     let stops = stops(reg, doc, emitted);
     if stops.is_empty() {
@@ -107,8 +149,9 @@ pub fn tab_key_call(
         } else {
             "false".to_string()
         };
-        let effective = reg.effective_class(&n.class);
-        let widget_expr = components::for_class(effective)
+        let component = components::for_class(reg.effective_class(&n.class));
+        let selects = component.is_some_and(|c| c.selects_its_text());
+        let widget_expr = component
             .and_then(|c| c.focus_path(doc, n, &f))
             .unwrap_or_else(|| {
                 format!(
@@ -118,15 +161,21 @@ pub fn tab_key_call(
             });
         list.push_str(&format!(
             "            // TabOrder {}\n\
-             \x20           ({on}, {keeps}, {widget_expr}),\n",
+             \x20           ({on}, {keeps}, {selects}, {widget_expr}),\n",
             tab_places::literal(place)
         ));
     }
+    // a form shown in a Panel walks its own controls while one of them is in use
+    let on_page = if hosts_pages {
+        "!crawrad_runtime_makepad::pages::has_keyboard(cx) && "
+    } else {
+        ""
+    };
     Ok(format!(
         "        // Tab walks the controls in TabOrder; the control that\n\
          \x20       // takes the focus does not take the key as well.\n\
          \x20       let crawrad_tab = [\n{list}\x20       ];\n\
-         \x20       if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {{\n\
+         \x20       if {on_page}crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {{\n\
          \x20           return;\n\
          \x20       }}\n"
     ))

@@ -15,6 +15,8 @@ pub struct FormBase {
     pub height: f32,
     pub key_preview: bool,
     pub modal_result: ModalResult,
+    /// The control that has the keyboard, by its name. In a Makepad project,
+    /// write it to move the keyboard there, or `None` to leave it with nobody.
     pub active_control: Option<String>,
 }
 

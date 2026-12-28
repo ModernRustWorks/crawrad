@@ -6,16 +6,11 @@ use crate::identificador;
 use crate::targets::makepad::layout;
 use crawrad_ir::{Document, Node};
 
-/// What this class paints behind the children it holds (#33): the
-/// floating label's patch is cut out of exactly this colour, so the
-/// emitter below and `fills_background` must never drift apart.
-pub const BACKGROUND: &str = "(CRAWRAD_COLOR_SURFACE_ALT)";
-
 pub struct GroupBoxCodegen;
 
 impl MakepadComponentCodegen for GroupBoxCodegen {
     fn fills_background(&self, node: &Node) -> Option<String> {
-        super::codegen::own_colour_or(node, BACKGROUND)
+        super::codegen::own_colour(node)
     }
 
     fn class(&self) -> &'static str {
@@ -91,8 +86,8 @@ pub fn emit_default(node: &Node) -> String {
     format!("GroupBox {{ {body} }}")
 }
 
-pub fn emit_sync(_doc: &Document, _node: &Node, _field: &str) -> String {
-    String::new()
+pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
+    format!("        self.ui.widget(id!({field}.title)).set_text(cx, &self.form.{field}.text);\n")
 }
 
 pub fn emit_actions(
@@ -133,9 +128,8 @@ pub fn emit_dsl(
          \x20               width: {w}, height: {h}\n\
          \x20               flow: Overlay\n\
          \x20               show_bg: true\n\
-         \x20               draw_bg: {{ color: {BACKGROUND} }}\n\
-         \x20               title = <Label> {{\n\
-         \x20                   margin: {{left: 8.0, top: 4.0}}\n\
+         \x20               draw_bg: {{ color: #0000 }}\n\
+         \x20               title = <CrawradGroupFrame> {{\n\
          \x20                   text: \"{caption_esc}\"\n\
          \x20               }}\n"
     ));

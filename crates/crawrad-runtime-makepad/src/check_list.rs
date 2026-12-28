@@ -38,7 +38,7 @@ pub fn effective_font_size(look_font: f32, phone: bool) -> f32 {
     }
 }
 
-fn style_row(cx: &mut Cx, row: &WidgetRef, look_font: f32, phone: bool) {
+fn style_row(cx: &mut Cx, row: &WidgetRef, look: ListLook, phone: bool) {
     let h = row_height(phone);
     let (box_size, label_left) = if phone { (20.0, 22.0) } else { (14.0, 13.0) };
     row.apply_over(
@@ -49,20 +49,22 @@ fn style_row(cx: &mut Cx, row: &WidgetRef, look_font: f32, phone: bool) {
             label_walk: { margin: { left: (label_left) } }
         },
     );
-    crate::look::font_size(cx, row, effective_font_size(look_font, phone));
+    crate::look::font_size(cx, row, effective_font_size(look.font_size, phone));
+    crate::faces::apply(cx, row, look.face);
 }
 
 live_design! {
     link widgets;
     use link::widgets::*;
     use link::theme::*;
+    use crate::borderless::*;
 
     pub CrawradCheckListBoxBase = {{CrawradCheckListBox}} {}
 
     pub CrawradCheckListBox = <CrawradCheckListBoxBase> {
         width: Fill, height: Fill,
         show_bg: true,
-        draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
+        draw_bg: <CrawradEdgedFill> { color: (CRAWRAD_COLOR_INPUT_BG) }
         draw_detail: {
             color: (CRAWRAD_COLOR_TAB_INACTIVE_FG)
             text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }
@@ -205,7 +207,7 @@ impl Widget for CrawradCheckListBox {
                     let stamp = (self.look_epoch, phone);
                     if !existed || self.styled.get(&i) != Some(&stamp) {
                         self.styled.insert(i, stamp);
-                        style_row(cx, &row, self.look.font_size, phone);
+                        style_row(cx, &row, self.look, phone);
                     }
                     let check = row.as_check_box();
                     check.set_text(text);

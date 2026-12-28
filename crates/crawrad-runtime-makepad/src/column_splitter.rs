@@ -44,6 +44,7 @@ pub struct CrawradColumnSplitter {
     #[redraw]
     #[live]
     draw_line: DrawColor,
+    #[area]
     #[rust]
     area: Area,
     /// The column width the owner shows now.

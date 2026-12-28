@@ -52,6 +52,7 @@ pub mod settings;
 pub mod snippet;
 pub mod source_control_view;
 pub mod str;
+pub mod tab_strip;
 pub mod term_sessions;
 pub mod terminal_keys;
 pub mod terminal_view;
@@ -199,3 +200,7 @@ mod data_tree_view_test;
 #[cfg(test)]
 #[path = "test/data_grid_view/test.rs"]
 mod data_grid_view_test;
+
+#[cfg(test)]
+#[path = "test/text_line_endings/test.rs"]
+mod text_line_endings_test;

@@ -64,6 +64,7 @@ pub use rows::CHILD;
 
 use rows::caption::Caption;
 use rows::file::File;
+use rows::flow::Flow;
 use rows::form::Form;
 use rows::group::{GroupName, GroupPath};
 use rows::legend::Legend;
@@ -98,6 +99,10 @@ pub const CAPTION_WORKSPACE: &str = "Workspace";
 
 #[note("explorer-caption-forms")]
 pub const CAPTION_FORMS: &str = "Forms";
+
+/// The caption above the game flow of a member.
+#[note("explorer-caption-game")]
+pub const CAPTION_GAME: &str = "Game";
 
 #[note("explorer-caption-legend")]
 pub const CAPTION_LEGEND: &str = "What the badges mean";
@@ -465,6 +470,17 @@ fn member_body(out: &mut Vec<Row>, m: &model::MemberNode, view: &View, lines: &[
                 view.document.is_some_and(|d| model::same_location(d, f)),
             )));
         }
+    } else {
+        let flows = workspace::member_flows(&m.folder);
+        if !flows.is_empty() {
+            out.push(Box::new(Caption::new(CAPTION_GAME, CHILD)));
+            for f in &flows {
+                out.push(Box::new(Flow::new(f, model::name_of(f))));
+            }
+            let game = model::game_lines(&m.folder);
+            push_member_file_rows(out, &m.folder, view, &game);
+            return;
+        }
     }
 
     // **The decision is not taken here.** `member_files` answers "may
@@ -474,8 +490,15 @@ fn member_body(out: &mut Vec<Row>, m: &model::MemberNode, view: &View, lines: &[
     // another.
     let lines = match model::member_files(m, view.plan, lines, !forms.is_empty()) {
         Ok(l) => l,
+        // No plan to say who owns what: the files are still there, and the
+        // Explorer shows them (#409). The sentence only when there is none.
         Err(model::Silence::Phrase(s)) => {
-            out.push(Box::new(Note::new(s, false, CHILD)));
+            let plain = model::plain_lines(&m.folder);
+            if plain.is_empty() {
+                out.push(Box::new(Note::new(s, false, CHILD)));
+            } else {
+                push_member_file_rows(out, &m.folder, view, &plain);
+            }
             return;
         }
         Err(model::Silence::CannotPlan(e)) => {
@@ -486,9 +509,12 @@ fn member_body(out: &mut Vec<Row>, m: &model::MemberNode, view: &View, lines: &[
             )));
             return;
         }
-        Err(model::Silence::Empty) => return,
     };
 
+    push_member_file_rows(out, &m.folder, view, lines);
+}
+
+fn push_member_file_rows(out: &mut Vec<Row>, member: &Path, view: &View, lines: &[model::Line]) {
     out.push(Box::new(Summary::new(model::summary(lines), CHILD)));
 
     // Grouped by folder and nothing more: one level of grouping says where the
@@ -499,11 +525,11 @@ fn member_body(out: &mut Vec<Row>, m: &model::MemberNode, view: &View, lines: &[
         let dir = l.path.parent().unwrap_or(Path::new("")).to_path_buf();
         if folder.as_deref() != Some(dir.as_path()) {
             if let Some(label) = model::folder_label(&dir) {
-                out.push(Box::new(Caption::new(label, CHILD)));
+                out.push(Box::new(Caption::new(label, CHILD).at(dir.clone())));
             }
             folder = Some(dir);
         }
-        let that_path = m.folder.join(&l.path);
+        let that_path = member.join(&l.path);
         let problems = Problems::of(view.problems, &that_path);
         let unsaved = view.unsaved.contains(&problems::key(&that_path));
         let file = File::new(&l.path, l.state, l.owner, CHILD)
@@ -620,6 +646,7 @@ pub fn sample_rows() -> Vec<Row> {
             "form_main.crawform",
             true,
         )),
+        Box::new(Flow::new(Path::new("game.crawflow"), "game.crawflow")),
         Box::new(Summary::new("1 file", CHILD)),
         Box::new(Section::new(CAPTION_LEGEND, false, ACTION_TOGGLE_LEGEND)),
         Box::new(Section::new(CAPTION_LEGEND, true, ACTION_TOGGLE_LEGEND)),
@@ -653,6 +680,12 @@ pub fn sample_rows() -> Vec<Row> {
     ]
 }
 
+/// `p` as it is read from `base`, for the clipboard; whole when it is outside.
+pub fn relative_text(base: Option<&Path>, p: &Path) -> String {
+    let inside = base.and_then(|b| p.strip_prefix(b).ok());
+    inside.unwrap_or(p).display().to_string()
+}
+
 /// `p` joined to `base` when relative.
 pub fn resolve_path(base: Option<&Path>, p: &Path) -> PathBuf {
     let base = base.unwrap_or_else(|| Path::new("."));
@@ -678,17 +711,6 @@ pub fn target_folder(base: Option<&Path>, p: Option<&Path>) -> PathBuf {
         let base = resolve_path(base, Path::new(""));
         let src = base.join("src");
         if src.exists() { src } else { base }
-    }
-}
-
-/// Deletes a file or a whole folder.
-pub fn delete_path(target: &Path) -> std::io::Result<()> {
-    if target.is_file() {
-        std::fs::remove_file(target)
-    } else if target.is_dir() {
-        std::fs::remove_dir_all(target)
-    } else {
-        Ok(())
     }
 }
 

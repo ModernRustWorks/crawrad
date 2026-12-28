@@ -19,7 +19,7 @@
 
 use std::collections::BTreeMap;
 
-use crawrad_ir::{NodeId, Rect as RectIr};
+use crawrad_ir::{NodeId, Rect as RectIr, Value};
 use makepad_widgets::Rect;
 
 use crate::MakepadCtl;
@@ -36,15 +36,57 @@ pub fn text_color(c: &MakepadCtl) -> [f32; 4] {
     }
 }
 
+#[note("components-drawing-own-color")]
+pub fn own_color(c: &MakepadCtl) -> Option<[f32; 4]> {
+    if matches!(c.props.get("parent_color"), Some(Value::Bool(false))) {
+        color_of(c, "color")
+    } else {
+        None
+    }
+}
+
+/// What a control fills itself with: the colour chosen for it, or the theme's.
+pub fn fill_of(c: &MakepadCtl, theme: [f32; 4]) -> [f32; 4] {
+    own_color(c).unwrap_or(theme)
+}
+
+#[note("components-drawing-color-of")]
+pub fn color_of(c: &MakepadCtl, key: &str) -> Option<[f32; 4]> {
+    match c.props.get(key) {
+        Some(Value::Color(own)) if own.a > 0 => {
+            Some([own.r, own.g, own.b, own.a].map(|channel| f32::from(channel) / 255.0))
+        }
+        _ => None,
+    }
+}
+
+#[note("components-drawing-measure-of")]
+pub fn measure_of(c: &MakepadCtl, key: &str, default: i64) -> f32 {
+    match c.props.get(key) {
+        Some(Value::Int(i)) => (*i).max(0) as f32,
+        _ => default.max(0) as f32,
+    }
+}
+
 #[note("components-drawing-scene")]
 pub struct Scene<'a> {
     todos: &'a BTreeMap<NodeId, MakepadCtl>,
+    paper: [f32; 4],
 }
 
 impl<'a> Scene<'a> {
     #[note("components-drawing-scene-new")]
     pub fn new(todos: &'a BTreeMap<NodeId, MakepadCtl>) -> Self {
-        Self { todos }
+        Self {
+            todos,
+            paper: MAKEPAD_PAPER,
+        }
+    }
+
+    /// The same scene on a form of the colour `paper`.
+    pub fn on_paper(mut self, paper: [f32; 4]) -> Self {
+        self.paper = paper;
+        self
     }
 
     #[note("components-drawing-scene-ctl")]
@@ -99,11 +141,11 @@ impl<'a> Scene<'a> {
             // painted a background would have had to remember a list it does
             // not own.
             if let Some(fill) = crate::components::desenho_de(&parent.class).fills_background() {
-                return fill;
+                return own_color(parent).unwrap_or(fill);
             }
             id = parent.base.parent.clone();
         }
-        crate::components::comum::MAKEPAD_PAPER
+        self.paper
     }
 
     #[note("components-drawing-scene-children-of-class")]
@@ -139,6 +181,12 @@ pub trait ComponentDrawing: Sync {
     #[note("components-drawing-componentdrawing-draw")]
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene);
 
+    /// The size the app's widget writes in when nobody chose a font, for a
+    /// class that does not write in the theme's.
+    fn own_points(&self) -> Option<f32> {
+        None
+    }
+
     #[note("components-drawing-componentdrawing-clips-to-own-box")]
     fn clips_to_own_box(&self) -> bool {
         true
@@ -167,7 +215,7 @@ pub trait ComponentDrawing: Sync {
 
     /// **How far above its own box this class draws, in px** (#33).
     ///
-    /// Zero for everything but the three text fields, whose floating label
+    /// Zero for everything but the boxed fields, whose floating label
     /// sits ON the top border and so half outside the rectangle. The clip of
     /// the box's own content ([`crate::canvas::content_clip_of`]) grows by
     /// this much, and only upward: a field goes on cutting its content at its
@@ -187,10 +235,8 @@ pub trait ComponentDrawing: Sync {
     ///
     /// The switch is here, and not a list of class names somewhere, because
     /// it has to say the same thing as the GENERATOR: a class that paints a
-    /// label the application will not show makes the canvas lie (#582). That
-    /// is why the `DateTimePicker` answers `false` today even though it draws
-    /// through [`crate::components::edit::draw_text_box`] — it has an
-    /// emitter of its own, with no label in it yet (#184).
+    /// label the application will not show makes the canvas lie (#582), and
+    /// one that paints it and answers `false` has it cut at the box's edge.
     #[note("components-drawing-componentdrawing-carries-floating-label")]
     fn carries_floating_label(&self) -> bool {
         false

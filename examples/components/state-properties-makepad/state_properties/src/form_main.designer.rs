@@ -9,7 +9,10 @@ const _: &str = CRAWRAD_GENERATED_BY;
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
 use makepad_widgets::KeyCode;
+use crate::form_main::FormMainData;
+use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::combo_box::CrawradComboBoxWidgetRefExt;
+use crawrad_runtime_makepad::slider::SlidByHand;
 use crawrad_runtime_makepad::list::CrawradListBoxWidgetRefExt;
 use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
 use crawrad_runtime_makepad::list_view::CrawradListViewWidgetRefExt;
@@ -18,6 +21,7 @@ use crawrad_runtime_makepad::multi_select::CrawradMultiSelectWidgetRefExt;
 use crawrad_runtime_makepad::chips::CrawradChipsWidgetRefExt;
 use crawrad_runtime_makepad::glyph::Shown as CrawradGlyphShown;
 use crawrad_runtime_makepad::picture::Shown as CrawradPictureShown;
+use crawrad_runtime_makepad::picture::FrameShown as CrawradFrameShown;
 use crawrad_runtime_makepad::card::CrawradFormCardWidgetRefExt;
 use crawrad_runtime_makepad::drawer::CrawradScrimWidgetRefExt;
 use crawrad_runtime_makepad::breadcrumb::CrawradBreadcrumbWidgetRefExt;
@@ -30,6 +34,13 @@ use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter a
 const CRAWRAD_FORM_FONT_SIZE: f32 = 0.0;
 /// The form's text colour, the same way; alpha 0 = the theme's.
 const CRAWRAD_FORM_FONT_COLOR: [u8; 4] = [0, 0, 0, 0];
+
+/// The family the form's font names, for a control whose `ParentFont` is on.
+const CRAWRAD_FORM_FONT_NAME: &str = "";
+/// The form's font is bold, for a control whose `ParentFont` is on.
+const CRAWRAD_FORM_FONT_BOLD: bool = false;
+/// The form's font is italic, the same way.
+const CRAWRAD_FORM_FONT_ITALIC: bool = false;
 // This file is EMITTED VERBATIM into the user's project. Everything in it —
 // comments included — ends up in front of whoever opens the generated code, so
 // it is English from the first line (ADR 0030). The house rationale, in
@@ -217,6 +228,13 @@ impl From<Color> for [u8; 4] {
     /// The four bytes, in the order a `Canvas` takes a colour.
     fn from(c: Color) -> Self {
         [c.r, c.g, c.b, c.a]
+    }
+}
+
+impl From<[u8; 4]> for Color {
+    /// Red, green, blue and alpha.
+    fn from([r, g, b, a]: [u8; 4]) -> Self {
+        Self::rgba(r, g, b, a)
     }
 }
 
@@ -600,15 +618,32 @@ impl FromStr for Font {
 // 4. every type must be public and every method must be documented in English;
 // 5. no Portuguese anywhere in this file -- the user reads the code we emit.
 
-/// A graphic picture asset holding binary or vector data.
+/// Raw 32-bit BGRA pixel buffer for a live image frame.
+///
+/// Each `u32` is one pixel in `0xAARRGGBB` format (memory order `B, G, R, A` on
+/// little-endian targets), stored in top-down row order with no row padding,
+/// such that `bgra.len() == width as usize * height as usize`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct Pixels {
+    /// Frame width in pixels.
+    pub width: u32,
+    /// Frame height in pixels.
+    pub height: u32,
+    /// Pixel data in `0xAARRGGBB` order (`B, G, R, A` in memory), top-down, unpadded.
+    pub bgra: Vec<u32>,
+}
+
+/// A graphic picture asset holding binary or vector data, or a live pixel frame.
 ///
 /// Corresponds to the classic RAD `TPicture` / graphic holder.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, PartialEq, Eq, Hash, Default)]
 pub struct Picture {
     /// Raw binary data of the graphic asset.
     pub bytes: Vec<u8>,
     /// Optional resource path or file source name.
     pub source: Option<String>,
+    frame: Option<std::sync::Arc<Pixels>>,
+    frame_version: u64,
 }
 
 impl Picture {
@@ -617,23 +652,91 @@ impl Picture {
         Self {
             bytes: Vec::new(),
             source: None,
+            frame: None,
+            frame_version: 0,
         }
+    }
+
+    /// Creates a picture holder from raw encoded bytes and an optional source name.
+    pub const fn new(bytes: Vec<u8>, source: Option<String>) -> Self {
+        Self {
+            bytes,
+            source,
+            frame: None,
+            frame_version: 0,
+        }
+    }
+
+    /// Attaches a source name to this picture.
+    pub fn with_source(mut self, source: impl Into<String>) -> Self {
+        self.source = Some(source.into());
+        self
     }
 
     /// Whether this picture holds no graphic data.
     pub fn is_empty(&self) -> bool {
-        self.bytes.is_empty()
+        self.bytes.is_empty() && self.frame.is_none()
     }
 
     /// Raw byte slice of the image.
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
+
+    /// Stores a live pixel frame and advances the frame version (wrapping).
+    ///
+    /// If `bgra.len() != width as usize * height as usize`, it stores nothing
+    /// and does not panic.
+    pub fn set_pixels(&mut self, width: u32, height: u32, bgra: Vec<u32>) {
+        let Some(expected) = (width as usize).checked_mul(height as usize) else {
+            return;
+        };
+        if bgra.len() != expected {
+            return;
+        }
+        self.frame = Some(std::sync::Arc::new(Pixels {
+            width,
+            height,
+            bgra,
+        }));
+        self.frame_version = self.frame_version.wrapping_add(1);
+    }
+
+    /// Drops any live pixel frame and advances the frame version (wrapping).
+    pub fn clear_pixels(&mut self) {
+        self.frame = None;
+        self.frame_version = self.frame_version.wrapping_add(1);
+    }
+
+    /// Returns the live pixel frame as `(width, height, version, bgra)`, if any.
+    pub fn frame(&self) -> Option<(u32, u32, u64, &[u32])> {
+        self.frame
+            .as_deref()
+            .map(|p| (p.width, p.height, self.frame_version, p.bgra.as_slice()))
+    }
+}
+
+impl std::fmt::Debug for Picture {
+    /// Says which picture it is, not each of its bytes: how many, and their digest.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use std::hash::{Hash, Hasher};
+        let mut digest = std::hash::DefaultHasher::new();
+        self.bytes.hash(&mut digest);
+        f.debug_struct("Picture")
+            .field("source", &self.source)
+            .field("bytes", &self.bytes.len())
+            .field("digest", &digest.finish())
+            .field("frame", &self.frame.as_ref().map(|p| (p.width, p.height)))
+            .field("frame_version", &self.frame_version)
+            .finish()
+    }
 }
 
 impl std::fmt::Display for Picture {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let Some(src) = &self.source {
+        if let Some(frame) = &self.frame {
+            write!(f, "(Pixels: {}x{})", frame.width, frame.height)
+        } else if let Some(src) = &self.source {
             write!(f, "(Picture: {})", src)
         } else if self.is_empty() {
             write!(f, "(None)")
@@ -654,12 +757,19 @@ impl std::str::FromStr for Picture {
         Ok(Self {
             bytes: Vec::new(),
             source: Some(trimmed.to_string()),
+            frame: None,
+            frame_version: 0,
         })
     }
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Button {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -675,6 +785,11 @@ pub struct Button {
 
 #[derive(Debug, Clone, Default)]
 pub struct Label {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -695,6 +810,11 @@ pub struct Label {
 
 #[derive(Debug, Clone, Default)]
 pub struct Image {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub hint: String,
@@ -707,10 +827,16 @@ pub struct Image {
     pub center: bool,
     pub auto_size: bool,
     pub transparent: bool,
+    pub corner_radius: i64,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct Edit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -733,6 +859,11 @@ pub struct Edit {
 
 #[derive(Debug, Clone, Default)]
 pub struct MaskEdit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -756,6 +887,11 @@ pub struct MaskEdit {
 
 #[derive(Debug, Clone, Default)]
 pub struct Memo {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub lines: Strings,
@@ -777,6 +913,11 @@ pub struct Memo {
 
 #[derive(Debug, Clone, Default)]
 pub struct CheckBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub checked: bool,
@@ -795,6 +936,11 @@ pub struct CheckBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct RadioButton {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub checked: bool,
@@ -810,6 +956,11 @@ pub struct RadioButton {
 
 #[derive(Debug, Clone, Default)]
 pub struct RadioGroup {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -827,6 +978,11 @@ pub struct RadioGroup {
 
 #[derive(Debug, Clone, Default)]
 pub struct ColorBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -861,6 +1017,11 @@ const CRAWRAD_STANDARD_COLORS: [(&str, Color); 16] = [
 
 #[derive(Debug, Clone, Default)]
 pub struct ComboBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub selected: Option<usize>,
@@ -882,6 +1043,11 @@ pub struct ComboBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct DateTimePicker {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -902,6 +1068,11 @@ pub struct DateTimePicker {
 
 #[derive(Debug, Clone, Default)]
 pub struct ListBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub selected: Option<usize>,
@@ -921,6 +1092,11 @@ pub struct ListBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct ListView {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -963,6 +1139,11 @@ pub struct ListColumn {
 
 #[derive(Debug, Clone, Default)]
 pub struct Grid {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub hint: String,
@@ -988,6 +1169,11 @@ pub struct Grid {
 
 #[derive(Debug, Clone, Default)]
 pub struct Panel {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -996,6 +1182,8 @@ pub struct Panel {
     pub cursor: Cursor,
     pub popup_menu: String,
     pub border_width: i64,
+    pub border_color: Color,
+    pub corner_radius: i64,
     pub font: Font,
     pub parent_font: bool,
     pub color: Color,
@@ -1004,6 +1192,11 @@ pub struct Panel {
 
 #[derive(Debug, Clone, Default)]
 pub struct GroupBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -1019,6 +1212,11 @@ pub struct GroupBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct PageControl {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub active_page: usize,
@@ -1052,6 +1250,11 @@ pub struct Timer {
 
 #[derive(Debug, Clone, Default)]
 pub struct ScrollBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub position: f32,
@@ -1067,6 +1270,11 @@ pub struct ScrollBar {
 
 #[derive(Debug, Clone, Default)]
 pub struct ScrollBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub auto_scroll: bool,
@@ -1083,6 +1291,11 @@ pub struct ScrollBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct TreeView {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub selected: Option<usize>,
@@ -1114,6 +1327,11 @@ self.collapsed.insert(idx);
 
 #[derive(Debug, Clone, Default)]
 pub struct BitBtn {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1125,10 +1343,19 @@ pub struct BitBtn {
     pub kind: String,
     pub glyph: Picture,
     pub num_glyphs: i64,
+    pub font: Font,
+    pub parent_font: bool,
+    pub color: Color,
+    pub parent_color: bool,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct SpeedButton {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1143,10 +1370,17 @@ pub struct SpeedButton {
     pub down: bool,
     pub group_index: i64,
     pub allow_all_up: bool,
+    pub font: Font,
+    pub parent_font: bool,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct SpinEdit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1165,6 +1399,11 @@ pub struct SpinEdit {
 
 #[derive(Debug, Clone, Default)]
 pub struct Toggle {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1180,6 +1419,11 @@ pub struct Toggle {
 
 #[derive(Debug, Clone, Default)]
 pub struct LinkLabel {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1194,6 +1438,11 @@ pub struct LinkLabel {
 
 #[derive(Debug, Clone, Default)]
 pub struct Bevel {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1206,6 +1455,11 @@ pub struct Bevel {
 
 #[derive(Debug, Clone, Default)]
 pub struct Badge {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1224,6 +1478,11 @@ pub struct Badge {
 
 #[derive(Debug, Clone, Default)]
 pub struct Card {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1233,6 +1492,8 @@ pub struct Card {
     pub text: String,
     pub subtitle: String,
     pub corner_radius: i64,
+    pub border_width: i64,
+    pub border_color: Color,
     pub elevation: i64,
     pub show_header: bool,
     pub font: Font,
@@ -1243,6 +1504,11 @@ pub struct Card {
 
 #[derive(Debug, Clone, Default)]
 pub struct Drawer {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1262,6 +1528,11 @@ pub struct Drawer {
 
 #[derive(Debug, Clone, Default)]
 pub struct CategoryPanel {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1276,6 +1547,11 @@ pub struct CategoryPanel {
 
 #[derive(Debug, Clone, Default)]
 pub struct Chips {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1294,6 +1570,11 @@ pub struct Chips {
 
 #[derive(Debug, Clone, Default)]
 pub struct Breadcrumb {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1314,6 +1595,11 @@ pub struct Breadcrumb {
 
 #[derive(Debug, Clone, Default)]
 pub struct Pagination {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1333,6 +1619,11 @@ pub struct Pagination {
 
 #[derive(Debug, Clone, Default)]
 pub struct MultiSelect {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1352,6 +1643,11 @@ pub struct MultiSelect {
 
 #[derive(Debug, Clone, Default)]
 pub struct CheckListBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1369,6 +1665,11 @@ pub struct CheckListBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct ToolBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1384,6 +1685,11 @@ pub struct ToolBar {
 
 #[derive(Debug, Clone, Default)]
 pub struct StatusBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1407,6 +1713,11 @@ pub struct StatusPanel {
 
 #[derive(Debug, Clone, Default)]
 pub struct ProgressBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1434,6 +1745,11 @@ impl ProgressBar {
 
 #[derive(Debug, Clone, Default)]
 pub struct TrackBar {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1450,6 +1766,11 @@ pub struct TrackBar {
 
 #[derive(Debug, Clone, Default)]
 pub struct PaintBox {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1460,6 +1781,11 @@ pub struct PaintBox {
 
 #[derive(Debug, Clone, Default)]
 pub struct Shape {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1474,6 +1800,11 @@ pub struct Shape {
 
 #[derive(Debug, Clone, Default)]
 pub struct Splitter {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub enabled: bool,
     pub visible: bool,
     pub hint: String,
@@ -1494,6 +1825,9 @@ live_design! {
     use link::theme::*;
     use makepad_draw::shader::std::*;
 
+    // the bold and italic fonts, loaded with the application
+    AppFaces = <CrawradFaces> {}
+
     App = {{App}} {
         ui: <Window> {
             window: {inner_size: vec2(1580.0, 872.0), title: "Form1"},
@@ -1505,7 +1839,7 @@ live_design! {
             // the SYSTEM title, this is the label Makepad paints.
             // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow
             // window it leaves no room and the title is not drawn at all.
-            caption_bar = { caption_label = { label = { text: "Form1", margin: {left: 0} } } },
+            caption_bar = { caption_label = { label = { text: "Form1", margin: {left: 0} } }, windows_buttons = { max = <CrawradCaptionMax> {}, close = <CrawradCaptionClose> {} } },
             pass: {clear_color: (CRAWRAD_COLOR_FORM_BG)},
             body = <View> {
                 flow: Overlay,
@@ -1517,17 +1851,17 @@ live_design! {
                     show_scroll_y: true,
                 }
 
-            btn_enabled = <Button> {
+            btn_enabled = <CrawradButton> {
                 margin: {left: 20, top: 16}
                 width: 150, height: 32
                 text: "Toggle enabled"
             }
-            button2 = <Button> {
+            button2 = <CrawradButton> {
                 margin: {left: 180, top: 16}
                 width: 150, height: 32
                 text: "Toggle visible"
             }
-            button3 = <Button> {
+            button3 = <CrawradButton> {
                 margin: {left: 340, top: 16}
                 width: 150, height: 32
                 text: "Toggle readonly"
@@ -1537,6 +1871,7 @@ live_design! {
                 width: 230, height: 44
                 label1_text = <Label> {
                     width: Fill, height: Fill
+                    padding: 0
                     text: "label1"
                 }
             }
@@ -1555,6 +1890,7 @@ live_design! {
                 memo1 = <TextInput> {
                     margin: {left: 540, top: 706}
                     width: 230, height: 90
+                    padding: { left: 6.0, right: 6.0 }
                     empty_text: ""
                     text: "Line1\nLine2\nLine3"
                 }
@@ -1589,12 +1925,13 @@ live_design! {
             combo_box1 = <CrawradComboBox> {
                 margin: {left: 280, top: 612}
                 width: 230, height: 44
+                text_margin: 6.0, text_input: { padding: { left: 6.0 } }
             }
             check_box1 = <View> {
                 margin: {left: 800, top: 70}
                 width: 230, height: 44
                 flow: Right, align: { y: 0.5 }
-                check_box1_lead = <Label> { width: 0.0, text: "" }
+                check_box1_lead = <Label> { width: 0.0, margin: 0.0, padding: 0.0, text: "" }
                 check_box1_box = <CheckBox> {
                     width: Fill
                     text: "check_box1"
@@ -1604,13 +1941,13 @@ live_design! {
                 width: Fit, height: Fit
                 radio_button1 = <RadioButton> {
                     margin: {left: 1060, top: 435}
-                    width: 230, height: 44
+                    width: 230, height: 44, align: { y: 0.5 }
                     text: "radio_button1"
                 }
             }
             toggle1 = <Toggle> {
                 margin: {left: 20, top: 194}
-                width: 230, height: 44
+                width: 230, height: 44, align: { y: 0.5 }
                 text: "Toggle"
             }
             track_bar1_vis = <View> {
@@ -1619,20 +1956,21 @@ live_design! {
                     margin: {left: 280, top: 674}
                     width: 230, height: 44,
                     text: "", precision: 0,
-                    min: 0.0, max: 10.0, step: 1.0, default: 0.0,
+                    min: 0.0, max: 10.0, step: 0.0, default: 0.0,
                     axis: Horizontal,
+                    text_input: { width: 0.0, height: 0.0, empty_text: "", draw_text: { color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000, color_empty: #0000, color_empty_hover: #0000 } }
                 }
             }
             progress_bar1 = <View> {
                 margin: {left: 800, top: 132}
                 width: 230, height: 44,
-                align: { x: 0.0, y: 1.0 },
                 show_bg: true,
-                draw_bg: { color: (CRAWRAD_COLOR_PROGRESS_TRACK) },
+                padding: 1.0,
+                draw_bg: <CrawradEdgedFill> { color: (CRAWRAD_COLOR_PROGRESS_TRACK), edge_color: (CRAWRAD_COLOR_BORDER) },
                 bar = <View> {
-                    width: 0.0, height: Fill,
+                    width: Fill, height: Fill,
                     show_bg: true,
-                    draw_bg: { color: #007acc }
+                    draw_bg: <CrawradProgressFill> { color: #007acc }
                 }
             }
             scroll_bar1 = <View> {
@@ -1641,12 +1979,17 @@ live_design! {
                 flow: Right
                 show_bg: true
                 draw_bg: { color: (CRAWRAD_COLOR_SCROLLBAR_BG) }
-                btn_prev = <Button> {
+                prev_cell = <View> {
                     width: 16.0, height: Fill
-                    margin: 0.0, padding: 0.0
-                    align: {x: 0.5, y: 0.5}
-                    draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
-                    text: "<"
+                    flow: Overlay, align: {x: 0.5, y: 0.5}
+                    btn_prev = <Button> {
+                        width: Fill, height: Fill
+                        margin: 0.0, padding: 0.0
+                        align: {x: 0.5, y: 0.5}
+                        draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
+                        text: ""
+                    }
+                    prev_icon = <CrawradIconChevronLeft> { }
                 }
                 track = <View> {
                     width: Fill, height: Fill
@@ -1655,33 +1998,42 @@ live_design! {
                     show_bg: true
                     draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
                     thumb = <View> {
-                        width: 32.0, height: Fill
+                        width: 59.4, height: Fill
                         show_bg: true
                         draw_bg: { color: (CRAWRAD_COLOR_SCROLL_BORDER) }
                     }
                 }
-                btn_next = <Button> {
+                next_cell = <View> {
                     width: 16.0, height: Fill
-                    margin: 0.0, padding: 0.0
-                    align: {x: 0.5, y: 0.5}
-                    draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
-                    text: ">"
+                    flow: Overlay, align: {x: 0.5, y: 0.5}
+                    btn_next = <Button> {
+                        width: Fill, height: Fill
+                        margin: 0.0, padding: 0.0
+                        align: {x: 0.5, y: 0.5}
+                        draw_bg: { border_radius: 0.0, border_size: 0.0, color: (CRAWRAD_COLOR_SCROLLBAR_BTN), color_hover: (CRAWRAD_COLOR_SCROLLBAR_BTN_HOVER) }
+                        text: ""
+                    }
+                    next_icon = <CrawradIconChevronRight> { }
                 }
             }
             list_box1 = <CrawradListBox> {
+                padding: 1.0, draw_bg: { edge_color: (CRAWRAD_COLOR_BORDER) }
                 margin: {left: 20, top: 256}
                 width: 230, height: 96
                 list = { row = { height: 18.0 } row_selected = { height: 18.0 } }
             }
             check_list_box1 = <CrawradCheckListBox> {
+                padding: 1.0, draw_bg: { edge_color: (CRAWRAD_COLOR_BORDER) }
                 margin: {left: 280, top: 736}
                 width: 230, height: 120
             }
             list_view1 = <CrawradListView> {
+                padding: 1.0, draw_bg: { edge_color: (CRAWRAD_COLOR_BORDER) }
                 margin: {left: 800, top: 194}
                 width: 230, height: 150
             }
             tree_view1 = <CrawradListBox> {
+                padding: 1.0, draw_bg: { edge_color: (CRAWRAD_COLOR_BORDER) }
                 margin: {left: 1060, top: 559}
                 width: 230, height: 160
                 list = { row = { height: 17.0 } row_selected = { height: 17.0 } }
@@ -1693,6 +2045,7 @@ live_design! {
             multi_select1 = <CrawradMultiSelect> {
                 margin: {left: 540, top: 70}
                 width: 230, height: 44
+                text_margin: 6.0
                 sheet_title: "Select…"
             }
             chips1 = <CrawradChips> {
@@ -1715,17 +2068,17 @@ live_design! {
                     padding: 0, margin: 0
                     draw_text: {
                         text_style: <THEME_FONT_REGULAR> { font_size: 9.0 },
-                        color: #f2f2fa,
+                        color: #f3f4f5,
                     }
                     text: "New"
                 }
             }
-            button4 = <Button> {
+            button4 = <CrawradButton> {
                 margin: {left: 20, top: 588}
                 width: 230, height: 44
                 text: "button4"
             }
-            bit_btn1 = <Button> {
+            bit_btn1 = <CrawradButton> {
                 margin: {left: 540, top: 132}
                 width: 230, height: 44
                 draw_bg: { color: (CRAWRAD_COLOR_BTN_BG) },
@@ -1734,12 +2087,17 @@ live_design! {
             }
             bit_btn1_glyph = <View> {
                 visible: false
-                margin: { left: 545.0, top: 146.0 }
-                width: 16.0, height: 16.0
-                clip_x: true, clip_y: true
-                img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
+                margin: {left: 540, top: 132}
+                width: 230, height: 44
+                flow: Right, align: { x: 0.5, y: 0.5 }
+                pic = <View> {
+                    width: 16.0, height: 16.0
+                    clip_x: true, clip_y: true
+                    img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
+                }
+                room = <Label> { width: Fit, height: Fit, margin: 0.0, padding: 0.0, draw_text: { color: #0000, text_style: { font_size: 9.0 } }, text: "" }
             }
-            speed_button1 = <Button> {
+            speed_button1 = <CrawradButton> {
                 margin: {left: 800, top: 436}
                 width: 230, height: 44
                 draw_bg: { color: (CRAWRAD_COLOR_SPEED_BTN_BG), color_hover: (CRAWRAD_COLOR_SPEED_BTN_HOVER), color_down: (CRAWRAD_COLOR_SPEED_BTN_DOWN) },
@@ -1748,21 +2106,32 @@ live_design! {
             }
             speed_button1_glyph = <View> {
                 visible: false
-                margin: { left: 805.0, top: 450.0 }
-                width: 16.0, height: 16.0
-                clip_x: true, clip_y: true
-                img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
+                margin: {left: 800, top: 436}
+                width: 230, height: 44
+                flow: Right, align: { x: 0.5, y: 0.5 }
+                pic = <View> {
+                    width: 16.0, height: 16.0
+                    clip_x: true, clip_y: true
+                    img = <Image> { width: 16.0, height: 16.0, fit: Stretch }
+                }
+                room = <Label> { width: Fit, height: Fit, margin: 0.0, padding: 0.0, draw_text: { color: #0000, text_style: { font_size: 9.0 } }, text: "" }
             }
-            link_label1 = <LinkLabel> {
+            link_label1 = <View> {
                 margin: {left: 1060, top: 799}
                 width: 230, height: 44
-                text: "link_label1"
+                align: { y: 0.5 }
+                link_label1_link = <LinkLabel> {
+                    margin: 0.0
+                    draw_text: { color: (CRAWRAD_COLOR_LINK), color_focus: (CRAWRAD_COLOR_LINK), color_hover: (CRAWRAD_COLOR_LINK_HOVER), color_down: (CRAWRAD_COLOR_LINK_HOVER) }
+                    draw_bg: { color: (CRAWRAD_COLOR_LINK), color_focus: (CRAWRAD_COLOR_LINK), color_hover: (CRAWRAD_COLOR_LINK_HOVER), color_down: (CRAWRAD_COLOR_LINK_HOVER) }
+                    text: "link_label1"
+                }
             }
             image1 = <View> {
                 margin: {left: 20, top: 650}
                 width: 230, height: 105
-                align: { x: 0.0, y: 0.0 }
-                img = <Image> { width: Fit, height: Fit, fit: Size }
+                flow: Overlay, align: { x: 0.0, y: 0.0 }
+                img = <CrawradPicture> { width: Fit, height: Fit, fit: Size }
             }
             shape1 = <View> {
                 margin: {left: 540, top: 194}
@@ -1856,11 +2225,10 @@ live_design! {
                     }
                 }
             }
-            panel1 = <View> {
+            panel1 = <CrawradFormPanel> {
                 margin: {left: 280, top: 70}
                 width: 230, height: 120
                 flow: Overlay
-                show_bg: true
                 draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
                 label = <Label> {
                     align: {x: 0.5, y: 0.5}
@@ -1872,9 +2240,8 @@ live_design! {
                 width: 230, height: 120
                 flow: Overlay
                 show_bg: true
-                draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
-                title = <Label> {
-                    margin: {left: 8.0, top: 4.0}
+                draw_bg: { color: #0000 }
+                title = <CrawradGroupFrame> {
                     text: "GroupBox"
                 }
             }
@@ -1916,7 +2283,7 @@ live_design! {
                     width: Fill, height: 24.0
                     flow: Right
                     show_bg: true
-                    draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
+                    draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
                     tab_0_cell = <View> {
                         width: 92.0, height: 24.0
                         flow: Overlay
@@ -1948,12 +2315,12 @@ live_design! {
                     tab_scroll_left = <Button> { visible: false, width: 16.0, height: 24.0, padding: {left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}, draw_bg: { border_radius: 0.0, color: (CRAWRAD_COLOR_TAB_INACTIVE_BG) }, draw_text: { color: (CRAWRAD_COLOR_TAB_INACTIVE_FG) }, text: "<" }
                     tab_scroll_right = <Button> { visible: false, width: 16.0, height: 24.0, padding: {left: 0.0, top: 4.0, right: 0.0, bottom: 4.0}, draw_bg: { border_radius: 0.0, color: (CRAWRAD_COLOR_TAB_INACTIVE_BG) }, draw_text: { color: (CRAWRAD_COLOR_TAB_INACTIVE_FG) }, text: ">" }
                 }
-                pages_body = <View> {
+                pages_body = <CrawradFormPanel> {
                     margin: { top: 24.0 }
                     width: Fill, height: 176
                     flow: Overlay
                     show_bg: true
-                    draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
+                    draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), edge_width: 1.0 }
                 }
             }
             scroll_box1 = <CrawradScrollBox> {
@@ -1962,7 +2329,7 @@ live_design! {
                 content_width: 0, content_height: 0
                 flow: Overlay
                 show_bg: true
-                draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT), border_size: 1.0, border_color: (CRAWRAD_COLOR_SCROLL_BORDER) }
+                draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT), border_size: 1.0, border_color: (CRAWRAD_COLOR_CHROME_BORDER) }
                 scroll_bars: <CrawradScrollBars> {
                     show_scroll_x: true
                     show_scroll_y: true
@@ -2072,8 +2439,10 @@ live_design! {
                 margin: {left: 280, top: 488}
                 width: 230, height: 44
                 flow: Overlay, align: { x: 0.0, y: 0.5 }
-                color_box1_list = <DropDown> { width: Fill, height: Fill, margin: 0.0, align: { x: 0.0, y: 0.5 }, padding: { top: 0.0, bottom: 0.0, left: 24.0, right: 22.5 }, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"] }
+                color_box1_face = <RoundedView> { width: Fill, height: Fill, draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG), border_radius: (THEME_CORNER_RADIUS) } }
+                color_box1_list = <DropDown> { width: Fill, height: Fill, margin: 0.0, draw_bg: { color: #0000, color_hover: #0000, color_focus: #0000, color_down: #0000, color_disabled: #0000, arrow_color: #0000, arrow_color_hover: #0000, arrow_color_focus: #0000, arrow_color_down: #0000, arrow_color_disabled: #0000 }, align: { x: 0.0, y: 0.5 }, padding: { top: 0.0, bottom: 0.0, left: 24.0, right: 22.5 }, labels: ["Black", "Maroon", "Green", "Olive", "Navy", "Purple", "Teal", "Gray", "Silver", "Red", "Lime", "Yellow", "Blue", "Fuchsia", "Aqua", "White"], popup_menu: { draw_bg: { color_dither: 0.0, color: (CRAWRAD_COLOR_SURFACE_ALT), border_size: 1.0, border_color_1: (CRAWRAD_COLOR_POPUP_BORDER), border_color_2: (CRAWRAD_COLOR_POPUP_BORDER) } } }
                 color_box1_swatch = <RoundedView> { width: 14.0, height: 14.0, margin: { left: 5.0 }, show_bg: true, draw_bg: { color: #000, border_radius: 2.0 } }
+                color_box1_arrow = <View> { width: Fill, height: Fill, align: { x: 1.0, y: 0.5 }, padding: { right: 8.0 }, color_box1_caret = <CrawradIconChevronDown> { width: 10.7, height: 9.4 } }
             }
             date_time_picker1 = <View> {
                 margin: {left: 540, top: 644}
@@ -2097,245 +2466,155 @@ live_design! {
                 margin: {left: 1060, top: 250}
                 width: 230, height: 105
             }
-            label1_dim = <View> {
+            label1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 70}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            spin_edit1_dim = <View> {
+            spin_edit1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 132}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            check_box1_dim = <View> {
+            check_box1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 70}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            progress_bar1_dim = <View> {
+            progress_bar1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 132}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            scroll_bar1_dim = <View> {
+            scroll_bar1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 497}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            list_box1_dim = <View> {
+            list_box1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 256}
                 width: 230, height: 96
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            check_list_box1_dim = <View> {
+            check_list_box1_dim = <CrawradDimLayer> {
                 margin: {left: 280, top: 736}
                 width: 230, height: 120
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            list_view1_dim = <View> {
+            list_view1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 194}
                 width: 230, height: 150
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            tree_view1_dim = <View> {
+            tree_view1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 559}
                 width: 230, height: 160
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            grid1_dim = <View> {
+            grid1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 370}
                 width: 230, height: 200
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            multi_select1_dim = <View> {
+            multi_select1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 70}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            badge1_dim = <View> {
+            badge1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 737}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            link_label1_dim = <View> {
+            link_label1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 799}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            image1_dim = <View> {
+            image1_dim = <CrawradDimLayer> {
                 margin: {left: 20, top: 650}
                 width: 230, height: 105
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            shape1_dim = <View> {
+            shape1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 194}
                 width: 230, height: 64
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            paint_box1_dim = <View> {
+            paint_box1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 498}
                 width: 230, height: 105
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            bevel1_dim = <View> {
+            bevel1_dim = <CrawradDimLayer> {
                 margin: {left: 1320, top: 70}
                 width: 230, height: 50
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            panel1_dim = <View> {
+            panel1_dim = <CrawradDimLayer> {
                 margin: {left: 280, top: 70}
                 width: 230, height: 120
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            group_box1_dim = <View> {
+            group_box1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 276}
                 width: 230, height: 120
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            category_panel1_dim = <View> {
+            category_panel1_dim = <CrawradDimLayer> {
                 margin: {left: 800, top: 621}
                 width: 230, height: 160
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            card1_dim = <View> {
+            card1_dim = <CrawradDimLayer> {
                 margin: {left: 1320, top: 138}
                 width: 230, height: 140
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            page_control1_dim = <View> {
+            page_control1_dim = <CrawradDimLayer> {
                 margin: {left: 280, top: 208}
                 width: 230, height: 200
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            scroll_box1_dim = <View> {
+            scroll_box1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 414}
                 width: 230, height: 150
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            splitter1_dim = <View> {
+            splitter1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 70}
                 width: 230, height: 100
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            drawer1_dim = <View> {
+            drawer1_dim = <CrawradDimLayer> {
                 margin: {left: 1320, top: 296}
                 width: 230, height: 320
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            status_bar1_dim = <View> {
+            status_bar1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 188}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            tool_bar1_dim = <View> {
+            tool_bar1_dim = <CrawradDimLayer> {
                 margin: {left: 1320, top: 634}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            color_box1_dim = <View> {
+            color_box1_dim = <CrawradDimLayer> {
                 margin: {left: 280, top: 488}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            date_time_picker1_dim = <View> {
+            date_time_picker1_dim = <CrawradDimLayer> {
                 margin: {left: 540, top: 644}
                 width: 230, height: 44
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            radio_group1_dim = <View> {
+            radio_group1_dim = <CrawradDimLayer> {
                 margin: {left: 1060, top: 250}
                 width: 230, height: 105
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
                 crawrad_tooltip = <Tooltip> {
                     content: <View> {
@@ -2343,7 +2622,7 @@ live_design! {
                         <RoundedView> {
                             width: Fit, height: Fit,
                             padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },
-                            draw_bg: { color: #2b2d33, border_size: 1.0, border_color: #4a4d55, border_radius: 3.0 }
+                            draw_bg: { color: #2b2e31, border_size: 1.0, border_color: #4a4e52, border_radius: 3.0 }
                             tooltip_label = <Label> {
                                 width: Fit,
                                 draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }, color: #e4e5e8 }
@@ -2365,12 +2644,19 @@ pub struct App {
     pub form: FormMain,
     #[rust(true)]
     pub initial_sync: bool,
+    /// Who had the keyboard when the form was last told of it.
+    #[rust]
+    pub crawrad_active: Option<String>,
+    #[rust]
+    pub crawrad_places: Bounds,
     #[rust]
     pub bit_btn1_glyph_shown: CrawradGlyphShown,
     #[rust]
     pub speed_button1_glyph_shown: CrawradGlyphShown,
     #[rust]
     pub image1_shown: CrawradPictureShown,
+    #[rust]
+    pub image1_frame: CrawradFrameShown,
     #[rust]
     pub timer1_ticker: CrawradTicker,
     #[rust]
@@ -2379,18 +2665,21 @@ pub struct App {
 
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
+        self.place_controls(cx);
         self.ui.widget(id!(btn_enabled)).set_visible(cx, self.form.btn_enabled.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(btn_enabled), self.form.btn_enabled.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_enabled.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_enabled.font.size, self.form.btn_enabled.font.color) };
+            let face = if self.form.btn_enabled.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_enabled.font.name, self.form.btn_enabled.font.bold, self.form.btn_enabled.font.italic) };
             let text = self.ui.widget(id!(btn_enabled));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_enabled.parent_color { [0.0; 4] } else { self.form.btn_enabled.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_enabled)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_enabled)), rgba);
         }
         let btn = self.ui.button(id!(btn_enabled));
         if btn.text() != self.form.btn_enabled.text {
@@ -2401,13 +2690,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.button2.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.button2.font.size, self.form.button2.font.color) };
+            let face = if self.form.button2.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.button2.font.name, self.form.button2.font.bold, self.form.button2.font.italic) };
             let text = self.ui.widget(id!(button2));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.button2.parent_color { [0.0; 4] } else { self.form.button2.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(button2)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(button2)), rgba);
         }
         let btn = self.ui.button(id!(button2));
         if btn.text() != self.form.button2.text {
@@ -2418,13 +2709,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.button3.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.button3.font.size, self.form.button3.font.color) };
+            let face = if self.form.button3.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.button3.font.name, self.form.button3.font.bold, self.form.button3.font.italic) };
             let text = self.ui.widget(id!(button3));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.button3.parent_color { [0.0; 4] } else { self.form.button3.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(button3)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(button3)), rgba);
         }
         let btn = self.ui.button(id!(button3));
         if btn.text() != self.form.button3.text {
@@ -2436,8 +2729,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.label1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.label1.font.size, self.form.label1.font.color) };
+            let face = if self.form.label1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.label1.font.name, self.form.label1.font.bold, self.form.label1.font.italic) };
             let text = self.ui.widget(id!(label1.label1_text));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
@@ -2466,8 +2761,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.edit1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.edit1.font.size, self.form.edit1.font.color) };
+            let face = if self.form.edit1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.edit1.font.name, self.form.edit1.font.bold, self.form.edit1.font.italic) };
             let text = self.ui.widget(id!(edit1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
@@ -2496,8 +2793,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.memo1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.memo1.font.size, self.form.memo1.font.color) };
+            let face = if self.form.memo1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.memo1.font.name, self.form.memo1.font.bold, self.form.memo1.font.italic) };
             let text = self.ui.widget(id!(memo1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
@@ -2524,8 +2823,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.mask_edit1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.mask_edit1.font.size, self.form.mask_edit1.font.color) };
+            let face = if self.form.mask_edit1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.mask_edit1.font.name, self.form.mask_edit1.font.bold, self.form.mask_edit1.font.italic) };
             let text = self.ui.widget(id!(mask_edit1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
@@ -2555,8 +2856,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.spin_edit1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.spin_edit1.font.size, self.form.spin_edit1.font.color) };
+            let face = if self.form.spin_edit1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.spin_edit1.font.name, self.form.spin_edit1.font.bold, self.form.spin_edit1.font.italic) };
             let text = self.ui.widget(id!(spin_edit1.spin_edit1_edit));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         // the number, typed only when writable and EditorEnabled
@@ -2572,19 +2875,15 @@ impl App {
             }
             crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_up), self.form.spin_edit1.enabled);
             crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_down), self.form.spin_edit1.enabled);
-            // the DRAWN arrow follows the button it sits over: a font
-            // character never could, and a bright arrow on a dead
-            // field is the lie this replaces
-            crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_up_icon), self.form.spin_edit1.enabled);
-            crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(spin_edit1_down_icon), self.form.spin_edit1.enabled);
         }
         self.ui.widget(id!(combo_box1)).set_visible(cx, self.form.combo_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(combo_box1), self.form.combo_box1.enabled);
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.combo_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.combo_box1.font.size, self.form.combo_box1.font.color) };
+            let face = if self.form.combo_box1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.combo_box1.font.name, self.form.combo_box1.font.bold, self.form.combo_box1.font.italic) };
             let background = if self.form.combo_box1.parent_color { [0.0; 4] } else { self.form.combo_box1.color.to_f32() };
-            self.ui.crawrad_combo_box(id!(combo_box1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background });
+            self.ui.crawrad_combo_box(id!(combo_box1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
         if self.form.combo_box1.selected.is_some_and(|i| i >= self.form.combo_box1.items.len()) {
             self.form.combo_box1.selected = None;
@@ -2612,11 +2911,14 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.check_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.check_box1.font.size, self.form.check_box1.font.color) };
+            let face = if self.form.check_box1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.check_box1.font.name, self.form.check_box1.font.bold, self.form.check_box1.font.italic) };
             let text = self.ui.widget(id!(check_box1.check_box1_box));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Toggle);
             let text = self.ui.widget(id!(check_box1.check_box1_lead));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         // `checked` is the truth for on/off; `state` follows it,
@@ -2636,20 +2938,19 @@ impl App {
         }
         // the caption, at the side `Alignment` says
         crawrad_runtime_makepad::check::align(cx, &self.ui.label(id!(check_box1_lead)), &self.ui.check_box(id!(check_box1_box)), &self.form.check_box1.text, &self.form.check_box1.alignment);
-        crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(check_box1_box), self.form.check_box1.enabled);
         crawrad_runtime_makepad::check::grayed(cx, &self.ui.widget(id!(check_box1_box)), self.form.check_box1.state == "cbGrayed");
-        if !self.form.check_box1.enabled {
-            crawrad_runtime_makepad::enabled::disabled_mark(cx, &self.ui, id!(check_box1_box), self.form.check_box1.checked);
-        }
         self.ui.widget(id!(radio_button1_vis)).set_visible(cx, self.form.radio_button1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(radio_button1), self.form.radio_button1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.radio_button1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.radio_button1.font.size, self.form.radio_button1.font.color) };
+            let face = if self.form.radio_button1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.radio_button1.font.name, self.form.radio_button1.font.bold, self.form.radio_button1.font.italic) };
             let text = self.ui.widget(id!(radio_button1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Toggle);
         }
+        self.ui.radio_button(id!(radio_button1)).set_text(cx, &self.form.radio_button1.text);
         if let Some(mut inner) = self.ui.radio_button(id!(radio_button1)).borrow_mut() {
             let is_active = inner.animator_in_state(cx, id!(active.on));
             if is_active != self.form.radio_button1.checked {
@@ -2665,8 +2966,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.toggle1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.toggle1.font.size, self.form.toggle1.font.color) };
+            let face = if self.form.toggle1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.toggle1.font.name, self.form.toggle1.font.bold, self.form.toggle1.font.italic) };
             let text = self.ui.widget(id!(toggle1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Toggle);
         }
         // the switch follows `checked`, the caption `text`
@@ -2682,8 +2985,9 @@ impl App {
         }
         self.ui.widget(id!(track_bar1_vis)).set_visible(cx, self.form.track_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(track_bar1), self.form.track_bar1.enabled);
+        self.ui.slider(id!(track_bar1)).apply_over(cx, live! { min: (self.form.track_bar1.min as f64), max: (self.form.track_bar1.max as f64) });
         self.ui.slider(id!(track_bar1)).set_value(cx, self.form.track_bar1.position as f64);
-        let _ = (&self.form.track_bar1.enabled, &self.form.track_bar1.visible, &self.form.track_bar1.hint, &self.form.track_bar1.show_hint, &self.form.track_bar1.cursor, &self.form.track_bar1.popup_menu, &self.form.track_bar1.readonly, &self.form.track_bar1.min, &self.form.track_bar1.max, &self.form.track_bar1.orientation, &self.form.track_bar1.page_size);
+        let _ = (&self.form.track_bar1.enabled, &self.form.track_bar1.visible, &self.form.track_bar1.hint, &self.form.track_bar1.show_hint, &self.form.track_bar1.cursor, &self.form.track_bar1.popup_menu, &self.form.track_bar1.readonly, &self.form.track_bar1.orientation, &self.form.track_bar1.page_size);
         self.ui.widget(id!(progress_bar1)).set_visible(cx, self.form.progress_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(progress_bar1), self.form.progress_bar1.enabled);
         self.ui.widget(id!(progress_bar1_dim)).set_visible(cx, self.form.progress_bar1.visible && !self.form.progress_bar1.enabled);
@@ -2693,7 +2997,7 @@ impl App {
             self.form.progress_bar1.max,
         );
         let vertical = self.form.progress_bar1.orientation == "Vertical";
-        crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(progress_bar1), fraction, vertical, 230.0, 44.0);
+        crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!(progress_bar1), fraction, vertical);
         let _ = (&self.form.progress_bar1.enabled, &self.form.progress_bar1.visible, &self.form.progress_bar1.hint, &self.form.progress_bar1.show_hint, &self.form.progress_bar1.cursor, &self.form.progress_bar1.popup_menu, &self.form.progress_bar1.step, &self.form.progress_bar1.smooth);
         self.ui.widget(id!(scroll_bar1)).set_visible(cx, self.form.scroll_bar1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(scroll_bar1), self.form.scroll_bar1.enabled);
@@ -2703,7 +3007,7 @@ impl App {
             let max = self.form.scroll_bar1.max;
             let pos = self.form.scroll_bar1.position.clamp(min, max);
             let ratio = if max > min { (pos - min) / (max - min) } else { 0.0 };
-            let offset = ratio * 166.0;
+            let offset = ratio * 138.6;
             self.ui.view(id!(scroll_bar1.track.thumb)).apply_over(cx, live!{
                 margin: { left: (offset) }
             });
@@ -2714,8 +3018,9 @@ impl App {
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.list_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.list_box1.font.size, self.form.list_box1.font.color) };
+            let face = if self.form.list_box1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.list_box1.font.name, self.form.list_box1.font.bold, self.form.list_box1.font.italic) };
             let background = if self.form.list_box1.parent_color { [0.0; 4] } else { self.form.list_box1.color.to_f32() };
-            self.ui.crawrad_list_box(id!(list_box1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background });
+            self.ui.crawrad_list_box(id!(list_box1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
         if self.form.list_box1.selected.is_some_and(|i| i >= self.form.list_box1.items.len()) {
             self.form.list_box1.selected = None;
@@ -2734,8 +3039,9 @@ impl App {
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.check_list_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.check_list_box1.font.size, self.form.check_list_box1.font.color) };
+            let face = if self.form.check_list_box1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.check_list_box1.font.name, self.form.check_list_box1.font.bold, self.form.check_list_box1.font.italic) };
             let background = if self.form.check_list_box1.parent_color { [0.0; 4] } else { self.form.check_list_box1.color.to_f32() };
-            self.ui.crawrad_check_list_box(id!(check_list_box1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background });
+            self.ui.crawrad_check_list_box(id!(check_list_box1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
         {
             let check_list_box = self.ui.crawrad_check_list_box(id!(check_list_box1));
@@ -2767,8 +3073,9 @@ impl App {
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.tree_view1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.tree_view1.font.size, self.form.tree_view1.font.color) };
+            let face = if self.form.tree_view1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.tree_view1.font.name, self.form.tree_view1.font.bold, self.form.tree_view1.font.italic) };
             let background = if self.form.tree_view1.parent_color { [0.0; 4] } else { self.form.tree_view1.color.to_f32() };
-            self.ui.crawrad_list_box(id!(tree_view1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background });
+            self.ui.crawrad_list_box(id!(tree_view1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
         let list = self.ui.crawrad_list_box(id!(tree_view1));
         let rows = crawrad_runtime::tree::visible_rows(&self.form.tree_view1.items, &self.form.tree_view1.collapsed);
@@ -2795,8 +3102,9 @@ impl App {
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.multi_select1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.multi_select1.font.size, self.form.multi_select1.font.color) };
+            let face = if self.form.multi_select1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.multi_select1.font.name, self.form.multi_select1.font.bold, self.form.multi_select1.font.italic) };
             let background = if self.form.multi_select1.parent_color { [0.0; 4] } else { self.form.multi_select1.color.to_f32() };
-            self.ui.crawrad_multi_select(id!(multi_select1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background });
+            self.ui.crawrad_multi_select(id!(multi_select1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
         {
             let multi_select = self.ui.crawrad_multi_select(id!(multi_select1));
@@ -2812,8 +3120,9 @@ impl App {
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.chips1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.chips1.font.size, self.form.chips1.font.color) };
+            let face = if self.form.chips1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.chips1.font.name, self.form.chips1.font.bold, self.form.chips1.font.italic) };
             let background = if self.form.chips1.parent_color { [0.0; 4] } else { self.form.chips1.color.to_f32() };
-            self.ui.crawrad_chips(id!(chips1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background });
+            self.ui.crawrad_chips(id!(chips1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
         if self.form.chips1.item_index >= self.form.chips1.items.len() as i64 {
             self.form.chips1.item_index = -1;
@@ -2832,8 +3141,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.badge1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.badge1.font.size, self.form.badge1.font.color) };
+            let face = if self.form.badge1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.badge1.font.name, self.form.badge1.font.bold, self.form.badge1.font.italic) };
             let text = self.ui.widget(id!(badge1.label));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         // Badge caption, count, kind colors, and pill styling synced from state
@@ -2868,13 +3179,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.button4.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.button4.font.size, self.form.button4.font.color) };
+            let face = if self.form.button4.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.button4.font.name, self.form.button4.font.bold, self.form.button4.font.italic) };
             let text = self.ui.widget(id!(button4));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.button4.parent_color { [0.0; 4] } else { self.form.button4.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(button4)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(button4)), rgba);
         }
         let btn = self.ui.button(id!(button4));
         if btn.text() != self.form.button4.text {
@@ -2882,7 +3195,23 @@ impl App {
         }
         self.ui.widget(id!(bit_btn1)).set_visible(cx, self.form.bit_btn1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(bit_btn1), self.form.bit_btn1.enabled);
-        let _ = (&self.form.bit_btn1.enabled, &self.form.bit_btn1.visible, &self.form.bit_btn1.hint, &self.form.bit_btn1.show_hint, &self.form.bit_btn1.cursor, &self.form.bit_btn1.popup_menu, &self.form.bit_btn1.action, &self.form.bit_btn1.text, &self.form.bit_btn1.kind, &self.form.bit_btn1.glyph, &self.form.bit_btn1.num_glyphs);
+        // the font, the control's own or the form's
+        {
+            let (size, color) = if self.form.bit_btn1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.bit_btn1.font.size, self.form.bit_btn1.font.color) };
+            let face = if self.form.bit_btn1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.bit_btn1.font.name, self.form.bit_btn1.font.bold, self.form.bit_btn1.font.italic) };
+            let text = self.ui.widget(id!(bit_btn1));
+            crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
+            crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
+            let text = self.ui.widget(id!(bit_btn1_glyph.room));
+            crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
+        }
+        {
+            let rgba = if self.form.bit_btn1.parent_color { [0.0; 4] } else { self.form.bit_btn1.color.to_f32() };
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(bit_btn1)), rgba);
+        }
+        let _ = (&self.form.bit_btn1.enabled, &self.form.bit_btn1.visible, &self.form.bit_btn1.hint, &self.form.bit_btn1.show_hint, &self.form.bit_btn1.cursor, &self.form.bit_btn1.popup_menu, &self.form.bit_btn1.action, &self.form.bit_btn1.text, &self.form.bit_btn1.kind, &self.form.bit_btn1.glyph, &self.form.bit_btn1.num_glyphs, &self.form.bit_btn1.font, &self.form.bit_btn1.parent_font, &self.form.bit_btn1.color, &self.form.bit_btn1.parent_color);
         let btn = self.ui.button(id!(bit_btn1));
         if btn.text() != self.form.bit_btn1.text {
             btn.set_text(cx, &self.form.bit_btn1.text);
@@ -2890,7 +3219,19 @@ impl App {
         crawrad_runtime_makepad::glyph::show(cx, &self.ui, id!(bit_btn1_glyph), &self.ui.widget(id!(bit_btn1)), self.form.bit_btn1.glyph.bytes(), self.form.bit_btn1.num_glyphs, self.form.bit_btn1.visible, &mut self.bit_btn1_glyph_shown);
         self.ui.widget(id!(speed_button1)).set_visible(cx, self.form.speed_button1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(speed_button1), self.form.speed_button1.enabled);
-        let _ = (&self.form.speed_button1.enabled, &self.form.speed_button1.visible, &self.form.speed_button1.hint, &self.form.speed_button1.show_hint, &self.form.speed_button1.cursor, &self.form.speed_button1.popup_menu, &self.form.speed_button1.action, &self.form.speed_button1.text, &self.form.speed_button1.glyph, &self.form.speed_button1.num_glyphs, &self.form.speed_button1.flat, &self.form.speed_button1.down, &self.form.speed_button1.group_index, &self.form.speed_button1.allow_all_up);
+        // the font, the control's own or the form's
+        {
+            let (size, color) = if self.form.speed_button1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.speed_button1.font.size, self.form.speed_button1.font.color) };
+            let face = if self.form.speed_button1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.speed_button1.font.name, self.form.speed_button1.font.bold, self.form.speed_button1.font.italic) };
+            let text = self.ui.widget(id!(speed_button1));
+            crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
+            crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
+            let text = self.ui.widget(id!(speed_button1_glyph.room));
+            crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
+        }
+        let _ = (&self.form.speed_button1.enabled, &self.form.speed_button1.visible, &self.form.speed_button1.hint, &self.form.speed_button1.show_hint, &self.form.speed_button1.cursor, &self.form.speed_button1.popup_menu, &self.form.speed_button1.action, &self.form.speed_button1.text, &self.form.speed_button1.glyph, &self.form.speed_button1.num_glyphs, &self.form.speed_button1.flat, &self.form.speed_button1.down, &self.form.speed_button1.group_index, &self.form.speed_button1.allow_all_up, &self.form.speed_button1.font, &self.form.speed_button1.parent_font);
         let btn = self.ui.button(id!(speed_button1));
         let caption = self.form.speed_button1.text.as_str();
         if btn.text() != caption {
@@ -2904,18 +3245,24 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.link_label1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.link_label1.font.size, self.form.link_label1.font.color) };
-            let text = self.ui.widget(id!(link_label1));
+            let face = if self.form.link_label1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.link_label1.font.name, self.form.link_label1.font.bold, self.form.link_label1.font.italic) };
+            let text = self.ui.widget(id!(link_label1.link_label1_link));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         // the caption follows `text`
-        if self.ui.link_label(id!(link_label1)).text() != self.form.link_label1.text {
-            self.ui.link_label(id!(link_label1)).set_text(cx, &self.form.link_label1.text);
+        if self.ui.link_label(id!(link_label1_link)).text() != self.form.link_label1.text {
+            self.ui.link_label(id!(link_label1_link)).set_text(cx, &self.form.link_label1.text);
         }
         self.ui.widget(id!(image1)).set_visible(cx, self.form.image1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(image1), self.form.image1.enabled);
         self.ui.widget(id!(image1_dim)).set_visible(cx, self.form.image1.visible && !self.form.image1.enabled);
-        crawrad_runtime_makepad::picture::show(cx, &self.ui, id!(image1), self.form.image1.picture.bytes(), &mut self.image1_shown);
+        crawrad_runtime_makepad::picture::show_frame(cx, &self.ui, id!(image1), self.form.image1.picture.frame(), &mut self.image1_frame, &mut self.image1_shown);
+        if self.form.image1.picture.frame().is_none() {
+            crawrad_runtime_makepad::picture::show(cx, &self.ui, id!(image1), self.form.image1.picture.bytes(), &mut self.image1_shown);
+        }
+        crawrad_runtime_makepad::picture::round(cx, &self.ui, id!(image1), self.form.image1.corner_radius);
         let _ = (
             self.form.image1.visible,
             self.form.image1.enabled,
@@ -2943,36 +3290,52 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.panel1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.panel1.font.size, self.form.panel1.font.color) };
+            let face = if self.form.panel1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.panel1.font.name, self.form.panel1.font.bold, self.form.panel1.font.italic) };
             let text = self.ui.widget(id!(panel1.label));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
             let rgba = if self.form.panel1.parent_color { [0.0; 4] } else { self.form.panel1.color.to_f32() };
             crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(panel1)), rgba, false);
         }
+        // its outline and corners, as the form holds them now
+        crawrad_runtime_makepad::panel::set_border(
+            cx,
+            &self.ui.widget(id!(panel1)),
+            self.form.panel1.border_width,
+            self.form.panel1.corner_radius,
+            self.form.panel1.border_color.to_f32(),
+        );
+        self.ui.label(id!(panel1.label)).set_text(cx, &self.form.panel1.text);
         self.ui.widget(id!(group_box1)).set_visible(cx, self.form.group_box1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(group_box1), self.form.group_box1.enabled);
         self.ui.widget(id!(group_box1_dim)).set_visible(cx, self.form.group_box1.visible && !self.form.group_box1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.group_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.group_box1.font.size, self.form.group_box1.font.color) };
+            let face = if self.form.group_box1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.group_box1.font.name, self.form.group_box1.font.bold, self.form.group_box1.font.italic) };
             let text = self.ui.widget(id!(group_box1.title));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
             let rgba = if self.form.group_box1.parent_color { [0.0; 4] } else { self.form.group_box1.color.to_f32() };
             crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(group_box1)), rgba, false);
         }
+        self.ui.widget(id!(group_box1.title)).set_text(cx, &self.form.group_box1.text);
         self.ui.widget(id!(category_panel1)).set_visible(cx, self.form.category_panel1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(category_panel1), self.form.category_panel1.enabled);
         self.ui.widget(id!(category_panel1_dim)).set_visible(cx, self.form.category_panel1.visible && !self.form.category_panel1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.category_panel1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.category_panel1.font.size, self.form.category_panel1.font.color) };
+            let face = if self.form.category_panel1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.category_panel1.font.name, self.form.category_panel1.font.bold, self.form.category_panel1.font.italic) };
             let text = self.ui.widget(id!(category_panel1.header));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         // folded to the header, the body out of sight
@@ -2989,8 +3352,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.card1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.card1.font.size, self.form.card1.font.color) };
+            let face = if self.form.card1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.card1.font.name, self.form.card1.font.bold, self.form.card1.font.italic) };
             let text = self.ui.widget(id!(card1.header.title));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face.heading());
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
@@ -3001,14 +3366,17 @@ impl App {
         let card = self.ui.crawrad_form_card(id!(card1));
         card.set_header(cx, &self.form.card1.text, &self.form.card1.subtitle, self.form.card1.show_header);
         card.set_look(cx, self.form.card1.corner_radius, self.form.card1.elevation);
+        card.set_border(cx, self.form.card1.border_width, self.form.card1.border_color.to_f32());
         self.ui.widget(id!(page_control1)).set_visible(cx, self.form.page_control1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(page_control1), self.form.page_control1.enabled);
         self.ui.widget(id!(page_control1_dim)).set_visible(cx, self.form.page_control1.visible && !self.form.page_control1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.page_control1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.page_control1.font.size, self.form.page_control1.font.color) };
+            let face = if self.form.page_control1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.page_control1.font.name, self.form.page_control1.font.bold, self.form.page_control1.font.italic) };
             let text = self.ui.widget(id!(page_control1.tabs_header.tab_0));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
@@ -3046,7 +3414,7 @@ impl App {
         self.ui.widget(id!(splitter1)).set_visible(cx, self.form.splitter1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(splitter1), self.form.splitter1.enabled);
         self.ui.widget(id!(splitter1_dim)).set_visible(cx, self.form.splitter1.visible && !self.form.splitter1.enabled);
-        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!(splitter1)), 1060.0, 70.0 + self.form.splitter1.offset, 230.0, 100.0);
+        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!(splitter1)), self.form.splitter1.left, self.form.splitter1.top + self.form.splitter1.offset, self.form.splitter1.width, self.form.splitter1.height);
         let _ = (self.form.splitter1.auto_snap, self.form.splitter1.beveled);
         self.ui.widget(id!(drawer1)).set_visible(cx, self.form.drawer1.visible && self.form.drawer1.opened);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(drawer1), self.form.drawer1.enabled);
@@ -3054,8 +3422,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.drawer1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.drawer1.font.size, self.form.drawer1.font.color) };
+            let face = if self.form.drawer1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.drawer1.font.name, self.form.drawer1.font.bold, self.form.drawer1.font.italic) };
             let text = self.ui.widget(id!(drawer1.header.title));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face.heading());
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
@@ -3078,8 +3448,9 @@ impl App {
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.breadcrumb1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.breadcrumb1.font.size, self.form.breadcrumb1.font.color) };
+            let face = if self.form.breadcrumb1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.breadcrumb1.font.name, self.form.breadcrumb1.font.bold, self.form.breadcrumb1.font.italic) };
             let background = if self.form.breadcrumb1.parent_color { [0.0; 4] } else { self.form.breadcrumb1.color.to_f32() };
-            self.ui.crawrad_breadcrumb(id!(breadcrumb1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background });
+            self.ui.crawrad_breadcrumb(id!(breadcrumb1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
         if self.form.breadcrumb1.item_index >= self.form.breadcrumb1.items.len() as i64 {
             self.form.breadcrumb1.item_index = -1;
@@ -3101,8 +3472,9 @@ impl App {
         // the font and colours, the list's own or the form's
         {
             let (font_size, text) = if self.form.pagination1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.pagination1.font.size, self.form.pagination1.font.color) };
+            let face = if self.form.pagination1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.pagination1.font.name, self.form.pagination1.font.bold, self.form.pagination1.font.italic) };
             let background = if self.form.pagination1.parent_color { [0.0; 4] } else { self.form.pagination1.color.to_f32() };
-            self.ui.crawrad_pagination(id!(pagination1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background });
+            self.ui.crawrad_pagination(id!(pagination1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
         {
             let pagination = self.ui.crawrad_pagination(id!(pagination1));
@@ -3119,8 +3491,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.status_bar1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.status_bar1.font.size, self.form.status_bar1.font.color) };
+            let face = if self.form.status_bar1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.status_bar1.font.name, self.form.status_bar1.font.bold, self.form.status_bar1.font.italic) };
             let text = self.ui.widget(id!(status_bar1.lbl));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
@@ -3143,8 +3517,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.color_box1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.color_box1.font.size, self.form.color_box1.font.color) };
+            let face = if self.form.color_box1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.color_box1.font.name, self.form.color_box1.font.bold, self.form.color_box1.font.italic) };
             let text = self.ui.widget(id!(color_box1.color_box1_list));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         // the swatch shows the chosen colour, the list marks it
@@ -3157,6 +3533,7 @@ impl App {
             {
                 self.ui.drop_down(id!(color_box1_list)).set_selected_item(cx, i);
             }
+            crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(color_box1_caret), self.form.color_box1.enabled);
         }
         self.ui.widget(id!(date_time_picker1)).set_visible(cx, self.form.date_time_picker1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(date_time_picker1), self.form.date_time_picker1.enabled);
@@ -3164,8 +3541,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.date_time_picker1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.date_time_picker1.font.size, self.form.date_time_picker1.font.color) };
+            let face = if self.form.date_time_picker1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.date_time_picker1.font.name, self.form.date_time_picker1.font.bold, self.form.date_time_picker1.font.italic) };
             let text = self.ui.widget(id!(date_time_picker1_edit));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
@@ -3197,6 +3576,7 @@ impl App {
         // what the form holds now, its font the control's own or the form's
         {
             let (font_size, text) = if self.form.radio_group1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.radio_group1.font.size, self.form.radio_group1.font.color) };
+            let face = if self.form.radio_group1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.radio_group1.font.name, self.form.radio_group1.font.bold, self.form.radio_group1.font.italic) };
             self.ui.crawrad_radio_group(id!(radio_group1)).set_state(cx, crawrad_runtime_makepad::radio_group::GroupState {
                 caption: self.form.radio_group1.text.clone(),
                 items: self.form.radio_group1.items.to_vec(),
@@ -3205,13 +3585,385 @@ impl App {
                 enabled: self.form.radio_group1.enabled,
                 font_size,
                 text,
+                face,
             });
         }
         self.timer1_ticker.sync(cx, self.form.timer1.enabled, self.form.timer1.interval_ms);
         crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));
         self.ui.redraw(cx);
     }
+    /// Puts each control where its `left`, `top`, `width` and `height` say,
+    /// after they followed the window and the control that holds them.
+    fn place_controls(&mut self, cx: &mut Cx) {
+        let mut boxes = [
+            [self.form.btn_enabled.left, self.form.btn_enabled.top, self.form.btn_enabled.width, self.form.btn_enabled.height],
+            [self.form.button2.left, self.form.button2.top, self.form.button2.width, self.form.button2.height],
+            [self.form.button3.left, self.form.button3.top, self.form.button3.width, self.form.button3.height],
+            [self.form.label1.left, self.form.label1.top, self.form.label1.width, self.form.label1.height],
+            [self.form.edit1.left, self.form.edit1.top, self.form.edit1.width, self.form.edit1.height],
+            [self.form.memo1.left, self.form.memo1.top, self.form.memo1.width, self.form.memo1.height],
+            [self.form.mask_edit1.left, self.form.mask_edit1.top, self.form.mask_edit1.width, self.form.mask_edit1.height],
+            [self.form.spin_edit1.left, self.form.spin_edit1.top, self.form.spin_edit1.width, self.form.spin_edit1.height],
+            [self.form.combo_box1.left, self.form.combo_box1.top, self.form.combo_box1.width, self.form.combo_box1.height],
+            [self.form.check_box1.left, self.form.check_box1.top, self.form.check_box1.width, self.form.check_box1.height],
+            [self.form.radio_button1.left, self.form.radio_button1.top, self.form.radio_button1.width, self.form.radio_button1.height],
+            [self.form.toggle1.left, self.form.toggle1.top, self.form.toggle1.width, self.form.toggle1.height],
+            [self.form.track_bar1.left, self.form.track_bar1.top, self.form.track_bar1.width, self.form.track_bar1.height],
+            [self.form.progress_bar1.left, self.form.progress_bar1.top, self.form.progress_bar1.width, self.form.progress_bar1.height],
+            [self.form.scroll_bar1.left, self.form.scroll_bar1.top, self.form.scroll_bar1.width, self.form.scroll_bar1.height],
+            [self.form.list_box1.left, self.form.list_box1.top, self.form.list_box1.width, self.form.list_box1.height],
+            [self.form.check_list_box1.left, self.form.check_list_box1.top, self.form.check_list_box1.width, self.form.check_list_box1.height],
+            [self.form.list_view1.left, self.form.list_view1.top, self.form.list_view1.width, self.form.list_view1.height],
+            [self.form.tree_view1.left, self.form.tree_view1.top, self.form.tree_view1.width, self.form.tree_view1.height],
+            [self.form.grid1.left, self.form.grid1.top, self.form.grid1.width, self.form.grid1.height],
+            [self.form.multi_select1.left, self.form.multi_select1.top, self.form.multi_select1.width, self.form.multi_select1.height],
+            [self.form.chips1.left, self.form.chips1.top, self.form.chips1.width, self.form.chips1.height],
+            [self.form.badge1.left, self.form.badge1.top, self.form.badge1.width, self.form.badge1.height],
+            [self.form.button4.left, self.form.button4.top, self.form.button4.width, self.form.button4.height],
+            [self.form.bit_btn1.left, self.form.bit_btn1.top, self.form.bit_btn1.width, self.form.bit_btn1.height],
+            [self.form.speed_button1.left, self.form.speed_button1.top, self.form.speed_button1.width, self.form.speed_button1.height],
+            [self.form.link_label1.left, self.form.link_label1.top, self.form.link_label1.width, self.form.link_label1.height],
+            [self.form.image1.left, self.form.image1.top, self.form.image1.width, self.form.image1.height],
+            [self.form.shape1.left, self.form.shape1.top, self.form.shape1.width, self.form.shape1.height],
+            [self.form.paint_box1.left, self.form.paint_box1.top, self.form.paint_box1.width, self.form.paint_box1.height],
+            [self.form.bevel1.left, self.form.bevel1.top, self.form.bevel1.width, self.form.bevel1.height],
+            [self.form.panel1.left, self.form.panel1.top, self.form.panel1.width, self.form.panel1.height],
+            [self.form.group_box1.left, self.form.group_box1.top, self.form.group_box1.width, self.form.group_box1.height],
+            [self.form.category_panel1.left, self.form.category_panel1.top, self.form.category_panel1.width, self.form.category_panel1.height],
+            [self.form.card1.left, self.form.card1.top, self.form.card1.width, self.form.card1.height],
+            [self.form.page_control1.left, self.form.page_control1.top, self.form.page_control1.width, self.form.page_control1.height],
+            [self.form.scroll_box1.left, self.form.scroll_box1.top, self.form.scroll_box1.width, self.form.scroll_box1.height],
+            [self.form.splitter1.left, self.form.splitter1.top, self.form.splitter1.width, self.form.splitter1.height],
+            [self.form.drawer1.left, self.form.drawer1.top, self.form.drawer1.width, self.form.drawer1.height],
+            [self.form.breadcrumb1.left, self.form.breadcrumb1.top, self.form.breadcrumb1.width, self.form.breadcrumb1.height],
+            [self.form.pagination1.left, self.form.pagination1.top, self.form.pagination1.width, self.form.pagination1.height],
+            [self.form.status_bar1.left, self.form.status_bar1.top, self.form.status_bar1.width, self.form.status_bar1.height],
+            [self.form.tool_bar1.left, self.form.tool_bar1.top, self.form.tool_bar1.width, self.form.tool_bar1.height],
+            [self.form.color_box1.left, self.form.color_box1.top, self.form.color_box1.width, self.form.color_box1.height],
+            [self.form.date_time_picker1.left, self.form.date_time_picker1.top, self.form.date_time_picker1.width, self.form.date_time_picker1.height],
+            [self.form.radio_group1.left, self.form.radio_group1.top, self.form.radio_group1.width, self.form.radio_group1.height],
+        ];
+        for moved in self.crawrad_places.follow(&mut boxes, &CRAWRAD_DESIGNED) {
+            let now = boxes[moved];
+            match moved {
+                0 => {
+                    [self.form.btn_enabled.left, self.form.btn_enabled.top, self.form.btn_enabled.width, self.form.btn_enabled.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_enabled)), now);
+                }
+                1 => {
+                    [self.form.button2.left, self.form.button2.top, self.form.button2.width, self.form.button2.height] = now;
+                    place(cx, &self.ui.widget(id!(button2)), now);
+                }
+                2 => {
+                    [self.form.button3.left, self.form.button3.top, self.form.button3.width, self.form.button3.height] = now;
+                    place(cx, &self.ui.widget(id!(button3)), now);
+                }
+                3 => {
+                    [self.form.label1.left, self.form.label1.top, self.form.label1.width, self.form.label1.height] = now;
+                    place(cx, &self.ui.widget(id!(label1)), now);
+                    place(cx, &self.ui.widget(id!(label1_dim)), now);
+                }
+                4 => {
+                    [self.form.edit1.left, self.form.edit1.top, self.form.edit1.width, self.form.edit1.height] = now;
+                    place(cx, &self.ui.widget(id!(edit1)), now);
+                }
+                5 => {
+                    [self.form.memo1.left, self.form.memo1.top, self.form.memo1.width, self.form.memo1.height] = now;
+                    place(cx, &self.ui.widget(id!(memo1)), now);
+                }
+                6 => {
+                    [self.form.mask_edit1.left, self.form.mask_edit1.top, self.form.mask_edit1.width, self.form.mask_edit1.height] = now;
+                    place(cx, &self.ui.widget(id!(mask_edit1)), now);
+                }
+                7 => {
+                    [self.form.spin_edit1.left, self.form.spin_edit1.top, self.form.spin_edit1.width, self.form.spin_edit1.height] = now;
+                    place(cx, &self.ui.widget(id!(spin_edit1)), now);
+                    place(cx, &self.ui.widget(id!(spin_edit1_dim)), now);
+                }
+                8 => {
+                    [self.form.combo_box1.left, self.form.combo_box1.top, self.form.combo_box1.width, self.form.combo_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(combo_box1)), now);
+                }
+                9 => {
+                    [self.form.check_box1.left, self.form.check_box1.top, self.form.check_box1.width, self.form.check_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(check_box1)), now);
+                    place(cx, &self.ui.widget(id!(check_box1_dim)), now);
+                }
+                10 => {
+                    [self.form.radio_button1.left, self.form.radio_button1.top, self.form.radio_button1.width, self.form.radio_button1.height] = now;
+                    place(cx, &self.ui.widget(id!(radio_button1)), now);
+                }
+                11 => {
+                    [self.form.toggle1.left, self.form.toggle1.top, self.form.toggle1.width, self.form.toggle1.height] = now;
+                    place(cx, &self.ui.widget(id!(toggle1)), now);
+                }
+                12 => {
+                    [self.form.track_bar1.left, self.form.track_bar1.top, self.form.track_bar1.width, self.form.track_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(track_bar1)), now);
+                }
+                13 => {
+                    [self.form.progress_bar1.left, self.form.progress_bar1.top, self.form.progress_bar1.width, self.form.progress_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(progress_bar1)), now);
+                    place(cx, &self.ui.widget(id!(progress_bar1_dim)), now);
+                }
+                14 => {
+                    [self.form.scroll_bar1.left, self.form.scroll_bar1.top, self.form.scroll_bar1.width, self.form.scroll_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(scroll_bar1)), now);
+                    place(cx, &self.ui.widget(id!(scroll_bar1_dim)), now);
+                }
+                15 => {
+                    [self.form.list_box1.left, self.form.list_box1.top, self.form.list_box1.width, self.form.list_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(list_box1)), now);
+                    place(cx, &self.ui.widget(id!(list_box1_dim)), now);
+                }
+                16 => {
+                    [self.form.check_list_box1.left, self.form.check_list_box1.top, self.form.check_list_box1.width, self.form.check_list_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(check_list_box1)), now);
+                    place(cx, &self.ui.widget(id!(check_list_box1_dim)), now);
+                }
+                17 => {
+                    [self.form.list_view1.left, self.form.list_view1.top, self.form.list_view1.width, self.form.list_view1.height] = now;
+                    place(cx, &self.ui.widget(id!(list_view1)), now);
+                    place(cx, &self.ui.widget(id!(list_view1_dim)), now);
+                }
+                18 => {
+                    [self.form.tree_view1.left, self.form.tree_view1.top, self.form.tree_view1.width, self.form.tree_view1.height] = now;
+                    place(cx, &self.ui.widget(id!(tree_view1)), now);
+                    place(cx, &self.ui.widget(id!(tree_view1_dim)), now);
+                }
+                19 => {
+                    [self.form.grid1.left, self.form.grid1.top, self.form.grid1.width, self.form.grid1.height] = now;
+                    place(cx, &self.ui.widget(id!(grid1)), now);
+                    place(cx, &self.ui.widget(id!(grid1_dim)), now);
+                }
+                20 => {
+                    [self.form.multi_select1.left, self.form.multi_select1.top, self.form.multi_select1.width, self.form.multi_select1.height] = now;
+                    place(cx, &self.ui.widget(id!(multi_select1)), now);
+                    place(cx, &self.ui.widget(id!(multi_select1_dim)), now);
+                }
+                21 => {
+                    [self.form.chips1.left, self.form.chips1.top, self.form.chips1.width, self.form.chips1.height] = now;
+                    place(cx, &self.ui.widget(id!(chips1)), now);
+                }
+                22 => {
+                    [self.form.badge1.left, self.form.badge1.top, self.form.badge1.width, self.form.badge1.height] = now;
+                    place(cx, &self.ui.widget(id!(badge1)), now);
+                    place(cx, &self.ui.widget(id!(badge1_dim)), now);
+                }
+                23 => {
+                    [self.form.button4.left, self.form.button4.top, self.form.button4.width, self.form.button4.height] = now;
+                    place(cx, &self.ui.widget(id!(button4)), now);
+                }
+                24 => {
+                    [self.form.bit_btn1.left, self.form.bit_btn1.top, self.form.bit_btn1.width, self.form.bit_btn1.height] = now;
+                    place(cx, &self.ui.widget(id!(bit_btn1)), now);
+                    place(cx, &self.ui.widget(id!(bit_btn1_glyph)), now);
+                }
+                25 => {
+                    [self.form.speed_button1.left, self.form.speed_button1.top, self.form.speed_button1.width, self.form.speed_button1.height] = now;
+                    place(cx, &self.ui.widget(id!(speed_button1)), now);
+                    place(cx, &self.ui.widget(id!(speed_button1_glyph)), now);
+                }
+                26 => {
+                    [self.form.link_label1.left, self.form.link_label1.top, self.form.link_label1.width, self.form.link_label1.height] = now;
+                    place(cx, &self.ui.widget(id!(link_label1)), now);
+                    place(cx, &self.ui.widget(id!(link_label1_dim)), now);
+                }
+                27 => {
+                    [self.form.image1.left, self.form.image1.top, self.form.image1.width, self.form.image1.height] = now;
+                    place(cx, &self.ui.widget(id!(image1)), now);
+                    place(cx, &self.ui.widget(id!(image1_dim)), now);
+                }
+                28 => {
+                    [self.form.shape1.left, self.form.shape1.top, self.form.shape1.width, self.form.shape1.height] = now;
+                    place(cx, &self.ui.widget(id!(shape1)), now);
+                    place(cx, &self.ui.widget(id!(shape1_dim)), now);
+                }
+                29 => {
+                    [self.form.paint_box1.left, self.form.paint_box1.top, self.form.paint_box1.width, self.form.paint_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(paint_box1)), now);
+                    place(cx, &self.ui.widget(id!(paint_box1_dim)), now);
+                }
+                30 => {
+                    [self.form.bevel1.left, self.form.bevel1.top, self.form.bevel1.width, self.form.bevel1.height] = now;
+                    place(cx, &self.ui.widget(id!(bevel1)), now);
+                    place(cx, &self.ui.widget(id!(bevel1_dim)), now);
+                }
+                31 => {
+                    [self.form.panel1.left, self.form.panel1.top, self.form.panel1.width, self.form.panel1.height] = now;
+                    place(cx, &self.ui.widget(id!(panel1)), now);
+                    place(cx, &self.ui.widget(id!(panel1_dim)), now);
+                }
+                32 => {
+                    [self.form.group_box1.left, self.form.group_box1.top, self.form.group_box1.width, self.form.group_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(group_box1)), now);
+                    place(cx, &self.ui.widget(id!(group_box1_dim)), now);
+                }
+                33 => {
+                    [self.form.category_panel1.left, self.form.category_panel1.top, self.form.category_panel1.width, self.form.category_panel1.height] = now;
+                    place(cx, &self.ui.widget(id!(category_panel1)), now);
+                    place(cx, &self.ui.widget(id!(category_panel1_dim)), now);
+                }
+                34 => {
+                    [self.form.card1.left, self.form.card1.top, self.form.card1.width, self.form.card1.height] = now;
+                    place(cx, &self.ui.widget(id!(card1)), now);
+                    place(cx, &self.ui.widget(id!(card1_dim)), now);
+                }
+                35 => {
+                    [self.form.page_control1.left, self.form.page_control1.top, self.form.page_control1.width, self.form.page_control1.height] = now;
+                    place(cx, &self.ui.widget(id!(page_control1)), now);
+                    place(cx, &self.ui.widget(id!(page_control1_dim)), now);
+                    place(cx, &self.ui.widget(id!(page_control1.pages_body)), [0.0, 24.0, now[2], now[3] - 24.0]);
+                }
+                36 => {
+                    [self.form.scroll_box1.left, self.form.scroll_box1.top, self.form.scroll_box1.width, self.form.scroll_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(scroll_box1)), now);
+                    place(cx, &self.ui.widget(id!(scroll_box1_dim)), now);
+                }
+                37 => {
+                    [self.form.splitter1.left, self.form.splitter1.top, self.form.splitter1.width, self.form.splitter1.height] = now;
+                    place(cx, &self.ui.widget(id!(splitter1)), now);
+                    place(cx, &self.ui.widget(id!(splitter1_dim)), now);
+                }
+                38 => {
+                    [self.form.drawer1.left, self.form.drawer1.top, self.form.drawer1.width, self.form.drawer1.height] = now;
+                    place(cx, &self.ui.widget(id!(drawer1)), now);
+                    place(cx, &self.ui.widget(id!(drawer1_dim)), now);
+                }
+                39 => {
+                    [self.form.breadcrumb1.left, self.form.breadcrumb1.top, self.form.breadcrumb1.width, self.form.breadcrumb1.height] = now;
+                    place(cx, &self.ui.widget(id!(breadcrumb1)), now);
+                }
+                40 => {
+                    [self.form.pagination1.left, self.form.pagination1.top, self.form.pagination1.width, self.form.pagination1.height] = now;
+                    place(cx, &self.ui.widget(id!(pagination1)), now);
+                }
+                41 => {
+                    [self.form.status_bar1.left, self.form.status_bar1.top, self.form.status_bar1.width, self.form.status_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(status_bar1)), now);
+                    place(cx, &self.ui.widget(id!(status_bar1_dim)), now);
+                }
+                42 => {
+                    [self.form.tool_bar1.left, self.form.tool_bar1.top, self.form.tool_bar1.width, self.form.tool_bar1.height] = now;
+                    place(cx, &self.ui.widget(id!(tool_bar1)), now);
+                    place(cx, &self.ui.widget(id!(tool_bar1_dim)), now);
+                }
+                43 => {
+                    [self.form.color_box1.left, self.form.color_box1.top, self.form.color_box1.width, self.form.color_box1.height] = now;
+                    place(cx, &self.ui.widget(id!(color_box1)), now);
+                    place(cx, &self.ui.widget(id!(color_box1_dim)), now);
+                }
+                44 => {
+                    [self.form.date_time_picker1.left, self.form.date_time_picker1.top, self.form.date_time_picker1.width, self.form.date_time_picker1.height] = now;
+                    place(cx, &self.ui.widget(id!(date_time_picker1)), now);
+                    place(cx, &self.ui.widget(id!(date_time_picker1_dim)), now);
+                }
+                45 => {
+                    [self.form.radio_group1.left, self.form.radio_group1.top, self.form.radio_group1.width, self.form.radio_group1.height] = now;
+                    place(cx, &self.ui.widget(id!(radio_group1)), now);
+                    place(cx, &self.ui.widget(id!(radio_group1_dim)), now);
+                }
+                _ => {}
+            }
+        }
+    }
 }
+
+/// Where the design puts each control in its parent, and the edges it holds.
+const CRAWRAD_DESIGNED: [Designed; 46] = [
+    // btn_enabled
+    Designed { parent: None, bounds: [20.0, 16.0, 150.0, 32.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // button2
+    Designed { parent: None, bounds: [180.0, 16.0, 150.0, 32.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // button3
+    Designed { parent: None, bounds: [340.0, 16.0, 150.0, 32.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // label1
+    Designed { parent: None, bounds: [20.0, 70.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // edit1
+    Designed { parent: None, bounds: [280.0, 550.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // memo1
+    Designed { parent: None, bounds: [540.0, 706.0, 230.0, 90.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // mask_edit1
+    Designed { parent: None, bounds: [1060.0, 373.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // spin_edit1
+    Designed { parent: None, bounds: [20.0, 132.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // combo_box1
+    Designed { parent: None, bounds: [280.0, 612.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // check_box1
+    Designed { parent: None, bounds: [800.0, 70.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // radio_button1
+    Designed { parent: None, bounds: [1060.0, 435.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // toggle1
+    Designed { parent: None, bounds: [20.0, 194.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // track_bar1
+    Designed { parent: None, bounds: [280.0, 674.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // progress_bar1
+    Designed { parent: None, bounds: [800.0, 132.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // scroll_bar1
+    Designed { parent: None, bounds: [1060.0, 497.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // list_box1
+    Designed { parent: None, bounds: [20.0, 256.0, 230.0, 96.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // check_list_box1
+    Designed { parent: None, bounds: [280.0, 736.0, 230.0, 120.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // list_view1
+    Designed { parent: None, bounds: [800.0, 194.0, 230.0, 150.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // tree_view1
+    Designed { parent: None, bounds: [1060.0, 559.0, 230.0, 160.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // grid1
+    Designed { parent: None, bounds: [20.0, 370.0, 230.0, 200.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // multi_select1
+    Designed { parent: None, bounds: [540.0, 70.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // chips1
+    Designed { parent: None, bounds: [800.0, 362.0, 230.0, 56.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // badge1
+    Designed { parent: None, bounds: [1060.0, 737.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // button4
+    Designed { parent: None, bounds: [20.0, 588.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // bit_btn1
+    Designed { parent: None, bounds: [540.0, 132.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // speed_button1
+    Designed { parent: None, bounds: [800.0, 436.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // link_label1
+    Designed { parent: None, bounds: [1060.0, 799.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // image1
+    Designed { parent: None, bounds: [20.0, 650.0, 230.0, 105.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // shape1
+    Designed { parent: None, bounds: [540.0, 194.0, 230.0, 64.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // paint_box1
+    Designed { parent: None, bounds: [800.0, 498.0, 230.0, 105.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // bevel1
+    Designed { parent: None, bounds: [1320.0, 70.0, 230.0, 50.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // panel1
+    Designed { parent: None, bounds: [280.0, 70.0, 230.0, 120.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // group_box1
+    Designed { parent: None, bounds: [540.0, 276.0, 230.0, 120.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // category_panel1
+    Designed { parent: None, bounds: [800.0, 621.0, 230.0, 160.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // card1
+    Designed { parent: None, bounds: [1320.0, 138.0, 230.0, 140.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // page_control1
+    Designed { parent: None, bounds: [280.0, 208.0, 230.0, 200.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // scroll_box1
+    Designed { parent: None, bounds: [540.0, 414.0, 230.0, 150.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // splitter1
+    Designed { parent: None, bounds: [1060.0, 70.0, 230.0, 100.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // drawer1
+    Designed { parent: None, bounds: [1320.0, 296.0, 230.0, 320.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // breadcrumb1
+    Designed { parent: None, bounds: [280.0, 426.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // pagination1
+    Designed { parent: None, bounds: [540.0, 582.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // status_bar1
+    Designed { parent: None, bounds: [1060.0, 188.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // tool_bar1
+    Designed { parent: None, bounds: [1320.0, 634.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // color_box1
+    Designed { parent: None, bounds: [280.0, 488.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // date_time_picker1
+    Designed { parent: None, bounds: [540.0, 644.0, 230.0, 44.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // radio_group1
+    Designed { parent: None, bounds: [1060.0, 250.0, 230.0, 105.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+];
 
 pub struct FormMain {
     pub base: FormBase,
@@ -3262,6 +4014,7 @@ pub struct FormMain {
     pub date_time_picker1: DateTimePicker,
     pub radio_group1: RadioGroup,
     pub timer1: Timer,
+    pub data: FormMainData,
 }
 
 impl std::ops::Deref for FormMain {
@@ -3290,29 +4043,29 @@ impl Default for FormMain {
     fn default() -> Self {
         Self {
             base: FormBase::new("Form1", 1580.0, 872.0),
-            btn_enabled: Button { visible: true, enabled: true, text: "Toggle enabled".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            button2: Button { visible: true, enabled: true, text: "Toggle visible".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            button3: Button { visible: true, enabled: true, text: "Toggle readonly".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            label1: Label { visible: true, enabled: true, text: "label1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            edit1: Edit { visible: true, enabled: true, text: "edit1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            memo1: Memo { visible: true, enabled: true, lines: Strings::from_text("Line1\nLine2\nLine3"), text: "Line1\nLine2\nLine3".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, word_wrap: true, want_returns: true, want_tabs: false, max_length: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            mask_edit1: MaskEdit { visible: true, enabled: true, text: crawrad_runtime::mask::shown_text("", ""), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, edit_mask: "".to_string() },
-            spin_edit1: SpinEdit { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, value: 0, min_value: 0, max_value: 0, increment: 1, editor_enabled: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            combo_box1: ComboBox { visible: true, enabled: true, selected: None, items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "".to_string(), style: "DropDownList".to_string(), sorted: false, drop_down_count: 8, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            check_box1: CheckBox { visible: true, enabled: true, checked: false, text: "check_box1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, state: "cbUnchecked".to_string(), allow_grayed: false, alignment: "taRightJustify".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            radio_button1: RadioButton { visible: true, enabled: true, checked: false, text: "radio_button1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            toggle1: Toggle { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "Toggle".to_string(), checked: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            track_bar1: TrackBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, min: 0, max: 10, position: 0, orientation: "Horizontal".to_string(), page_size: 2 },
-            progress_bar1: ProgressBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min: 0, max: 100, position: 0, step: 10, orientation: "Horizontal".to_string(), smooth: true },
-            scroll_bar1: ScrollBar { visible: true, enabled: true, position: 0.0, min: 0.0, max: 100.0, small_change: 1.0, large_change: 10.0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
-            list_box1: ListBox { visible: true, enabled: true, selected: None, selection: Vec::new(), items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), multi_select: false, sorted: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            check_list_box1: CheckListBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), checked_items: Strings::from_slice(&[]), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            list_view1: ListView { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: vec![
+            btn_enabled: Button { left: 20.0, top: 16.0, width: 150.0, height: 32.0, visible: true, enabled: true, text: "Toggle enabled".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            button2: Button { left: 180.0, top: 16.0, width: 150.0, height: 32.0, visible: true, enabled: true, text: "Toggle visible".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            button3: Button { left: 340.0, top: 16.0, width: 150.0, height: 32.0, visible: true, enabled: true, text: "Toggle readonly".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            label1: Label { left: 20.0, top: 70.0, width: 230.0, height: 44.0, visible: true, enabled: true, text: "label1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            edit1: Edit { left: 280.0, top: 550.0, width: 230.0, height: 44.0, visible: true, enabled: true, text: "edit1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            memo1: Memo { left: 540.0, top: 706.0, width: 230.0, height: 90.0, visible: true, enabled: true, lines: Strings::from_text("Line1\nLine2\nLine3"), text: "Line1\nLine2\nLine3".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, word_wrap: true, want_returns: true, want_tabs: false, max_length: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            mask_edit1: MaskEdit { left: 1060.0, top: 373.0, width: 230.0, height: 44.0, visible: true, enabled: true, text: crawrad_runtime::mask::shown_text("", ""), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, edit_mask: "".to_string() },
+            spin_edit1: SpinEdit { left: 20.0, top: 132.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, value: 0, min_value: 0, max_value: 0, increment: 1, editor_enabled: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            combo_box1: ComboBox { left: 280.0, top: 612.0, width: 230.0, height: 44.0, visible: true, enabled: true, selected: None, items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "".to_string(), style: "DropDownList".to_string(), sorted: false, drop_down_count: 8, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            check_box1: CheckBox { left: 800.0, top: 70.0, width: 230.0, height: 44.0, visible: true, enabled: true, checked: false, text: "check_box1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, state: "cbUnchecked".to_string(), allow_grayed: false, alignment: "taRightJustify".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            radio_button1: RadioButton { left: 1060.0, top: 435.0, width: 230.0, height: 44.0, visible: true, enabled: true, checked: false, text: "radio_button1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            toggle1: Toggle { left: 20.0, top: 194.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "Toggle".to_string(), checked: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            track_bar1: TrackBar { left: 280.0, top: 674.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, min: 0, max: 10, position: 0, orientation: "Horizontal".to_string(), page_size: 2 },
+            progress_bar1: ProgressBar { left: 800.0, top: 132.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min: 0, max: 100, position: 0, step: 10, orientation: "Horizontal".to_string(), smooth: true },
+            scroll_bar1: ScrollBar { left: 1060.0, top: 497.0, width: 230.0, height: 44.0, visible: true, enabled: true, position: 0.0, min: 0.0, max: 100.0, small_change: 1.0, large_change: 10.0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
+            list_box1: ListBox { left: 20.0, top: 256.0, width: 230.0, height: 96.0, visible: true, enabled: true, selected: None, selection: Vec::new(), items: Strings::from_slice(&["Item1", "Item2", "Item3"]), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), multi_select: false, sorted: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            check_list_box1: CheckListBox { left: 280.0, top: 736.0, width: 230.0, height: 120.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), checked_items: Strings::from_slice(&[]), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            list_view1: ListView { left: 800.0, top: 194.0, width: 230.0, height: 150.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: vec![
                 ListViewItem { text: "Item 1".to_string(), sub_items: vec!["SubItem 1".to_string()] },
                 ListViewItem { text: "Item 2".to_string(), sub_items: vec!["SubItem 2".to_string()] },
             ], item_index: -1, row_select: true, grid_lines: false, show_column_headers: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            tree_view1: TreeView { visible: true, enabled: true, selected: None, items: vec![crawrad_runtime::tree::TreeNode::branch("Node1", vec![crawrad_runtime::tree::TreeNode::leaf("SubNode1"), crawrad_runtime::tree::TreeNode::leaf("SubNode2")]), crawrad_runtime::tree::TreeNode::leaf("Node2")], collapsed: std::collections::BTreeSet::new(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            grid1: Grid {
+            tree_view1: TreeView { left: 1060.0, top: 559.0, width: 230.0, height: 160.0, visible: true, enabled: true, selected: None, items: vec![crawrad_runtime::tree::TreeNode::branch("Node1", vec![crawrad_runtime::tree::TreeNode::leaf("SubNode1"), crawrad_runtime::tree::TreeNode::leaf("SubNode2")]), crawrad_runtime::tree::TreeNode::leaf("Node2")], collapsed: std::collections::BTreeSet::new(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            grid1: Grid { left: 20.0, top: 370.0, width: 230.0, height: 200.0,
 visible: true,
     enabled: true,
     hint: "".to_string(),
@@ -3335,33 +4088,34 @@ visible: true,
     cells: Default::default(),
     ..Default::default()
 },
-            multi_select1: MultiSelect { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad", "Slint", "Iced"]), selected_items: Strings::from_slice(&[]), text_hint: "Select…".to_string(), drop_down_count: 6, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            chips1: Chips { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), item_index: -1, removable: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            badge1: Badge { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "New".to_string(), kind: "bkPrimary".to_string(), outline: false, count: 0, max_count: 99, associate: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            button4: Button { visible: true, enabled: true, text: "button4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "bit_btn1".to_string(), kind: "bkCustom".to_string(), glyph: Picture::empty(), num_glyphs: 1 },
-            speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false },
-            link_label1: LinkLabel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "link_label1".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            image1: Image { visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false },
-            shape1: Shape { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape: "Rectangle".to_string(), pen_width: 1, brush_color: Color::rgba(255, 255, 255, 255), pen_color: Color::rgba(0, 0, 0, 255) },
-            paint_box1: PaintBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
-            bevel1: Bevel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },
-            panel1: Panel { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), border_width: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            group_box1: GroupBox { visible: true, enabled: true, text: "GroupBox".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            category_panel1: CategoryPanel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "CategoryPanel".to_string(), collapsed: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            card1: Card { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, elevation: 1, show_header: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            page_control1: PageControl { visible: true, enabled: true, active_page: 0, active_tab: 0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), tab_position: "tpTop".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            scroll_box1: ScrollBox { visible: true, enabled: true, auto_scroll: true, horz_scroll_bar: true, vert_scroll_bar: true, border_width: 1, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            splitter1: Splitter { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min_size: 30, auto_snap: true, beveled: true, offset: 0.0, press: 0.0 },
-            drawer1: Drawer { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Drawer".to_string(), side: "dsLeft".to_string(), opened: false, show_header: true, overlay: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            breadcrumb1: Breadcrumb { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: Strings::from_slice(&["Home", "Projects", "CrawRAD"]), separator: "›".to_string(), item_index: -1, style: "bsText".to_string(), segment_color: Color::rgba(69, 70, 75, 255), current_color: Color::rgba(224, 97, 43, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            pagination1: Pagination { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), page_count: 10, page_index: 0, max_buttons: 7, show_arrows: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, appending: false },
-            status_bar1: StatusBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), simple_text: "".to_string(), simple_panel: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            tool_bar1: ToolBar { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), flat: true, show_captions: false, button_width: 24, button_height: 24, title: "".to_string() },
-            color_box1: ColorBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, selected: Color::rgba(0, 0, 0, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            date_time_picker1: DateTimePicker { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, kind: "dtkDate".to_string(), date_time: "2000-01-01".to_string(), min_date: "".to_string(), max_date: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, shown: "01/01/2000".to_string() },
-            radio_group1: RadioGroup { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "RadioGroup".to_string(), items: Strings::from_slice(&["Option 1", "Option 2", "Option 3"]), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            multi_select1: MultiSelect { left: 540.0, top: 70.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad", "Slint", "Iced"]), selected_items: Strings::from_slice(&[]), text_hint: "Select…".to_string(), drop_down_count: 6, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            chips1: Chips { left: 800.0, top: 362.0, width: 230.0, height: 56.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(&["Rust", "egui", "Makepad"]), item_index: -1, removable: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            badge1: Badge { left: 1060.0, top: 737.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "New".to_string(), kind: "bkPrimary".to_string(), outline: false, count: 0, max_count: 99, associate: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            button4: Button { left: 20.0, top: 588.0, width: 230.0, height: 44.0, visible: true, enabled: true, text: "button4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            bit_btn1: BitBtn { left: 540.0, top: 132.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "bit_btn1".to_string(), kind: "bkCustom".to_string(), glyph: Picture::empty(), num_glyphs: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            speed_button1: SpeedButton { left: 800.0, top: 436.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), action: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            link_label1: LinkLabel { left: 1060.0, top: 799.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "link_label1".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            image1: Image { left: 20.0, top: 650.0, width: 230.0, height: 105.0, visible: true, enabled: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false, corner_radius: 0 },
+            shape1: Shape { left: 540.0, top: 194.0, width: 230.0, height: 64.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape: "Rectangle".to_string(), pen_width: 1, brush_color: Color::rgba(255, 255, 255, 255), pen_color: Color::rgba(0, 0, 0, 255) },
+            paint_box1: PaintBox { left: 800.0, top: 498.0, width: 230.0, height: 105.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
+            bevel1: Bevel { left: 1320.0, top: 70.0, width: 230.0, height: 50.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },
+            panel1: Panel { left: 280.0, top: 70.0, width: 230.0, height: 120.0, visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), border_width: 1, border_color: Color::rgba(0, 0, 0, 0), corner_radius: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            group_box1: GroupBox { left: 540.0, top: 276.0, width: 230.0, height: 120.0, visible: true, enabled: true, text: "GroupBox".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            category_panel1: CategoryPanel { left: 800.0, top: 621.0, width: 230.0, height: 160.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "CategoryPanel".to_string(), collapsed: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            card1: Card { left: 1320.0, top: 138.0, width: 230.0, height: 140.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, border_width: 1, border_color: Color::rgba(0, 0, 0, 0), elevation: 1, show_header: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            page_control1: PageControl { left: 280.0, top: 208.0, width: 230.0, height: 200.0, visible: true, enabled: true, active_page: 0, active_tab: 0, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), tab_position: "tpTop".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            scroll_box1: ScrollBox { left: 540.0, top: 414.0, width: 230.0, height: 150.0, visible: true, enabled: true, auto_scroll: true, horz_scroll_bar: true, vert_scroll_bar: true, border_width: 1, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            splitter1: Splitter { left: 1060.0, top: 70.0, width: 230.0, height: 100.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min_size: 30, auto_snap: true, beveled: true, offset: 0.0, press: 0.0 },
+            drawer1: Drawer { left: 1320.0, top: 296.0, width: 230.0, height: 320.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Drawer".to_string(), side: "dsLeft".to_string(), opened: false, show_header: true, overlay: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            breadcrumb1: Breadcrumb { left: 280.0, top: 426.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), items: Strings::from_slice(&["Home", "Projects", "CrawRAD"]), separator: "›".to_string(), item_index: -1, style: "bsText".to_string(), segment_color: Color::rgba(69, 70, 75, 255), current_color: Color::rgba(224, 97, 43, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            pagination1: Pagination { left: 540.0, top: 582.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), page_count: 10, page_index: 0, max_buttons: 7, show_arrows: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, appending: false },
+            status_bar1: StatusBar { left: 1060.0, top: 188.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), simple_text: "".to_string(), simple_panel: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            tool_bar1: ToolBar { left: 1320.0, top: 634.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), flat: true, show_captions: false, button_width: 24, button_height: 24, title: "".to_string() },
+            color_box1: ColorBox { left: 280.0, top: 488.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, selected: Color::rgba(0, 0, 0, 255), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
+            date_time_picker1: DateTimePicker { left: 540.0, top: 644.0, width: 230.0, height: 44.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, kind: "dtkDate".to_string(), date_time: "2000-01-01".to_string(), min_date: "".to_string(), max_date: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true, shown: "01/01/2000".to_string() },
+            radio_group1: RadioGroup { left: 1060.0, top: 250.0, width: 230.0, height: 105.0, enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "RadioGroup".to_string(), items: Strings::from_slice(&["Option 1", "Option 2", "Option 3"]), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             timer1: Timer { enabled: true, interval_ms: 1000 },
+            data: Default::default(),
         }
     }
 }
@@ -3486,7 +4240,7 @@ impl MatchEvent for App {
         if self.form.toggle1.enabled && !self.form.toggle1.readonly && let Some(_val) = self.ui.check_box(id!(toggle1)).changed(actions) {
             self.form.toggle1.checked = _val;
         }
-        if self.form.track_bar1.enabled && !self.form.track_bar1.readonly && let Some(_val) = self.ui.slider(id!(track_bar1)).slided(actions) {
+        if self.form.track_bar1.enabled && !self.form.track_bar1.readonly && let Some(_val) = self.ui.slider(id!(track_bar1)).slid_by_hand(actions) {
             self.form.track_bar1.position = _val.round() as i64;
         }
         if self.form.scroll_bar1.enabled {
@@ -3582,7 +4336,7 @@ impl MatchEvent for App {
                 self.form.speed_button1.down = true;
             }
         }
-        if self.form.link_label1.enabled && self.ui.link_label(id!(link_label1)).clicked(actions) {
+        if self.form.link_label1.enabled && self.ui.link_label(id!(link_label1_link)).clicked(actions) {
             crawrad_runtime::shell::open_url(&self.form.link_label1.url);
         }
         if self.form.category_panel1.enabled && self.ui.button(id!(category_panel1.header)).clicked(actions) {
@@ -3684,76 +4438,91 @@ impl AppMain for App {
         // takes the focus does not take the key as well.
         let crawrad_tab = [
             // TabOrder &[0]
-            (self.form.btn_enabled.visible && self.form.btn_enabled.enabled, false, self.ui.widget(id!(btn_enabled))),
+            (self.form.btn_enabled.visible && self.form.btn_enabled.enabled, false, false, self.ui.widget(id!(btn_enabled))),
             // TabOrder &[1]
-            (self.form.button2.visible && self.form.button2.enabled, false, self.ui.widget(id!(button2))),
+            (self.form.button2.visible && self.form.button2.enabled, false, false, self.ui.widget(id!(button2))),
             // TabOrder &[2]
-            (self.form.button3.visible && self.form.button3.enabled, false, self.ui.widget(id!(button3))),
+            (self.form.button3.visible && self.form.button3.enabled, false, false, self.ui.widget(id!(button3))),
             // TabOrder &[3]
-            (self.form.edit1.visible && self.form.edit1.enabled, false, self.ui.widget(id!(edit1))),
+            (self.form.edit1.visible && self.form.edit1.enabled, false, true, self.ui.widget(id!(edit1))),
             // TabOrder &[4]
-            (self.form.memo1.visible && self.form.memo1.enabled, self.form.memo1.want_tabs, self.ui.widget(id!(memo1))),
+            (self.form.memo1.visible && self.form.memo1.enabled, self.form.memo1.want_tabs, false, self.ui.widget(id!(memo1))),
             // TabOrder &[5]
-            (self.form.mask_edit1.visible && self.form.mask_edit1.enabled, false, self.ui.widget(id!(mask_edit1))),
+            (self.form.mask_edit1.visible && self.form.mask_edit1.enabled, false, true, self.ui.widget(id!(mask_edit1))),
             // TabOrder &[6]
-            (self.form.spin_edit1.visible && self.form.spin_edit1.enabled, false, self.ui.widget(id!(spin_edit1_edit))),
+            (self.form.spin_edit1.visible && self.form.spin_edit1.enabled, false, true, self.ui.widget(id!(spin_edit1_edit))),
             // TabOrder &[7]
-            (self.form.combo_box1.visible && self.form.combo_box1.enabled, false, self.ui.widget(id!(combo_box1))),
+            (self.form.combo_box1.visible && self.form.combo_box1.enabled, false, false, self.ui.widget(id!(combo_box1))),
             // TabOrder &[8]
-            (self.form.check_box1.visible && self.form.check_box1.enabled, false, self.ui.widget(id!(check_box1))),
+            (self.form.check_box1.visible && self.form.check_box1.enabled, false, false, self.ui.widget(id!(check_box1))),
             // TabOrder &[9]
-            (self.form.radio_button1.visible && self.form.radio_button1.enabled, false, self.ui.widget(id!(radio_button1))),
+            (self.form.radio_button1.visible && self.form.radio_button1.enabled, false, false, self.ui.widget(id!(radio_button1))),
             // TabOrder &[10]
-            (self.form.toggle1.visible && self.form.toggle1.enabled, false, self.ui.widget(id!(toggle1))),
+            (self.form.toggle1.visible && self.form.toggle1.enabled, false, false, self.ui.widget(id!(toggle1))),
             // TabOrder &[11]
-            (self.form.track_bar1.visible && self.form.track_bar1.enabled, false, self.ui.widget(id!(track_bar1))),
+            (self.form.track_bar1.visible && self.form.track_bar1.enabled, false, false, self.ui.widget(id!(track_bar1))),
             // TabOrder &[12]
-            (self.form.progress_bar1.visible && self.form.progress_bar1.enabled, false, self.ui.widget(id!(progress_bar1))),
+            (self.form.progress_bar1.visible && self.form.progress_bar1.enabled, false, false, self.ui.widget(id!(progress_bar1))),
             // TabOrder &[13]
-            (self.form.scroll_bar1.visible && self.form.scroll_bar1.enabled, false, self.ui.widget(id!(scroll_bar1))),
+            (self.form.scroll_bar1.visible && self.form.scroll_bar1.enabled, false, false, self.ui.widget(id!(scroll_bar1))),
             // TabOrder &[14]
-            (self.form.list_box1.visible && self.form.list_box1.enabled, false, self.ui.widget(id!(list_box1))),
+            (self.form.list_box1.visible && self.form.list_box1.enabled, false, false, self.ui.widget(id!(list_box1))),
             // TabOrder &[15]
-            (self.form.check_list_box1.visible && self.form.check_list_box1.enabled, false, self.ui.widget(id!(check_list_box1))),
+            (self.form.check_list_box1.visible && self.form.check_list_box1.enabled, false, false, self.ui.widget(id!(check_list_box1))),
             // TabOrder &[16]
-            (self.form.list_view1.visible && self.form.list_view1.enabled, false, self.ui.widget(id!(list_view1))),
+            (self.form.list_view1.visible && self.form.list_view1.enabled, false, false, self.ui.widget(id!(list_view1))),
             // TabOrder &[17]
-            (self.form.tree_view1.visible && self.form.tree_view1.enabled, false, self.ui.widget(id!(tree_view1))),
+            (self.form.tree_view1.visible && self.form.tree_view1.enabled, false, false, self.ui.widget(id!(tree_view1))),
             // TabOrder &[18]
-            (self.form.grid1.visible && self.form.grid1.enabled, false, self.ui.widget(id!(grid1))),
+            (self.form.grid1.visible && self.form.grid1.enabled, false, false, self.ui.widget(id!(grid1))),
             // TabOrder &[19]
-            (self.form.multi_select1.visible && self.form.multi_select1.enabled, false, self.ui.widget(id!(multi_select1))),
+            (self.form.multi_select1.visible && self.form.multi_select1.enabled, false, false, self.ui.widget(id!(multi_select1))),
             // TabOrder &[20]
-            (self.form.chips1.visible && self.form.chips1.enabled, false, self.ui.widget(id!(chips1))),
+            (self.form.chips1.visible && self.form.chips1.enabled, false, false, self.ui.widget(id!(chips1))),
             // TabOrder &[21]
-            (self.form.button4.visible && self.form.button4.enabled, false, self.ui.widget(id!(button4))),
+            (self.form.button4.visible && self.form.button4.enabled, false, false, self.ui.widget(id!(button4))),
             // TabOrder &[22]
-            (self.form.bit_btn1.visible && self.form.bit_btn1.enabled, false, self.ui.widget(id!(bit_btn1))),
+            (self.form.bit_btn1.visible && self.form.bit_btn1.enabled, false, false, self.ui.widget(id!(bit_btn1))),
             // TabOrder &[23]
-            (self.form.speed_button1.visible && self.form.speed_button1.enabled, false, self.ui.widget(id!(speed_button1))),
+            (self.form.speed_button1.visible && self.form.speed_button1.enabled, false, false, self.ui.widget(id!(speed_button1))),
             // TabOrder &[26]
-            (self.form.page_control1.visible && self.form.page_control1.enabled, false, match self.form.page_control1.active_page {
+            (self.form.page_control1.visible && self.form.page_control1.enabled, false, false, match self.form.page_control1.active_page {
                 0 => self.ui.widget(id!(page_control1.tabs_header.tab_0)),
                 _ => self.ui.widget(id!(page_control1.tabs_header.tab_0)),
             }),
             // TabOrder &[28]
-            (self.form.breadcrumb1.visible && self.form.breadcrumb1.enabled, false, self.ui.widget(id!(breadcrumb1))),
+            (self.form.breadcrumb1.visible && self.form.breadcrumb1.enabled, false, false, self.ui.widget(id!(breadcrumb1))),
             // TabOrder &[29]
-            (self.form.pagination1.visible && self.form.pagination1.enabled, false, self.ui.widget(id!(pagination1))),
+            (self.form.pagination1.visible && self.form.pagination1.enabled, false, false, self.ui.widget(id!(pagination1))),
             // TabOrder &[30]
-            (self.form.status_bar1.visible && self.form.status_bar1.enabled, false, self.ui.widget(id!(status_bar1))),
+            (self.form.status_bar1.visible && self.form.status_bar1.enabled, false, false, self.ui.widget(id!(status_bar1))),
             // TabOrder &[32]
-            (self.form.color_box1.visible && self.form.color_box1.enabled, false, self.ui.widget(id!(color_box1))),
+            (self.form.color_box1.visible && self.form.color_box1.enabled, false, false, self.ui.widget(id!(color_box1))),
             // TabOrder &[33]
-            (self.form.date_time_picker1.visible && self.form.date_time_picker1.enabled, false, self.ui.widget(id!(date_time_picker1_edit))),
+            (self.form.date_time_picker1.visible && self.form.date_time_picker1.enabled, false, false, self.ui.widget(id!(date_time_picker1_edit))),
             // TabOrder &[34]
-            (self.form.radio_group1.visible && self.form.radio_group1.enabled, false, self.ui.widget(id!(radio_group1))),
+            (self.form.radio_group1.visible && self.form.radio_group1.enabled, false, false, self.ui.widget(id!(radio_group1))),
         ];
         if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {
             return;
         }
         let text_box_key = crawrad_runtime_makepad::keys::text_box_enter(cx, &[self.ui.widget(id!(memo1))], &[self.ui.widget(id!(edit1)), self.ui.widget(id!(mask_edit1)), self.ui.widget(id!(date_time_picker1_edit))], event);
         let event = text_box_key.as_ref().unwrap_or(event);
+        if let Event::Startup = event {
+            crawrad_runtime_makepad::caption::make_room(cx, &self.ui, dvec2(1580.0, 872.0));
+        }
+        crawrad_runtime_makepad::window::keep_off_taskbar();
+        if let Event::WindowGeomChange(e) = event {
+            crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
+        // The form's controls follow the window by their Anchors.
+        if let Event::WindowGeomChange(e) = event {
+            let caption = self.ui.view(id!(caption_bar)).visible();
+            let size = crawrad_runtime_makepad::anchors::on_screen(&e.new_geom);
+            self.crawrad_places.form_grew(crawrad_runtime_makepad::anchors::grown(size, caption, dvec2(1580.0, 872.0)));
+            self.sync_ui(cx);
+            self.ui.redraw(cx);
+        }
         // the focus moves a pass after it is asked for: the ring
         // round the open tab follows it then
         if let Event::KeyFocus(_) | Event::KeyFocusLost(_) = event {
@@ -3853,6 +4622,8 @@ impl AppMain for App {
             if self.form.color_box1.enabled { rects.push((43usize, self.ui.widget(id!(color_box1)).area().rect(cx))); }
             if self.form.date_time_picker1.enabled { rects.push((44usize, self.ui.widget(id!(date_time_picker1)).area().rect(cx))); }
             if self.form.radio_group1.enabled { rects.push((45usize, self.ui.widget(id!(radio_group1)).area().rect(cx))); }
+            let held = cx.fingers.first_mouse_button.is_some();
+            self.crawrad_pointer.check_press(event, held);
             let hits = self.crawrad_pointer.route(event, &rects);
             let mut called = false;
             for hit in &hits {
@@ -4553,12 +5324,20 @@ impl AppMain for App {
             }
         }
         self.match_event(cx, event);
+        crawrad_runtime_makepad::slider::press_track(cx, event, &self.ui.slider(id!(track_bar1)), (self.form.track_bar1.min as f64, self.form.track_bar1.max as f64), 0.0);
         self.ui.handle_event(cx, event, &mut Scope::empty());
         // A disabled control refuses the keyboard: makepad's widgets
 
              // still take the focus on a click, so the form takes it back.
 
              crawrad_runtime_makepad::tab_order::release_disabled(cx, &crawrad_tab);
+        crawrad_runtime_makepad::tab_order::active_control(
+            cx,
+            &crawrad_tab,
+            &["btn_enabled", "button2", "button3", "edit1", "memo1", "mask_edit1", "spin_edit1", "combo_box1", "check_box1", "radio_button1", "toggle1", "track_bar1", "progress_bar1", "scroll_bar1", "list_box1", "check_list_box1", "list_view1", "tree_view1", "grid1", "multi_select1", "chips1", "button4", "bit_btn1", "speed_button1", "page_control1", "breadcrumb1", "pagination1", "status_bar1", "color_box1", "date_time_picker1", "radio_group1"],
+            &mut self.crawrad_active,
+            &mut self.form.base_mut().active_control,
+        );
         // the Cursor of the control under the pointer, or the form's
         if let Event::MouseMove(e) = event {
             let mut cursor: Option<&str> = None;

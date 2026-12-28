@@ -266,6 +266,60 @@ fn write_writes_all_files_and_refuses_existing_dir() {
 }
 
 #[test]
+fn a_component_of_the_project_joins_its_workspace() {
+    let root = fixture::folder("new_comp_workspace");
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"app\"]\n",
+    )
+    .unwrap();
+    let app = root.join("app");
+    let draft = ComponentDraft::new("PriceEdit", "SpinEdit", ComponentScope::Project);
+    let dir = target_dir(&draft, Some(&app)).unwrap();
+    write(&draft, &dir).expect("write must succeed");
+    let manifest = dir.join("Cargo.toml");
+    let written = std::fs::read_to_string(&manifest).unwrap();
+    assert!(!written.contains("[workspace]"), "{written}");
+    // One an earlier IDE wrote is mended; one with content is the user's.
+    std::fs::write(&manifest, format!("{written}\n[workspace]\n")).unwrap();
+    assert_eq!(crate::workspace::join_workspace(&dir), Ok(true));
+    assert_eq!(crate::workspace::join_workspace(&dir), Ok(false));
+    std::fs::write(
+        &manifest,
+        format!("{written}\n[workspace]\nmembers = [\"x\"]\n"),
+    )
+    .unwrap();
+    assert_eq!(crate::workspace::join_workspace(&dir), Ok(false));
+
+    // One for every project sits in no workspace and stays its own.
+    let mine = ComponentDraft::new("Gauge", "Edit", ComponentScope::Mine);
+    write(&mine, &fixture::folder("new_comp_mine").join("gauge")).expect("write must succeed");
+    assert!(cargo_toml(&mine).contains("[workspace]"));
+}
+
+#[test]
+fn the_component_starts_where_the_draft_says() {
+    let mut draft = ComponentDraft::new("PriceEdit", "SpinEdit", ComponentScope::Project);
+    let empty = lib_rs(&draft);
+    assert!(
+        empty.contains("#[derive(Component, Default, ")
+            && empty.contains("SpinEditHooks for PriceEdit")
+    );
+    assert!(cargo_toml(&draft).contains("crawrad-runtime = "));
+    draft
+        .props
+        .push(PropDraft::new("currency", "String", "BRL", "data", ""));
+    draft
+        .props
+        .push(PropDraft::new("rate", "f64", "2", "data", ""));
+    let src = lib_rs(&draft);
+    assert!(src.contains("impl Default for PriceEdit") && !src.contains("Default, "));
+    assert!(src.contains("currency: \"BRL\".into(),") && src.contains("rate: 2.0,"));
+    draft.base = "Edit".into();
+    assert!(!lib_rs(&draft).contains("SpinEditHooks") && !cargo_toml(&draft).contains("runtime"));
+}
+
+#[test]
 fn target_dir_resolution_for_scopes() {
     let draft_project = ComponentDraft::new("PriceEdit", "SpinEdit", ComponentScope::Project);
     let root = Path::new("C:/my_project");

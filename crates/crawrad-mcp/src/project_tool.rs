@@ -35,8 +35,26 @@ pub fn get_tree(root: Option<PathBuf>, args: &Value) -> Answer {
     (ToolCallResult::success_read_json(data), "applied")
 }
 
+/// The folder the caller means. The file tools count from the workspace, so
+/// `app/src` is a natural answer for a project in `app`: joined to the project it
+/// named `app/app/src`, and a second project was born inside the first.
+fn form_folder(root: &Path, folder: &str) -> PathBuf {
+    let mut above = root.ancestors().skip(1).map(|parent| parent.join(folder));
+    let inside = root.join(folder);
+    if inside.is_dir() {
+        return inside;
+    }
+    above
+        .find(|meant| meant.is_dir() && meant.starts_with(root))
+        .unwrap_or(inside)
+}
+
 #[note("project-tool-create-form")]
-pub fn create_form(root: Option<PathBuf>, args: &Value) -> (Answer, Option<PathBuf>) {
+pub fn create_form(
+    root: Option<PathBuf>,
+    args: &Value,
+    create: impl FnOnce(&Path, &str) -> Result<(PathBuf, Option<String>), String>,
+) -> (Answer, Option<PathBuf>) {
     let Some(name) = cargo_tool::nonempty(args, "name") else {
         return (missing("name"), None);
     };
@@ -44,24 +62,21 @@ pub fn create_form(root: Option<PathBuf>, args: &Value) -> (Answer, Option<PathB
         return (no_project(), None);
     };
     let folder = args.get("folder").and_then(Value::as_str).unwrap_or("src");
-    let target_dir = root.join(folder);
-    let _ = std::fs::create_dir_all(&target_dir);
-    let form_path = target_dir.join(format!("{name}.crawform"));
-    let code_path = target_dir.join(format!("{name}.rs"));
-    let form_json = crawrad_ir::Document::new(name, "Form")
-        .to_json()
-        .unwrap_or_else(|_| "{}".to_string());
-    if let Err(e) = std::fs::write(&form_path, form_json) {
-        return (io_error(format!("Failed to write form file: {e}")), None);
-    }
-    let _ = std::fs::write(&code_path, cargo_tool::form_unit(name));
-    let said = format!(
-        "Form '{name}' created at '{}' and opened in designer.",
+    let (form_path, warning) = match create(&form_folder(&root, folder), name) {
+        Ok(created) => created,
+        Err(why) => return (io_error(why), None),
+    };
+    let mut said = format!(
+        "Form created at '{}' and opened in designer.",
         form_path.display()
     );
+    if let Some(why) = &warning {
+        said.push_str(&format!(" Warning: {why}"));
+    }
     let data = json!({
         "form_file": form_path.display().to_string(),
-        "code_file": code_path.display().to_string(),
+        "code_file": form_path.with_extension("rs").display().to_string(),
+        "warning": warning,
         "status": "created"
     });
     (
@@ -70,31 +85,47 @@ pub fn create_form(root: Option<PathBuf>, args: &Value) -> (Answer, Option<PathB
     )
 }
 
+/// The tests of this crate delete for real and leave the Recycle Bin alone.
+fn discard(file: &Path, folder_too: bool) -> std::io::Result<()> {
+    if file.is_dir() && !folder_too {
+        Err(std::io::Error::other("it is a folder, not a file"))
+    } else if cfg!(test) && file.is_dir() {
+        std::fs::remove_dir_all(file)
+    } else if cfg!(test) {
+        std::fs::remove_file(file)
+    } else {
+        crawrad_os::trash::move_to_trash(file)
+    }
+}
+
 #[note("project-tool-delete-file")]
-pub fn delete_file(root: Option<&Path>, args: &Value) -> (Answer, Option<PathBuf>) {
+pub fn delete_file(root: Option<&Path>, args: &Value) -> (Answer, Vec<PathBuf>) {
     let Some(path_str) = cargo_tool::nonempty(args, "path") else {
-        return (missing("path"), None);
+        return (missing("path"), Vec::new());
     };
     let target = crate::project_tree::resolve(path_str, root);
     if !target.exists() {
         let said = format!("File '{path_str}' does not exist.");
         return (
             (ToolCallResult::error_text("file-not-found", said), "error"),
-            None,
+            Vec::new(),
         );
     }
-    if let Err(e) = std::fs::remove_file(&target) {
-        return (
-            io_error(format!("Failed to delete file '{path_str}': {e}")),
-            None,
-        );
+    let mut gone = Vec::new();
+    for file in crawrad_ir::form_files::form_files(&target) {
+        if let Err(e) = discard(&file, file != target) {
+            let said = format!("Failed to delete file '{}': {e}", file.display());
+            return (io_error(said), gone);
+        }
+        gone.push(file);
     }
-    let said = format!("File '{}' deleted.", target.display());
-    let data = json!({ "deleted_path": target.display().to_string(), "status": "deleted" });
-    (
-        (ToolCallResult::success_json(data, said), "applied"),
-        Some(target),
-    )
+    let said = format!(
+        "File '{}' moved to {}.",
+        target.display(),
+        crawrad_os::trash::PLACE
+    );
+    let data = json!({ "deleted_path": target.display().to_string(), "deleted": gone, "status": "deleted" });
+    ((ToolCallResult::success_json(data, said), "applied"), gone)
 }
 
 #[note("project-tool-get-dependencies")]
@@ -117,12 +148,7 @@ pub fn create_args(args: &Value) -> Result<(&str, &str, &str, bool, Option<&str>
         (ToolCallResult::error_text("invalid-params", said), "error")
     };
     let name = cargo_tool::nonempty(args, "name").ok_or_else(|| empty("name"))?;
-    let key = if args.get("folder").is_some() {
-        "folder"
-    } else {
-        "path"
-    };
-    let folder = cargo_tool::nonempty(args, key).ok_or_else(|| empty("folder"))?;
+    let folder = cargo_tool::nonempty(args, "folder").ok_or_else(|| empty("folder"))?;
     let template = args
         .get("template")
         .and_then(Value::as_str)
@@ -152,15 +178,21 @@ pub fn created(made: &Result<PathBuf, String>, name: &str, template: &str) -> An
 }
 
 /// Builds the workspace and buffer status summary for `project.info`.
+///
+/// `workspace_root` is the folder of the workspace `Cargo.toml`, where cargo
+/// runs and `[patch]` lives; `active_member` the member Run and Generate
+/// work on. It used to give the member under the root's name.
 pub fn workspace_info(
-    root: Option<String>,
+    (root, member): (Option<String>, Option<String>),
     active_file: Option<String>,
     center_view: &str,
     is_dirty: bool,
     open_buffers: Vec<String>,
 ) -> ToolCallResult {
+    let slashes = |p: Option<String>| p.map(|p| p.replace('\\', "/"));
     let result = json!({
-        "workspace_root": root,
+        "workspace_root": slashes(root),
+        "active_member": slashes(member),
         "active_file": active_file,
         "center_view": center_view,
         "is_dirty": is_dirty,
@@ -171,16 +203,20 @@ pub fn workspace_info(
 
 /// Builds the audited answer pair for `project.info` from raw host paths.
 pub fn workspace_info_answer(
-    root: Option<&Path>,
+    (root, member): (Option<&Path>, Option<&Path>),
     active_file: Option<&Path>,
     center_view: &str,
     is_dirty: bool,
     open_files: &[PathBuf],
 ) -> Answer {
-    let r = root.map(|p| p.display().to_string());
-    let a = active_file.map(|p| p.display().to_string());
+    let text = |p: Option<&Path>| p.map(|p| p.display().to_string());
+    let a = text(active_file);
     let o = open_files.iter().map(|p| p.display().to_string()).collect();
-    (workspace_info(r, a, center_view, is_dirty, o), "applied")
+    let roots = (text(root), text(member));
+    (
+        workspace_info(roots, a, center_view, is_dirty, o),
+        "applied",
+    )
 }
 
 /// Parses arguments for `project.create_file`.
@@ -284,9 +320,6 @@ pub fn dispatch_workspace(name: &str, root: Option<PathBuf>, args: &Value) -> Op
         "project.get_tree" => Some(get_tree(root, args)),
         "project.get_dependencies" => Some(get_dependencies(root)),
         "project.add_dependency" => Some(add_dependency_in_project(root, args)),
-        "project.build" => Some(crate::run_tool::in_project(root, |d| {
-            cargo_tool::run(d, args)
-        })),
         _ => None,
     }
 }
@@ -303,8 +336,18 @@ pub enum OpenDestination {
 }
 
 /// Evaluates unsaved changes guard and resolves the target destination for `project.open`.
+///
+/// A `Cargo.toml` names its project: it opens the folder that holds it, as
+/// `project.open_folder` does. It used to open as text, and the answer said
+/// "Opened" while the Explorer still showed no folder.
 pub fn plan_open(args: &Value, has_unsaved_changes: bool) -> Result<OpenDestination, Answer> {
     let target_path = check_open_path(args)?;
+    let target_path = match target_path.file_name() {
+        Some(name) if name == "Cargo.toml" && target_path.is_file() => target_path
+            .parent()
+            .map_or(target_path.clone(), std::path::Path::to_path_buf),
+        _ => target_path,
+    };
     if target_path.is_dir() && has_unsaved_changes {
         return Err(unsaved_changes_refusal());
     }
@@ -371,9 +414,19 @@ pub fn check_create_guards(
     Ok(parsed)
 }
 
-/// Shapes the success message after opening a project destination.
-pub fn open_destination_result(path: &Path) -> ToolCallResult {
-    ToolCallResult::success_text(format!("Opened '{}' in the IDE.", path.display()))
+/// The answer after `project.open`: it says WHAT was opened and where, so an
+/// agent can tell a project from a file shown as text.
+pub fn open_destination_result(dest: &OpenDestination) -> ToolCallResult {
+    let (kind, path) = match dest {
+        OpenDestination::Project(p) => ("the project folder", p),
+        OpenDestination::Form(p) => ("the form", p),
+        OpenDestination::File(p) => ("the file in the code editor", p),
+    };
+    let path = path.display().to_string().replace('\\', "/");
+    ToolCallResult::success_json(
+        json!({ "opened": kind, "path": path }),
+        format!("Opened {kind} '{path}'."),
+    )
 }
 
 #[cfg(test)]

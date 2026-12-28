@@ -4,6 +4,7 @@ project.add                              x    x       x       x    x        x
 project.add_existing                     x    x       x       x    x        x    
 project.set_active                       x    x       x       x    x        x    
 project.open_folder                      x    x       x       x    x        x    
+scm.clone                                x    x       x       x    x        x    
 file.open_form                           x    x       x       x    x        x    
 project.forget_recent                    x    x       x       x    x        x    
 file.new_form                            x    x       x       x    x        x    
@@ -33,6 +34,7 @@ action.new                               .    .       .       .    .        .
 page.new                                 .    .       .       .    .        .    
 action.standard                          .    .       .       .    .        .    
 collection.add_all_fields                .    .       .       x    x        .    
+menu.set_items                           .    .       .       x    x        .    
 edit.lock_controls                       .    .       .       x    x        .    
 view.toggle_code                         .    .       .       x    x        .    
 view.toggle_form_source                  .    .       .       x    x        .    
@@ -52,6 +54,7 @@ editor.show_hover                        .    x       x       .    .        x
 editor.parameter_hints                   .    x       x       .    .        x    
 editor.context_menu                      .    x       x       .    .        x    
 editor.code_actions                      .    x       x       .    .        x    
+editor.show_tab                          x    x       x       x    x        x    
 editor.apply_code_action                 x    x       x       x    x        x    
 chat.fix_explain                         x    x       x       x    x        x    
 ai.add_file_to_chat                      .    x       x       .    .        x    
@@ -83,6 +86,7 @@ project.generate                         .    .       .       x    x        .
 project.refresh_schema_snapshot          .    .       .       x    x        .    
 project.build_manager                    .    x       x       x    x        x    
 project.build_all                        .    .       .       .    .        .    
+project.publish_desktop                  .    x       x       x    x        x    
 project.publish_web                      .    x       x       x    x        x    
 project.clean_all                        .    .       .       .    .        .    
 project.options                          .    x       x       x    x        x    

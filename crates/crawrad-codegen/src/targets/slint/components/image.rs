@@ -4,7 +4,7 @@ use super::codegen::SlintComponentCodegen;
 use super::util;
 use crate::identificador;
 use crate::targets::slint::layout;
-use crawrad_ir::Node;
+use crawrad_ir::{Document, Node, Value};
 
 pub struct ImageCodegen;
 
@@ -23,7 +23,7 @@ impl SlintComponentCodegen for ImageCodegen {
 
     fn emit_slint(
         &self,
-        _doc: &crawrad_ir::Document,
+        _doc: &Document,
         _reg: &crawrad_registry::Registry,
         // target node
         node: &Node,
@@ -38,12 +38,33 @@ impl SlintComponentCodegen for ImageCodegen {
         let name = identificador(node.name())?;
         let pos = layout::position(x, y);
         Ok(format!(
-            "        {name} := Image {{\n\
+            "        {name} := Rectangle {{\n\
              \x20           {pos}\n\
              \x20           width: {w:.1}px;\n\
              \x20           height: {h:.1}px;\n\
-             \x20           image-fit: contain;\n\
+             \x20           border-radius: root.{name}_corner_radius;\n\
+             \x20           clip: true;\n\
+             \x20           Image {{ width: 100%; height: 100%; image-fit: contain; }}\n\
              \x20       }}\n"
         ))
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        let name = identificador(node.name()).unwrap_or_else(|_| node.name().to_string());
+        let radius = match node.props.get("corner_radius") {
+            Some(Value::Int(i)) => (*i).max(0),
+            _ => 0,
+        };
+        vec![format!(
+            "in-out property <length> {name}_corner_radius: {radius}px;"
+        )]
+    }
+
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        format!(
+            "        if let Ok(app_guard) = app.lock() {{\n\
+             \x20           window.set_{field}_corner_radius(app_guard.form.{field}.corner_radius.max(0) as f32);\n\
+             \x20       }}\n"
+        )
     }
 }

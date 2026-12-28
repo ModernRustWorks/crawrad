@@ -115,6 +115,8 @@ live_design! {
         icon_clock_template: <CrawradIconClock> {}
         icon_back_template: <CrawradIconBack> {}
         tab_bar_template: <CrawradTabBar> {}
+        panel_template: <CrawradFormPanel> {}
+        picture_template: <CrawradPicture> {}
         toast_overlay_template: <CrawradToastOverlay> {}
         // The ScrollBox in the shape `scroll_box.rs` in the generator writes
         // (#314): its own widget, the theme's bars, the content size.
@@ -205,6 +207,10 @@ pub struct ProbeCanvas {
     #[live]
     tab_bar_template: Option<LivePtr>,
     #[live]
+    panel_template: Option<LivePtr>,
+    #[live]
+    picture_template: Option<LivePtr>,
+    #[live]
     toast_overlay_template: Option<LivePtr>,
     #[live]
     scroll_box_template: Option<LivePtr>,
@@ -250,6 +256,8 @@ fn probe_icons() {
         ("CrawradIconClock", probe.icon_clock_template),
         ("CrawradIconBack", probe.icon_back_template),
         ("CrawradTabBar", probe.tab_bar_template),
+        ("CrawradFormPanel", probe.panel_template),
+        ("CrawradPicture", probe.picture_template),
         ("CrawradToastOverlay", probe.toast_overlay_template),
         ("CrawradScrollBox", probe.scroll_box_template),
     ] {
@@ -326,6 +334,9 @@ fn collect_errors(text: &str) -> Vec<String> {
 fn register_probe(cx: &mut Cx) {
     crawrad_runtime_makepad::icon::live_design(cx);
     crawrad_runtime_makepad::tab_bar::live_design(cx);
+    crawrad_runtime_makepad::picture::live_design(cx);
+    crawrad_runtime_makepad::pages::live_design(cx);
+    crawrad_runtime_makepad::panel::live_design(cx);
     crawrad_runtime_makepad::toast::live_design(cx);
     crawrad_runtime_makepad::touch_scroll::live_design_bars(cx);
     crawrad_runtime_makepad::touch_scroll::live_design(cx);
@@ -343,6 +354,7 @@ fn prepare<W: LiveNew>(register: fn(&mut Cx)) -> Cx {
     crawrad_runtime_makepad::theme_dark::live_design(&mut cx);
     cx.link(live_id!(theme), live_id!(crawrad_theme_dark));
     // the crate's shared templates, registered first as `crate::live_design` does
+    crawrad_runtime_makepad::corners::live_design(&mut cx);
     crawrad_runtime_makepad::borderless::live_design(&mut cx);
     register(&mut cx);
 
@@ -493,6 +505,42 @@ fn probe_list_view() {
             "the `{template}` row template produced no widget"
         );
     }
+    println!("{MARK_OK}");
+}
+
+/// The PaintBox probe: it measures with the fonts its three pens write with.
+#[test]
+#[ignore = "gate probe; the parent runs it in a child process"]
+fn probe_paint_box() {
+    if std::env::var(PROBE_VAR).is_err() {
+        return;
+    }
+    use crawrad_runtime_makepad::paint::CrawradPaintBox;
+    let mut cx = prepare::<CrawradPaintBox>(|cx| {
+        // its pictures are drawn by the canvas's own shader
+        crawrad_runtime_makepad::canvas::live_design(cx);
+        crawrad_runtime_makepad::paint::live_design(cx);
+    });
+    let Some(paint_box) = CrawradPaintBox::new_main(&mut cx) else {
+        panic!("the CrawradPaintBox was not found in the expanded DSL");
+    };
+    let wide = paint_box.text_measure(&mut cx);
+    let (word, words) = (
+        wide("word", 12.0, false, false),
+        wide("word word", 12.0, false, false),
+    );
+    let space = wide("a b", 12.0, false, false) - wide("ab", 12.0, false, false);
+    assert!(word > 20.0 && word < 40.0 && space > 2.0, "{word} {space}");
+    assert!((words - word * 2.0 - space).abs() < 1.0, "{words}");
+    assert!((wide("word", 24.0, false, false) - word * 2.0).abs() < 1.0);
+    assert!(wide("word", 12.0, true, false) > word, "bold is wider");
+    let (thin, thick) = (
+        wide("iiii", 12.0, false, false),
+        wide("WWWW", 12.0, false, false),
+    );
+    assert!(thick > thin * 2.0, "{thin} {thick}");
+    let even = wide("iiii", 12.0, true, true);
+    assert_eq!(even, wide("WWWW", 12.0, false, true), "monospaced");
     println!("{MARK_OK}");
 }
 
@@ -671,6 +719,12 @@ fn the_check_list_box_dsl_is_sound() {
 #[test]
 fn the_list_view_dsl_is_sound() {
     demand("probe_list_view");
+}
+
+/// The gate over the PaintBox (`src/paint.rs`), and how it measures a text.
+#[test]
+fn the_paint_box_dsl_is_sound() {
+    demand("probe_paint_box");
 }
 
 /// The gate over the visual DataGrid (`src/data_grid.rs`).

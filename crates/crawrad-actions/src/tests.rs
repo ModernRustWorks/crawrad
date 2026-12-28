@@ -19,7 +19,7 @@ fn scenario() -> (Doc, Registry, Clipboard) {
     (Doc::new(d), Registry::builtin(), Clipboard::default())
 }
 
-fn ctx<'a>(doc: &'a Doc, reg: &'a Registry, clipboard: &'a Clipboard) -> Context<'a> {
+pub(crate) fn ctx<'a>(doc: &'a Doc, reg: &'a Registry, clipboard: &'a Clipboard) -> Context<'a> {
     ctx_with(doc, reg, clipboard, Args::none())
 }
 
@@ -1050,6 +1050,8 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     "project.open_editor",
     // The Welcome page's commands are what is done with no form open
     "project.open_folder",
+    // Cloning is how a project starts when nothing is open.
+    "scm.clone",
     "file.open_form",
     "project.forget_recent",
     "file.recover_unsaved",
@@ -1084,6 +1086,7 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     // PUBLISHING a web project speaks of the project, not the form: the
     // page is what the build produced, and a browser project with no form
     // open publishes exactly the same folder (#156).
+    "project.publish_desktop",
     "project.publish_web",
     "project.run",
     "project.run_language",
@@ -1096,6 +1099,8 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     // editor in front — see `capability_matrix/matrix.golden`.
     // GOING TO A DEFINITION is code too.
     "editor.apply_code_action",
+    // the tabs hold files too, with no form open
+    "editor.show_tab",
     // the teacher acts on the code file's diagnostic, never on a form
     "chat.fix_explain",
     // THE LANGUAGE SERVER is the workspace's, not the form's.
@@ -2940,6 +2945,22 @@ fn set_property_refuses_key_not_declared_by_class() {
     assert!(
         e.transaction.is_some(),
         "`Button.text` exists and must pass"
+    );
+}
+
+#[test]
+fn set_property_with_an_unknown_key_is_a_refusal() {
+    let (d, r, a) = scenario();
+    let action = by_id("component.set_property").expect("action is in catalogue");
+    let args = Args::texts("nodes", ["Button1"])
+        .and("key", Value::Str("caption".into()))
+        .and("value", Value::Str("OK".into()));
+    let effect = (action.execute)(&ctx_with(&d, &r, &a, args));
+    assert!(effect.refused);
+    let status = effect.status.unwrap_or_default();
+    assert!(
+        status.contains("has no property 'caption'"),
+        "unexpected refusal status: {status}"
     );
 }
 

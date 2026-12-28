@@ -32,6 +32,7 @@ use crawrad_host::disk_watch::DiskWatch;
 use crawrad_host::source_control::SourceControl;
 use crawrad_insight::lsp_cell::LspCell;
 use crawrad_ir::{NodeId, Value};
+use crawrad_project::ask_path;
 use crawrad_project::lints_page::LintsPage;
 use makepad_code_editor::{terminal_view::TerminalViewWidgetRefExt, *};
 use makepad_widgets::splitter::SplitterAlign;
@@ -55,6 +56,7 @@ live_design! {
     use link::crawrad_dsl_main::*;
     use link::crawrad_dialogs::*;
 
+    IdeFaces = <CrawradFaces> {} // bold and italic, for the forms the designer draws
     IdeApp = {{IdeApp}} {
         // The Run dialog is NOT mounted here: a sibling of `body` never draws.
         // It lives inside `body` in `dsl_main.rs`, which is `Flow::Overlay`.
@@ -199,6 +201,8 @@ pub(crate) use class_icon_strip::ClassIconStrip;
 pub(crate) mod dialogs;
 pub(crate) use dialogs as dialogos;
 pub(crate) use dialogs::AfterSaving;
+#[path = "ide_app/clone_repo.rs"]
+mod clone_repo;
 #[path = "ide_app/component_rename.rs"]
 mod component_rename;
 #[path = "ide_app/debug.rs"]
@@ -233,8 +237,12 @@ mod editor_signature;
 mod extension_views;
 #[path = "ide_app/form_check.rs"]
 mod form_check;
+#[path = "ide_app/name_prompt.rs"]
+mod name_prompt;
 #[path = "ide_app/notes_panel.rs"]
 mod notes_panel;
+#[path = "ide_app/open_tabs.rs"]
+mod open_tabs;
 #[path = "ide_app/problems.rs"]
 mod problems;
 #[path = "ide_app/references.rs"]
@@ -268,6 +276,7 @@ pub mod mcp_host;
 #[path = "ide_app/packages_app.rs"]
 pub(crate) mod packages_app;
 use makepad_code_editor::minimap::CrawradMinimap;
+use makepad_code_editor::tab_strip::{self, TabStrip};
 
 #[path = "ide_app/panels.rs"]
 pub(crate) mod panels;
@@ -369,6 +378,7 @@ type CreationTasks = crawrad_os::tasks::TaskManager<()>;
 type BuildTasks = crawrad_os::tasks::TaskManager<crawrad_os::process::Outcome>;
 type WebRun = crawrad_project::web_run::WebRun;
 type AndroidRun = crawrad_project::android_run::AndroidRun;
+type Publishing = crawrad_project::publishing::Publishing;
 type AppRun = crawrad_project::app_run::AppRun;
 type TestPanel = crawrad_project::test_run::TestPanel;
 type DataExplorer = crawrad_host::data_explorer::DataExplorer;
@@ -424,6 +434,9 @@ pub struct IdeApp {
     /// The (Save, Save All) lit state last applied to the toolbar.
     #[rust]
     save_buttons_drawn: Option<(bool, bool)>,
+    /// The window's whole title; the top bar shows what fits of it.
+    #[rust]
+    title: String,
     /// The project member whose framework the generator target follows.
     #[rust]
     framework_of: Option<std::path::PathBuf>,
@@ -818,13 +831,12 @@ pub struct IdeApp {
     terminal: TerminalModel,
     #[rust] // where the area under the editor was before it was maximized
     area_was: Option<SplitterAlign>,
-    /// Which editor tab's close button the pointer is over, and where each
-    /// one is: a drawing laid over a button cannot see that button's own
-    /// hover, and the tab's X needs it to give its place to the dot (#194).
+    /// The strip of the open tabs: which X the pointer is over, and what it shows.
     #[rust]
-    tab_close_hover: Option<usize>,
+    tab_strip: TabStrip,
+    /// The rows of `Aberto::UnseenTabs`, as they were when it was opened.
     #[rust]
-    tab_close_rects: Vec<(usize, Rect)>,
+    unseen_tabs: Vec<menu::Row>,
     /// Pending AI code diff reviews.
     #[rust]
     pub diff_reviews: AiDiffReviews,
@@ -987,6 +999,10 @@ pub struct IdeApp {
     rail_rects: Vec<(Panel, Rect)>,
     #[rust]
     explorer_context_target: ExplorerTarget,
+    #[rust]
+    name_prompt: Option<crawrad_project::name_prompt::NamePrompt>,
+    #[rust]
+    clone_repo: Option<crawrad_project::clone_repo::CloneRepo>,
     /// The last project line clicked, and when: a second click soon after on
     /// the same line activates it instead of folding it again (owner, 13/11).
     #[rust]
@@ -1072,6 +1088,8 @@ pub struct IdeApp {
     build_tasks: BuildTasks,
     #[rust]
     web_run: WebRun,
+    #[rust]
+    publishing: Publishing,
     #[rust]
     android_run: AndroidRun,
     #[rust]
@@ -1177,14 +1195,7 @@ impl IdeApp {
 
     /// Reads the project's locale codes from disk (`en` is the source, never a file).
     pub(crate) fn valid_languages(&self) -> Vec<String> {
-        let root = self.desktop_root.clone().or_else(|| self.raiz());
-        let mut codes = root
-            .as_deref()
-            .map(crawrad_project::locales::list_locales)
-            .unwrap_or_default();
-        codes.retain(|c| c != "en");
-        codes.sort();
-        codes
+        crawrad_project::locales::translated(self.locales_root().as_deref())
     }
 
     /// Chooses the Designer's preview language (`None`/`en` = the English source): reads the codes
@@ -1200,9 +1211,7 @@ impl IdeApp {
         if !self.language_codes.iter().any(|c| c == code) {
             return Err(self.language_codes.clone());
         }
-        let root = self.desktop_root.clone().or_else(|| self.raiz());
-        let entries = root
-            .as_deref()
+        let entries = (self.locales_root().as_deref())
             .map(|r| crawrad_project::locales::read_locale(r, code))
             .unwrap_or_default();
         self.design_locale = Some(crawrad_designer::translations::Locale::from_tuples(
@@ -1237,6 +1246,8 @@ enum Aberto {
     SettingsRail,
     /// More Actions (...) popup menu on the editor tabs.
     EditorMore,
+    /// The tabs that do not fit in the strip above the editor.
+    UnseenTabs,
     /// The Run split button popup menu on the top toolbar.
     RunMenu,
     /// The Run on target picker popup menu on the top toolbar (#157).
@@ -1272,6 +1283,16 @@ pub(crate) fn slot_path(slot: inspector::Slot) -> &'static [LiveId] {
     }
 }
 
+/// Where the icon of a row's button is drawn: over the button.
+pub(crate) fn face_path(slot: inspector::Slot) -> &'static [LiveId] {
+    match slot {
+        inspector::Slot::Fold => id!(fold_face),
+        inspector::Slot::Clear => id!(clear_face),
+        _ => id!(button_face),
+    }
+}
+
+pub(crate) use crawrad_project::icon_strip::chrome_of_row;
 pub(crate) use crawrad_runtime_makepad::picks::{clicked_row, palette_class as classe_arrastada};
 pub(crate) use crawrad_runtime_makepad::segment_list::rect_of as xywh;
 

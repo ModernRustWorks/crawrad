@@ -20,10 +20,11 @@ original back, because `look::sync_com` only runs for classes that declare a
 font or a background.
 
 So the control greys out through a sibling `{name}_dim`: a `View` at the
-component's own rect, translucent, emitted after every control so it draws on
+component's own rect, of the colour painted behind it
+(`form::background_behind`) and half there, emitted after every control so it draws on
 top, and switched by `set_visible` - the one call a `View` DOES honour. It is
-reversible by construction and needs to know nothing about the colours
-underneath. It follows that disabling a container greys its contents too,
+reversible by construction. It was black once: over a control in a panel that
+is a dark patch, not a control that faded. It follows that disabling a container greys its contents too,
 which is what a classic RAD tool does.
 
 # Examples

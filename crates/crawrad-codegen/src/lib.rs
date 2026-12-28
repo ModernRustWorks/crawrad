@@ -49,6 +49,7 @@ pub mod check;
 pub mod dependencies;
 pub mod emission;
 pub mod events;
+pub mod heirs;
 pub mod link;
 pub mod locales;
 pub mod project_forms;
@@ -118,10 +119,20 @@ pub struct Arquivo {
     pub adicoes: Vec<Adicao>,
 }
 
+#[note("addition-kind")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AdditionKind {
+    #[default]
+    Function,
+    Struct,
+}
+
 #[note("adicao")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Adicao {
-    /// The name of the `fn` that this addition brings.
+    /// Whether this addition declares a handler `fn` or a form data `struct`.
+    pub kind: AdditionKind,
+    /// The name of the `fn` or `struct` that this addition brings.
     ///
     /// The addition is skipped when it is **already defined** in the file — and
     /// what answers that is `elo`, which masks comments and strings before
@@ -484,26 +495,99 @@ fn migrar_rename(raiz: &Path, arquivos: &[Arquivo]) -> Result<Vec<(PathBuf, Path
     // The module entered this when it ceased to be named `ui`. The fixed name
     // resulted in two `mod ui` in the same `main.rs` as soon as a second
     // form existed — immediate collision, and a name that did not say what it belonged to.
-    let texto = std::fs::read_to_string(&de).map_err(|e| Erro::Io {
+    let text = std::fs::read_to_string(&de).map_err(|e| Erro::Io {
         caminho: de.display().to_string(),
         fonte: e,
     })?;
-    let texto = trocar_palavra(&texto, &tipo_do_form(&velho), &tipo_do_form(&novo));
-    let texto = trocar_palavra(
-        &texto,
-        &format!("{velho}_designer"),
-        &format!("{novo}_designer"),
-    );
-    gravar(&para, &texto)?;
+    let text = renamed_words(&text, &velho, &novo);
+    gravar(&para, &text)?;
     std::fs::remove_file(&de).map_err(|e| Erro::Io {
         caminho: de.display().to_string(),
         fonte: e,
     })?;
     update_manifest_main_form(raiz, &velho, &novo)?;
-    Ok(vec![(
-        PathBuf::from("src").join(format!("{velho}.rs")),
-        PathBuf::from("src").join(format!("{novo}.rs")),
-    )])
+    let in_src = |name: String| PathBuf::from("src").join(name);
+    let mut moved = vec![(in_src(format!("{velho}.rs")), in_src(format!("{novo}.rs")))];
+    moved.extend(rename_form_modules(&src, &velho, &novo)?);
+    for path in user_sources(&src)? {
+        let text = std::fs::read_to_string(&path).map_err(|e| io_at(&path, e))?;
+        let renamed = renamed_words(&text, &velho, &novo);
+        if renamed != text {
+            gravar(&path, &renamed)?;
+        }
+    }
+    Ok(moved)
+}
+
+/// The names of the form `old` in the user's code, as those of `new`.
+fn renamed_words(text: &str, old: &str, new: &str) -> String {
+    let (old_type, new_type) = (tipo_do_form(old), tipo_do_form(new));
+    let text = trocar_palavra(text, &old_type, &new_type);
+    let text = trocar_palavra(
+        &text,
+        &format!("{old_type}Data"),
+        &format!("{new_type}Data"),
+    );
+    let text = trocar_palavra(
+        &text,
+        &format!("{old}_designer"),
+        &format!("{new}_designer"),
+    );
+    trocar_palavra(&text, &format!("crate::{old}"), &format!("crate::{new}"))
+}
+
+/// Moves `src/<old>/`, where the modules the user declared in `<old>.rs` live:
+/// `mod view;` in `<new>.rs` is looked for in `src/<new>/`.
+fn rename_form_modules(src: &Path, old: &str, new: &str) -> Result<Vec<(PathBuf, PathBuf)>, Erro> {
+    let (from, to) = (src.join(old), src.join(new));
+    if !from.is_dir() || to.exists() {
+        return Ok(Vec::new());
+    }
+    std::fs::rename(&from, &to).map_err(|e| io_at(&from, e))?;
+    let mut moved: Vec<(PathBuf, PathBuf)> = (files_in(&to)?.iter())
+        .filter_map(|path| path.strip_prefix(&to).ok())
+        .map(|inside| {
+            let at = |name: &str| PathBuf::from("src").join(name).join(inside);
+            (at(old), at(new))
+        })
+        .collect();
+    moved.sort();
+    Ok(moved)
+}
+
+fn io_at(path: &Path, fonte: std::io::Error) -> Erro {
+    Erro::Io {
+        caminho: path.display().to_string(),
+        fonte,
+    }
+}
+
+/// Every file under `root`, in its folders too.
+fn files_in(root: &Path) -> Result<Vec<PathBuf>, Erro> {
+    let mut files = Vec::new();
+    let mut folders = vec![root.to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).map_err(|e| io_at(&folder, e))? {
+            let path = entry.map_err(|e| io_at(&folder, e))?.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+    Ok(files)
+}
+
+/// The code under `src` that Generate does not write.
+fn user_sources(src: &Path) -> Result<Vec<PathBuf>, Erro> {
+    let mut files = files_in(src)?;
+    let main = src.join("main.rs");
+    files.retain(|path| {
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        name.ends_with(".rs") && !name.ends_with(SUFIXO_GERADO) && *path != main
+    });
+    Ok(files)
 }
 
 #[note("base-do-designer")]
@@ -691,6 +775,7 @@ fn crescer_e_podar(
     let ligados: Vec<&str> = arquivo
         .adicoes
         .iter()
+        .filter(|a| a.kind == AdditionKind::Function)
         .map(|a| a.nome_da_fn.as_str())
         .collect();
     let (final_, podados) = crate::rxp::podar(&grown, &ligados, &vizinhas);
@@ -709,9 +794,16 @@ fn migrar_handlers_renomeados(
     generated_before: &str,
 ) -> String {
     let mut text = atual.to_string();
-    let bound: Vec<&str> = adicoes.iter().map(|a| a.nome_da_fn.as_str()).collect();
+    let bound: Vec<&str> = adicoes
+        .iter()
+        .filter(|a| a.kind == AdditionKind::Function)
+        .map(|a| a.nome_da_fn.as_str())
+        .collect();
 
     for addition in adicoes {
+        if addition.kind != AdditionKind::Function {
+            continue;
+        }
         let handler_name = &addition.nome_da_fn;
         if crate::elo::localizar_handler(&text, handler_name).is_some() {
             continue;
@@ -924,33 +1016,63 @@ fn neighbours_editing(
     Ok(fontes)
 }
 
+fn insert_after_mark(source: &mut String, mark: &str, text: &str) -> bool {
+    if let Some(pos) = source.find(mark) {
+        source.insert_str(pos + mark.len(), text);
+        return true;
+    }
+    let crlf_mark = mark.replace('\n', "\r\n");
+    if let Some(pos) = source.find(&crlf_mark) {
+        source.insert_str(pos + crlf_mark.len(), &text.replace('\n', "\r\n"));
+        return true;
+    }
+    false
+}
+
 #[note("crescido")]
 fn crescido(atual: &str, adicoes: &[Adicao]) -> String {
     let mut novo = atual.to_string();
     for a in adicoes {
         // THE SAME question that navigation asks, and that is what matters: whatever
-        // decides whether the handler exists and whatever finds where it is cannot have
+        // decides whether the item exists and whatever finds where it is cannot have
         // different criteria.
-        if crate::elo::localizar_handler(&novo, &a.nome_da_fn).is_some() {
+        let already_defined = match a.kind {
+            AdditionKind::Function => crate::elo::localizar_handler(&novo, &a.nome_da_fn).is_some(),
+            AdditionKind::Struct => crate::elo::localizar_struct(&novo, &a.nome_da_fn).is_some(),
+        };
+        if already_defined {
             continue;
         }
-        // The marker changed language when the generated code became
-        // entirely English, and it may be in CRLF — what answers both
-        // is [`crate::rxp::marca_em`]. Not finding the anchor sends the
-        // handler to the end of the file: loses nothing, but splits the `impl`
-        // in two.
-        match (&a.ancora, crate::rxp::marca_em(&novo)) {
-            (Some(anc), Some((pos, crlf))) => {
-                // THE BLOCK FOLLOWS THE FILE'S LINE ENDINGS. A `\n` snippet
-                // inside a `\r\n` file makes the unit mixed, and the
-                // next editor normalizes the whole thing — an entire file
-                // `git diff` because of a three-line handler.
-                match crlf {
-                    true => novo.insert_str(pos, &anc.texto.replace('\n', "\r\n")),
-                    false => novo.insert_str(pos, &anc.texto),
+        match a.kind {
+            AdditionKind::Function => {
+                // The marker changed language when the generated code became
+                // entirely English, and it may be in CRLF — what answers both
+                // is [`crate::rxp::marca_em`]. Not finding the anchor sends the
+                // handler to the end of the file: loses nothing, but splits the `impl`
+                // in two.
+                match (&a.ancora, crate::rxp::marca_em(&novo)) {
+                    (Some(anc), Some((pos, crlf))) => {
+                        // THE BLOCK FOLLOWS THE FILE'S LINE ENDINGS. A `\n` snippet
+                        // inside a `\r\n` file makes the unit mixed, and the
+                        // next editor normalizes the whole thing — an entire file
+                        // `git diff` because of a three-line handler.
+                        match crlf {
+                            true => novo.insert_str(pos, &anc.texto.replace('\n', "\r\n")),
+                            false => novo.insert_str(pos, &anc.texto),
+                        }
+                    }
+                    _ => novo.push_str(&a.texto),
                 }
             }
-            _ => novo.push_str(&a.texto),
+            AdditionKind::Struct => {
+                if !a
+                    .ancora
+                    .as_ref()
+                    .is_some_and(|anc| insert_after_mark(&mut novo, &anc.marca, &anc.texto))
+                {
+                    novo.push_str(&a.texto);
+                }
+            }
         }
     }
     novo
@@ -1315,3 +1437,7 @@ mod project_forms_test;
 #[cfg(test)]
 #[path = "test/tab_bar_toast_appbar/test.rs"]
 mod tab_bar_toast_appbar_test;
+
+#[cfg(test)]
+#[path = "test/form_data/test.rs"]
+mod form_data_test;

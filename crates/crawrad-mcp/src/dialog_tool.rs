@@ -82,6 +82,63 @@ fn refuse(code: &str, said: impl Into<String>) -> Option<Result<DialogOp, Answer
     Some(Err((ToolCallResult::error_text(code, said), "error")))
 }
 
+/// The buttons that ask a person for a path in a window of the system, and what they take.
+/// An agent does not see that window: it says the path with the press.
+pub const ASK_A_PATH: [(&str, Takes); 9] = [
+    ("clone_browse", Takes::Folder),
+    ("np_browse", Takes::Folder),
+    ("opt_cs_export_btn", Takes::NewFile),
+    ("opt_cs_import_btn", Takes::File),
+    ("opt_default_dir_btn", Takes::Folder),
+    ("plog_browse", Takes::Folder),
+    ("popt_load_btn", Takes::File),
+    ("tpl_btn_import", Takes::File),
+    ("tpl_btn_export", Takes::NewFile),
+];
+
+/// What the path of a button of [`ASK_A_PATH`] must be.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Takes {
+    Folder,
+    File,
+    NewFile,
+}
+
+impl Takes {
+    fn fits(self, path: &std::path::Path) -> bool {
+        match self {
+            Self::Folder => path.is_dir(),
+            Self::File => path.is_file(),
+            Self::NewFile => path.parent().is_some_and(std::path::Path::is_dir),
+        }
+    }
+
+    fn told(self) -> &'static str {
+        match self {
+            Self::Folder => "a folder that exists",
+            Self::File => "a file that exists",
+            Self::NewFile => "a file to write, in a folder that exists",
+        }
+    }
+}
+
+/// Why `control` is not pressed with `path`, or without one.
+fn path_refusal(control: &str, path: Option<&str>) -> Option<String> {
+    let takes = ASK_A_PATH.iter().find(|(name, _)| *name == control);
+    match (takes, path) {
+        (None, None) => None,
+        (None, Some(_)) => Some(format!("Button '{control}' does not ask for a path.")),
+        (Some((_, takes)), None) => Some(format!(
+            "Button '{control}' asks for a path in a window you cannot see: press it with \
+             'path', {}.",
+            takes.told()
+        )),
+        (Some((_, takes)), Some(path)) => {
+            (!takes.fits(path.as_ref())).then(|| format!("'{path}' is not {}.", takes.told()))
+        }
+    }
+}
+
 #[note("dialog-tool-plan")]
 pub fn plan(
     name: &str,
@@ -143,9 +200,14 @@ pub fn plan(
                 label: val.to_string(),
             }))
         }
-        ControlKind::Button if name == "dialog.press" => Some(Ok(DialogOp::Press {
-            control: control_name.to_string(),
-        })),
+        ControlKind::Button if name == "dialog.press" => {
+            if let Some(why) = path_refusal(control_name, nonempty(args, "path")) {
+                return refuse("invalid-arguments", why);
+            }
+            Some(Ok(DialogOp::Press {
+                control: control_name.to_string(),
+            }))
+        }
         ControlKind::Button => {
             let said = format!(
                 "Control '{control_name}' is a button: dialog.set_field takes a Text or a Check."

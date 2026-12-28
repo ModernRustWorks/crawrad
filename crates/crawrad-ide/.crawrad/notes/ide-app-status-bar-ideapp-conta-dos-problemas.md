@@ -12,5 +12,6 @@ signature: "fn conta_dos_problemas (& self) -> (String , String)"
 
 Formats current error and warning counts for status bar display.
 
-rust-analyzer's live count, the Explorer's own source (#412), so the two
-never disagree; the last build's before it speaks; `—` before either.
+Once rust-analyzer spoke, the count of the Problems panel's own list, so the bar
+and the panel never disagree; the last build's before it speaks; `—` before
+either.

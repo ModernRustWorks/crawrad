@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod form_main;
+#[rustfmt::skip]
 #[path = "form_main.designer.rs"]
 pub mod form_main_designer;
 

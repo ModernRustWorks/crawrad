@@ -113,7 +113,7 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     let caption_esc = caption.replace('\\', "\\\\").replace('"', "\\\"");
     let mut dsl = String::new();
     dsl.push_str(&format!(
-        "            {name} = <Button> {{\n\
+        "            {name} = <CrawradButton> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
          \x20               text: \"{caption_esc}\"\n\

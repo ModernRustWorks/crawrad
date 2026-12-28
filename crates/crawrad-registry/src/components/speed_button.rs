@@ -3,7 +3,7 @@ use crawrad_note::note;
 
 #[note("components-speed-button-speed-button")]
 pub fn speed_button() -> ComponentDesc {
-    component!(
+    let mut d = component!(
         "SpeedButton",
         display: "SpeedButton",
         base_name: "speed_button",
@@ -30,5 +30,8 @@ pub fn speed_button() -> ComponentDesc {
             Events::MOUSE_LEAVE,
             Events::MOUSE_UP,
         ],
-    )
+    );
+    // Font, ParentFont: the classic SpeedButton has no Color
+    d.props.extend(crate::components::base::font_props());
+    d
 }

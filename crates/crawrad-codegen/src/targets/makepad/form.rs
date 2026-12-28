@@ -1,6 +1,7 @@
 //! Makepad native `<form>.designer.rs` code generation.
 
 use super::actions::gerar_despacho_acoes;
+use super::caption_bar;
 use super::components;
 use super::drawing;
 use super::layout::{has_widget, is_inside_container, text, visibility_expression};
@@ -202,35 +203,15 @@ fn form_designer_rs_inner(
 
     // **THE GREY-OUT LAYER, AFTER EVERY CONTROL SO IT DRAWS ON TOP.**
     //
-    // A class whose id lands on a `View` cannot grey itself out: makepad's
-    // `set_disabled` default is an empty body and `view.rs` does not override
-    // it, so the call is accepted and discarded. See the note on
-    // `needs_dim_overlay`. The layer is switched by `set_visible`, the one
-    // call a `View` does honour, so nothing has to know the colours beneath.
+    // The grey-out layers, over every control; those of a container's children go
+    // in it, with them
     for &(d, n) in &drawn {
-        if is_inside_container(d, reg, &n.id) {
-            continue;
+        if !is_inside_container(d, reg, &n.id) {
+            let rect = d
+                .rect_in_form(&n.id)
+                .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 80.0, 24.0));
+            components_dsl.push_str(&components::dim_layer(d, reg, n, rect)?);
         }
-        let effective = reg.effective_class(&n.class);
-        if !components::needs_dim_overlay(effective) || !components::has_enabled_field(effective) {
-            continue;
-        }
-        let rect = d
-            .rect_in_form(&n.id)
-            .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 80.0, 24.0));
-        let field = identificador(n.name())?;
-        let pos = super::layout::posicao(rect.x, rect.y);
-        let (w, h) = (rect.w, rect.h);
-        components_dsl.push_str(&format!(
-            "            {field}_dim = <View> {{\n\
-             \x20               {pos}\n\
-             \x20               width: {w}, height: {h}\n\
-             \x20               visible: false\n\
-             \x20               cursor: Arrow\n\
-             \x20               show_bg: true\n\
-             \x20               draw_bg: {{ color: #0000008c }}\n\
-             \x20           }}\n"
-        ));
     }
 
     let mut fields = String::new();
@@ -244,7 +225,7 @@ fn form_designer_rs_inner(
         // because its type is EMITTED inside the user's project and not
         // imported from any crate — proving this is generation, not
         // disguised interpretation.
-        let is_inheriting = reg.get(&n.class).and_then(|d| d.inherits).is_some();
+        let is_inheriting = crate::heirs::own_desc(reg, n).is_some();
         let class_name = if is_inheriting {
             reg.effective_class(&n.class).to_string()
         } else {
@@ -272,7 +253,9 @@ fn form_designer_rs_inner(
         fields.push_str(&format!("    pub {field}: {class_name},\n"));
         default_fields.push_str(&format!("            {field}: {init},\n"));
 
-        if is_inheriting && let Some(desc) = components::terceiro(reg, &n.class) {
+        if let Some(desc) = crate::heirs::own_desc(reg, n)
+            && !desc.crate_module.is_empty()
+        {
             let ext_type = format!("{}::{}", desc.crate_module, desc.class);
             let ext_init =
                 crate::targets::makepad::components::third_party_literal(reg, doc, n, desc);
@@ -295,9 +278,9 @@ fn form_designer_rs_inner(
         .collect::<Result<_, _>>()?;
     let eventos = super::form_events::form_events_for_screen(root, &control_fields, is_main)?;
     // Tab first, so the text box rule never sees a Tab it moved
-    let text_box_enter =
-        super::tab_order::tab_key_call(reg, doc, emitted)? + &text_box_enter_call(emitted)?;
-    let on_create_call = eventos.on_create.clone();
+    let text_box_enter = super::tab_order::tab_key_call(reg, doc, emitted, has_screen_host)?
+        + &text_box_enter_call(emitted)?;
+    let on_create_call = format!("{}{}", super::language::start_line(), eventos.on_create);
 
     // The form's own Color, unless it is transparent (= the theme's)
     let form_color = match root.props.get("color") {
@@ -312,6 +295,7 @@ fn form_designer_rs_inner(
     // label of #33 as well: one place says what the form paints.
     let bg_color = form_background(root);
     let bg_color = bg_color.as_str();
+    let show_bg = paints_background(root);
     let light_page_call = if form_color.is_none() && light_page == PageLight::InBrowser {
         "            #[cfg(target_arch = \"wasm32\")]\n\
          \x20           crawrad_runtime_makepad::look::light_page(cx, &self.ui);\n"
@@ -377,6 +361,8 @@ fn form_designer_rs_inner(
         app.uses.push_str(&db_app.uses);
         app.field.push_str(&db_app.field);
     }
+    let (active_control, active_field) = super::tab_order::active_control_call(reg, doc, emitted)?;
+    app.field.push_str(active_field);
     app.field
         .push_str(&crate::targets::data_binding::dataset_grid_fields(
             &dataset_grids,
@@ -389,9 +375,29 @@ fn form_designer_rs_inner(
         Some(crawrad_ir::Value::Enum(s)) if s == "wsMinimized" => Some("MinimizeWindow"),
         _ => None,
     };
+    // The title bar is drawn inside the window: the form keeps its height (#420).
+    if is_main {
+        let caption = if frameless(root) { "hide" } else { "make_room" };
+        app.handle
+            .push_str(&caption_bar::opening_rs(caption, rect_form.w, rect_form.h));
+    }
+    // Maximized within the work area (#405): tried on every event until the
+    // window is there to take it -- the first geometry event comes before
+    // the window is visible, and the next may already be a maximize. The
+    // maximize button shows the restore glyph while maximized (#404).
+    app.handle.push_str(caption_bar::FOLLOW_WINDOW_RS);
     // The form's controls follow the window by their Anchors
-    app.handle
-        .push_str(&super::anchors::anchors_call(reg, doc, emitted)?);
+    let splits = !crate::targets::splitters::splits(doc).is_empty();
+    let shown = resolved.as_ref().unwrap_or(doc);
+    let followers: Vec<&Node> = inherited.iter().chain(emitted).copied().collect();
+    let placing = super::anchors::anchors_call(reg, shown, &followers, splits)?;
+    app.handle.push_str(&placing.handle);
+    app.field.push_str(&placing.field);
+    let (place_table, place_method, place_sync) = (&placing.table, &placing.method, &placing.sync);
+    if !placing.table.is_empty() {
+        app.uses
+            .push_str("use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};\n");
+    }
     if let Some(op) = window_op {
         app.field
             .push_str("    #[rust]\n    pub crawrad_window_placed: bool,\n");
@@ -425,9 +431,11 @@ fn form_designer_rs_inner(
     let synced: Vec<(&Document, &Node, bool)> = synced
         .chain(emitted.iter().map(|n| (doc, *n, false)))
         .collect();
+    let none_open = super::menus::none_open(doc, emitted)?;
+    let mut before_widgets = String::new();
     for (doc, n, is_inherited) in synced {
         let field = identificador(n.name())?;
-        if reg.get(&n.class).and_then(|d| d.inherits) == Some("SpinEdit") {
+        if crate::heirs::own_desc(reg, n).and_then(|d| d.inherits) == Some("SpinEdit") {
             let hooks_use = "use crawrad_runtime::SpinEditHooks;\n";
             if !app.uses.contains(hooks_use) {
                 app.uses.push_str(hooks_use);
@@ -440,6 +448,20 @@ fn form_designer_rs_inner(
             }
             app.field.push_str(&part.field);
             app.handle.push_str(&part.handle);
+        }
+        let component = components::for_class(reg.effective_class(&n.class));
+        if let Some(line) = component.and_then(|c| c.before_widgets(n, &field)) {
+            // with a menu open, what is pressed is the menu, not what is under it; it is
+            // asked before the press closes the menu
+            if let Some(none_open) = &none_open {
+                if before_widgets.is_empty() {
+                    (app.handle).push_str(&format!("        let no_menu_open = {none_open};\n"));
+                }
+                before_widgets.push_str("        if no_menu_open {\n    ");
+                before_widgets.push_str(&format!("{line}        }}\n"));
+            } else {
+                before_widgets.push_str(&line);
+            }
         }
         if has_widget(reg, &n.class) {
             let vis_expr = visibility_expression(doc, reg, n)?;
@@ -473,12 +495,10 @@ fn form_designer_rs_inner(
             // A control a Splitter moves takes its new box each sync
             let t = crate::targets::splitters::terms(doc, n, "self.form.");
             if t.iter().any(|s| !s.is_empty()) {
-                let r = n
-                    .rect()
-                    .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 0.0, 0.0));
+                let at = format!("self.form.{field}");
                 sync_lines.push_str(&format!(
-                    "        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!({field})), {:.1}{}, {:.1}{}, {:.1}{}, {:.1}{});\n",
-                    r.x, t[0], r.y, t[1], r.w, t[2], r.h, t[3]
+                    "        crawrad_runtime_makepad::split::place(cx, &self.ui.widget(id!({field})), {at}.left{}, {at}.top{}, {at}.width{}, {at}.height{});\n",
+                    t[0], t[1], t[2], t[3]
                 ));
             }
             // The font and the background, where the class has them
@@ -494,7 +514,7 @@ fn form_designer_rs_inner(
                 .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 80.0, 24.0));
             // The Shape is one Sdf2d shader in its draw_bg
             usa_shader |= n.class == "Shape";
-            let has_inherits = reg.get(&n.class).and_then(|d| d.inherits).is_some();
+            let has_inherits = crate::heirs::own_desc(reg, n).is_some();
             if !has_inherits
                 && let Some(desc) = components::terceiro(reg, &n.class)
                 && let Some(d) = super::declarado::desenho(&field, desc, r.w, r.h)
@@ -515,7 +535,9 @@ fn form_designer_rs_inner(
     // The form's font size and colour, for ParentFont / ParentColor
     // The inherited controls Makepad draws here read the constants too
     let looked: Vec<&Node> = inherited.iter().chain(emitted).copied().collect();
-    event_items.push_str(&crate::targets::shared::look_consts(doc, reg, &looked));
+    let font_consts = crate::targets::shared::look_consts(doc, reg, &looked);
+    event_items.push_str(&font_consts);
+    event_items.push_str(&crate::targets::shared::face_consts(doc, &font_consts));
     // The form's OnPaint draws on a box under every control (the
     // first child of the body, so the controls are drawn over it)
     if super::layout::handler(root, "on_paint").is_some() {
@@ -593,21 +615,24 @@ fn form_designer_rs_inner(
     } else {
         String::new()
     };
-    let pecas_set = crate::targets::compartilhado::pecas_necessarias(doc, reg);
-    let mut excl = Vec::new();
-    if pecas_set.contains("shortcut") {
-        excl.push("Key");
-    }
     let wired_handlers = crate::events::wired_handlers(root, emitted)?;
-    let mut excl = Vec::new();
-    if pecas_set.contains("shortcut") {
-        excl.push("Key");
+    // The types the handlers name come from the runtime, one of each for every
+    // form, so a function that takes one serves two of them. Only what this
+    // form's handlers name comes out — the why is in `crate::events`.
+    let mut named = crate::events::named_types(reg, &wired_handlers);
+    let mut event_types = String::new();
+    if named.remove("Canvas") {
+        event_types.push_str(
+            "\npub use crawrad_runtime::painting::{Canvas, PaintCommand, RowPiece, TextAlign};\n",
+        );
     }
-    // The same text the egui designer gets, byte for byte: the handler
-    // signature is the catalogue's, so the types it names cannot be one
-    // target's private business. Only what this form's handlers name comes
-    // out — the why is written at length in `crate::events`.
-    let event_types = crate::events::payload_types_excluding(reg, &wired_handlers, &excl);
+    if !named.is_empty() {
+        let named: Vec<&str> = named.into_iter().collect();
+        event_types.push_str(&format!(
+            "\npub use crawrad_runtime::events::{{{}}};\n",
+            named.join(", ")
+        ));
+    }
 
     let (base_type, base_init) = match doc.inherits() {
         Some(base) => {
@@ -631,6 +656,12 @@ fn form_designer_rs_inner(
     };
     let base_has_wired = !base_wired_events.is_empty();
 
+    // The programmer's data is declared in their own file, another module:
+    // the designer names it from there (#372).
+    let data_use = format!(
+        "use crate::{}::{form_type}Data;\n",
+        identificador(root.name())?
+    );
     let base_use = match doc.inherits() {
         Some(base_name) => {
             let base_id = identificador(base_name)?;
@@ -773,6 +804,7 @@ fn form_designer_rs_inner(
                  \x20       Self {{\n\
                  \x20           base: {base_init},\n\
                  {default_fields}\
+                 \x20           data: Default::default(),\n\
                  \x20       }}\n\
                  \x20   }}\n\
                  }}\n"
@@ -790,6 +822,7 @@ fn form_designer_rs_inner(
         } else {
             ""
         };
+        let caption_bar = caption_bar::dsl(&titulo);
         format!(
             "        ui: <Window> {{\n\
              \x20           window: {{inner_size: vec2({max_w:.1}, {max_h:.1}), title: {titulo}}},\n\
@@ -801,7 +834,7 @@ fn form_designer_rs_inner(
              \x20           // the SYSTEM title, this is the label Makepad paints.\n\
              \x20           // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow\n\
              \x20           // window it leaves no room and the title is not drawn at all.\n\
-             \x20           caption_bar = {{ caption_label = {{ label = {{ text: {titulo}, margin: {{left: 0}} }} }} }},\n\
+             \x20           {caption_bar}\n\
              \x20           pass: {{clear_color: {bg_color}}},\n\
              \x20           body = <View> {{\n\
              \x20               flow: Overlay,\n\
@@ -825,7 +858,7 @@ fn form_designer_rs_inner(
             "        ui: <View> {{\n\
              \x20           flow: Overlay,\n\
              \x20           width: Fill, height: Fill,\n\
-             \x20           show_bg: true,\n\
+             \x20           show_bg: {show_bg},\n\
              \x20           draw_bg: {{ color: {bg_color} }},\n\
              \x20           scroll_bars: <ScrollBars> {{\n\
              \x20               show_scroll_x: false,\n\
@@ -839,6 +872,11 @@ fn form_designer_rs_inner(
     let push_method = if is_main {
         String::new()
     } else {
+        let push = if frameless(root) {
+            "push_frameless"
+        } else {
+            "push"
+        };
         format!(
             "\nimpl {form_type} {{\n\
              \x20   /// Pushes this form onto the screen stack over the current screen.\n\
@@ -846,7 +884,15 @@ fn form_designer_rs_inner(
              \x20       let title = self.base().title.clone();\n\
              \x20       let width = self.base().width;\n\
              \x20       let height = self.base().height;\n\
-             \x20       crawrad_runtime::screens::push(Box::new(self), title, width, height);\n\
+             \x20       crawrad_runtime::screens::{push}(Box::new(self), title, width, height);\n\
+             \x20   }}\n\
+             \n\
+             \x20   /// Shows this form inside `panel`, a Panel of the main form named as in the\n\
+             \x20   /// Object Inspector. It fills the panel and replaces the form shown there.\n\
+             \x20   pub fn show_in(self, panel: &str) {{\n\
+             \x20       let title = self.base().title.clone();\n\
+             \x20       let size = (self.base().width, self.base().height);\n\
+             \x20       crawrad_runtime::screens::show_in(panel, Box::new(self), title, size);\n\
              \x20   }}\n\
              }}\n"
         )
@@ -855,6 +901,37 @@ fn form_designer_rs_inner(
         "        crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));\n"
     } else {
         ""
+    };
+    // Once the window is gone nothing is drawn: an `OnPaint` would run on what
+    // `OnClose` has already let go
+    let closed = if eventos.field.contains("crawrad_closed") {
+        "        if self.crawrad_closed {\n            return;\n        }\n"
+    } else {
+        ""
+    };
+    // A tick that changes nothing the controls show draws nothing. Handing the widgets
+    // what they already have would draw them all again
+    let ticked = match components::timer::state_body(doc, reg, emitted, !inherited.is_empty())? {
+        None => String::new(),
+        Some(body) => {
+            let boxes = emitted.iter().map(|n| components::paint_box::paint(n));
+            let boxes = boxes.collect::<Result<String, _>>()?;
+            format!(
+                "    /// What the controls show now; `None` when it cannot be told.\n\
+                 \x20   fn crawrad_state(&self) -> Option<u64> {{\n{body}    }}\n\
+                 \x20   /// After an `OnTimer`: draws the form again if it changed since `before`.\n\
+                 \x20   fn crawrad_ticked(&mut self, cx: &mut Cx, before: Option<u64>) {{\n{closed}\
+                 \x20       if before.is_none() || self.crawrad_state() != before {{\n\
+                 \x20           self.sync_ui(cx);\n\
+                 {else_paint}\
+                 \x20       }}\n\
+                 \x20   }}\n",
+                else_paint = match boxes.is_empty() {
+                    true => String::new(),
+                    false => format!("        }} else {{\n{boxes}"),
+                },
+            )
+        }
     };
     let handle_dialog_actions_line = if is_main {
         format!(
@@ -908,16 +985,12 @@ fn form_designer_rs_inner(
         for sec in secondary_forms {
             let sec_type = crate::tipo_do_form(sec);
             arms.push_str(&format!(
-                "    if form_box.is::<crate::{sec}_designer::{sec_type}>() {{\n\
-                 \x20       let form = *form_box.downcast::<crate::{sec}_designer::{sec_type}>().ok()?;\n\
-                 \x20       let mut app = <crate::{sec}_designer::App as LiveNew>::new_main(cx)?;\n\
-                 \x20       app.form = form;\n\
-                 \x20       return Some(crawrad_runtime_makepad::screens::ActiveScreen::new(\n\
-                 \x20           Box::new(app),\n\
-                 \x20           pushed.title,\n\
-                 \x20           pushed.width,\n\
-                 \x20           pushed.height,\n\
-                 \x20       ));\n\
+                "    if pushed.form.is::<crate::{sec}_designer::{sec_type}>() {{\n\
+                 \x20       return crawrad_runtime_makepad::screens::open(\n\
+                 \x20           cx,\n\
+                 \x20           pushed,\n\
+                 \x20           |app: &mut crate::{sec}_designer::App, form| app.form = *form,\n\
+                 \x20       );\n\
                  \x20   }}\n"
             ));
         }
@@ -926,7 +999,6 @@ fn form_designer_rs_inner(
              \x20   cx: &mut Cx,\n\
              \x20   pushed: crawrad_runtime::screens::PushedForm,\n\
              ) -> Option<crawrad_runtime_makepad::screens::ActiveScreen> {{\n\
-             \x20   let form_box = pushed.form;\n\
              {arms}\
              \x20   None\n\
              }}\n"
@@ -934,8 +1006,14 @@ fn form_designer_rs_inner(
     } else {
         String::new()
     };
-    let focus_after = super::tab_order::release_disabled_call(reg, doc, emitted);
-    let cursor_after = super::cursor::after_widgets(reg, doc, emitted)?;
+    // who had the keyboard is told that nobody has it now
+    let active_control = if eventos.handle.contains("self.crawrad_focus") {
+        super::tab_order::and_leave(&active_control)
+    } else {
+        active_control
+    };
+    let focus_after = super::tab_order::release_disabled_call(reg, doc, emitted) + &active_control;
+    let cursor_after = super::cursor::after_widgets(reg, doc, emitted, has_screen_host)?;
     let app_handle = app.handle;
     let event_handle = eventos.handle;
     let app_impl = if is_main {
@@ -954,6 +1032,7 @@ fn form_designer_rs_inner(
         let screen_route_before = if has_screen_host {
             "        let crawrad_screens = self.ui.crawrad_screen_host(id!(crawrad_screen_host));\n\
              \x20       crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\
+             \x20       crawrad_runtime_makepad::pages::show_requested(cx, &self.ui, crawrad_create_screen);\n\
              \x20       if crawrad_screens.has_screens() {\n\
              \x20           if event.back_pressed() {\n\
              \x20               crawrad_screens.handle_back(cx);\n\
@@ -981,7 +1060,8 @@ fn form_designer_rs_inner(
             ""
         };
         let screen_route_after = if has_screen_host {
-            "        crawrad_screens.drain_requests(cx, crawrad_create_screen);\n"
+            "        crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\
+             \x20       crawrad_runtime_makepad::pages::show_requested(cx, &self.ui, crawrad_create_screen);\n"
         } else {
             ""
         };
@@ -1058,6 +1138,7 @@ fn form_designer_rs_inner(
              {app_handle}\
              {event_handle}\
              \x20       self.match_event(cx, event);\n\
+             {before_widgets}\
              \x20       self.ui.handle_event(cx, event, &mut Scope::empty());\n\
              {focus_after}\
              {cursor_after}\
@@ -1113,6 +1194,7 @@ fn form_designer_rs_inner(
              {app_handle}\
              {event_handle}\
              \x20       self.match_event(cx, event);\n\
+             {before_widgets}\
              \x20       self.ui.handle_event(cx, event, &mut Scope::empty());\n\
              {focus_after}\
              {cursor_after}\
@@ -1142,6 +1224,7 @@ fn form_designer_rs_inner(
          \n\
          use makepad_widgets::*;\n\
          use crawrad_runtime::prelude::*;\n\
+         {data_use}\
          {base_use}\
          {app_uses}\
          {is_pushed_const}\
@@ -1156,6 +1239,9 @@ fn form_designer_rs_inner(
          \x20   use link::theme::*;\n\
          {screen_links}\
          {shaders}\
+         \n\
+         \x20   // the bold and italic fonts, loaded with the application\n\
+         \x20   AppFaces = <CrawradFaces> {{}}\n\
          \n\
          \x20   App = {{{{App}}}} {{\n\
          {ui_dsl}\n\
@@ -1176,18 +1262,25 @@ fn form_designer_rs_inner(
          \n\
          impl App {{\n\
          \x20   pub fn sync_ui(&mut self, cx: &mut Cx) {{\n\
+         {closed}\
+         {place_sync}\
          {sync_lines}\
          {sync_dialog_line}\
+         {caption_sync}\
          \x20       self.ui.redraw(cx);\n\
          \x20   }}\n\
+         {ticked}\
+         {place_method}\
          }}\n\
          \n\
+         {place_table}\
          {dataset_types}\
          {schema_checks}\
          {derive_default}\
          pub struct {form_type} {{\n\
          \x20   pub base: {base_type},\n\
          {fields}\
+         \x20   pub data: {form_type}Data,\n\
          }}\n\
          \n\
          impl std::ops::Deref for {form_type} {{\n\
@@ -1215,6 +1308,7 @@ fn form_designer_rs_inner(
          {impl_default}\
          {push_method}\
          {metodos_form}\
+         {language_impl}\
          \n\
          {live_register}\
          \n\
@@ -1229,6 +1323,9 @@ fn form_designer_rs_inner(
          {app_impl}\n\
          {app_main_call}",
         app_main_call = if is_main { "\napp_main!(App);\n" } else { "" },
+        caption_sync = super::language::caption_sync_line(is_main, root),
+        language_impl =
+            super::language::set_language_impl(doc, reg, root, form_type, emitted, base)?,
         event_items = event_items,
         event_field = eventos.field,
         app_uses = app.uses,
@@ -1269,6 +1366,18 @@ fn theme_link(root: &Node) -> &'static str {
         // The dark copy, not makepad's own: its code font is not the GPL one.
         PageLight::Never => "        cx.link(live_id!(theme), live_id!(crawrad_theme_dark));\n",
     }
+}
+
+/// Whether the form has no title bar and no border (`bsNone`).
+fn frameless(root: &Node) -> bool {
+    matches!(root.props.get("border_style"), Some(crawrad_ir::Value::Enum(s)) if s == "bsNone")
+}
+
+/// Whether `root` paints a background: a frameless form with no `color` of its own
+/// shows only what it holds, so that its panel can have round corners.
+fn paints_background(root: &Node) -> bool {
+    !frameless(root)
+        || matches!(root.props.get("color"), Some(crawrad_ir::Value::Color(c)) if c.a > 0)
 }
 
 /// When the form is painted light.
@@ -1326,7 +1435,7 @@ pub fn background_behind(doc: &Document, node_id: &str) -> String {
         // The question is NOT the RAD `ParentColor` one. A `Panel` with
         // `ParentColor` on still paints its own chrome in the generated app,
         // and a field on it has THAT behind it -- measured in pixels on
-        // 06/12/2026, when the patch came out #242424 over a #252538 panel.
+        // 06/12/2026, when the patch came out #242424 over a purple panel.
         // So the class answers, with the same constant its emitter writes.
         if let Some(codegen) = super::components::for_class(&n.class)
             && let Some(fill) = codegen.fills_background(n)

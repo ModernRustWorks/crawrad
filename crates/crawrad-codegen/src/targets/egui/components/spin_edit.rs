@@ -24,7 +24,7 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
     let name = ctx.nome;
     let n = ctx.node;
     let desc = ctx.reg.get("SpinEdit").expect("SpinEdit descriptor");
-    let is_inheriting = ctx.reg.get(&n.class).and_then(|d| d.inherits).is_some();
+    let is_inheriting = crate::heirs::own_desc(ctx.reg, n).is_some();
     let change = match (is_inheriting, handler(n, "on_change")) {
         (true, Some(h)) => format!(
             "            if self.{name}.value != before {{\n\

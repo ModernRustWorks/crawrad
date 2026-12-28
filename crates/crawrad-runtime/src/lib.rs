@@ -16,15 +16,20 @@
 pub mod base;
 pub mod db_url;
 pub mod dialogs;
+pub mod events;
 pub mod file_dialog;
 pub mod form;
 pub mod grid;
+pub mod language;
 pub mod link;
 pub mod list_selection;
 // The EditMask engine and the DateTimePicker values live in
 // `crawrad-ir`, where the generators read them too; the generated apps keep
 // their `crawrad_runtime::` paths.
 pub use crawrad_ir::{date_time, mask};
+/// What an `OnPaint` draws on: one `Canvas` for every form of the app, so a
+/// drawing routine can be shared between them.
+pub mod painting;
 pub mod pieces;
 pub mod screens;
 pub mod shell;
@@ -412,6 +417,11 @@ mod tests;
 #[cfg(test)]
 #[path = "test/dialogs/test.rs"]
 mod test_dialogs;
+
+// Not in `painting.rs`: a generated egui app carries a copy of that file.
+#[cfg(test)]
+#[path = "test/painting/test.rs"]
+mod test_painting;
 
 #[cfg(test)]
 #[path = "test/startup/test.rs"]

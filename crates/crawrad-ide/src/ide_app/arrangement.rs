@@ -23,6 +23,7 @@ impl IdeApp {
             d.load_state(cx, arranjo);
         }
         self.remake_editor = self.host.center().is_text();
+        self.editavel = self.editavel.take().filter(|_| self.remake_editor);
         self.repovoar_paineis(cx);
     }
 
@@ -345,34 +346,14 @@ impl IdeApp {
 
     #[note("ide-app-arrangement-ideapp-arranjo-padrao")]
     pub(super) fn arranjo_padrao() -> std::collections::HashMap<LiveId, DockItem> {
-        let (dock, chat) = (layout::DOCK_WIDTH, layout::CHAT_WIDTH);
-        let rest = live_id!(dock_rest);
-        std::collections::HashMap::from([
-            (
-                live_id!(root),
-                layout::side_by_side(layout::LEFT_GROUP, rest, SplitterAlign::FromA(dock)),
-            ),
-            (
-                rest,
-                layout::side_by_side(
-                    layout::CENTER_GROUP,
-                    layout::RIGHT_GROUP,
-                    SplitterAlign::FromB(chat),
-                ),
-            ),
-            (layout::LEFT_GROUP, layout::lone_group(Panel::Components)),
-            (layout::CENTER_GROUP, layout::lone_group(Panel::Design)),
-            (layout::RIGHT_GROUP, layout::lone_group(Panel::Chat)),
-            (
-                layout::tab_of(Panel::Components),
-                layout::tab_item(Panel::Components),
-            ),
-            (
-                layout::tab_of(Panel::Design),
-                layout::tab_item(Panel::Design),
-            ),
-            (layout::tab_of(Panel::Chat), layout::tab_item(Panel::Chat)),
-        ])
+        let one = |group, panel| (group, layout::tab_of(panel), layout::tab_item(panel));
+        let columns = [
+            one(layout::LEFT_GROUP, Panel::Components),
+            one(layout::CENTER_GROUP, Panel::Design),
+            one(layout::RIGHT_GROUP, Panel::Chat),
+        ];
+        let sizes = (layout::DOCK_WIDTH, layout::CHAT_WIDTH);
+        crawrad_runtime_makepad::dock::three_columns(columns, sizes)
     }
 
     #[note("ide-app-arrangement-ideapp-escrever-x-dos-paineis")]

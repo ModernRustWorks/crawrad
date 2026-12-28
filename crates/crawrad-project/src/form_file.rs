@@ -57,6 +57,22 @@ pub fn save(ir: &Document, current: &Path) -> Result<PathBuf, String> {
     Ok(target)
 }
 
+/// Gives the form at `from` the name of the file `to`, and moves it there: the
+/// same as typing it in the form's `Name` and saving. `Generate` carries the code.
+pub fn rename(from: &Path, to: &Path) -> Result<PathBuf, String> {
+    let name = (to.file_stem().and_then(|s| s.to_str())).unwrap_or_default();
+    if !is_form(to) {
+        return Err("A form keeps its `.crawform`".into());
+    }
+    crawrad_codegen::identificador(name).map_err(|e| e.to_string())?;
+    let mut ir = Document::load(from).map_err(|e| e.to_string())?;
+    let root = ir.root.clone();
+    (ir.node_mut(&root))
+        .ok_or_else(|| format!("{}: the form has no root", from.display()))?
+        .set_name(name);
+    save(&ir, from)
+}
+
 #[note("form-file-design-doc")]
 pub fn design_doc(path: &Path, ir: Document) -> crawrad_doc::Doc {
     let bases = crate::generator::load_bases(path.parent(), &ir);

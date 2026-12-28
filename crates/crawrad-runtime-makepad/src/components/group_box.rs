@@ -27,6 +27,9 @@ impl ComponentDrawing for Desenho {
     #[crawrad_note::note("components-group-box-desenho-draw")]
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
         let legenda = sem_acelerador(&c.text);
+        if let Some(fill) = super::own_color(c) {
+            p.rounded_box(r, fill, fill, 0.0);
+        }
         let espessura = p.medida(1.0).max(1.0);
         let cor = MAKEPAD_PANEL_BORDER;
         let direita = r.pos.x + r.size.x;

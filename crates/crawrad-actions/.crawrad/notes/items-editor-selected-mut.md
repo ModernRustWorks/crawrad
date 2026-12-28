@@ -7,7 +7,7 @@ author:
 created: 
 title: "selected_mut"
 tags: []
-signature: "fn selected_mut (state : & mut ItemsEditorState) -> Option < & mut Item >"
+signature: "fn selected_mut (state : & mut ItemsEditorState) -> Option < & mut EditItem >"
 ---
 
 The selected item, to be edited.

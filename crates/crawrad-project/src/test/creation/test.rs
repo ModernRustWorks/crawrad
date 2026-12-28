@@ -58,37 +58,11 @@ fn the_first_form_is_form_main_then_the_first_free_number() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let name = || crate::creation::new_form_name(&dir);
-    assert_eq!(name(), ("form_main".to_string(), "Form1".to_string()));
+    assert_eq!(name(), ("form_main".to_string(), "FormMain".to_string()));
     std::fs::write(dir.join("form_main.crawform"), "{}").unwrap();
     assert_eq!(name(), ("form_1".to_string(), "Form1".to_string()));
     std::fs::write(dir.join("form_1.crawform"), "{}").unwrap();
     assert_eq!(name(), ("form_2".to_string(), "Form2".to_string()));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn create_unit_file_creates_sequential_units() {
-    let dir = std::env::temp_dir().join("crawrad-test-create-unit");
-    let _ = std::fs::remove_dir_all(&dir);
-    let u1 = crate::creation::create_unit_file(&dir).unwrap();
-    assert!(u1.ends_with("unit_1.rs"));
-    assert!(u1.exists());
-    let u2 = crate::creation::create_unit_file(&dir).unwrap();
-    assert!(u2.ends_with("unit_2.rs"));
-    assert!(u2.exists());
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn create_subfolder_creates_sequential_folders() {
-    let dir = std::env::temp_dir().join("crawrad-test-create-subfolder");
-    let _ = std::fs::remove_dir_all(&dir);
-    let f1 = crate::creation::create_subfolder(&dir).unwrap();
-    assert!(f1.ends_with("folder_1"));
-    assert!(f1.is_dir());
-    let f2 = crate::creation::create_subfolder(&dir).unwrap();
-    assert!(f2.ends_with("folder_2"));
-    assert!(f2.is_dir());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -278,4 +252,41 @@ fn a_second_form_is_born_generated_and_leaves_the_first_alone() {
     );
 
     let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The file an agent's `project.create_form` left had a struct of its own and
+/// no import of the form's type: the project stopped compiling (#431).
+#[test]
+fn a_form_created_by_name_has_the_code_of_any_other_form() {
+    let root = std::env::temp_dir().join(format!("crawrad_named_form_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let src = root.join("my_app/src");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(
+        root.join("my_app/Cargo.toml"),
+        "[package]\nname = \"my_app\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+
+    let (path, _) = crate::creation::create_named_form(&src, "FormRecord").expect("the form");
+    assert_eq!(path, src.join("form_record.crawform"));
+    let code = std::fs::read_to_string(src.join("form_record.rs")).expect("its code");
+    assert!(
+        code.contains("use crate::form_record_designer::*;"),
+        "{code}"
+    );
+    assert!(code.contains("impl FormRecord {"), "{code}");
+
+    std::fs::write(src.join("form_record.rs"), "// mine").unwrap();
+    for name in ["form_record", "2nd", "my form", ""] {
+        assert!(
+            crate::creation::create_named_form(&src, name).is_err(),
+            "{name:?}"
+        );
+    }
+    assert_eq!(
+        std::fs::read_to_string(src.join("form_record.rs")).unwrap(),
+        "// mine"
+    );
+    let _ = std::fs::remove_dir_all(&root);
 }

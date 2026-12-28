@@ -362,6 +362,29 @@ impl CodeDocument {
         kind: EditKind,
         selections: &SelectionSet,
         settings: &Settings,
+        f: impl FnMut(Editor<'_>, Position, Length),
+    ) {
+        self.edit_selections_with(session_id, kind, selections, settings, true, f);
+    }
+
+    pub fn edit_selections_verbatim(
+        &self,
+        session_id: SessionId,
+        kind: EditKind,
+        selections: &SelectionSet,
+        settings: &Settings,
+        f: impl FnMut(Editor<'_>, Position, Length),
+    ) {
+        self.edit_selections_with(session_id, kind, selections, settings, false, f);
+    }
+
+    fn edit_selections_with(
+        &self,
+        session_id: SessionId,
+        kind: EditKind,
+        selections: &SelectionSet,
+        settings: &Settings,
+        reindent: bool,
         mut f: impl FnMut(Editor<'_>, Position, Length),
     ) {
         let mut history = self.0.history.borrow_mut();
@@ -385,33 +408,35 @@ impl CodeDocument {
                 adjusted_start,
                 selection.length(),
             );
-            for edit in &edits[edit_start..] {
-                if let Change::Insert(position, ref text) = edit.change {
-                    if let Some(char) = text.to_single_char() {
-                        if char == '}'
-                            && history.as_text().as_lines()[position.line_index]
-                                [..position.byte_index]
-                                .chars()
-                                .all(|char| char.is_whitespace())
-                        {
+            if reindent {
+                for edit in &edits[edit_start..] {
+                    if let Change::Insert(position, ref text) = edit.change {
+                        if let Some(char) = text.to_single_char() {
+                            if char == '}'
+                                && history.as_text().as_lines()[position.line_index]
+                                    [..position.byte_index]
+                                    .chars()
+                                    .all(|char| char.is_whitespace())
+                            {
+                                line_ranges.push(Range {
+                                    start: position.line_index,
+                                    end: position.line_index + 1,
+                                });
+                            }
+                        } else if text.as_lines().len() > 1 {
                             line_ranges.push(Range {
-                                start: position.line_index,
-                                end: position.line_index + 1,
+                                start: if history.as_text().as_lines()[position.line_index]
+                                    [..position.byte_index]
+                                    .chars()
+                                    .all(|char| char.is_whitespace())
+                                {
+                                    position.line_index
+                                } else {
+                                    position.line_index + 1
+                                },
+                                end: position.line_index + text.as_lines().len(),
                             });
                         }
-                    } else if text.as_lines().len() > 1 {
-                        line_ranges.push(Range {
-                            start: if history.as_text().as_lines()[position.line_index]
-                                [..position.byte_index]
-                                .chars()
-                                .all(|char| char.is_whitespace())
-                            {
-                                position.line_index
-                            } else {
-                                position.line_index + 1
-                            },
-                            end: position.line_index + text.as_lines().len(),
-                        });
                     }
                 }
             }
@@ -420,7 +445,9 @@ impl CodeDocument {
             prev_edit_start = edit_start;
         }
         drop(history);
-        self.autoindent(&line_ranges, settings.tab_column_count, &mut edits);
+        if reindent {
+            self.autoindent(&line_ranges, settings.tab_column_count, &mut edits);
+        }
         self.update_after_edit(Some(session_id), None, &edits);
     }
 

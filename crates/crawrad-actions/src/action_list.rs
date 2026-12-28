@@ -152,12 +152,18 @@ pub fn is_flat_collection(registry: &Registry, class: &str) -> bool {
     let Some(item_class) = registry.get(class).and_then(|d| d.item_class()) else {
         return false;
     };
-    // A tree (a MenuItem holding MenuItems) has its own designer; an item with a
+    // A tree (a MenuItem holding MenuItems) opens the Items Editor; an item with a
     // collection of ANOTHER class (a GridColumn's StyleRules) is one level down
     // of the same dialog.
     registry.get(item_class).is_some_and(|d| {
         !d.accepts_children() || d.item_class().is_some_and(|nested| nested != item_class)
     })
+}
+
+/// Whether an editor opens for the items of `class`: a flat collection's dialog, or
+/// the tree of a menu.
+pub fn has_items_editor(registry: &Registry, class: &str) -> bool {
+    is_flat_collection(registry, class) || crate::menu_items::is_menu(registry, class)
 }
 
 fn is_action_list(doc: &Document, list: &str) -> bool {

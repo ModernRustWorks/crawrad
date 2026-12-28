@@ -457,7 +457,8 @@ fn no_preview_o_nao_visual_some_e_so_o_visual_fica() {
 #[test]
 fn o_invisivel_nao_entra_no_desenho_de_nenhuma_das_duas_passadas() {
     // The `visible` filter lives in one place only — in `draw_order`. Two
-    // passes with two filters would be two chances to forget one.
+    // passes with two filters would be two chances to forget one. It is the
+    // running form that hides them: the designer keeps a control in sight.
     let mut doc = Document::new("form", "Form");
     if let Some(raiz) = doc.node_mut("form") {
         raiz.props.insert(
@@ -473,9 +474,7 @@ fn o_invisivel_nao_entra_no_desenho_de_nenhuma_das_duas_passadas() {
     }
     let mut rt = MakepadRuntime::new();
     rt.open(&doc).expect("opens");
-    assert!(
-        crate::canvas::draw_order(&rt.ordem, &rt.ctls, crawrad_runtime::Mode::Design).is_empty()
-    );
+    assert!(crate::canvas::draw_order(&rt.ordem, &rt.ctls, crawrad_runtime::Mode::Live).is_empty());
 }
 
 // ---------------------------------------------------------------------------

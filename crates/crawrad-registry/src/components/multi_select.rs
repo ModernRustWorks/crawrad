@@ -17,6 +17,7 @@ pub fn multi_select() -> ComponentDesc {
             Props::text_hint("Select…"),
             Props::drop_down_count(6),
             Props::slint_border_radius(4),
+            Props::makepad_text_margin(),
         ],
         events: [
             Events::CHANGE,

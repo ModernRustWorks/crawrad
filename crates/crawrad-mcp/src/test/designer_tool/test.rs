@@ -21,6 +21,8 @@ fn content_json(res: &ToolCallResult) -> Value {
 struct Fake {
     doc: Option<crawrad_doc::Doc>,
     ran: Vec<(String, Value)>,
+    /// The action that fails, when one does.
+    fails: Option<&'static str>,
 }
 
 impl Fake {
@@ -32,6 +34,7 @@ impl Fake {
         Self {
             doc,
             ran: Vec::new(),
+            fails: None,
         }
     }
 
@@ -51,6 +54,9 @@ impl Designer for Fake {
 
     fn run(&mut self, name: &str, args: &Value) -> Result<(), String> {
         self.ran.push((name.to_string(), args.clone()));
+        if self.fails == Some(name) {
+            return Err(format!("{name} refused"));
+        }
         if let (Some(doc), "component.add") = (&self.doc, name) {
             let mut ir = doc.ir().clone();
             ir.add_child("form_main", Node::new("Button2", "Button"))
@@ -81,6 +87,7 @@ fn with_no_form_every_change_says_so_and_runs_nothing() {
     let mut f = Fake {
         doc: None,
         ran: Vec::new(),
+        fails: None,
     };
     let id = json!({ "id": "Button1", "event": "clicked", "properties": {} });
     assert_eq!(code(&delete_component(&mut f, &id)), json!("no-form"));
@@ -250,4 +257,47 @@ fn designer_read_tools_return_parseable_json_content_with_documented_fields() {
             text: "Added Button component 'Button2' (rev 0).".to_string()
         }
     );
+}
+
+/// **An add is one step or none (#373).** A key the class lacks is refused
+/// before anything runs, naming the keys it has.
+#[test]
+fn add_with_an_unknown_key_adds_nothing_and_names_the_keys() {
+    let mut f = Fake::with_button();
+    let args = json!({ "class": "Button", "properties": { "text": "OK" } });
+    let a = add_component(&mut f, &args);
+    assert_eq!(code(&a), json!("property-refused"));
+    assert!(f.ran.is_empty(), "ran {:?}", f.names());
+    let said = format!("{:?}", a.0.content);
+    assert!(
+        said.contains("caption") && said.contains("Nothing was added"),
+        "{said}"
+    );
+}
+
+/// **A step that fails after the add takes the component back (#373).**
+#[test]
+fn add_whose_property_is_refused_takes_the_component_back() {
+    let mut f = Fake::with_button();
+    f.fails = Some("component.set_property");
+    let args = json!({ "class": "Button", "name": "btn_ok", "properties": { "caption": 5 } });
+    let a = add_component(&mut f, &args);
+    assert_eq!(code(&a), json!("set-property-error"));
+    let names = f.names();
+    assert_eq!(
+        names,
+        [
+            "component.add",
+            "component.rename",
+            "component.set_property",
+            "edit.delete"
+        ]
+    );
+    let selected = f.doc.as_ref().map(|d| d.selection().to_vec());
+    assert_eq!(
+        selected,
+        Some(vec!["Button2".to_string()]),
+        "the added one is what goes"
+    );
+    assert!(format!("{:?}", a.0.content).contains("taken back"));
 }

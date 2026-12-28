@@ -21,7 +21,7 @@ makepad-widgets = "1.0.0"
 # Only `monitor_at`, for a form that opens centred (#667, `window.rs`): without
 # its default features the adapter is that one function and two features of
 # `windows-sys`, which is what the user's app compiles.
-crawrad-os = { path = "../crawrad-os", version = "0.1.0", default-features = false }
+crawrad-os = { path = "../crawrad-os", version = "0.1.0", default-features = false, features = ["window"] }
 
 [dev-dependencies]
 crawrad-registry.workspace = true

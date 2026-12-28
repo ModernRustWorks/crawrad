@@ -1,5 +1,5 @@
+use super::EditItem as Item;
 use super::*;
-use crawrad_ir::Item;
 
 fn sample_tree() -> ItemsEditorState {
     let items = vec![
@@ -14,6 +14,7 @@ fn sample_tree() -> ItemsEditorState {
         selected: Some(vec![0]),
         is_tree: true,
         has_images: false,
+        menu: None,
     }
 }
 
@@ -107,7 +108,7 @@ fn test_set_selected_expanded_round_trip() {
     );
 
     // Reading back restores expanded: false
-    let back = Item::list_from(&val);
+    let back = crawrad_ir::Item::list_from(&val);
     assert!(!back[0].expanded);
     // Leaf child remains expanded: true by default
     assert!(back[0].children[0].expanded);
@@ -139,6 +140,7 @@ fn test_selected_fields_scenarios() {
             text: None,
             expanded: None,
             image_index: None,
+            menu: None,
         }
     );
 
@@ -151,6 +153,7 @@ fn test_selected_fields_scenarios() {
             text: Some("Child1".into()),
             expanded: None,
             image_index: Some(-1),
+            menu: None,
         }
     );
 
@@ -163,6 +166,7 @@ fn test_selected_fields_scenarios() {
             text: Some("Root1".into()),
             expanded: Some(true),
             image_index: Some(-1),
+            menu: None,
         }
     );
 
@@ -177,6 +181,7 @@ fn test_selected_fields_scenarios() {
             text: Some("Root1".into()),
             expanded: Some(true),
             image_index: None,
+            menu: None,
         }
     );
 }
@@ -251,6 +256,6 @@ fn test_round_trip_writes_image_index() {
         "image_index must be serialized into the Value::Map"
     );
 
-    let restored = Item::list_from(&val);
+    let restored = crawrad_ir::Item::list_from(&val);
     assert_eq!(restored[0].image_index, 3);
 }

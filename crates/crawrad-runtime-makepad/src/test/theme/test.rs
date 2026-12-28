@@ -231,20 +231,20 @@ fn disabled_text_is_dimmed_but_never_painted_in_a_surface_colour() {
 }
 
 /// The component colours moved from the emitters to the theme (#313) so that
-/// the browser could have light ones. On the dark theme they are the numbers
-/// the emitters always wrote.
+/// the browser could have light ones. The dark ones are one neutral family
+/// (#420): the purple the emitters wrote sat beside Makepad's grey.
 #[test]
-fn the_dark_component_colours_are_the_ones_the_emitters_wrote() {
+fn the_dark_component_colours_are_the_neutral_ones() {
     let dark = include_str!("../../theme_dark.rs");
     for (name, colour) in [
         ("FORM_BG", "#242424"),
-        ("PANEL_BG", "#252538"),
-        ("SURFACE_ALT", "#1e1e2e"),
-        ("INPUT_BG", "#181825"),
-        ("BORDER", "#3b3b4f"),
+        ("PANEL_BG", "#2a2c2e"),
+        ("SURFACE_ALT", "#1f2123"),
+        ("INPUT_BG", "#17181a"),
+        ("BORDER", "#7c8187"),
         ("TAB_ACTIVE_FG", "#89b4fa"),
-        ("TOOL_BAR_BG", "#2d3139"),
-        ("TOAST_BG", "#f0f1f3"),
+        ("TOOL_BAR_BG", "#2a2c2e"),
+        ("TOAST_BG", "#3a3c41"),
     ] {
         let line = format!("pub CRAWRAD_COLOR_{name} = {colour}\n");
         assert!(
@@ -268,4 +268,158 @@ fn both_themes_name_the_same_component_colours() {
     let light = names(include_str!("../../theme_light.rs"));
     assert!(!dark.is_empty());
     assert_eq!(dark, light);
+}
+
+/// What the designer paints a control nobody coloured with is what the
+/// application's theme gives it (#420).
+#[test]
+fn the_designer_paints_with_the_colours_of_the_apps_theme() {
+    let pages = [
+        (false, include_str!("../../theme_dark.rs")),
+        (true, include_str!("../../theme_light.rs")),
+    ];
+    for (token, role) in [
+        (MAKEPAD_PAPER, "CRAWRAD_COLOR_FORM_BG"),
+        (MAKEPAD_WIDGET, "THEME_COLOR_OUTSET"),
+        (MAKEPAD_WIDGET, "CRAWRAD_COLOR_BTN_BG"),
+        (MAKEPAD_WIDGET_INPUT, "THEME_COLOR_INSET"),
+        (MAKEPAD_WIDGET_INPUT, "CRAWRAD_COLOR_INPUT_BG"),
+        (MAKEPAD_WIDGET_INPUT, "CRAWRAD_COLOR_PROGRESS_TRACK"),
+        (MAKEPAD_WIDGET_INPUT, "CRAWRAD_COLOR_SCROLLBAR_BG"),
+        (MAKEPAD_BORDER, "THEME_COLOR_BEVEL_OUTSET_1"),
+        (MAKEPAD_BORDER, "THEME_COLOR_BEVEL_INSET_1"),
+        (MAKEPAD_BORDER, "CRAWRAD_COLOR_BORDER"),
+        (MAKEPAD_PANEL, "CRAWRAD_COLOR_PANEL_BG"),
+        (MAKEPAD_PANEL, "CRAWRAD_COLOR_CHROME_BG"),
+        (MAKEPAD_PANEL, "CRAWRAD_COLOR_TOOL_BAR_BG"),
+        (MAKEPAD_PANEL, "CRAWRAD_COLOR_STATUS_BAR_BG"),
+        (MAKEPAD_SCROLL_SURFACE, "CRAWRAD_COLOR_SURFACE_ALT"),
+        (MAKEPAD_PANEL_BORDER, "CRAWRAD_COLOR_CHROME_BORDER"),
+        (MAKEPAD_TEXT, "THEME_COLOR_LABEL_INNER"),
+        (MAKEPAD_TEXT, "THEME_COLOR_LABEL_OUTER"),
+        (MAKEPAD_TEXT, "THEME_COLOR_TEXT"),
+        (MAKEPAD_TEXT, "CRAWRAD_COLOR_TEXT_MAIN"),
+        (MAKEPAD_TEXT_DIM, "CRAWRAD_COLOR_MUTED_TEXT"),
+    ] {
+        for (light, theme) in pages {
+            assert_theme_says(theme, role, page_ink(light, token));
+        }
+    }
+    for (pair, role) in [
+        (LINK, "CRAWRAD_COLOR_LINK"),
+        (LINK_HOVER, "CRAWRAD_COLOR_LINK_HOVER"),
+        (GRID_ROW, "CRAWRAD_COLOR_GRID_ROW"),
+        (PICKED_LINE, "CRAWRAD_COLOR_ROW_DOWN"),
+    ] {
+        for (light, theme) in pages {
+            assert_theme_says(theme, role, page_pick(light, pair));
+        }
+    }
+}
+
+fn assert_theme_says(theme: &str, role: &str, colour: [f32; 4]) {
+    let [r, g, b, _] = colour.map(|v| (v * 255.0).round() as u8);
+    let line = format!("pub {role} = #{r:02x}{g:02x}{b:02x}\n");
+    assert!(
+        theme.replace("\r\n", "\n").contains(&line),
+        "the theme has no `{}`",
+        line.trim()
+    );
+}
+
+/// **A widget of the palette takes its colours from the page** (#430): one
+/// painted with a number of its own stays black, or unreadable, on the light
+/// page. What is left is a colour that carries its own background with it.
+#[test]
+fn the_palette_widgets_paint_no_colour_the_page_does_not_choose() {
+    let own_background = [
+        "#2f4a7a",
+        "#e6eeff",
+        "#385896",
+        "#2e436b", // a group's chip in the grid
+        "#5a1d1d",
+        "#ffd7d7",
+        "#e06c75", // the error balloon
+        "#3d5a8a",
+        "#2e477a",
+        "#3a598c",
+        "#ffffff", // a picked row, cell or page
+        "#45464b",
+        "#e0612b",
+        "#dfe1e4", // the chevron's blocks
+        "#1e1f2200",
+        "#00000000",
+    ];
+    for (name, source) in [
+        ("breadcrumb", include_str!("../../breadcrumb.rs")),
+        ("chips", include_str!("../../chips.rs")),
+        ("data_grid", include_str!("../../data_grid.rs")),
+        ("list", include_str!("../../list.rs")),
+        ("list_view", include_str!("../../list_view.rs")),
+        ("pagination", include_str!("../../pagination.rs")),
+        ("string_grid", include_str!("../../string_grid.rs")),
+        ("tab_bar", include_str!("../../tab_bar.rs")),
+    ] {
+        let code = source.lines().filter(|l| !l.trim_start().starts_with("//"));
+        for line in code {
+            // transparent, or the chevron's block when no colour was given
+            let known = line.contains("vec4(0.0, 0.0, 0.0, 0.0)")
+                || line.contains("unwrap_or_else(|| vec4(");
+            assert!(!line.contains("vec4(0.") || known, "{name}: {line}");
+            for (at, _) in line.match_indices('#') {
+                let digits = line[at + 1..]
+                    .chars()
+                    .take_while(char::is_ascii_hexdigit)
+                    .count();
+                let colour = &line[at..at + 1 + digits];
+                if digits >= 6 {
+                    assert!(own_background.contains(&colour), "{name}: {line}");
+                }
+            }
+        }
+    }
+}
+
+/// The canvas rounds a field as the app does. The app's radius is the theme's,
+/// and `Sdf2d::box` rounds by twice what it is given.
+#[test]
+fn a_field_has_the_themes_corner() {
+    for theme in [
+        include_str!("../../theme_dark.rs"),
+        include_str!("../../theme_light.rs"),
+    ] {
+        let line = theme
+            .lines()
+            .find(|l| l.contains("pub THEME_CORNER_RADIUS ="))
+            .expect("the theme's corner");
+        let corner: f64 = line
+            .rsplit('=')
+            .next()
+            .and_then(|v| v.trim().parse().ok())
+            .expect("a number");
+        assert_eq!(crate::shared_geometry::FIELD_RADIUS, corner * 2.0);
+    }
+}
+
+/// The outline of a field has one colour all around in every state: with a gradient,
+/// the top of a field lost its line in the form as soon as it had the keyboard.
+#[test]
+fn the_outline_of_a_field_is_whole_in_every_state() {
+    for (name, theme) in [
+        ("dark", include_str!("../../theme_dark.rs")),
+        ("light", include_str!("../../theme_light.rs")),
+    ] {
+        let states: Vec<(&str, &str)> = theme
+            .lines()
+            .filter_map(|line| {
+                let token = line.trim().strip_prefix("pub THEME_COLOR_BEVEL_INSET_2")?;
+                token.split_once(" = ")
+            })
+            .collect();
+        assert_eq!(states.len(), 8, "{name}");
+        for (state, value) in states {
+            let first = format!("(THEME_COLOR_BEVEL_INSET_1{state})");
+            assert_eq!(value, first, "{name}{state}");
+        }
+    }
 }

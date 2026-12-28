@@ -44,6 +44,14 @@ pub struct PictureAtlas {
     texture: Option<Texture>,
 }
 
+/// `pixel` (alpha, red, green, blue) with the colours scaled by its alpha, which is
+/// what the shaders blend: without it a half transparent edge came out too bright.
+fn premultiplied(pixel: u32) -> u32 {
+    let alpha = pixel >> 24;
+    let scaled = |shift: u32| ((((pixel >> shift) & 0xFF) * alpha + 127) / 255) << shift;
+    (alpha << 24) | scaled(16) | scaled(8) | scaled(0)
+}
+
 impl PictureAtlas {
     #[note("canvas-atlas-pictureatlas-new")]
     pub fn new() -> Self {
@@ -115,8 +123,10 @@ impl PictureAtlas {
         for row in 0..h {
             let dst_offset = (alloc_y + row) * ATLAS_SIDE + alloc_x;
             let src_offset = row * w;
-            self.buffer[dst_offset..dst_offset + w]
-                .copy_from_slice(&pixels[src_offset..src_offset + w]);
+            let texels = &mut self.buffer[dst_offset..dst_offset + w];
+            for (texel, pixel) in texels.iter_mut().zip(&pixels[src_offset..]) {
+                *texel = premultiplied(*pixel);
+            }
         }
         self.dirty = true;
 

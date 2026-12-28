@@ -8,8 +8,9 @@ impl IdeApp {
 
     /// What an action changed is told by comparing two of these.
     pub(crate) fn action_snapshot(&self) -> crawrad_mcp::action_tool::StateSnapshot {
-        let (doc, center) = (self.doc(), self.center().as_str());
-        crawrad_mcp::action_tool::StateSnapshot::capture(doc, center, self.is_editor_dirty())
+        let (d, c, m) = (self.doc(), self.center().as_str(), self.modal_open());
+        crawrad_mcp::action_tool::StateSnapshot::capture(d, c, self.is_editor_dirty(), m)
+            .saying(self.status.as_deref())
     }
 
     #[note("ide-app-host-api-ideapp-projeto-contexto")]
@@ -202,8 +203,8 @@ impl IdeApp {
         self.host.active_file()
     }
 
-    pub fn raiz_projeto(&self) -> Option<std::path::PathBuf> {
-        self.host.workspace_root()
+    pub fn project_folder(&self) -> Option<std::path::PathBuf> {
+        (self.host.workspace_root()).or_else(|| self.active_member_folder())
     }
 
     pub fn abas(&self) -> &crate::view_models::editor_tabs::EditorTabs {
@@ -217,8 +218,14 @@ impl IdeApp {
             .or_else(|| self.host.active_file().map(|p| p.to_path_buf()))
     }
 
-    pub fn close_editor_buffer(&mut self, path: &std::path::Path) {
-        self.host.remove_buffer(path);
+    pub(super) fn close_gone(&mut self, cx: &mut Cx, gone: &[PathBuf]) {
+        let open = self.abas.len();
+        (self.abas).retain(|tab| !gone.iter().any(|path| tab.starts_with(path)));
+        if gone.iter().filter(|path| self.host.forget(path)).count() > 0 {
+            self.front_form_changed(cx);
+        } else if self.abas.len() < open {
+            self.show_center(cx, self.centro_das_abas());
+        }
     }
 
     /// Puts the designer at `scale` and remembers it for the next start.

@@ -19,8 +19,12 @@ impl SlintComponentCodegen for PanelCodegen {
         emit_default(node)
     }
 
-    fn emit_sync(&self, _doc: &Document, _node: &Node, _field: &str) -> String {
-        String::new()
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
+        util::outline_sync(field)
+    }
+
+    fn slint_properties(&self, node: &Node) -> Vec<String> {
+        util::outline_properties(node, 0)
     }
 
     fn emit_actions(
@@ -105,8 +109,7 @@ pub fn emit_slint(
     // real colour, it paints what the designer chose.
     let surface_value = util::surface(node, "Palette.control-background");
     out.push_str(&format!("            background: {surface_value};\n"));
-    out.push_str("            border-width: 1px;\n");
-    out.push_str("            border-color: Palette.border;\n");
+    out.push_str(&util::outline_lines(node, &name));
     out.push_str("            clip: true;\n");
     if layout::event_handler(node, "on_click").is_some() {
         out.push_str(&util::emit_touch_area_click(&name));

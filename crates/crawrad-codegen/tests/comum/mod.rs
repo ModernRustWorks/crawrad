@@ -21,7 +21,7 @@
 //! becomes a single function, eliminating the problem instead of adding another watcher.
 //! This follows project rule 4 — one implementation per concept.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Is the workspace manifest on disk, byte for byte, **the one** the gate writes?
 ///
@@ -53,4 +53,45 @@ use std::path::Path;
 /// `gate_fase3`.
 pub fn manifesto_intocado(pasta: &Path, esperado: &str) -> bool {
     std::fs::read_to_string(pasta.join("Cargo.toml")).is_ok_and(|m| m == esperado)
+}
+
+/// Where the project a gate generated under `target/gate-<name>/` is built:
+/// `<CARGO_TARGET_DIR>/gate-<name>`, or `None` when the variable is not set and
+/// the project keeps its own `target/`.
+///
+/// The gates used to drop the variable, so 24 to 29 GB per worktree landed in
+/// the workspace no matter where the outer build was sent (#342). The project
+/// itself stays: its `Cargo.toml` reaches the crates by relative path.
+pub fn gate_target(project: &Path) -> Option<PathBuf> {
+    build_folder(
+        std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from),
+        project,
+    )
+}
+
+/// [`gate_target`] as the variable cargo reads, for `Command::envs`.
+pub fn gate_target_env(project: &Path) -> Option<(&'static str, PathBuf)> {
+    gate_target(project).map(|folder| ("CARGO_TARGET_DIR", folder))
+}
+
+fn build_folder(outer: Option<PathBuf>, project: &Path) -> Option<PathBuf> {
+    // A relative one means the outer cargo's folder, which is not the gate's.
+    let outer = outer.filter(|folder| folder.is_absolute())?;
+    let gate = project
+        .components()
+        .map(|part| part.as_os_str())
+        .find(|name| name.to_string_lossy().starts_with("gate-"))?;
+    Some(outer.join(gate))
+}
+
+#[test]
+fn a_gate_builds_in_the_outer_target_folder() {
+    let outer = std::env::temp_dir().join("outer");
+    let project = Path::new("repo/crates/x/../../target/gate-one/group/app");
+    assert_eq!(
+        build_folder(Some(outer.clone()), project),
+        Some(outer.join("gate-one"))
+    );
+    assert_eq!(build_folder(None, project), None);
+    assert_eq!(build_folder(Some("target".into()), project), None);
 }

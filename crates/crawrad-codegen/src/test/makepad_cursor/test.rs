@@ -25,7 +25,7 @@ fn form(form: Cursor, edit: Cursor, label: Cursor) -> Document {
 fn block(d: &Document) -> String {
     let r = crawrad_registry::Registry::builtin();
     let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
-    after_widgets(&r, d, &emitted).unwrap()
+    after_widgets(&r, d, &emitted, false).unwrap()
 }
 
 #[test]

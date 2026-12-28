@@ -146,10 +146,12 @@ impl MakepadComponentCodegen for MultiSelectCodegen {
                 .map(str::to_string)
         });
         let title = super::field_label::sheet_title_dsl(title);
+        let margin = crawrad_ir::text_margin(&node.props);
         Ok(format!(
             "            {name} = <CrawradMultiSelect> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
+             \x20               text_margin: {margin:.1}\n\
              {title}\
              \x20           }}\n"
         ))

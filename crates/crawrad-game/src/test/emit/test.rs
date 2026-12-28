@@ -48,6 +48,10 @@ fn emit_pong_matches_committed_generator_files() {
     let mut checked = 0usize;
     for file in &files {
         if file.dono == Dono::Gerador {
+            // CRAWRAD_BLESS=1 writes the example again after a change of the generator.
+            if std::env::var_os("CRAWRAD_BLESS").is_some() {
+                std::fs::write(pong_root.join(&file.caminho), &file.conteudo).expect("bless");
+            }
             let disk = std::fs::read_to_string(pong_root.join(&file.caminho))
                 .unwrap_or_else(|e| panic!("read {}: {e}", file.caminho.display()))
                 .replace("\r\n", "\n");
@@ -62,6 +66,21 @@ fn emit_pong_matches_committed_generator_files() {
         }
     }
     assert_eq!(checked, 3);
+}
+
+#[test]
+fn a_game_has_the_title_bar_of_every_program_and_hands_over_its_sound() {
+    let files = emit(&pong_flow(), "pong").expect("emit pong");
+    let flow = files.iter().find(|f| f.caminho.ends_with("flow.rs"));
+    let code = &flow.expect("flow.rs").conteudo;
+    for part in [
+        "max = <CrawradCaptionMax> {}, close = <CrawradCaptionClose> {}",
+        "caption::make_room(cx, &self.ui, dvec2(800.0, 600.0));",
+        "caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);",
+        "let sound = std::mem::take(&mut self.world.sound);",
+    ] {
+        assert!(code.contains(part), "{part} is not in\n{code}");
+    }
 }
 
 #[test]

@@ -64,7 +64,16 @@ pub const MIN_COPIES: usize = 3;
 ///
 /// Lowered to 315 on 17/12/2026 (#312): fifteen Makepad emitters each joined
 /// their struct's fields by hand; `state::struct_lines` does it for all.
-pub const MAX_DUPLICATED_WINDOWS: usize = 313;
+///
+/// Lowered to 312 on 22/12/2026 (#418): a Panel is one widget of ours now, and
+/// its emitter no longer repeats the plain `View` block two others carry.
+///
+/// Lowered to 309 on 22/12/2026 (#428): the canvas's fields share one frame and
+/// one caret.
+///
+/// Lowered to 307 on 23/12/2026 (#466): the check box and the radio button ask
+/// one helper for their mark.
+pub const MAX_DUPLICATED_WINDOWS: usize = 303;
 
 /// A code window duplicated at multiple locations within a crate.
 #[derive(Debug, PartialEq, Eq, Clone)]

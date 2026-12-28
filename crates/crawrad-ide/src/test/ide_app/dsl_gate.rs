@@ -282,6 +282,10 @@ fn sonda_da_casca() {
         );
     }
 
+    // A category shows whether it is open: its mark is a drawing, not a label
+    let category = inspetor.item(&mut cx, 0, live_id!(Category));
+    assert!(category.view(id!(face.marca)).borrow().is_some());
+
     // The EVENT row has a code field at `value` — it receives
     // the handler name and emits `event.bind`.
     let evento_row = inspetor.item(&mut cx, 2, live_id!(RowEvent));
@@ -329,7 +333,12 @@ fn sonda_da_casca() {
                 super::inspector::Cell::Check { .. } => item.check_box(caminho).borrow().is_some(),
                 super::inspector::Cell::Choice { .. } => item.drop_down(caminho).borrow().is_some(),
                 super::inspector::Cell::Caption { .. } => item.label(caminho).borrow().is_some(),
-                super::inspector::Cell::Press { .. } => item.button(caminho).borrow().is_some(),
+                // its icon is drawn OVER the button: without the face, a blank square
+                super::inspector::Cell::Press { slot, icon, .. } => {
+                    let face = item.view(super::face_path(*slot)).view(id!(glyph));
+                    item.button(caminho).borrow().is_some()
+                        && (icon.is_none() || face.borrow().is_some())
+                }
                 super::inspector::Cell::Swatch { .. } => !item.view(caminho).is_empty(),
             };
             assert!(

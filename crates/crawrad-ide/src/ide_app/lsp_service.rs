@@ -161,6 +161,8 @@ impl IdeApp {
         self.poll_rename(cx);
         self.poll_component_rename(cx);
         self.focus_rename(cx);
+        self.focus_name_prompt(cx);
+        self.follow_clone(cx);
         self.follow_agent_install(cx);
         self.follow_live_agent(cx);
         if self.status != said {
@@ -288,6 +290,7 @@ impl IdeApp {
             Some(EditorCommand::ShowHover) => self.hover_at_caret(cx),
             Some(EditorCommand::ParameterHints) => self.signature_at_caret(cx),
             Some(EditorCommand::CodeActions) => self.code_actions_at_caret(cx),
+            Some(EditorCommand::ShowTab(i)) => self.show_tab(cx, i),
             Some(EditorCommand::ApplyCodeAction(i)) => self.apply_code_action(cx, i),
             Some(EditorCommand::FormatDocument) => self.format_document(),
             Some(EditorCommand::FindReferences) => self.find_references(cx),
@@ -644,6 +647,15 @@ impl IdeApp {
         }
     }
 
+    /// The server knows one project only: another gets its own, and its own problems.
+    pub(super) fn lsp_leaves_for(&mut self, root: &Path) {
+        if crawrad_host::problems::another_project(self.lsp.as_ref().map(|l| l.root()), root) {
+            let lsp = self.lsp.take();
+            std::thread::spawn(move || lsp.map(|lsp| lsp.shutdown()));
+            (self.lsp_cell, self.diagnosticos, self.problems) = Default::default();
+        }
+    }
+
     #[note("ide-app-lsp-service-ideapp-lsp-command")]
     pub fn lsp_command(&mut self, command: crawrad_actions::LspCommand) {
         use crawrad_actions::LspCommand;
@@ -714,20 +726,21 @@ impl IdeApp {
         let Some(ref lsp) = self.lsp else {
             return;
         };
-
         let params_lista = lsp.poll_diagnostics();
         let enc = lsp.position_encoding();
         if params_lista.is_empty() {
             return;
         }
-
-        let arquivo_ativo = self.editavel.clone();
-
+        let (all, root) = (lsp.problems(), self.alvo_do_cargo().map(|(root, _)| root));
+        if self.problems.hear(all, root.as_deref())
+            && self.painel_a_vista(&self.arranjo(), Panel::Problems)
+        {
+            self.write_problems(cx);
+        }
+        let active = self.abas.active_file().map(Path::to_path_buf);
         for params in params_lista {
-            let caminho_diag = crawrad_lsp::uri_to_path(&params.uri);
-
-            // Apply decorations to active CodeView
-            if arquivo_ativo.is_some() && arquivo_ativo == caminho_diag {
+            let said = crawrad_lsp::uri_to_path(&params.uri).zip(active.as_ref());
+            if said.is_some_and(|(f, a)| crawrad_project::diagnostics_model::same_file(a, &f)) {
                 self.decorate(cx, &params.diagnostics, enc);
             }
         }

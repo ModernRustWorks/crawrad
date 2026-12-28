@@ -1030,6 +1030,7 @@ fn five_items_editor_commands_call_model() {
         "ItemsCommand::Delete)",
         "ItemsCommand::MoveUp)",
         "ItemsCommand::MoveDown)",
+        "ItemsCommand::Separator)",
         "items_editor::run(e,cmd);",
     ] {
         assert!(
@@ -1103,13 +1104,14 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
 
     // 1. The list is populated, and labels come from the model.
     assert!(
-        c.contains("self.abas.labels().iter().zip(self.abas.files())"),
+        c.contains("letlabels=self.abas.labels();")
+            && c.contains("labels.iter().zip(self.abas.files())"),
         "the strip stopped using model labels. Writing the file name \
          here would lose disambiguation — two identical `inspector.rs` side by \
          side, and no way to tell which is which"
     );
     assert!(
-        c.contains("rotulo.one_line()"),
+        c.contains("label.one_line()"),
         "the tab stopped using the single line assembled by the model"
     );
     // AND THE DIRTY FILE BADGE, which is what separates *haven't saved yet* from
@@ -1120,7 +1122,7 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
     // for it). What this protects is the same: a tab that does not say the
     // file is unsaved leaves the person guessing whether a save happened.
     assert!(
-        c.contains("self.host.buffer(arquivo).is_some()")
+        c.contains("self.host.buffer(file).is_some()")
             && c.contains("draw_bg:{dirty:(dirty)}")
             && c.contains("dirty:(dirty),hovered:(hovered)"),
         "the tab stopped marking the file with unsaved changes"
@@ -1152,7 +1154,7 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
     // The X is a button INSIDE an overlay now, because the drawing is laid
     // over it (#194); what the order below protects is unchanged.
     let fechar = c
-        .find("item.widget(id!(tab_close)).button(id!(button)).clicked(actions)")
+        .find("letx=item.widget(id!(tab_close)).button(id!(button));ifx.clicked(actions)")
         .expect("no one listens to the tab's `X`");
     let abrir = c
         .find("item.button(id!(tab_label)).clicked(actions)")
@@ -1162,6 +1164,15 @@ fn a_tira_de_abas_do_editor_desenha_escuta_e_fecha() {
         "`X` stopped being tested before the label. It lives INSIDE the tab, \
          so a click on it that also counts as a click on the tab would open the \
          file that was just closed"
+    );
+
+    // The tabs that do not fit: the strip follows the one in front, and the arrow lists
+    // the others.
+    assert!(
+        c.contains("self.follow_tabs(cx,aba_a_frente,faixa.len());")
+            && c.contains("(id!(btn_editor_tabs),Aberto::UnseenTabs)")
+            && c.contains("Aberto::UnseenTabs=>self.unseen_tabs.clone()"),
+        "a tab past the edge of the strip has no way to be reached from it"
     );
 
     // 4. The single port.
@@ -1836,4 +1847,22 @@ fn wiring_an_event_generates_without_pruning_other_empty_handlers() {
         !creation_path.contains("EmptyHandlers::Remove"),
         "Inspector double-click creation path must not prune empty handlers (issue #316)"
     );
+}
+
+/// A dialog's drop-down is filled through `drive::fill_drop`, which keeps the
+/// items an agent reads and picks by. `set_labels` alone shows them to a person
+/// and tells the agent the list is empty.
+#[test]
+fn a_dialogs_drop_down_is_filled_where_an_agent_can_read_it() {
+    let dialogs = concat!(env!("CARGO_MANIFEST_DIR"), "/src/ide_app/dialogs");
+    let mut read = 0;
+    for file in std::fs::read_dir(dialogs).expect("the dialogs' folder") {
+        let path = file.expect("a file").path();
+        if path.extension().is_some_and(|e| e == "rs") {
+            let code = std::fs::read_to_string(&path).expect("a source");
+            assert!(!code.contains(".set_labels("), "{}", path.display());
+            read += 1;
+        }
+    }
+    assert!(read > 5, "only {read} dialogs were read");
 }

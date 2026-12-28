@@ -251,22 +251,22 @@ pub fn coerce_to_property(
             Value::Str(s) => s.parse::<Font>().map(Value::Font).map_err(|_| {
                 err_shape(
                     desc,
-                    "an object {name, size, bold, italic, underline, strike_out}",
+                    "an object {name, size, bold, italic, underline, strike_out, color}",
                     &short_describe(current_val),
                 )
             }),
-            Value::Map(_) => serde_json::from_value::<Font>(to_json(current_val))
+            Value::Map(_) => serde_json::from_value::<Font>(font_json(current_val))
                 .map(Value::Font)
                 .map_err(|_| {
                     err_shape(
                         desc,
-                        "an object {name, size, bold, italic, underline, strike_out}",
+                        "an object {name, size, bold, italic, underline, strike_out, color}",
                         &short_describe(current_val),
                     )
                 }),
             _ => Err(err_shape(
                 desc,
-                "an object {name, size, bold, italic, underline, strike_out}",
+                "an object {name, size, bold, italic, underline, strike_out, color}",
                 &short_describe(current_val),
             )),
         },
@@ -572,6 +572,17 @@ fn to_json(v: &Value) -> serde_json::Value {
         Value::Null => serde_json::Value::Null,
         other => serde_json::to_value(other).unwrap_or(serde_json::Value::Null),
     }
+}
+
+/// A font as JSON, its colour written either way: `#RRGGBB`, as every colour
+/// property takes it, or the four channels.
+fn font_json(v: &Value) -> serde_json::Value {
+    let mut json = to_json(v);
+    let hex = json.get("color").and_then(|c| c.as_str());
+    if let Some(color) = hex.and_then(Color::from_hex) {
+        json["color"] = serde_json::json!(color);
+    }
+    json
 }
 
 fn short_describe(v: &Value) -> String {

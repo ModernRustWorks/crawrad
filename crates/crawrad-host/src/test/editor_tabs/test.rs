@@ -291,3 +291,68 @@ fn opening_a_module_unit_does_not_add_a_loose_tab() {
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn activate_last_restores_the_last_active_code_tab() {
+    let mut t = EditorTabs::default();
+    assert!(!t.activate_last());
+
+    t.open("a/one.rs");
+    t.open("a/two.rs");
+    t.activate(0);
+    t.show_design();
+    assert_eq!(t.active_index(), None);
+
+    assert!(t.activate_last());
+    assert_eq!(t.active_file(), Some(Path::new("a/one.rs")));
+}
+
+/// **Closing the last form leaves the open code in front (#365).** With a
+/// form still open, the Design tab comes forward as before.
+#[test]
+fn front_after_form_keeps_the_code_when_no_form_is_left() {
+    let mut t = EditorTabs::default();
+    assert!(!t.front_after_form(false), "no code open: Design");
+    t.open("README.md");
+    t.open("src/main.rs");
+    t.activate(0);
+    assert!(!t.front_after_form(true), "a form is open: Design");
+    assert_eq!(t.active_index(), None);
+    assert!(t.front_after_form(false));
+    assert_eq!(
+        t.active_index(),
+        Some(0),
+        "the last code tab, not the newest"
+    );
+}
+
+/// **The open-files list is the tabs, not the unsaved buffers (#365).** A
+/// saved tab is listed; the file in front is the active one, not the form.
+#[test]
+fn open_files_lists_every_tab_and_flags_the_one_in_front() {
+    use crate::{HostModel, ViewCenter};
+    let mut host = HostModel::default();
+    host.set_active_file(Some(PathBuf::from("src/form_main.crawform")));
+    let mut t = tabs(&["README.md", "src/main.rs"]);
+    t.activate(0);
+    host.set_buffer(PathBuf::from("src/main.rs"), "fn main() {}".into());
+    host.set_center(ViewCenter::Code);
+    let json = host.open_files_json(&t);
+    let rows = json["open_files"].as_array().expect("a list");
+    let row = |p: &str| rows.iter().find(|r| r["path"] == p).expect(p).clone();
+    assert_eq!(json["count"], 3);
+    assert_eq!(row("README.md")["is_active"], true);
+    assert_eq!(row("README.md")["is_dirty"], false);
+    assert_eq!(row("src/main.rs")["is_dirty"], true);
+    assert_eq!(row("src/form_main.crawform")["is_active"], false);
+    host.set_center(ViewCenter::Design);
+    let json = host.open_files_json(&t);
+    let form = json["open_files"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .find(|r| r["path"] == "src/form_main.crawform")
+        .expect("the form")
+        .clone();
+    assert_eq!(form["is_active"], true, "Design in front: the form is");
+}

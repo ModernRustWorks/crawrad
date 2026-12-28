@@ -21,6 +21,8 @@ pub struct PushedForm {
     pub width: f32,
     /// Designed height of the form in logical pixels.
     pub height: f32,
+    /// Whether the desktop box has a title bar and a border.
+    pub framed: bool,
 }
 
 /// Queued navigation request emitted by form handlers and drained by the host.
@@ -31,20 +33,69 @@ pub enum ScreenRequest {
     Close,
 }
 
+/// Queued request to show a form inside a container of the main form.
+pub struct PageRequest {
+    /// Name of the container, as the Object Inspector shows it.
+    pub container: String,
+    /// The form to show there, in place of the one it had.
+    pub page: PushedForm,
+}
+
 thread_local! {
     static REQUESTS: RefCell<VecDeque<ScreenRequest>> = const { RefCell::new(VecDeque::new()) };
+    static PAGES: RefCell<Vec<PageRequest>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Queues a request to show `form` inside `container`, a `Panel` of the main
+/// form. A second request for the same container replaces the first.
+pub fn show_in(container: &str, form: Box<dyn Any>, title: impl Into<String>, size: (f32, f32)) {
+    let request = PageRequest {
+        container: container.to_string(),
+        page: PushedForm {
+            form,
+            title: title.into(),
+            width: size.0,
+            height: size.1,
+            framed: false,
+        },
+    };
+    PAGES.with(|q| {
+        let mut q = q.borrow_mut();
+        q.retain(|r| r.container != request.container);
+        q.push(request);
+    });
+}
+
+/// Drains the queued [`PageRequest`] items, one per container.
+pub fn drain_pages() -> Vec<PageRequest> {
+    PAGES.with(|q| q.borrow_mut().drain(..).collect())
 }
 
 /// Queues a request to push `form` onto the screen stack.
 pub fn push(form: Box<dyn Any>, title: impl Into<String>, width: f32, height: f32) {
-    REQUESTS.with(|q| {
-        q.borrow_mut().push_back(ScreenRequest::Push(PushedForm {
-            form,
-            title: title.into(),
-            width,
-            height,
-        }));
+    request_push(PushedForm {
+        form,
+        title: title.into(),
+        width,
+        height,
+        framed: true,
     });
+}
+
+/// Like [`push`], for a form whose `border_style` is `bsNone`: the desktop box is
+/// the form alone, with no title bar and no border.
+pub fn push_frameless(form: Box<dyn Any>, title: impl Into<String>, width: f32, height: f32) {
+    request_push(PushedForm {
+        form,
+        title: title.into(),
+        width,
+        height,
+        framed: false,
+    });
+}
+
+fn request_push(form: PushedForm) {
+    REQUESTS.with(|q| q.borrow_mut().push_back(ScreenRequest::Push(form)));
 }
 
 /// Queues a request to close the top pushed screen.

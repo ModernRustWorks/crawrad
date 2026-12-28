@@ -13,6 +13,9 @@ use crawrad_note::note;
 #[note("targets-makepad-look-look")]
 const LOOK: &[(&str, &str, Option<bool>, &str)] = &[
     ("Button", "", Some(false), "Pressable"),
+    ("BitBtn", ",*glyph:Unseen", Some(false), "Pressable"),
+    // as the classic one, it has a Font and no Color
+    ("SpeedButton", ",*glyph:Unseen", None, "Pressable"),
     ("Label", "{f}_text", Some(true), "Plain"),
     ("Edit", "", Some(false), "Pressable"),
     ("MaskEdit", "", Some(false), "Pressable"),
@@ -28,7 +31,7 @@ const LOOK: &[(&str, &str, Option<bool>, &str)] = &[
     ("SpinEdit", "{f}_edit", None, "Pressable"),
     ("Toggle", "", None, "Toggle"),
     ("ColorBox", "{f}_list", None, "Pressable"),
-    ("LinkLabel", "", None, "Pressable"),
+    ("LinkLabel", "{f}_link", None, "Pressable"),
     ("Badge", "label", None, "Plain"),
     // the Card's Font is its title's; the subtitle stays the smaller muted line
     ("Card", "header.title", Some(false), "Plain"),
@@ -63,6 +66,8 @@ fn text_paths(doc: &Document, node: &Node, f: &str, text: &str) -> Vec<String> {
                 .collect()
         }
         "-" => Vec::new(),
+        // the room its caption takes beside the picture
+        "*glyph" => vec![format!("{f}_glyph.room")],
         "*status" => {
             let mut paths = vec![format!("{f}.lbl")];
             let panels = node
@@ -115,8 +120,9 @@ pub fn whole_look(f: &str, widget: &str) -> String {
         "        // the font and colours, the list's own or the form's\n\
          \x20       {{\n\
          \x20           let (font_size, text) = if self.form.{f}.parent_font {{ (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) }} else {{ (self.form.{f}.font.size, self.form.{f}.font.color) }};\n\
+         \x20           let face = if self.form.{f}.parent_font {{ crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) }} else {{ crawrad_runtime_makepad::faces::Face::of_font(&self.form.{f}.font.name, self.form.{f}.font.bold, self.form.{f}.font.italic) }};\n\
          \x20           let background = if self.form.{f}.parent_color {{ [0.0; 4] }} else {{ self.form.{f}.color.to_f32() }};\n\
-         \x20           self.ui.{widget}(id!({f})).set_look(cx, crawrad_runtime_makepad::list::ListLook {{ font_size, text, background }});\n\
+         \x20           self.ui.{widget}(id!({f})).set_look(cx, crawrad_runtime_makepad::list::ListLook {{ font_size, text, background, face }});\n\
          \x20       }}\n"
     )
 }
@@ -147,22 +153,39 @@ fn styled(
         s.push_str(&format!(
             "        // the font, the control's own or the form's\n\
              \x20       {{\n\
-             \x20           let (size, color) = if self.form.{f}.parent_font {{ (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) }} else {{ (self.form.{f}.font.size, self.form.{f}.font.color) }};\n"
+             \x20           let (size, color) = if self.form.{f}.parent_font {{ (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) }} else {{ (self.form.{f}.font.size, self.form.{f}.font.color) }};\n\
+             \x20           let face = if self.form.{f}.parent_font {{ crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) }} else {{ crawrad_runtime_makepad::faces::Face::of_font(&self.form.{f}.font.name, self.form.{f}.font.bold, self.form.{f}.font.italic) }};\n"
         ));
         for (path, states) in &paths {
+            // the title of a Card or a Drawer is bold when nobody styled it
+            let face = if path.ends_with(".header.title") {
+                "face.heading()"
+            } else {
+                "face"
+            };
             s.push_str(&format!(
                 "            let text = self.ui.widget(id!({path}));\n\
                  \x20           crawrad_runtime_makepad::look::font_size(cx, &text, size);\n\
-                 \x20           crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::{states});\n"
+                 \x20           crawrad_runtime_makepad::faces::apply(cx, &text, {face});\n"
             ));
+            if *states != "Unseen" {
+                s.push_str(&format!(
+                    "            crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::{states});\n"
+                ));
+            }
         }
         s.push_str("        }\n");
     }
     if let Some(show_bg) = background {
+        let (paint, more) = if matches!(node.class.as_str(), "Button" | "BitBtn") {
+            ("button", String::new())
+        } else {
+            ("background", format!(", {show_bg}"))
+        };
         s.push_str(&format!(
             "        {{\n\
              \x20           let rgba = if self.form.{f}.parent_color {{ [0.0; 4] }} else {{ self.form.{f}.color.to_f32() }};\n\
-             \x20           crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!({f})), rgba, {show_bg});\n\
+             \x20           crawrad_runtime_makepad::look::{paint}(cx, &self.ui.widget(id!({f})), rgba{more});\n\
              \x20       }}\n"
         ));
     }

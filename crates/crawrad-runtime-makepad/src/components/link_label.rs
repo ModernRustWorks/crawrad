@@ -21,7 +21,7 @@ impl ComponentDrawing for Drawing {
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
         let color = if c.enabled {
-            MAKEPAD_ACCENT
+            p.page_pick(LINK)
         } else {
             MAKEPAD_TEXT_DIM
         };

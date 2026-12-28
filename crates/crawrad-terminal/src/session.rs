@@ -34,6 +34,9 @@ impl ShellType {
         match (self, cfg!(windows)) {
             (Self::Cmd, true) => "cmd.exe",
             (Self::Cmd, false) => "sh",
+            // PowerShell 7 when installed: 5.1 refuses `a && b`, the
+            // one-liner every cargo instruction is written as.
+            (Self::Pwsh, true) if pwsh_7_installed() => "pwsh.exe",
             (Self::Pwsh, true) => "powershell.exe",
             (Self::Pwsh, false) => "pwsh",
             (Self::Wsl, _) => "wsl.exe",
@@ -171,3 +174,10 @@ fn chrono_like_timestamp() -> String {
 #[cfg(test)]
 #[path = "test/session/test.rs"]
 mod tests;
+
+/// Whether `pwsh.exe` (PowerShell 7) can be started: on `PATH`, where its
+/// installer puts it.
+fn pwsh_7_installed() -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("pwsh.exe").is_file()))
+}

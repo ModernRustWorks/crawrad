@@ -6,6 +6,7 @@ use makepad_widgets::{Rect, dvec2};
 use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::chips::{CHIP_GAP, CHIP_HEIGHT, CHIP_PAD_X, chip_width, chips_layout};
+use crate::components::comum::{MAKEPAD_BORDER, MAKEPAD_TEXT, MAKEPAD_WIDGET, PICKED_FILL, faded};
 use crate::components::{ComponentDrawing, Scene};
 use crawrad_note::note;
 
@@ -18,6 +19,10 @@ pub struct Drawing;
 impl ComponentDrawing for Drawing {
     fn class_name(&self) -> &'static str {
         CLASS
+    }
+
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
@@ -43,11 +48,11 @@ impl ComponentDrawing for Drawing {
             .collect();
         let positions = chips_layout(&widths, r.size.x as f32, CHIP_HEIGHT, CHIP_GAP);
 
-        let sel_bg = [0.227, 0.349, 0.549, alpha]; // #3a598c
-        let unsel_bg = [0.192, 0.192, 0.251, alpha]; // #313140
+        let sel_bg = faded(PICKED_FILL, alpha);
+        let unsel_bg = faded(super::fill_of(c, MAKEPAD_WIDGET), alpha);
         let sel_fg = [1.0, 1.0, 1.0, alpha];
-        let unsel_fg = [0.804, 0.839, 0.957, alpha]; // #cdd6f4
-        let remove_fg = [0.424, 0.439, 0.525, alpha]; // #6c7086
+        let unsel_fg = faded(MAKEPAD_TEXT, alpha);
+        let remove_fg = faded(MAKEPAD_BORDER, alpha);
 
         for (i, (&(x, y), it)) in positions.iter().zip(items.iter()).enumerate() {
             if y + CHIP_HEIGHT > r.size.y as f32 {

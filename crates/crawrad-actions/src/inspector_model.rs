@@ -630,23 +630,23 @@ pub fn rows_with_columns(
         }
         // The child collection (`Columns (3) …`) closes the Identity
         // category: always in sight, and it is never folded away.
-        if category == Category::Identity && !multi && aberta {
-            // flat only: a menu's items nest, and their editor is the tree
-            if let Some(label) = desc
+        if category == Category::Identity
+            && !multi
+            && aberta
+            && let Some(label) = desc
                 .collection_label()
-                .filter(|_| crate::action_list::is_flat_collection(registry, &node.class))
-            {
-                out.push(Row::Prop(PropRow {
-                    key: CHILD_COLLECTION_KEY,
-                    label,
-                    depth: 0,
-                    editor: Box::new(editors::child_collection::ChildCollection::new(
-                        first.clone(),
-                        node.children.len(),
-                    )),
-                    striped: na_categoria % 2 == 1,
-                }));
-            }
+                .filter(|_| crate::action_list::has_items_editor(registry, &node.class))
+        {
+            out.push(Row::Prop(PropRow {
+                key: CHILD_COLLECTION_KEY,
+                label,
+                depth: 0,
+                editor: Box::new(editors::child_collection::ChildCollection::new(
+                    first.clone(),
+                    node.children.len(),
+                )),
+                striped: na_categoria % 2 == 1,
+            }));
         }
         // the Data category comes right after Appearance
         if let Some(b_prop) = bindable_prop.filter(|_| category == Category::Appearance) {

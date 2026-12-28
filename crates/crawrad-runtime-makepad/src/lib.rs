@@ -25,11 +25,32 @@ pub fn rgba_to_vec4(c: [f32; 4]) -> makepad_widgets::Vec4 {
     makepad_widgets::vec4(c[0], c[1], c[2], c[3])
 }
 
+/// A role of the form's palette on this page, faded by `alpha`. `light_page` is
+/// the widget's `CRAWRAD_LIGHT_PAGE`; the designer asks the same function.
+pub(crate) fn page_vec4(light_page: f32, role: [f32; 4], alpha: f32) -> makepad_widgets::Vec4 {
+    use components::comum::{faded, page_ink};
+    rgba_to_vec4(faded(page_ink(light_page > 0.5, role), alpha))
+}
+
+/// The colour of `pair` for this page, faded by `alpha`.
+pub(crate) fn pair_vec4(
+    light_page: f32,
+    pair: components::comum::PagePair,
+    alpha: f32,
+) -> makepad_widgets::Vec4 {
+    use components::comum::{faded, page_pick};
+    rgba_to_vec4(faded(page_pick(light_page > 0.5, pair), alpha))
+}
+
+pub mod accent;
 pub mod breadcrumb;
 pub mod canvas;
+pub mod caption;
 pub mod chips;
 pub mod components;
+pub mod corners;
 pub mod designer;
+pub mod pages;
 pub mod pagination;
 pub mod shared_geometry;
 pub mod shared_theme;
@@ -42,6 +63,7 @@ pub mod anchors;
 pub mod badge;
 pub mod bevel;
 pub mod borderless;
+pub mod bounds;
 pub mod card;
 pub mod check;
 pub mod check_list;
@@ -50,19 +72,24 @@ pub mod column_splitter;
 pub mod combo_box;
 pub mod cursor;
 pub mod data_grid;
+pub mod dialog_binder;
 pub mod dialogs;
 pub mod diff_view;
 pub mod dock;
 pub mod drawer;
 pub mod drive;
+pub mod drop_face;
 pub mod drop_list;
 pub mod edit;
 pub mod enabled;
 pub mod events;
+pub mod faces;
 pub mod flow_view;
 pub mod game;
+mod game_sound;
 pub mod glyph;
 pub mod grid_scroll;
+pub mod group_frame;
 pub mod history_panel;
 pub mod icon;
 pub mod keys;
@@ -76,6 +103,7 @@ pub mod menu;
 pub mod multi_select;
 pub mod paint;
 pub mod palette;
+pub mod panel;
 pub mod picks;
 pub mod picture;
 pub mod press_travel;
@@ -87,6 +115,7 @@ pub mod screens;
 pub mod segment_list;
 pub mod shape;
 pub mod size_preview_view;
+pub mod slider;
 pub mod speed;
 pub mod split;
 pub mod status;
@@ -148,14 +177,32 @@ pub use welcome::{
     CrawradWelcomePageWidgetRefExt, WelcomeAction, WelcomeRowView, reopen_note,
 };
 
+/// The colour chosen for the form; transparent is the theme's.
+fn paper_of(form: &crawrad_ir::Node) -> Option<[f32; 4]> {
+    match form.props.get("color") {
+        Some(Value::Color(own)) if own.a > 0 => {
+            Some([own.r, own.g, own.b, own.a].map(|channel| f32::from(channel) / 255.0))
+        }
+        _ => None,
+    }
+}
+
 #[note("live-design")]
 pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::theme_dark::live_design(cx);
     crate::theme_light::live_design(cx);
+    crate::corners::live_design(cx);
     crate::borderless::live_design(cx);
+    crate::faces::live_design(cx);
+    crate::drop_face::live_design(cx);
     crate::breadcrumb::live_design(cx);
     crate::canvas::live_design(cx);
     crate::card::live_design(cx);
+    crate::picture::live_design(cx);
+    crate::progress::live_design(cx);
+    crate::pages::live_design(cx);
+    crate::panel::live_design(cx);
+    crate::accent::live_design(cx);
     crate::touch_scroll::live_design_bars(cx);
     crate::touch_scroll::live_design(cx);
     crate::check_list::live_design(cx);
@@ -169,6 +216,7 @@ pub fn live_design(cx: &mut makepad_widgets::Cx) {
     crate::flow_view::live_design(cx);
     crate::game::live_design(cx);
     crate::icon::live_design(cx);
+    crate::group_frame::live_design(cx);
     crate::history_panel::live_design(cx);
     crate::welcome::live_design(cx);
     crate::list::live_design(cx);
@@ -318,6 +366,7 @@ pub struct MakepadRuntime {
     form_id: NodeId,
     /// The form (root) font, if defined.
     pub form_font: Option<crawrad_ir::Font>,
+    form_color: Option<[f32; 4]>,
     aberto: bool,
     marquee: Option<Rect>,
     badges: Vec<(NodeId, String)>,
@@ -369,6 +418,7 @@ impl MakepadRuntime {
             form_rect: Rect::new(0.0, 0.0, 640.0, 480.0),
             form_id: String::new(),
             form_font: None,
+            form_color: None,
             aberto: false,
             marquee: None,
             badges: Vec::new(),
@@ -451,6 +501,12 @@ impl MakepadRuntime {
             .get(id)
             .filter(|c| c.visual && !c.derived_geometry)
             .map(|c| c.rect)
+    }
+
+    /// The colour of the form: its own, or the theme's.
+    pub fn paper(&self) -> [f32; 4] {
+        self.form_color
+            .unwrap_or(crate::components::comum::MAKEPAD_PAPER)
     }
 
     #[note("makepadruntime-form-rect")]
@@ -596,6 +652,7 @@ impl Runtime for MakepadRuntime {
         self.form_rect = raiz.rect().unwrap_or(Rect::new(0.0, 0.0, 640.0, 480.0));
         self.form_id = doc.root.clone();
         self.form_font = raiz.props.get("font").and_then(Value::as_font).cloned();
+        self.form_color = paper_of(raiz);
         self.ctls.clear();
         self.ordem.clear();
 
@@ -633,6 +690,7 @@ impl Runtime for MakepadRuntime {
         {
             self.form_rect = raiz.rect().unwrap_or(self.form_rect);
             self.form_font = raiz.props.get("font").and_then(Value::as_font).cloned();
+            self.form_color = paper_of(raiz);
         }
 
         self.ordem.clear();

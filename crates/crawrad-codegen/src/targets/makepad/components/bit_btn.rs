@@ -98,53 +98,16 @@ impl MakepadComponentCodegen for BitBtnCodegen {
         let (caption, _modal_result) = bit_btn_caption_and_modal_result(node);
         let lit_cap = crate::literal(&caption);
         Ok(format!(
-            "            {field} = <Button> {{\n\
+            "            {field} = <CrawradButton> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               draw_bg: {{ color: (CRAWRAD_COLOR_BTN_BG) }},\n\
              \x20               draw_text: {{ color: (CRAWRAD_COLOR_BTN_FG), text_style: {{ font_size: 9.0 }} }},\n\
              \x20               text: {lit_cap}\n\
              \x20           }}\n{}",
-            crate::targets::makepad::glyph::dsl(&field, x, y, h)
+            crate::targets::makepad::glyph::dsl(&field, (x, y, w, h))
         ))
     }
 }
 
-pub fn bit_btn_caption_and_modal_result(node: &Node) -> (String, &'static str) {
-    let kind = match node.props.get("kind") {
-        Some(crawrad_ir::Value::Enum(k)) => k.as_str(),
-        _ => "bkCustom",
-    };
-    let (std_caption, default_mr) = match kind {
-        "bkOK" => (Some("OK"), "mrOk"),
-        "bkCancel" => (Some("Cancel"), "mrCancel"),
-        "bkHelp" => (Some("Help"), "mrNone"),
-        "bkClose" => (Some("Close"), "mrClose"),
-        "bkYes" => (Some("Yes"), "mrYes"),
-        "bkNo" => (Some("No"), "mrNo"),
-        _ => (None, "mrNone"),
-    };
-    let text = if let Some(cap) = std_caption {
-        let raw = node.text();
-        if raw.is_none_or(|t| t.is_empty() || t == "BitBtn" || t == node.name()) {
-            cap.to_string()
-        } else {
-            layout::text(node)
-        }
-    } else {
-        layout::text(node)
-    };
-    let mr = match node.props.get("modal_result") {
-        Some(crawrad_ir::Value::Enum(s)) => match s.as_str() {
-            "mrOk" => "mrOk",
-            "mrCancel" => "mrCancel",
-            "mrYes" => "mrYes",
-            "mrNo" => "mrNo",
-            "mrClose" => "mrClose",
-            "mrNone" => "mrNone",
-            _ => default_mr,
-        },
-        _ => default_mr,
-    };
-    (text, mr)
-}
+pub use crate::targets::shared::bit_btn_caption_and_modal_result;

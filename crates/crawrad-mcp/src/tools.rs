@@ -170,7 +170,7 @@ pub fn build_tools_list_with_registry(
     // 8. Project build / check tool
     list.push(ToolDefinition {
         name: "project.build".to_string(),
-        description: "[Operation: Execute] Run cargo check, build, or test in the active workspace and return output, errors, and status".to_string(),
+        description: "[Operation: Execute] Run cargo check, build, or test in the active workspace and return output, errors, and status; failures come back with the compiler's errors".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -363,7 +363,7 @@ pub fn build_tools_list_with_registry(
     // --- 2. Code Editor & Buffer (editor.*) ---
     list.push(ToolDefinition {
         name: "editor.get_active_file".to_string(),
-        description: "[Operation: Read] Identifies the active file and tab in the code editor, along with dirty/editable status; `tab_file` is the tab in front, `read_only` whether it takes typing (toolchain and downloaded crates do not), `caret` its line (1-based) and byte, `status` the status bar's sentence (e.g. a refused Format Document)".to_string(),
+        description: "[Operation: Read] Identifies the active file in front (`path`: `tab_file` when `center_view` is `\"code\"` and a tab is open, else the open form; paths use forward slashes), along with `form` (the open form path or null), `tab_file` (the code editor tab in front, if any), dirty/editable status, `read_only` whether it takes typing (toolchain and downloaded crates do not), `caret` its line (1-based) and byte, `status` the status bar's sentence (e.g. a refused Format Document)".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}
@@ -554,7 +554,7 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "strings.list".to_string(),
-        description: "[Operation: Read] Lists translatable strings across project forms and their translations in each configured locale: `{ languages: [{code, name, done, total}], rows: [{key, label, source, cells: {code: {state, text}}}] }`. Optional `form` filters to one form, `lang` to one locale code".to_string(),
+        description: "[Operation: Read] Lists the translatable strings of the project's forms, and those its code says with `crate::locales::say(\"app.key\", \"English\")` (form `Code`), with their translations in each configured locale: `{ languages: [{code, name, done, total}], rows: [{key, label, source, cells: {code: {state, text}}}] }`. Optional `form` filters to one form, `lang` to one locale code".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -570,7 +570,7 @@ pub fn build_tools_list_with_registry(
         input_schema: json!({
             "type": "object",
             "properties": {
-                "key": { "type": "string", "description": "The persistent translation key (e.g. 'form_main.btn_ok.text')" },
+                "key": { "type": "string", "description": "The key as `strings.list` gives it: a form's text ('form_main.btn_ok.text') or one of the code ('app.today')" },
                 "lang": { "type": "string", "description": "The BCP 47 language code (e.g. 'pt-BR', 'de')" },
                 "text": { "type": "string", "description": "The translated text" }
             },
@@ -614,6 +614,10 @@ pub fn build_tools_list_with_registry(
                 "control": {
                     "type": "string",
                     "description": "The name of the button or check box control to press"
+                },
+                "path": {
+                    "type": "string",
+                    "description": "For a button that asks a person for a file or a folder (Browse, Load icon, Import, Export): the full path to give it"
                 }
             },
             "required": ["control"]
@@ -640,7 +644,16 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "view.get_status_bar".to_string(),
-        description: "[Operation: Read] The status bar's cells as drawn: `errors` and `warnings` (rust-analyzer's live count over every file, the same the Explorer colours by; the last build's before the server speaks; `—` before either), `lsp`, `target`, `message`, `selection`, `nodes`, `rev`, `zoom`, `framework`. Does not change the view".to_string(),
+        description: "[Operation: Read] The status bar's cells as drawn: `errors` and `warnings` (the count of the Problems panel, which `view.get_problems` lists; the last build's before rust-analyzer speaks; `—` before either), `lsp`, `target`, `message`, `selection`, `nodes`, `rev`, `zoom`, `framework`. Does not change the view".to_string(),
+        input_schema: json!({
+            "type": "object",
+            "properties": {}
+        }),
+    });
+
+    list.push(ToolDefinition {
+        name: "view.get_problems".to_string(),
+        description: "[Operation: Read] The Problems panel's list: `errors` and `warnings`, and each row's `words` (message, place, code) with the `rect` it was drawn at. It joins the last build's problems with what rust-analyzer says of every file, so it needs no build. Does not change the view".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}
@@ -996,7 +1009,7 @@ pub fn build_tools_list_with_registry(
     list.push(ToolDefinition {
         name: "editor.open_file".to_string(),
         description:
-            "[Operation: Read] Opens a specific file in a code editor tab and switches view to Code"
+            "[Operation: Read] Opens a specific file in a code editor tab and switches view to Code; a form (`.crawform`) opens in the Form Designer"
                 .to_string(),
         input_schema: json!({
             "type": "object",
@@ -1071,7 +1084,7 @@ pub fn build_tools_list_with_registry(
                 },
                 "folder": {
                     "type": "string",
-                    "description": "Folder relative to project root (default: 'src')"
+                    "description": "Folder of the project, counted from the project or from its workspace (default: 'src')"
                 }
             },
             "required": ["name"]
@@ -1080,7 +1093,7 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "project.delete_file".to_string(),
-        description: "[Operation: Write] Deletes a file from the workspace project and closes any open editor buffers for it".to_string(),
+        description: "[Operation: Write] Moves a file of the workspace project to the Recycle Bin (the Trash on Linux and macOS); a form (`.crawform`) takes its `.rs`, its `.designer.rs` and the folder of its modules along. Closes any open editor buffers for it".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -1167,7 +1180,7 @@ pub fn build_tools_list_with_registry(
     // --- 4. Build, Run & Diagnostics (build.* and run.*) ---
     list.push(ToolDefinition {
         name: "build.check".to_string(),
-        description: "[Operation: Execute] Runs 'cargo check --message-format=json' in the active project and returns structured compiler messages".to_string(),
+        description: "[Operation: Execute] Runs 'cargo check --all-targets --message-format=json' in the active project across all targets (lib, bins, tests, examples) and returns structured compiler messages".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}
@@ -1190,7 +1203,7 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "build.get_diagnostics".to_string(),
-        description: "[Operation: Execute] Runs static analysis via rustc / cargo check and returns list of errors and warnings with file/line/column locations".to_string(),
+        description: "[Operation: Execute] Runs static analysis via rustc / cargo check across all targets (lib, bins, tests, examples) and returns list of errors and warnings with file/line/column locations".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}

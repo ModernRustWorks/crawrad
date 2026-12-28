@@ -162,6 +162,20 @@ pub const COLUMN_EDITOR_OPTIONS: &[&str] = &[
 #[note("props-props")]
 pub struct Props;
 
+/// A number of a scale the user makes, which can go under zero.
+fn on_a_scale(key: &'static str, label: &'static str, default: i64) -> PropDesc {
+    PropDesc::new_typed(
+        key,
+        label,
+        Value::Int(default),
+        Category::Behavior,
+        PropKind::Int {
+            min: -1_000_000,
+            max: 1_000_000,
+        },
+    )
+}
+
 impl Props {
     #[note("props-props-name")]
     pub fn name() -> PropDesc {
@@ -917,6 +931,17 @@ impl Props {
         )
     }
 
+    #[note("props-props-border-color")]
+    pub fn border_color() -> PropDesc {
+        PropDesc::new_typed(
+            "border_color",
+            "BorderColor",
+            Value::Color(crawrad_ir::Color::transparent()),
+            Category::Appearance,
+            PropKind::Color,
+        )
+    }
+
     #[note("props-props-active-page")]
     pub fn active_page(default: i64) -> PropDesc {
         PropDesc::new_typed(
@@ -966,45 +991,17 @@ impl Props {
 
     #[note("props-props-min")]
     pub fn min(default: i64) -> PropDesc {
-        PropDesc::new_typed(
-            "min",
-            "Min",
-            Value::Int(default),
-            Category::Behavior,
-            PropKind::Int {
-                min: -1_000_000,
-                max: 1_000_000,
-            },
-        )
+        on_a_scale("min", "Min", default)
     }
 
     #[note("props-props-max")]
     pub fn max(default: i64) -> PropDesc {
-        PropDesc::new_typed(
-            "max",
-            "Max",
-            Value::Int(default),
-            Category::Behavior,
-            PropKind::Int {
-                min: -1_000_000,
-                max: 1_000_000,
-            },
-        )
+        on_a_scale("max", "Max", default)
     }
 
     #[note("props-props-position")]
     pub fn position(default: i64) -> PropDesc {
-        PropDesc::new_typed(
-            "position",
-            "Position",
-            Value::Int(default),
-            Category::Behavior,
-            PropKind::Int {
-                min: 0,
-                max: 1_000_000,
-            },
-        )
-        .runtime_state()
+        on_a_scale("position", "Position", default).runtime_state()
     }
 
     #[note("props-props-small-change")]
@@ -1280,6 +1277,18 @@ impl Props {
             PropKind::Enum(&["wsNormal", "wsMaximized", "wsMinimized"]),
         )
         .with_options(&["wsNormal", "wsMaximized", "wsMinimized"])
+    }
+
+    #[note("props-props-border-style")]
+    pub fn border_style(default: &'static str) -> PropDesc {
+        PropDesc::new_typed(
+            "border_style",
+            "BorderStyle",
+            Value::Enum(default.into()),
+            Category::Appearance,
+            PropKind::Enum(&["bsSizeable", "bsNone"]),
+        )
+        .with_options(&["bsSizeable", "bsNone"])
     }
 
     #[note("props-props-form-theme")]
@@ -1559,9 +1568,45 @@ impl Props {
             "Look",
             Value::Enum(default.into()),
             Category::Appearance,
-            PropKind::Enum(&["Minimal", "Box", "Round"]),
+            PropKind::Enum(&["Minimal", "Box", "Round", "Knob"]),
         )
-        .with_options(&["Minimal", "Box", "Round"])
+        .with_options(&["Minimal", "Box", "Round", "Knob"])
+    }
+
+    /// The colour a control shows its value with, on the Makepad target
+    /// (`AccentColor`): transparent leaves the theme's.
+    pub fn makepad_accent_color() -> PropDesc {
+        PropDesc::new_typed(
+            crawrad_ir::accent::ACCENT_COLOR,
+            "AccentColor",
+            Value::Color(crawrad_ir::Color::transparent()),
+            Category::Appearance,
+            PropKind::Color,
+        )
+    }
+
+    /// The side of the mark of a check box or a radio button, in pixels, on the
+    /// Makepad target (`BoxSize`).
+    pub fn makepad_box_size() -> PropDesc {
+        PropDesc::new_typed(
+            crawrad_ir::accent::BOX_SIZE,
+            "BoxSize",
+            Value::Int(crawrad_ir::accent::DEFAULT_BOX_SIZE),
+            Category::Appearance,
+            PropKind::Int { min: 6, max: 100 },
+        )
+    }
+
+    /// The room between the mark and its words, in pixels, on the Makepad target
+    /// (`BoxGap`).
+    pub fn makepad_box_gap() -> PropDesc {
+        PropDesc::new_typed(
+            crawrad_ir::accent::BOX_GAP,
+            "BoxGap",
+            Value::Int(crawrad_ir::accent::DEFAULT_BOX_GAP),
+            Category::Appearance,
+            PropKind::Int { min: 0, max: 100 },
+        )
     }
 
     #[note("props-props-shape-kind")]
@@ -2259,6 +2304,18 @@ impl Props {
             Value::Str(default.to_string()),
             Category::Appearance,
             PropKind::String,
+        )
+    }
+
+    /// The room at each side of a field's text, in pixels, on the Makepad target
+    /// (`TextMargin`): from its border to the first letter.
+    pub fn makepad_text_margin() -> PropDesc {
+        PropDesc::new_typed(
+            crawrad_ir::text_margin::TEXT_MARGIN,
+            "TextMargin",
+            Value::Int(crawrad_ir::text_margin::DEFAULT_TEXT_MARGIN),
+            Category::Appearance,
+            PropKind::Int { min: 0, max: 200 },
         )
     }
 

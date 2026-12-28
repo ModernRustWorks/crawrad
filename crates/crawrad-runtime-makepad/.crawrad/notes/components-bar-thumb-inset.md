@@ -7,7 +7,7 @@ author:
 created: 
 title: "THUMB_INSET"
 tags: []
-signature: "pub const THUMB_INSET : f32 = 2.0"
+signature: "pub const THUMB_INSET : f32 = 0.0"
 ---
 
 The gap between the thumb and the bar wall, on the short axis.
@@ -17,5 +17,5 @@ The gap between the thumb and the bar wall, on the short axis.
 ```rust
 use crawrad_runtime_makepad::components::bar::THUMB_INSET;
 
-assert_eq!(THUMB_INSET, 2.0);
+assert_eq!(THUMB_INSET, 0.0);
 ```

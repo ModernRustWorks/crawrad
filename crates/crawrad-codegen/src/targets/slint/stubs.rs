@@ -1,6 +1,6 @@
 //! Generation and maintenance of the user's file (`src/<form>.rs`) for Slint.
 
-use crate::{Adicao, Ancora, Arquivo, Dono, Erro, identificador};
+use crate::{AdditionKind, Adicao, Ancora, Arquivo, Dono, Erro, identificador};
 use crawrad_ir::{Document, Node};
 use std::path::PathBuf;
 
@@ -52,13 +52,14 @@ pub(crate) fn stubs_with_base(
     inheritance: Option<(&Document, &Document)>,
 ) -> Result<Arquivo, Erro> {
     let mut body = String::new();
-    let mut additions = Vec::new();
+    let mut additions = vec![crate::targets::shared::form_data_addition(form, type_name)];
 
     // Iterate through all explicitly wired event handlers on the form and emitted controls.
     for h in crate::events::wired_handlers(root, emitted)? {
         let block = stub_block(reg, &h.node.class, h.node.name(), h.event, &h.name, None);
         body.push_str(&block);
         additions.push(Adicao {
+            kind: AdditionKind::Function,
             nome_da_fn: h.name.clone(),
             texto: format!("\nimpl {type_name} {{{block}}}\n"),
             ancora: Some(Ancora {
@@ -97,6 +98,7 @@ pub(crate) fn stubs_with_base(
                 let block = stub_block(reg, class, derived_node.name(), event, &fn_name, base_h);
                 body.push_str(&block);
                 additions.push(Adicao {
+                    kind: AdditionKind::Function,
                     nome_da_fn: fn_name.clone(),
                     texto: format!("\nimpl {type_name} {{{block}}}\n"),
                     ancora: Some(Ancora {
@@ -108,6 +110,8 @@ pub(crate) fn stubs_with_base(
         }
     }
 
+    let data_struct = crate::targets::shared::form_data_struct(type_name);
+
     // The designer's `FormMain` -- the one that HOLDS the components, and the
     // one the generated `window.on_*` closures call into. slint used to
     // declare a SECOND, unit struct of the same name right here and implement
@@ -118,6 +122,8 @@ pub(crate) fn stubs_with_base(
         "// User event handler implementations for Slint form {type_name}.\n\
          \n\
          use crate::{form}_designer::*;\n\
+         \n\
+         {data_struct}\
          \n\
          impl {type_name} {{\n\
          {ANCHOR_MARK}{body}}}\n"

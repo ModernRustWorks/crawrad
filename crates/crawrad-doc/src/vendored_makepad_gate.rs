@@ -97,6 +97,11 @@ pub(super) const PATCHES: &[Patch] = &[
         breaks: "the window wears the stock Windows logo instead of the app's own icon",
     },
     Patch {
+        file: "src/os/windows/win32_app.rs",
+        marker: "fn hold_back",
+        breaks: "a resize or a one-shot timer that comes while a file dialog is open is lost",
+    },
+    Patch {
         file: "src/os/windows/win32_window.rs",
         marker: "pending_high_surrogate",
         breaks: "a character past U+FFFF (emoji) arrives broken from WM_CHAR",
@@ -150,6 +155,16 @@ pub(super) const PATCHES: &[Patch] = &[
         file: "src/cx_api.rs",
         marker: "pub fn release_closed_screens",
         breaks: "Back with a drop-down open leaves the whole app deaf to the pointer (#313)",
+    },
+    Patch {
+        file: "src/os/windows/d3d11.rs",
+        marker: "CRAWRAD: device lost",
+        breaks: "a graphics driver restart (TDR) kills the IDE and its unsaved work (#363)",
+    },
+    Patch {
+        file: "src/os/mod.rs",
+        marker: "fn beside_program",
+        breaks: "a published program finds its fonts only when started from its own folder",
     },
 ];
 

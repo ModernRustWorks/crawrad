@@ -31,6 +31,7 @@ let state = ItemsEditorState {
     selected: None,
     is_tree: true,
     has_images: false,
+    menu: None,
 };
 assert!(can_create_sub_item(&state, true));
 assert!(!can_create_sub_item(&state, false));

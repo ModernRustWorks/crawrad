@@ -191,6 +191,45 @@ live_design! {
         }
     }
 
+    // The ScrollBar's left arrow, as filled as the other three.
+    pub CrawradIconChevronLeft = <CrawradIcon> {
+        width: 7,
+        height: 10,
+        draw_icon: {
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let w = self.rect_size.x;
+                let h = self.rect_size.y;
+                sdf.move_to(w * 0.82, h * 0.08);
+                sdf.line_to(w * 0.82, h * 0.92);
+                sdf.line_to(w * 0.18, h * 0.5);
+                sdf.close_path();
+                sdf.fill(self.color);
+                return sdf.result;
+            }
+        }
+    }
+
+    // The ScrollBar's right arrow, as filled as the other three.
+    pub CrawradIconChevronRight = <CrawradIcon> {
+        width: 7,
+        height: 10,
+        draw_icon: {
+            fn pixel(self) -> vec4 {
+                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
+                let w = self.rect_size.x;
+                let h = self.rect_size.y;
+                // clockwise, as Sdf2d fills only that way round
+                sdf.move_to(w * 0.18, h * 0.08);
+                sdf.line_to(w * 0.82, h * 0.5);
+                sdf.line_to(w * 0.18, h * 0.92);
+                sdf.close_path();
+                sdf.fill(self.color);
+                return sdf.result;
+            }
+        }
+    }
+
     // Back arrow for `ToolBar` in `AppBar` style.
     pub CrawradIconBack = <CrawradIcon> {
         width: 14, height: 14,

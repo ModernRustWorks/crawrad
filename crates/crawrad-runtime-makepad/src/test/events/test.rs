@@ -1,7 +1,12 @@
 //! Which control gets each pointer event, by the classic RAD rules.
 
 use super::{Focus, FocusRouter, Pointer, PointerHit, PointerRouter, Raw, SizeWatch};
-use makepad_widgets::{DVec2, Event, KeyModifiers, Rect, dvec2};
+use crate::events::wheel_delta;
+use makepad_widgets::{
+    Area, CxWindowPool, DVec2, Event, KeyModifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Rect, dvec2,
+};
+use std::cell::Cell;
 
 fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
     Rect {
@@ -56,6 +61,76 @@ fn the_release_goes_to_the_control_pressed_even_outside_it() {
         up[0].0, 2,
         "with no press pending, the control under the pointer"
     );
+}
+
+/// **A drag belongs to the control it began on.** A file carried out of a list has to
+/// be followed all the way, and what it passes over is not being pointed at.
+#[test]
+fn a_drag_goes_on_outside_the_control_pressed() {
+    let mut r = PointerRouter::default();
+    let kinds =
+        |h: Vec<(usize, Pointer, _)>| h.into_iter().map(|(i, k, _)| (i, k)).collect::<Vec<_>>();
+    r.route_at(Raw::Move, dvec2(30.0, 25.0), 0.0, &form());
+    r.route_at(Raw::Down, dvec2(30.0, 25.0), 0.0, &form());
+    assert_eq!(
+        r.route_at(Raw::Move, dvec2(320.0, 15.0), 0.0, &form()),
+        [(1, Pointer::Move, dvec2(300.0, -5.0))],
+        "over the label, still of the button"
+    );
+    assert_eq!(
+        kinds(r.route_at(Raw::Move, dvec2(250.0, 250.0), 0.0, &form())),
+        [(1, Pointer::Move)],
+        "over nothing too"
+    );
+    r.route_at(Raw::Up, dvec2(320.0, 15.0), 0.0, &form());
+    assert_eq!(
+        kinds(r.route_at(Raw::Move, dvec2(321.0, 15.0), 0.0, &form())),
+        [(1, Pointer::Leave), (2, Pointer::Enter), (2, Pointer::Move)],
+        "let go: what is under the pointer again"
+    );
+}
+
+/// What is chosen in a menu is not done to the control that is under the menu too.
+#[test]
+fn a_press_on_an_open_menu_is_not_a_press_on_the_control_under_it() {
+    let mut r = PointerRouter::default();
+    let (button, label) = (dvec2(30.0, 25.0), dvec2(320.0, 15.0));
+    r.route_at(Raw::Move, button, 0.0, &form());
+    r.route_at(Raw::Down, button, 0.0, &form());
+    r.cover(true);
+    let kinds = |hits: Vec<(usize, Pointer, _)>| {
+        let kinds = hits.into_iter().map(|(control, kind, _)| (control, kind));
+        kinds.collect::<Vec<_>>()
+    };
+    let opened = kinds(r.route_at(Raw::Up, button, 0.0, &form()));
+    assert_eq!(opened, [(1, Pointer::Up)], "the press that opened it ends");
+    let moved = kinds(r.route_at(Raw::Move, label, 0.0, &form()));
+    assert_eq!(moved, [(1, Pointer::Leave)]);
+    for raw in [Raw::Down, Raw::Up, Raw::Wheel(120)] {
+        assert_eq!(kinds(r.route_at(raw, label, 0.0, &form())), []);
+    }
+    r.cover(false);
+    let pressed = kinds(r.route_at(Raw::Down, label, 0.0, &form()));
+    assert_eq!(pressed, [(2, Pointer::Down)], "closed, the control is back");
+}
+
+/// A press that opens a dialog is released on the dialog: the form never hears it.
+#[test]
+fn a_release_that_never_came_does_not_hold_the_pointer() {
+    let mut r = PointerRouter::default();
+    let moved = Event::MouseMove(MouseMoveEvent {
+        abs: dvec2(320.0, 15.0),
+        window_id: CxWindowPool::id_zero(),
+        modifiers: KeyModifiers::default(),
+        time: 0.0,
+        handled: Cell::new(Area::Empty),
+    });
+    r.route_at(Raw::Down, dvec2(30.0, 25.0), 0.0, &form());
+    r.check_press(&moved, true);
+    assert_eq!(r.route(&moved, &form())[1].control, 1, "it is held");
+    r.check_press(&moved, false);
+    let hits = r.route(&moved, &form());
+    assert_eq!(hits.last().map(|hit| hit.control), Some(2));
 }
 
 #[test]
@@ -216,13 +291,24 @@ fn the_wheel_goes_to_the_topmost_control_under_the_pointer() {
     let rects = form();
     let (_, top) = rects.last().copied().expect("a control");
     let at = top.pos + dvec2(1.0, 1.0);
-    let hits = r.route_at(Raw::Wheel, at, 0.0, &rects);
+    let hits = r.route_at(Raw::Wheel(-120), at, 0.0, &rects);
     assert_eq!(hits.len(), 1, "{hits:?}");
-    assert_eq!(hits[0].1, Pointer::Wheel);
+    assert_eq!(hits[0].1, Pointer::Wheel(-120));
     assert!(
-        r.route_at(Raw::Wheel, dvec2(-50.0, -50.0), 0.0, &rects)
+        r.route_at(Raw::Wheel(120), dvec2(-50.0, -50.0), 0.0, &rects)
             .is_empty()
     );
+    // a sideways turn is no turn of this wheel
+    assert!(r.route_at(Raw::Wheel(0), at, 0.0, &rects).is_empty());
+}
+
+#[test]
+fn the_wheel_is_more_than_zero_when_it_turns_away_from_the_user() {
+    // the content of a window goes down when the wheel turns towards the user
+    assert_eq!(wheel_delta(120.0), -120);
+    assert_eq!(wheel_delta(-240.0), 240);
+    assert_eq!(wheel_delta(0.0), 0);
+    assert_eq!([wheel_delta(0.2), wheel_delta(-0.2)], [-1, 1]);
 }
 
 #[test]
@@ -432,4 +518,52 @@ fn form_touch_recognises_gestures_and_ignores_second_finger() {
         )),
         Some((Gesture::Swipe(SwipeDirection::Right), dvec2(80.0, 12.0)))
     );
+}
+
+/// **A form that leaves the keyboard with nobody tells who had it**, once; and
+/// a drop-down list that takes it for a while does not.
+#[test]
+fn leaving_the_keyboard_tells_the_one_that_had_it() {
+    let mut f = FocusRouter::default();
+    let _ = f.route(&Event::Pause, &[], &[1, 2], Some(1));
+    assert!(f.route(&Event::Pause, &[], &[1, 2], None).is_empty());
+    let _ = f.route(&Event::Pause, &[], &[1, 2], Some(1));
+    f.leave();
+    let told = f.route(&Event::Pause, &[], &[1, 2], None);
+    assert_eq!(told.len(), 1);
+    assert_eq!((told[0].control, told[0].kind), (1, Focus::Exit));
+    assert_eq!(f.focused(), None);
+    assert!(f.route(&Event::Pause, &[], &[1, 2], None).is_empty());
+    // and it can come back
+    let back = f.route(&Event::Pause, &[], &[1, 2], Some(1));
+    assert_eq!(back[0].kind, Focus::Enter);
+}
+
+#[test]
+fn a_button_is_held_from_its_press_to_its_release() {
+    use super::{held_buttons, watch_buttons};
+    let press = |button| {
+        watch_buttons(&Event::MouseDown(MouseDownEvent {
+            abs: DVec2::default(),
+            button,
+            window_id: CxWindowPool::id_zero(),
+            modifiers: KeyModifiers::default(),
+            handled: Cell::new(Area::Empty),
+            time: 0.0,
+        }));
+    };
+    press(MouseButton::PRIMARY);
+    press(MouseButton::SECONDARY);
+    assert!(held_buttons().is_primary() && held_buttons().is_secondary());
+    watch_buttons(&Event::MouseUp(MouseUpEvent {
+        abs: DVec2::default(),
+        button: MouseButton::PRIMARY,
+        window_id: CxWindowPool::id_zero(),
+        modifiers: KeyModifiers::default(),
+        time: 0.0,
+    }));
+    assert_eq!(held_buttons(), MouseButton::SECONDARY);
+    // let go in another window, where nobody tells it
+    watch_buttons(&Event::AppLostFocus);
+    assert_eq!(held_buttons(), MouseButton::empty());
 }

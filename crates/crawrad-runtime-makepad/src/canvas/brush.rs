@@ -25,6 +25,7 @@ use super::{
 };
 use crate::Transformacao;
 use crate::components::comum::*;
+use crate::faces::Face;
 use crawrad_note::note;
 
 #[note("canvas-brush-contentline")]
@@ -80,6 +81,8 @@ pub struct Content<'a> {
     pub color: [f32; 4],
     /// Which line is chosen, if any.
     pub selected: Option<usize>,
+    /// Are these the rows of a tree, which mark branches and leaves?
+    pub tree: bool,
 }
 
 #[note("canvas-brush-lines-that-fit")]
@@ -266,6 +269,8 @@ pub struct Mark {
     pub text: Option<String>,
     /// The font size in points, or None for the theme font.
     pub font_size: Option<f32>,
+    /// The face a text was written in.
+    pub face: Face,
 }
 
 #[note("canvas-brush-probe-char-width")]
@@ -322,6 +327,7 @@ impl Probe {
             border,
             text: text.map(str::to_string),
             font_size,
+            face: Face::Regular,
         });
     }
 
@@ -369,9 +375,11 @@ pub struct Brush<'a, 'b, 'c> {
     probe_atlas: Option<PictureAtlas>,
     font_size: Option<f32>,
     font_color: Option<[f32; 4]>,
+    face: Face,
     /// The light page: every role colour goes through
     /// [`light_page_ink`] before it reaches a shader.
     light: bool,
+    picture_alpha: f32,
 }
 
 impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
@@ -384,7 +392,9 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
             probe_atlas: None,
             font_size: None,
             font_color: None,
+            face: Face::Regular,
             light: false,
+            picture_alpha: 1.0,
         }
     }
 
@@ -393,12 +403,13 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
         self.light = light;
     }
 
+    /// The colour of `pair` for the page being drawn.
+    pub fn page_pick(&self, pair: crate::components::comum::PagePair) -> [f32; 4] {
+        crate::components::comum::page_pick(self.light, pair)
+    }
+
     fn ink(&self, c: [f32; 4]) -> [f32; 4] {
-        if self.light {
-            crate::components::comum::light_page_ink(c)
-        } else {
-            c
-        }
+        crate::components::comum::page_ink(self.light, c)
     }
 
     #[note("canvas-brush-brush-probing")]
@@ -410,7 +421,9 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
             probe_atlas: Some(PictureAtlas::new()),
             font_size: None,
             font_color: None,
+            face: Face::Regular,
             light: false,
+            picture_alpha: 1.0,
         }
     }
 
@@ -461,6 +474,11 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                     Some(text),
                     font_size,
                 );
+                if layer == Layer::Text
+                    && let Some(mark) = probe.marks.last_mut()
+                {
+                    mark.face = self.face;
+                }
             }
             Surface::Gpu { cx, p } => match layer {
                 Layer::BadgeText => {
@@ -521,6 +539,50 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
             && let Some(prev) = prev_gpu_size
         {
             p.text.text_style.font_size = prev;
+        }
+    }
+
+    #[note("canvas-brush-brush-with-face")]
+    pub fn with_face(&mut self, face: Face, paint: impl FnOnce(&mut Self)) {
+        let previous = std::mem::replace(&mut self.face, face);
+        let family = match &mut self.s {
+            Surface::Gpu { cx, p } if face != previous => crate::faces::family(cx, face)
+                .map(|family| std::mem::replace(&mut p.text.text_style.font_family, family)),
+            _ => None,
+        };
+        paint(self);
+        self.face = previous;
+        if let (Surface::Gpu { p, .. }, Some(family)) = (&mut self.s, family) {
+            p.text.text_style.font_family = family;
+        }
+    }
+
+    /// Starts every layer again over what is already painted, so that a control
+    /// covers the words of the one under it, and not only its box.
+    pub(crate) fn raise_layers(&mut self) {
+        let Surface::Gpu { cx, p } = &mut self.s else {
+            return;
+        };
+        for layer in LAYERS {
+            let vars = match layer {
+                // the paper and its dots stay under every control
+                Layer::Background | Layer::GridDot => continue,
+                Layer::Box => &p.rounded_box.draw_vars,
+                Layer::Picture => &p.picture.draw_vars,
+                Layer::Text => &p.text.draw_vars,
+                Layer::Stroke => &p.stroke.draw_vars,
+                Layer::Arrow => &p.arrow.draw_vars,
+                Layer::Check => &p.check.draw_vars,
+                Layer::Badge => &p.badge.draw_vars,
+                Layer::BadgeText => &p.badge_text.draw_vars,
+                Layer::Dashed => &p.dashed.draw_vars,
+                Layer::Chrome => &p.chrome_box.draw_vars,
+                Layer::ChromeArrow => &p.chrome_arrow.draw_vars,
+                Layer::Handle => &p.handle.draw_vars,
+                Layer::Ruler => &p.ruler.draw_vars,
+                Layer::RulerText => &p.ruler_text.draw_vars,
+            };
+            cx.new_draw_call(vars);
         }
     }
 
@@ -677,6 +739,26 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
         shrink(r, self.medida(4.0).max(2.0))
     }
 
+    #[note("canvas-brush-brush-outlined-box")]
+    pub fn outlined_box(
+        &mut self,
+        r: Rect,
+        fill: [f32; 4],
+        border: [f32; 4],
+        radius: f64,
+        width: f64,
+    ) {
+        if width <= 0.0 {
+            self.rounded_box(r, fill, fill, radius);
+            return;
+        }
+        self.rounded_box(r, border, border, radius);
+        let inner = shrink(r, width);
+        if inner != r {
+            self.rounded_box(inner, fill, fill, (radius - width).max(0.0));
+        }
+    }
+
     #[note("canvas-brush-brush-rounded-box")]
     pub fn rounded_box(&mut self, r: Rect, fill: [f32; 4], border: [f32; 4], radius: f64) {
         let (fill, border) = (self.ink(fill), self.ink(border));
@@ -716,6 +798,23 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
         self.picture_part(r, bytes, [0.0, 0.0, 1.0, 1.0])
     }
 
+    /// [`Brush::picture`] with round corners.
+    pub fn round_picture(&mut self, r: Rect, bytes: &[u8], radius: f64) -> bool {
+        if let Surface::Gpu { p, .. } = &mut self.s {
+            p.picture.radius = radius as f32;
+        }
+        let painted = self.picture(r, bytes);
+        if let Surface::Gpu { p, .. } = &mut self.s {
+            p.picture.radius = 0.0;
+        }
+        painted
+    }
+
+    /// How much shows of the pictures painted from here on: 1 is all, 0 is nothing.
+    pub fn set_picture_alpha(&mut self, alpha: f32) {
+        self.picture_alpha = alpha;
+    }
+
     #[note("canvas-brush-brush-picture-part")]
     pub fn picture_part(&mut self, r: Rect, bytes: &[u8], part: [f32; 4]) -> bool {
         if bytes.is_empty() || r.size.x < 1.0 || r.size.y < 1.0 {
@@ -729,7 +828,8 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                 if atlas.uv_of(bytes).is_none() {
                     return false;
                 }
-                probe.mark(Layer::Picture, r, [1.0; 4], None, None, None);
+                let shade = [1.0, 1.0, 1.0, self.picture_alpha];
+                probe.mark(Layer::Picture, r, shade, None, None, None);
                 true
             }
             Surface::Gpu { cx, p } => {
@@ -749,6 +849,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                     z: sub_w,
                     w: sub_h,
                 };
+                p.picture.alpha = self.picture_alpha;
                 p.picture.draw_abs(cx, r);
                 true
             }
@@ -838,7 +939,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
 
     #[note("canvas-brush-brush-write-in-badge")]
     pub fn write_in_badge(&mut self, area: Rect, text: &str, c: [f32; 4], centered: bool) {
-        if text.is_empty() || area.size.x < 4.0 {
+        if text.is_empty() || area.size.x < 1.0 {
             return;
         }
         let size = self.measure_on(Layer::BadgeText, text);
@@ -974,7 +1075,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
 
     #[note("canvas-brush-brush-write-aligned")]
     pub fn write_aligned(&mut self, area: Rect, text: &str, c: [f32; 4], alignment: &str) {
-        if text.is_empty() || area.size.x < 4.0 {
+        if text.is_empty() || area.size.x < 1.0 {
             return;
         }
         let text = prefix_that_fits(text, area.size.x, |t| self.measure(t).x);
@@ -1018,7 +1119,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
 
     #[note("canvas-brush-brush-write-into")]
     fn write_into(&mut self, area: Rect, text: &str, c: [f32; 4], centered: bool) -> Option<Rect> {
-        if text.is_empty() || area.size.x < 4.0 {
+        if text.is_empty() || area.size.x < 1.0 {
             return None;
         }
         // The app clips a caption at its box: the designer shows the same.
@@ -1041,8 +1142,8 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
     pub fn content(&mut self, area: Rect, ct: &Content) {
         let line_height = self.medida(ct.line_height).max(6.0);
         let fit = lines_that_fit(area.size.y as f32, line_height as f32);
-        let indent_per_level = self.medida(15.0).max(4.0);
-        let marker = self.medida(12.0).max(4.0);
+        let indent_per_level = self.medida(TREE_INDENT).max(4.0);
+        let triangle = self.medida(TREE_INDENT).max(4.0);
         for (i, l) in ct.lines.iter().take(fit).enumerate() {
             let top = area.pos.y + line_height * i as f64;
             if ct.selected == Some(i) {
@@ -1060,53 +1161,37 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                     0.0,
                 );
             }
+            let ink = if ct.selected == Some(i) {
+                SELECTED_TEXT
+            } else {
+                ct.color
+            };
             let indent = indent_per_level * l.level as f64;
+            // A tree marks its rows as the app does: a triangle that says
+            // whether the branch is open, a bullet on what has no children.
+            let marker = if l.branch { triangle } else { 0.0 };
             let x = area.pos.x + indent;
             if l.branch {
-                self.expand_marker(
-                    Rect {
-                        pos: dvec2(x, top + (line_height - marker) * 0.5),
-                        size: dvec2(marker, marker),
-                    },
-                    ct.color,
-                    l.expanded,
-                );
+                let square = Rect {
+                    pos: dvec2(x - triangle * 0.12, top + (line_height - triangle) * 0.5),
+                    size: dvec2(triangle, triangle),
+                };
+                let tip = if l.expanded {
+                    dvec2(0.0, 1.0)
+                } else {
+                    dvec2(1.0, 0.0)
+                };
+                self.arrow(square, tip, ink);
             }
             let line = Rect {
                 pos: dvec2(x + marker, top),
                 size: dvec2((area.size.x - indent - marker).max(0.0), line_height),
             };
-            self.write(line, &l.text, ct.color, false);
-        }
-    }
-
-    #[note("canvas-brush-brush-expand-marker")]
-    fn expand_marker(&mut self, r: Rect, c: [f32; 4], expanded: bool) {
-        let frame = shrink(r, (r.size.x * 0.15).max(1.0));
-        self.rounded_box(frame, MAKEPAD_WIDGET_INPUT, c, 1.0);
-        let stroke = self.medida(1.0).max(1.0);
-        let gap = (frame.size.x * 0.25).max(1.0);
-        self.stroke(
-            Rect {
-                pos: dvec2(
-                    frame.pos.x + gap,
-                    frame.pos.y + (frame.size.y - stroke) * 0.5,
-                ),
-                size: dvec2((frame.size.x - gap * 2.0).max(1.0), stroke),
-            },
-            c,
-        );
-        if !expanded {
-            self.stroke(
-                Rect {
-                    pos: dvec2(
-                        frame.pos.x + (frame.size.x - stroke) * 0.5,
-                        frame.pos.y + gap,
-                    ),
-                    size: dvec2(stroke, (frame.size.y - gap * 2.0).max(1.0)),
-                },
-                c,
-            );
+            if ct.tree && !l.branch {
+                self.write(line, &format!("• {}", l.text), ink, false);
+            } else {
+                self.write(line, &l.text, ink, false);
+            }
         }
     }
 

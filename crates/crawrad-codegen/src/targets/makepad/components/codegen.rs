@@ -55,6 +55,12 @@ pub trait MakepadComponentCodegen: Send + Sync {
         EnterKey::Untouched
     }
 
+    /// Whether the text is selected when Tab or the form's code brings the keyboard,
+    /// to be typed over: a field of one line, as in classic RAD.
+    fn selects_its_text(&self) -> bool {
+        false
+    }
+
     #[crawrad_note::note("targets-makepad-components-codegen-fills-background")]
     fn fills_background(&self, _node: &Node) -> Option<String> {
         None
@@ -113,6 +119,13 @@ pub trait MakepadComponentCodegen: Send + Sync {
     #[crawrad_note::note("targets-makepad-components-codegen-makepadcomponentcodegen-app-state")]
     fn app_state(&self, _node: &Node, _field: &str) -> Result<Option<AppState>, Erro> {
         Ok(None)
+    }
+
+    /// Its line in `handle_event`, right before the widgets see the event: after the
+    /// form's own handlers, whose sync writes every control from the form. In the window
+    /// of the form and of every form that inherits it.
+    fn before_widgets(&self, _node: &Node, _field: &str) -> Option<String> {
+        None
     }
 
     #[crawrad_note::note(
@@ -182,10 +195,17 @@ use crawrad_note::note;
 /// emitter writes into the DSL.
 #[crawrad_note::note("targets-makepad-components-codegen-own-colour-or")]
 pub fn own_colour_or(node: &Node, chrome: &str) -> Option<String> {
-    if crate::targets::shared::parenting::paints_own_background(node)
-        && let Some(crawrad_ir::Value::Color(c)) = node.props.get("color")
-    {
-        return Some(crate::targets::shared::dsl_colour(&c.to_hex()));
+    own_colour(node).or_else(|| Some(chrome.to_string()))
+}
+
+/// The colour the control was given, and none when it shows what is behind it.
+pub(crate) fn own_colour(node: &Node) -> Option<String> {
+    match node.props.get("color") {
+        Some(crawrad_ir::Value::Color(c))
+            if crate::targets::shared::parenting::paints_own_background(node) =>
+        {
+            Some(crate::targets::shared::dsl_colour(&c.to_hex()))
+        }
+        _ => None,
     }
-    Some(chrome.to_string())
 }

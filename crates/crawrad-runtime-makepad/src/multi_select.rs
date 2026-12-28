@@ -6,6 +6,7 @@ use crate::combo_box::SHEET_FONT_SIZE;
 use crate::drop_list::{self, DrawListCaret, DrawListCell, DrawListCheck, ListSheet, Placement};
 use crate::list::ListLook;
 use crate::list_pointer::{ListPointer, ListPointerReader, scrolled};
+use crate::paint::write_within;
 use crate::screens::ScreenPlatform;
 
 live_design! {
@@ -23,8 +24,8 @@ live_design! {
         draw_tick: { color: (CRAWRAD_COLOR_SURFACE_ALT) }
         draw_field: {
             color: (CRAWRAD_COLOR_INPUT_BG),
-            border_color: (CRAWRAD_COLOR_SCROLL_BORDER),
-            radius: 2.0
+            border_color: (CRAWRAD_COLOR_BORDER),
+            radius: (THEME_CORNER_RADIUS)
         }
         draw_list_bg: {
             color: (CRAWRAD_COLOR_SURFACE_ALT),
@@ -129,6 +130,9 @@ pub struct CrawradMultiSelect {
     draw_tick: DrawListCheck,
     #[live]
     sheet: ListSheet,
+    /// From the border of the field to its text.
+    #[live(8.0)]
+    text_margin: f64,
     /// What a phone's list is called at its top.
     #[live]
     sheet_title: String,
@@ -162,6 +166,7 @@ pub struct CrawradMultiSelect {
     visible: bool,
     #[rust]
     visible_set: bool,
+    #[area]
     #[rust]
     area: Area,
     /// Font size, text colour and background colour from the Inspector.
@@ -294,10 +299,12 @@ impl Widget for CrawradMultiSelect {
         let text_top = field_rect.pos.y as f32
             + crawrad_component::text_line::cap_centred_top(field_h, font_px);
 
-        // Draw summary text
-        self.draw_text.draw_abs(
+        // Draw summary text: one long name alone still stops before the arrow
+        write_within(
             cx,
-            dvec2(field_rect.pos.x + 8.0, text_top as f64),
+            &mut self.draw_text,
+            dvec2(field_rect.pos.x + self.text_margin, text_top as f64),
+            field_rect.size.x - 18.0 - 2.0 - self.text_margin,
             &summary_text,
         );
 
@@ -344,7 +351,7 @@ impl CrawradMultiSelect {
         self.place = place;
         self.scroll_offset = self.scroll_offset.min(len.saturating_sub(place.rows));
 
-        self.draw_list.begin_overlay_reuse(cx);
+        drop_list::begin_over(cx, &mut self.draw_list);
         let place = if place.sheet {
             let moving = self.sheet.draw_back(cx, place);
             self.sheet
@@ -410,12 +417,13 @@ impl CrawradMultiSelect {
                     row_h as f32,
                     font_px,
                 ));
-            self.draw_text
-                .draw_abs(cx, dvec2(left + text_x, top), item_text);
+            let room = width - pad - text_x - 4.0;
+            let at = dvec2(left + text_x, top);
+            write_within(cx, &mut self.draw_text, at, room, item_text);
         }
         self.draw_text.text_style.font_size = font_size;
 
-        self.draw_list.end(cx);
+        drop_list::end_over(cx, &mut self.draw_list, self.draw_field.area(), field);
     }
 
     fn open_drop_down(&mut self, cx: &mut Cx) {
@@ -446,7 +454,7 @@ impl CrawradMultiSelect {
         } else {
             &self.text_hint
         };
-        let available_w = (field_width - 28.0).max(0.0);
+        let available_w = (field_width - 20.0 - self.text_margin as f32).max(0.0);
         multi_select_summary(&self.items, &self.selected_items, hint, |s| {
             let measured = self
                 .draw_text
@@ -461,7 +469,8 @@ impl CrawradMultiSelect {
 crate::palette::palette_glue!(CrawradMultiSelectRef, enabled);
 
 impl crate::palette::TakesLook for CrawradMultiSelect {
-    fn take_look(&mut self, _cx: &mut Cx, look: ListLook) {
+    fn take_look(&mut self, cx: &mut Cx, look: ListLook) {
+        crate::faces::dress(cx, look.face, [&mut self.draw_text]);
         if look.font_size > 0.0 {
             self.draw_text.text_style.font_size = look.font_size;
         }

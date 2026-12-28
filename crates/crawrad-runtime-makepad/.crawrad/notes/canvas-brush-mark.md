@@ -17,6 +17,7 @@ One thing the brush painted, as the [`Probe`] writes it down (#114).
 ```rust
 use makepad_widgets::{dvec2, Rect};
 use crawrad_runtime_makepad::canvas::{Layer, Mark};
+use crawrad_runtime_makepad::faces::Face;
 
 let m = Mark {
     layer: Layer::Box,
@@ -25,6 +26,7 @@ let m = Mark {
     border: None,
     text: None,
     font_size: None,
+    face: Face::Regular,
 };
 assert_eq!(m.layer, Layer::Box);
 ```

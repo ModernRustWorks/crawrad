@@ -25,15 +25,8 @@ impl IdeApp {
         }
         let p = read_preferences();
         self.recover_clock = cx.start_timeout(f64::from(p.recover_minutes) * 60.0);
-        let edits = self
-            .host
-            .editor_buffers()
-            .iter()
-            .filter(|_| p.recover_copies);
-        if let Err(e) = self
-            .recover
-            .sync(edits.map(|(f, t)| (f.as_path(), t.as_str())))
-        {
+        let edits = self.host.editor_edits().filter(|_| p.recover_copies);
+        if let Err(e) = self.recover.sync(edits) {
             self.status = Some(format!("Recovery copy failed: {e}"));
         }
     }

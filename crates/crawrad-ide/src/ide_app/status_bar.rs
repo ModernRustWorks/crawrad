@@ -51,7 +51,7 @@ impl IdeApp {
         let mensagem = self.status.clone().unwrap_or_else(file);
         let target = generator::target_label(self.project_kind.as_deref());
         let project =
-            crawrad_project::active_project::status_project_text_of(self.raiz().as_deref());
+            crawrad_project::active_project::status_project_text_of(self.membro().as_deref());
         documento::status_bar_cells(documento::StatusBarInputs {
             errors: erros,
             warnings: avisos,
@@ -80,9 +80,9 @@ impl IdeApp {
 
     #[note("ide-app-status-bar-ideapp-conta-dos-problemas")]
     fn conta_dos_problemas(&self) -> (String, String) {
-        let lsp_totals = self.lsp.as_ref().and_then(|l| l.problem_totals());
+        let spoke = self.lsp.as_ref().and_then(|l| l.problem_totals());
         crawrad_project::diagnostics_model::count_problems_or_diagnostics(
-            lsp_totals,
+            spoke.map(|_| self.problems.totals()),
             self.diagnosticos.as_deref(),
             NAO_MEDIDO,
         )

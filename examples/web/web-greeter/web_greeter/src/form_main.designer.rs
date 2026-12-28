@@ -8,12 +8,21 @@ const _: &str = CRAWRAD_GENERATED_BY;
 
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
+use crate::form_main::FormMainData;
+use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 
 /// The form's font size, for a control whose `ParentFont` is on; 0 = the theme's.
 const CRAWRAD_FORM_FONT_SIZE: f32 = 0.0;
 /// The form's text colour, the same way; alpha 0 = the theme's.
 const CRAWRAD_FORM_FONT_COLOR: [u8; 4] = [0, 0, 0, 0];
+
+/// The family the form's font names, for a control whose `ParentFont` is on.
+const CRAWRAD_FORM_FONT_NAME: &str = "";
+/// The form's font is bold, for a control whose `ParentFont` is on.
+const CRAWRAD_FORM_FONT_BOLD: bool = false;
+/// The form's font is italic, the same way.
+const CRAWRAD_FORM_FONT_ITALIC: bool = false;
 
 // This file is EMITTED VERBATIM into the user's project. Everything in it --
 // comments included -- ends up in front of whoever opens the generated code, so
@@ -88,6 +97,13 @@ impl From<Color> for [u8; 4] {
     /// The four bytes, in the order a `Canvas` takes a colour.
     fn from(c: Color) -> Self {
         [c.r, c.g, c.b, c.a]
+    }
+}
+
+impl From<[u8; 4]> for Color {
+    /// Red, green, blue and alpha.
+    fn from([r, g, b, a]: [u8; 4]) -> Self {
+        Self::rgba(r, g, b, a)
     }
 }
 
@@ -392,6 +408,11 @@ impl FromStr for Font {
 
 #[derive(Debug, Clone, Default)]
 pub struct Button {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -407,6 +428,11 @@ pub struct Button {
 
 #[derive(Debug, Clone, Default)]
 pub struct Label {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -427,6 +453,11 @@ pub struct Label {
 
 #[derive(Debug, Clone, Default)]
 pub struct Edit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -453,6 +484,9 @@ live_design! {
     use link::widgets::*;
     use link::theme::*;
 
+    // the bold and italic fonts, loaded with the application
+    AppFaces = <CrawradFaces> {}
+
     App = {{App}} {
         ui: <Window> {
             window: {inner_size: vec2(640.0, 420.0), title: "Web Greeter"},
@@ -464,7 +498,7 @@ live_design! {
             // the SYSTEM title, this is the label Makepad paints.
             // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow
             // window it leaves no room and the title is not drawn at all.
-            caption_bar = { caption_label = { label = { text: "Web Greeter", margin: {left: 0} } } },
+            caption_bar = { caption_label = { label = { text: "Web Greeter", margin: {left: 0} } }, windows_buttons = { max = <CrawradCaptionMax> {}, close = <CrawradCaptionClose> {} } },
             pass: {clear_color: (CRAWRAD_COLOR_FORM_BG)},
             body = <View> {
                 flow: Overlay,
@@ -481,6 +515,7 @@ live_design! {
                 width: 240, height: 20
                 label1_text = <Label> {
                     width: Fill, height: Fill
+                    padding: 0
                     text: "What is your name?"
                 }
             }
@@ -494,7 +529,7 @@ live_design! {
                     text: ""
                 }
             }
-            button1 = <Button> {
+            button1 = <CrawradButton> {
                 margin: {left: 280, top: 56}
                 width: 96, height: 32
                 text: "Greet"
@@ -504,24 +539,19 @@ live_design! {
                 width: 400, height: 20
                 label2_text = <Label> {
                     width: Fill, height: Fill
+                    padding: 0
                     text: ""
                 }
             }
-            label1_dim = <View> {
+            label1_dim = <CrawradDimLayer> {
                 margin: {left: 24, top: 24}
                 width: 240, height: 20
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
-            label2_dim = <View> {
+            label2_dim = <CrawradDimLayer> {
                 margin: {left: 24, top: 104}
                 width: 400, height: 20
-                visible: false
-                cursor: Arrow
-                show_bg: true
-                draw_bg: { color: #0000008c }
+                draw_bg: { color: (CRAWRAD_COLOR_FORM_BG) }
             }
                 crawrad_tooltip = <Tooltip> {
                     content: <View> {
@@ -529,7 +559,7 @@ live_design! {
                         <RoundedView> {
                             width: Fit, height: Fit,
                             padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },
-                            draw_bg: { color: #2b2d33, border_size: 1.0, border_color: #4a4d55, border_radius: 3.0 }
+                            draw_bg: { color: #2b2e31, border_size: 1.0, border_color: #4a4e52, border_radius: 3.0 }
                             tooltip_label = <Label> {
                                 width: Fit,
                                 draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }, color: #e4e5e8 }
@@ -551,20 +581,28 @@ pub struct App {
     pub form: FormMain,
     #[rust(true)]
     pub initial_sync: bool,
+    /// Who had the keyboard when the form was last told of it.
+    #[rust]
+    pub crawrad_active: Option<String>,
+    #[rust]
+    pub crawrad_places: Bounds,
     #[rust]
     pub crawrad_pointer: CrawradPointerRouter,
 }
 
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
+        self.place_controls(cx);
         self.ui.widget(id!(label1)).set_visible(cx, self.form.label1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(label1), self.form.label1.enabled);
         self.ui.widget(id!(label1_dim)).set_visible(cx, self.form.label1.visible && !self.form.label1.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.label1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.label1.font.size, self.form.label1.font.color) };
+            let face = if self.form.label1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.label1.font.name, self.form.label1.font.bold, self.form.label1.font.italic) };
             let text = self.ui.widget(id!(label1.label1_text));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
@@ -593,8 +631,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.edit1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.edit1.font.size, self.form.edit1.font.color) };
+            let face = if self.form.edit1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.edit1.font.name, self.form.edit1.font.bold, self.form.edit1.font.italic) };
             let text = self.ui.widget(id!(edit1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
@@ -623,13 +663,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.button1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.button1.font.size, self.form.button1.font.color) };
+            let face = if self.form.button1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.button1.font.name, self.form.button1.font.bold, self.form.button1.font.italic) };
             let text = self.ui.widget(id!(button1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.button1.parent_color { [0.0; 4] } else { self.form.button1.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(button1)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(button1)), rgba);
         }
         let btn = self.ui.button(id!(button1));
         if btn.text() != self.form.button1.text {
@@ -641,8 +683,10 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.label2.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.label2.font.size, self.form.label2.font.color) };
+            let face = if self.form.label2.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.label2.font.name, self.form.label2.font.bold, self.form.label2.font.italic) };
             let text = self.ui.widget(id!(label2.label2_text));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Plain);
         }
         {
@@ -669,7 +713,53 @@ impl App {
         crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));
         self.ui.redraw(cx);
     }
+    /// Puts each control where its `left`, `top`, `width` and `height` say,
+    /// after they followed the window and the control that holds them.
+    fn place_controls(&mut self, cx: &mut Cx) {
+        let mut boxes = [
+            [self.form.label1.left, self.form.label1.top, self.form.label1.width, self.form.label1.height],
+            [self.form.edit1.left, self.form.edit1.top, self.form.edit1.width, self.form.edit1.height],
+            [self.form.button1.left, self.form.button1.top, self.form.button1.width, self.form.button1.height],
+            [self.form.label2.left, self.form.label2.top, self.form.label2.width, self.form.label2.height],
+        ];
+        for moved in self.crawrad_places.follow(&mut boxes, &CRAWRAD_DESIGNED) {
+            let now = boxes[moved];
+            match moved {
+                0 => {
+                    [self.form.label1.left, self.form.label1.top, self.form.label1.width, self.form.label1.height] = now;
+                    place(cx, &self.ui.widget(id!(label1)), now);
+                    place(cx, &self.ui.widget(id!(label1_dim)), now);
+                }
+                1 => {
+                    [self.form.edit1.left, self.form.edit1.top, self.form.edit1.width, self.form.edit1.height] = now;
+                    place(cx, &self.ui.widget(id!(edit1)), now);
+                }
+                2 => {
+                    [self.form.button1.left, self.form.button1.top, self.form.button1.width, self.form.button1.height] = now;
+                    place(cx, &self.ui.widget(id!(button1)), now);
+                }
+                3 => {
+                    [self.form.label2.left, self.form.label2.top, self.form.label2.width, self.form.label2.height] = now;
+                    place(cx, &self.ui.widget(id!(label2)), now);
+                    place(cx, &self.ui.widget(id!(label2_dim)), now);
+                }
+                _ => {}
+            }
+        }
+    }
 }
+
+/// Where the design puts each control in its parent, and the edges it holds.
+const CRAWRAD_DESIGNED: [Designed; 4] = [
+    // label1
+    Designed { parent: None, bounds: [24.0, 24.0, 240.0, 20.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // edit1
+    Designed { parent: None, bounds: [24.0, 56.0, 240.0, 24.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // button1
+    Designed { parent: None, bounds: [280.0, 56.0, 96.0, 32.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // label2
+    Designed { parent: None, bounds: [24.0, 104.0, 400.0, 20.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+];
 
 pub struct FormMain {
     pub base: FormBase,
@@ -677,6 +767,7 @@ pub struct FormMain {
     pub edit1: Edit,
     pub button1: Button,
     pub label2: Label,
+    pub data: FormMainData,
 }
 
 impl std::ops::Deref for FormMain {
@@ -705,10 +796,11 @@ impl Default for FormMain {
     fn default() -> Self {
         Self {
             base: FormBase::new("Web Greeter", 640.0, 420.0),
-            label1: Label { visible: true, enabled: true, text: "What is your name?".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edit1".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            edit1: Edit { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            button1: Button { visible: true, enabled: true, text: "Greet".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            label2: Label { visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            label1: Label { left: 24.0, top: 24.0, width: 240.0, height: 20.0, visible: true, enabled: true, text: "What is your name?".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "edit1".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            edit1: Edit { left: 24.0, top: 56.0, width: 240.0, height: 24.0, visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: false, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taLeftJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            button1: Button { left: 280.0, top: 56.0, width: 96.0, height: 32.0, visible: true, enabled: true, text: "Greet".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            label2: Label { left: 24.0, top: 104.0, width: 400.0, height: 20.0, visible: true, enabled: true, text: "".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), alignment: "taLeftJustify".to_string(), layout: "tlTop".to_string(), word_wrap: false, auto_size: false, focus_control: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            data: Default::default(),
         }
     }
 }
@@ -757,15 +849,30 @@ impl AppMain for App {
         // takes the focus does not take the key as well.
         let crawrad_tab = [
             // TabOrder &[0]
-            (self.form.edit1.visible && self.form.edit1.enabled, false, self.ui.widget(id!(edit1))),
+            (self.form.edit1.visible && self.form.edit1.enabled, false, true, self.ui.widget(id!(edit1))),
             // TabOrder &[1]
-            (self.form.button1.visible && self.form.button1.enabled, false, self.ui.widget(id!(button1))),
+            (self.form.button1.visible && self.form.button1.enabled, false, false, self.ui.widget(id!(button1))),
         ];
         if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {
             return;
         }
         let text_box_key = crawrad_runtime_makepad::keys::text_box_enter(cx, &[], &[self.ui.widget(id!(edit1))], event);
         let event = text_box_key.as_ref().unwrap_or(event);
+        if let Event::Startup = event {
+            crawrad_runtime_makepad::caption::make_room(cx, &self.ui, dvec2(640.0, 420.0));
+        }
+        crawrad_runtime_makepad::window::keep_off_taskbar();
+        if let Event::WindowGeomChange(e) = event {
+            crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
+        // The form's controls follow the window by their Anchors.
+        if let Event::WindowGeomChange(e) = event {
+            let caption = self.ui.view(id!(caption_bar)).visible();
+            let size = crawrad_runtime_makepad::anchors::on_screen(&e.new_geom);
+            self.crawrad_places.form_grew(crawrad_runtime_makepad::anchors::grown(size, caption, dvec2(640.0, 420.0)));
+            self.place_controls(cx);
+            self.ui.redraw(cx);
+        }
         // ---- THE CONTROLS' POINTER, FOCUS AND KEYBOARD EVENTS --
         // Observed, not taken: the widgets still get this event below.
         {
@@ -774,6 +881,8 @@ impl AppMain for App {
             if self.form.edit1.enabled { rects.push((1usize, self.ui.widget(id!(edit1)).area().rect(cx))); }
             if self.form.button1.enabled { rects.push((2usize, self.ui.widget(id!(button1)).area().rect(cx))); }
             if self.form.label2.enabled { rects.push((3usize, self.ui.widget(id!(label2)).area().rect(cx))); }
+            let held = cx.fingers.first_mouse_button.is_some();
+            self.crawrad_pointer.check_press(event, held);
             let hits = self.crawrad_pointer.route(event, &rects);
             let mut called = false;
             for hit in &hits {
@@ -864,6 +973,13 @@ impl AppMain for App {
              // still take the focus on a click, so the form takes it back.
 
              crawrad_runtime_makepad::tab_order::release_disabled(cx, &crawrad_tab);
+        crawrad_runtime_makepad::tab_order::active_control(
+            cx,
+            &crawrad_tab,
+            &["edit1", "button1"],
+            &mut self.crawrad_active,
+            &mut self.form.base_mut().active_control,
+        );
         // the Cursor of the control under the pointer, or the form's
         if let Event::MouseMove(e) = event {
             let mut cursor: Option<&str> = None;

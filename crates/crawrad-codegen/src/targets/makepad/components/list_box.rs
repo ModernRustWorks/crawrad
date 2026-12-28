@@ -5,6 +5,7 @@
 //! the selection, and one question in `handle_actions` answers for any row.
 
 use super::codegen::{AppState, MakepadComponentCodegen};
+use super::util::FIELD_EDGE;
 use super::util::{
     self, FIELD_ENABLED, FIELD_ITEMS, FIELD_SELECTED, FIELD_SELECTION, FIELD_VISIBLE,
 };
@@ -206,6 +207,7 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
     let row = format!("{LIST_ROW_HEIGHT:.1}");
     Ok(format!(
         "            {name} = <CrawradListBox> {{\n\
+         \x20               {FIELD_EDGE}\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
          \x20               list = {{ row = {{ height: {row} }} row_selected = {{ height: {row} }} }}\n\

@@ -91,8 +91,18 @@ pub fn emit_default(node: &Node) -> String {
     format!("Panel {{ {body} }}")
 }
 
-pub fn emit_sync(_doc: &Document, _node: &Node, _field: &str) -> String {
-    String::new()
+pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
+    format!(
+        "        // its outline and corners, as the form holds them now\n\
+         \x20       crawrad_runtime_makepad::panel::set_border(\n\
+         \x20           cx,\n\
+         \x20           &self.ui.widget(id!({field})),\n\
+         \x20           self.form.{field}.border_width,\n\
+         \x20           self.form.{field}.corner_radius,\n\
+         \x20           self.form.{field}.border_color.to_f32(),\n\
+         \x20       );\n\
+         \x20       self.ui.label(id!({field}.label)).set_text(cx, &self.form.{field}.text);\n"
+    )
 }
 
 pub fn emit_actions(
@@ -106,6 +116,14 @@ pub fn emit_actions(
         let h_name = identificador(&h)?;
         code.push_str(&format!(
             "        if self.ui.view(id!({field})).finger_up(actions).is_some() {{\n\
+             \x20           self.form.{h_name}();\n\
+             \x20       }}\n"
+        ));
+    }
+    if let Some(h) = layout::handler(node, "on_show_form") {
+        let h_name = identificador(&h)?;
+        code.push_str(&format!(
+            "        if crawrad_runtime_makepad::pages::form_shown(&self.ui.widget(id!({field}.crawrad_page)), actions) {{\n\
              \x20           self.form.{h_name}();\n\
              \x20       }}\n"
         ));
@@ -127,11 +145,10 @@ pub fn emit_dsl(
     let caption = layout::text(node);
     let mut dsl = String::new();
     dsl.push_str(&format!(
-        "            {name} = <View> {{\n\
+        "            {name} = <CrawradFormPanel> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
          \x20               flow: Overlay\n\
-         \x20               show_bg: true\n\
          \x20               draw_bg: {{ color: {BACKGROUND} }}\n"
     ));
     // a View tests the pointer only with a `cursor` (makepad 1.0.0

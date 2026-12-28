@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
-use std::time::Instant;
+use std::process::{Child, Output, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::time::{Duration, Instant};
 
 pub use super::agent_profile::{
     AgentProfile, CLAUDE_MODELS, GEMINI_AGY_MODELS, ModelSource, ModelSpec, OPENAI_MODELS,
@@ -116,8 +117,7 @@ pub fn execute_invocation(
             })?;
     }
 
-    let output = child
-        .wait_with_output()
+    let output = output_within(child, ANSWER_LIMIT)
         .map_err(|e| format!("Failed to wait for `{}`: {e}", invocation.binary))?;
 
     let stdout_raw = String::from_utf8_lossy(&output.stdout).trim().to_string();
@@ -139,6 +139,50 @@ pub fn execute_invocation(
     } else {
         Ok(stdout_raw)
     }
+}
+
+/// How long an agent has to answer a question.
+const ANSWER_LIMIT: Duration = Duration::from_secs(300);
+/// How long it has to tell its version.
+const VERSION_LIMIT: Duration = Duration::from_secs(20);
+
+/// What `child` writes until it ends, when that is within `limit`; it is stopped
+/// otherwise. A program that waits for a sign in, or for a download, does not hold
+/// whoever asked for ever.
+fn output_within(mut child: Child, limit: Duration) -> Result<Output, String> {
+    let end = Instant::now() + limit;
+    let written = child.stdout.take().map(read_apart);
+    let complained = child.stderr.take().map(read_apart);
+    let all = |from: Option<Receiver<Vec<u8>>>| match from {
+        Some(from) => from.recv_timeout(end.saturating_duration_since(Instant::now())),
+        None => Ok(Vec::new()),
+    };
+    if let (Ok(stdout), Ok(stderr)) = (all(written), all(complained)) {
+        while Instant::now() < end {
+            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+                return Ok(Output {
+                    status,
+                    stdout,
+                    stderr,
+                });
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(format!("no answer in {} s", limit.as_secs()))
+}
+
+/// Reads `pipe` to its end in a thread of its own.
+fn read_apart(mut pipe: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
+    let (tell, told) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut all = Vec::new();
+        let _ = pipe.read_to_end(&mut all);
+        let _ = tell.send(all);
+    });
+    told
 }
 
 #[note("acp-acpflag")]
@@ -489,8 +533,13 @@ impl AcpConfig {
             let bin_path = resolve_binary_path(bin_name);
             let mut cmd = build_platform_command(&bin_path, &["--version".to_string()]);
             cmd.stdin(Stdio::null());
+            cmd.stdout(Stdio::piped());
+            cmd.stderr(Stdio::piped());
 
-            match cmd.output() {
+            let child = cmd.spawn().map_err(|e| {
+                format!("Agent executable `{bin_name}` ({provider}) not found or not in PATH: {e}")
+            })?;
+            match output_within(child, VERSION_LIMIT) {
                 Ok(out) if out.status.success() => {
                     let ver = String::from_utf8_lossy(&out.stdout).trim().to_string();
                     Ok(format!("🟢 Connected to `{provider}` ({ver}) · Ready"))
@@ -499,9 +548,7 @@ impl AcpConfig {
                     let err = String::from_utf8_lossy(&out.stderr);
                     Err(format!("`{bin_name}` returned error: {}", err.trim()))
                 }
-                Err(e) => Err(format!(
-                    "Agent executable `{bin_name}` ({provider}) not found or not in PATH: {e}"
-                )),
+                Err(e) => Err(format!("`{bin_name}` ({provider}): {e}")),
             }
         }
     }
@@ -515,12 +562,13 @@ impl AcpConfig {
         cmd.stdout(Stdio::piped());
         cmd.stderr(Stdio::piped());
 
-        let out = cmd.output().map_err(|e| {
+        let child = cmd.spawn().map_err(|e| {
             format!(
                 "Agent CLI `{binary}` not found at {}: {e}",
                 bin_path.display()
             )
         })?;
+        let out = output_within(child, VERSION_LIMIT).map_err(|e| format!("`{binary}`: {e}"))?;
 
         if !out.status.success() {
             let err = String::from_utf8_lossy(&out.stderr);

@@ -7,7 +7,9 @@ use crate::breadcrumb::{
     BREADCRUMB_GAP, CHEVRON_OVERLAP, CHEVRON_PADS, CHEVRON_TIP, breadcrumb_layout, chevron_layout,
 };
 use crate::canvas::Brush;
+use crate::components::comum::{LINK, MAKEPAD_BORDER, MAKEPAD_TEXT, faded};
 use crate::components::{ComponentDrawing, Scene};
+use crate::faces::Face;
 use crawrad_note::note;
 
 #[note("components-breadcrumb-class")]
@@ -19,6 +21,10 @@ pub struct Drawing;
 impl ComponentDrawing for Drawing {
     fn class_name(&self) -> &'static str {
         CLASS
+    }
+
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
@@ -120,7 +126,7 @@ impl ComponentDrawing for Drawing {
                     let fg = if is_current {
                         [1.0, 1.0, 1.0, alpha]
                     } else {
-                        [0.804, 0.839, 0.957, alpha]
+                        [0.875, 0.882, 0.894, alpha] // over a block of its own colour
                     };
                     p.write(text_r, it, fg, false);
                 }
@@ -131,9 +137,9 @@ impl ComponentDrawing for Drawing {
         let sep_w = p.measure(&separator).x as f32;
         let positions = breadcrumb_layout(&widths, sep_w, BREADCRUMB_GAP);
 
-        let link_fg = [0.537, 0.706, 0.980, alpha]; // #89b4fa
-        let current_fg = [0.804, 0.839, 0.957, alpha]; // #cdd6f4
-        let sep_fg = [0.424, 0.439, 0.525, alpha]; // #6c7086
+        let link_fg = faded(p.page_pick(LINK), alpha);
+        let current_fg = faded(MAKEPAD_TEXT, alpha);
+        let sep_fg = faded(MAKEPAD_BORDER, alpha);
 
         let count = items.len();
         p.with_clip(r, |p| {
@@ -148,7 +154,12 @@ impl ComponentDrawing for Drawing {
                     pos: dvec2(r.pos.x + x as f64, r.pos.y),
                     size: dvec2(w as f64, r.size.y),
                 };
-                p.write(seg_r, it, fg, false);
+                if is_last {
+                    // the app writes where one is in bold
+                    p.with_face(Face::Bold, |p| p.write(wider(seg_r), it, fg, false));
+                } else {
+                    p.write(seg_r, it, fg, false);
+                }
 
                 if !is_last {
                     let sep_x = x + w + BREADCRUMB_GAP;
@@ -162,5 +173,13 @@ impl ComponentDrawing for Drawing {
                 }
             }
         });
+    }
+}
+
+/// `r` with room for the bold face, which is wider than the one measured.
+fn wider(r: Rect) -> Rect {
+    Rect {
+        size: dvec2(r.size.x * 1.2, r.size.y),
+        ..r
     }
 }

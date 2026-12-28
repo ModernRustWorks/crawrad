@@ -5,6 +5,8 @@
 //! the generated `App` remembers what is shown so the bytes are decoded only
 //! when the picture changes. `stretch` / `proportional` / `center` choose the
 //! fit and the alignment from the design values.
+//! The box flows `Overlay`: in `Flow::Right` Makepad does not move an Image
+//! that narrowed itself while drawing, so `center` left it top-left (#399).
 
 use super::codegen::{AppState, MakepadComponentCodegen};
 use super::util;
@@ -50,9 +52,13 @@ impl MakepadComponentCodegen for ImageCodegen {
 
     fn app_state(&self, _node: &Node, field: &str) -> Result<Option<AppState>, crate::Erro> {
         Ok(Some(AppState {
-            uses: "use crawrad_runtime_makepad::picture::Shown as CrawradPictureShown;\n"
+            uses: "use crawrad_runtime_makepad::picture::Shown as CrawradPictureShown;\n\
+                   use crawrad_runtime_makepad::picture::FrameShown as CrawradFrameShown;\n"
                 .to_string(),
-            field: format!("    #[rust]\n    pub {field}_shown: CrawradPictureShown,\n"),
+            field: format!(
+                "    #[rust]\n    pub {field}_shown: CrawradPictureShown,\n\
+                 \x20   #[rust]\n    pub {field}_frame: CrawradFrameShown,\n"
+            ),
             handle: String::new(),
         }))
     }
@@ -90,7 +96,11 @@ pub fn emit_default(node: &Node) -> String {
 
 pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
     format!(
-        "        crawrad_runtime_makepad::picture::show(cx, &self.ui, id!({field}), self.form.{field}.picture.bytes(), &mut self.{field}_shown);\n\
+        "        crawrad_runtime_makepad::picture::show_frame(cx, &self.ui, id!({field}), self.form.{field}.picture.frame(), &mut self.{field}_frame, &mut self.{field}_shown);\n\
+         \x20       if self.form.{field}.picture.frame().is_none() {{\n\
+         \x20           crawrad_runtime_makepad::picture::show(cx, &self.ui, id!({field}), self.form.{field}.picture.bytes(), &mut self.{field}_shown);\n\
+         \x20       }}\n\
+         \x20       crawrad_runtime_makepad::picture::round(cx, &self.ui, id!({field}), self.form.{field}.corner_radius);\n\
          \x20       let _ = (\n\
          \x20           self.form.{field}.visible,\n\
          \x20           self.form.{field}.enabled,\n\
@@ -121,8 +131,8 @@ pub fn emit_dsl(node: &Node, x: f32, y: f32, w: f32, h: f32) -> Result<String, c
         "            {name} = <View> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
-         \x20               align: {align}\n\
-         \x20               img = <Image> {{ {size}, fit: {fit} }}\n\
+         \x20               flow: Overlay, align: {align}\n\
+         \x20               img = <CrawradPicture> {{ {size}, fit: {fit} }}\n\
          \x20           }}\n"
     ));
     Ok(dsl)

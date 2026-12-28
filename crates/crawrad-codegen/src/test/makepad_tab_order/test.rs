@@ -30,7 +30,7 @@ fn call() -> String {
     let d = form();
     let r = crawrad_registry::Registry::builtin();
     let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
-    tab_key_call(&r, &d, &emitted).unwrap()
+    tab_key_call(&r, &d, &emitted, false).unwrap()
 }
 
 #[test]
@@ -57,10 +57,44 @@ fn a_container_is_no_stop() {
 }
 
 #[test]
+fn the_active_control_is_named_in_the_order_of_the_stops() {
+    let d = form();
+    let r = crawrad_registry::Registry::builtin();
+    let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
+    let (code, field) = active_control_call(&r, &d, &emitted).unwrap();
+    assert!(code.contains(r#"&["right", "inner", "left"]"#), "{code}");
+    assert!(field.contains("crawrad_active: Option<String>"));
+    assert_eq!(
+        active_control_call(&r, &d, &[]).unwrap(),
+        (String::new(), "")
+    );
+}
+
+/// **A form that hears `OnExit` hears it also when its own code leaves the
+/// keyboard with nobody.**
+#[test]
+fn leaving_the_keyboard_reaches_the_focus_events() {
+    let d = form();
+    let r = crawrad_registry::Registry::builtin();
+    let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
+    let (code, _) = active_control_call(&r, &d, &emitted).unwrap();
+    let told = and_leave(&code);
+    assert!(
+        told.starts_with("        if crawrad_runtime_makepad::"),
+        "{told}"
+    );
+    assert!(
+        told.contains(") {\n            self.crawrad_focus.leave();\n        }\n"),
+        "{told}"
+    );
+    assert_eq!(and_leave(""), "");
+}
+
+#[test]
 fn a_form_with_no_control_that_takes_the_focus_has_no_call() {
     let d = Document::new("form_main", "Form");
     let r = crawrad_registry::Registry::builtin();
-    assert_eq!(tab_key_call(&r, &d, &[]).unwrap(), "");
+    assert_eq!(tab_key_call(&r, &d, &[], false).unwrap(), "");
 }
 
 #[test]
@@ -102,7 +136,7 @@ fn page_control_with_tab_stop_enters_tab_order_addressing_active_tab() {
     d.add_child("page_control1", t2).unwrap();
 
     let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
-    let code = tab_key_call(&r, &d, &emitted).unwrap();
+    let code = tab_key_call(&r, &d, &emitted, false).unwrap();
 
     let at_edit = code.find("id!(edit1)").expect("edit in tab stops");
     let at_pc = code
@@ -146,7 +180,7 @@ fn page_control_with_tab_stop_false_has_no_stop() {
     d.add_child("page_control1", t1).unwrap();
 
     let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
-    let code = tab_key_call(&r, &d, &emitted).unwrap();
+    let code = tab_key_call(&r, &d, &emitted, false).unwrap();
     assert!(
         !code.contains("page_control1"),
         "no stop when tab_stop is false"
@@ -172,11 +206,38 @@ fn a_form_with_no_stop_reads_no_list() {
     let d = form();
     let r = crawrad_registry::Registry::builtin();
     assert!(
-        tab_key_call(&r, &d, &[]).unwrap().is_empty(),
+        tab_key_call(&r, &d, &[], false).unwrap().is_empty(),
         "no stop declares no list"
     );
     assert!(
         release_disabled_call(&r, &d, &[]).is_empty(),
         "and nothing may read a list that was never declared"
     );
+}
+
+/// Tab and the form's code bring the keyboard with the text selected, to be typed over;
+/// a `Memo` keeps its caret.
+#[test]
+fn a_field_of_one_line_comes_with_its_text_selected() {
+    let r = crawrad_registry::Registry::builtin();
+    let mut d = Document::new("form_main", "Form");
+    for class in ["Edit", "MaskEdit", "SpinEdit", "Memo", "Button"] {
+        let at = Rect::new(0.0, 0.0, 90.0, 30.0);
+        let node = r
+            .instantiate(class, class.to_lowercase().as_str(), at)
+            .unwrap();
+        d.add_child("form_main", node).unwrap();
+    }
+    let emitted: Vec<&Node> = d.nodes.values().filter(|n| n.id != d.root).collect();
+    let code = tab_key_call(&r, &d, &emitted, false).unwrap();
+    let selects = |name: &str| {
+        let on = format!("self.form.{name}.visible && self.form.{name}.enabled, ");
+        let line = code.lines().find(|line| line.contains(&on));
+        let line = line.unwrap_or_else(|| panic!("`{name}` is no stop: {code}"));
+        line.split(", ").nth(2) == Some("true")
+    };
+    for name in ["edit", "maskedit", "spinedit"] {
+        assert!(selects(name), "{name}: {code}");
+    }
+    assert!(!selects("memo") && !selects("button"), "{code}");
 }

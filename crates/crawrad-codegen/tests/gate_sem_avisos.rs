@@ -481,6 +481,7 @@ fn cargo(destino: &Path, args: &[&str]) -> (bool, String) {
     let saida = Command::new(env!("CARGO"))
         .args(args)
         .env_remove("CARGO_TARGET_DIR")
+        .envs(comum::gate_target_env(destino))
         .env_remove("RUSTFLAGS")
         .current_dir(destino)
         .output()
@@ -820,6 +821,76 @@ fn the_makepad_project_is_born_without_a_warning() {
     );
 }
 
+/// A Makepad project that ships languages compiles clean: the form's
+/// `set_language`, the start line and the title bar's sync, with the
+/// generated `src/locales.rs` and `sys-locale` (#414).
+#[test]
+#[ignore = "builds a real project; run with --ignored"]
+fn a_translated_makepad_project_is_born_clean() {
+    let dest: PathBuf =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/gate-translated-makepad/app");
+    prepare_makepad_project(&dest);
+    let (ok, out) = cargo(&dest, &["add", "sys-locale@0.3", "--offline"]);
+    if !ok {
+        let (ok, online) = cargo(&dest, &["add", "sys-locale@0.3"]);
+        assert!(ok, "the `cargo add` of sys-locale failed:\n{out}\n{online}");
+    }
+    limpar_src(&dest);
+
+    let mut doc = form("form_main");
+    let root = doc.root.clone();
+    doc.node_mut(&root).expect("the root").set_text("Studio");
+    let mut button = Node::new("btn_ok", "Button");
+    button.set_name("btn_ok");
+    button.set_rect(Rect::new(10.0, 10.0, 80.0, 24.0));
+    button.set_text("OK \"now\"");
+    doc.add_child("form_main", button).expect("the button");
+
+    let files = {
+        let _scope = crawrad_codegen::LocalesScope::new(true);
+        crawrad_codegen::GeradorMakepad
+            .gerar(&doc, "gate_limpo", &Registry::builtin())
+            .expect("generate the translated form")
+    };
+    crawrad_codegen::escrever(&dest, &files).expect("write the project");
+    let locales = crawrad_codegen::locales::locales_module(&[(
+        "pt-BR".to_string(),
+        vec![
+            (
+                "form_main.btn_ok.text".to_string(),
+                "Agora \"ok\" — ç".to_string(),
+                "OK \"now\"".to_string(),
+            ),
+            (
+                "form_main.form_main.text".to_string(),
+                "Estúdio".to_string(),
+                "Studio".to_string(),
+            ),
+        ],
+    )]);
+    std::fs::write(dest.join("src/locales.rs"), locales).expect("write src/locales.rs");
+    let main_rs = dest.join("src/main.rs");
+    let main = std::fs::read_to_string(&main_rs).expect("the main");
+    // where the project generator puts it: before `fn main()`
+    let main = main.replacen("fn main()", "mod locales;\n\nfn main()", 1);
+    std::fs::write(&main_rs, main).expect("mod locales");
+
+    let designer =
+        std::fs::read_to_string(dest.join("src/form_main.designer.rs")).expect("designer");
+    assert!(
+        designer.contains("pub fn set_language(&mut self, lang: &str)")
+            && designer.contains("\"form_main.btn_ok.text\"")
+            && designer.contains("crawrad_runtime::language::current()"),
+        "the Makepad form does not carry its languages:\n{designer}"
+    );
+
+    let (ok, out) = cargo(&dest, &["clippy", "--all-targets", "--", "-D", "warnings"]);
+    assert!(
+        ok,
+        "the translated Makepad project was born with a warning:\n{out}"
+    );
+}
+
 /// Two forms in one Makepad project: the main one hosts the screens, the other
 /// is pushed over it. Neither may be born with a warning, and a `push` written
 /// by the user must resolve from the main form's module.
@@ -833,7 +904,14 @@ fn a_two_form_makepad_project_is_born_without_a_warning() {
     prepare_makepad_project(&dest);
     limpar_src(&dest);
     let reg = Registry::builtin();
-    let main = form("form_main");
+    let mut main = form("form_main");
+    let main_root = main.root.clone();
+    for (class, name) in [("Panel", "pnl_page"), ("Edit", "edit1")] {
+        let node = reg
+            .instantiate(class, name, Rect::new(8.0, 8.0, 90.0, 30.0))
+            .expect("the catalog instantiates");
+        main.add_child(&main_root, node).expect("enters");
+    }
     let mut order = form("form_order");
     let order_root = order.root.clone();
     order
@@ -879,7 +957,8 @@ fn a_two_form_makepad_project_is_born_without_a_warning() {
     let mut code = std::fs::read_to_string(&user).expect("the user's file");
     code.push_str(
         "\nimpl FormMain {\n    pub fn open_order(&mut self) {\n        \
-         crate::form_order_designer::FormOrder::default().push();\n    }\n}\n",
+         crate::form_order_designer::FormOrder::default().push();\n        \
+         crate::form_order_designer::FormOrder::default().show_in(\"pnl_page\");\n    }\n}\n",
     );
     std::fs::write(&user, code).expect("writes");
     // Only compiled: `open_order` is wired to nothing here, and rustc says so.
@@ -948,9 +1027,9 @@ fn the_derived_makepad_form_draws_the_base_and_builds_clean() {
 
     let designer = std::fs::read_to_string(dest.join("src/form_child.designer.rs")).unwrap();
     for widget in [
-        "btn_save = <Button>",
+        "btn_save = <CrawradButton>",
         "lbl_status = <View>",
-        "btn_extra = <Button>",
+        "btn_extra = <CrawradButton>",
     ] {
         assert_eq!(designer.matches(widget).count(), 1, "{widget} drawn once");
     }
@@ -973,7 +1052,7 @@ fn the_derived_makepad_form_draws_the_base_and_builds_clean() {
         }
     }
     let designer = std::fs::read_to_string(dest.join("src/form_child.designer.rs")).unwrap();
-    assert_eq!(designer.matches("btn_save = <Button>").count(), 1);
+    assert_eq!(designer.matches("btn_save = <CrawradButton>").count(), 1);
     let (ok, out) = cargo(&dest, &["clippy", "--all-targets", "--", "-D", "warnings"]);
     assert!(ok, "the overriding Makepad form must build clean:\n{out}");
 }
@@ -1041,7 +1120,7 @@ fn a_three_level_makepad_chain_builds_clean() {
     std::fs::write(&main, text.replacen("mod form_c;", mods, 1)).expect("main.rs");
 
     let designer = std::fs::read_to_string(dest.join("src/form_c.designer.rs")).unwrap();
-    for widget in ["btn_save = <Button>", "lbl_status = <View>"] {
+    for widget in ["btn_save = <CrawradButton>", "lbl_status = <View>"] {
         assert_eq!(
             designer.matches(widget).count(),
             1,

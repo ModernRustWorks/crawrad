@@ -2,6 +2,7 @@
 
 use makepad_widgets::*;
 
+use crate::components::comum::{MAKEPAD_BORDER, MAKEPAD_TEXT};
 use crate::list::ListLook;
 
 live_design! {
@@ -25,10 +26,11 @@ live_design! {
     pub CrawradPaginationBase = {{CrawradPagination}} {}
 
     pub CrawradPagination = <CrawradPaginationBase> {
+        light_page: (CRAWRAD_LIGHT_PAGE),
         width: Fill, height: Fill,
         draw_cell: {
             color: #00000000,
-            border_color: (CRAWRAD_COLOR_SCROLL_BORDER)
+            border_color: (CRAWRAD_COLOR_BORDER)
         }
         draw_cell_current: {
             color: #3a598c,
@@ -265,6 +267,9 @@ pub struct CrawradPagination {
     draw_current: DrawText,
     #[live]
     draw_disabled: DrawText,
+    /// 1 on the light page (`CRAWRAD_LIGHT_PAGE`), for the colours picked while drawing.
+    #[live]
+    light_page: f32,
     #[rust]
     page_count: usize,
     #[rust]
@@ -287,6 +292,7 @@ pub struct CrawradPagination {
     linked: bool,
     #[rust]
     phone: bool,
+    #[area]
     #[rust]
     area: Area,
     /// Font size, text colour and background colour from the Inspector;
@@ -466,8 +472,8 @@ impl Widget for CrawradPagination {
         }
 
         let mut current_fg = vec4(1.0, 1.0, 1.0, alpha);
-        let mut normal_fg = vec4(0.804, 0.839, 0.957, alpha); // #cdd6f4
-        let disabled_fg = vec4(0.424, 0.439, 0.525, alpha); // #6c7086
+        let mut normal_fg = crate::page_vec4(self.light_page, MAKEPAD_TEXT, alpha);
+        let disabled_fg = crate::page_vec4(self.light_page, MAKEPAD_BORDER, alpha);
 
         if look.text[3] > 0 {
             let custom_fg = vec4(
@@ -672,7 +678,16 @@ impl CrawradPagination {
 crate::palette::palette_glue!(CrawradPaginationRef, enabled);
 
 impl crate::palette::TakesLook for CrawradPagination {
-    fn take_look(&mut self, _cx: &mut Cx, look: ListLook) {
+    fn take_look(&mut self, cx: &mut Cx, look: ListLook) {
+        crate::faces::dress(
+            cx,
+            look.face,
+            [
+                &mut self.draw_text,
+                &mut self.draw_current,
+                &mut self.draw_disabled,
+            ],
+        );
         if look.font_size > 0.0 {
             self.draw_text.text_style.font_size = look.font_size;
             self.draw_current.text_style.font_size = look.font_size;

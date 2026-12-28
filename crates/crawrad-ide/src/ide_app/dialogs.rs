@@ -21,8 +21,6 @@ pub(crate) use exit::AfterSaving;
 pub mod about;
 #[path = "dialogs/environment.rs"]
 pub mod environment;
-#[path = "dialogs/fields.rs"]
-mod fields;
 #[path = "dialogs/icons.rs"]
 mod icons;
 #[path = "dialogs/imagelist.rs"]

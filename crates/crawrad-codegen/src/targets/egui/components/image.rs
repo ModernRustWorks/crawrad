@@ -55,7 +55,7 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                           size = if self.{nome}.proportional {{ size * fit.x.min(fit.y) }} else {{ r.size() }};\n\
          \x20                       }}\n\
          \x20                       let at = if self.{nome}.center {{ r.center() - size / 2.0 }} else {{ r.min }};\n\
-         \x20                       let mut image = egui::Image::new((tex.id(), size));\n\
+         \x20                       let mut image = egui::Image::new((tex.id(), size)).corner_radius(self.{nome}.corner_radius as f32);\n\
          \x20                       if !self.{nome}.transparent {{\n\
          \x20                           image = image.bg_fill(ui.visuals().extreme_bg_color);\n\
          \x20                       }}\n\

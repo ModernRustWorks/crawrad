@@ -29,8 +29,9 @@ enum CrawradPointer {
     /// A second click on the same control within
     /// [`CRAWRAD_DOUBLE_CLICK_SECONDS`].
     DblClick,
-    /// The wheel turned with the pointer over the control.
-    Wheel,
+    /// The wheel turned with the pointer over the control, by
+    /// [`crawrad_wheel_delta`].
+    Wheel(i32),
 }
 
 /// What a control gets from the focus and the keyboard.
@@ -52,8 +53,8 @@ enum CrawradRaw {
     /// Where, the button, and whether it was over this form.
     Release(egui::Pos2, egui::PointerButton, bool),
     Move(egui::Pos2),
-    /// The wheel turned with the pointer here.
-    Wheel(egui::Pos2),
+    /// The wheel turned with the pointer here, by [`crawrad_wheel_delta`].
+    Wheel(egui::Pos2, i32),
     /// The pointer left the form.
     Gone,
     /// A key, and whether it went down.
@@ -135,9 +136,9 @@ impl CrawradControlRouter {
                 } => vec![CrawradRaw::Release(*pos, *button, on_form(*pos))],
                 egui::Event::PointerMoved(pos) if on_form(*pos) => vec![CrawradRaw::Move(*pos)],
                 egui::Event::PointerMoved(_) | egui::Event::PointerGone => vec![CrawradRaw::Gone],
-                egui::Event::MouseWheel { .. } => hover
+                egui::Event::MouseWheel { unit, delta, .. } => hover
                     .filter(|p| on_form(*p))
-                    .map(CrawradRaw::Wheel)
+                    .map(|p| CrawradRaw::Wheel(p, crawrad_wheel_delta(*unit, delta.y)))
                     .into_iter()
                     .collect(),
                 egui::Event::Key { key, pressed, .. } => vec![CrawradRaw::Key(*key, *pressed)],
@@ -251,9 +252,9 @@ impl CrawradControlRouter {
                     pointer.push((c, CrawradPointer::Move, local(c, p)));
                 }
             }
-            CrawradRaw::Wheel(p) => {
-                if let Some(c) = under(p) {
-                    pointer.push((c, CrawradPointer::Wheel, local(c, p)));
+            CrawradRaw::Wheel(p, delta) => {
+                if let Some(c) = under(p).filter(|_| delta != 0) {
+                    pointer.push((c, CrawradPointer::Wheel(delta), local(c, p)));
                 }
             }
             CrawradRaw::Gone => {
@@ -294,6 +295,26 @@ impl CrawradControlRouter {
     }
 }
 // [CRAWRAD:FIM control_router]
+
+// [CRAWRAD:INICIO wheel_delta]
+
+/// How far the wheel turned, as `OnMouseWheel` tells it: 120 a notch, more than
+/// zero away from the user. A step of a trackpad smaller than one still counts
+/// as one.
+fn crawrad_wheel_delta(unit: egui::MouseWheelUnit, away: f32) -> i32 {
+    // a notch is one line, and egui scrolls 40 points for a line
+    let notches = match unit {
+        egui::MouseWheelUnit::Line => away,
+        egui::MouseWheelUnit::Point => away / 40.0,
+        egui::MouseWheelUnit::Page => away * 10.0,
+    };
+    if notches == 0.0 {
+        return 0;
+    }
+    let delta = notches * 120.0;
+    (delta.abs().max(1.0).round() * delta.signum()) as i32
+}
+// [CRAWRAD:FIM wheel_delta]
 
 // [CRAWRAD:INICIO size_watch]
 

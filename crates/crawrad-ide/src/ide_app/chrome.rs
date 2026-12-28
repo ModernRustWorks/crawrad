@@ -254,6 +254,7 @@ impl IdeApp {
             Aberto::Painel { painel, .. } => menu::panel_rows(painel, ctx),
             Aberto::SettingsRail => menu::settings_rail_rows(ctx),
             Aberto::EditorMore => menu::editor_more_rows(ctx),
+            Aberto::UnseenTabs => self.unseen_tabs.clone(),
             Aberto::RunMenu => menu::run_menu_rows(
                 ctx,
                 self.esquema_teclado,
@@ -344,7 +345,8 @@ impl IdeApp {
         let height = |rows: &[menu::Row]| {
             menu::panel_height(rows, MENU_ROW_HEIGHT, MENU_SEPARATOR_HEIGHT, MENU_PADDING)
         };
-        let altura = height(&comandos);
+        let mut altura = height(&comandos);
+        let janela = self.ui.area().rect(cx);
         let (x, y) = match aberto {
             Aberto::Barra(m) => {
                 let x = self.menu_button(m).area().rect(cx).pos.x;
@@ -375,17 +377,17 @@ impl IdeApp {
                     .rect(cx);
                 (rect.pos.x, rect.pos.y - altura - 2.0)
             }
-            // The More Actions (...) menu of the editor tabs.
-            Aberto::EditorMore => {
-                let p_des = self.painel(Panel::Design);
-                let rect = p_des
-                    .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
-                    .button(id!(button))
-                    .area()
-                    .rect(cx);
-                let x = rect.pos.x + rect.size.x - MENU_WIDTH;
+            // The menus of the two buttons at the end of the tabs, under each.
+            Aberto::EditorMore | Aberto::UnseenTabs => {
+                let button = match aberto {
+                    Aberto::EditorMore => id!(btn_editor_more),
+                    _ => id!(btn_editor_tabs),
+                };
+                let rect = self.tabs_button(button).area().rect(cx);
                 let y = rect.pos.y + rect.size.y + 2.0;
-                (x, y)
+                // More tabs than the window is high: the list scrolls
+                altura = altura.min(janela.pos.y + janela.size.y - y);
+                (rect.pos.x + rect.size.x - MENU_WIDTH, y)
             }
             Aberto::RunMenu => {
                 let play = self.ui.widget(id!(top_titlebar.btn_play)).area().rect(cx);
@@ -414,7 +416,6 @@ impl IdeApp {
                 (rect.pos.x, bar.pos.y + bar.size.y)
             }
         };
-        let janela = self.ui.area().rect(cx);
         let place = |panel: &WidgetRef, cx: &mut Cx, (x, y): (f64, f64), h: f64| {
             let x = x.min((janela.pos.x + janela.size.x - MENU_WIDTH).max(janela.pos.x));
             let y = y.min((janela.pos.y + janela.size.y - h).max(janela.pos.y));
@@ -523,6 +524,9 @@ impl IdeApp {
                     self.design_locale = None;
                 }
             }
+            if menu == Aberto::UnseenTabs {
+                self.unseen_tabs = self.unseen_tab_rows(cx);
+            }
             if menu == Aberto::RunOnMenu {
                 self.android_run.refresh_targets();
             }
@@ -587,12 +591,9 @@ impl IdeApp {
         let painel = self.ui.widget(id!(menu_popup)).area().rect(cx);
         let submenu = self.ui.widget(id!(menu_sub_popup)).area().rect(cx);
         let btn_settings = self.ui.button(id!(rail_settings.button)).area().rect(cx);
-        let btn_more = self
-            .painel(Panel::Design)
-            .widget(id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more))
-            .button(id!(button))
-            .area()
-            .rect(cx);
+        let on_tabs = [id!(btn_editor_more), id!(btn_editor_tabs)]
+            .into_iter()
+            .any(|b| self.tabs_button(b).area().rect(cx).contains(p));
         let btn_language = self
             .ui
             .widget(id!(top_titlebar.btn_preview_menu))
@@ -602,7 +603,7 @@ impl IdeApp {
             || painel.contains(p)
             || (self.open_submenu.is_some() && submenu.contains(p))
             || btn_settings.contains(p)
-            || btn_more.contains(p)
+            || on_tabs
             || btn_language.contains(p)
     }
 
@@ -701,29 +702,10 @@ impl IdeApp {
     }
 
     pub(crate) fn measured_toolbox_rects(&self, cx: &Cx) -> Vec<(usize, [f64; 4])> {
-        // Prefer rects captured during the draw loop if available.
-        if !self.toolbox_rects.is_empty() {
-            return (self.toolbox_rects.iter())
-                .filter(|(_, r)| r.size.x > 0.0 && r.size.y > 0.0)
-                .map(|(i, r)| (*i, xywh(*r)))
-                .collect();
-        }
-        // Fallback for when reading occurs before a full draw frame has completed:
-        // inspect items already instantiated in the portal list.
-        let list = self
-            .painel(Panel::Components)
-            .portal_list(id!(toolbox_palette.toolbox_list));
-        let rows = self.linhas_da_paleta();
-        let mut rects = Vec::new();
-        for i in 0..rows.len() {
-            if let Some((_, item)) = list.get_item(i) {
-                let r = item.area().rect(cx);
-                if r.size.x > 0.0 && r.size.y > 0.0 {
-                    rects.push((i, xywh(r)));
-                }
-            }
-        }
-        rects
+        let panel = self.painel(Panel::Components);
+        let list = panel.portal_list(id!(toolbox_palette.toolbox_list));
+        let count = self.linhas_da_paleta().len();
+        crawrad_runtime_makepad::segment_list::drawn_rects(cx, &list, count, &self.toolbox_rects)
     }
 
     #[note("ide-app-chrome-ideapp-toolbox-json")]
@@ -746,26 +728,10 @@ impl IdeApp {
     }
 
     pub(crate) fn measured_inspector_rects(&self, cx: &Cx) -> Vec<(usize, [f64; 4])> {
-        if !self.inspector_rects.is_empty() {
-            return (self.inspector_rects.iter())
-                .filter(|(_, r)| r.size.x > 0.0 && r.size.y > 0.0)
-                .map(|(i, r)| (*i, xywh(*r)))
-                .collect();
-        }
-        let list = self
-            .painel(Panel::Inspector)
-            .portal_list(id!(inspector_panel.inspector_list));
-        let rows = self.linhas_do_inspector();
-        let mut rects = Vec::new();
-        for i in 0..rows.len() {
-            if let Some((_, item)) = list.get_item(i) {
-                let r = item.area().rect(cx);
-                if r.size.x > 0.0 && r.size.y > 0.0 {
-                    rects.push((i, xywh(r)));
-                }
-            }
-        }
-        rects
+        let panel = self.painel(Panel::Inspector);
+        let list = panel.portal_list(id!(inspector_panel.inspector_list));
+        let count = self.linhas_do_inspector().len();
+        crawrad_runtime_makepad::segment_list::drawn_rects(cx, &list, count, &self.inspector_rects)
     }
 
     pub(crate) fn inspector_json(&self, cx: &Cx) -> serde_json::Value {

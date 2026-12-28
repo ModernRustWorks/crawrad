@@ -146,6 +146,7 @@ pub fn view_read_message(name: &str) -> Option<&'static str> {
         "editor.get_hover" => Some("Hover card read."),
         "view.get_dialog" => Some("Dialog read."),
         "view.get_status_bar" => Some("Status bar read."),
+        "view.get_problems" => Some("Problems read."),
         "view.get_flow" => Some("Flow read."),
         "view.get_terminal" => Some("Terminal read."),
         "terminal.send" => Some("Typed into the terminal."),
@@ -177,6 +178,14 @@ pub fn view_read_message(name: &str) -> Option<&'static str> {
 /// Formats the success envelope for a read-only view inspection tool call.
 pub fn view_read_result(name: &str, answer: Value) -> Option<ToolCallResult> {
     let said = view_read_message(name)?;
+    // what the terminal did not type is a refusal, with its own why (#392)
+    if name == "terminal.send" && answer.get("sent") == Some(&json!(false)) {
+        let why = answer
+            .get("error")
+            .and_then(Value::as_str)
+            .unwrap_or("nothing was typed");
+        return Some(ToolCallResult::error_text("terminal-not-sent", why));
+    }
     if name == "view.set_toolbox_filter" || name == "terminal.send" {
         return Some(ToolCallResult::success_json(answer, said));
     }

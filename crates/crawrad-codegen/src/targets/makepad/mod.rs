@@ -7,6 +7,7 @@ pub mod action_link;
 pub mod actions;
 pub mod anchors;
 pub mod binding;
+pub mod caption_bar;
 pub mod components;
 pub mod control_events;
 pub mod cursor;
@@ -14,6 +15,7 @@ pub mod dataset_fields;
 pub mod declarado;
 pub mod drawing;
 pub mod form_hint;
+mod language;
 /// **Bar geometry, read from the SAME file the designer canvas reads.**
 ///
 /// Not a crate dependency — it is the path, just like the
@@ -103,12 +105,15 @@ impl Gerador for GeradorMakepad {
         doc: &Document,
         ctx: &crate::ProjectGeneration<'_>,
     ) -> Result<Vec<Arquivo>, Erro> {
-        let base = crate::resolve_bases(ctx.bases);
-        let base = base.as_ref();
-        let raiz = doc.node(&doc.root).ok_or(Erro::SemRaiz)?;
         // Every property and event against its class's catalog entry,
         // before planning — whatever path the document came by.
         crawrad_registry::class_property::check(doc, ctx.registry)?;
+        let written = doc;
+        let heirs = crate::heirs::Translated::new(doc, ctx.bases, ctx.registry);
+        let doc = heirs.doc.as_ref();
+        let base = crate::resolve_bases(&heirs.bases);
+        let base = base.as_ref();
+        let raiz = doc.node(&doc.root).ok_or(Erro::SemRaiz)?;
         let form_name = identificador(raiz.name())?;
         let tipo = crate::tipo_do_form(&form_name);
         let is_main = form_name == ctx.project_forms.main;
@@ -173,7 +178,7 @@ impl Gerador for GeradorMakepad {
                     root: raiz,
                     form_type: &tipo,
                     emitted: &emitidos,
-                    bases: ctx.bases,
+                    bases: &heirs.bases,
                     is_base: ctx.is_base,
                     is_main,
                     secondary_forms: &secondary_forms,
@@ -190,7 +195,7 @@ impl Gerador for GeradorMakepad {
                 base.map(|b| (b, doc)),
             )?,
         ]);
-        crate::stamp::stamp_project(&mut files, self.alvo(), doc, ctx.project_forms)?;
+        crate::stamp::stamp_project(&mut files, self.alvo(), written, ctx.project_forms)?;
         Ok(files)
     }
 }

@@ -717,6 +717,19 @@ pub fn editor_more_rows(ctx: &Context) -> Vec<Row> {
     ]
 }
 
+/// The open tabs that do not fit in the strip above the editor. Each of `tabs` has its place
+/// in the strip, its label, whether it is in front and whether it has unsaved work. Each row
+/// runs `editor.show_tab`.
+pub fn unseen_tab_rows(tabs: &[(usize, String, bool, bool)]) -> Vec<Row> {
+    let row = |(place, label, front, dirty): &(usize, String, bool, bool)| {
+        let check = if *front { "✓ " } else { "   " };
+        let unsaved = if *dirty { "  ●" } else { "" };
+        let args = Args::none().and("index", Value::Int(*place as i64));
+        pick_row("editor.show_tab", format!("{check}{label}{unsaved}"), args)
+    };
+    tabs.iter().map(row).collect()
+}
+
 /// The Designer bar's language popup: `English (source)` first, then each project language,
 /// a check on the previewed one. Each row runs `designer.language` (empty code = English).
 pub fn designer_language_rows(codes: &[String], current: Option<&str>) -> Vec<Row> {
@@ -944,7 +957,25 @@ pub fn component_context_rows(name: &str, base_form: Option<&str>, ctx: &Context
         go.shortcut = Some(Cow::Owned(form.to_string()));
         out.push(go);
     }
-    out.push(action_row("inspector.show_events", None, Args::none(), ctx));
+    // Only what the component has: a MainMenu has items and no events, a Button the reverse
+    let node = ctx.ir().zip(ctx.sel().first().cloned());
+    let node = node.and_then(|(ir, id)| ir.node(&id));
+    if let Some(node) = node
+        && crate::action_list::has_items_editor(ctx.registry, &node.class)
+    {
+        let args = Args::text("node", node.id.clone());
+        let label = Some("Edit items\u{2026}");
+        out.push(action_row(
+            crate::inspector_model::ACTION_OPEN_COLLECTION,
+            label,
+            args,
+            ctx,
+        ));
+    }
+    let desc = node.and_then(|n| ctx.registry.get(&n.class));
+    if desc.is_none_or(|d| !d.events.is_empty()) {
+        out.push(action_row("inspector.show_events", None, Args::none(), ctx));
+    }
     out.push(Row::rule());
     for id in ["edit.delete", "inspector.rename"] {
         let mut row = action_row(id, None, Args::none(), ctx);

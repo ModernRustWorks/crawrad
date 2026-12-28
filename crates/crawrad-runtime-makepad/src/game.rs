@@ -7,6 +7,9 @@ use makepad_widgets::*;
 /// The colour type of `Look` and `Sketch`, so a game needs only `game::*`.
 pub use makepad_widgets::Vec4;
 
+use crate::game_sound::Speaker;
+pub use crate::game_sound::{Sound, Tone, Wave};
+
 /// Logical playfield width in pixels.
 #[note("game-field-width")]
 pub const FIELD_WIDTH: f64 = 800.0;
@@ -479,6 +482,8 @@ pub struct GameView {
     down: [bool; KEY_COUNT],
     #[rust]
     touch: TouchMapper,
+    #[rust]
+    speaker: Speaker,
 }
 
 impl Widget for GameView {
@@ -623,6 +628,7 @@ impl GameViewRef {
     #[note("game-view-ref-frame")]
     pub fn frame(&self, cx: &mut Cx, event: &Event) -> Option<Ctx> {
         let mut inner = self.borrow_mut()?;
+        inner.speaker.follow(cx, event);
         if inner.disabled {
             // Disabled is paused: no frame, no input.
             return None;
@@ -674,6 +680,13 @@ impl GameViewRef {
         if let Some(mut inner) = self.borrow_mut() {
             inner.entities = entities;
             inner.view.redraw(cx);
+        }
+    }
+
+    /// Lets what the frame asked for be heard. The game's `App` calls it.
+    pub fn play(&self, cx: &mut Cx, sound: &Sound) {
+        if let Some(mut inner) = self.borrow_mut() {
+            inner.speaker.play(cx, sound);
         }
     }
 }

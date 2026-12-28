@@ -120,6 +120,8 @@ fn ui_rs_inner(
         let (after, button, modifiers, key) = ev.after();
         let conversions =
             super::form_events::conversion_items(&form_events_out, button, modifiers, key);
+        let wheel = super::form_events::wheel_items(&form_events_out);
+        form_events_out.items.push_str(&wheel);
         form_events_out.items.push_str(&ev.items());
         form_events_out.items.push_str(&conversions);
         form_events_out.before.push_str(&ev.before());
@@ -400,6 +402,9 @@ fn ui_rs_inner(
          \x20       // on it in the designer and this fills in.\n\
          \x20       let _ = ui;\n"
     };
+    // The programmer's data is declared in their own file, another module:
+    // the designer names it from there (#372).
+    let data_use = format!("use crate::{}::{tipo}Data;\n", identificador(raiz.name())?);
     let (base_campo, base_padrao, base_show, base_deref, base_use) = match doc.inherits() {
         Some(base_name) => {
             let base_id = identificador(base_name)?;
@@ -464,7 +469,8 @@ fn ui_rs_inner(
                 "\nimpl Default for {tipo} {{\n\
                  \x20   fn default() -> Self {{\n\
                  \x20       Self {{\n\
-                 {base_padrao}{padroes}\x20       }}\n\
+                 {base_padrao}{padroes}\x20           data: Default::default(),\n\
+                 \x20       }}\n\
                  \x20   }}\n\
                  }}\n"
             ),
@@ -798,6 +804,7 @@ fn ui_rs_inner(
 
     let apply_language_method = if super::has_locales() {
         let base_doc = crate::resolve_bases(bases);
+        let mut before = String::new();
         let mut lines = String::new();
         if doc.inherits().is_some() {
             lines.push_str("        self.base.apply_language(lang);\n");
@@ -835,15 +842,21 @@ fn ui_rs_inner(
                     };
                     let key = crawrad_ir::text_key(&form_name, &node.id, prop);
                     lines.push_str(&format!(
-                        "        self.{node_name}.{field_name} = crate::locales::text(lang, {key:?}).unwrap_or({text:?}).to_string();\n"
+                        "        self.{node_name}.{field_name} = crate::locales::say({key:?}, {text:?}).to_string();\n"
                     ));
                 }
             }
+            let fields = crate::targets::egui::state::fields_of(desc);
+            let (were, now) =
+                crate::targets::shared::list_language(&form_name, node, desc, &fields)?;
+            before.push_str(&were);
+            lines.push_str(&now);
         }
-        let param = if lines.is_empty() { "_lang" } else { "lang" };
         format!(
             "    /// Puts this form's texts in `lang`; a text with no translation stays in English.\n\
-             \x20   pub fn apply_language(&mut self, {param}: &str) {{\n\
+             \x20   pub fn apply_language(&mut self, lang: &str) {{\n\
+             {before}\
+             \x20       crate::locales::set_current(lang);\n\
              {lines}\
              \x20   }}\n\
              \n\
@@ -859,7 +872,7 @@ fn ui_rs_inner(
     let hooks_use = if doc
         .nodes
         .values()
-        .any(|n| reg.get(&n.class).and_then(|d| d.inherits) == Some("SpinEdit"))
+        .any(|n| crate::heirs::own_desc(reg, n).and_then(|d| d.inherits) == Some("SpinEdit"))
     {
         "use crawrad_runtime::SpinEditHooks;\n"
     } else {
@@ -878,6 +891,7 @@ fn ui_rs_inner(
          \n\
          use eframe::egui;\n\
          {hooks_use}\
+         {data_use}\
          {base_use}\
          {estados}\
          {ancoragem}\
@@ -896,7 +910,8 @@ fn ui_rs_inner(
          {fired_enum}\
          {derive_padrao}\
          pub struct {tipo} {{\n\
-         {base_campo}{campos}}}\n\
+         {base_campo}{campos}\x20   pub data: {tipo}Data,\n\
+         }}\n\
          {impl_padrao}\
          \n\
          impl {tipo} {{\n\

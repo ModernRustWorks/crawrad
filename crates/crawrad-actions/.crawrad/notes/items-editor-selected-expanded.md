@@ -25,6 +25,7 @@ let state = ItemsEditorState {
     selected: None,
     is_tree: true,
     has_images: false,
+    menu: None,
 };
 assert_eq!(selected_expanded(&state), None);
 ```

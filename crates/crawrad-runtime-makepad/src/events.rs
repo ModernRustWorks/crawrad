@@ -42,12 +42,32 @@ pub enum Pointer {
     Click,
     /// A second click on the same control within [`DOUBLE_CLICK_SECONDS`].
     DblClick,
-    /// The wheel turned with the pointer over the control.
-    Wheel,
+    /// The wheel turned with the pointer over the control, by [`wheel_delta`].
+    Wheel(i32),
     /// A touch held in place for at least 0.5 s.
     LongPress,
     /// A directional touch swipe within 0.6 s.
     Swipe(SwipeDirection),
+}
+
+thread_local! {
+    static HELD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// The mouse buttons that are down now.
+pub fn held_buttons() -> MouseButton {
+    MouseButton::from_bits_retain(HELD.get())
+}
+
+/// Follows the mouse buttons. The app shows it every event, before its forms see it.
+pub fn watch_buttons(event: &Event) {
+    match event {
+        Event::MouseDown(e) => HELD.set(HELD.get() | e.button.bits()),
+        Event::MouseUp(e) => HELD.set(HELD.get() & !e.button.bits()),
+        // A button let go in another window is told to nobody
+        Event::AppLostFocus => HELD.set(0),
+        _ => {}
+    }
 }
 
 #[note("events-double-click-seconds")]
@@ -63,14 +83,25 @@ pub fn second_click(last: &mut ClickRecord, row: usize, now: f64) -> bool {
     double
 }
 
+/// How far the wheel turned, as `OnMouseWheel` tells it: 120 a notch, more than
+/// zero away from the user. `scroll_y` is how far the content goes, which is the
+/// other way round. A step of a trackpad smaller than one still counts as one.
+pub fn wheel_delta(scroll_y: f64) -> i32 {
+    let away = -scroll_y;
+    if away == 0.0 {
+        return 0;
+    }
+    (away.abs().max(1.0).round() * away.signum()) as i32
+}
+
 #[note("events-raw")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Raw {
     Down,
     Up,
     Move,
-    /// The wheel turned.
-    Wheel,
+    /// The wheel turned, by [`wheel_delta`].
+    Wheel(i32),
     /// The pointer left the window.
     Out,
 }
@@ -207,6 +238,8 @@ pub struct PointerRouter {
     touch: FormTouch,
     touch_control: Option<usize>,
     suppress_click: bool,
+    /// Whether a menu is open over the controls.
+    covered: bool,
 }
 
 fn pointer_hit(
@@ -240,6 +273,18 @@ fn topmost(at: DVec2, rects: &[(usize, Rect)]) -> Option<(usize, Rect)> {
 }
 
 impl PointerRouter {
+    /// Says whether a menu is open over the controls: what is pressed then is the menu,
+    /// not the control under it.
+    pub fn cover(&mut self, covered: bool) {
+        self.covered = covered;
+    }
+
+    /// The control the pointer is on at `at`.
+    fn under(&self, at: DVec2, rects: &[(usize, Rect)]) -> Option<usize> {
+        let found = topmost(at, rects).filter(|_| !self.covered);
+        found.map(|(control, _)| control)
+    }
+
     #[note("events-pointerrouter-route-at")]
     pub fn route_at(
         &mut self,
@@ -256,7 +301,7 @@ impl PointerRouter {
                 .unwrap_or_default();
             at - r
         };
-        let under = topmost(at, rects).map(|(i, _)| i);
+        let under = self.under(at, rects);
         let mut out = Vec::new();
         match raw {
             Raw::Down => {
@@ -288,6 +333,9 @@ impl PointerRouter {
                 }
             }
             Raw::Move => {
+                // while a button is held, the control it was pressed on has the
+                // pointer: a drag goes on outside it, and starts nothing elsewhere
+                let under = self.pressed.or(under);
                 if under != self.hovered {
                     if let Some(i) = self.hovered {
                         out.push((i, Pointer::Leave, local(i)));
@@ -301,9 +349,9 @@ impl PointerRouter {
                     out.push((i, Pointer::Move, local(i)));
                 }
             }
-            Raw::Wheel => {
-                if let Some(i) = under {
-                    out.push((i, Pointer::Wheel, local(i)));
+            Raw::Wheel(delta) => {
+                if let Some(i) = under.filter(|_| delta != 0) {
+                    out.push((i, Pointer::Wheel(delta), local(i)));
                 }
             }
             Raw::Out => {
@@ -313,6 +361,14 @@ impl PointerRouter {
             }
         }
         out
+    }
+
+    /// Forgets the press at a mouse move that comes with no button `held`: the
+    /// release went to a dialog opened by the press, and never came here.
+    pub fn check_press(&mut self, event: &Event, held: bool) {
+        if !held && matches!(event, Event::MouseMove(_)) {
+            self.pressed = None;
+        }
     }
 
     /// Whether a touch gesture (long press or swipe) suppressed the trailing click.
@@ -331,7 +387,7 @@ impl PointerRouter {
             match step.kind {
                 TouchStepKind::Down => {
                     self.suppress_click = false;
-                    let under = topmost(step.at, rects).map(|(i, _)| i);
+                    let under = self.under(step.at, rects);
                     self.touch_control = under;
                     self.pressed = under;
                     if let Some(i) = under {
@@ -387,9 +443,7 @@ impl PointerRouter {
                                     step.modifiers,
                                 ));
                             }
-                            Some(Gesture::Tap)
-                                if topmost(step.at, rects).map(|(c, _)| c) == Some(i) =>
-                            {
+                            Some(Gesture::Tap) if self.under(step.at, rects) == Some(i) => {
                                 out.push(pointer_hit(
                                     rects,
                                     i,
@@ -414,7 +468,13 @@ impl PointerRouter {
             Event::MouseUp(e) => (Raw::Up, e.abs, e.time, Some(e.button), e.modifiers),
             Event::MouseMove(e) => (Raw::Move, e.abs, e.time, None, e.modifiers),
             Event::MouseLeave(e) => (Raw::Out, e.abs, e.time, None, e.modifiers),
-            Event::Scroll(e) => (Raw::Wheel, e.abs, e.time, None, e.modifiers),
+            Event::Scroll(e) => (
+                Raw::Wheel(wheel_delta(e.scroll.y)),
+                e.abs,
+                e.time,
+                None,
+                e.modifiers,
+            ),
             _ => return Vec::new(),
         };
         self.route_at(raw, at, time, rects)
@@ -494,9 +554,20 @@ pub struct FocusRouter {
     /// only a CHANGE of it moves the focus, so a press on a panel is not
     /// undone by the edit that keeps the keyboard.
     key_focus: Option<usize>,
+    /// The form left the keyboard with nobody: told at the next event.
+    left: bool,
 }
 
 impl FocusRouter {
+    /// The form's code left the keyboard with nobody. The control that had the
+    /// focus gets its `Exit` at the next event, and hears no more keys.
+    ///
+    /// The keyboard going away by itself is another thing, and changes
+    /// nothing: a drop-down list takes it while it is open.
+    pub fn leave(&mut self) {
+        self.left = true;
+    }
+
     #[note("events-focusrouter-focused")]
     pub fn focused(&self) -> Option<usize> {
         self.focused
@@ -531,6 +602,12 @@ impl FocusRouter {
             modifiers,
         };
         let mut out = Vec::new();
+        if std::mem::take(&mut self.left)
+            && let Some(old) = self.focused.take()
+        {
+            self.key_focus = key_focus;
+            out.push(hit(old, Focus::Exit, KeyModifiers::default()));
+        }
         for p in pointer {
             if p.kind == Pointer::Down && focusable.contains(&p.control) {
                 for (c, k) in self.focus(p.control) {

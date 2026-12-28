@@ -971,6 +971,52 @@ fn renomear_o_formulario_leva_o_codigo_do_usuario_junto() {
     let _ = std::fs::remove_dir_all(&raiz);
 }
 
+/// `mod view;` in `form_main.rs` lives in `src/form_main/view.rs`: it follows
+/// the form too, or the project stops compiling.
+#[test]
+fn renaming_a_form_takes_its_own_modules_along() {
+    let root = std::env::temp_dir().join("crawrad_codegen_rename_modules");
+    let _ = std::fs::remove_dir_all(&root);
+    escrever(&root, &gerar(&documento())).unwrap();
+    let user = root.join("src/form_main.rs");
+    let text = std::fs::read_to_string(&user).unwrap();
+    std::fs::write(&user, format!("mod view;\n{text}")).unwrap();
+    std::fs::create_dir_all(root.join("src/form_main/parts")).unwrap();
+    std::fs::write(
+        root.join("src/form_main/view.rs"),
+        "use super::FormMain;\nuse crate::form_main_designer::FormMainX;\nuse crate::form_main::view;\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("src/form_main/parts/list.txt"), "FormMain").unwrap();
+    std::fs::write(
+        root.join("src/form_other.rs"),
+        "use crate::form_main_designer::FormMain;\n",
+    )
+    .unwrap();
+
+    let mut d = documento();
+    d.node_mut("form_main").unwrap().set_name("form_edit");
+    let r = escrever(&root, &gerar(&d)).unwrap();
+
+    assert_eq!(r.renomeados.len(), 3, "{:?}", r.renomeados);
+    assert!(!root.join("src/form_main").exists());
+    assert_eq!(
+        std::fs::read_to_string(root.join("src/form_edit/view.rs")).unwrap(),
+        "use super::FormEdit;\nuse crate::form_edit_designer::FormMainX;\nuse crate::form_edit::view;\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("src/form_edit/parts/list.txt")).unwrap(),
+        "FormMain",
+        "only code is rewritten"
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("src/form_other.rs")).unwrap(),
+        "use crate::form_edit_designer::FormEdit;\n",
+        "another form that opens this one still finds it"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn com_dois_candidatos_o_rename_nao_adivinha() {
     // Two orphaned designers: impossible to know whose code it was. Not
@@ -1302,6 +1348,10 @@ fn o_bom_sai_e_mais_nada_muda_no_arquivo_do_usuario() {
         "#![allow(non_snake_case)]\n",
         "\n",
         "use crate::form_main_designer::FormMain;\n",
+        "\n",
+        // already there, so regenerating has nothing to add (#372)
+        "#[derive(Default)]\n",
+        "pub struct FormMainData {}\n",
         "\n",
         "impl FormMain {\n",
         "    /// Grava as configurações do usuário.   \n",
@@ -5018,11 +5068,16 @@ fn on_paint_draws_on_a_canvas_on_both_targets() {
         user.contains("pub fn pbx_chart_paint(&mut self, _canvas: &mut Canvas)"),
         "{user}"
     );
+    assert!(
+        egui.contains("pub struct Canvas"),
+        "egui carries the Canvas"
+    );
+    assert!(
+        makepad.contains("pub use crawrad_runtime::painting::{Canvas,")
+            && !makepad.contains("pub struct Canvas"),
+        "makepad: every form draws on the runtime's Canvas"
+    );
     for (target, code) in [("egui", &egui), ("makepad", &makepad)] {
-        assert!(
-            code.contains("pub struct Canvas"),
-            "{target}: the Canvas is emitted"
-        );
         assert!(
             code.contains("pbx_chart_paint(&mut canvas)"),
             "{target}: the PaintBox's OnPaint runs"
@@ -5036,6 +5091,16 @@ fn on_paint_draws_on_a_canvas_on_both_targets() {
         egui.contains("PaintCommand::Line"),
         "egui paints the commands"
     );
+    for (target, code) in [("egui", &egui), ("makepad", &makepad)] {
+        assert!(
+            code.contains("PaintCommand::Image { bytes, x, y, w, h, alpha } =>"),
+            "{target}: a picture is drawn"
+        );
+        assert!(
+            code.contains("PaintCommand::Row { pieces, x, y, w, h, align } =>"),
+            "{target}: a row is drawn"
+        );
+    }
     assert!(
         makepad.contains("pbx_chart = <CrawradPaintBox>"),
         "{makepad}"

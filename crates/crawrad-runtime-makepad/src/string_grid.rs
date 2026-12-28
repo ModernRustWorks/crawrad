@@ -4,10 +4,9 @@
 use crawrad_runtime::string_grid::{Cells, GridLayout};
 use makepad_widgets::*;
 
-use crate::canvas::rgba;
 use crate::components::comum::{
-    MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, MAKEPAD_SELECTION, MAKEPAD_TEXT, MAKEPAD_TEXT_DIM,
-    MAKEPAD_WIDGET_INPUT,
+    MAKEPAD_BORDER, MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, MAKEPAD_SELECTION, MAKEPAD_TEXT,
+    MAKEPAD_TEXT_DIM, MAKEPAD_WIDGET_INPUT,
 };
 use crate::events::ClickRecord;
 
@@ -19,12 +18,13 @@ live_design! {
     pub CrawradStringGridBase = {{CrawradStringGrid}} {}
 
     pub CrawradStringGrid = <CrawradStringGridBase> {
+        light_page: (CRAWRAD_LIGHT_PAGE),
         width: Fill, height: Fill,
         draw_color: {
-            color: #181825
+            color: (CRAWRAD_COLOR_INPUT_BG)
         }
         draw_text: {
-            color: #cdd6f4,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         editor: <TextInput> {
@@ -50,6 +50,9 @@ pub enum CrawradStringGridAction {
 #[crawrad_note::note("string-grid-crawradstringgrid")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradStringGrid {
+    /// 1 on the light page (`CRAWRAD_LIGHT_PAGE`), for the colours picked while drawing.
+    #[live]
+    light_page: f32,
     #[visible]
     #[live(true)]
     // Visibility toggle.
@@ -63,6 +66,7 @@ pub struct CrawradStringGrid {
     draw_text: DrawText,
     #[live]
     editor: TextInput,
+    #[area]
     #[rust]
     area: Area,
     #[rust]
@@ -211,7 +215,7 @@ impl Widget for CrawradStringGrid {
         );
 
         // 1. Background
-        self.draw_color.color = rgba(MAKEPAD_WIDGET_INPUT);
+        self.draw_color.color = crate::page_vec4(self.light_page, MAKEPAD_WIDGET_INPUT, 1.0);
         self.draw_color.draw_abs(cx, rect);
 
         // 2. Cells (fixed shading, selection highlight, lines and text)
@@ -227,15 +231,17 @@ impl Widget for CrawradStringGrid {
                 let is_fixed = self.layout.is_fixed(col, row);
 
                 if is_selected {
-                    self.draw_color.color = rgba(MAKEPAD_SELECTION);
+                    self.draw_color.color =
+                        crate::page_vec4(self.light_page, MAKEPAD_SELECTION, 1.0);
                     self.draw_color.draw_abs(cx, cell_r);
                 } else if is_fixed {
-                    self.draw_color.color = rgba(MAKEPAD_PANEL);
+                    self.draw_color.color = crate::page_vec4(self.light_page, MAKEPAD_PANEL, 1.0);
                     self.draw_color.draw_abs(cx, cell_r);
                 }
 
                 if self.grid_lines {
-                    self.draw_color.color = rgba(MAKEPAD_PANEL_BORDER);
+                    self.draw_color.color =
+                        crate::page_vec4(self.light_page, MAKEPAD_PANEL_BORDER, 1.0);
                     let line_v = Rect {
                         pos: dvec2(cell_r.pos.x + cw - 1.0, cell_r.pos.y),
                         size: dvec2(1.0, ch),
@@ -255,9 +261,9 @@ impl Widget for CrawradStringGrid {
                     let text_color = if is_selected {
                         vec4(1.0, 1.0, 1.0, 1.0)
                     } else if is_fixed {
-                        rgba(MAKEPAD_TEXT)
+                        crate::page_vec4(self.light_page, MAKEPAD_TEXT, 1.0)
                     } else {
-                        rgba(MAKEPAD_TEXT_DIM)
+                        crate::page_vec4(self.light_page, MAKEPAD_TEXT_DIM, 1.0)
                     };
                     self.draw_text.color = text_color;
                     let font_px =
@@ -281,6 +287,12 @@ impl Widget for CrawradStringGrid {
             if std::mem::take(&mut self.focus_editor) {
                 self.editor.set_key_focus(cx);
             }
+        }
+
+        // The outline, over the cells, as the designer draws it (#420).
+        self.draw_color.color = crate::page_vec4(self.light_page, MAKEPAD_BORDER, 1.0);
+        for line in crate::group_frame::lines(rect.size, None) {
+            self.draw_color.draw_abs(cx, line.translate(rect.pos));
         }
 
         cx.end_turtle();

@@ -218,6 +218,9 @@ const ARQUIVO_DO_USUARIO: &str = r##"//! Arquivo do usuário — escrito à mão
 
 use crate::form_main_designer::FormMain;
 
+#[derive(Default)]
+pub struct FormMainData {}
+
 impl FormMain {
     /// `btn_ok.on_click`
     pub fn btn_okClick(&mut self) {
@@ -543,6 +546,7 @@ fn cargo(destino: &Path, args: &[&str]) -> (bool, String) {
     let saida = Command::new(env!("CARGO"))
         .args(args)
         .env_remove("CARGO_TARGET_DIR")
+        .envs(comum::gate_target_env(destino))
         .env_remove("RUSTFLAGS")
         .current_dir(destino)
         .output()

@@ -7,7 +7,7 @@ author:
 created: 
 title: "paint"
 tags: []
-signature: "pub fn paint (cx : & mut Cx2d , draw_paint : & mut DrawPaint , draw_text : & mut DrawText , origin : DVec2 , commands : & [Command] ,)"
+signature: "pub fn paint (cx : & mut Cx2d , pens : Pens , origin : DVec2 , commands : & [Command])"
 ---
 
 Paints draw commands with their top-left corner at `origin`.
@@ -21,9 +21,10 @@ itself the same way (#500: the RadioGroup).
 ```rust,no_run
 // Makepad Cx2d and shaders require the Makepad application runtime.
 use makepad_widgets::{dvec2, Cx2d, DrawText};
-use crawrad_runtime_makepad::paint::{paint, DrawPaint};
+use crawrad_runtime_makepad::paint::{paint, DrawPaint, Pens};
 
 fn render(cx: &mut Cx2d, draw_paint: &mut DrawPaint, draw_text: &mut DrawText) {
-    paint(cx, draw_paint, draw_text, dvec2(0.0, 0.0), &[]);
+    let pens = Pens { shapes: draw_paint, text: draw_text, bold: None, mono: None, picture: None };
+    paint(cx, pens, dvec2(0.0, 0.0), &[]);
 }
 ```

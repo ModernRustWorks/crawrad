@@ -21,3 +21,10 @@ something unexpected is on screen, and the caller falls back.
 `EnumThreadWindows` and not `GetActiveWindow`: a native file dialog is
 modal and owned, and it would be the active one while it is up. Owned
 windows are filtered out below.
+
+Visible windows first. While none is shown yet, the one window with a sizing
+frame counts too (#405). A generated app that sits idle gets no event after
+its window appears, so a lookup that waited for visibility found the window
+only while it was already maximizing: too late for the work-area limit to
+apply. The sizing frame is what tells the real window apart from the
+invisible message window a toolkit may keep.

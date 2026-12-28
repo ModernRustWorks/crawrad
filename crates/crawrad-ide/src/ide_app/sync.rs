@@ -121,11 +121,9 @@ impl IdeApp {
         self.escrever_rodape_do_editor(cx);
         self.refresh_footer(cx);
 
-        let (root, front) = (self.raiz(), self.host.active_file());
-        let title = crawrad_project::active_project::window_title_of(root.as_deref(), front);
-        self.ui
-            .label(id!(top_titlebar.title_container.title_lbl))
-            .set_text(cx, &title);
+        let (member, front) = (self.membro(), self.host.active_file());
+        self.title = crawrad_project::active_project::window_title_of(member.as_deref(), front);
+        self.fit_title(cx);
 
         // Save and Save All follow what is left to save.
         self.follow_save_buttons(cx);
@@ -135,25 +133,20 @@ impl IdeApp {
         self.sincronizar_barra_do_designer(cx);
         self.sync_toolbox_empty_state(cx);
 
-        let p_des = self.painel(Panel::Design);
+        let end = id!(editor_tabs_bar.editor_tabs_actions);
+        let end = self.painel(Panel::Design).widget(end);
         let brush = self.chrome_brush(cx);
         for (caminho, papel) in [
-            (
-                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_ai),
-                icon::Chrome::Sparkle,
-            ),
-            (
-                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_split),
-                icon::Chrome::SplitHorizontal,
-            ),
-            (
-                id!(editor_tabs_bar.editor_tabs_actions.btn_editor_more),
-                icon::Chrome::More,
-            ),
+            (id!(btn_editor_tabs), icon::Chrome::ChevronDown),
+            (id!(btn_editor_ai), icon::Chrome::Sparkle),
+            (id!(btn_editor_split), icon::Chrome::SplitHorizontal),
+            (id!(btn_editor_more), icon::Chrome::More),
         ] {
-            let face = p_des.widget(caminho).view(id!(icone.glyph));
+            let face = end.widget(caminho).view(id!(icone.glyph));
             crate::ide_app::class_icon_strip::chrome_into(cx, &face, papel, &brush);
         }
+        // Two editors side by side do not exist yet: the button waits, grey
+        Self::habilitar_desenhado(cx, &end.widget(id!(btn_editor_split)), false);
     }
 
     fn sync_toolbox_empty_state(&mut self, cx: &mut Cx) {
@@ -328,9 +321,7 @@ impl IdeApp {
         }
         let design = self.painel(Panel::Design);
         design.view(id!(center_tabs_bar)).redraw(cx);
-        design
-            .portal_list(id!(editor_tabs_bar.editor_tabs))
-            .redraw(cx);
+        self.redraw_editor_tabs(cx);
     }
 
     #[note("ide-app-sync-ideapp-show-center")]
@@ -433,6 +424,18 @@ impl IdeApp {
         // Through the whole widget: a command whose icon is a drawing has to
         // grey the drawing too, and `bar_button` hands back only the button.
         Self::habilitar_desenhado(cx, &self.bar_face(cmd), enabled);
+    }
+
+    /// Writes the window's title in the room the top bar leaves it now.
+    pub(super) fn fit_title(&self, cx: &mut Cx) {
+        let bar = self.ui.view(id!(top_titlebar.title_container));
+        let room = bar.area().rect(cx).size.x;
+        let fits = crawrad_project::active_project::title_in(&self.title, room);
+        let label = bar.label(id!(title_lbl));
+        if label.text() != fits {
+            label.set_text(cx, &fits);
+            bar.redraw(cx);
+        }
     }
 
     #[note("ide-app-sync-ideapp-follow-save-buttons")]

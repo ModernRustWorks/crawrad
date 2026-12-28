@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_SNAP_POINTER"
 tags: []
-signature: "pub const MAKEPAD_SNAP_POINTER : [f32 ; 4] = rgb (0x9A , 0x9E , 0xB5)"
+signature: "pub const MAKEPAD_SNAP_POINTER : [f32 ; 4] = rgb (0x9E , 0xA2 , 0xA6)"
 ---
 
 Where the pointer would have put a control that snapped (#564).

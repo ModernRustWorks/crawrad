@@ -79,6 +79,22 @@ pub fn text(lang: &str, key: &str) -> Option<&'static str> {{
     }}
 }}
 
+static CURRENT: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+
+/// Puts the app in `lang`; a form's `set_language` calls it.
+pub fn set_current(lang: &str) {{
+    let mut current = CURRENT.write().unwrap_or_else(|e| e.into_inner());
+    lang.clone_into(&mut current);
+}}
+
+/// The text of `key` in the language the app is in, `english` when it has no
+/// translation. For the texts your code builds, with a key of your own:
+/// `say("app.today", "Today at {{time}}")`. CrawRAD lists them in Translations.
+pub fn say(key: &str, english: &'static str) -> &'static str {{
+    let current = CURRENT.read().unwrap_or_else(|e| e.into_inner());
+    text(&current, key).unwrap_or(english)
+}}
+
 /// The language to start in: `CRAWRAD_LANG`, else the system's, matched to a shipped one, else "en".
 pub fn language() -> String {{
     if let Ok(lang) = std::env::var("CRAWRAD_LANG") {{

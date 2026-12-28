@@ -17,6 +17,8 @@
 // important as the one in ADR 0002.
 #![forbid(unsafe_code)]
 
+pub mod accent;
+pub mod anchoring;
 pub mod drawing;
 /// **THE DRAWING VOCABULARY** — how a component paints itself, in data.
 ///
@@ -25,9 +27,11 @@ pub mod drawing;
 /// `crawrad-ir` is what both sides already have — it is the same reason `Value`
 /// lives here.
 pub mod field;
+pub mod form_files;
 pub mod icon;
 
 pub mod binding;
+pub mod bit_btn;
 pub mod char_case;
 pub mod contract;
 pub mod date_time;
@@ -39,16 +43,21 @@ pub mod mask;
 pub mod number_format;
 pub mod scrolling;
 pub mod style_rule;
+pub mod text_margin;
 pub mod translation_key;
 pub mod value;
 
+pub use accent::{accent_color, mark_size};
 pub use binding::{BindingDef, BindingMode};
 pub use contract::{ContractError, PropKey};
 pub use handler_name::{
     default_handler_name, is_derived_handler_name, is_handler_ident, legacy_handler_name,
 };
 pub use item::Item;
-pub use translation_key::{TRANSLATABLE, text_key};
+pub use text_margin::text_margin;
+pub use translation_key::{
+    LISTS_BY_TEXT, TRANSLATABLE, TRANSLATABLE_LISTS, item_prop, item_texts, text_key,
+};
 pub use value::{
     Color, Cursor, DateTime, Edges, FilePath, Font, ImageFormat, Key, ModalResult, Picture, Rect,
     Shortcut, Value,

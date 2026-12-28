@@ -338,8 +338,53 @@ fn the_build_marks_only_the_named_file() {
         d("src/b.rs", 1, 1, Severity::Warning),
         d("src/a.rs", 1, 1, Severity::Warning),
     ];
-    assert_eq!(marks_in(&diags, "a.rs"), vec![(2, 4, true), (0, 0, false)]);
-    assert!(marks_in(&diags, "c.rs").is_empty());
+    let root = Path::new("/ws");
+    assert_eq!(
+        marks_in(&diags, root, Path::new("/ws/src/a.rs")),
+        vec![(2, 4, true), (0, 0, false)]
+    );
+    assert!(marks_in(&diags, root, Path::new("/ws/src/c.rs")).is_empty());
+}
+
+#[test]
+#[cfg(windows)]
+fn same_file_normalizes_drive_letter_and_separators() {
+    use super::same_file;
+    assert!(same_file(Path::new(r"E:\a\b.rs"), Path::new("e:/a/b.rs")));
+    assert!(!same_file(Path::new(r"E:\a\b.rs"), Path::new(r"E:\a\c.rs")));
+}
+
+#[test]
+fn marks_in_distinguishes_same_filename_across_crates() {
+    use super::{Diagnostic, DiagnosticLocation, Severity, marks_in};
+    let d = |file: &str, line, column, severity| Diagnostic {
+        severity,
+        message: String::new(),
+        location: Some(DiagnosticLocation {
+            file: file.into(),
+            line,
+            column,
+        }),
+        rendered: String::new(),
+        lint: None,
+        fixes: Vec::new(),
+    };
+    let diags = [
+        d("crate1/src/lib.rs", 3, 5, Severity::Error),
+        d("crate2/src/lib.rs", 7, 2, Severity::Warning),
+    ];
+    // cargo names files relative to the workspace root; the editor holds
+    // them absolute: the two must still meet, and only for the same crate.
+    let root = Path::new("/ws");
+    assert_eq!(
+        marks_in(&diags, root, Path::new("/ws/crate1/src/lib.rs")),
+        vec![(2, 4, true)]
+    );
+    assert_eq!(
+        marks_in(&diags, root, Path::new("/ws/crate2/src/lib.rs")),
+        vec![(6, 1, false)]
+    );
+    assert!(marks_in(&diags, root, Path::new("/elsewhere/crate1/src/lib.rs")).is_empty());
 }
 
 #[test]

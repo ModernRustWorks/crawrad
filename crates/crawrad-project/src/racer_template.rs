@@ -1,13 +1,11 @@
 //! Generator and wizard options for the built-in Road Racer game template.
 
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
 
-use crawrad_codegen::{Arquivo, Dono};
 use crawrad_game::{Entity, Flow, Key, Rect, Scene, Transition, Trigger, Visual};
 use crawrad_note::note;
 
-use crate::project_template::families_of_template;
+use crate::game_project::ReadyGame;
 use crate::template_options::{Answers, OptionChoice, TemplateOption};
 
 const TRAFFIC_CHOICES: &[OptionChoice] = &[
@@ -75,6 +73,60 @@ fn start_time_seconds(answers: &Answers) -> u32 {
         .unwrap_or(60)
 }
 
+fn title_scene() -> Scene {
+    Scene {
+        name: "Title".into(),
+        entities: vec![
+            Entity {
+                name: "title".into(),
+                rect: Rect {
+                    x: 230.0,
+                    y: 200.0,
+                    w: 340.0,
+                    h: 70.0,
+                },
+                visual: Visual::Text {
+                    text: "DUSK DRIVE".into(),
+                    size: 64.0,
+                    color: "#ffd1e8".into(),
+                },
+                collides: false,
+            },
+            Entity {
+                name: "prompt".into(),
+                rect: Rect {
+                    x: 170.0,
+                    y: 320.0,
+                    w: 480.0,
+                    h: 30.0,
+                },
+                visual: Visual::Text {
+                    text: "Space to drive · ←/→ steer · ↑ faster · ↓ brake".into(),
+                    size: 20.0,
+                    color: "#c8b6ff".into(),
+                },
+                collides: false,
+            },
+            Entity {
+                name: "hint".into(),
+                rect: Rect {
+                    x: 300.0,
+                    y: 360.0,
+                    w: 220.0,
+                    h: 28.0,
+                },
+                visual: Visual::Text {
+                    text: "Checkpoints add time".into(),
+                    size: 18.0,
+                    color: "#8fd3ff".into(),
+                },
+                collides: false,
+            },
+        ],
+        ..Default::default()
+    }
+}
+
 /// Builds the `.crawflow` scene graph for Road Racer from resolved `answers`.
 #[note("racer-template-racer-flow")]
 pub fn racer_flow(answers: &Answers) -> Flow {
@@ -84,57 +136,7 @@ pub fn racer_flow(answers: &Answers) -> Flow {
         version: 1,
         start: "Title".into(),
         scenes: vec![
-            Scene {
-                name: "Title".into(),
-                entities: vec![
-                    Entity {
-                        name: "title".into(),
-                        rect: Rect {
-                            x: 230.0,
-                            y: 200.0,
-                            w: 340.0,
-                            h: 70.0,
-                        },
-                        visual: Visual::Text {
-                            text: "DUSK DRIVE".into(),
-                            size: 64.0,
-                            color: "#ffd1e8".into(),
-                        },
-                        collides: false,
-                    },
-                    Entity {
-                        name: "prompt".into(),
-                        rect: Rect {
-                            x: 170.0,
-                            y: 320.0,
-                            w: 480.0,
-                            h: 30.0,
-                        },
-                        visual: Visual::Text {
-                            text: "Space to drive · ←/→ steer · ↑ faster · ↓ brake".into(),
-                            size: 20.0,
-                            color: "#c8b6ff".into(),
-                        },
-                        collides: false,
-                    },
-                    Entity {
-                        name: "hint".into(),
-                        rect: Rect {
-                            x: 300.0,
-                            y: 360.0,
-                            w: 220.0,
-                            h: 28.0,
-                        },
-                        visual: Visual::Text {
-                            text: "Checkpoints add time".into(),
-                            size: 18.0,
-                            color: "#8fd3ff".into(),
-                        },
-                        collides: false,
-                    },
-                ],
-                ..Default::default()
-            },
+            title_scene(),
             Scene {
                 name: "Driving".into(),
                 entities: vec![
@@ -439,11 +441,12 @@ fn strip(near: &Row, far: &Row, part: f64) -> [(f64, f64); 4] {
 }
 
 fn draw_peak(world: &mut World, x0: f64, x1: f64, top: f64, color: Vec4) {
-    // A triangle is a quad with two equal corners.
-    let peak = ((x0 + x1) * 0.5, top);
+    // A triangle is a quad with two equal corners. It goes a little under the
+    // ground, or the sky would show in a line between the two.
+    let (peak, base) = (((x0 + x1) * 0.5, top), HORIZON + 2.0);
     world
         .sketch
-        .quad([(x0, HORIZON), peak, peak, (x1, HORIZON)], color);
+        .quad([(x0, base), peak, peak, (x1, base)], color);
 }
 
 fn draw_sky(world: &mut World, state: &State) {
@@ -712,6 +715,9 @@ pub fn driving_update(world: &mut World, state: &mut State, ctx: &Ctx) {
     if let Some(car) = touched {
         car.z = position + PLAYER_Z + SEGMENT;
         state.speed *= 0.3;
+        world
+            .sound
+            .play(Tone::new(Wave::Noise, 900.0, 0.35).sliding_to(120.0));
         say(world, state, "Bump!".to_string(), 1.0);
     }
 
@@ -720,6 +726,9 @@ pub fn driving_update(world: &mut World, state: &mut State, ctx: &Ctx) {
     if state.position >= state.next_checkpoint {
         state.next_checkpoint += CHECKPOINT;
         state.time_left += CHECKPOINT_BONUS;
+        world
+            .sound
+            .play(Tone::new(Wave::Sine, 520.0, 0.5).sliding_to(1040.0));
         let name = region_at(state.position).0.name;
         say(world, state, format!("{name}  +{CHECKPOINT_BONUS} s"), 2.0);
     }
@@ -729,6 +738,13 @@ pub fn driving_update(world: &mut World, state: &mut State, ctx: &Ctx) {
             set_text(&mut world.driving.notice, String::new());
         }
     }
+
+    // The engine is asked for in every frame, higher as the car goes faster.
+    let ratio = state.speed / MAX_SPEED;
+    let engine = Tone::new(Wave::Saw, 48.0 + ratio * 130.0, 0.0);
+    world
+        .sound
+        .hold("engine", engine.volume(0.1 + ratio * 0.12));
 
     // The sketch starts empty every frame: draw from the back to the front.
     draw_sky(world, state);
@@ -810,48 +826,17 @@ pub struct State {
     .to_string()
 }
 
-fn replace_or_push_user_file(files: &mut Vec<Arquivo>, rel_path: &str, contents: String) {
-    let path = PathBuf::from(rel_path);
-    if let Some(existing) = files.iter_mut().find(|f| f.caminho == path) {
-        existing.conteudo = contents;
-    } else {
-        files.push(Arquivo {
-            caminho: path,
-            conteudo: contents,
-            dono: Dono::Usuario,
-            adicoes: Vec::new(),
-        });
+/// The game ready to be written, from the wizard's `answers`.
+pub(crate) fn racer_game(answers: &Answers) -> ReadyGame<'static> {
+    ReadyGame {
+        template: "game_racer",
+        flow: racer_flow(answers),
+        sources: vec![
+            ("src/game/driving.rs", racer_driving_rs(answers)),
+            ("src/game/finish.rs", racer_finish_rs(answers)),
+            ("src/game/state.rs", racer_state_rs()),
+        ],
     }
-}
-
-pub(crate) fn write_racer_template(
-    folder: &Path,
-    name: &str,
-    manifest: &dyn Fn(crawrad_codegen::AlvoGerador, bool, bool) -> String,
-    answers: &Answers,
-) -> Result<(), String> {
-    let mut toml = manifest(crawrad_codegen::AlvoGerador::Makepad, true, false);
-    toml.push_str(&crate::platforms::manifest_block(families_of_template(
-        "game_racer",
-    )));
-    std::fs::write(folder.join("Cargo.toml"), toml)
-        .map_err(|e| format!("Failed to write Cargo.toml: {e}"))?;
-
-    let flow = racer_flow(answers);
-    let flow_json = flow
-        .to_json()
-        .map_err(|e| format!("Failed to serialize Road Racer .crawflow: {e}"))?;
-    std::fs::write(folder.join(format!("{name}.crawflow")), flow_json)
-        .map_err(|e| format!("Failed to write {name}.crawflow: {e}"))?;
-
-    let crate_name = name.replace('-', "_");
-    let mut files =
-        crawrad_game::emit(&flow, &crate_name).map_err(|problems| problems[0].to_string())?;
-    replace_or_push_user_file(&mut files, "src/game/driving.rs", racer_driving_rs(answers));
-    replace_or_push_user_file(&mut files, "src/game/finish.rs", racer_finish_rs(answers));
-    replace_or_push_user_file(&mut files, "src/game/state.rs", racer_state_rs());
-    crawrad_codegen::escrever(folder, &files).map_err(|e| e.to_string())?;
-    Ok(())
 }
 
 #[cfg(test)]

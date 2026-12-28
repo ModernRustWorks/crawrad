@@ -3,9 +3,7 @@
 use super::*;
 use crate::items_editor::ItemsCommand;
 pub(crate) use crawrad_actions::action_list::{ACT_CLOSE, EDITANDO};
-pub(crate) use crawrad_actions::items_editor::{
-    ITEMS_APPLY, ITEMS_CANCEL, ITEMS_KEY, ITEMS_NOTA, ITEMS_OK,
-};
+pub(crate) use crawrad_actions::items_editor::{ITEMS_APPLY, ITEMS_CANCEL, ITEMS_KEY, ITEMS_OK};
 pub(crate) use crawrad_designer::image_list_model::{
     CLASSE_IMAGE_LIST, IML_COLUNAS, IML_CONTA, IML_KEY, IML_KEY_A, IML_KEY_L, IML_NOTA,
     IML_SEM_IMAGEM, IML_TAMANHO,
@@ -80,13 +78,14 @@ pub(super) const ACT_BOTOES: [ZonePath; 6] = [
 ];
 
 #[note("ide-app-constants-items-botoes")]
-pub(super) const ITEMS_BOTOES: [(ZonePath, &str, ItemsCommand); 5] = [
+pub(super) const ITEMS_BOTOES: [(ZonePath, &str, ItemsCommand); 6] = [
     (|| id!(btn_new_item), "New Item", ItemsCommand::NewItem),
     (
         || id!(btn_new_subitem),
         "New SubItem",
         ItemsCommand::NewSubItem,
     ),
+    (|| id!(btn_separator), "Separator", ItemsCommand::Separator),
     (|| id!(btn_delete), "Delete", ItemsCommand::Delete),
     (|| id!(btn_move_up), "Move Up", ItemsCommand::MoveUp),
     (|| id!(btn_move_down), "Move Down", ItemsCommand::MoveDown),

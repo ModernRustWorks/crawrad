@@ -329,6 +329,12 @@ impl SourceControl {
         self.root.as_deref()
     }
 
+    /// The folder this panel was last opened for.
+    #[note("source-control-opened-for")]
+    pub fn opened_for(&self) -> Option<&Path> {
+        self.opened_for.as_deref()
+    }
+
     /// What git last said.
     pub fn status(&self) -> &Status {
         &self.status

@@ -18,6 +18,7 @@ use crawrad_mcp::protocol::{JsonRpcResponse, ToolCallResult};
 use crawrad_mcp::review_tool;
 use crawrad_mcp::tools::tools_list_result;
 use crawrad_mcp::{action_tool, project_tool, run_tool, view_tool};
+use crawrad_project::ask_path;
 use makepad_widgets::Cx;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -163,6 +164,7 @@ impl McpServer {
             Err(refusal) => return self.audited(&refusal.0, &refusal.1, (refusal.2, refusal.3)),
         };
         let args = &args_val;
+        ask_path::by_agent(args["path"].as_str().map(PathBuf::from));
         if let Some(answer) = app.scm_tool(cx, name, args) {
             return self.audited(name, args, crawrad_mcp::scm_tool::result(name, answer));
         }
@@ -195,6 +197,7 @@ impl McpServer {
             "editor.get_hover" => Some(app.hover_json()),
             "view.get_dialog" => Some(app.dialog_json(cx)),
             "view.get_status_bar" => Some(app.status_bar_json()),
+            "view.get_problems" => Some(app.problems.json()),
             "view.get_flow" => Some(crawrad_host::flow_doc::view_answer(app.flow_doc.as_ref())),
             "view.get_terminal" => Some(app.terminal.snapshot()),
             "terminal.send" => Some(app.terminal.send_json(args)),
@@ -257,8 +260,17 @@ impl McpServer {
                         let refused = view_tool::refused(id, &why);
                         return self.audited(name, args, refused);
                     }
-                    app.execute_with(cx, id, given);
+                    let (before, earlier) = (app.action_snapshot(), app.status.take());
+                    let ran = app.run_action(cx, id, given);
                     app.reabrir_no_canvas(cx);
+                    app.sincronizar(cx);
+                    if let Some(why) = ask_path::refusal() {
+                        app.status = earlier;
+                        return self.audited(name, args, view_tool::refused(id, &why));
+                    }
+                    let a = action_tool::answered(id, ran, &before, &app.action_snapshot());
+                    app.status = app.status.take().or(earlier);
+                    return self.audited(name, args, a);
                 }
                 Drive::ShowPanel(p) => {
                     app.aplicar_arranjo(cx, crawrad_actions::LayoutCommand::Show(*p))
@@ -319,7 +331,9 @@ impl McpServer {
                 return self.tool_editor_get_selection(&app.host, selected);
             }
             "editor.open_file" => return self.tool_editor_open_file(app, cx, args),
-            "editor.list_open_files" => return self.tool_editor_list_open_files(&app.host),
+            "editor.list_open_files" => {
+                return self.tool_editor_list_open_files(&app.host, &app.abas);
+            }
             "view.get_open_menu" => {
                 self.record_audit(name, args, "applied");
                 let (rows, sub_rows) = (app.menu_rows(), app.submenu_rows());
@@ -420,13 +434,13 @@ impl McpServer {
             _ => {}
         }
         // 6. Project & Build tools
-        if let Some(a) = project_tool::dispatch_workspace(name, app.host.workspace_root(), args)
-            .or_else(|| run_tool::dispatch_build(name, app.host.workspace_root(), args))
+        if let Some(a) = project_tool::dispatch_workspace(name, app.project_folder(), args)
+            .or_else(|| run_tool::dispatch_build(name, app.host.cargo_root(), args))
         {
             return self.audited(name, args, a);
         }
         if name == "project.info" {
-            return self.tool_project_info(&app.host);
+            return self.tool_project_info(&app.host, app.project_folder());
         }
         if name == "project.create_file" {
             return self.tool_project_create_file(app, cx, args);
@@ -471,7 +485,7 @@ impl McpServer {
                     return ToolCallResult::error_text("generate-refused", said);
                 }
             }
-            return self.tool_run_start(&app.host, args);
+            return self.tool_run_start(app.project_folder(), args);
         }
         if name == "run.stop" {
             let a = self.running_process.stop_or(|| app.app_run.stop());
@@ -501,32 +515,20 @@ impl McpServer {
                 return refusal;
             }
 
-            let crawrad_args = convert_json_args_to_crawrad(args);
-            let registry = &crawrad_project::installed::ide_catalog().catalog;
             let ctx = crawrad_actions::Context {
-                doc: app.doc(),
-                registry,
-                clipboard: app.area_transferencia(),
-                args: crawrad_args,
-                project: app.projeto_contexto(),
                 author: crawrad_actions::Author::Agent(format!("mcp-{}", self.session_id)),
-                editor_dirty: app.is_editor_dirty(),
-                text: app.editor_text(),
+                ..app.action_context(convert_json_args_to_crawrad(args))
             };
 
             if let Err(refused) = action_tool::check_action_enabled(&action, &ctx) {
                 return self.audited(name, args, refused);
             }
 
-            let snap_antes = app.action_snapshot();
-            let efeito = (action.execute)(&ctx);
-            let answer = match app.apply_effect(cx, efeito) {
-                Ok(()) => (
-                    action_tool::format_action_result(name, &snap_antes, &app.action_snapshot()),
-                    "applied",
-                ),
-                Err(e) => (ToolCallResult::error_text("effect-error", e), "error"),
-            };
+            let (snap_antes, efeito) = (app.action_snapshot(), (action.execute)(&ctx));
+            let earlier = app.status.take(); // the answer carries what this action says
+            let ran = app.apply_effect(cx, efeito);
+            let answer = action_tool::answered(name, ran, &snap_antes, &app.action_snapshot());
+            app.status = app.status.take().or(earlier);
             self.audited(name, args, answer)
         } else if let Some(cap_id) = app.capabilities().resolve_id(name) {
             let crawrad_args = convert_json_args_to_crawrad(args);
@@ -550,17 +552,10 @@ impl McpServer {
                             .flatten();
                     }
 
-                    let msgs: Vec<Value> = app
-                        .take_extension_messages()
-                        .iter()
-                        .map(|(lvl, msg)| json!({ "level": format!("{lvl:?}"), "message": msg }))
-                        .collect();
+                    let msgs = app.take_extension_messages();
                     let status_msg = efeito.status.clone();
                     let _ = app.apply_effect(cx, efeito);
-                    let said = action_tool::format_capability_result(
-                        &cap_id, status_msg, ext_result, &msgs,
-                    );
-                    (said, "applied")
+                    action_tool::finish_capability_messages(&cap_id, status_msg, ext_result, &msgs)
                 }
                 Err(cap_err) => (action_tool::format_capability_error(cap_err), "rejected"),
             };
@@ -685,16 +680,14 @@ impl McpServer {
         )
     }
 
-    fn tool_project_info(&mut self, host: &HostModel) -> ToolCallResult {
-        let root = host.workspace_root().map(|p| p.display().to_string());
-        let active = host.active_file().map(|p| p.display().to_string());
-        let open: Vec<String> = host
-            .open_file_paths()
-            .into_iter()
-            .map(|p| p.display().to_string())
-            .collect();
+    fn tool_project_info(&mut self, host: &HostModel, member: Option<PathBuf>) -> ToolCallResult {
+        let manifest = member.as_ref().map(|m| m.join("Cargo.toml"));
+        let group = (manifest.as_deref()).and_then(crawrad_project::explorer::group_root_of);
+        let roots = (group.as_deref().or(member.as_deref()), member.as_deref());
+        let (open, center) = (host.open_file_paths(), host.center().as_str());
         self.record_audit("project.info", &json!({}), "applied");
-        project_tool::workspace_info(root, active, host.center().as_str(), host.is_dirty(), open)
+        let file = host.active_file();
+        project_tool::workspace_info_answer(roots, file, center, host.is_dirty(), &open).0
     }
 
     fn tool_project_create(
@@ -738,37 +731,33 @@ impl McpServer {
     }
 
     fn tool_project_open(&mut self, app: &mut IdeApp, cx: &mut Cx, args: &Value) -> ToolCallResult {
-        let target_path = match project_tool::check_open_path(args) {
-            Ok(path) => path,
+        use project_tool::OpenDestination as Open;
+        let dest = match project_tool::plan_open(args, app.has_anything_to_save()) {
+            Ok(dest) => dest,
             Err(refused) => return self.audited("project.open", args, refused),
         };
-
-        if target_path.is_dir() && app.has_anything_to_save() {
-            return self.audited(
-                "project.open",
-                args,
-                project_tool::unsaved_changes_refusal(),
-            );
+        match &dest {
+            Open::Project(dir) => {
+                sync_workspace_mcp_config(dir, &self.instance_id);
+                app.open_created_project(cx, dir);
+            }
+            Open::Form(form) if !app.abrir_formulario(cx, form) => {
+                let said = format!("The form '{}' could not be opened.", form.display());
+                return ToolCallResult::error_text("form-not-opened", said);
+            }
+            Open::Form(_) => {}
+            Open::File(file) => app.abrir_no_editor(cx, file.clone()),
         }
-        if target_path.is_dir() {
-            sync_workspace_mcp_config(&target_path, &self.instance_id);
-            app.open_created_project(cx, &target_path);
-        } else if target_path.extension().is_some_and(|ext| ext == "crawform") {
-            let _ = app.abrir_formulario(cx, &target_path);
-        } else {
-            app.abrir_no_editor(cx, target_path.clone());
-        }
-
         self.record_audit("project.open", args, "applied");
-        ToolCallResult::success_text(format!("Opened '{}' in the IDE.", target_path.display()))
+        project_tool::open_destination_result(&dest)
     }
 
     fn running_pid(&mut self, app_run: &crawrad_project::app_run::AppRun) -> Option<u32> {
         self.running_process.running().or_else(|| app_run.running())
     }
 
-    fn tool_run_start(&mut self, host: &HostModel, args: &Value) -> ToolCallResult {
-        let a = self.running_process.start(host.workspace_root(), args);
+    fn tool_run_start(&mut self, folder: Option<PathBuf>, args: &Value) -> ToolCallResult {
+        let a = self.running_process.start(folder, args);
         self.audited("run.start", args, a)
     }
 }

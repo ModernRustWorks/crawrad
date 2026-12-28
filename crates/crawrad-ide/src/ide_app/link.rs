@@ -199,8 +199,8 @@ impl IdeApp {
                 return;
             }
             let reg = self.designer.registry.as_deref();
-            // the ActionList is a flat collection too: its Actions have no children
-            if reg.is_some_and(|r| action_list::is_flat_collection(r, &classe)) {
+            // the ActionList too, and a menu, whose items open as a tree
+            if reg.is_some_and(|r| action_list::has_items_editor(r, &classe)) {
                 self.open_actions(cx, no.clone());
                 return;
             }

@@ -76,6 +76,17 @@ fn the_structure_preview_is_what_create_writes() {
             .collect();
         want.sort();
         assert_eq!(drawn, want, "Add Project, {}", tpl.id);
+
+        // A template that offers a framework writes it: the dialog draws the
+        // crate beside `Cargo.toml` and names its button after it (#368). One
+        // that offers none may still be bound to one (the game is Makepad).
+        let manifest = std::fs::read_to_string(workspace.join(&added).join("Cargo.toml"));
+        let writes = manifest.unwrap().contains("makepad-widgets");
+        assert!(
+            !tpl.supports_framework || writes,
+            "offers a framework it does not write: {}",
+            tpl.id
+        );
     }
     let _ = std::fs::remove_dir_all(&base);
 }
@@ -202,7 +213,7 @@ fn desktop_templates_born_with_icon_build_script_and_resource() {
     assert!(build_rs.contains("embed_resource::compile(\"app.rc\", embed_resource::NONE);"));
 
     let app_rc = std::fs::read_to_string(member.join("app.rc")).unwrap();
-    assert_eq!(app_rc, crate::project_options::app_rc("desk_app"));
+    assert_eq!(app_rc, crate::project_options::app_rc("desk_app", "0.1.0"));
 
     let toml = std::fs::read_to_string(member.join("Cargo.toml")).unwrap();
     assert!(toml.contains("[build-dependencies]"));
@@ -405,6 +416,29 @@ fn template_matches_and_framework_preview_work() {
 }
 
 #[test]
+fn a_search_looks_through_every_category_and_moves_the_choice() {
+    // #348: `pong` typed with the Desktop category open found nothing.
+    let none = std::collections::HashSet::new();
+    let pong = TEMPLATES
+        .iter()
+        .position(|t| t.name.to_lowercase().contains("pong"))
+        .expect("the catalogue has Pong");
+    for category in 0..6 {
+        assert!(template_matches(
+            pong,
+            &TEMPLATES[pong],
+            category,
+            &none,
+            "pong"
+        ));
+    }
+    assert_eq!(template_for_search(0, " Pong "), Some(pong));
+    assert_eq!(template_for_search(pong, "pong"), Some(pong));
+    assert_eq!(template_for_search(3, ""), Some(3));
+    assert_eq!(template_for_search(0, "zzz-missing"), None);
+}
+
+#[test]
 fn mobile_app_writes_lib_rs_platforms_and_no_fake_icon() {
     let base = std::env::temp_dir().join(format!("crawrad-mobile-tpl-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
@@ -593,4 +627,67 @@ fn draft_primary_wizard_flow_back_keeps_answers_and_template_switch_drops_them()
     pong.select_template(template_index("gui_app").unwrap());
     assert!(pong.wizard.is_none());
     assert!(pong.answers.is_empty());
+}
+
+#[test]
+fn creating_project_in_existing_repo_keeps_readme_license_and_merges_gitignore() {
+    let base = std::env::temp_dir().join(format!("crawrad-existing-repo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let ws_root = base.join("my_repo");
+    std::fs::create_dir_all(ws_root.join(".git")).unwrap();
+    std::fs::write(ws_root.join("README.md"), b"hello").unwrap();
+    std::fs::write(ws_root.join("LICENSE"), b"MIT").unwrap();
+    std::fs::write(ws_root.join(".gitignore"), "/build\n").unwrap();
+
+    let member = create_or_add(
+        None,
+        &base,
+        "my_repo",
+        "console_app",
+        true,
+        crawrad_codegen::AlvoGerador::Makepad,
+    )
+    .expect("creating a project inside a fresh repository should succeed");
+
+    assert_eq!(std::fs::read(ws_root.join("README.md")).unwrap(), b"hello");
+    assert_eq!(std::fs::read(ws_root.join("LICENSE")).unwrap(), b"MIT");
+    assert_eq!(
+        std::fs::read_to_string(ws_root.join(".gitignore")).unwrap(),
+        "/build\n/target\n"
+    );
+    assert!(ws_root.join("Cargo.toml").is_file());
+    assert_eq!(member, ws_root.join("my_repo"));
+    assert!(member.join("Cargo.toml").is_file());
+
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn window_title_formats_project_names_and_falls_back_to_form1() {
+    assert_eq!(window_title("aefos-video-studio"), "Aefos Video Studio");
+    assert_eq!(window_title("my_app"), "My App");
+    assert_eq!(window_title("dusk_drive"), "Dusk Drive");
+    assert_eq!(window_title("Calc2"), "Calc2");
+    assert_eq!(window_title("a--b"), "A B");
+    assert_eq!(window_title(""), "Form1");
+}
+
+#[test]
+fn new_gui_app_sets_starter_form_caption_from_project_name() {
+    let base = std::env::temp_dir().join(format!("crawrad-form-caption-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let member = create_or_add(
+        None,
+        &base,
+        "aefos-video-studio",
+        "gui_app",
+        false,
+        crawrad_codegen::AlvoGerador::Makepad,
+    )
+    .unwrap();
+    let form = member.join("src").join("form_main.crawform");
+    let doc = crawrad_ir::Document::load(&form).expect("the starter form is on disk and opens");
+    let root = doc.node(&doc.root).expect("form has a root node");
+    assert_eq!(root.text(), Some("Aefos Video Studio"));
+    let _ = std::fs::remove_dir_all(&base);
 }

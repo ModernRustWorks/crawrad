@@ -57,7 +57,7 @@ impl DialogKind {
             Self::Warning => (241, 163, 60),      // #f1a33c
             Self::Error => (255, 123, 114),       // #ff7b72
             Self::Confirmation => (222, 90, 43),  // #de5a2b (Rust Orange)
-            Self::Custom => (205, 214, 244),      // #cdd6f4
+            Self::Custom => (205, 214, 244),      // #dfe1e4
         }
     }
 

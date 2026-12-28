@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_PAPER"
 tags: []
-signature: "pub const MAKEPAD_PAPER : [f32 ; 4] = rgb (0x25 , 0x25 , 0x38)"
+signature: "pub const MAKEPAD_PAPER : [f32 ; 4] = rgb (0x24 , 0x24 , 0x24)"
 ---
 
 The form paper.

@@ -56,7 +56,7 @@ live_design! {
         header = { visible: false }
         draw_bg: {
             color: (CRAWRAD_NOVO_CARD_BG),
-            border_radius: (CRAWRAD_RAIO),
+            border_radius: (CRAWRAD_RAIO * 2.0),
             border_color: (CRAWRAD_NOVO_CARD_BORDA),
             shadow_color: (CRAWRAD_TRANSPARENTE),
         }
@@ -153,6 +153,7 @@ live_design! {
                                 width: 460.0, height: Fill,
                                 flow: Down,
                                 spacing: 6.0,
+                                np_none = <View> { visible: false, width: Fill, height: Fit, <CrawradLabelMuted> { text: "No template matches this search." } }
                                 // One card per template: the texts come from `TEMPLATES` at runtime.
                                 np_card_0 = <NpCard> { <NpCardIconBox> { np_c0_icon = <NpCardIcon> {} } <NpCardBody> {
                                     <NpCardHead> { np_c0_title = <NpCardTitle> {} np_c0_fav = <NpCardFav> {} } np_c0_desc = <NpCardDesc> {}
@@ -197,7 +198,6 @@ live_design! {
                                 spacing: 6.0,
                                 padding: { right: 6.0 },
 
-                                // Top card
                                 <RoundedView> {
                                     width: Fill, height: Fit,
                                     flow: Right, align: { y: 0.5 },
@@ -372,7 +372,7 @@ live_design! {
                                     width: Fill, height: Fit,
                                     flow: Down, spacing: 3.0,
                                     <CrawradLabel> {
-                                        text: "Template options"
+                                        text: "Template options (not wired yet)"
                                         draw_text: {
                                             color: (CRAWRAD_TEXTO_ENFASE)
                                             text_style: <THEME_FONT_BOLD> { font_size: 9.5 }
@@ -381,10 +381,10 @@ live_design! {
                                     <View> {
                                         width: Fill, height: Fit,
                                         flow: Down, spacing: 3.0,
-                                        np_opt_example = <CrawradOptionCheck> { text: "Include example UI (counter app)" }
-                                        np_opt_livereload = <CrawradOptionCheck> { text: "Use Makepad live-reload (dev mode)" }
-                                        np_opt_menu = <CrawradOptionCheck> { text: "Add basic application menu" }
-                                        np_opt_tracing = <CrawradOptionCheck> { text: "Enable tracing (logging)" }
+                                        np_opt_example = <CrawradOptionCheck> { text: "Include example UI (counter app) - not yet" }
+                                        np_opt_livereload = <CrawradOptionCheck> { text: "Use Makepad live-reload (dev mode) - not yet" }
+                                        np_opt_menu = <CrawradOptionCheck> { text: "Add basic application menu - not yet" }
+                                        np_opt_tracing = <CrawradOptionCheck> { text: "Enable tracing (logging) - not yet" }
                                     }
                                 }
                             }

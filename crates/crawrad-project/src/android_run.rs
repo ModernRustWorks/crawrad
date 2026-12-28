@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{JoinHandle, spawn};
 use std::time::{Duration, Instant};
 
+use crate::background_card::{BackgroundCard, STOPPED, write_card};
 use crate::rust_target::TargetGate;
 
 /// The Makepad 1.0 commit pinned for `cargo-makepad` packaging.
@@ -770,17 +771,6 @@ struct RunningApp {
 }
 
 type RunOutcome = Result<RunningApp, String>;
-type Card = Arc<Mutex<crate::build_progress::BuildProgress>>;
-
-fn write_card(card: &Card, change: impl FnOnce(&mut crate::build_progress::BuildProgress)) {
-    change(&mut card.lock().unwrap_or_else(|e| e.into_inner()));
-    crawrad_os::tasks::wake();
-}
-
-fn read_card(card: &Card) -> crate::build_progress::BuildProgress {
-    card.lock().unwrap_or_else(|e| e.into_inner()).clone()
-}
-
 fn push_log_line(buf: &Arc<Mutex<VecDeque<String>>>, version: &AtomicU64, line: String) {
     let mut guard = buf.lock().unwrap_or_else(|e| e.into_inner());
     if guard.len() >= LOG_CAPACITY {
@@ -860,8 +850,7 @@ pub struct AndroidRun {
     targets_tasks: crawrad_os::tasks::TaskManager<(Vec<Device>, Vec<String>)>,
     /// Injectable Rust target check/install gate for testing without `rustup`.
     pub target: TargetGate,
-    card: Option<Card>,
-    started: Option<Instant>,
+    card: BackgroundCard,
     running_app: Option<RunningApp>,
     selected: Option<String>,
     cached_devices: Vec<Device>,
@@ -1021,13 +1010,8 @@ impl AndroidRun {
             device.model.clone()
         };
 
-        let card: Card = Arc::new(Mutex::new(crate::build_progress::BuildProgress::new(
-            "Running",
-            &package,
-            &format!("cargo makepad android build -p {package}"),
-        )));
-        self.card = Some(Arc::clone(&card));
-        self.started = Some(Instant::now());
+        let command = format!("cargo makepad android build -p {package}");
+        let card = self.card.begin("Running", &package, &command);
         let log = Arc::clone(&self.log);
         let log_version = Arc::clone(&self.log_version);
         let said = format!("building {package} for {model_label}…");
@@ -1084,7 +1068,7 @@ impl AndroidRun {
             let outcome = match crawrad_os::process::stream(
                 &mut cmd,
                 |pipe, line| write_card(&card, |c| c.feed(pipe, line)),
-                || false,
+                || card.stopped(),
             ) {
                 Ok(out) => out,
                 Err(why) => {
@@ -1093,6 +1077,10 @@ impl AndroidRun {
                     return;
                 }
             };
+            if card.stopped() {
+                reporter.done(Err(STOPPED.into()));
+                return;
+            }
             if !outcome.success || !apk.is_file() {
                 let raw = outcome
                     .report()
@@ -1182,13 +1170,13 @@ impl AndroidRun {
                     self.stop_log_reader();
                     self.start_log_reader(&app.serial, &app.pid);
                     let msg = format!("running {} on {} (pid {})", app.app_id, app.serial, app.pid);
-                    self.end_card(true, &msg);
+                    self.card.end(true, &msg);
                     self.running_app = Some(app);
                     answer = Some(msg);
                 }
                 crawrad_os::tasks::TaskEvent::Done(Err(e))
                 | crawrad_os::tasks::TaskEvent::Failed(e) => {
-                    self.end_card(false, &e);
+                    self.card.end(false, &e);
                     answer = Some(format!("android run failed: {e}"));
                 }
             }
@@ -1203,11 +1191,16 @@ impl AndroidRun {
     /// ```rust
     /// use crawrad_project::android_run::AndroidRun;
     ///
-    /// let run = AndroidRun::default();
+    /// let mut run = AndroidRun::default();
     /// assert!(run.card().is_none());
     /// ```
-    pub fn card(&self) -> Option<crate::build_progress::BuildProgress> {
-        self.card.as_ref().map(read_card)
+    pub fn card(&mut self) -> Option<crate::build_progress::BuildProgress> {
+        self.card.news()
+    }
+
+    /// Stops the build of the Run that began.
+    pub fn cancel(&self) {
+        self.card.stop();
     }
 
     /// Whether an Android app is currently tracked as running.
@@ -1332,23 +1325,6 @@ impl AndroidRun {
         if let Some(handle) = self.log_thread.take() {
             let _ = handle.join();
         }
-    }
-
-    fn end_card(&mut self, success: bool, last: &str) {
-        let Some(card) = self.card.as_ref() else {
-            return;
-        };
-        let elapsed = self.started.map(|t| t.elapsed()).unwrap_or_default();
-        write_card(card, |c| {
-            c.append_log_line(last.to_string());
-            c.finish(crate::build_progress::Finish {
-                success,
-                cancelled: false,
-                errors: usize::from(!success),
-                warnings: 0,
-                elapsed,
-            });
-        });
     }
 }
 

@@ -3,6 +3,7 @@
 
 use super::super::*;
 use crawrad_project::new_component::NewComponentWizard;
+use crawrad_runtime_makepad::drive;
 
 impl IdeApp {
     pub(in super::super) fn open_new_component(&mut self, cx: &mut Cx) {
@@ -40,9 +41,8 @@ impl IdeApp {
         if self.new_component_fresh {
             if is_step1 {
                 dlg.text_input(id!(nc_name)).set_text(cx, &m.draft.name);
-                let combo = dlg.drop_down(id!(nc_base));
-                combo.set_labels(cx, m.native_classes.clone());
-                combo.set_selected_item(cx, m.base_index);
+                let (bases, at) = (m.native_classes.clone(), Some(m.base_index));
+                drive::fill_drop(cx, &dlg, id!(nc_base), bases, at);
                 let mine = m.draft.scope == crawrad_project::installed::ComponentScope::Mine;
                 let radio = if mine {
                     id!(nc_scope_mine)

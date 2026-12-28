@@ -47,12 +47,14 @@ pub mod i18n;
 pub mod items_editor;
 pub mod key_routing;
 pub mod menu;
+pub mod menu_items;
+mod names;
 pub mod style_rule_check;
 pub use menu::{Menu, Row, menu_path};
 pub mod panel;
 pub mod reference;
+pub use crawrad_component::dialog_fields;
 pub use panel::{DockSide, LayoutCommand, Panel, ProfileCommand};
-pub mod dialog_fields;
 pub mod project_log;
 pub mod project_options_dialog;
 
@@ -738,6 +740,9 @@ pub struct Effect {
     /// Text to copy to the system clipboard.
     pub copy_text: Option<String>,
     pub status: Option<String>,
+    /// The action declined: nothing was done, and `status` says why and how to
+    /// fix the call. The MCP answers it as an error, not a success.
+    pub refused: bool,
     /// Actions that touch history, which the IDE handles separately.
     pub history: Option<History>,
     /// Asks the IDE to save or reload the file.
@@ -895,6 +900,8 @@ pub enum EditorCommand {
     /// Apply the code action at this index of the list offered at the caret
     ///
     ApplyCodeAction(usize),
+    /// Brings to the front the open tab at this place of the strip.
+    ShowTab(usize),
     /// The whole file formatted by the language server, one undo step.
     FormatDocument,
     /// Every reference to the symbol at the caret, in the References panel.
@@ -1130,6 +1137,12 @@ pub enum FileEffect {
     /// which first launch, folder without form and `Reload` of a
     /// file vanished from disk already stop.
     Close,
+    /// Clone a repository and open it (#350). With both, git starts at once;
+    /// otherwise the dialog asks for what is missing.
+    CloneRepository {
+        url: Option<String>,
+        folder: Option<PathBuf>,
+    },
     /// Add a project to the open workspace: with a `name`, create it at
     /// once from `template` (the agent's way); without one, open the dialog.
     AddProject {
@@ -1235,6 +1248,9 @@ pub enum FileEffect {
     /// dev server already serves, copied out of `target/` to a folder the
     /// person keeps.
     PublishWeb,
+    /// Publish the active desktop project as a folder that runs on another computer, and
+    /// its setup program.
+    PublishDesktop,
 }
 
 #[note("componenteffect")]
@@ -1274,6 +1290,15 @@ impl Effect {
     pub fn with_status(mut self, s: impl Into<String>) -> Self {
         self.status = Some(s.into());
         self
+    }
+
+    /// A refusal: nothing changes, and `why` tells the caller how to fix the call.
+    pub fn refuse(why: impl Into<String>) -> Self {
+        Self {
+            status: Some(why.into()),
+            refused: true,
+            ..Default::default()
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -1522,14 +1547,24 @@ fn removal(c: &Context, label: &str) -> Option<Transaction> {
     }
 
     let mut tx = Transaction::new(label, c.author.clone());
-    for target in &targets {
+    for command in removal_of(doc, &targets) {
+        tx.push(command);
+    }
+    Some(tx)
+}
+
+/// What removes `targets`, given parent before child: whatever points to one of them
+/// from outside stops pointing.
+pub(crate) fn removal_of(doc: &crawrad_ir::Document, targets: &[NodeId]) -> Vec<Command> {
+    let mut commands = Vec::new();
+    for target in targets {
         for referrer in doc.referrers(target) {
             if !targets.contains(&referrer)
                 && let Some(n) = doc.node(&referrer)
             {
                 for (key, v) in &n.props {
                     if matches!(v, crawrad_ir::Value::Ref(r) if r == target) {
-                        tx.push(Command::SetProp {
+                        commands.push(Command::SetProp {
                             node: referrer.clone(),
                             key: key.clone(),
                             value: Some(crawrad_ir::Value::Ref(String::new())),
@@ -1540,10 +1575,9 @@ fn removal(c: &Context, label: &str) -> Option<Transaction> {
         }
     }
     // leaf before parent
-    for target in targets.into_iter().rev() {
-        tx.push(Command::RemoveNode { node: target });
-    }
-    Some(tx)
+    let leaves_first = targets.iter().rev().cloned();
+    commands.extend(leaves_first.map(|node| Command::RemoveNode { node }));
+    commands
 }
 
 // ---------------------------------------------------------------- predicates
@@ -1950,7 +1984,7 @@ pub fn catalogue_with_scheme(scheme: KeymapScheme) -> Vec<Action> {
 const COMPONENT_ID_PARAM: Param = Param {
     name: "id",
     kind: ParamKind::String,
-    description: "Id of the component to select",
+    description: "Id or name of the component to select",
     list: false,
     required: true,
     domain: None,
@@ -2081,6 +2115,44 @@ fn base_catalogue() -> Vec<Action> {
             },
         },
         Action {
+            id: "scm.clone",
+            label: "Clone Repository...",
+            hint: "Clone a git repository into a folder and open it",
+            group: "File",
+            place: Place::TOP,
+            shortcut: None,
+            params: &[
+                Param {
+                    name: "url",
+                    kind: ParamKind::String,
+                    description: "The repository's address; without it, the dialog asks",
+                    list: false,
+                    required: false,
+                    domain: None,
+                },
+                Param {
+                    name: "folder",
+                    kind: ParamKind::String,
+                    description: "The folder to clone into: the project takes a folder of its own inside it, named after the repository. With `url` and `folder` the clone starts at once; read `view.get_dialog` for how far it is, and it closes when the project opens",
+                    list: false,
+                    required: false,
+                    domain: None,
+                },
+            ],
+            view: ViewAffinity::Any,
+            enabled: Need::Nothing.only(),
+            execute: |ctx| {
+                let given = |name| ctx.args.as_text(name).filter(|t| !t.trim().is_empty());
+                Effect {
+                    file: Some(FileEffect::CloneRepository {
+                        url: given("url").map(Into::into),
+                        folder: given("folder").map(PathBuf::from),
+                    }),
+                    ..Default::default()
+                }
+            },
+        },
+        Action {
             id: "file.open_form",
             label: "Open Form...",
             hint: "Open a form (.crawform) — the one named, or the file picker",
@@ -2126,7 +2198,7 @@ fn base_catalogue() -> Vec<Action> {
                     file: Some(FileEffect::ForgetRecent(PathBuf::from(p))),
                     ..Default::default()
                 },
-                None => Effect::none().with_status("refused: `path` is required — which folder?"),
+                None => Effect::refuse("refused: `path` is required — which folder?"),
             },
         },
         Action {
@@ -2693,6 +2765,7 @@ fn base_catalogue() -> Vec<Action> {
     });
 
     v.push(grid_columns::add_all_fields_action());
+    v.push(menu_items::set_items_action());
 
     v.push(Action {
         id: "edit.lock_controls",
@@ -3054,6 +3127,33 @@ fn base_catalogue() -> Vec<Action> {
             },
         });
     }
+
+    static TAB_PLACE: [Param; 1] = [Param {
+        kind: ParamKind::Integer,
+        name: "index",
+        description: "the tab's place in the strip, from 0",
+        domain: None,
+        required: true,
+        list: false,
+    }];
+    v.push(Action {
+        id: "editor.show_tab",
+        label: "Show Tab",
+        hint: "Bring an open tab to the front, by its place in the strip above the editor, from 0: the forms first, then the files",
+        group: "Tabs",
+        place: Place::section(0),
+        shortcut: None,
+        params: &TAB_PLACE,
+        view: ViewAffinity::Any,
+        enabled: Need::Nothing.only(),
+        execute: |c| match c.args.as_number("index").filter(|n| *n >= 0.0) {
+            Some(n) => Effect {
+                editor: Some(EditorCommand::ShowTab(n as usize)),
+                ..Effect::none()
+            },
+            None => Effect::none(),
+        },
+    });
 
     v.push(Action {
         id: "editor.apply_code_action",
@@ -3578,12 +3678,9 @@ fn base_catalogue() -> Vec<Action> {
                     file: Some(FileEffect::OpenInEditor(Some(path))),
                     ..Effect::none()
                 },
-                None => Effect {
-                    status: Some(format!(
-                        "refused: `{raw}` is not a path inside the generated project"
-                    )),
-                    ..Effect::none()
-                },
+                None => Effect::refuse(format!(
+                    "refused: `{raw}` is not a path inside the generated project"
+                )),
             }
         },
     });
@@ -3617,10 +3714,7 @@ fn base_catalogue() -> Vec<Action> {
         enabled: Need::Nothing.only(),
         execute: |c| {
             let Some(raw) = c.args.as_text("path").filter(|s| !s.is_empty()) else {
-                return Effect {
-                    status: Some("refused: `editor.open` needs a path".to_string()),
-                    ..Effect::none()
-                };
+                return Effect::refuse("refused: `editor.open` needs a path");
             };
             // THE SAME VALIDATION as its sister, and for the same reason (ADR 0005):
             // refusing here is what covers the MCP and any other applier of
@@ -3630,12 +3724,9 @@ fn base_catalogue() -> Vec<Action> {
                     file: Some(FileEffect::OpenInTab(path)),
                     ..Effect::none()
                 },
-                None => Effect {
-                    status: Some(format!(
-                        "refused: `{raw}` is not a path inside the generated project"
-                    )),
-                    ..Effect::none()
-                },
+                None => Effect::refuse(format!(
+                    "refused: `{raw}` is not a path inside the generated project"
+                )),
             }
         },
     });
@@ -3705,6 +3796,16 @@ fn base_catalogue() -> Vec<Action> {
             ..Default::default()
         },
     });
+
+    v.push(project_item(
+        "project.publish_desktop",
+        "Publish for Other Computers",
+        "Write the program into <project>/dist with all it needs to run elsewhere, and its setup",
+        |_| Effect {
+            file: Some(FileEffect::PublishDesktop),
+            ..Default::default()
+        },
+    ));
 
     v.push(project_item(
         "project.publish_web",
@@ -3837,7 +3938,7 @@ fn base_catalogue() -> Vec<Action> {
                     run_on: Some(t),
                     ..Effect::none()
                 },
-                None => Effect::none().with_status(
+                None => Effect::refuse(
                     "refused: `target` must be desktop, device (with serial), emulator (with avd), or setup",
                 ),
             }
@@ -4284,9 +4385,11 @@ fn base_catalogue() -> Vec<Action> {
         enabled: Need::Form.only(),
         execute: |c| {
             let id = c.args.as_text("id").unwrap_or_default();
-            let known = c.ir().is_some_and(|ir| ir.node(id).is_some());
+            let known = c
+                .ir()
+                .and_then(|ir| ir.node(id).or_else(|| ir.node_by_name(id)));
             Effect {
-                selection: known.then(|| vec![id.to_string()]),
+                selection: known.map(|node| vec![node.id.clone()]),
                 ..Effect::none()
             }
         },
@@ -4335,7 +4438,7 @@ fn inspector_actions() -> Vec<Action> {
             execute: |c| {
                 let (node, key) = match property_of(c) {
                     Ok(found) => found,
-                    Err(why) => return Effect::none().with_status(why),
+                    Err(why) => return Effect::refuse(why),
                 };
                 Effect {
                     inspector: Some(InspectorCommand::OpenEditor { node, key }),
@@ -4346,7 +4449,7 @@ fn inspector_actions() -> Vec<Action> {
         Action {
             id: "inspector.open_collection",
             label: "Open collection editor",
-            hint: "Open the dialog of a component's child collection — the Columns of a Grid, the Panels of a StatusBar",
+            hint: "Open the dialog of a component's child collection — the Columns of a Grid, the Panels of a StatusBar, the Items of a MainMenu",
             group: "Inspector",
             place: Place::TOP,
             shortcut: None,
@@ -4355,13 +4458,12 @@ fn inspector_actions() -> Vec<Action> {
             enabled: Need::Form.only(),
             execute: |c| {
                 let Some(node) = c.args.as_text("node").filter(|s| !s.is_empty()) else {
-                    return Effect::none()
-                        .with_status("refused: `node` is required — which component?".to_string());
+                    return Effect::refuse("refused: `node` is required — which component?");
                 };
                 let Some(target) = c.ir().and_then(|ir| ir.node(node)) else {
                     return Effect::none().with_status(format!("no such component: `{node}`"));
                 };
-                if !action_list::is_flat_collection(c.registry, &target.class) {
+                if !action_list::has_items_editor(c.registry, &target.class) {
                     return Effect::none()
                         .with_status(format!("{} has no item collection", target.class));
                 }
@@ -4452,8 +4554,9 @@ fn inspector_actions() -> Vec<Action> {
             enabled: Need::Form.only(),
             execute: |c| {
                 let Some(key) = c.args.as_text("key").filter(|s| !s.is_empty()) else {
-                    return Effect::none()
-                        .with_status("refused: `key` is required — which property should fold?");
+                    return Effect::refuse(
+                        "refused: `key` is required — which property should fold?",
+                    );
                 };
                 Effect {
                     inspector: Some(InspectorCommand::ToggleGroup {
@@ -4484,8 +4587,9 @@ fn inspector_actions() -> Vec<Action> {
             enabled: Need::Form.only(),
             execute: |c| {
                 let Some(label) = c.args.as_text("label").filter(|s| !s.is_empty()) else {
-                    return Effect::none()
-                        .with_status("refused: `label` is required — which category should fold?");
+                    return Effect::refuse(
+                        "refused: `label` is required — which category should fold?",
+                    );
                 };
                 Effect {
                     inspector: Some(InspectorCommand::ToggleCategory {
@@ -4533,7 +4637,7 @@ fn inspector_actions() -> Vec<Action> {
             execute: |c| {
                 let (node, key) = match property_of(c) {
                     Ok(found) => found,
-                    Err(why) => return Effect::none().with_status(why),
+                    Err(why) => return Effect::refuse(why),
                 };
                 let file = c.args.as_text("file").filter(|s| !s.is_empty());
                 Effect {
@@ -4584,7 +4688,7 @@ fn inspector_actions() -> Vec<Action> {
             execute: |c| {
                 let (node, key) = match property_of(c) {
                     Ok(found) => found,
-                    Err(why) => return Effect::none().with_status(why),
+                    Err(why) => return Effect::refuse(why),
                 };
                 let font = c.args.as_text("font").filter(|s| !s.is_empty());
                 Effect {
@@ -4618,7 +4722,7 @@ fn inspector_actions() -> Vec<Action> {
             enabled: Need::Form.only(),
             execute: |c| {
                 let Some(width) = c.args.as_number("width").filter(|w| w.is_finite()) else {
-                    return Effect::none().with_status(
+                    return Effect::refuse(
                         "refused: `width` is required — how wide should the names be?",
                     );
                 };
@@ -4680,8 +4784,9 @@ fn explorer_actions() -> Vec<Action> {
                 // blank `path` would fold the empty `PathBuf`, which is not any
                 // node and vanishes without saying anything.
                 let Some(raw) = c.args.as_text("path").filter(|s| !s.is_empty()) else {
-                    return Effect::none()
-                        .with_status("refused: `path` is required — which folder should fold?");
+                    return Effect::refuse(
+                        "refused: `path` is required — which folder should fold?",
+                    );
                 };
                 Effect {
                     explorer: Some(ExplorerCommand::ToggleFolder(PathBuf::from(raw))),
@@ -5520,7 +5625,7 @@ fn component_actions() -> Vec<Action> {
                 if node.props.contains_key("tab_order") {
                     node.props.insert(
                         "tab_order".into(),
-                        Value::Int(arrangement::next_tab_order(ir)),
+                        Value::Int(arrangement::next_tab_order(ir, &parent)),
                     );
                 }
                 let index = ir.node(&parent).map(|n| n.children.len()).unwrap_or(0);
@@ -5598,10 +5703,10 @@ fn component_actions() -> Vec<Action> {
                 };
                 let targets = c.args.as_texts("nodes");
                 if targets.is_empty() {
-                    return Effect::none().with_status("set property: `nodes` is required");
+                    return Effect::refuse("set property: `nodes` is required");
                 }
                 let Some(key) = c.args.as_text("key").filter(|s| !s.is_empty()) else {
-                    return Effect::none().with_status("set property: `key` is required");
+                    return Effect::refuse("set property: `key` is required");
                 };
                 // Absence of `value` does NOT mean "delete the property",
                 // even though `Command::SetProp` accepts `None`. An agent
@@ -5610,28 +5715,29 @@ fn component_actions() -> Vec<Action> {
                 // day deleting is worth having, it enters as an explicit
                 // argument, not as forgetfulness.
                 let Some(value) = c.args.value("value") else {
-                    return Effect::none().with_status("set property: `value` is required");
+                    return Effect::refuse("set property: `value` is required");
                 };
 
                 // A key starting with "binding." on ONE node whose descriptor has
                 // a bindable prop is a data binding edit.
                 if key.starts_with("binding.") {
                     if targets.len() != 1 {
-                        return Effect::none().with_status(
+                        return Effect::refuse(
                             "set property: binding edit applies to one component at a time",
                         );
                     }
                     let target = targets[0];
                     let Some(node) = ir.node(target) else {
-                        return Effect::none()
-                            .with_status(format!("no such component: `{target}`"));
+                        return Effect::refuse(format!("no such component: `{target}`"));
                     };
                     let Some(desc) = c.registry.get(&node.class) else {
-                        return Effect::none()
-                            .with_status(format!("unknown component class: `{}`", node.class));
+                        return Effect::refuse(format!(
+                            "unknown component class: `{}`",
+                            node.class
+                        ));
                     };
                     let Some(bindable_prop) = desc.props.iter().find(|p| p.bindable) else {
-                        return Effect::none().with_status(format!(
+                        return Effect::refuse(format!(
                             "component '{}' has no bindable property",
                             node.class
                         ));
@@ -5650,7 +5756,7 @@ fn component_actions() -> Vec<Action> {
                             if raw_str.is_empty() {
                                 None
                             } else if !provides_dataset {
-                                return Effect::none().with_status(format!(
+                                return Effect::refuse(format!(
                                     "`{raw_str}` is not a dataset: pick a component that provides DbDataset"
                                 ));
                             } else {
@@ -5668,7 +5774,7 @@ fn component_actions() -> Vec<Action> {
                         }
                         "binding.field" => {
                             let Some(current) = current_binding else {
-                                return Effect::none().with_status("pick a Dataset first");
+                                return Effect::refuse("pick a Dataset first");
                             };
                             let mut b = current.clone();
                             b.field = (!raw_str.is_empty()).then(|| raw_str.to_string());
@@ -5676,15 +5782,14 @@ fn component_actions() -> Vec<Action> {
                         }
                         "binding.mode" => {
                             let Some(current) = current_binding else {
-                                return Effect::none().with_status("pick a Dataset first");
+                                return Effect::refuse("pick a Dataset first");
                             };
                             let mut b = current.clone();
                             b.mode = parse_binding_mode(raw_str);
                             Some(b)
                         }
                         _ => {
-                            return Effect::none()
-                                .with_status(format!("unknown binding property: `{key}`"));
+                            return Effect::refuse(format!("unknown binding property: `{key}`"));
                         }
                     };
 
@@ -5730,7 +5835,7 @@ fn component_actions() -> Vec<Action> {
                             continue;
                         };
                         if desc.prop(key).is_none() {
-                            return Effect::none().with_status(format!(
+                            return Effect::refuse(format!(
                                 "set property: the class '{}' has no property '{key}'",
                                 node.class
                             ));
@@ -5758,7 +5863,7 @@ fn component_actions() -> Vec<Action> {
                         Some(prop) => match coerce_to_property(value, prop, ir, c.registry) {
                             Ok(v) => v,
                             Err(msg) => {
-                                return Effect::none().with_status(format!("set property: {msg}"));
+                                return Effect::refuse(format!("set property: {msg}"));
                             }
                         },
                         None => value.clone(),
@@ -6201,13 +6306,15 @@ fn component_actions() -> Vec<Action> {
                 // gained here is the caller receiving `` `on_clik` is not an event
                 // of Button `` instead of a handler that never fires. Closing the
                 // hole belongs to the events module, not to this turn.
-                let known = c
-                    .registry
-                    .get(&node.class)
-                    .is_some_and(|d| d.events.iter().any(|e| e.name == event));
-                if !known {
-                    return Effect::none()
-                        .with_status(format!("`{event}` is not an event of {}", node.class));
+                let events: Vec<&str> = (c.registry.get(&node.class))
+                    .map(|d| d.events.iter().map(|e| e.name).collect())
+                    .unwrap_or_default();
+                if !events.contains(&event) {
+                    // The refusal names the events there are (#373).
+                    let class = &node.class;
+                    let them = events.join(", ");
+                    let said = format!("`{event}` is not an event of {class}; its events: {them}");
+                    return Effect::none().with_status(said);
                 }
 
                 // Absent and empty say the SAME thing, and that is what the Inspector

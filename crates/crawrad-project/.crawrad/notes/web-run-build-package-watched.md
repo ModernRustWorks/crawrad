@@ -7,7 +7,7 @@ author:
 created: 
 title: "build_package_watched"
 tags: []
-signature: "pub fn build_package_watched (root : & Path , package : & str , watch : & mut dyn FnMut (Step < '_ >)) -> Result < PathBuf , String >"
+signature: "pub fn build_package_watched (root : & Path , package : & str , watch : & mut dyn FnMut (Step < '_ >) , stopped : & dyn Fn () -> bool) -> Result < PathBuf , String >"
 ---
 
 Builds the page, telling `watch` every step as it happens (#159).

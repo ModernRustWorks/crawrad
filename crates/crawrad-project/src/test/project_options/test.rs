@@ -242,7 +242,7 @@ fn the_title_goes_into_the_exe_description_when_the_project_embeds_its_icon() {
         !dir.join(APP_RC).exists(),
         "no app.rc is created for a project without one"
     );
-    std::fs::write(dir.join(APP_RC), app_rc("old")).expect("rc");
+    std::fs::write(dir.join(APP_RC), app_rc("old", "0.1.0")).expect("rc");
     save(&dir, "Say \"hi\" Calc", None).expect("saves");
     let rc = std::fs::read_to_string(dir.join(APP_RC)).expect("reads");
     assert!(
@@ -391,5 +391,28 @@ icon = "default"
     assert!(content.starts_with(initial));
     assert!(content.contains(SIZES_SECTION));
     assert!(content.contains("custom = [\"Laptop:1024x600\"]"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **The program says its version**: without one, Windows takes the name for missing too.
+#[test]
+fn the_exe_says_the_version_of_the_project() {
+    let rc = app_rc("Calc", "2.10.3-beta.1");
+    for part in [
+        "1 VERSIONINFO\nFILEVERSION 2,10,3,0\nPRODUCTVERSION 2,10,3,0\nBEGIN",
+        "VALUE \"FileVersion\", \"2.10.3-beta.1\"",
+        "VALUE \"FileDescription\", \"Calc\"",
+    ] {
+        assert!(rc.contains(part), "{part} is not in {rc}");
+    }
+    let dir = project("rc-version", "\n");
+    let read = || std::fs::read_to_string(dir.join(APP_RC)).expect("reads");
+    std::fs::write(dir.join(APP_RC), app_rc("Calc", "1.0.0")).expect("rc");
+    refresh_rc(&dir, "Calc", "1.1.0").expect("writes");
+    assert!(read().contains("FILEVERSION 1,1,0,0"));
+    // One the user wrote is theirs
+    std::fs::write(dir.join(APP_RC), "1 ICON \"mine.ico\"\n").expect("rc");
+    refresh_rc(&dir, "Calc", "1.2.0").expect("leaves it");
+    assert_eq!(read(), "1 ICON \"mine.ico\"\n");
     let _ = std::fs::remove_dir_all(&dir);
 }

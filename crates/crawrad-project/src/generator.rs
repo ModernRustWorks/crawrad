@@ -678,7 +678,20 @@ pub fn refresh_owned_dependencies(member_dir: &Path) -> Vec<String> {
             failed.push(manifest.display().to_string());
         }
     }
+    failed.extend(pin_crates(member_dir));
     failed
+}
+
+/// Moves the CrawRAD paths of a project to the public, pinned crates (#355).
+/// Answers what went wrong; the project then keeps the paths and still builds.
+///
+/// The tests of this crate ask [`crate::pinned_source`] directly: what version
+/// is public depends on the checkout they run in.
+pub(crate) fn pin_crates(member_dir: &Path) -> Option<String> {
+    if cfg!(test) {
+        return None;
+    }
+    crate::pinned_source::pin(member_dir, crate::pinned_source::of_this_ide()?).err()
 }
 
 /// The manifest text with the IDE-owned `path` values pointing at this IDE's
@@ -794,12 +807,15 @@ fn with_project_locales(
         .filter(|f| f.caminho == Path::new("src/main.rs"))
     {
         if !f.conteudo.contains("mod locales;") {
-            if let Some(pos) = f.conteudo.find("pub mod ") {
-                f.conteudo.insert_str(pos, "mod locales;\n\n");
-            } else if let Some(pos) = f.conteudo.find("fn main()") {
-                f.conteudo.insert_str(pos, "mod locales;\n\n");
+            let skip = crawrad_codegen::project_forms::GENERATED_MODULE;
+            // before `fn main()`, never before the first `pub mod`: a Makepad
+            // main writes `#[path = "…designer.rs"]` over its designer module,
+            // and a line slipped in between takes the attribute (#414)
+            if let Some(pos) = f.conteudo.find("fn main()") {
+                f.conteudo
+                    .insert_str(pos, &format!("{skip}mod locales;\n\n"));
             } else {
-                f.conteudo.insert_str(0, "mod locales;\n");
+                f.conteudo.insert_str(0, &format!("{skip}mod locales;\n"));
             }
         }
     }

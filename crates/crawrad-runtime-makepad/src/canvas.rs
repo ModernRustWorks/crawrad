@@ -42,7 +42,7 @@ use crate::designer::{
 use crate::{MakepadCtl, MakepadRuntime, Transformacao};
 
 pub mod atlas;
-mod brush;
+pub(crate) mod brush;
 pub mod scroll;
 
 use atlas::PictureAtlas;
@@ -59,6 +59,7 @@ pub use brush::{
 pub use crate::components::page_control::{
     ALTURA_DA_TIRA_DE_ABAS, LARGURA_DA_ABA, LARGURA_DO_MAIS, aba_i, plus_rectangle,
 };
+use crate::faces::Face;
 use crawrad_note::note;
 
 live_design! {
@@ -115,8 +116,27 @@ live_design! {
         // `uv` is the Rust field below: declaring it here too is a double
         // declaration the DSL gate catches.
         texture image: texture2d
+        fn row(self, y: float, tap: float) -> vec4 {
+            return self.at(vec2(self.pos.x - tap, y))
+                + self.at(vec2(self.pos.x, y))
+                + self.at(vec2(self.pos.x + tap, y));
+        }
+        // Never past the middle of the picture's last texel: beyond it the texture
+        // mixes in the picture beside this one. 2048 is `atlas::ATLAS_SIDE`
+        fn at(self, pos: vec2) -> vec4 {
+            let half = 0.5 / (2048.0 * self.uv.zw);
+            return sample2d(self.image, self.uv.xy + clamp(pos, half, vec2(1.0, 1.0) - half) * self.uv.zw);
+        }
         fn pixel(self) -> vec4 {
-            return sample2d(self.image, self.uv.xy + self.pos * self.uv.zw);
+            // Nine samples spread over the screen pixel: one alone skips texels when
+            // the picture is drawn smaller than it is, and a small icon comes out
+            // jagged
+            let tap = 1.0 / (3.0 * self.dpi_factor * max(self.rect_size, vec2(1.0, 1.0)));
+            let a = self.row(self.pos.y - tap.y, tap.x);
+            let b = self.row(self.pos.y, tap.x);
+            let c = self.row(self.pos.y + tap.y, tap.x);
+            return (a + b + c) / 9.0 * self.alpha
+                * CrawradCorners::cover(self.pos * self.rect_size, self.rect_size, self.radius);
         }
     }
 
@@ -158,10 +178,12 @@ live_design! {
             let meio = self.rect_size * 0.5;
             let d = normalize(self.direcao);
             let n = vec2(-d.y, d.x);
-            let s = min(self.rect_size.x, self.rect_size.y) * 0.5;
+            // half the box, along the tip and across it
+            let s = abs(dot(meio, d));
+            let l = abs(dot(meio, n));
             let ponta = meio + d * s * 0.62;
-            let a = meio - d * s * 0.38 + n * s * 0.62;
-            let b = meio - d * s * 0.38 - n * s * 0.62;
+            let a = meio - d * s * 0.38 + n * l * 0.62;
+            let b = meio - d * s * 0.38 - n * l * 0.62;
             sdf.move_to(a.x, a.y);
             sdf.line_to(b.x, b.y);
             sdf.line_to(ponta.x, ponta.y);
@@ -197,7 +219,7 @@ live_design! {
     // (`os/windows/d3d11.rs`, the same loop as in `os/apple/metal.rs:109-111`).
     //
     // Measured here: with grid and background on the SAME `DrawColor`, the grid
-    // dots appeared ON TOP of every component — `#7a7f9a` inside
+    // dots appeared ON TOP of every component — `#7c8085` inside
     // `Button` and inside `Edit`, counted pixel by pixel in the screenshot. It was a good
     // part of the "dirty look".
     //
@@ -304,10 +326,12 @@ live_design! {
             let meio = self.rect_size * 0.5;
             let d = normalize(self.direcao);
             let n = vec2(-d.y, d.x);
-            let s = min(self.rect_size.x, self.rect_size.y) * 0.5;
+            // half the box, along the tip and across it
+            let s = abs(dot(meio, d));
+            let l = abs(dot(meio, n));
             let ponta = meio + d * s * 0.62;
-            let a = meio - d * s * 0.38 + n * s * 0.62;
-            let b = meio - d * s * 0.38 - n * s * 0.62;
+            let a = meio - d * s * 0.38 + n * l * 0.62;
+            let b = meio - d * s * 0.38 - n * l * 0.62;
             sdf.move_to(a.x, a.y);
             sdf.line_to(b.x, b.y);
             sdf.line_to(ponta.x, ponta.y);
@@ -380,6 +404,11 @@ pub struct DrawPicture {
     pub draw_super: DrawQuad,
     #[live]
     pub uv: Vec4,
+    /// How much of it shows: 1 is all, 0 is nothing.
+    #[live(1.0)]
+    pub alpha: f32,
+    #[live]
+    pub radius: f32,
 }
 
 #[derive(Live, LiveHook, LiveRegister)]
@@ -589,7 +618,7 @@ pub fn draw_order<'a>(
     let visiveis = || {
         ordem
             .iter()
-            .filter(|id| ctls.get(*id).is_some_and(|c| c.visible))
+            .filter(|id| ctls.contains_key(*id) && (!modo.is_live() || is_shown(ctls, id)))
     };
     let selos: Vec<&NodeId> = if modo.is_live() {
         Vec::new()
@@ -602,6 +631,20 @@ pub fn draw_order<'a>(
         .filter(|id| ctls.get(*id).is_some_and(|c| e_visual(&c.class)))
         .chain(selos)
         .collect()
+}
+
+/// Whether the application shows a control: it and every container around it
+/// are visible.
+fn is_shown(ctls: &std::collections::BTreeMap<NodeId, MakepadCtl>, id: &NodeId) -> bool {
+    let mut at = ctls.get(id);
+    for _ in 0..64 {
+        match at {
+            Some(c) if !c.visible => return false,
+            Some(c) if c.parent != *id => at = ctls.get(&c.parent),
+            _ => return true,
+        }
+    }
+    true
 }
 
 #[note("canvas-step")]
@@ -643,6 +686,34 @@ pub fn draw_program<'a>(
         steps.push(Step::Overlay(top));
     }
     steps
+}
+
+/// The steps that begin over something already painted: a control on top of
+/// another that is not its container. Each of them starts the layers again.
+pub fn raised_steps(
+    steps: &[Step<'_>],
+    ctls: &std::collections::BTreeMap<NodeId, MakepadCtl>,
+) -> Vec<usize> {
+    let mut raised = Vec::new();
+    // painted since the layers last began
+    let mut below: Vec<&NodeId> = Vec::new();
+    for (index, step) in steps.iter().enumerate() {
+        let Step::Paint(id) = step else { continue };
+        let Some(c) = ctls.get(*id) else { continue };
+        let covers = below.iter().any(|under| {
+            ctls.get(*under).is_some_and(|u| meet(c.rect, u.rect)) && !is_inside(ctls, id, under)
+        });
+        if covers {
+            raised.push(index);
+            below.clear();
+        }
+        below.push(id);
+    }
+    raised
+}
+
+fn meet(a: RectIr, b: RectIr) -> bool {
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
 
 #[note("canvas-is-inside")]
@@ -1280,6 +1351,26 @@ fn draw_adornments(p: &mut Brush, a: &Adornments) {
     }
 }
 
+/// The font a control paints with: its own, or the form's when `ParentFont`
+/// is on (or absent, with no font of its own).
+fn font_of<'a>(props: &'a BTreeMap<String, Value>, form: Option<&'a Font>) -> Option<&'a Font> {
+    let own = props.get("font").and_then(Value::as_font);
+    let parent = props.get("parent_font").and_then(Value::as_bool);
+    if own.is_none() && parent.is_none() {
+        return None;
+    }
+    if parent.unwrap_or(own.is_none()) {
+        form
+    } else {
+        own
+    }
+}
+
+#[note("canvas-effective-face")]
+pub fn effective_face(props: &BTreeMap<String, Value>, form: Option<&Font>) -> Face {
+    font_of(props, form).map_or(Face::Regular, |f| Face::of_font(&f.name, f.bold, f.italic))
+}
+
 /// Resolves the effective font size and colour for a control.
 ///
 /// Returns `(size, color)`:
@@ -1291,25 +1382,7 @@ pub fn effective_font(
     props: &BTreeMap<String, Value>,
     form: Option<&Font>,
 ) -> (Option<f32>, Option<[f32; 4]>) {
-    let font_prop = props.get("font");
-    let parent_font_prop = props.get("parent_font");
-
-    if font_prop.is_none() && parent_font_prop.is_none() {
-        return (None, None);
-    }
-
-    let own_font = font_prop.and_then(Value::as_font);
-    let parent_font = parent_font_prop.and_then(Value::as_bool);
-
-    let use_form = match parent_font {
-        Some(true) => true,
-        Some(false) => false,
-        None => own_font.is_none(),
-    };
-
-    let font = if use_form { form } else { own_font };
-
-    let Some(font) = font else {
+    let Some(font) = font_of(props, form) else {
         return (None, None);
     };
 
@@ -1341,9 +1414,15 @@ pub(crate) fn paint_controls(
     modo: crawrad_runtime::Mode,
     forma: RectIr,
     form_font: Option<&Font>,
+    paper: [f32; 4],
 ) {
-    let scene = Scene::new(ctls);
-    for passo in draw_program(&draw_order(ordem, ctls, modo), ctls) {
+    let scene = Scene::new(ctls).on_paper(paper);
+    let steps = draw_program(&draw_order(ordem, ctls, modo), ctls);
+    let raised = raised_steps(&steps, ctls);
+    for (index, passo) in steps.into_iter().enumerate() {
+        if raised.contains(&index) {
+            p.raise_layers();
+        }
         let (Step::Paint(id) | Step::Overlay(id)) = passo;
         let Some(c) = ctls.get(id) else { continue };
         let request = Clipped::of_control(c, forma);
@@ -1358,23 +1437,27 @@ pub(crate) fn paint_controls(
             // needs to know about the other.
             Step::Paint(_) => {
                 let (font_size, font_color) = effective_font(&c.props, form_font);
+                let font_size = font_size.or_else(|| desenho_de(&c.class).own_points());
                 let own = content_clip_of(c, font_size).map(|x| p.na_tela(x));
                 paint_clipped(p, own, |p| {
                     let font_color = if c.enabled { font_color } else { None };
-                    p.with_font(font_size, font_color, |p| {
-                        // **WHAT IS DECLARED COMES FIRST, and order is the rule.**
-                        //
-                        // A class that says how it paints controls its own
-                        // painting: it is the third-party component of ADR 0036, which
-                        // until 18/09/2026 appeared as a dashed rectangle with the
-                        // name inside.
-                        //
-                        // Built-in declares nothing, so `pintar` returns
-                        // `false` and the usual chain continues intact —
-                        // `desenho_de` and, at the bottom, the dashed line.
-                        if !crate::components::declarado::pintar(p, c, r, &c.desenho) {
-                            desenho_de(&c.class).draw(p, c, r, &scene);
-                        }
+                    let face = effective_face(&c.props, form_font);
+                    p.with_face(face, |p| {
+                        p.with_font(font_size, font_color, |p| {
+                            // **WHAT IS DECLARED COMES FIRST, and order is the rule.**
+                            //
+                            // A class that says how it paints controls its own
+                            // painting: it is the third-party component of ADR 0036, which
+                            // until 18/09/2026 appeared as a dashed rectangle with the
+                            // name inside.
+                            //
+                            // Built-in declares nothing, so `pintar` returns
+                            // `false` and the usual chain continues intact —
+                            // `desenho_de` and, at the bottom, the dashed line.
+                            if !crate::components::declarado::pintar(p, c, r, &c.desenho) {
+                                desenho_de(&c.class).draw(p, c, r, &scene);
+                            }
+                        })
                     });
                 });
             }
@@ -1635,6 +1718,7 @@ impl Widget for DesignCanvas {
         let snap = self.rt.snap;
         let landing = self.rt.ghost.map(|(l, _)| l);
         let form_font = self.rt.form_font.clone();
+        let paper = self.rt.paper();
 
         let read_only = self.read_only;
         let page_look = self.page_look;
@@ -1659,7 +1743,7 @@ impl Widget for DesignCanvas {
         // BELOW the grid.
         let papel = p.na_tela(forma);
         p.set_light(page_look.light);
-        p.background(papel, MAKEPAD_PAPER);
+        p.background(papel, paper);
 
         if !pontos.is_empty() && !page_look.web {
             let lado = p.medida(1.0).max(1.0);
@@ -1688,10 +1772,20 @@ impl Widget for DesignCanvas {
         // puts the `ScrollBox` bar AFTER its children.
         if read_only {
             paint_clipped(&mut p, Some(papel), |p| {
-                paint_controls(p, &ctls, &ordem, modo, forma, form_font.as_ref());
+                // a preview shows the form as it runs
+                let running = crawrad_runtime::Mode::Live;
+                paint_controls(p, &ctls, &ordem, running, forma, form_font.as_ref(), paper);
             });
         } else {
-            paint_controls(&mut p, &ctls, &ordem, modo, forma, form_font.as_ref());
+            paint_controls(
+                &mut p,
+                &ctls,
+                &ordem,
+                modo,
+                forma,
+                form_font.as_ref(),
+                paper,
+            );
         }
 
         p.set_light(false);

@@ -43,6 +43,7 @@ live_design! {
                                 margin: { top: (CRAWRAD_ITEMS_BOTOES_TOPO) }
                                 btn_new_item = <CrawradItemsButton> { text: "" }
                                 btn_new_subitem = <CrawradItemsButton> { text: "" }
+                                btn_separator = <CrawradItemsButton> { text: "" }
                                 btn_delete = <CrawradItemsButton> { text: "" }
                                 <View> { width: Fill, height: (CRAWRAD_ESPACO_L) }
                                 btn_move_up = <CrawradItemsButton> { text: "" }
@@ -61,6 +62,23 @@ live_design! {
                                             width: Fill, height: (CRAWRAD_CAMPO_ALTURA),
                                         }
                                     }
+                                    menu_fields = <View> {
+                                        visible: false, width: Fill, height: Fit, flow: Down, spacing: (CRAWRAD_ESPACO_M)
+                                        <CrawradFieldRow> {
+                                            <CrawradLabel> { width: 84, text: "ShortCut:" }
+                                            item_shortcut = <CrawradCampoDenso> { width: Fill, height: (CRAWRAD_CAMPO_ALTURA), empty_text: "Ctrl+O" }
+                                        }
+                                        <CrawradFieldRow> {
+                                            <CrawradLabel> { width: 84, text: "Action:" }
+                                            item_action = <CrawradPropDrop> { width: Fill }
+                                        }
+                                        <CrawradFieldRow> {
+                                            <CrawradLabel> { width: 84, text: "OnClick:" }
+                                            item_click = <CrawradButton> { width: Fill, text: "" }
+                                        }
+                                    }
+                                    list_fields = <View> {
+                                    width: Fill, height: Fit, flow: Down, spacing: (CRAWRAD_ESPACO_M)
                                     <CrawradFieldRow> {
                                         image_label = <CrawradLabel> { width: 84, text: "Image Index:" }
                                         item_image = <CrawradCampoDenso> {
@@ -68,6 +86,7 @@ live_design! {
                                         }
                                     }
                                     item_expanded = <CrawradOptionCheck> { text: "Expanded" }
+                                    }
                                     // What is NOT here: Selected/State Index and Enabled per item.
                                     props_note = <CrawradLabelMuted> {
                                         width: Fill, height: Fit,
@@ -160,13 +179,42 @@ live_design! {
                     <CrawradDialogBody> {
                         height: Fit,
                         rename_what = <CrawradLabel> { text: "" }
-                        rename_input = <CrawradCampoDenso> { width: Fill }
+                        rename_field = <View> { width: Fill, height: Fit, rename_input = <CrawradCampoDenso> { width: Fill } }
                         rename_preview = <CrawradLabelMuted> { width: Fill, text: "" }
                     }
                     <CrawradDialogFooter> {
                         <CrawradFiller> {}
                         rename_ok = <CrawradDialogPrimaryButton> { text: "" }
                         rename_cancel = <CrawradDialogButton> { text: "Cancel" }
+                    }
+                }
+            }
+            // CLONE REPOSITORY (#350): the address, the folder, and how far git is.
+            pub CrawradCloneDialog = <CrawradDialogVeil> {
+                cursor: Default,
+                margin: { top: 34.0 },
+                dlg = <CrawradDialog> {
+                    width: 580.0, height: Fit,
+                    <CrawradDialogTitleBar> {
+                        clone_title = <CrawradDialogTitle> { text: "Clone Repository" }
+                    }
+                    <CrawradDialogBody> {
+                        height: Fit,
+                        <CrawradLabel> { text: "Repository address" }
+                        clone_url = <CrawradCampoDenso> { width: Fill, empty_text: "https://github.com/owner/project.git" }
+                        <CrawradLabel> { text: "Clone into the folder" }
+                        <View> {
+                            width: Fill, height: Fit,
+                            flow: Right, spacing: 6.0,
+                            clone_folder = <CrawradCampoDenso> { width: Fill }
+                            clone_browse = <CrawradButton> { text: "Browse..." }
+                        }
+                        clone_says = <CrawradLabelMuted> { width: Fill, height: Fit, draw_text: { wrap: Word }, text: "" }
+                    }
+                    <CrawradDialogFooter> {
+                        <CrawradFiller> {}
+                        clone_ok = <CrawradDialogPrimaryButton> { text: "Clone" }
+                        clone_cancel = <CrawradDialogButton> { text: "Cancel" }
                     }
                 }
             }

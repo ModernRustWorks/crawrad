@@ -147,8 +147,16 @@ impl From<char> for Text {
 
 impl From<&str> for Text {
     fn from(string: &str) -> Self {
+        // A line never holds `\r`: text pasted from Windows (CRLF) or old Mac
+        // (CR) splits like LF, and saving writes the file's own line ending.
+        if !string.contains('\r') {
+            return Self {
+                lines: string.split('\n').map(str::to_owned).collect(),
+            };
+        }
+        let normalized = string.replace("\r\n", "\n").replace('\r', "\n");
         Self {
-            lines: string.split('\n').map(|string| string.to_owned()).collect(),
+            lines: normalized.split('\n').map(str::to_owned).collect(),
         }
     }
 }

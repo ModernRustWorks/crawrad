@@ -21,6 +21,8 @@ use crawrad_note::note;
 pub mod caption;
 #[path = "rows/file.rs"]
 pub mod file;
+#[path = "rows/flow.rs"]
+pub mod flow;
 #[path = "rows/form.rs"]
 pub mod form;
 #[path = "rows/group.rs"]

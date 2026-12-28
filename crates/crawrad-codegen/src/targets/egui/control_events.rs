@@ -22,7 +22,8 @@ use crawrad_note::note;
 use std::collections::BTreeMap;
 
 #[note("targets-egui-control-events-router")]
-const ROUTER: &str = include_str!("../../../../crawrad-runtime-egui/src/control_router.rs");
+pub(super) const ROUTER: &str =
+    include_str!("../../../../crawrad-runtime-egui/src/control_router.rs");
 
 #[note("targets-egui-control-events-pointer-events")]
 const POINTER_EVENTS: [(&str, &str); 9] = [
@@ -286,6 +287,15 @@ impl ControlEvents {
                             format!("({i}, CrawradPointer::Move)"),
                             format!(
                                 "                        self.{h}(MouseMoveEvent {{ x: at.x, y: at.y, shift: crawrad_shift(&modifiers) }});\n"
+                            ),
+                        )
+                    }
+                    "Wheel" => {
+                        (modifiers, at) = (true, true);
+                        (
+                            format!("({i}, CrawradPointer::Wheel(wheel_delta))"),
+                            format!(
+                                "                        self.{h}(MouseWheelEvent {{ wheel_delta, x: at.x, y: at.y, shift: crawrad_shift(&modifiers) }});\n"
                             ),
                         )
                     }

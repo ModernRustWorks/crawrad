@@ -8,12 +8,21 @@ const _: &str = CRAWRAD_GENERATED_BY;
 
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
+use crate::form_main::FormMainData;
+use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 
 /// The form's font size, for a control whose `ParentFont` is on; 0 = the theme's.
 const CRAWRAD_FORM_FONT_SIZE: f32 = 0.0;
 /// The form's text colour, the same way; alpha 0 = the theme's.
 const CRAWRAD_FORM_FONT_COLOR: [u8; 4] = [0, 0, 0, 0];
+
+/// The family the form's font names, for a control whose `ParentFont` is on.
+const CRAWRAD_FORM_FONT_NAME: &str = "";
+/// The form's font is bold, for a control whose `ParentFont` is on.
+const CRAWRAD_FORM_FONT_BOLD: bool = false;
+/// The form's font is italic, the same way.
+const CRAWRAD_FORM_FONT_ITALIC: bool = false;
 
 // This file is EMITTED VERBATIM into the user's project. Everything in it --
 // comments included -- ends up in front of whoever opens the generated code, so
@@ -88,6 +97,13 @@ impl From<Color> for [u8; 4] {
     /// The four bytes, in the order a `Canvas` takes a colour.
     fn from(c: Color) -> Self {
         [c.r, c.g, c.b, c.a]
+    }
+}
+
+impl From<[u8; 4]> for Color {
+    /// Red, green, blue and alpha.
+    fn from([r, g, b, a]: [u8; 4]) -> Self {
+        Self::rgba(r, g, b, a)
     }
 }
 
@@ -392,6 +408,11 @@ impl FromStr for Font {
 
 #[derive(Debug, Clone, Default)]
 pub struct Button {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -407,6 +428,11 @@ pub struct Button {
 
 #[derive(Debug, Clone, Default)]
 pub struct Edit {
+    /// The box of the control in what holds it: write it to move the control.
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
     pub visible: bool,
     pub enabled: bool,
     pub text: String,
@@ -433,6 +459,9 @@ live_design! {
     use link::widgets::*;
     use link::theme::*;
 
+    // the bold and italic fonts, loaded with the application
+    AppFaces = <CrawradFaces> {}
+
     App = {{App}} {
         ui: <Window> {
             window: {inner_size: vec2(264.0, 330.0), title: "Calculator"},
@@ -444,7 +473,7 @@ live_design! {
             // the SYSTEM title, this is the label Makepad paints.
             // `margin: 0`: Makepad's label has a 100 px left margin; in a narrow
             // window it leaves no room and the title is not drawn at all.
-            caption_bar = { caption_label = { label = { text: "Calculator", margin: {left: 0} } } },
+            caption_bar = { caption_label = { label = { text: "Calculator", margin: {left: 0} } }, windows_buttons = { max = <CrawradCaptionMax> {}, close = <CrawradCaptionClose> {} } },
             pass: {clear_color: (CRAWRAD_COLOR_FORM_BG)},
             body = <View> {
                 flow: Overlay,
@@ -468,82 +497,82 @@ live_design! {
                 label_align: { x: 1.0, y: 0.0 }
                 }
             }
-            btn_7 = <Button> {
+            btn_7 = <CrawradButton> {
                 margin: {left: 12, top: 64}
                 width: 54, height: 54
                 text: "7"
             }
-            btn_8 = <Button> {
+            btn_8 = <CrawradButton> {
                 margin: {left: 74, top: 64}
                 width: 54, height: 54
                 text: "8"
             }
-            btn_9 = <Button> {
+            btn_9 = <CrawradButton> {
                 margin: {left: 136, top: 64}
                 width: 54, height: 54
                 text: "9"
             }
-            btn_divide = <Button> {
+            btn_divide = <CrawradButton> {
                 margin: {left: 198, top: 64}
                 width: 54, height: 54
                 text: "/"
             }
-            btn_4 = <Button> {
+            btn_4 = <CrawradButton> {
                 margin: {left: 12, top: 126}
                 width: 54, height: 54
                 text: "4"
             }
-            btn_5 = <Button> {
+            btn_5 = <CrawradButton> {
                 margin: {left: 74, top: 126}
                 width: 54, height: 54
                 text: "5"
             }
-            btn_6 = <Button> {
+            btn_6 = <CrawradButton> {
                 margin: {left: 136, top: 126}
                 width: 54, height: 54
                 text: "6"
             }
-            btn_multiply = <Button> {
+            btn_multiply = <CrawradButton> {
                 margin: {left: 198, top: 126}
                 width: 54, height: 54
                 text: "*"
             }
-            btn_1 = <Button> {
+            btn_1 = <CrawradButton> {
                 margin: {left: 12, top: 188}
                 width: 54, height: 54
                 text: "1"
             }
-            btn_2 = <Button> {
+            btn_2 = <CrawradButton> {
                 margin: {left: 74, top: 188}
                 width: 54, height: 54
                 text: "2"
             }
-            btn_3 = <Button> {
+            btn_3 = <CrawradButton> {
                 margin: {left: 136, top: 188}
                 width: 54, height: 54
                 text: "3"
             }
-            btn_subtract = <Button> {
+            btn_subtract = <CrawradButton> {
                 margin: {left: 198, top: 188}
                 width: 54, height: 54
                 text: "-"
             }
-            btn_clear = <Button> {
+            btn_clear = <CrawradButton> {
                 margin: {left: 12, top: 250}
                 width: 54, height: 54
                 text: "C"
             }
-            btn_0 = <Button> {
+            btn_0 = <CrawradButton> {
                 margin: {left: 74, top: 250}
                 width: 54, height: 54
                 text: "0"
             }
-            btn_equals = <Button> {
+            btn_equals = <CrawradButton> {
                 margin: {left: 136, top: 250}
                 width: 54, height: 54
                 text: "="
             }
-            btn_add = <Button> {
+            btn_add = <CrawradButton> {
                 margin: {left: 198, top: 250}
                 width: 54, height: 54
                 text: "+"
@@ -554,7 +583,7 @@ live_design! {
                         <RoundedView> {
                             width: Fit, height: Fit,
                             padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },
-                            draw_bg: { color: #2b2d33, border_size: 1.0, border_color: #4a4d55, border_radius: 3.0 }
+                            draw_bg: { color: #2b2e31, border_size: 1.0, border_color: #4a4e52, border_radius: 3.0 }
                             tooltip_label = <Label> {
                                 width: Fit,
                                 draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }, color: #e4e5e8 }
@@ -576,19 +605,27 @@ pub struct App {
     pub form: FormMain,
     #[rust(true)]
     pub initial_sync: bool,
+    /// Who had the keyboard when the form was last told of it.
+    #[rust]
+    pub crawrad_active: Option<String>,
+    #[rust]
+    pub crawrad_places: Bounds,
     #[rust]
     pub crawrad_pointer: CrawradPointerRouter,
 }
 
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
+        self.place_controls(cx);
         self.ui.widget(id!(display_vis)).set_visible(cx, self.form.display.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(display), self.form.display.enabled);
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.display.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.display.font.size, self.form.display.font.color) };
+            let face = if self.form.display.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.display.font.name, self.form.display.font.bold, self.form.display.font.italic) };
             let text = self.ui.widget(id!(display));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
@@ -617,13 +654,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_7.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_7.font.size, self.form.btn_7.font.color) };
+            let face = if self.form.btn_7.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_7.font.name, self.form.btn_7.font.bold, self.form.btn_7.font.italic) };
             let text = self.ui.widget(id!(btn_7));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_7.parent_color { [0.0; 4] } else { self.form.btn_7.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_7)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_7)), rgba);
         }
         let btn = self.ui.button(id!(btn_7));
         if btn.text() != self.form.btn_7.text {
@@ -634,13 +673,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_8.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_8.font.size, self.form.btn_8.font.color) };
+            let face = if self.form.btn_8.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_8.font.name, self.form.btn_8.font.bold, self.form.btn_8.font.italic) };
             let text = self.ui.widget(id!(btn_8));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_8.parent_color { [0.0; 4] } else { self.form.btn_8.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_8)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_8)), rgba);
         }
         let btn = self.ui.button(id!(btn_8));
         if btn.text() != self.form.btn_8.text {
@@ -651,13 +692,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_9.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_9.font.size, self.form.btn_9.font.color) };
+            let face = if self.form.btn_9.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_9.font.name, self.form.btn_9.font.bold, self.form.btn_9.font.italic) };
             let text = self.ui.widget(id!(btn_9));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_9.parent_color { [0.0; 4] } else { self.form.btn_9.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_9)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_9)), rgba);
         }
         let btn = self.ui.button(id!(btn_9));
         if btn.text() != self.form.btn_9.text {
@@ -668,13 +711,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_divide.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_divide.font.size, self.form.btn_divide.font.color) };
+            let face = if self.form.btn_divide.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_divide.font.name, self.form.btn_divide.font.bold, self.form.btn_divide.font.italic) };
             let text = self.ui.widget(id!(btn_divide));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_divide.parent_color { [0.0; 4] } else { self.form.btn_divide.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_divide)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_divide)), rgba);
         }
         let btn = self.ui.button(id!(btn_divide));
         if btn.text() != self.form.btn_divide.text {
@@ -685,13 +730,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_4.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_4.font.size, self.form.btn_4.font.color) };
+            let face = if self.form.btn_4.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_4.font.name, self.form.btn_4.font.bold, self.form.btn_4.font.italic) };
             let text = self.ui.widget(id!(btn_4));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_4.parent_color { [0.0; 4] } else { self.form.btn_4.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_4)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_4)), rgba);
         }
         let btn = self.ui.button(id!(btn_4));
         if btn.text() != self.form.btn_4.text {
@@ -702,13 +749,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_5.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_5.font.size, self.form.btn_5.font.color) };
+            let face = if self.form.btn_5.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_5.font.name, self.form.btn_5.font.bold, self.form.btn_5.font.italic) };
             let text = self.ui.widget(id!(btn_5));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_5.parent_color { [0.0; 4] } else { self.form.btn_5.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_5)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_5)), rgba);
         }
         let btn = self.ui.button(id!(btn_5));
         if btn.text() != self.form.btn_5.text {
@@ -719,13 +768,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_6.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_6.font.size, self.form.btn_6.font.color) };
+            let face = if self.form.btn_6.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_6.font.name, self.form.btn_6.font.bold, self.form.btn_6.font.italic) };
             let text = self.ui.widget(id!(btn_6));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_6.parent_color { [0.0; 4] } else { self.form.btn_6.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_6)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_6)), rgba);
         }
         let btn = self.ui.button(id!(btn_6));
         if btn.text() != self.form.btn_6.text {
@@ -736,13 +787,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_multiply.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_multiply.font.size, self.form.btn_multiply.font.color) };
+            let face = if self.form.btn_multiply.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_multiply.font.name, self.form.btn_multiply.font.bold, self.form.btn_multiply.font.italic) };
             let text = self.ui.widget(id!(btn_multiply));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_multiply.parent_color { [0.0; 4] } else { self.form.btn_multiply.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_multiply)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_multiply)), rgba);
         }
         let btn = self.ui.button(id!(btn_multiply));
         if btn.text() != self.form.btn_multiply.text {
@@ -753,13 +806,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_1.font.size, self.form.btn_1.font.color) };
+            let face = if self.form.btn_1.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_1.font.name, self.form.btn_1.font.bold, self.form.btn_1.font.italic) };
             let text = self.ui.widget(id!(btn_1));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_1.parent_color { [0.0; 4] } else { self.form.btn_1.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_1)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_1)), rgba);
         }
         let btn = self.ui.button(id!(btn_1));
         if btn.text() != self.form.btn_1.text {
@@ -770,13 +825,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_2.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_2.font.size, self.form.btn_2.font.color) };
+            let face = if self.form.btn_2.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_2.font.name, self.form.btn_2.font.bold, self.form.btn_2.font.italic) };
             let text = self.ui.widget(id!(btn_2));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_2.parent_color { [0.0; 4] } else { self.form.btn_2.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_2)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_2)), rgba);
         }
         let btn = self.ui.button(id!(btn_2));
         if btn.text() != self.form.btn_2.text {
@@ -787,13 +844,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_3.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_3.font.size, self.form.btn_3.font.color) };
+            let face = if self.form.btn_3.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_3.font.name, self.form.btn_3.font.bold, self.form.btn_3.font.italic) };
             let text = self.ui.widget(id!(btn_3));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_3.parent_color { [0.0; 4] } else { self.form.btn_3.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_3)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_3)), rgba);
         }
         let btn = self.ui.button(id!(btn_3));
         if btn.text() != self.form.btn_3.text {
@@ -804,13 +863,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_subtract.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_subtract.font.size, self.form.btn_subtract.font.color) };
+            let face = if self.form.btn_subtract.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_subtract.font.name, self.form.btn_subtract.font.bold, self.form.btn_subtract.font.italic) };
             let text = self.ui.widget(id!(btn_subtract));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_subtract.parent_color { [0.0; 4] } else { self.form.btn_subtract.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_subtract)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_subtract)), rgba);
         }
         let btn = self.ui.button(id!(btn_subtract));
         if btn.text() != self.form.btn_subtract.text {
@@ -821,13 +882,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_clear.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_clear.font.size, self.form.btn_clear.font.color) };
+            let face = if self.form.btn_clear.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_clear.font.name, self.form.btn_clear.font.bold, self.form.btn_clear.font.italic) };
             let text = self.ui.widget(id!(btn_clear));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_clear.parent_color { [0.0; 4] } else { self.form.btn_clear.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_clear)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_clear)), rgba);
         }
         let btn = self.ui.button(id!(btn_clear));
         if btn.text() != self.form.btn_clear.text {
@@ -838,13 +901,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_0.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_0.font.size, self.form.btn_0.font.color) };
+            let face = if self.form.btn_0.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_0.font.name, self.form.btn_0.font.bold, self.form.btn_0.font.italic) };
             let text = self.ui.widget(id!(btn_0));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_0.parent_color { [0.0; 4] } else { self.form.btn_0.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_0)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_0)), rgba);
         }
         let btn = self.ui.button(id!(btn_0));
         if btn.text() != self.form.btn_0.text {
@@ -855,13 +920,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_equals.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_equals.font.size, self.form.btn_equals.font.color) };
+            let face = if self.form.btn_equals.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_equals.font.name, self.form.btn_equals.font.bold, self.form.btn_equals.font.italic) };
             let text = self.ui.widget(id!(btn_equals));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_equals.parent_color { [0.0; 4] } else { self.form.btn_equals.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_equals)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_equals)), rgba);
         }
         let btn = self.ui.button(id!(btn_equals));
         if btn.text() != self.form.btn_equals.text {
@@ -872,13 +939,15 @@ impl App {
         // the font, the control's own or the form's
         {
             let (size, color) = if self.form.btn_add.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.form.btn_add.font.size, self.form.btn_add.font.color) };
+            let face = if self.form.btn_add.parent_font { crawrad_runtime_makepad::faces::Face::of_font(CRAWRAD_FORM_FONT_NAME, CRAWRAD_FORM_FONT_BOLD, CRAWRAD_FORM_FONT_ITALIC) } else { crawrad_runtime_makepad::faces::Face::of_font(&self.form.btn_add.font.name, self.form.btn_add.font.bold, self.form.btn_add.font.italic) };
             let text = self.ui.widget(id!(btn_add));
             crawrad_runtime_makepad::look::font_size(cx, &text, size);
+            crawrad_runtime_makepad::faces::apply(cx, &text, face);
             crawrad_runtime_makepad::look::text_color(cx, &text, color, crawrad_runtime_makepad::look::TextStates::Pressable);
         }
         {
             let rgba = if self.form.btn_add.parent_color { [0.0; 4] } else { self.form.btn_add.color.to_f32() };
-            crawrad_runtime_makepad::look::background(cx, &self.ui.widget(id!(btn_add)), rgba, false);
+            crawrad_runtime_makepad::look::button(cx, &self.ui.widget(id!(btn_add)), rgba);
         }
         let btn = self.ui.button(id!(btn_add));
         if btn.text() != self.form.btn_add.text {
@@ -887,7 +956,142 @@ impl App {
         crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));
         self.ui.redraw(cx);
     }
+    /// Puts each control where its `left`, `top`, `width` and `height` say,
+    /// after they followed the window and the control that holds them.
+    fn place_controls(&mut self, cx: &mut Cx) {
+        let mut boxes = [
+            [self.form.display.left, self.form.display.top, self.form.display.width, self.form.display.height],
+            [self.form.btn_7.left, self.form.btn_7.top, self.form.btn_7.width, self.form.btn_7.height],
+            [self.form.btn_8.left, self.form.btn_8.top, self.form.btn_8.width, self.form.btn_8.height],
+            [self.form.btn_9.left, self.form.btn_9.top, self.form.btn_9.width, self.form.btn_9.height],
+            [self.form.btn_divide.left, self.form.btn_divide.top, self.form.btn_divide.width, self.form.btn_divide.height],
+            [self.form.btn_4.left, self.form.btn_4.top, self.form.btn_4.width, self.form.btn_4.height],
+            [self.form.btn_5.left, self.form.btn_5.top, self.form.btn_5.width, self.form.btn_5.height],
+            [self.form.btn_6.left, self.form.btn_6.top, self.form.btn_6.width, self.form.btn_6.height],
+            [self.form.btn_multiply.left, self.form.btn_multiply.top, self.form.btn_multiply.width, self.form.btn_multiply.height],
+            [self.form.btn_1.left, self.form.btn_1.top, self.form.btn_1.width, self.form.btn_1.height],
+            [self.form.btn_2.left, self.form.btn_2.top, self.form.btn_2.width, self.form.btn_2.height],
+            [self.form.btn_3.left, self.form.btn_3.top, self.form.btn_3.width, self.form.btn_3.height],
+            [self.form.btn_subtract.left, self.form.btn_subtract.top, self.form.btn_subtract.width, self.form.btn_subtract.height],
+            [self.form.btn_clear.left, self.form.btn_clear.top, self.form.btn_clear.width, self.form.btn_clear.height],
+            [self.form.btn_0.left, self.form.btn_0.top, self.form.btn_0.width, self.form.btn_0.height],
+            [self.form.btn_equals.left, self.form.btn_equals.top, self.form.btn_equals.width, self.form.btn_equals.height],
+            [self.form.btn_add.left, self.form.btn_add.top, self.form.btn_add.width, self.form.btn_add.height],
+        ];
+        for moved in self.crawrad_places.follow(&mut boxes, &CRAWRAD_DESIGNED) {
+            let now = boxes[moved];
+            match moved {
+                0 => {
+                    [self.form.display.left, self.form.display.top, self.form.display.width, self.form.display.height] = now;
+                    place(cx, &self.ui.widget(id!(display)), now);
+                }
+                1 => {
+                    [self.form.btn_7.left, self.form.btn_7.top, self.form.btn_7.width, self.form.btn_7.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_7)), now);
+                }
+                2 => {
+                    [self.form.btn_8.left, self.form.btn_8.top, self.form.btn_8.width, self.form.btn_8.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_8)), now);
+                }
+                3 => {
+                    [self.form.btn_9.left, self.form.btn_9.top, self.form.btn_9.width, self.form.btn_9.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_9)), now);
+                }
+                4 => {
+                    [self.form.btn_divide.left, self.form.btn_divide.top, self.form.btn_divide.width, self.form.btn_divide.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_divide)), now);
+                }
+                5 => {
+                    [self.form.btn_4.left, self.form.btn_4.top, self.form.btn_4.width, self.form.btn_4.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_4)), now);
+                }
+                6 => {
+                    [self.form.btn_5.left, self.form.btn_5.top, self.form.btn_5.width, self.form.btn_5.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_5)), now);
+                }
+                7 => {
+                    [self.form.btn_6.left, self.form.btn_6.top, self.form.btn_6.width, self.form.btn_6.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_6)), now);
+                }
+                8 => {
+                    [self.form.btn_multiply.left, self.form.btn_multiply.top, self.form.btn_multiply.width, self.form.btn_multiply.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_multiply)), now);
+                }
+                9 => {
+                    [self.form.btn_1.left, self.form.btn_1.top, self.form.btn_1.width, self.form.btn_1.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_1)), now);
+                }
+                10 => {
+                    [self.form.btn_2.left, self.form.btn_2.top, self.form.btn_2.width, self.form.btn_2.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_2)), now);
+                }
+                11 => {
+                    [self.form.btn_3.left, self.form.btn_3.top, self.form.btn_3.width, self.form.btn_3.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_3)), now);
+                }
+                12 => {
+                    [self.form.btn_subtract.left, self.form.btn_subtract.top, self.form.btn_subtract.width, self.form.btn_subtract.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_subtract)), now);
+                }
+                13 => {
+                    [self.form.btn_clear.left, self.form.btn_clear.top, self.form.btn_clear.width, self.form.btn_clear.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_clear)), now);
+                }
+                14 => {
+                    [self.form.btn_0.left, self.form.btn_0.top, self.form.btn_0.width, self.form.btn_0.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_0)), now);
+                }
+                15 => {
+                    [self.form.btn_equals.left, self.form.btn_equals.top, self.form.btn_equals.width, self.form.btn_equals.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_equals)), now);
+                }
+                16 => {
+                    [self.form.btn_add.left, self.form.btn_add.top, self.form.btn_add.width, self.form.btn_add.height] = now;
+                    place(cx, &self.ui.widget(id!(btn_add)), now);
+                }
+                _ => {}
+            }
+        }
+    }
 }
+
+/// Where the design puts each control in its parent, and the edges it holds.
+const CRAWRAD_DESIGNED: [Designed; 17] = [
+    // display
+    Designed { parent: None, bounds: [12.0, 12.0, 240.0, 40.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_7
+    Designed { parent: None, bounds: [12.0, 64.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_8
+    Designed { parent: None, bounds: [74.0, 64.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_9
+    Designed { parent: None, bounds: [136.0, 64.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_divide
+    Designed { parent: None, bounds: [198.0, 64.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_4
+    Designed { parent: None, bounds: [12.0, 126.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_5
+    Designed { parent: None, bounds: [74.0, 126.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_6
+    Designed { parent: None, bounds: [136.0, 126.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_multiply
+    Designed { parent: None, bounds: [198.0, 126.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_1
+    Designed { parent: None, bounds: [12.0, 188.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_2
+    Designed { parent: None, bounds: [74.0, 188.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_3
+    Designed { parent: None, bounds: [136.0, 188.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_subtract
+    Designed { parent: None, bounds: [198.0, 188.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_clear
+    Designed { parent: None, bounds: [12.0, 250.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_0
+    Designed { parent: None, bounds: [74.0, 250.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_equals
+    Designed { parent: None, bounds: [136.0, 250.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+    // btn_add
+    Designed { parent: None, bounds: [198.0, 250.0, 54.0, 54.0], anchors: Anchors { left: true, top: true, right: false, bottom: false } },
+];
 
 pub struct FormMain {
     pub base: FormBase,
@@ -908,6 +1112,7 @@ pub struct FormMain {
     pub btn_0: Button,
     pub btn_equals: Button,
     pub btn_add: Button,
+    pub data: FormMainData,
 }
 
 impl std::ops::Deref for FormMain {
@@ -936,23 +1141,24 @@ impl Default for FormMain {
     fn default() -> Self {
         Self {
             base: FormBase::new("Calculator", 264.0, 330.0),
-            display: Edit { visible: true, enabled: true, text: "0".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: true, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taRightJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_7: Button { visible: true, enabled: true, text: "7".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_8: Button { visible: true, enabled: true, text: "8".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_9: Button { visible: true, enabled: true, text: "9".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_divide: Button { visible: true, enabled: true, text: "/".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_4: Button { visible: true, enabled: true, text: "4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_5: Button { visible: true, enabled: true, text: "5".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_6: Button { visible: true, enabled: true, text: "6".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_multiply: Button { visible: true, enabled: true, text: "*".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_1: Button { visible: true, enabled: true, text: "1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_2: Button { visible: true, enabled: true, text: "2".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_3: Button { visible: true, enabled: true, text: "3".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_subtract: Button { visible: true, enabled: true, text: "-".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_clear: Button { visible: true, enabled: true, text: "C".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_0: Button { visible: true, enabled: true, text: "0".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_equals: Button { visible: true, enabled: true, text: "=".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
-            btn_add: Button { visible: true, enabled: true, text: "+".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            display: Edit { left: 12.0, top: 12.0, width: 240.0, height: 40.0, visible: true, enabled: true, text: "0".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), password_char: "".to_string(), readonly: true, text_hint: "".to_string(), numbers_only: false, max_length: 0, alignment: "taRightJustify".to_string(), char_case: "ecNormal".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_7: Button { left: 12.0, top: 64.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "7".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_8: Button { left: 74.0, top: 64.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "8".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_9: Button { left: 136.0, top: 64.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "9".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_divide: Button { left: 198.0, top: 64.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "/".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_4: Button { left: 12.0, top: 126.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "4".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_5: Button { left: 74.0, top: 126.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "5".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_6: Button { left: 136.0, top: 126.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "6".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_multiply: Button { left: 198.0, top: 126.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "*".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_1: Button { left: 12.0, top: 188.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "1".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_2: Button { left: 74.0, top: 188.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "2".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_3: Button { left: 136.0, top: 188.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "3".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_subtract: Button { left: 198.0, top: 188.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "-".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_clear: Button { left: 12.0, top: 250.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "C".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_0: Button { left: 74.0, top: 250.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "0".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_equals: Button { left: 136.0, top: 250.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "=".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            btn_add: Button { left: 198.0, top: 250.0, width: 54.0, height: 54.0, visible: true, enabled: true, text: "+".to_string(), hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), font: Font { name: "".to_string(), size: 16.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: false, color: Color::rgba(0, 0, 0, 0), parent_color: true },
+            data: Default::default(),
         }
     }
 }
@@ -1046,45 +1252,60 @@ impl AppMain for App {
         // takes the focus does not take the key as well.
         let crawrad_tab = [
             // TabOrder &[0]
-            (self.form.display.visible && self.form.display.enabled, false, self.ui.widget(id!(display))),
+            (self.form.display.visible && self.form.display.enabled, false, true, self.ui.widget(id!(display))),
             // TabOrder &[1]
-            (self.form.btn_7.visible && self.form.btn_7.enabled, false, self.ui.widget(id!(btn_7))),
+            (self.form.btn_7.visible && self.form.btn_7.enabled, false, false, self.ui.widget(id!(btn_7))),
             // TabOrder &[2]
-            (self.form.btn_8.visible && self.form.btn_8.enabled, false, self.ui.widget(id!(btn_8))),
+            (self.form.btn_8.visible && self.form.btn_8.enabled, false, false, self.ui.widget(id!(btn_8))),
             // TabOrder &[3]
-            (self.form.btn_9.visible && self.form.btn_9.enabled, false, self.ui.widget(id!(btn_9))),
+            (self.form.btn_9.visible && self.form.btn_9.enabled, false, false, self.ui.widget(id!(btn_9))),
             // TabOrder &[4]
-            (self.form.btn_divide.visible && self.form.btn_divide.enabled, false, self.ui.widget(id!(btn_divide))),
+            (self.form.btn_divide.visible && self.form.btn_divide.enabled, false, false, self.ui.widget(id!(btn_divide))),
             // TabOrder &[5]
-            (self.form.btn_4.visible && self.form.btn_4.enabled, false, self.ui.widget(id!(btn_4))),
+            (self.form.btn_4.visible && self.form.btn_4.enabled, false, false, self.ui.widget(id!(btn_4))),
             // TabOrder &[6]
-            (self.form.btn_5.visible && self.form.btn_5.enabled, false, self.ui.widget(id!(btn_5))),
+            (self.form.btn_5.visible && self.form.btn_5.enabled, false, false, self.ui.widget(id!(btn_5))),
             // TabOrder &[7]
-            (self.form.btn_6.visible && self.form.btn_6.enabled, false, self.ui.widget(id!(btn_6))),
+            (self.form.btn_6.visible && self.form.btn_6.enabled, false, false, self.ui.widget(id!(btn_6))),
             // TabOrder &[8]
-            (self.form.btn_multiply.visible && self.form.btn_multiply.enabled, false, self.ui.widget(id!(btn_multiply))),
+            (self.form.btn_multiply.visible && self.form.btn_multiply.enabled, false, false, self.ui.widget(id!(btn_multiply))),
             // TabOrder &[9]
-            (self.form.btn_1.visible && self.form.btn_1.enabled, false, self.ui.widget(id!(btn_1))),
+            (self.form.btn_1.visible && self.form.btn_1.enabled, false, false, self.ui.widget(id!(btn_1))),
             // TabOrder &[10]
-            (self.form.btn_2.visible && self.form.btn_2.enabled, false, self.ui.widget(id!(btn_2))),
+            (self.form.btn_2.visible && self.form.btn_2.enabled, false, false, self.ui.widget(id!(btn_2))),
             // TabOrder &[11]
-            (self.form.btn_3.visible && self.form.btn_3.enabled, false, self.ui.widget(id!(btn_3))),
+            (self.form.btn_3.visible && self.form.btn_3.enabled, false, false, self.ui.widget(id!(btn_3))),
             // TabOrder &[12]
-            (self.form.btn_subtract.visible && self.form.btn_subtract.enabled, false, self.ui.widget(id!(btn_subtract))),
+            (self.form.btn_subtract.visible && self.form.btn_subtract.enabled, false, false, self.ui.widget(id!(btn_subtract))),
             // TabOrder &[13]
-            (self.form.btn_clear.visible && self.form.btn_clear.enabled, false, self.ui.widget(id!(btn_clear))),
+            (self.form.btn_clear.visible && self.form.btn_clear.enabled, false, false, self.ui.widget(id!(btn_clear))),
             // TabOrder &[14]
-            (self.form.btn_0.visible && self.form.btn_0.enabled, false, self.ui.widget(id!(btn_0))),
+            (self.form.btn_0.visible && self.form.btn_0.enabled, false, false, self.ui.widget(id!(btn_0))),
             // TabOrder &[15]
-            (self.form.btn_equals.visible && self.form.btn_equals.enabled, false, self.ui.widget(id!(btn_equals))),
+            (self.form.btn_equals.visible && self.form.btn_equals.enabled, false, false, self.ui.widget(id!(btn_equals))),
             // TabOrder &[16]
-            (self.form.btn_add.visible && self.form.btn_add.enabled, false, self.ui.widget(id!(btn_add))),
+            (self.form.btn_add.visible && self.form.btn_add.enabled, false, false, self.ui.widget(id!(btn_add))),
         ];
         if crawrad_runtime_makepad::tab_order::tab_key(cx, &crawrad_tab, event) {
             return;
         }
         let text_box_key = crawrad_runtime_makepad::keys::text_box_enter(cx, &[], &[self.ui.widget(id!(display))], event);
         let event = text_box_key.as_ref().unwrap_or(event);
+        if let Event::Startup = event {
+            crawrad_runtime_makepad::caption::make_room(cx, &self.ui, dvec2(264.0, 330.0));
+        }
+        crawrad_runtime_makepad::window::keep_off_taskbar();
+        if let Event::WindowGeomChange(e) = event {
+            crawrad_runtime_makepad::caption::show_maximized(cx, &self.ui, e.new_geom.is_fullscreen);
+        }
+        // The form's controls follow the window by their Anchors.
+        if let Event::WindowGeomChange(e) = event {
+            let caption = self.ui.view(id!(caption_bar)).visible();
+            let size = crawrad_runtime_makepad::anchors::on_screen(&e.new_geom);
+            self.crawrad_places.form_grew(crawrad_runtime_makepad::anchors::grown(size, caption, dvec2(264.0, 330.0)));
+            self.place_controls(cx);
+            self.ui.redraw(cx);
+        }
         // ---- THE CONTROLS' POINTER, FOCUS AND KEYBOARD EVENTS --
         // Observed, not taken: the widgets still get this event below.
         {
@@ -1106,6 +1327,8 @@ impl AppMain for App {
             if self.form.btn_0.enabled { rects.push((14usize, self.ui.widget(id!(btn_0)).area().rect(cx))); }
             if self.form.btn_equals.enabled { rects.push((15usize, self.ui.widget(id!(btn_equals)).area().rect(cx))); }
             if self.form.btn_add.enabled { rects.push((16usize, self.ui.widget(id!(btn_add)).area().rect(cx))); }
+            let held = cx.fingers.first_mouse_button.is_some();
+            self.crawrad_pointer.check_press(event, held);
             let hits = self.crawrad_pointer.route(event, &rects);
             let mut called = false;
             for hit in &hits {
@@ -1362,6 +1585,13 @@ impl AppMain for App {
              // still take the focus on a click, so the form takes it back.
 
              crawrad_runtime_makepad::tab_order::release_disabled(cx, &crawrad_tab);
+        crawrad_runtime_makepad::tab_order::active_control(
+            cx,
+            &crawrad_tab,
+            &["display", "btn_7", "btn_8", "btn_9", "btn_divide", "btn_4", "btn_5", "btn_6", "btn_multiply", "btn_1", "btn_2", "btn_3", "btn_subtract", "btn_clear", "btn_0", "btn_equals", "btn_add"],
+            &mut self.crawrad_active,
+            &mut self.form.base_mut().active_control,
+        );
         // the Cursor of the control under the pointer, or the form's
         if let Event::MouseMove(e) = event {
             let mut cursor: Option<&str> = None;

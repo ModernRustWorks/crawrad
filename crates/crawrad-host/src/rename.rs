@@ -136,6 +136,23 @@ pub struct FileChange {
     pub after: String,
 }
 
+/// What the edits a server answered would do to each file, or the file that
+/// cannot be read.
+pub fn plan_changes(
+    edits: &crawrad_lsp::WorkspaceEdit,
+    enc: crawrad_lsp::encoding::PositionEncoding,
+    read: &mut dyn FnMut(&Path) -> Option<String>,
+) -> Result<Vec<FileChange>, PathBuf> {
+    let change = |c: crawrad_lsp::rename::Planned| FileChange {
+        file: c.file,
+        count: c.count,
+        before: c.before,
+        after: c.after,
+    };
+    let planned = crawrad_lsp::rename::plan(edits, enc, read)?;
+    Ok(planned.into_iter().map(change).collect())
+}
+
 #[note("rename-stage")]
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum Stage {

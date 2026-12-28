@@ -366,7 +366,10 @@ fn crooked_request_returns_with_message_and_without_transaction() {
             Args::text("node", &button)
                 .and("event", Value::Str("on_clik".into()))
                 .and("handler", Value::Str("x".into())),
-            "`on_clik` is not an event of Button",
+            "`on_clik` is not an event of Button; its events: on_click, on_dbl_click, \
+             on_enter, on_exit, on_key_down, on_key_press, on_key_up, on_long_press, \
+             on_mouse_activate, on_mouse_down, on_mouse_enter, on_mouse_leave, \
+             on_mouse_move, on_mouse_up, on_mouse_wheel, on_swipe",
         ),
     ];
 

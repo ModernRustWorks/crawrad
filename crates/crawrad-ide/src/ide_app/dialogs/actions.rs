@@ -10,7 +10,10 @@ use crawrad_note::note;
 impl IdeApp {
     #[note("ide-app-dialogs-actions-ideapp-open-actions")]
     pub(in super::super) fn open_actions(&mut self, cx: &mut Cx, lista: NodeId) {
-        if let Some(d) = self.host.doc() {
+        if let (Some(d), Some(reg)) = (self.host.doc(), self.designer.registry.as_deref()) {
+            if let Some(menu) = ItemsEditorState::from_menu(&lista, d.ir(), reg) {
+                return self.show_items(cx, menu);
+            }
             self.actions_stack =
                 action_list::owners_after_open(d.ir(), &self.actions_stack, &lista);
         }
@@ -243,7 +246,7 @@ impl IdeApp {
     #[note("ide-app-dialogs-actions-ideapp-habilitar")]
     pub(in super::super) fn habilitar(cx: &mut Cx, botao: &WidgetRef, ligado: bool) {
         botao.as_button().set_enabled(cx, ligado);
-        botao.clone().set_disabled(cx, !ligado);
+        crawrad_runtime_makepad::enabled::dim(cx, botao, ligado);
     }
 
     /// **The same, for a button that DRAWS its icon** (#181).

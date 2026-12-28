@@ -419,9 +419,12 @@ impl Events {
     pub const MOUSE_LEAVE: EventDesc =
         EventDesc::new("on_mouse_leave", "OnMouseLeave", "fn(&mut self)")
             .with_platforms(DESKTOP_WEB);
-    pub const MOUSE_WHEEL: EventDesc =
-        EventDesc::new("on_mouse_wheel", "OnMouseWheel", "fn(&mut self)")
-            .with_platforms(DESKTOP_WEB);
+    pub const MOUSE_WHEEL: EventDesc = EventDesc::new(
+        "on_mouse_wheel",
+        "OnMouseWheel",
+        "fn(&mut self, e: MouseWheelEvent)",
+    )
+    .with_platforms(DESKTOP_WEB);
     pub const ACTIVATE: EventDesc = EventDesc::new("on_activate", "OnActivate", "fn(&mut self)");
     pub const DEACTIVATE: EventDesc =
         EventDesc::new("on_deactivate", "OnDeactivate", "fn(&mut self)");
@@ -482,6 +485,9 @@ impl Events {
     #[note("events-return")]
     pub const RETURN: EventDesc = EventDesc::new("on_return", "OnReturn", "fn(&mut self)");
     pub const RESIZE: EventDesc = EventDesc::new("on_resize", "OnResize", "fn(&mut self)");
+    /// Another form was shown inside the panel with `show_in`.
+    pub const SHOW_FORM: EventDesc =
+        EventDesc::new("on_show_form", "OnShowForm", "fn(&mut self)").with_targets(&["makepad"]);
     #[note("events-paint")]
     pub const PAINT: EventDesc =
         EventDesc::new("on_paint", "OnPaint", "fn(&mut self, canvas: &mut Canvas)");
@@ -638,6 +644,12 @@ pub struct CrateRequirement {
     pub default_features: bool,
 }
 
+/// What a component offers when it only draws: another one laid on it, or it
+/// laid on another, was put there on purpose.
+pub const DRAWING: &str = "Drawing";
+/// What a component offers when what is under it goes on being seen.
+pub const SEE_THROUGH: &str = "SeeThrough";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComponentDesc {
     pub class: &'static str,
@@ -785,6 +797,24 @@ pub const UNIVERSAL_TARGETS: &[&str] = &[UNIVERSAL_TARGET];
 impl ComponentDesc {
     pub fn prop(&self, key: &str) -> Option<&PropDesc> {
         self.props.iter().find(|p| p.key == key)
+    }
+
+    /// The lists whose items are texts of the form, translated one by one. The rows
+    /// of a tree and of a ListView are data and stay as they are.
+    pub fn translatable_lists(&self) -> impl Iterator<Item = &'static str> + '_ {
+        let flat = |kind: &PropKind| {
+            matches!(
+                kind,
+                PropKind::Collection {
+                    hierarchical: false,
+                    ..
+                }
+            )
+        };
+        crawrad_ir::TRANSLATABLE_LISTS
+            .iter()
+            .copied()
+            .filter(move |list| self.prop(list).is_some_and(|prop| flat(&prop.kind)))
     }
 
     #[note("componentdesc-answers-to")]
@@ -1023,6 +1053,7 @@ macro_rules! component {
         $(children: $children:expr,)?
         $(derived_geometry: $derived:expr,)?
         $(text: $text:expr,)?
+        $(provides: [$($offer:expr),* $(,)?],)?
         $(base: $base:expr,)?
         props: [$($prop:expr),* $(,)?]
         $(, events: [$($ev:expr),* $(,)?])?
@@ -1045,8 +1076,7 @@ macro_rules! component {
             derived_geometry: $crate::component!(@or_false $($derived)?),
             visual: $crate::component!(@or_true $($visual)?),
             emits_code: $crate::component!(@or_true $($emits)?),
-            // Native offers no capabilities beyond its own class.
-            provides: &[],
+            provides: &[$($($offer),*)?],
             // Native has no hidden fields: its type is emitted by us.
             private_state: false,
             text_line: $crate::component!(@or_none $($text)?),

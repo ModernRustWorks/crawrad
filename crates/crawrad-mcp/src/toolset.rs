@@ -15,6 +15,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
         &[
             "designer",
             "component",
+            "menu",
             "collection",
             "align",
             "order",

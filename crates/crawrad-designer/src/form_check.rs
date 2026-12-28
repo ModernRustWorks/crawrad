@@ -8,8 +8,9 @@
 //! fix: which one should move is the user's call.
 
 use crawrad_doc::{Command, Transaction};
+use crawrad_ir::scrolling::scroll_box_axes;
 use crawrad_ir::{Color, Document, Node, NodeId, Rect, Value};
-use crawrad_registry::{PlatformFamily, Registry};
+use crawrad_registry::{DRAWING, PlatformFamily, Registry, SEE_THROUGH};
 
 /// Form width threshold below which a mobile form is treated as a phone screen.
 const PHONE_FORM_WIDTH: f32 = 600.0;
@@ -233,6 +234,27 @@ impl Checker<'_> {
         desc.visual && !desc.derived_geometry && !aligned && !hidden && !owned && n.rect().is_some()
     }
 
+    /// How far what is in `p` can go and still be seen: its own area, with no end
+    /// on the sides it scrolls to. Nothing scrolls to before its start.
+    fn reach(&self, p: &Node, area: Rect) -> Rect {
+        if self
+            .reg
+            .get(&p.class)
+            .is_none_or(|d| d.prop("auto_scroll").is_none())
+        {
+            return area;
+        }
+        let on = |key: &str| !matches!(p.props.get(key), Some(Value::Bool(false)));
+        let bars = scroll_box_axes(
+            on("auto_scroll"),
+            on("horz_scroll_bar"),
+            on("vert_scroll_bar"),
+        );
+        let end = |scrolls: bool, size| if scrolls { f32::INFINITY } else { size };
+        let (w, h) = (end(bars.horizontal, area.w), end(bars.vertical, area.h));
+        Rect::new(area.x, area.y, w, h)
+    }
+
     fn outside(&self, n: &Node, out: &mut Vec<Finding>) {
         let (Some(r), Some(parent)) = (n.rect(), self.doc.parent_of(&n.id)) else {
             return;
@@ -240,7 +262,9 @@ impl Checker<'_> {
         let Some(p) = self.doc.node(parent) else {
             return;
         };
-        let Some(area) = p.rect() else { return };
+        let Some(area) = p.rect().map(|area| self.reach(p, area)) else {
+            return;
+        };
         if !self.placed(n) {
             return;
         }
@@ -288,7 +312,7 @@ impl Checker<'_> {
             for (b, rb) in &kids[i + 1..] {
                 let w = (ra.x + ra.w).min(rb.x + rb.w) - ra.x.max(rb.x);
                 let h = (ra.y + ra.h).min(rb.y + rb.h) - ra.y.max(rb.y);
-                if w < 1.0 || h < 1.0 {
+                if w < 1.0 || h < 1.0 || self.drawn_together((a, ra), (b, rb)) {
                     continue;
                 }
                 out.push(Finding {
@@ -306,6 +330,23 @@ impl Checker<'_> {
                 });
             }
         }
+    }
+
+    /// Whether `over` was put on `under` on purpose: a control on a drawing it
+    /// is all inside of, a drawing on a control, or one that shows what is under
+    /// it over all of a control. That is how a picture gets marks and a card
+    /// gets a face.
+    fn drawn_together(&self, under: (&Node, &Rect), over: (&Node, &Rect)) -> bool {
+        let inside = |i: &Rect, o: &Rect| {
+            i.x >= o.x && i.y >= o.y && i.x + i.w <= o.x + o.w && i.y + i.h <= o.y + o.h
+        };
+        let offers = |n: &Node, what: &str| {
+            let desc = self.reg.get(&n.class);
+            desc.is_some_and(|desc| desc.answers_to(what))
+        };
+        let drawing = offers(under.0, DRAWING) || offers(over.0, DRAWING);
+        (drawing && inside(over.1, under.1))
+            || (offers(over.0, SEE_THROUGH) && inside(under.1, over.1))
     }
 
     /// The colour `key` resolves to: its own, unless `parent_key` says the

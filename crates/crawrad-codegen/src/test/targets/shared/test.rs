@@ -417,3 +417,57 @@ fn grid_lookups_code_resolves_table_and_sql_datasets() {
         ""
     );
 }
+
+/// What `rustc` reads back from a `b"..."` the emitter wrote (`\xNN`, `\"`,
+/// `\\`, and printable ASCII as itself).
+fn read_back(lit: &str) -> Vec<u8> {
+    let body = lit
+        .strip_prefix("b\"")
+        .and_then(|s| s.strip_suffix('"'))
+        .expect("a byte-string literal");
+    let mut out = Vec::new();
+    let mut chars = body.bytes();
+    while let Some(c) = chars.next() {
+        if c != b'\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some(b'x') => {
+                let hex: Vec<u8> = chars.by_ref().take(2).collect();
+                let hex = std::str::from_utf8(&hex).expect("two hex digits");
+                out.push(u8::from_str_radix(hex, 16).expect("hex byte"));
+            }
+            Some(other) => out.push(other),
+            None => panic!("a lone backslash ends the literal"),
+        }
+    }
+    out
+}
+
+#[test]
+fn a_byte_string_brings_back_every_byte() {
+    let all: Vec<u8> = (0..=255).collect();
+    let lit = super::byte_string(&all);
+    assert_eq!(read_back(&lit), all);
+    assert!(!lit.contains('\n'), "one line, so rustfmt cannot spread it");
+}
+
+#[test]
+fn a_picture_is_one_line_of_the_designer() {
+    let mut png = vec![0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n'];
+    png.extend(std::iter::repeat_n(0u8, 2000));
+    let pic = crawrad_ir::Picture {
+        source: Some("play.png".to_string()),
+        ..crawrad_ir::Picture::from_bytes(png)
+    };
+    let code = super::literal_da_peca(&crawrad_ir::Value::Picture(pic)).expect("a picture literal");
+    assert!(
+        code.starts_with("Picture::new(b\"\\x89PNG\\x0d\\x0a"),
+        "{}",
+        &code[..60]
+    );
+    assert!(code.contains(".to_vec(), Some(\"play.png\".to_string()))"));
+    assert!(!code.contains("vec!["), "no integer list");
+    assert!(!code.contains('\n'));
+}

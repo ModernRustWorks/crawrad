@@ -45,8 +45,26 @@ pub fn on_screen(geom: &makepad_widgets::makepad_platform::event::WindowGeom) ->
 pub fn centre_in_physical_pixels(
     geom: &makepad_widgets::makepad_platform::event::WindowGeom,
 ) -> (f64, f64) {
-    let r = on_screen(geom);
+    let r = placed(geom);
     (r.x + r.width / 2.0, r.y + r.height / 2.0)
+}
+
+/// Where the window is now, in physical pixels.
+///
+/// The system says it. `geom` answers only when the system cannot: under an interface
+/// zoom its `dpi_factor` is the zoomed one and its `outer_size` is not, so the two
+/// multiplied are not the window, and a maximized IDE looked restored.
+pub fn placed(geom: &makepad_widgets::makepad_platform::event::WindowGeom) -> ScreenRect {
+    crawrad_os::main_window_rect().unwrap_or_else(|| on_screen(geom))
+}
+
+/// Whether a window fills the work area, 2 px of DPI rounding allowed.
+fn covers(window: ScreenRect, work: ScreenRect) -> bool {
+    let near = |a: f64, b: f64| (a - b).abs() <= 2.0;
+    near(window.x, work.x)
+        && near(window.y, work.y)
+        && near(window.width, work.width)
+        && near(window.height, work.height)
 }
 
 /// A window moved or sized from OUTSIDE its title-bar button — dragged, snapped,
@@ -61,15 +79,11 @@ pub fn followed(event: &Event, maximized: &mut bool, restore_to: &mut Option<Scr
     let Event::WindowGeomChange(change) = event else {
         return false;
     };
-    let now = on_screen(&change.new_geom);
+    let now = placed(&change.new_geom);
     let Some(area) = crawrad_os::monitor_at(centre_in_physical_pixels(&change.new_geom)) else {
         return false;
     };
-    let (work, near) = (area.work, |a: f64, b: f64| (a - b).abs() <= 2.0);
-    let covers = near(now.x, work.x)
-        && near(now.y, work.y)
-        && near(now.width, work.width)
-        && near(now.height, work.height);
+    let covers = covers(now, area.work);
     if covers == *maximized {
         return false;
     }
@@ -78,6 +92,31 @@ pub fn followed(event: &Event, maximized: &mut bool, restore_to: &mut Option<Scr
     true
 }
 
+/// Whether a press at `at` is outside `popup`, which is on screen: what is
+/// hidden, or was not laid out yet, is not pressed around.
+pub fn pressed_outside(cx: &Cx, popup: &ViewRef, at: DVec2) -> bool {
+    let rect = popup.area().rect(cx);
+    popup.visible() && rect.size.x > 10.0 && rect.size.y > 10.0 && !rect.contains(at)
+}
+
 #[cfg(test)]
 #[path = "test/window/test.rs"]
 mod tests;
+
+/// Maximized, the window covers the monitor's WORK area: not the taskbar,
+/// and not the frame overhang Windows adds to a borderless window, which
+/// pushed the caption's Close button off the screen (#405). Installs, once,
+/// the same handling the IDE's window has (`crawrad_os::prepare_main_window`);
+/// the system's own maximize — the caption button, a double-click, Win+Up —
+/// then lands in the work area. `false` until the window exists.
+#[note("window-keep-off-taskbar")]
+pub fn keep_off_taskbar() -> bool {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static DONE: AtomicBool = AtomicBool::new(false);
+    if DONE.load(Ordering::SeqCst) {
+        return true;
+    }
+    let done = crawrad_os::prepare_main_window();
+    DONE.store(done, Ordering::SeqCst);
+    done
+}

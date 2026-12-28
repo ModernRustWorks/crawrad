@@ -48,7 +48,7 @@ impl IdeApp {
             return;
         };
         let dlg = self.ui.widget(id!(project_options_dialog.dlg));
-        super::fields::paint(cx, &dlg, st);
+        crawrad_runtime_makepad::dialog_binder::paint(cx, &dlg, st);
         for (row, view, page) in PAGES {
             let on = page == st.current_page;
             dlg.widget(view).set_visible(cx, on);
@@ -75,10 +75,10 @@ impl IdeApp {
         } {
             page.set_view(cx, lints.answer(done));
         }
-        let _ = super::fields::take_input(cx, &dlg, actions, st);
+        let _ = crawrad_runtime_makepad::dialog_binder::take_input(cx, &dlg, actions, st);
         let mut icon = None;
         for (row, _, page) in PAGES {
-            if super::fields::row_clicked(&dlg, row, actions) {
+            if crawrad_runtime_makepad::dialog_binder::row_clicked(&dlg, row, actions) {
                 st.select_page(page);
             }
         }
@@ -87,15 +87,12 @@ impl IdeApp {
             icon = Some(po::DEFAULT_ICON.to_vec());
         }
         if dlg.button(id!(popt_load_btn)).clicked(actions)
-            && let Some(path) = rfd::FileDialog::new()
-                .set_title("Load icon")
-                .add_filter("Icon (*.ico, *.png)", &["ico", "png"])
-                .pick_file()
+            && let Some(path) = ask_path::file("Load icon", "Icon (*.ico, *.png)|*.ico;*.png")
         {
             icon = st.load_result(path.clone(), po::icon_bytes(&IconSource::File(path)));
         }
         if dlg.button(id!(plog_browse)).clicked(actions)
-            && let Some(folder) = rfd::FileDialog::new().set_title("Log folder").pick_folder()
+            && let Some(folder) = ask_path::folder("Log folder")
         {
             st.set_custom_folder(folder.display().to_string());
         }

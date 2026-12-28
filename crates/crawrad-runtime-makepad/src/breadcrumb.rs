@@ -2,9 +2,11 @@
 
 use makepad_widgets::*;
 
+use crate::components::comum::{LINK, LINK_HOVER, MAKEPAD_BORDER, MAKEPAD_TEXT};
 use crate::drop_list::{TOUCH_TARGET, is_phone};
 use crate::list::ListLook;
 use crate::screens::ScreenPlatform;
+use crate::{page_vec4, pair_vec4};
 
 live_design! {
     link widgets;
@@ -31,11 +33,12 @@ live_design! {
     pub CrawradBreadcrumbBase = {{CrawradBreadcrumb}} {}
 
     pub CrawradBreadcrumb = <CrawradBreadcrumbBase> {
+        light_page: (CRAWRAD_LIGHT_PAGE),
         width: Fill, height: Fill,
         style: "bsText",
         segment_color: #45464b,
         current_color: #e0612b,
-        chevron_text: #cdd6f4,
+        chevron_text: #dfe1e4,
         chevron_current_text: #ffffff,
         draw_block: <DrawChevronBlock> {}
         draw_text: {
@@ -144,6 +147,9 @@ pub struct CrawradBreadcrumb {
     chevron_text: Vec4,
     #[live]
     chevron_current_text: Vec4,
+    /// 1 on the light page (`CRAWRAD_LIGHT_PAGE`), for the colours picked while drawing.
+    #[live]
+    light_page: f32,
     #[rust]
     items: Vec<String>,
     #[rust]
@@ -160,6 +166,7 @@ pub struct CrawradBreadcrumb {
     #[live(true)]
     // Visibility toggle.
     pub visible: bool,
+    #[area]
     #[rust]
     area: Area,
     /// Font size, text colour and background colour from the Inspector;
@@ -317,12 +324,12 @@ impl Widget for CrawradBreadcrumb {
                     if look.font_size > 0.0 {
                         painter.text_style.font_size = look.font_size;
                     }
-                    let c = self.chevron_text;
-                    let default_color = if is_hovered {
-                        vec4(0.95, 0.95, 0.95, alpha)
+                    let c = if is_hovered {
+                        self.chevron_current_text
                     } else {
-                        vec4(c.x, c.y, c.z, c.w * alpha)
+                        self.chevron_text
                     };
+                    let default_color = vec4(c.x, c.y, c.z, c.w * alpha);
                     painter.color = default_color;
                     painter.draw_abs(cx, text_pos, it);
                 }
@@ -359,7 +366,7 @@ impl Widget for CrawradBreadcrumb {
                 if look.font_size > 0.0 {
                     self.draw_current.text_style.font_size = look.font_size;
                 }
-                let mut color = vec4(0.804, 0.839, 0.957, alpha); // #cdd6f4
+                let mut color = page_vec4(self.light_page, MAKEPAD_TEXT, alpha);
                 if look.text[3] > 0 {
                     color = vec4(
                         f32::from(look.text[0]) / 255.0,
@@ -384,9 +391,9 @@ impl Widget for CrawradBreadcrumb {
                     painter.text_style.font_size = look.font_size;
                 }
                 let default_color = if is_hovered {
-                    vec4(0.706, 0.745, 0.996, alpha) // #b4befe
+                    pair_vec4(self.light_page, LINK_HOVER, alpha)
                 } else {
-                    vec4(0.537, 0.706, 0.980, alpha) // #89b4fa
+                    pair_vec4(self.light_page, LINK, alpha)
                 };
                 painter.color = default_color;
                 painter.draw_abs(cx, text_pos, it);
@@ -397,7 +404,7 @@ impl Widget for CrawradBreadcrumb {
                     if look.font_size > 0.0 {
                         self.draw_separator.text_style.font_size = look.font_size;
                     }
-                    self.draw_separator.color = vec4(0.424, 0.439, 0.525, alpha); // #6c7086
+                    self.draw_separator.color = page_vec4(self.light_page, MAKEPAD_BORDER, alpha);
                     self.draw_separator.draw_abs(cx, sep_pos, &sep_str);
                 }
             }
@@ -474,7 +481,16 @@ impl CrawradBreadcrumb {
 crate::palette::palette_glue!(CrawradBreadcrumbRef, enabled);
 
 impl crate::palette::TakesLook for CrawradBreadcrumb {
-    fn take_look(&mut self, _cx: &mut Cx, look: ListLook) {
+    fn take_look(&mut self, cx: &mut Cx, look: ListLook) {
+        crate::faces::dress(
+            cx,
+            look.face,
+            [
+                &mut self.draw_text,
+                &mut self.draw_hover,
+                &mut self.draw_current,
+            ],
+        );
         if look.font_size > 0.0 {
             self.draw_text.text_style.font_size = look.font_size;
             self.draw_hover.text_style.font_size = look.font_size;

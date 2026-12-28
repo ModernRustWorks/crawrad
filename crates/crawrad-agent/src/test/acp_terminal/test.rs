@@ -37,7 +37,6 @@ fn create_wait_output_release() {
     );
     let exit = terms.wait_for_exit(&id).expect("exits");
     assert_eq!(exit_result(&exit), json!({ "exitCode": 0, "signal": null }));
-    std::thread::sleep(std::time::Duration::from_millis(200));
 
     let out = now(answer("terminal/output", &ask, &terms, None, true)).expect("output");
     assert_eq!(out["output"].as_str().unwrap().trim(), "23");

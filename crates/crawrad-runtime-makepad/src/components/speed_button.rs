@@ -16,9 +16,18 @@ impl ComponentDrawing for Desenho {
         CLASSE
     }
 
+    fn own_points(&self) -> Option<f32> {
+        Some(9.0)
+    }
+
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        p.rounded_box(r, MAKEPAD_WIDGET, MAKEPAD_BORDER, 2.0);
-        let dentro = super::bit_btn::glyph_room(p, c, p.inset(r));
+        // Flat (the default) has no face, and the app draws its frame only under
+        // the pointer; here the outline stays, to say where the button is.
+        let flat = !matches!(c.props.get("flat"), Some(crawrad_ir::Value::Bool(false)));
+        let face = if flat { [0.0; 4] } else { MAKEPAD_WIDGET };
+        let radius = p.medida(FIELD_RADIUS as f32);
+        p.rounded_box(r, face, MAKEPAD_BORDER, radius);
+        let dentro = super::bit_btn::glyph_room(p, c, r, &c.text);
         p.write_caption(dentro, &c.text, text_color(c), true);
     }
 }

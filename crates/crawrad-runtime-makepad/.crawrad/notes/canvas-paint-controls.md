@@ -7,7 +7,7 @@ author:
 created: 
 title: "paint_controls"
 tags: []
-signature: "pub (crate) fn paint_controls (p : & mut Brush , ctls : & std :: collections :: BTreeMap < NodeId , MakepadCtl > , ordem : & [NodeId] , modo : crawrad_runtime :: Mode , forma : RectIr , form_font : Option < & Font > ,)"
+signature: "pub (crate) fn paint_controls (p : & mut Brush , ctls : & std :: collections :: BTreeMap < NodeId , MakepadCtl > , ordem : & [NodeId] , modo : crawrad_runtime :: Mode , forma : RectIr , form_font : Option < & Font > , paper : [f32 ; 4] ,)"
 ---
 
 Paints every control of the form in drawing order.

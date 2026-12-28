@@ -470,7 +470,7 @@ pub fn new_form_name(folder: &Path) -> (String, String) {
         entries.any(|e| e.is_ok_and(|e| e.path().extension().is_some_and(|x| x == "crawform")))
     });
     if !has_form {
-        return ("form_main".to_string(), "Form1".to_string());
+        return ("form_main".to_string(), "FormMain".to_string());
     }
     let idx = (1..)
         .find(|i| !folder.join(format!("form_{i}.crawform")).exists())
@@ -523,7 +523,10 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
     // there rewrites the user's line (it adds `version = "0.1.0"`).
     for dep in missing_dependencies(
         &manifest,
-        crawrad_codegen::component_dependencies(doc, target),
+        crawrad_codegen::component_dependencies(
+            &crawrad_codegen::heirs::as_bases(doc, &inst.catalog),
+            target,
+        ),
     ) {
         let mut args = vec!["add".to_string()];
         args.extend(dep.args_cargo_add());
@@ -531,8 +534,24 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
             missing.push(format!("`cargo add` for `{}` failed: {e}", dep.nome()));
         }
     }
+    // A project with `locales/*.toml` gets a `src/locales.rs` that asks the
+    // system its language through `sys-locale` (#414).
+    if !crate::locales::read_all(destination).is_empty() {
+        for dep in missing_dependencies(&manifest, crawrad_codegen::locale_dependencies()) {
+            let mut args = vec!["add".to_string()];
+            args.extend(dep.args_cargo_add());
+            if let Err(e) = cargo_with_output(&args, destination) {
+                missing.push(format!("`cargo add` for `{}` failed: {e}", dep.nome()));
+            }
+        }
+    }
     for c in crawrad_codegen::classes_de_terceiro(doc, &inst.catalog) {
         if let Some(p) = inst.origin.get(c) {
+            if p.starts_with(destination.parent().unwrap_or(destination))
+                && let Err(e) = workspace::join_workspace(p)
+            {
+                missing.push(e);
+            }
             let args = ["add", "--path", &p.to_string_lossy()].map(String::from);
             if let Err(e) = cargo_with_output(&args, destination) {
                 missing.push(format!("`cargo add --path` for `{c}` failed: {e}"));
@@ -541,21 +560,9 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
             missing.push(format!("`{c}` has no crate to depend on"));
         }
     }
+    // What `cargo add` wrote by path is pinned like the rest (#355).
+    missing.extend(generator::pin_crates(destination));
     (!missing.is_empty()).then(|| missing.join("; "))
-}
-
-/// Creates the next free `unit_N.rs` in the folder.
-pub fn create_unit_file(folder: &Path) -> Result<PathBuf, std::io::Error> {
-    std::fs::create_dir_all(folder)?;
-    let mut idx = 1;
-    let mut dest = folder.join(format!("unit_{idx}.rs"));
-    while dest.exists() {
-        idx += 1;
-        dest = folder.join(format!("unit_{idx}.rs"));
-    }
-    let content = format!("//! Unit unit_{idx}.\n\npub fn setup() {{\n    //\n}}\n");
-    std::fs::write(&dest, content)?;
-    Ok(dest)
 }
 
 /// Creates the next free form in the folder.
@@ -570,21 +577,87 @@ pub struct CreatedForm {
     pub warning: Option<String>,
 }
 
+impl CreatedForm {
+    /// The status line: the form exists, and what did not come with it is said too.
+    pub fn said(&self) -> String {
+        let path = self.path.display();
+        match &self.warning {
+            Some(why) => format!("Created form {path} — {why}"),
+            None => format!("Created form {path}"),
+        }
+    }
+}
+
 #[note("creation-create-form-file")]
 pub fn create_form_file(
     folder: &Path,
     reg: &crawrad_registry::Registry,
 ) -> Result<CreatedForm, String> {
-    std::fs::create_dir_all(folder).map_err(|e| format!("Failed to create folder: {e}"))?;
     let (stem, caption) = new_form_name(folder);
+    write_new_form(folder, &stem, &caption, reg)
+}
+
+/// Creates the form `name`, given as `form_settings` or `FormSettings`, with
+/// its code, like [`create_form_file`]. A file already there is never replaced.
+/// Answers with where the form is and, when its code could not be generated, why.
+///
+/// # Errors
+///
+/// When the name cannot name a form, when the form or a file with its name
+/// exists, and when the form could not be written.
+pub fn create_named_form(folder: &Path, name: &str) -> Result<(PathBuf, Option<String>), String> {
+    let stem = snake_case(name);
+    let starts_well = stem.starts_with(|c: char| c.is_ascii_lowercase());
+    if !starts_well
+        || !stem
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    {
+        return Err(format!(
+            "`{name}` cannot name a form: use letters, digits and `_`, starting with a letter"
+        ));
+    }
+    for extension in ["crawform", "rs"] {
+        let there = folder.join(format!("{stem}.{extension}"));
+        if there.exists() {
+            return Err(format!("`{}` already exists", there.display()));
+        }
+    }
+    let caption = crawrad_codegen::tipo_do_form(&stem);
+    let reg = crawrad_registry::Registry::builtin();
+    let form = write_new_form(folder, &stem, &caption, &reg)?;
+    Ok((form.path, form.warning))
+}
+
+/// `FormSettings` as `form_settings`; a name already so stays as it is.
+fn snake_case(name: &str) -> String {
+    let mut out = String::new();
+    let mut after_lower = false;
+    for c in name.trim().chars() {
+        if c.is_ascii_uppercase() && after_lower {
+            out.push('_');
+        }
+        after_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
+        out.push(c.to_ascii_lowercase());
+    }
+    out
+}
+
+fn write_new_form(
+    folder: &Path,
+    stem: &str,
+    caption: &str,
+    reg: &crawrad_registry::Registry,
+) -> Result<CreatedForm, String> {
+    std::fs::create_dir_all(folder).map_err(|e| format!("Failed to create folder: {e}"))?;
     let dest = folder.join(format!("{stem}.crawform"));
-    let mut doc = crawrad_ir::Document::new(&stem, "Form");
+    let mut doc = crawrad_ir::Document::new(stem, "Form");
     if let Some(mut root) = reg.instantiate(
         "Form",
         doc.root.clone(),
         crawrad_ir::Rect::new(0.0, 0.0, 640.0, 420.0),
     ) {
-        root.set_text(&caption);
+        root.set_text(caption);
         doc.nodes.insert(doc.root.clone(), root);
     }
     let json = doc
@@ -610,18 +683,6 @@ pub fn create_form_file(
         path: dest,
         warning,
     })
-}
-
-/// Creates the next free subfolder in the folder.
-pub fn create_subfolder(folder: &Path) -> Result<PathBuf, std::io::Error> {
-    let mut idx = 1;
-    let mut dest = folder.join(format!("folder_{idx}"));
-    while dest.exists() {
-        idx += 1;
-        dest = folder.join(format!("folder_{idx}"));
-    }
-    std::fs::create_dir_all(&dest)?;
-    Ok(dest)
 }
 
 #[cfg(test)]

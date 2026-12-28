@@ -38,7 +38,7 @@ impl IdeApp {
             self.status = Some(Self::TRABALHO_NAO_SALVO.into());
             return self.sincronizar(cx);
         }
-        let Some(folder) = folder.or_else(|| rfd::FileDialog::new().pick_folder()) else {
+        let Some(folder) = folder.or_else(|| ask_path::folder("Open project")) else {
             return;
         };
         if !folder.is_dir() {
@@ -59,13 +59,13 @@ impl IdeApp {
 
     #[note("ide-app-welcome-ideapp-open-form-file")]
     pub(super) fn open_form_file(&mut self, cx: &mut Cx, form: Option<PathBuf>) {
-        let pick = || {
-            rfd::FileDialog::new()
-                .add_filter("CrawRAD form", &["crawform"])
-                .pick_file()
-        };
-        if let Some(form) = form.or_else(pick) {
-            self.abrir_formulario(cx, &form);
+        let pick = || ask_path::file("Open form", "CrawRAD form|*.crawform");
+        if form
+            .or_else(pick)
+            .is_some_and(|f| self.abrir_formulario(cx, &f))
+        {
+            self.abas.show_design();
+            self.show_center(cx, Center::Design);
         }
     }
 
@@ -83,6 +83,7 @@ impl IdeApp {
         match self.welcome_page().clicked(actions) {
             Some(Click::NewProject) => self.execute_action(cx, "project.new"),
             Some(Click::OpenFolder) => self.execute_action(cx, "project.open_folder"),
+            Some(Click::Clone) => self.execute_action(cx, "scm.clone"),
             Some(Click::OpenForm) => self.execute_action(cx, "file.open_form"),
             Some(Click::Open(i)) => {
                 if let Some(f) = folder(i, self) {

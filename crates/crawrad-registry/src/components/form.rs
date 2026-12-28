@@ -19,6 +19,7 @@ pub fn form() -> ComponentDesc {
     props.push(Props::font(crate::components::base::theme_font()));
     props.push(Props::form_position("poDesigned"));
     props.push(Props::window_state("wsNormal"));
+    props.push(Props::border_style("bsSizeable"));
     props.push(Props::form_theme("thSystem"));
     ComponentDesc {
         inherits: None,

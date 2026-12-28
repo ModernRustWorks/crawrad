@@ -24,6 +24,7 @@ pub fn open_dialog() -> ComponentDesc {
             Props::file_name(""),
             Props::initial_dir(""),
             Props::default_ext(""),
+            Props::multi_select(false),
         ],
     )
 }

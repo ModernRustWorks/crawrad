@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_GRID_FAINT"
 tags: []
-signature: "pub const MAKEPAD_GRID_FAINT : [f32 ; 4] = rgb (0x52 , 0x55 , 0x6B)"
+signature: "pub const MAKEPAD_GRID_FAINT : [f32 ; 4] = rgb (0x52 , 0x56 , 0x5A)"
 ---
 
 The grid colour when snap is disabled.

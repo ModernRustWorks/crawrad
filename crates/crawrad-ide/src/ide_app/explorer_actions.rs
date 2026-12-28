@@ -27,11 +27,14 @@ impl IdeApp {
     }
 
     pub(crate) fn membro(&self) -> Option<std::path::PathBuf> {
-        let host = self.host.active_file();
-        let flow = self.flow_doc.as_ref().map(|d| d.path.as_path());
-        host.or(flow)
+        (self.explorer_document().as_deref())
             .and_then(crawrad_project::workspace::document_member)
             .or_else(|| self.code_file_place().2)
+    }
+
+    fn explorer_document(&self) -> Option<std::path::PathBuf> {
+        let flow = self.flow_doc.as_ref().map(|d| d.path.as_path());
+        self.host.active_file().or(flow).map(|p| p.to_path_buf())
     }
 
     #[note("ide-app-explorer-actions-ideapp-code-file-place")]
@@ -65,19 +68,14 @@ impl IdeApp {
 
     #[note("ide-app-explorer-actions-ideapp-raiz")]
     pub(crate) fn raiz(&self) -> Option<std::path::PathBuf> {
+        let (_, desktop, _, root) = self.code_file_place();
         let host = self.host.active_file().and_then(explorer::group_root_of);
-        host.or_else(|| {
-            let (_, desktop, _, root) = self.code_file_place();
-            root.or(desktop)
-        })
+        host.or(root).or(desktop)
     }
 
     #[note("ide-app-explorer-actions-ideapp-nome-do-pacote")]
     pub(super) fn nome_do_pacote(&self) -> Option<String> {
-        let manifesto =
-            std::fs::read_to_string(self.membro()?.join(crawrad_project::workspace::MANIFEST))
-                .ok()?;
-        crawrad_project::workspace::package_name_from_manifest(&manifesto)
+        crawrad_project::workspace::package_name_at(&self.membro()?)
     }
 
     #[note("ide-app-explorer-actions-ideapp-alvo-do-cargo")]
@@ -159,13 +157,12 @@ impl IdeApp {
     #[note("ide-app-explorer-actions-ideapp-linhas-do-explorer")]
     pub(super) fn linhas_do_explorer(&mut self) -> Vec<explorer::Row> {
         let raiz = self.raiz();
-        let documento = self.host.active_file().map(|p| p.to_path_buf());
+        let documento = self.explorer_document();
         let membro = self.membro();
         let plano = self.plano_de_geracao();
         let timeline_open = self
             .folds
-            .sections(documento.as_deref(), membro.as_deref())
-            .timeline;
+            .timeline_open(documento.as_deref(), membro.as_deref());
         let timeline_lines = if timeline_open {
             self.timeline_lines()
         } else {
@@ -205,16 +202,8 @@ impl IdeApp {
     }
 
     pub(super) fn create_new_file(&mut self, cx: &mut Cx, p: Option<&std::path::Path>) {
-        let pasta = self.explorer_target_folder(p);
-        match crawrad_project::creation::create_unit_file(&pasta) {
-            Ok(destino) => {
-                self.status = Some(format!("Created {}", destino.display()));
-                self.abrir_no_editor(cx, destino);
-                self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
-                self.ui.redraw(cx);
-            }
-            Err(e) => self.status = Some(format!("Failed to create file: {e}")),
-        }
+        let folder = self.explorer_target_folder(p);
+        self.ask_name(cx, crawrad_project::name_prompt::NameAsk::NewFile(folder));
     }
 
     pub(super) fn criar_novo_formulario(&mut self, cx: &mut Cx, p: Option<&std::path::Path>) {
@@ -222,12 +211,7 @@ impl IdeApp {
         let reg = crawrad_registry::Registry::builtin();
         match crawrad_project::creation::create_form_file(&pasta, &reg) {
             Ok(criado) => {
-                // The warning rides along: the form exists, and saying what did not
-                // come with it beats a bar that claims success over half a result.
-                self.status = Some(match criado.warning {
-                    Some(ref why) => format!("Created form {} — {why}", criado.path.display()),
-                    None => format!("Created form {}", criado.path.display()),
-                });
+                self.status = Some(criado.said());
                 self.abrir_formulario(cx, &criado.path);
             }
             Err(why) => self.status = Some(why),
@@ -237,15 +221,8 @@ impl IdeApp {
     }
 
     pub(super) fn create_new_folder(&mut self, cx: &mut Cx, p: Option<&std::path::Path>) {
-        let pai = self.explorer_target_folder(p);
-        match crawrad_project::creation::create_subfolder(&pai) {
-            Ok(destino) => {
-                self.status = Some(format!("Created {}", destino.display()));
-                self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
-                self.ui.redraw(cx);
-            }
-            Err(e) => self.status = Some(format!("Failed to create folder: {e}")),
-        }
+        let folder = self.explorer_target_folder(p);
+        self.ask_name(cx, crawrad_project::name_prompt::NameAsk::NewFolder(folder));
     }
 
     pub(super) fn revelar_no_explorador(&mut self, p: &std::path::Path) {
@@ -254,36 +231,13 @@ impl IdeApp {
         self.status = Some(format!("Revealed: {}", target.display()));
     }
 
-    pub(super) fn copiar_caminho(&mut self, cx: &mut Cx, p: &std::path::Path) {
-        let target = self.resolver_caminho_do_explorer(p);
-        let text = target.display().to_string();
-        cx.copy_to_clipboard(&text);
-        self.status = Some(format!("Copied path: {text}"));
-    }
-
-    pub(super) fn copiar_caminho_relativo(&mut self, cx: &mut Cx, p: &std::path::Path) {
+    fn copy_path(&mut self, cx: &mut Cx, p: &std::path::Path, relative: bool) {
         let base = self.membro().or_else(|| self.raiz());
-        let rel = match base {
-            Some(ref r) => p.strip_prefix(r).unwrap_or(p),
-            None => p,
-        };
-        let text = rel.display().to_string();
+        let whole = self.resolver_caminho_do_explorer(p);
+        let text = explorer::relative_text(base.as_deref().filter(|_| relative), &whole);
         cx.copy_to_clipboard(&text);
-        self.status = Some(format!("Copied relative path: {text}"));
-    }
-
-    pub(super) fn apagar_item(&mut self, cx: &mut Cx, p: &std::path::Path) {
-        let target = self.resolver_caminho_do_explorer(p);
-        match explorer::delete_path(&target) {
-            Ok(()) => {
-                self.status = Some(format!("Deleted {}", target.display()));
-                self.redraw_panel_list(cx, Panel::Explorer, id!(explorer_body.explorer_list));
-                self.ui.redraw(cx);
-            }
-            Err(e) => {
-                self.status = Some(format!("Failed to delete {}: {e}", target.display()));
-            }
-        }
+        let what = if relative { "relative path" } else { "path" };
+        self.status = Some(format!("Copied {what}: {text}"));
     }
 
     #[note("ide-app-explorer-actions-ideapp-aplicar-dobra-do-explorer")]
@@ -292,90 +246,43 @@ impl IdeApp {
         cx: &mut Cx,
         comando: crawrad_actions::ExplorerCommand,
     ) {
-        let documento = self.host.active_file().map(|p| p.to_path_buf());
-        let membro = self.membro();
+        let (documento, membro) = (self.explorer_document(), self.membro());
+        use crawrad_actions::ExplorerCommand as Cmd;
+        let (d, m) = (documento.as_deref(), membro.as_deref());
         match comando {
-            crawrad_actions::ExplorerCommand::ToggleFolder(pasta) => {
-                self.folds
-                    .toggle(documento.as_deref(), membro.as_deref(), &pasta);
-            }
-            crawrad_actions::ExplorerCommand::ToggleLegend => {
-                self.folds
-                    .toggle_legend(documento.as_deref(), membro.as_deref());
-            }
-            crawrad_actions::ExplorerCommand::ToggleOpenEditors => {
-                self.folds
-                    .toggle_open_editors(documento.as_deref(), membro.as_deref());
-            }
-            crawrad_actions::ExplorerCommand::ToggleOutline => {
-                self.folds
-                    .toggle_outline(documento.as_deref(), membro.as_deref());
-            }
-            crawrad_actions::ExplorerCommand::ToggleTimeline => {
-                self.folds
-                    .toggle_timeline(documento.as_deref(), membro.as_deref());
-            }
-            crawrad_actions::ExplorerCommand::OpenTimelineEntry(i) => {
+            Cmd::ToggleFolder(pasta) => self.folds.toggle(d, m, &pasta),
+            Cmd::ToggleLegend => self.folds.toggle_legend(d, m),
+            Cmd::ToggleOpenEditors => self.folds.toggle_open_editors(d, m),
+            Cmd::ToggleOutline => self.folds.toggle_outline(d, m),
+            Cmd::ToggleTimeline => self.folds.toggle_timeline(d, m),
+            Cmd::OpenTimelineEntry(i) => {
                 self.open_history(cx);
                 self.history.select(i);
                 self.sync_history(cx);
             }
-            crawrad_actions::ExplorerCommand::ToggleDependencies => {
-                self.folds
-                    .toggle_dependencies(documento.as_deref(), membro.as_deref());
+            Cmd::ToggleDependencies => self.folds.toggle_dependencies(d, m),
+            Cmd::NewFile(p) => self.create_new_file(cx, Some(&p)),
+            Cmd::NewForm(p) => self.criar_novo_formulario(cx, Some(&p)),
+            Cmd::NewFolder(p) => self.create_new_folder(cx, Some(&p)),
+            Cmd::Reveal(p) => self.revelar_no_explorador(&p),
+            Cmd::CopyPath(p) => self.copy_path(cx, &p, false),
+            Cmd::CopyRelativePath(p) => self.copy_path(cx, &p, true),
+            Cmd::Rename(p) => {
+                let item = self.resolver_caminho_do_explorer(&p);
+                let target = crawrad_project::source::form_path_of_unit(&item).unwrap_or(item);
+                if self.host.has_unsaved(&target) {
+                    self.status = Some(Self::TRABALHO_NAO_SALVO.into());
+                } else {
+                    self.ask_name(cx, crawrad_project::name_prompt::NameAsk::Rename(target));
+                }
             }
-            crawrad_actions::ExplorerCommand::NewFile(p) => {
-                self.create_new_file(
-                    cx,
-                    if p.as_os_str().is_empty() {
-                        None
-                    } else {
-                        Some(&p)
-                    },
-                );
-            }
-            crawrad_actions::ExplorerCommand::NewForm(p) => {
-                self.criar_novo_formulario(
-                    cx,
-                    if p.as_os_str().is_empty() {
-                        None
-                    } else {
-                        Some(&p)
-                    },
-                );
-            }
-            crawrad_actions::ExplorerCommand::NewFolder(p) => {
-                self.create_new_folder(
-                    cx,
-                    if p.as_os_str().is_empty() {
-                        None
-                    } else {
-                        Some(&p)
-                    },
-                );
-            }
-            crawrad_actions::ExplorerCommand::Reveal(p) => {
-                self.revelar_no_explorador(&p);
-            }
-            crawrad_actions::ExplorerCommand::CopyPath(p) => {
-                self.copiar_caminho(cx, &p);
-            }
-            crawrad_actions::ExplorerCommand::CopyRelativePath(p) => {
-                self.copiar_caminho_relativo(cx, &p);
-            }
-            crawrad_actions::ExplorerCommand::Rename(p) => {
+            Cmd::Delete(p) => {
                 let target = self.resolver_caminho_do_explorer(&p);
-                self.status = Some(format!("Rename: {}", target.display()));
+                self.ask_name(cx, crawrad_project::name_prompt::NameAsk::Delete(target));
             }
-            crawrad_actions::ExplorerCommand::Delete(p) => {
-                self.apagar_item(cx, &p);
-            }
-            crawrad_actions::ExplorerCommand::Refresh => {
-                self.status = Some("Explorer refreshed".into());
-            }
-            crawrad_actions::ExplorerCommand::CollapseAll => {
-                self.folds
-                    .collapse_all(documento.as_deref(), membro.as_deref());
+            Cmd::Refresh => self.status = Some("Explorer refreshed".into()),
+            Cmd::CollapseAll => {
+                self.folds.collapse_all(d, m);
                 self.status = Some("Folders collapsed".into());
             }
         }
@@ -438,7 +345,7 @@ impl IdeApp {
                 self.name_splitter.ask(width)
             }
             crawrad_actions::InspectorCommand::PickPicture { node, key, file } => {
-                match crawrad_runtime::file_dialog::pick_picture(file.as_deref()) {
+                match ask_path::picture(file.map(PathBuf::from)) {
                     Some(Ok(p)) => self.write_property(cx, vec![node], &key, Value::Picture(p)),
                     Some(Err(why)) => self.status = Some(why),
                     None => {}

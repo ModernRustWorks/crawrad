@@ -276,7 +276,7 @@ impl IdeApp {
             for (i, value) in pref.color_fields().into_iter().enumerate() {
                 // The "..." of a colour field: a drawing now, not a code
                 // point of the inspector's font (#194).
-                let more = dlg.view(&scheme(i, "more"));
+                let more = dlg.view(&scheme(i, "face")).view(id!(glyph));
                 self.paint_chrome_icon(cx, &more, crawrad_project::icons::Chrome::More);
                 let input = dlg.text_input(&scheme(i, "val"));
                 if input.text() != value {
@@ -660,7 +660,7 @@ impl IdeApp {
         }
 
         if dlg.button(id!(opt_default_dir_btn)).clicked(actions)
-            && let Some(pasta) = rfd::FileDialog::new().pick_folder()
+            && let Some(pasta) = ask_path::folder("Default projects folder")
         {
             workspace::update_preferences(|p| p.default_projects_dir = Some(pasta));
             self.redraw_options(cx);

@@ -7,14 +7,17 @@ use crate::identificador;
 use crate::targets::makepad::{layout, state};
 use crawrad_ir::{Document, Node};
 
-#[crawrad_note::note("targets-makepad-components-spin-edit-steps")]
-const STEPS: f32 = 32.0;
+use crate::targets::makepad::shared_geometry::SPIN_STEPS as STEPS;
 
 pub struct SpinEditCodegen;
 
 impl MakepadComponentCodegen for SpinEditCodegen {
     fn class(&self) -> &'static str {
         "SpinEdit"
+    }
+
+    fn selects_its_text(&self) -> bool {
+        true
     }
 
     // Its id lands on a `View`, which has no `set_disabled` of its own, so
@@ -68,7 +71,7 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         node: &Node,
         field: &str,
     ) -> String {
-        let is_inheriting = reg.get(&node.class).and_then(|d| d.inherits).is_some();
+        let is_inheriting = crate::heirs::own_desc(reg, node).is_some();
         emit_sync_inner(field, is_inheriting)
     }
 
@@ -90,7 +93,7 @@ impl MakepadComponentCodegen for SpinEditCodegen {
         field: &str,
         _emitted: &[&Node],
     ) -> Result<String, crate::Erro> {
-        let is_inheriting = reg.get(&node.class).and_then(|d| d.inherits).is_some();
+        let is_inheriting = crate::heirs::own_desc(reg, node).is_some();
         emit_actions_inner(node, field, is_inheriting)
     }
 
@@ -166,7 +169,7 @@ impl MakepadComponentCodegen for SpinEditCodegen {
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Overlay, align: {{ x: 1.0, y: 0.0 }}\n\
-             \x20               {name}_edit = <TextInput> {{ width: Fill, height: {h}, margin: 0.0, padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}, empty_text: \"\"{ro_prop} }}\n\
+             \x20               {name}_edit = <TextInput> {{ width: Fill, height: {h}, margin: 0.0, padding: {{ top: {top:.1}, bottom: 0.0, left: {left:.1}, right: {right:.1} }}, empty_text: \"\"{ro_prop} }}\n\
              \x20               {name}_steps = <View> {{\n\
              \x20                   width: {STEPS:.1}, height: Fill, flow: Right, spacing: 0.0, margin: 0.0\n\
              \x20                   {name}_up_cell = <View> {{ width: Fill, height: Fill, flow: Overlay, align: {{ x: 0.5, y: 0.5 }}\n\
@@ -180,6 +183,7 @@ impl MakepadComponentCodegen for SpinEditCodegen {
              \x20               }}\n\
              \x20           }}\n\
              {label_dsl}",
+            left = crawrad_ir::text_margin(&node.props),
             right = STEPS + 6.0,
         ))
     }
@@ -195,7 +199,8 @@ fn emit_sync_inner(field: &str, is_inheriting: bool) -> String {
         // `enabled` is NOT folded in here (same rule as `util::text_input_flags_sync`):
         // a read-only control keeps focus, caret and selection and refuses only the
         // edit, while a disabled control loses focus via `release_disabled` and is
-        // dimmed by the `{field}_dim` layer.
+        // dimmed by the `{field}_dim` layer, the arrows with it: dimmed by themselves too
+        // they were fainter than the number.
         "        // the number, typed only when writable and EditorEnabled\n\
          \x20       {{\n\
          \x20           let ti = self.ui.text_input(id!({field}_edit));\n\
@@ -209,11 +214,6 @@ fn emit_sync_inner(field: &str, is_inheriting: bool) -> String {
          \x20           }}\n\
          \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_up), self.form.{field}.enabled);\n\
          \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_down), self.form.{field}.enabled);\n\
-         \x20           // the DRAWN arrow follows the button it sits over: a font\n\
-         \x20           // character never could, and a bright arrow on a dead\n\
-         \x20           // field is the lie this replaces\n\
-         \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_up_icon), self.form.{field}.enabled);\n\
-         \x20           crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!({field}_down_icon), self.form.{field}.enabled);\n\
          \x20       }}\n"
     )
 }

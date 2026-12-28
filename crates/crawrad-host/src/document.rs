@@ -334,6 +334,14 @@ pub fn status_bar_json(
 #[path = "test/document/test.rs"]
 mod document_test;
 
+#[note("document-write-creating-folders")]
+pub fn write_creating_folders(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, bytes)
+}
+
 #[note("document-save-all-status")]
 pub fn save_all_status(saved: usize, with_form: bool, failed: &[String], form_ok: bool) -> String {
     match (failed.is_empty() && form_ok, with_form) {

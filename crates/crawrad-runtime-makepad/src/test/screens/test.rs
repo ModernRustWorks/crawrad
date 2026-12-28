@@ -46,13 +46,17 @@ fn a_sliding_screen_fills_the_window_and_a_modal_keeps_its_own_size() {
         x: 1200.0,
         y: 900.0,
     };
-    assert_eq!(content_size(true, (390.0, 844.0), window), window);
+    assert_eq!(content_size(true, (390.0, 844.0), window, true), window);
     assert_eq!(
-        content_size(false, (390.0, 400.0), window),
+        content_size(false, (390.0, 400.0), window, true),
         DVec2 { x: 390.0, y: 400.0 }
     );
     // Taller than the window: what is left under the title bar.
-    assert_eq!(content_size(false, (390.0, 2000.0), window).y, 868.0);
+    assert_eq!(content_size(false, (390.0, 2000.0), window, true).y, 868.0);
+    // With no title bar all the room is its own, and it may be as small as a toolbar.
+    let bare = |designed| content_size(false, designed, window, false);
+    assert_eq!(bare((390.0, 2000.0)).y, 900.0);
+    assert_eq!(bare((160.0, 54.0)), DVec2 { x: 160.0, y: 54.0 });
 }
 
 #[test]

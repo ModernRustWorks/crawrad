@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_WIDGET_INPUT"
 tags: []
-signature: "pub const MAKEPAD_WIDGET_INPUT : [f32 ; 4] = rgb (0x18 , 0x18 , 0x25)"
+signature: "pub const MAKEPAD_WIDGET_INPUT : [f32 ; 4] = rgb (0x17 , 0x18 , 0x1A)"
 ---
 
 The background of a field that sinks into the paper.

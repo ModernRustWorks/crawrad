@@ -187,7 +187,7 @@ fn linked_page_control_node<'a>(doc: &'a Document, node: &Node) -> Option<&'a No
 }
 
 /// Returns `true` when any `TabBar` in `doc` links to the `PageControl` with `pgc_id`.
-pub(super) fn links_page_control(doc: &Document, pgc_id: &str) -> bool {
+pub(crate) fn links_page_control(doc: &Document, pgc_id: &str) -> bool {
     doc.nodes.values().any(|n| {
         n.class == "TabBar" && linked_page_control_node(doc, n).is_some_and(|pgc| pgc.id == pgc_id)
     })

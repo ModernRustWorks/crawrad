@@ -2,7 +2,7 @@
 //! draw/handle pair of each dialog lives together (who changes one changes both).
 
 use super::super::*;
-use crawrad_project::workspace::{folder_refusal, install_folder, location_phrase};
+use crawrad_project::workspace::{install_folder, location_phrase};
 use crawrad_project::workspace_edit::WorkspaceStep as Step;
 use crawrad_project::{
     creation, custom_templates, frameworks, installed_templates, project_template, workspace,
@@ -17,7 +17,6 @@ use makepad_code_editor::custom_templates_view::{
     CustomTemplatesAction, CustomTemplatesViewWidgetRefExt,
 };
 use makepad_code_editor::options_wizard_view::*;
-use std::collections::HashSet;
 use std::path::PathBuf;
 
 pub const NP_TITULO: &str = "New Project";
@@ -49,15 +48,13 @@ impl IdeApp {
             return;
         }
 
-        let pasta_padrao =
-            workspace::initial_project_parent(self.welcome.first().map(PathBuf::as_path));
-        let mut favs = HashSet::new();
-        if let Some(idx) = project_template::template_index("gui_app") {
-            favs.insert(idx);
-        }
-        if let Some(idx) = project_template::template_index("multiwindow_app") {
-            favs.insert(idx);
-        }
+        let pasta = add_to.clone().or_else(|| {
+            workspace::initial_project_parent(self.welcome.first().map(PathBuf::as_path))
+        });
+        let favs = ["gui_app", "multiwindow_app"]
+            .into_iter()
+            .filter_map(project_template::template_index)
+            .collect();
 
         self.novo_projeto = Some(NovoProjetoDados {
             categoria_filtro: project_template::TemplateCategory::Desktop.row(),
@@ -65,11 +62,11 @@ impl IdeApp {
             busca: String::new(),
             framework: crawrad_codegen::AlvoGerador::Makepad,
             nome: "my_app".to_string(),
-            pasta: add_to.clone().or(pasta_padrao),
+            pasta,
             git_init: true,
             favoritos: favs,
-            opt_example: true,
-            opt_livereload: true,
+            opt_example: false,
+            opt_livereload: false,
             opt_menu: false,
             opt_tracing: false,
             fonte_templates: 0,
@@ -79,6 +76,7 @@ impl IdeApp {
             wizard: None,
             answers: Default::default(),
         });
+        (self.novo_projeto.iter_mut()).for_each(NovoProjetoDados::refresh_folder_refusal);
         self.np_recusa = None;
         self.refresh(cx);
     }
@@ -224,7 +222,7 @@ impl IdeApp {
         cx: &mut Cx,
         c: crawrad_actions::FileEffect,
     ) {
-        let pick = || rfd::FileDialog::new().pick_folder();
+        let pick = || ask_path::folder("Project folder");
         match crawrad_project::workspace_edit::run(self.raiz().as_deref(), c, pick) {
             Step::OpenProject(p) => self.open_created_project(cx, &p),
             Step::AskInDialog(root) => self.open_new_project(cx, Some(root)),
@@ -323,7 +321,10 @@ impl IdeApp {
 
         // Column 3: Details Panel
         let nome_exibicao = project_template::name_or_default(&dados.nome);
-        dlg.view(id!(np_det_scroll)).set_visible(cx, !is_custom);
+        let found = dados.search_finds();
+        dlg.view(id!(np_det_scroll))
+            .set_visible(cx, !is_custom && found);
+        dlg.view(id!(np_none)).set_visible(cx, !found);
         if is_custom {
             if let Some(custom) = &dados.custom {
                 dlg.custom_templates_view(id!(np_custom))
@@ -362,8 +363,8 @@ impl IdeApp {
                 .set_text(cx, chosen.summary);
             dlg.label(id!(np_fw_det_platforms))
                 .set_text(cx, chosen.platforms);
-            dlg.label(id!(np_fw_det_crate))
-                .set_text(cx, &format!("Cargo.toml: {}", chosen.crate_dep));
+            let crates = crawrad_project::pinned_source::detail(chosen.crate_dep);
+            dlg.label(id!(np_fw_det_crate)).set_text(cx, &crates);
             if with_fw {
                 dlg.label(id!(np_det_sub))
                     .set_text(cx, &tpl.subtitle.replace("Makepad", fw_name));
@@ -398,18 +399,18 @@ impl IdeApp {
             campo_nome.set_text(cx, &dados.nome);
         }
 
-        let pasta_str = dados
-            .pasta
-            .as_ref()
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default();
+        let pasta_str =
+            (dados.pasta.as_deref()).map_or_else(String::new, |p| p.display().to_string());
         let campo_loc = dlg.text_input(id!(np_loc));
         if campo_loc.text() != pasta_str {
             campo_loc.set_text(cx, &pasta_str);
         }
 
-        dlg.check_box(id!(np_git_init))
-            .set_active(cx, dados.git_init);
+        // Inside a repository no new one is made: the box says so (#368).
+        let in_repo = (dados.pasta.as_deref()).is_some_and(workspace::inside_git_repository);
+        let git_box = dlg.check_box(id!(np_git_init));
+        git_box.set_active(cx, dados.git_init && !in_repo);
+        git_box.set_text(workspace::git_box_label(in_repo));
 
         dlg.button(id!(np_tpl_source)).set_text(
             cx,
@@ -430,7 +431,11 @@ impl IdeApp {
             &nome_exibicao,
         );
         dlg.label(id!(np_recusa)).set_text(cx, &frase);
-        Self::habilitar(cx, &dlg.widget(id!(np_escolher)), recusa.is_none());
+        Self::habilitar(
+            cx,
+            &dlg.widget(id!(np_escolher)),
+            recusa.is_none() && dados.folder_refusal.is_none() && found,
+        );
     }
 
     #[note("ide-app-dialogs-new-project-ideapp-atender-novo-projeto")]
@@ -450,6 +455,11 @@ impl IdeApp {
 
         // Search
         if let Some(t) = dlg.text_input(id!(np_busca)).changed(actions) {
+            if let Some(i) = project_template::template_for_search(dados.template_selecionado, &t)
+                && i != dados.template_selecionado
+            {
+                dados.select_template(i);
+            }
             dados.busca = t;
             mudou = true;
         }
@@ -460,8 +470,11 @@ impl IdeApp {
             .as_crawrad_list_box()
             .selected(actions);
         if let Some(i) = picked {
+            // a search ignores the category: choosing one leaves the search
+            dados.busca.clear();
             let custom = dados.custom.as_mut().filter(|_| dados.fonte_templates == 1);
-            mudou |= custom_templates::pick_category(custom, &mut dados.categoria_filtro, i);
+            custom_templates::pick_category(custom, &mut dados.categoria_filtro, i);
+            mudou = true;
         }
 
         // Favorite stars on cards
@@ -508,35 +521,30 @@ impl IdeApp {
         if let Some(t) = dlg.text_input(id!(np_nome)).changed(actions) {
             dados.nome = t;
             self.np_recusa = None;
+            dados.refresh_folder_refusal();
             mudou = true;
         }
 
         // Manual location
         if let Some(t) = dlg.text_input(id!(np_loc)).changed(actions) {
-            let path = if t.trim().is_empty() {
-                None
-            } else {
-                Some(PathBuf::from(t.trim()))
-            };
+            let path = (!t.trim().is_empty()).then(|| PathBuf::from(t.trim()));
             // SAY IT WHILE IT IS BEING TYPED. Editing the path to a protected
             // place used to be answered on `Create` and not before, so the label
             // promised "Will create project `x` inside `C:\Windows\System32`"
             // right up to the moment it could not. Asked here and not in the
             // draw, because `changed` fires once per edit and the answer costs
             // one directory created and removed.
-            dados.folder_refusal = folder_refusal(path.as_deref());
             dados.pasta = path;
+            dados.refresh_folder_refusal();
             mudou = true;
         }
 
         // Browse folder
         if dlg.button(id!(np_browse)).clicked(actions)
-            && let Some(pasta) = rfd::FileDialog::new()
-                .set_title("Select Project Location")
-                .pick_folder()
+            && let Some(pasta) = ask_path::folder("Select Project Location")
         {
-            dados.folder_refusal = folder_refusal(Some(pasta.as_path()));
             dados.pasta = Some(pasta);
+            dados.refresh_folder_refusal();
             mudou = true;
         }
 
@@ -610,7 +618,11 @@ impl IdeApp {
         // Create Project, or the wizard's next step
         let pelo_enter = dlg.text_input(id!(np_nome)).returned(actions).is_some();
         if dlg.button(id!(np_escolher)).clicked(actions) || pelo_enter {
-            if dados.press_primary() == project_template::Primary::Create {
+            let free = dados.folder_refusal.is_none();
+            if !dados.search_finds() {
+                return;
+            }
+            if dados.press_primary() == project_template::Primary::Create && free {
                 return self.execute_project_creation(cx, &dados);
             }
             mudou = true;
@@ -743,8 +755,8 @@ impl IdeApp {
         let (registry, notice) = crawrad_project::installed::open_project(raiz);
         self.designer.registry = Some(registry);
         self.close_current_project(cx);
-        let doc = workspace::documents_in(raiz).into_iter().next();
-        match doc {
+        self.lsp_leaves_for(raiz);
+        match workspace::documents_in(raiz).into_iter().next() {
             Some(d) => {
                 self.abrir_formulario(cx, &d);
                 self.show_center(cx, self.centro_das_abas());
@@ -752,12 +764,13 @@ impl IdeApp {
             None => {
                 // No form in it: the form open before must not stay the document.
                 self.host.set_doc(None);
-                match workspace::fallback_entry_file(raiz) {
+                match workspace::project_entry(raiz) {
+                    Some(p) if workspace::is_flow(&p) => self.open_flow(cx, &p),
                     Some(entry) => {
                         self.host.set_active_file(Some(entry.clone()));
                         self.abrir_no_editor(cx, entry);
                     }
-                    None => self.host.set_active_file(Some(raiz.to_path_buf())),
+                    None => self.host.set_active_file(None), // never the folder
                 }
                 self.status = Some(format!("{} is ready", raiz.display()));
             }

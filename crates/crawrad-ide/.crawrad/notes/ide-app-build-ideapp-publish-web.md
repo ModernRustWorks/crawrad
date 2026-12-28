@@ -18,7 +18,7 @@ build is not published at all. `publish` is beside the project's own source,
 where a person expects to find what they are about to upload.
 
 The page itself is the one the dev server already serves —
-`crawrad_project::web_run::publish` builds it and copies it — so there is
+`crawrad_project::publishing` builds it and copies it — so there is
 one page, not two that can disagree. This only chooses the folder and says
 where it went.
 

@@ -221,6 +221,9 @@ pub struct BuildState {
     pub page: BuildPage,
     pub runs: Vec<(BuildMode, BuildProgress)>,
     pub running: Option<(BuildMode, TaskId, Instant)>,
+    /// The mode whose card work in the background writes, and since when: a Run in the
+    /// browser or on a device, a publish.
+    pub background: Option<(BuildMode, Instant)>,
     pub finished_at: Option<(BuildMode, Instant)>,
     pub page_switched_at: Option<Instant>,
     /// When a command was last refused because a build was running.
@@ -253,6 +256,7 @@ impl Default for BuildState {
             page: BuildPage::default(),
             runs: Vec::new(),
             running: None,
+            background: None,
             finished_at: None,
             page_switched_at: None,
             refused_at: None,
@@ -298,10 +302,18 @@ impl BuildState {
     /// a Run, and it forgets the last release's card.
     #[note("build-settings-buildstate-adopt")]
     pub fn adopt(&mut self, m: BuildMode, card: BuildProgress) {
+        let since = self.background.map_or_else(Instant::now, |(_, at)| at);
+        self.background = card.is_running().then_some((m, since));
         match self.runs.iter_mut().find(|(mode, _)| *mode == m) {
             Some((_, slot)) => *slot = card,
             None => self.runs.push((m, card)),
         }
+    }
+
+    /// What is being built now, by cargo or in the background, and since when.
+    pub fn at_work(&self) -> Option<(BuildMode, Instant)> {
+        let cargo = self.running.map(|(mode, _, since)| (mode, since));
+        cargo.or(self.background)
     }
 
     #[note("build-settings-buildstate-switch-page")]
@@ -322,7 +334,7 @@ impl BuildState {
 
     #[note("build-settings-buildstate-needs-tick")]
     pub fn needs_tick(&self) -> bool {
-        if self.running.is_some() {
+        if self.at_work().is_some() {
             return true;
         }
         if let Some((_, fin)) = self.finished_at

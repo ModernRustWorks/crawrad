@@ -21,8 +21,9 @@
 //! on his machine on 17/09/2026 — and, before that, a 1024x768 screen with a
 //! 1024x720 work area and a window that came up 1044x788.
 
-use crate::ide_app::maximize::{centre_in_physical_pixels, on_screen};
+use crate::ide_app::maximize::centre_in_physical_pixels;
 use crawrad_os::ScreenRect;
+use crawrad_runtime_makepad::window::on_screen;
 use makepad_widgets::makepad_platform::event::WindowGeom;
 use makepad_widgets::*;
 

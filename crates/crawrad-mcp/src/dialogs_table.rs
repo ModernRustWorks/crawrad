@@ -25,11 +25,15 @@ pub const ITEMS: DialogSpec = DialogSpec {
         one("items_owner", ControlKind::Label),
         one("btn_new_item", ControlKind::Button),
         one("btn_new_subitem", ControlKind::Button),
+        one("btn_separator", ControlKind::Button),
         one("btn_delete", ControlKind::Button),
         one("btn_move_up", ControlKind::Button),
         one("btn_move_down", ControlKind::Button),
         one("text_label", ControlKind::Label),
         one("item_text", ControlKind::Text),
+        one("item_shortcut", ControlKind::Text),
+        one("item_action", ControlKind::Drop),
+        one("item_click", ControlKind::Button),
         one("image_label", ControlKind::Label),
         one("item_image", ControlKind::Text),
         one("item_expanded", ControlKind::Check),
@@ -66,6 +70,35 @@ pub const RENAME: DialogSpec = DialogSpec {
         one("rename_preview", ControlKind::Label),
         one("rename_ok", ControlKind::Button),
         one("rename_cancel", ControlKind::Button),
+    ],
+};
+
+#[note("dialogs-table-name")]
+pub const NAME: DialogSpec = DialogSpec {
+    name: "name",
+    root: ["name_dialog", "dlg"],
+    controls: &[
+        one("rename_title", ControlKind::Label),
+        one("rename_what", ControlKind::Label),
+        one("rename_input", ControlKind::Text),
+        one("rename_preview", ControlKind::Label),
+        one("rename_ok", ControlKind::Button),
+        one("rename_cancel", ControlKind::Button),
+    ],
+};
+
+#[note("dialogs-table-clone")]
+pub const CLONE: DialogSpec = DialogSpec {
+    name: "clone",
+    root: ["clone_dialog", "dlg"],
+    controls: &[
+        one("clone_title", ControlKind::Label),
+        one("clone_url", ControlKind::Text),
+        one("clone_folder", ControlKind::Text),
+        one("clone_browse", ControlKind::Button),
+        one("clone_says", ControlKind::Label),
+        one("clone_ok", ControlKind::Button),
+        one("clone_cancel", ControlKind::Button),
     ],
 };
 
@@ -547,10 +580,12 @@ pub const SAVE_TEMPLATE: DialogSpec = DialogSpec {
 };
 
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 29] = [
+pub const GENERATED: [DialogSpec; 31] = [
     ITEMS,
     LINES,
     RENAME,
+    NAME,
+    CLONE,
     COMPONENT_RENAME,
     ACTIONS,
     STANDARD,

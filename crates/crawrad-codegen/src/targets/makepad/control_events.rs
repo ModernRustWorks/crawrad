@@ -298,10 +298,18 @@ pub fn control_events(
     let (mut needs_button, mut needs_modifiers, mut needs_key, mut needs_swipe) =
         (false, false, false, false);
     // no hint while a menu is open — it would show over the menu
-    let no_menu_open = match super::menus::none_open(doc, emitted)? {
+    let none_open = super::menus::none_open(doc, emitted)?;
+    let no_menu_open = match &none_open {
         Some(c) => format!(" && {c}"),
         None => String::new(),
     };
+    // with a menu open, what is pressed is the menu, not what is under it
+    let cover = none_open.map_or_else(String::new, |none_open| {
+        format!(
+            "            let no_menu = {none_open};\n\
+             \x20           self.crawrad_pointer.cover(!no_menu);\n"
+        )
+    });
     let mut rects = String::new();
     let mut focusable = Vec::new();
     // the widget of each control that can take the focus, to tell
@@ -359,14 +367,6 @@ pub fn control_events(
                 link.clone(),
             );
         }
-        // the secondary press opens the control's PopupMenu
-        if let Some(open) = &c.popup {
-            push_arm(
-                &mut pointer_arms,
-                format!("({index}, CrawradPointer::Down)"),
-                open.clone(),
-            );
-        }
         for (kind, h) in &c.pointer {
             let h = identificador(h)?;
             let call = match *kind {
@@ -394,6 +394,12 @@ pub fn control_events(
                         "self.form.{h}(MouseMoveEvent {{ x: hit.x, y: hit.y, shift: crawrad_shift(&hit.modifiers) }})"
                     )
                 }
+                "Wheel" => {
+                    needs_modifiers = true;
+                    format!(
+                        "self.form.{h}(MouseWheelEvent {{ wheel_delta, x: hit.x, y: hit.y, shift: crawrad_shift(&hit.modifiers) }})"
+                    )
+                }
                 "Swipe" => {
                     needs_swipe = true;
                     format!("self.form.{h}(crawrad_swipe_dir(dir))")
@@ -402,12 +408,21 @@ pub fn control_events(
             };
             // `Activate` is the press too: one arm, both calls
             let kind = if *kind == "Activate" { "Down" } else { kind };
-            let pattern = if kind == "Swipe" {
-                format!("({index}, CrawradPointer::Swipe(dir))")
-            } else {
-                format!("({index}, CrawradPointer::{kind})")
+            let pattern = match kind {
+                "Swipe" => format!("({index}, CrawradPointer::Swipe(dir))"),
+                "Wheel" => format!("({index}, CrawradPointer::Wheel(wheel_delta))"),
+                _ => format!("({index}, CrawradPointer::{kind})"),
             };
             push_arm(&mut pointer_arms, pattern, call);
+        }
+        // the secondary press opens the control's PopupMenu, after its
+        // `OnMouseDown`: that is where a handler prepares the menu
+        if let Some(open) = &c.popup {
+            push_arm(
+                &mut pointer_arms,
+                format!("({index}, CrawradPointer::Down)"),
+                open.clone(),
+            );
         }
         for (kind, h) in &c.focus {
             let h = identificador(h)?;
@@ -447,7 +462,7 @@ pub fn control_events(
             format!(
                 "            let crawrad_key_focus = [\n{key_widgets}            ]\n\
                  \x20           .iter()\n\
-                 \x20           .find(|(_, w)| w.key_focus(cx))\n\
+                 \x20           .find(|(_, w)| crawrad_runtime_makepad::tabs::focused(cx, w))\n\
                  \x20           .map(|(c, _)| *c);\n\
                  \x20           for hit in &self.crawrad_focus.route(event, &hits, &[{}], crawrad_key_focus) {{\n{}            }}\n",
                 focusable.join(", "),
@@ -482,16 +497,21 @@ pub fn control_events(
     } else {
         "Pointer as CrawradPointer, "
     };
+    // The focus goes first: a press that opens a dialog only comes back when it closes,
+    // and the control left behind has to know before that
     let handle = format!(
         "        // ---- THE CONTROLS' POINTER, FOCUS AND KEYBOARD EVENTS --\n\
          \x20       // Observed, not taken: the widgets still get this event below.\n\
          \x20       {{\n\
          \x20           let mut rects = Vec::new();\n\
          {rects}\
+         \x20           let held = cx.fingers.first_mouse_button.is_some();\n\
+         \x20           self.crawrad_pointer.check_press(event, held);\n\
+         {cover}\
          \x20           let hits = self.crawrad_pointer.route(event, &rects);\n\
          \x20           let mut called = false;\n\
-         {pointer_loop}\
          {focus_route}\
+         {pointer_loop}\
          {resize_route}\
          \x20           if called {{\n\
          \x20               self.sync_ui(cx);\n\
@@ -529,7 +549,7 @@ pub const TOOLTIP_DSL: &str = "                crawrad_tooltip = <Tooltip> {\n\
      \x20                       <RoundedView> {\n\
      \x20                           width: Fit, height: Fit,\n\
      \x20                           padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },\n\
-     \x20                           draw_bg: { color: #2b2d33, border_size: 1.0, border_color: #4a4d55, border_radius: 3.0 }\n\
+     \x20                           draw_bg: { color: #2b2e31, border_size: 1.0, border_color: #4a4e52, border_radius: 3.0 }\n\
      \x20                           tooltip_label = <Label> {\n\
      \x20                               width: Fit,\n\
      \x20                               draw_text: { text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }, color: #e4e5e8 }\n\

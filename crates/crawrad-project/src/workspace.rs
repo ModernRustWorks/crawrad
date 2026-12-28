@@ -76,6 +76,40 @@ pub fn workspace_manifest(first_member: &str) -> String {
     )
 }
 
+/// Makes a component of the project part of the project's Cargo workspace.
+///
+/// One that says `[workspace]` itself is a second root inside the first, and
+/// Cargo refuses to build an app that depends on it ("multiple workspace
+/// roots"). `exclude` does not help: the folder is inside a member's. Only an
+/// empty `[workspace]` goes, the one the wizard used to write. Answers whether
+/// the component's manifest changed.
+///
+/// # Errors
+///
+/// When the component's manifest cannot be read as TOML or written.
+pub fn join_workspace(component: &Path) -> Result<bool, String> {
+    let above = component.ancestors().skip(1);
+    if !above.into_iter().any(is_workspace_root) {
+        return Ok(false);
+    }
+    let manifest = component.join(MANIFEST);
+    let fail = |e: String| format!("{}: {e}", manifest.display());
+    let text = std::fs::read_to_string(&manifest).map_err(|e| fail(e.to_string()))?;
+    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e| fail(format!("{e}")))?;
+    let own = doc.get("workspace").and_then(toml_edit::Item::as_table);
+    if !own.is_some_and(toml_edit::Table::is_empty) {
+        return Ok(false);
+    }
+    doc.remove("workspace");
+    std::fs::write(&manifest, doc.to_string()).map_err(|e| fail(e.to_string()))?;
+    Ok(true)
+}
+
+/// Whether `folder`'s manifest starts a Cargo workspace.
+pub(crate) fn is_workspace_root(folder: &Path) -> bool {
+    std::fs::read_to_string(folder.join(MANIFEST)).is_ok_and(|t| t.contains("[workspace]"))
+}
+
 #[note("workspace-workspace-list")]
 pub fn workspace_list(cargo_toml: &str, key: &str) -> Vec<String> {
     let mut in_workspace = false;
@@ -1741,6 +1775,8 @@ pub(crate) struct Metadata {
     pub(crate) packages: Vec<CargoPackage>,
     #[serde(default)]
     pub(crate) target_directory: PathBuf,
+    #[serde(default)]
+    pub(crate) workspace_root: PathBuf,
 }
 
 #[derive(serde::Deserialize)]
@@ -1750,17 +1786,47 @@ pub(crate) struct CargoPackage {
     pub(crate) targets: Vec<CargoTarget>,
     #[serde(default)]
     pub(crate) manifest_path: PathBuf,
+    #[serde(default)]
+    pub(crate) version: String,
+    #[serde(default)]
+    pub(crate) license: Option<String>,
+    #[serde(default)]
+    pub(crate) authors: Vec<String>,
+    #[serde(default)]
+    pub(crate) dependencies: Vec<CargoDependency>,
+}
+
+impl CargoPackage {
+    /// The programs it makes, by name.
+    pub(crate) fn programs(&self) -> impl Iterator<Item = &str> {
+        let programs = self.targets.iter().filter(|one| one.is("bin"));
+        programs.map(|one| one.name.as_str())
+    }
+}
+
+/// What a package needs, as its manifest names it.
+#[derive(serde::Deserialize)]
+pub(crate) struct CargoDependency {
+    pub(crate) name: String,
 }
 
 #[derive(serde::Deserialize)]
 pub(crate) struct CargoTarget {
+    #[serde(default)]
+    pub(crate) name: String,
     /// `["bin"]`, `["lib"]`, `["cdylib"]`, `["test"]`, `["custom-build"]`…
     ///
     /// **List**, not text: a target can have more than one type — such as
     /// `crate-type = ["rlib", "cdylib"]`, which ADR 0018 already names. `kind`
     /// and `crate_types` travel together and say almost the same; only `kind`
     /// distinguishes `bin` from `lib`, which is the question here.
-    kind: Vec<String>,
+    pub(crate) kind: Vec<String>,
+}
+
+impl CargoTarget {
+    fn is(&self, kind: &str) -> bool {
+        self.kind.iter().any(|one| one == kind)
+    }
 }
 
 #[note("workspace-executables")]
@@ -1769,7 +1835,7 @@ pub fn executables(json: &str) -> Result<std::collections::BTreeMap<String, bool
     Ok(m.packages
         .into_iter()
         .map(|p| {
-            let runs = p.targets.iter().any(|t| t.kind.iter().any(|k| k == "bin"));
+            let runs = p.programs().next().is_some();
             (p.name, runs)
         })
         .collect())
@@ -2276,6 +2342,11 @@ pub fn suggested_name(raw: &str) -> String {
     name
 }
 
+/// The package name in the `Cargo.toml` of the folder `member`.
+pub fn package_name_at(member: &Path) -> Option<String> {
+    package_name_from_manifest(&std::fs::read_to_string(member.join(MANIFEST)).ok()?)
+}
+
 #[note("workspace-package-name-from-manifest")]
 pub fn package_name_from_manifest(cargo_toml: &str) -> Option<String> {
     let mut in_package = false;
@@ -2301,6 +2372,22 @@ pub fn package_name_from_manifest(cargo_toml: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// Whether `folder` is inside a git repository: a `.git` on the way up,
+/// a folder or a file (a worktree's).
+#[note("workspace-inside-git-repository")]
+pub fn inside_git_repository(folder: &Path) -> bool {
+    folder.ancestors().any(|at| at.join(".git").exists())
+}
+
+/// The New Project's git box: what it does at this location.
+#[note("workspace-git-box-label")]
+pub fn git_box_label(inside_a_repository: bool) -> &'static str {
+    match inside_a_repository {
+        true => "Already in a git repository",
+        false => "Create git repository",
+    }
 }
 
 #[cfg(test)]
@@ -2347,12 +2434,94 @@ pub fn location_phrase(
         return unwritable.to_string();
     }
     match folder {
-        Some(p) => format!(
-            "Will create project `{shown_name}` inside `{}`",
-            p.display()
-        ),
+        Some(p) => {
+            let target = p.join(shown_name);
+            if target.join(".git").exists() && repository_files_only(&target) {
+                format!(
+                    "Will create project `{shown_name}` in the existing repository `{}` (its README, LICENSE and .gitignore are kept)",
+                    target.display()
+                )
+            } else {
+                format!(
+                    "Will create project `{shown_name}` inside `{}`",
+                    p.display()
+                )
+            }
+        }
         None => format!("Will create project `{shown_name}` (Select destination folder)"),
     }
+}
+
+/// Returns `true` when `dir` exists and every entry in it is a starter
+/// repository file (`.git`, `.github`, `.gitignore`, `.gitattributes`,
+/// `README*`, `LICENSE*` / `LICENCE*` / `COPYING*`, `.project`, `.editorconfig`),
+/// or when `dir` is empty.
+pub fn repository_files_only(dir: &Path) -> bool {
+    if !dir.is_dir() {
+        return false;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries {
+        let Ok(entry) = entry else {
+            return false;
+        };
+        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+            return false;
+        };
+        if !is_repository_starter_entry(&name) {
+            return false;
+        }
+    }
+    true
+}
+
+fn is_repository_starter_entry(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        ".git" | ".github" | ".gitignore" | ".gitattributes" | ".project" | ".editorconfig"
+    ) {
+        return true;
+    }
+    let upper = name.to_ascii_uppercase();
+    upper == "README"
+        || upper.starts_with("README.")
+        || upper.starts_with("LICENSE")
+        || upper.starts_with("LICENCE")
+        || upper.starts_with("COPYING")
+}
+
+/// Refusal for `folder.join(name)` before creating a workspace: `None` when it
+/// does not exist or holds only repository files; otherwise a message saying
+/// it already has files of its own.
+pub fn workspace_root_refusal(folder: &Path, name: &str) -> Option<String> {
+    let target = folder.join(name);
+    if !target.exists() || repository_files_only(&target) {
+        return None;
+    }
+    Some(format!(
+        "The folder '{}' already exists and has files of its own: pick another name or folder.",
+        target.display()
+    ))
+}
+
+/// Combined folder refusal for New Project: checks parent writability first,
+/// then `workspace_root_refusal` when creating a new workspace.
+pub fn new_project_folder_refusal(
+    folder: Option<&Path>,
+    name: &str,
+    adding_to_workspace: bool,
+) -> Option<String> {
+    let folder = folder?;
+    if let Some(r) = folder_refusal(Some(folder)) {
+        return Some(r);
+    }
+    if !adding_to_workspace {
+        return workspace_root_refusal(folder, name);
+    }
+    None
 }
 
 /// Why this folder cannot take a project, as one sentence, or `None`.
@@ -2390,6 +2559,13 @@ pub fn initial_project_parent(welcome_first: Option<&Path>) -> Option<PathBuf> {
         install_folder().as_deref(),
     )
 }
+/// Whether `path` is a game's flow (`.crawflow`, in any letter case).
+#[note("workspace-is-flow")]
+pub fn is_flow(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("crawflow"))
+}
 
 /// Returns the preferred entry file under `root` when one exists.
 pub fn fallback_entry_file(root: &Path) -> Option<PathBuf> {
@@ -2416,4 +2592,41 @@ pub fn fallback_entry_file(root: &Path) -> Option<PathBuf> {
     }
     let lib_rs = root.join("src").join("lib.rs");
     lib_rs.exists().then_some(lib_rs)
+}
+
+/// Returns the entry file to open for a workspace or standalone project.
+#[note("workspace-project-entry")]
+pub fn project_entry(root: &Path) -> Option<PathBuf> {
+    let candidates: Vec<PathBuf> = std::iter::once(root.to_path_buf())
+        .chain(members(root))
+        .filter_map(|dir| fallback_entry_file(&dir))
+        .filter(|p| p.is_file())
+        .collect();
+    candidates
+        .iter()
+        .find(|p| {
+            p.extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("crawflow"))
+        })
+        .cloned()
+        .or_else(|| candidates.into_iter().next())
+}
+
+pub(crate) fn member_flows(member: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = std::fs::read_dir(member)
+        .ok()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_file()
+                && p.extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("crawflow"))
+        })
+        .collect();
+    found.sort();
+    found
 }

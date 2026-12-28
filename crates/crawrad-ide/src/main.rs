@@ -89,17 +89,17 @@ fn main() {
         let _ = std::env::set_current_dir::<std::path::PathBuf>(dir);
     }
     std::panic::set_hook(Box::new(|info| {
-        let backtrace = std::backtrace::Backtrace::force_capture();
-        let details = format!("Backtrace:\n{backtrace}");
+        let trace = std::backtrace::Backtrace::force_capture().to_string();
         // The box only in release: in debug the console is there, and a modal
         // box on every panic would get in the way.
         let _ = crawrad_os::crash_report::report(
             &info.to_string(),
-            &details,
+            &format!("Backtrace:\n{trace}"),
             crawrad_project::workspace::config_folder(),
             !cfg!(debug_assertions),
         );
     }));
+    crawrad_project::pinned_source::set_release(ABOUT.version);
     crawrad_splash::open(
         SPLASH_PRODUCT,
         makepad_widgets::makepad_platform::shader_progress::progress,

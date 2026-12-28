@@ -21,3 +21,6 @@ unit, and for the same reason.
 It only acts when **there is no doubt**: exactly one orphaned designer on disk,
 its user file existing, and the one with the new name not existing yet. With two
 candidates, there is no way to know whose code it was, so it is left untouched.
+
+The folder `src/<old>/`, where the modules declared in that file live, moves with
+it, and the form's type and module are renamed in its code.

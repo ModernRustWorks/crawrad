@@ -47,32 +47,10 @@ pub fn visivel(n: &Node) -> bool {
 
 #[note("targets-egui-layout-ancoras")]
 pub fn ancoras(n: &Node) -> String {
-    if let Some(Value::Enum(a)) = n.props.get("align") {
-        let quatro = match a.as_str() {
-            "Top" => Some((true, true, true, false)),
-            "Bottom" => Some((true, false, true, true)),
-            "Left" => Some((true, true, false, true)),
-            "Right" => Some((false, true, true, true)),
-            "Client" => Some((true, true, true, true)),
-            _ => None,
-        };
-        if let Some((e, t, d, b)) = quatro {
-            return format!("Anchors {{ left: {e}, top: {t}, right: {d}, bottom: {b} }}");
-        }
-    }
-    let b = |k: &str, padrao: bool| match n.props.get("anchors") {
-        Some(Value::Map(m)) => match m.get(k) {
-            Some(Value::Bool(x)) => *x,
-            _ => padrao,
-        },
-        _ => padrao,
-    };
+    let held = crawrad_ir::anchoring::held(n);
     format!(
         "Anchors {{ left: {}, top: {}, right: {}, bottom: {} }}",
-        b("left", true),
-        b("top", true),
-        b("right", false),
-        b("bottom", false)
+        held.left, held.top, held.right, held.bottom
     )
 }
 

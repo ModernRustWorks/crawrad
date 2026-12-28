@@ -165,7 +165,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
         w: f32,
         h: f32,
     ) -> Result<String, crate::Erro> {
-        const ICON_WIDTH: f32 = 20.0;
+        use crate::targets::makepad::shared_geometry::PICKER_ICON as ICON_WIDTH;
         const INSET: f32 = 2.0;
 
         let pos = layout::posicao(x, y);
@@ -222,7 +222,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20               {name}_edit = <TextInput> {{\n\
              \x20                   width: Fill, height: {h}\n\
              \x20                   margin: 0.0\n\
-             \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: 6.0, right: {right:.1} }}\n\
+             \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: {left:.1}, right: {right:.1} }}\n\
              \x20                   text: \"{shown}\"\n\
              {flags}\
              \x20               }}\n\
@@ -235,6 +235,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20               }}\n\
              \x20           }}\n\
              {label_dsl}",
+            left = crawrad_ir::text_margin(&node.props),
             right = ICON_WIDTH + INSET + 4.0,
         ))
     }

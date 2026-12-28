@@ -119,14 +119,14 @@ impl MakepadComponentCodegen for SpeedButtonCodegen {
         let caption = layout::text(node);
         let lit_cap = crate::literal(&caption);
         Ok(format!(
-            "            {field} = <Button> {{\n\
+            "            {field} = <CrawradButton> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               draw_bg: {{ color: (CRAWRAD_COLOR_SPEED_BTN_BG), color_hover: (CRAWRAD_COLOR_SPEED_BTN_HOVER), color_down: (CRAWRAD_COLOR_SPEED_BTN_DOWN) }},\n\
              \x20               draw_text: {{ color: (CRAWRAD_COLOR_STATUS_BAR_FG), text_style: {{ font_size: 9.0 }} }},\n\
              \x20               text: {lit_cap}\n\
              \x20           }}\n{}",
-            crate::targets::makepad::glyph::dsl(&field, x, y, h)
+            crate::targets::makepad::glyph::dsl(&field, (x, y, w, h))
         ))
     }
 }

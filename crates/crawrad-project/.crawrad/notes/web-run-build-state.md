@@ -13,8 +13,10 @@ signature: "pub struct BuildState"
 How many builds this server has served, and whether one is running.
 
 The page polls for a change, so the whole conversation is two numbers: a
-generation it compares with the one it started on, and a flag that lets it
-write "Rebuilding application..." in the tab's title while it waits.
+generation, compared with the one the page was given (`given`), and a flag
+that lets it write "Rebuilding application..." in the tab's title while it
+waits. Compared with what it was GIVEN, and not with what there was when it
+asked: a build that lands between two questions is still news.
 
 Atomics and not a channel. The server answers on a thread of its own, one
 per request, and the IDE writes from another; nobody waits for anybody, and

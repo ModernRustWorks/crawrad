@@ -58,6 +58,12 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
         "        if self.{name}.visible {{\n\
          \x20           let font = ui.style().override_font_id.clone().unwrap_or_else(|| egui::TextStyle::Button.resolve(ui.style()));\n\
          \x20           ui.add_enabled_ui(self.{name}.enabled, |ui| {{\n\
+         \x20               let mut visuals = ui.visuals().clone();\n\
+         \x20               visuals.window_stroke.width = self.{name}.border_width as f32;\n\
+         \x20               let own = self.{name}.border_color;\n\
+         \x20               if own.a > 0 {{\n\
+         \x20                   visuals.window_stroke.color = egui::Color32::from_rgba_unmultiplied(own.r, own.g, own.b, own.a);\n\
+         \x20               }}\n\
          \x20               paint_card(\n\
          \x20                   ui.painter(),\n\
          \x20                   r,\n\
@@ -66,7 +72,7 @@ pub fn emit(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20                   self.{name}.corner_radius as f32,\n\
          \x20                   self.{name}.elevation,\n\
          \x20                   self.{name}.show_header,\n\
-         \x20                   ui.visuals(),\n\
+         \x20                   &visuals,\n\
          \x20                   font,\n\
          \x20               );\n\
          \x20           }});\n\

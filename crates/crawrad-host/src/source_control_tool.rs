@@ -16,6 +16,7 @@
 
 use std::path::Path;
 
+use crawrad_note::note;
 use crawrad_vcs::conflict::{Conflicted, Take};
 use serde_json::{Value, json};
 
@@ -42,8 +43,19 @@ pub fn reads_only(name: &str) -> bool {
     matches!(name, "scm.blame" | "scm.conflicts")
 }
 
-/// [`run`] for the IDE: reads git first when the panel never did, and says
-/// whether the repository may have changed, so the caller repaints.
+/// Opens `project` when the model has not opened it yet (or opened another
+/// folder), otherwise refreshes git status in place.
+#[note("source-control-tool-ready")]
+pub fn ready(sc: &mut SourceControl, project: &Path) -> Result<(), String> {
+    if sc.root().is_none() || sc.opened_for() != Some(project) {
+        sc.open(project)
+    } else {
+        sc.refresh()
+    }
+}
+
+/// [`run`] for the IDE: asks git again before every tool, and says whether
+/// the repository may have changed, so the caller repaints.
 pub fn run_in(
     sc: &mut SourceControl,
     project: &Path,
@@ -53,13 +65,48 @@ pub fn run_in(
     if !TOOLS.contains(&name) {
         return None;
     }
-    if sc.root().is_none()
-        && let Err(why) = sc.open(project)
-    {
+    if let Err(why) = ready(sc, project) {
         return Some((Err(why), false));
     }
     let answer = run(sc, name, args)?;
     Some((answer, !reads_only(name)))
+}
+
+/// Builds the `view.get_source_control` JSON from the [`SourceControl`] model,
+/// attaching drawn row rectangles when available.
+#[note("source-control-tool-view-json")]
+pub fn view_json(sc: &SourceControl, rects: &[(usize, [f64; 4])]) -> Value {
+    let (branch, tracking, why, _can_commit, empty, question) = sc.view_head();
+    let rows: Vec<Value> = sc
+        .view_rows()
+        .into_iter()
+        .enumerate()
+        .map(
+            |(i, (head, text, note, letter, folded, selected, staged, discardable))| {
+                let rect = rects.iter().find(|(n, _)| *n == i).map(|(_, r)| *r);
+                json!({
+                    "head": head,
+                    "text": text,
+                    "note": note,
+                    "letter": letter,
+                    "folded": folded,
+                    "selected": selected,
+                    "staged": staged,
+                    "discardable": discardable,
+                    "rect": rect,
+                })
+            },
+        )
+        .collect();
+    json!({
+        "branch": branch,
+        "tracking": tracking,
+        "why": why,
+        "empty": empty,
+        "question": question,
+        "message": sc.message,
+        "rows": rows,
+    })
 }
 
 /// Runs one Source Control tool.
@@ -107,7 +154,12 @@ fn changed_paths(sc: &SourceControl, args: &Value) -> Result<Vec<String>, String
             return Err("`paths` holds strings".to_string());
         };
         let p = p.replace('\\', "/");
-        if !sc.status().changes.iter().any(|c| c.path == p) {
+        if !sc
+            .status()
+            .changes
+            .iter()
+            .any(|c| c.path == p || (c.path.ends_with('/') && p.starts_with(&c.path)))
+        {
             return Err(format!(
                 "`{p}` is not a change git reports; view.get_source_control lists the changes"
             ));

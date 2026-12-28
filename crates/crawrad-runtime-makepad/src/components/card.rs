@@ -7,7 +7,7 @@ use makepad_widgets::{Rect, dvec2};
 use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::components::comum::*;
-use crate::components::{ComponentDrawing, Scene};
+use crate::components::{ComponentDrawing, Scene, color_of, measure_of, own_color};
 
 #[crawrad_note::note("components-card-class")]
 pub const CLASS: &str = "Card";
@@ -56,7 +56,10 @@ impl ComponentDrawing for Drawing {
         }
 
         // Card surface and outline
-        p.rounded_box(r, MAKEPAD_PANEL, MAKEPAD_BORDER, radius);
+        let border = color_of(c, "border_color").unwrap_or(MAKEPAD_BORDER);
+        let width = p.medida(measure_of(c, "border_width", 1));
+        let fill = own_color(c).unwrap_or(MAKEPAD_PANEL);
+        p.outlined_box(r, fill, border, radius, width);
 
         if !show_header {
             return;

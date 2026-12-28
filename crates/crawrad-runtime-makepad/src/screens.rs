@@ -111,12 +111,16 @@ pub const fn is_slide_mode() -> bool {
 }
 
 /// The size a pushed screen has for its controls, in a window with `host` free.
-/// Sliding, it is the whole window; as a modal, its designed size, or what fits.
-pub fn content_size(slide: bool, designed: (f32, f32), host: DVec2) -> DVec2 {
+/// Sliding, it is the whole window; as a modal, its designed size, or what fits. Only a
+/// `framed` one leaves room for the title bar and is never too small to be moved about.
+pub fn content_size(slide: bool, designed: (f32, f32), host: DVec2, framed: bool) -> DVec2 {
     if slide {
         return host;
     }
     let (width, height) = (f64::from(designed.0), f64::from(designed.1));
+    if !framed {
+        return dvec2(width.min(host.x).max(1.0), height.min(host.y).max(1.0));
+    }
     dvec2(
         width.max(200.0).min(host.x.max(200.0)),
         height
@@ -194,14 +198,48 @@ pub struct ActiveScreen {
     pub width: f32,
     /// Designed height in logical pixels.
     pub height: f32,
+    /// Whether the desktop box has a title bar and a border.
+    pub framed: bool,
     /// The screen's own draw list, made when it is first drawn. Makepad adds a
     /// quad to an earlier call of the same shader in the same list, and then the
     /// screen's background is painted below what it should cover.
     list: Option<DrawList2d>,
 }
 
+/// Makes the screen of a pushed form of type `F`, run by its app `A`; `put` moves the
+/// form into the app.
+///
+/// One function per form, and the app made straight on the heap: with many forms made
+/// in one function, a debug build kept room for all of them on the stack and ran out.
+#[inline(never)]
+pub fn open<F: 'static, A: LiveNew + ScreenApp + 'static>(
+    cx: &mut Cx,
+    pushed: PushedForm,
+    put: fn(&mut A, Box<F>),
+) -> Option<ActiveScreen> {
+    let form = pushed.form.downcast::<F>().ok()?;
+    let mut app = on_the_heap::<A>(cx)?;
+    put(&mut app, form);
+    Some(ActiveScreen::new(
+        app,
+        pushed.title,
+        pushed.width,
+        pushed.height,
+    ))
+}
+
+#[inline(never)]
+fn on_the_heap<A: LiveNew>(cx: &mut Cx) -> Option<Box<A>> {
+    A::new_main(cx).map(Box::new)
+}
+
+/// Forgets what the screens that closed left in the window.
+pub(crate) fn release_closed(cx: &mut Cx) {
+    cx.release_closed_screens();
+}
+
 /// Draws `screen` at `walk`, over everything drawn before it.
-fn draw_over(cx: &mut Cx2d, scope: &mut Scope, screen: &mut ActiveScreen, walk: Walk) {
+pub(crate) fn draw_over(cx: &mut Cx2d, scope: &mut Scope, screen: &mut ActiveScreen, walk: Walk) {
     let list = screen.list.get_or_insert_with(|| DrawList2d::new(cx));
     list.begin_always(cx);
     let _ = screen.app.ui().draw_walk(cx, scope, walk);
@@ -222,6 +260,21 @@ fn slid(offset: f64) -> Walk {
 }
 
 impl ActiveScreen {
+    /// Whether `area` was drawn by this screen, in its list or in one inside it.
+    pub(crate) fn drew(&self, cx: &Cx, area: Area) -> bool {
+        let Some(own) = self.list.as_ref().map(|list| list.id()) else {
+            return false;
+        };
+        let mut at = area.draw_list_id();
+        while let Some(id) = at {
+            if id == own {
+                return true;
+            }
+            at = cx.draw_lists[id].codeflow_parent_id;
+        }
+        false
+    }
+
     /// Wraps a secondary form `App` with its title and designed dimensions.
     pub fn new(app: Box<dyn ScreenApp>, title: String, width: f32, height: f32) -> Self {
         Self {
@@ -229,6 +282,7 @@ impl ActiveScreen {
             title,
             width,
             height,
+            framed: true,
             list: None,
         }
     }
@@ -319,7 +373,8 @@ impl ScreenHostState {
         }
         for screen in self.stack.screens_mut() {
             let mut own = window.clone();
-            own.new_geom.inner_size = content_size(slide, (screen.width, screen.height), host);
+            let designed = (screen.width, screen.height);
+            own.new_geom.inner_size = content_size(slide, designed, host, screen.framed);
             screen.app.handle_event(cx, &Event::WindowGeomChange(own));
         }
     }
@@ -415,7 +470,7 @@ impl Widget for CrawradScreenHost {
 
     fn draw_walk(&mut self, cx: &mut Cx2d, scope: &mut Scope, walk: Walk) -> DrawStep {
         // Every screen that closes is followed by a redraw of this host.
-        cx.release_closed_screens();
+        release_closed(cx);
         if !self.visible || !self.has_any_visible() {
             self.state.modal_rect = None;
             return DrawStep::done();
@@ -443,16 +498,26 @@ impl Widget for CrawradScreenHost {
                 draw_over(cx, scope, closing, slid(closing_offset));
             }
         } else if let Some(screen) = self.state.stack.top_mut() {
-            let body = content_size(false, (screen.width, screen.height), host.size);
+            let body = content_size(
+                false,
+                (screen.width, screen.height),
+                host.size,
+                screen.framed,
+            );
             let (panel_w, body_h) = (body.x, body.y);
-            let panel_h = body_h + MODAL_HEADER_HEIGHT;
+            let header = if screen.framed {
+                MODAL_HEADER_HEIGHT
+            } else {
+                0.0
+            };
+            let panel_h = body_h + header;
             let left = ((host.size.x - panel_w) * 0.5).max(0.0);
             let top = ((host.size.y - panel_h) * 0.5).max(0.0);
             self.state.modal_rect = Some(Rect {
                 pos: dvec2(host.pos.x + left, host.pos.y + top),
                 size: dvec2(panel_w, panel_h),
             });
-            self.modal_chrome.set_visible(cx, true);
+            self.modal_chrome.set_visible(cx, screen.framed);
             self.modal_chrome
                 .label(id!(title))
                 .set_text(cx, &screen.title);
@@ -473,7 +538,7 @@ impl Widget for CrawradScreenHost {
                 height: Size::Fixed(body_h),
                 margin: Margin {
                     left,
-                    top: top + MODAL_HEADER_HEIGHT,
+                    top: top + header,
                     right: 0.0,
                     bottom: 0.0,
                 },
@@ -517,7 +582,9 @@ impl CrawradScreenHostRef {
         for req in requests {
             match req {
                 ScreenRequest::Push(pushed) => {
+                    let framed = pushed.framed;
                     if let Some(mut screen) = factory(cx, pushed) {
+                        screen.framed = framed;
                         screen.app.init(cx);
                         let now = cx.seconds_since_app_start();
                         let animated = inner.state.slide_mode;

@@ -33,10 +33,11 @@ live_design! {
     }
 
     pub CrawradListView = <CrawradListViewBase> {
+        light_page: (CRAWRAD_LIGHT_PAGE),
         width: Fill, height: Fill,
         flow: Down,
         show_bg: true,
-        draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
+        draw_bg: <CrawradEdgedFill> { color: (CRAWRAD_COLOR_INPUT_BG) }
 
         header = <View> {
             visible: true,
@@ -121,8 +122,11 @@ live_design! {
     }
 }
 
+use crate::components::comum::{
+    MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, MAKEPAD_SELECTION, MAKEPAD_TEXT, MAKEPAD_WIDGET_INPUT,
+};
 use crate::drop_list::is_phone;
-use crate::list::ListLook;
+use crate::list::{ListLook, sync_scroll_bar};
 use crate::screens::ScreenPlatform;
 
 #[note("list-view-listviewcolumn")]
@@ -143,6 +147,9 @@ pub type ListViewItems = Vec<ListViewItem>;
 
 pub use crate::events::ClickRecord;
 use crawrad_note::note;
+
+/// The height the rows have in the `live_design!` above.
+const ROW_HEIGHT: f64 = 20.0;
 
 #[note("list-view-rowstamps")]
 type RowStamps = std::collections::HashMap<usize, (LiveId, u64, u64)>;
@@ -201,6 +208,9 @@ pub enum CrawradListViewAction {
 #[note("list-view-crawradlistview")]
 #[derive(Live, LiveHook, Widget)]
 pub struct CrawradListView {
+    /// 1 on the light page (`CRAWRAD_LIGHT_PAGE`), for the colours picked while drawing.
+    #[live]
+    light_page: f32,
     #[visible]
     #[live(true)]
     // Visibility toggle.
@@ -219,6 +229,14 @@ pub struct CrawradListView {
     grid_lines: bool,
     #[rust(true)]
     show_column_headers: bool,
+    #[rust]
+    bar_hidden: Option<bool>,
+    /// The rows' area on the last frame, not measured yet when a draw starts.
+    #[rust]
+    list_h: f64,
+    /// The frame booked after the first one, to measure and hide the bar.
+    #[rust]
+    second_frame: NextFrame,
     #[rust]
     columns_epoch: u64,
     #[rust]
@@ -249,6 +267,9 @@ impl Widget for CrawradListView {
         if !self.visible {
             // Invisible, skip event.
             return;
+        }
+        if self.second_frame.is_event(event).is_some() {
+            self.view.redraw(cx);
         }
         if self.load_more.fired(event) {
             cx.widget_action(
@@ -306,6 +327,9 @@ impl Widget for CrawradListView {
             return DrawStep::done();
         }
         self.sync_header(cx);
+        // as in `CrawradListBox`: Makepad's list shows its bar with every row in sight
+        let rows = (self.items.len(), ROW_HEIGHT, self.list_h);
+        sync_scroll_bar(cx, &mut self.view, &mut self.bar_hidden, rows);
         let phone = is_phone(ScreenPlatform::current(), cx.current_pass_size().x);
         let show_footer = phone && self.load_more.on() && !self.items.is_empty();
         let total = if show_footer {
@@ -344,6 +368,10 @@ impl Widget for CrawradListView {
                     row.draw_all(cx, scope);
                 }
             }
+        }
+        self.list_h = self.view.portal_list(id!(list)).area().rect(cx).size.y;
+        if self.bar_hidden.is_none() && self.list_h > 0.0 && !self.items.is_empty() {
+            self.second_frame = cx.new_next_frame();
         }
         if let Some(last) = last_drawn
             && crate::pagination::should_signal_end(
@@ -395,13 +423,15 @@ impl CrawradListView {
                     let w = (*width).max(0.0) as f64;
                     cell.apply_over(cx, live! { width: (w), align: { x: (align_x), y: 0.5 } });
                 }
+                let head_bg = crate::page_vec4(self.light_page, MAKEPAD_PANEL, 1.0);
+                let head_line = crate::page_vec4(self.light_page, MAKEPAD_PANEL_BORDER, 1.0);
                 if self.grid_lines {
                     cell.apply_over(
                         cx,
-                        live! { draw_bg: { color: (vec4(0.125, 0.125, 0.188, 1.0)), line_color: (vec4(0.220, 0.220, 0.290, 1.0)) } },
+                        live! { draw_bg: { color: (head_bg), line_color: (head_line) } },
                     );
                 } else {
-                    cell.apply_over(cx, live! { draw_bg: { color: (vec4(0.125, 0.125, 0.188, 1.0)), line_color: (vec4(0.0, 0.0, 0.0, 0.0)) } });
+                    cell.apply_over(cx, live! { draw_bg: { color: (head_bg), line_color: (vec4(0.0, 0.0, 0.0, 0.0)) } });
                 }
                 cell.label(id!(lbl)).set_text(cx, caption);
             } else {
@@ -450,7 +480,7 @@ impl CrawradListView {
                 if self.grid_lines {
                     cell.apply_over(
                         cx,
-                        live! { show_bg: true, draw_bg: { line_color: (vec4(0.169, 0.169, 0.231, 1.0)) } },
+                        live! { show_bg: true, draw_bg: { line_color: (crate::page_vec4(self.light_page, MAKEPAD_PANEL, 1.0)) } },
                     );
                 } else {
                     cell.apply_over(cx, live! { show_bg: false, draw_bg: { line_color: (vec4(0.0, 0.0, 0.0, 0.0)) } });
@@ -463,7 +493,7 @@ impl CrawradListView {
         if is_sel {
             let btn = row.button(id!(btn));
             if self.row_select {
-                let sel_bg = vec4(0.18, 0.28, 0.48, 1.0); // #2e477a
+                let sel_bg = crate::rgba_to_vec4(MAKEPAD_SELECTION);
                 btn.apply_over(
                     cx,
                     live! { draw_bg: { color: (sel_bg), color_hover: (sel_bg), color_focus: (sel_bg) } },
@@ -477,12 +507,12 @@ impl CrawradListView {
                     );
                 }
             } else {
-                let norm_bg = vec4(0.094, 0.094, 0.145, 1.0); // #181825
+                let norm_bg = crate::page_vec4(self.light_page, MAKEPAD_WIDGET_INPUT, 1.0);
                 btn.apply_over(
                     cx,
                     live! { draw_bg: { color: (norm_bg), color_hover: (norm_bg), color_focus: (norm_bg) } },
                 );
-                let sel_bg = vec4(0.18, 0.28, 0.48, 1.0); // #2e477a
+                let sel_bg = crate::rgba_to_vec4(MAKEPAD_SELECTION);
                 let c0 = cols.view(id!(c0));
                 c0.apply_over(cx, live! { show_bg: true, draw_bg: { color: (sel_bg) } });
                 c0.label(id!(lbl)).apply_over(
@@ -492,7 +522,7 @@ impl CrawradListView {
                 for idx in 1..num_cols.min(8) {
                     cols.view(&[cell_id(idx)]).label(id!(lbl)).apply_over(
                         cx,
-                        live! { draw_text: { color: (vec4(0.804, 0.839, 0.957, 1.0)) } },
+                        live! { draw_text: { color: (crate::page_vec4(self.light_page, MAKEPAD_TEXT, 1.0)) } },
                     );
                 }
             }
@@ -502,7 +532,7 @@ impl CrawradListView {
                 let [r, g, b, a] = look.text.map(|v| f32::from(v) / 255.0);
                 vec4(r, g, b, a)
             } else {
-                vec4(0.804, 0.839, 0.957, 1.0) // #cdd6f4
+                crate::page_vec4(self.light_page, MAKEPAD_TEXT, 1.0)
             };
             for idx in 0..num_cols.min(8) {
                 cols.view(&[cell_id(idx)])
@@ -516,6 +546,10 @@ impl CrawradListView {
                         .label(id!(lbl))
                         .apply_over(cx, live! { draw_text: { text_style: { font_size: (s) } } });
                 }
+            }
+            for idx in 0..num_cols.min(8) {
+                let label = cols.view(&[cell_id(idx)]).widget(id!(lbl));
+                crate::faces::apply(cx, &label, look.face);
             }
             if look.background[3] > 0.0 {
                 let [r, g, b, a] = look.background;

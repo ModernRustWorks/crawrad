@@ -3,6 +3,7 @@
 
 use makepad_widgets::*;
 
+use crate::components::comum::{MAKEPAD_BORDER, MAKEPAD_TEXT, MAKEPAD_WIDGET, PICKED_FILL};
 use crate::list::ListLook;
 
 live_design! {
@@ -25,13 +26,14 @@ live_design! {
     pub CrawradChipsBase = {{CrawradChips}} {}
 
     pub CrawradChips = <CrawradChipsBase> {
+        light_page: (CRAWRAD_LIGHT_PAGE),
         width: Fill, height: Fill,
         draw_text: {
-            color: #cdd6f4,
+            color: (CRAWRAD_COLOR_TEXT_MAIN),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
         draw_remove: {
-            color: #6c7086,
+            color: (CRAWRAD_COLOR_SUBTLE_TEXT),
             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
         }
     }
@@ -142,6 +144,9 @@ pub struct CrawradChips {
     draw_text: DrawText,
     #[live]
     draw_remove: DrawText,
+    /// 1 on the light page (`CRAWRAD_LIGHT_PAGE`), for the colours picked while drawing.
+    #[live]
+    light_page: f32,
     #[rust]
     items: Vec<String>,
     #[rust]
@@ -156,6 +161,7 @@ pub struct CrawradChips {
     #[live(true)]
     // Visibility toggle.
     pub visible: bool,
+    #[area]
     #[rust]
     area: Area,
     /// Font size, text colour and chip colour from the Inspector;
@@ -225,11 +231,11 @@ impl Widget for CrawradChips {
             .collect();
         let positions = chips_layout(&widths, rect.size.x as f32, CHIP_HEIGHT, CHIP_GAP);
 
-        let sel_bg = vec4(0.227, 0.349, 0.549, 1.0); // #3a598c
-        let unsel_bg = vec4(0.192, 0.192, 0.251, 1.0); // #313140
+        let sel_bg = crate::rgba_to_vec4(PICKED_FILL);
+        let unsel_bg = crate::page_vec4(self.light_page, MAKEPAD_WIDGET, 1.0);
         let sel_fg = vec4(1.0, 1.0, 1.0, 1.0);
-        let unsel_fg = vec4(0.804, 0.839, 0.957, 1.0); // #cdd6f4
-        let remove_fg = vec4(0.424, 0.439, 0.525, 1.0); // #6c7086
+        let unsel_fg = crate::page_vec4(self.light_page, MAKEPAD_TEXT, 1.0);
+        let remove_fg = crate::page_vec4(self.light_page, MAKEPAD_BORDER, 1.0);
 
         let alpha = if self.enabled { 1.0 } else { 0.5 };
 

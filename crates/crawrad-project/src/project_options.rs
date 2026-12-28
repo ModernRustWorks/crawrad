@@ -629,12 +629,57 @@ pub fn preview_png(ico: &[u8], size: u32) -> Option<Vec<u8>> {
 /// `.exe`'s description and product name (what Task Manager and Explorer show).
 pub const APP_RC: &str = "app.rc";
 
-/// [`APP_RC`]'s text for `title` (UTF-8, quotes doubled as `rc` wants them).
-pub fn app_rc(title: &str) -> String {
+/// How [`APP_RC`] begins when it is ours, and not one the user wrote.
+const OWN_RC: &str = "#pragma code_page(65001)\n1 ICON \"icon.ico\"\n1 VERSIONINFO\n";
+
+/// [`APP_RC`]'s text for `title` (UTF-8, quotes doubled as `rc` wants them) and `version`.
+/// Without a version Windows takes the whole block for an empty one.
+pub fn app_rc(title: &str, version: &str) -> String {
     let t = title.replace('"', "\"\"");
-    format!(
-        "#pragma code_page(65001)\n1 ICON \"{ICON_ICO}\"\n1 VERSIONINFO\nBEGIN\n  BLOCK \"StringFileInfo\"\n  BEGIN\n    BLOCK \"040904b0\"\n    BEGIN\n      VALUE \"FileDescription\", \"{t}\"\n      VALUE \"ProductName\", \"{t}\"\n    END\n  END\n  BLOCK \"VarFileInfo\"\n  BEGIN\n    VALUE \"Translation\", 0x409, 1200\n  END\nEND\n"
-    )
+    let numbers = version.split(['-', '+']).next().unwrap_or_default();
+    let mut four = [0_u16; 4];
+    for (place, number) in four.iter_mut().zip(numbers.split('.')) {
+        *place = number.parse().unwrap_or_default();
+    }
+    let [a, b, c, d] = four;
+    let mut rc = format!("{OWN_RC}FILEVERSION {a},{b},{c},{d}\nPRODUCTVERSION {a},{b},{c},{d}\n");
+    rc.push_str("BEGIN\n  BLOCK \"StringFileInfo\"\n  BEGIN\n    BLOCK \"040904b0\"\n    BEGIN\n");
+    let texts = [
+        ("FileDescription", t.as_str()),
+        ("FileVersion", version),
+        ("ProductName", &t),
+        ("ProductVersion", version),
+    ];
+    for (name, text) in texts {
+        rc.push_str(&format!("      VALUE \"{name}\", \"{text}\"\n"));
+    }
+    rc.push_str("    END\n  END\n  BLOCK \"VarFileInfo\"\n  BEGIN\n");
+    rc.push_str("    VALUE \"Translation\", 0x409, 1200\n  END\nEND\n");
+    rc
+}
+
+/// Writes [`APP_RC`] again for `title` and `version`, where the project has ours.
+///
+/// # Errors
+/// The file could not be written.
+pub fn refresh_rc(project_dir: &Path, title: &str, version: &str) -> Result<(), String> {
+    let rc = project_dir.join(APP_RC);
+    let now = std::fs::read_to_string(&rc).unwrap_or_default();
+    let text = app_rc(title, version);
+    if !now.replace("\r\n", "\n").starts_with(OWN_RC) || now == text {
+        return Ok(());
+    }
+    std::fs::write(&rc, text).map_err(|e| format!("cannot write {APP_RC}: {e}"))
+}
+
+/// The version `Cargo.toml` says, or that of a new project when it is said elsewhere.
+pub(crate) fn version_in(project_dir: &Path) -> String {
+    let manifest =
+        std::fs::read_to_string(project_dir.join(crate::workspace::MANIFEST)).unwrap_or_default();
+    let manifest: toml::Table = manifest.parse().unwrap_or_default();
+    let version = manifest.get("package").and_then(|p| p.get("version"));
+    let said = version.and_then(toml::Value::as_str);
+    said.unwrap_or("0.1.0").to_string()
 }
 
 /// Writes the chosen icon into the project folder as [`ICON_ICO`] + [`ICON_PNG`].
@@ -666,10 +711,7 @@ pub fn save(project_dir: &Path, title: &str, icon: Option<IconSource>) -> Result
         None => current,
     };
     // A project that embeds its icon (it has `app.rc`) takes the new title into the .exe too.
-    let rc = project_dir.join(APP_RC);
-    if rc.is_file() {
-        std::fs::write(&rc, app_rc(title)).map_err(|e| format!("cannot write {APP_RC}: {e}"))?;
-    }
+    refresh_rc(project_dir, title, &version_in(project_dir))?;
     write(
         project_dir,
         &ApplicationOptions {

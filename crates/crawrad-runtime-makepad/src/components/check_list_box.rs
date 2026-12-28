@@ -5,7 +5,7 @@ use makepad_widgets::{Rect, dvec2};
 use crate::MakepadCtl;
 use crate::canvas::Brush;
 use crate::components::comum::*;
-use crate::components::{ComponentDrawing, Scene};
+use crate::components::{ComponentDrawing, Scene, fill_of};
 
 #[crawrad_note::note("components-check-list-box-class")]
 pub const CLASS: &str = "CheckListBox";
@@ -23,7 +23,7 @@ impl ComponentDrawing for Drawing {
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
         let alpha = if c.enabled { 1.0 } else { 0.5 };
-        let mut bg = MAKEPAD_WIDGET_INPUT;
+        let mut bg = fill_of(c, MAKEPAD_WIDGET_INPUT);
         let mut border = MAKEPAD_BORDER;
         let mut text_col = MAKEPAD_TEXT;
         bg[3] *= alpha;
@@ -70,7 +70,7 @@ impl ComponentDrawing for Drawing {
                 size: dvec2(box_size, box_size),
             };
 
-            p.rounded_box(check_rect, bg, border, 2.0);
+            p.rounded_box(check_rect, bg, border, 3.0);
 
             if checked.iter().any(|c| c == it) {
                 p.check(check_rect, text_col);

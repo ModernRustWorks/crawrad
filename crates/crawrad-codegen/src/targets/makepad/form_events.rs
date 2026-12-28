@@ -193,8 +193,8 @@ pub fn form_events_for_screen(
                  {}",
                 super::components::paint_box::canvas_to_box(
                     &format!("self.form.{f}(&mut canvas);"),
-                    form_w,
-                    form_h,
+                    &format!("{form_w:.1}"),
+                    &format!("{form_h:.1}"),
                     "crawrad_form_paint",
                 )
                 .replace("        ", "                ")
@@ -384,9 +384,17 @@ pub fn form_events_for_screen(
     if let Some(f) = &mouse_wheel {
         arms.push_str(&format!(
             "            // `OnMouseWheel` — wheel, trackpad or touch scroll.\n\
-             \x20           Event::Scroll(_) => {{\n\
-             \x20               self.form.{f}();\n\
-             \x20               self.sync_ui(cx);\n\
+             \x20           Event::Scroll(e) => {{\n\
+             \x20               let wheel_delta = crawrad_runtime_makepad::events::wheel_delta(e.scroll.y);\n\
+             \x20               if wheel_delta != 0 {{\n\
+             \x20                   self.form.{f}(MouseWheelEvent {{\n\
+             \x20                       wheel_delta,\n\
+             \x20                       x: e.abs.x as f32,\n\
+             \x20                       y: e.abs.y as f32,\n\
+             \x20                       shift: crawrad_shift(&e.modifiers),\n\
+             \x20                   }});\n\
+             \x20                   self.sync_ui(cx);\n\
+             \x20               }}\n\
              \x20           }}\n"
         ));
     }
@@ -450,8 +458,14 @@ pub fn form_events_for_screen(
              \x20           // off. The veto was the step before.\n\
              \x20           Event::WindowClosed(_) => {{\n\
              \x20               self.form.{f}();\n\
+             \x20               self.crawrad_closed = true;\n\
              \x20           }}\n"
         ));
+        out.field.push_str(
+            "    /// The window is gone: nothing of the form is drawn again.\n\
+             \x20   #[rust]\n\
+             \x20   pub crawrad_closed: bool,\n",
+        );
     }
     if let Some(f) = &destroy {
         arms.push_str(&format!(
@@ -535,11 +549,7 @@ pub fn form_events_for_screen(
              \x20       // its components do.\n",
         );
         if !arms.is_empty() {
-            handle.push_str(&format!(
-                "        match event {{\n\
-                 {arms}\x20           _ => {{}}\n\
-                 \x20       }}\n"
-            ));
+            handle.push_str(&crate::targets::shared::match_or_if_let(8, "event", &arms));
         }
         handle.push_str(&touch_block);
         if emit_back_in_handle && let Some(f) = &back {
@@ -565,6 +575,7 @@ pub fn form_events_for_screen(
         || mouse_down.is_some()
         || mouse_up.is_some()
         || mouse_move.is_some()
+        || mouse_wheel.is_some()
         || mouse_activate.is_some()
     {
         out.items.push_str(MODIFIERS);
@@ -747,14 +758,18 @@ fn crawrad_button(b: makepad_widgets::MouseButton) -> Option<MouseButton> {
 "#;
 
 pub(super) const MODIFIERS: &str = r#"
-/// The three modifiers classic RAD's `TShiftState` reports. Makepad's `logo` — the
-/// Windows or Command key — is not among them, because classic RAD does not have
-/// it and the contract follows classic RAD here.
+/// What classic RAD's `TShiftState` reports: three modifiers and the mouse buttons.
+/// Makepad's `logo` — the Windows or Command key — is not among them, because classic
+/// RAD does not have it and the contract follows classic RAD here.
 fn crawrad_shift(m: &KeyModifiers) -> ShiftState {
+    let held = crawrad_runtime_makepad::events::held_buttons();
     ShiftState {
         shift: m.shift,
         ctrl: m.control,
         alt: m.alt,
+        left: held.is_primary(),
+        right: held.is_secondary(),
+        middle: held.is_middle(),
     }
 }
 "#;

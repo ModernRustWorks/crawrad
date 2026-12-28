@@ -12,6 +12,7 @@ pub const CRAWRAD_GENERATED_BY: &str = "crawrad-codegen 0.1.0 (target: egui, for
 const _: &str = CRAWRAD_GENERATED_BY;
 
 use eframe::egui;
+use crate::form_main::FormMainData;
 
 /// A `Badge` on the form: a pill label (#500).
 #[derive(Clone, Debug)]
@@ -62,6 +63,10 @@ pub struct BitBtn {
     /// the first one shown.
     pub glyph: Picture,
     pub num_glyphs: i64,
+    pub font: Font,
+    pub parent_font: bool,
+    pub color: Color,
+    pub parent_color: bool,
 }
 
 /// A `Breadcrumb` component on the form (#500).
@@ -116,6 +121,8 @@ pub struct Card {
     pub text: String,
     pub subtitle: String,
     pub corner_radius: i64,
+    pub border_width: i64,
+    pub border_color: Color,
     pub elevation: i64,
     pub show_header: bool,
     pub font: Font,
@@ -388,6 +395,7 @@ pub struct Image {
     pub center: bool,
     pub auto_size: bool,
     pub transparent: bool,
+    pub corner_radius: i64,
 }
 
 /// A `Label` on the form. The designer writes the initial values; from then
@@ -639,6 +647,8 @@ pub struct Panel {
     pub popup_menu: String,
     pub text: String,
     pub border_width: f32,
+    pub border_color: Color,
+    pub corner_radius: i64,
     pub font: Font,
     pub parent_font: bool,
     pub color: Color,
@@ -791,6 +801,8 @@ pub struct SpeedButton {
     pub group_index: i64,
     /// The one that is down can be lifted, leaving the group all up.
     pub allow_all_up: bool,
+    pub font: Font,
+    pub parent_font: bool,
 }
 
 /// A `SpinEdit` on the form: a whole number, its range (`min_value` and
@@ -3619,6 +3631,13 @@ impl From<Color> for [u8; 4] {
     }
 }
 
+impl From<[u8; 4]> for Color {
+    /// Red, green, blue and alpha.
+    fn from([r, g, b, a]: [u8; 4]) -> Self {
+        Self::rgba(r, g, b, a)
+    }
+}
+
 impl Default for Color {
     /// Opaque black, which is what a colour with nothing said is everywhere.
     fn default() -> Self {
@@ -3999,15 +4018,32 @@ impl FromStr for Font {
 // 4. every type must be public and every method must be documented in English;
 // 5. no Portuguese anywhere in this file -- the user reads the code we emit.
 
-/// A graphic picture asset holding binary or vector data.
+/// Raw 32-bit BGRA pixel buffer for a live image frame.
+///
+/// Each `u32` is one pixel in `0xAARRGGBB` format (memory order `B, G, R, A` on
+/// little-endian targets), stored in top-down row order with no row padding,
+/// such that `bgra.len() == width as usize * height as usize`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct Pixels {
+    /// Frame width in pixels.
+    pub width: u32,
+    /// Frame height in pixels.
+    pub height: u32,
+    /// Pixel data in `0xAARRGGBB` order (`B, G, R, A` in memory), top-down, unpadded.
+    pub bgra: Vec<u32>,
+}
+
+/// A graphic picture asset holding binary or vector data, or a live pixel frame.
 ///
 /// Corresponds to the classic RAD `TPicture` / graphic holder.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, PartialEq, Eq, Hash, Default)]
 pub struct Picture {
     /// Raw binary data of the graphic asset.
     pub bytes: Vec<u8>,
     /// Optional resource path or file source name.
     pub source: Option<String>,
+    frame: Option<std::sync::Arc<Pixels>>,
+    frame_version: u64,
 }
 
 impl Picture {
@@ -4016,23 +4052,91 @@ impl Picture {
         Self {
             bytes: Vec::new(),
             source: None,
+            frame: None,
+            frame_version: 0,
         }
+    }
+
+    /// Creates a picture holder from raw encoded bytes and an optional source name.
+    pub const fn new(bytes: Vec<u8>, source: Option<String>) -> Self {
+        Self {
+            bytes,
+            source,
+            frame: None,
+            frame_version: 0,
+        }
+    }
+
+    /// Attaches a source name to this picture.
+    pub fn with_source(mut self, source: impl Into<String>) -> Self {
+        self.source = Some(source.into());
+        self
     }
 
     /// Whether this picture holds no graphic data.
     pub fn is_empty(&self) -> bool {
-        self.bytes.is_empty()
+        self.bytes.is_empty() && self.frame.is_none()
     }
 
     /// Raw byte slice of the image.
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
+
+    /// Stores a live pixel frame and advances the frame version (wrapping).
+    ///
+    /// If `bgra.len() != width as usize * height as usize`, it stores nothing
+    /// and does not panic.
+    pub fn set_pixels(&mut self, width: u32, height: u32, bgra: Vec<u32>) {
+        let Some(expected) = (width as usize).checked_mul(height as usize) else {
+            return;
+        };
+        if bgra.len() != expected {
+            return;
+        }
+        self.frame = Some(std::sync::Arc::new(Pixels {
+            width,
+            height,
+            bgra,
+        }));
+        self.frame_version = self.frame_version.wrapping_add(1);
+    }
+
+    /// Drops any live pixel frame and advances the frame version (wrapping).
+    pub fn clear_pixels(&mut self) {
+        self.frame = None;
+        self.frame_version = self.frame_version.wrapping_add(1);
+    }
+
+    /// Returns the live pixel frame as `(width, height, version, bgra)`, if any.
+    pub fn frame(&self) -> Option<(u32, u32, u64, &[u32])> {
+        self.frame
+            .as_deref()
+            .map(|p| (p.width, p.height, self.frame_version, p.bgra.as_slice()))
+    }
+}
+
+impl std::fmt::Debug for Picture {
+    /// Says which picture it is, not each of its bytes: how many, and their digest.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use std::hash::{Hash, Hasher};
+        let mut digest = std::hash::DefaultHasher::new();
+        self.bytes.hash(&mut digest);
+        f.debug_struct("Picture")
+            .field("source", &self.source)
+            .field("bytes", &self.bytes.len())
+            .field("digest", &digest.finish())
+            .field("frame", &self.frame.as_ref().map(|p| (p.width, p.height)))
+            .field("frame_version", &self.frame_version)
+            .finish()
+    }
 }
 
 impl std::fmt::Display for Picture {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let Some(src) = &self.source {
+        if let Some(frame) = &self.frame {
+            write!(f, "(Pixels: {}x{})", frame.width, frame.height)
+        } else if let Some(src) = &self.source {
             write!(f, "(Picture: {})", src)
         } else if self.is_empty() {
             write!(f, "(None)")
@@ -4053,6 +4157,8 @@ impl std::str::FromStr for Picture {
         Ok(Self {
             bytes: Vec::new(),
             source: Some(trimmed.to_string()),
+            frame: None,
+            frame_version: 0,
         })
     }
 }
@@ -4434,6 +4540,7 @@ pub struct FormMain {
     pub radio_group1: RadioGroup,
     pub timer1: Timer,
     crawrad_tab: CrawradTabOrder,
+    pub data: FormMainData,
 }
 
 impl Default for FormMain {
@@ -4466,17 +4573,17 @@ impl Default for FormMain {
             chips1: Chips { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, items: Strings::from_slice(CHIPS1_ITEMS), item_index: -1, removable: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             badge1: Badge { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "New".to_string(), kind: "bkPrimary".to_string(), outline: false, count: 0, max_count: 99, associate: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             button4: Button { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "button4".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
-            bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "bit_btn1".to_string(), glyph: Picture::empty(), num_glyphs: 1 },
-            speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false },
+            bit_btn1: BitBtn { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "bit_btn1".to_string(), glyph: Picture::empty(), num_glyphs: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
+            speed_button1: SpeedButton { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "speed_button1".to_string(), glyph: Picture::empty(), num_glyphs: 1, flat: true, down: false, group_index: 0, allow_all_up: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             link_label1: LinkLabel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "link_label1".to_string(), url: "".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            image1: Image { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false },
+            image1: Image { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), picture: Picture::empty(), stretch: false, proportional: false, center: false, auto_size: false, transparent: false, corner_radius: 0 },
             shape1: Shape { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), shape_kind: "Rectangle".to_string(), pen_width: 1, brush_color: Color { r: 255, g: 255, b: 255, a: 255 }, pen_color: Color { r: 0, g: 0, b: 0, a: 255 } },
             paint_box1: PaintBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string() },
             bevel1: Bevel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), bevel_shape: "Box".to_string(), bevel_style: "Lowered".to_string() },
-            panel1: Panel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "".to_string(), border_width: 1.0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
+            panel1: Panel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "".to_string(), border_width: 1.0, border_color: Color { r: 0, g: 0, b: 0, a: 0 }, corner_radius: 0, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             group_box1: GroupBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "GroupBox".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             category_panel1: CategoryPanel { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "CategoryPanel".to_string(), collapsed: false, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
-            card1: Card { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, elevation: 1, show_header: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
+            card1: Card { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), text: "Card".to_string(), subtitle: "".to_string(), corner_radius: 8, border_width: 1, border_color: Color { r: 0, g: 0, b: 0, a: 0 }, elevation: 1, show_header: true, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             page_control1: PageControl { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), active_page: 0, tab_position: "tpTop".to_string(), font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             scroll_box1: ScrollBox { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), auto_scroll: true, horz_scroll_bar: true, vert_scroll_bar: true, border_width: 1, color: Color { r: 0, g: 0, b: 0, a: 0 }, parent_color: true },
             splitter1: Splitter { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), min_size: 30, auto_snap: true, beveled: true, offset: 0.0 },
@@ -4490,6 +4597,7 @@ impl Default for FormMain {
             radio_group1: RadioGroup { enabled: true, visible: true, hint: "".to_string(), show_hint: true, cursor: Cursor::Default, popup_menu: "".to_string(), readonly: false, text: "RadioGroup".to_string(), items: Strings::from_slice(RADIO_GROUP1_ITEMS), item_index: -1, columns: 1, font: Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: [0, 0, 0, 0] }, parent_font: true },
             timer1: Timer { enabled: true, interval: 1000, next_due: None },
             crawrad_tab: CrawradTabOrder::default(),
+            data: Default::default(),
         }
     }
 }
@@ -5420,9 +5528,9 @@ ui.add(egui::Checkbox::new(&mut self.check_box1.checked, self.check_box1.text.as
                     readonly_track_bar(ui, r, self.track_bar1.position, lo, hi, vertical)
                 } else {
                     let slider = if vertical {
-                        egui::Slider::new(&mut self.track_bar1.position, hi..=lo).vertical()
+                        egui::Slider::new(&mut self.track_bar1.position, hi..=lo).vertical().show_value(false)
                     } else {
-                        egui::Slider::new(&mut self.track_bar1.position, lo..=hi)
+                        egui::Slider::new(&mut self.track_bar1.position, lo..=hi).show_value(false)
                     };
                     ui.put(r, slider)
                 };
@@ -6175,6 +6283,20 @@ let clicked = ui
 
         // bit_btn1 — BitBtn
         let r = anchor(origin, egui::vec2(280.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let look_saved_bit_btn1 = ui.style().clone();
+        {
+            let (size, color) = if self.bit_btn1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.bit_btn1.font.size, self.bit_btn1.font.color) };
+            if size > 0.0 {
+                ui.style_mut().override_font_id = Some(egui::FontId::proportional(size));
+            }
+            if color[3] > 0 {
+                ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
+            }
+        }
+        if !self.bit_btn1.parent_color && self.bit_btn1.color.a > 0 {
+            let c = self.bit_btn1.color;
+            ui.painter().rect_filled(r, 0.0, egui::Color32::from_rgba_unmultiplied(c.r, c.g, c.b, c.a));
+        }
         if self.bit_btn1.visible {
 let is_enabled = self.bit_btn1.enabled;
 let clicked = ui
@@ -6215,9 +6337,20 @@ let clicked = ui
         if self.bit_btn1.visible && self.bit_btn1.enabled && self.bit_btn1.cursor != Cursor::Default && ui.rect_contains_pointer(r) {
             ui.ctx().set_cursor_icon(cursor_icon_of(self.bit_btn1.cursor));
         }
+        ui.set_style(look_saved_bit_btn1);
 
         // speed_button1 — SpeedButton
         let r = anchor(origin, egui::vec2(540.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
+        let look_saved_speed_button1 = ui.style().clone();
+        {
+            let (size, color) = if self.speed_button1.parent_font { (CRAWRAD_FORM_FONT_SIZE, CRAWRAD_FORM_FONT_COLOR) } else { (self.speed_button1.font.size, self.speed_button1.font.color) };
+            if size > 0.0 {
+                ui.style_mut().override_font_id = Some(egui::FontId::proportional(size));
+            }
+            if color[3] > 0 {
+                ui.visuals_mut().override_text_color = Some(egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3]));
+            }
+        }
         if self.speed_button1.visible {
 let is_enabled = self.speed_button1.enabled;
 let clicked = ui
@@ -6266,6 +6399,7 @@ let clicked = ui
         if self.speed_button1.visible && self.speed_button1.enabled && self.speed_button1.cursor != Cursor::Default && ui.rect_contains_pointer(r) {
             ui.ctx().set_cursor_icon(cursor_icon_of(self.speed_button1.cursor));
         }
+        ui.set_style(look_saved_speed_button1);
 
         // link_label1 — LinkLabel
         let r = anchor(origin, egui::vec2(800.0, 380.0), egui::vec2(230.0, 44.0), Anchors { left: true, top: true, right: false, bottom: false }, grown);
@@ -6326,7 +6460,7 @@ let clicked = ui
                             size = if self.image1.proportional { size * fit.x.min(fit.y) } else { r.size() };
                         }
                         let at = if self.image1.center { r.center() - size / 2.0 } else { r.min };
-                        let mut image = egui::Image::new((tex.id(), size));
+                        let mut image = egui::Image::new((tex.id(), size)).corner_radius(self.image1.corner_radius as f32);
                         if !self.image1.transparent {
                             image = image.bg_fill(ui.visuals().extreme_bg_color);
                         }
@@ -6468,10 +6602,17 @@ let clicked = ui
             } else {
                 ui.visuals().extreme_bg_color
             };
-            ui.painter().rect_filled(r, 2.0, fill);
+            let own = self.panel1.border_color;
+            let outline = if own.a > 0 {
+                egui::Color32::from_rgba_unmultiplied(own.r, own.g, own.b, own.a)
+            } else {
+                outline
+            };
+            let radius = self.panel1.corner_radius as f32;
+            ui.painter().rect_filled(r, radius, fill);
             ui.painter().rect_stroke(
                 r,
-                2.0,
+                radius,
                 egui::Stroke::new(self.panel1.border_width, outline),
                 egui::StrokeKind::Inside,
             );
@@ -6582,6 +6723,12 @@ let clicked = ui
         if self.card1.visible {
             let font = ui.style().override_font_id.clone().unwrap_or_else(|| egui::TextStyle::Button.resolve(ui.style()));
             ui.add_enabled_ui(self.card1.enabled, |ui| {
+                let mut visuals = ui.visuals().clone();
+                visuals.window_stroke.width = self.card1.border_width as f32;
+                let own = self.card1.border_color;
+                if own.a > 0 {
+                    visuals.window_stroke.color = egui::Color32::from_rgba_unmultiplied(own.r, own.g, own.b, own.a);
+                }
                 paint_card(
                     ui.painter(),
                     r,
@@ -6590,7 +6737,7 @@ let clicked = ui
                     self.card1.corner_radius as f32,
                     self.card1.elevation,
                     self.card1.show_header,
-                    ui.visuals(),
+                    &visuals,
                     font,
                 );
             });

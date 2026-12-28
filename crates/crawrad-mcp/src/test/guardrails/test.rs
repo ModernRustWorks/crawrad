@@ -59,6 +59,7 @@ fn looking_is_always_allowed_or_the_caller_goes_blind() {
     for tool in [
         "view.get_dialog",
         "view.get_status_bar",
+        "view.get_problems",
         "designer.list_components",
         "editor.get_buffer_content",
         "component.installed",

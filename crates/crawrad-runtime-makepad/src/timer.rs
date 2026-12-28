@@ -45,3 +45,33 @@ impl Ticker {
         self.running
     }
 }
+
+/// What the controls of a form show, in one number: two that differ, the form has
+/// to be drawn again.
+#[derive(Default)]
+pub struct State(std::hash::DefaultHasher);
+
+impl State {
+    /// Counts `part` in, by what its `Debug` says.
+    pub fn add(&mut self, part: &dyn std::fmt::Debug) {
+        use std::fmt::Write;
+        // Hashing does not fail
+        let _ = write!(self, "{part:?};");
+    }
+
+    /// The number.
+    pub fn finish(&self) -> u64 {
+        std::hash::Hasher::finish(&self.0)
+    }
+}
+
+impl std::fmt::Write for State {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        std::hash::Hasher::write(&mut self.0, s.as_bytes());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "test/timer/test.rs"]
+mod tests;

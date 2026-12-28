@@ -3,7 +3,7 @@ use super::*;
 use crawrad_note::note;
 use crawrad_os::ScreenRect;
 
-pub use crawrad_runtime_makepad::window::{centre_in_physical_pixels, followed, on_screen};
+pub use crawrad_runtime_makepad::window::{centre_in_physical_pixels, followed, placed};
 
 impl IdeApp {
     #[note("ide-app-maximize-ideapp-toggle-maximized")]
@@ -16,7 +16,7 @@ impl IdeApp {
                 None => false,
             }
         } else {
-            let antes = on_screen(&geom);
+            let antes = placed(&geom);
             match crawrad_os::monitor_at(centre_in_physical_pixels(&geom)) {
                 Some(area) if crawrad_os::place_main_window(area.work) => {
                     self.restore_to = Some(antes);
@@ -53,7 +53,7 @@ impl IdeApp {
             self.fit_on_screen_pending = false;
             return;
         }
-        let antes = on_screen(&geom);
+        let antes = placed(&geom);
         let Some(area) = crawrad_os::monitor_at(centre_in_physical_pixels(&geom)) else {
             self.fit_on_screen_pending = false;
             self.toggle_maximized(cx);

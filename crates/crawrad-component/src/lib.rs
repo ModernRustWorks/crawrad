@@ -61,6 +61,7 @@
 #![forbid(unsafe_code)]
 
 pub mod canvas;
+pub mod dialog_fields;
 pub mod fraction;
 pub mod manifest;
 pub mod pieces;
@@ -77,7 +78,7 @@ pub use fraction::fraction;
 pub use manifest::{GENERATED_NOTICE, SDK};
 pub use pieces::{
     Anchors, BusyTiming, Collection, Color, Cursor, DateTime, Edges, FilePath, Font, Key, KeyCode,
-    ModalResult, Picture, Shortcut, Strings, anchored,
+    ModalResult, Picture, Pixels, Shortcut, Strings, anchored,
 };
 
 #[cfg(test)]

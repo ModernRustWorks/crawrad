@@ -146,9 +146,9 @@ fn a_grid_shows_its_columns_row_and_the_dots_open_the_dialog() {
     ));
 }
 
-/// A menu's items nest, so the tree editor stays theirs: no flat row.
+/// A menu's items open from the Inspector too, in the tree editor (#448).
 #[test]
-fn a_menu_has_no_flat_collection_row() {
+fn a_menu_has_the_row_that_opens_its_items() {
     let reg = Registry::builtin();
     let mut d = Document::new("form_main", "Form");
     d.add_child("form_main", Node::new("MainMenu1", "MainMenu"))
@@ -166,7 +166,7 @@ fn a_menu_has_no_flat_collection_row() {
         &none,
     );
     assert!(
-        !out.iter()
+        out.iter()
             .any(|r| matches!(r, Row::Prop(p) if p.key == CHILD_COLLECTION_KEY))
     );
 }

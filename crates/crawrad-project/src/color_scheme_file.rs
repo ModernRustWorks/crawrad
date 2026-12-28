@@ -188,7 +188,7 @@ pub fn read_file(path: &std::path::Path) -> Result<ImportedScheme, String> {
 /// **Asks for a path and writes the colours there** (#164).
 ///
 /// The dialog lives here and not in the shell for two reasons: the shell's
-/// share of this feature is a button, and `crawrad_runtime::file_dialog`
+/// share of this feature is a button, and `crate::ask_path`
 /// answers `CRAWRAD_FILE_DIALOG_ANSWER` -- so the whole trip, dialog
 /// included, is provable without a window.
 ///
@@ -196,7 +196,7 @@ pub fn read_file(path: &std::path::Path) -> Result<ImportedScheme, String> {
 /// cancelled: a cancel is not a failure and says nothing.
 #[note("color-scheme-file-export-dialog")]
 pub fn export_dialog(pref: &crate::workspace::Preferences) -> Option<String> {
-    let path = crawrad_runtime::file_dialog::pick_save(&request("Export colour scheme"))?;
+    let path = crate::ask_path::new_file("Export colour scheme", FILES, "crawrad-colours.toml")?;
     Some(write_to(&path, pref))
 }
 
@@ -219,17 +219,8 @@ pub fn write_to(path: &std::path::Path, pref: &crate::workspace::Preferences) ->
 /// that says why the file was refused -- and nothing has changed.
 #[note("color-scheme-file-import-dialog")]
 pub fn import_dialog() -> Option<Result<ImportedScheme, String>> {
-    let chosen = crawrad_runtime::file_dialog::pick_open(&request("Import colour scheme"))?;
-    Some(read_file(chosen.first()?))
+    let chosen = crate::ask_path::file("Import colour scheme", FILES)?;
+    Some(read_file(&chosen))
 }
 
-/// The dialog both halves share: one filter, one extension.
-fn request(title: &str) -> crawrad_runtime::file_dialog::FileDialogRequest {
-    crawrad_runtime::file_dialog::FileDialogRequest {
-        title: title.to_string(),
-        filter: "Colour scheme (*.toml)|*.toml".to_string(),
-        file_name: "crawrad-colours.toml".to_string(),
-        default_ext: "toml".to_string(),
-        ..Default::default()
-    }
-}
+const FILES: &str = "Colour scheme (*.toml)|*.toml";

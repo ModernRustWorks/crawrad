@@ -49,10 +49,17 @@ pub fn emitir(ctx: &ContextoEmissao) -> Result<ResultadoComponente, Erro> {
          \x20           }} else {{\n\
          \x20               ui.visuals().extreme_bg_color\n\
          \x20           }};\n\
-         \x20           ui.painter().rect_filled(r, 2.0, fill);\n\
+         \x20           let own = self.{nome}.border_color;\n\
+         \x20           let outline = if own.a > 0 {{\n\
+         \x20               egui::Color32::from_rgba_unmultiplied(own.r, own.g, own.b, own.a)\n\
+         \x20           }} else {{\n\
+         \x20               outline\n\
+         \x20           }};\n\
+         \x20           let radius = self.{nome}.corner_radius as f32;\n\
+         \x20           ui.painter().rect_filled(r, radius, fill);\n\
          \x20           ui.painter().rect_stroke(\n\
          \x20               r,\n\
-         \x20               2.0,\n\
+         \x20               radius,\n\
          \x20               egui::Stroke::new(self.{nome}.border_width, outline),\n\
          \x20               egui::StrokeKind::Inside,\n\
          \x20           );\n\

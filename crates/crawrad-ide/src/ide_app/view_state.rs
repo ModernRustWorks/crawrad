@@ -12,18 +12,19 @@ impl IdeApp {
         let file = self.abas.active_file().map(std::path::Path::to_path_buf);
         let published = lsp
             .as_ref()
-            .zip(file)
-            .and_then(|(l, f)| l.diagnostics_of(&f));
+            .zip(file.as_deref())
+            .and_then(|(l, f)| l.diagnostics_of(f));
         if let (Some(diags), Some(lsp)) = (published, lsp) {
             return self.decorate(cx, &diags, lsp.position_encoding());
         }
-        let Some(ref diags) = self.diagnosticos else {
-            return;
-        };
-        let Some(name) = self.abas.active_file().and_then(|f| f.file_name()) else {
-            return;
-        };
-        let marks = crawrad_project::diagnostics_model::marks_in(diags, &name.to_string_lossy());
+        let marks = self
+            .diagnosticos
+            .as_deref()
+            .zip(file.as_deref())
+            .map(|(diags, f)| {
+                crawrad_project::diagnostics_model::marks_in(diags, &self.raiz_do_projeto(), f)
+            })
+            .unwrap_or_default();
         let vista = self.code_view();
         let Some(mut cv) = vista.borrow_mut::<makepad_code_editor::code_view::CodeView>() else {
             return;
@@ -225,7 +226,7 @@ impl IdeApp {
         let (text, status) = source::center_content(
             self.abas.active_file(),
             self.host.active_file(),
-            source::to_center_view(self.host.center()),
+            self.host.center().to_center_view(),
             self.host.doc().map(|d| d.ir()),
         );
         if let Some(err) = status {
@@ -352,7 +353,7 @@ impl IdeApp {
                 crawrad_project::workspace::update_preferences(move |p| {
                     p.last_form = Some(opened);
                 });
-                if let Some(raiz) = self.raiz_projeto() {
+                if let Some(raiz) = self.project_folder() {
                     Self::remember_recent(&raiz);
                     let instance =
                         std::env::var("CRAWRAD_INSTANCE").unwrap_or_else(|_| "default".to_string());

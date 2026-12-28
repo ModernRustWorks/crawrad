@@ -151,10 +151,10 @@ fn test_latest_request_wins() {
 
 #[test]
 fn test_busy_telemetry_and_cached() {
-    let (slow, source) = make_slow_source(10_000, Duration::from_millis(200));
+    let delay = Duration::from_millis(200);
+    let (slow, source) = make_slow_source(10_000, delay);
     let mut live = LiveRows::spawn(source, Query::default(), 256, 4);
 
-    let asked = Instant::now();
     live.show(500, 10);
     poll_until(&mut live, |s| {
         s.first == 500 && s.pending.is_none() && s.busy.and_then(|b| b.ended).is_some()
@@ -170,16 +170,13 @@ fn test_busy_telemetry_and_cached() {
     let busy1 = screen.busy.expect("busy must be Some");
     let ended1 = busy1.ended.expect("ended must be Some");
     let duration = ended1.duration_since(busy1.started);
+    // Each call takes at least `delay`: a wait as long as all of them began at the
+    // first one, however late a loaded machine ran it.
+    let calls = u32::try_from(stats.count_calls + stats.fetch_calls).expect("calls");
+    assert!(calls >= 2);
     assert!(
-        duration >= Duration::from_millis(380),
-        "busy duration was {:?}, expected one wait over both calls (>= 380 ms)",
-        duration
-    );
-    // ...and it starts at the FIRST call, right after the request, not at a later one.
-    let late = busy1.started.duration_since(asked);
-    assert!(
-        late < Duration::from_millis(100),
-        "the wait started {late:?} after the request"
+        duration >= delay * calls,
+        "the wait took {duration:?}, less than its {calls} calls of {delay:?}"
     );
 
     live.show(500, 10);

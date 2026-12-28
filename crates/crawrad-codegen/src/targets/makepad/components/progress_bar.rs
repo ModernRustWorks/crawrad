@@ -55,11 +55,7 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
     }
 
     #[crawrad_note::note("targets-makepad-components-progress-bar-progressbarcodegen-emit-sync")]
-    fn emit_sync(&self, doc: &Document, node: &Node, field: &str) -> String {
-        let r = doc
-            .rect_in_form(&node.id)
-            .unwrap_or(crawrad_ir::Rect::new(0.0, 0.0, 150.0, 16.0));
-        let (w, h) = (r.w, r.h);
+    fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
         // the fields not drawn yet stay read, as before (written out whole:
         // the state gate reads `self.form.<field>.<prop>`)
         let reg = crawrad_registry::Registry::builtin();
@@ -80,7 +76,7 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
              \x20           self.form.{field}.max,\n\
              \x20       );\n\
              \x20       let vertical = self.form.{field}.orientation == \"Vertical\";\n\
-             \x20       crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!({field}), fraction, vertical, {w:.1}, {h:.1});\n\
+             \x20       crawrad_runtime_makepad::progress::apply(cx, &self.ui, id!({field}), fraction, vertical);\n\
              {rest}"
         )
     }
@@ -111,13 +107,13 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
             "            {name} = <View> {{\n\
              \x20               {pos}\n\
              \x20               width: {w}, height: {h},\n\
-             \x20               align: {{ x: 0.0, y: 1.0 }},\n\
              \x20               show_bg: true,\n\
-             \x20               draw_bg: {{ color: (CRAWRAD_COLOR_PROGRESS_TRACK) }},\n\
+             \x20               padding: 1.0,\n\
+             \x20               draw_bg: <CrawradEdgedFill> {{ color: (CRAWRAD_COLOR_PROGRESS_TRACK), edge_color: (CRAWRAD_COLOR_BORDER) }},\n\
              \x20               bar = <View> {{\n\
-             \x20                   width: 0.0, height: Fill,\n\
+             \x20                   width: Fill, height: Fill,\n\
              \x20                   show_bg: true,\n\
-             \x20                   draw_bg: {{ color: #007acc }}\n\
+             \x20                   draw_bg: <CrawradProgressFill> {{ color: #007acc }}\n\
              \x20               }}\n\
              \x20           }}\n"
         ))

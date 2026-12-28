@@ -121,26 +121,22 @@ live_design! {
         padding: { left: (CRAWRAD_ESPACO_L), right: (CRAWRAD_ESPACO_L), top: 0., bottom: 0. }
         draw_bg: {
             color_dither: 0.0
-            border_size: 1.0
-            border_radius: 0.0
             color: (CRAWRAD_PAINEL)
             color_hover: (CRAWRAD_CONTROLE)
-            color_down: (CRAWRAD_CONTROLE)
             color_active: (CRAWRAD_CONTROLE)
-            color_focus: (CRAWRAD_CONTROLE)
-            color_disabled: (CRAWRAD_PAINEL)
             border_color_1: (CRAWRAD_DIVISOR)
             border_color_1_hover: (CRAWRAD_BORDA_CONTROLE)
-            border_color_1_down: (CRAWRAD_BORDA_CONTROLE)
             border_color_1_active: (CRAWRAD_TEXTO_PRIMARIO)
-            border_color_1_focus: (CRAWRAD_TEXTO_PRIMARIO)
-            border_color_1_disabled: (CRAWRAD_DIVISOR)
-            border_color_2: (CRAWRAD_DIVISOR)
-            border_color_2_hover: (CRAWRAD_BORDA_CONTROLE)
-            border_color_2_down: (CRAWRAD_BORDA_CONTROLE)
-            border_color_2_active: (CRAWRAD_TEXTO_PRIMARIO)
-            border_color_2_focus: (CRAWRAD_TEXTO_PRIMARIO)
-            border_color_2_disabled: (CRAWRAD_DIVISOR)
+            // Makepad's own outline, over so small a corner, could take the whole tab
+            fn of_state(self, rest: vec4, hover: vec4, active: vec4) -> vec4 {
+                return mix(rest, mix(mix(rest, hover, self.hover), active, max(self.active, self.focus)), 1.0 - self.disabled);
+            }
+            fn pixel(self) -> vec4 {
+                let near = min(self.pos, vec2(1.0, 1.0) - self.pos) * self.rect_size;
+                let fill = self.of_state(self.color, self.color_hover, self.color_active);
+                let edge = self.of_state(self.border_color_1, self.border_color_1_hover, self.border_color_1_active);
+                return Pal::premul(mix(fill, edge, step(min(near.x, near.y), 1.0)));
+            }
         }
         draw_text: {
             color: (CRAWRAD_TEXTO_TERCIARIO)
@@ -287,7 +283,7 @@ live_design! {
         width: Fill, height: 24.0,
         margin: 0.,
         empty_text: ""
-        label_align: { x: 0.0, y: 0.5 },
+        flow: Right, align: { y: 0.5 }, // a wrapping field ignores `align`
         padding: { left: (CRAWRAD_ESPACO_M), right: (CRAWRAD_ESPACO_M), top: (CRAWRAD_TEXTO_NO_CAMPO), bottom: 0. }
         draw_bg: {
             color_dither: 0.0
@@ -421,33 +417,18 @@ live_design! {
     }
 
     // Circular button to submit AI prompts (26x26 perfect circle with white arrow).
-    pub CrawradCircleButton = <Button> {
+    pub CrawradCircleButton = <CrawradRoundButton> {
         width: 26.0, height: 26.0,
         margin: 0., padding: 0.,
         align: { x: 0.5, y: 0.5 }
         draw_bg: {
-            instance disabled: 0.0
             color: (CRAWRAD_ACENTO)
             color_hover: (CRAWRAD_ACENTO_FOCO)
             color_down: (CRAWRAD_ACENTO_TEXTO)
-            uniform color_disabled: (CRAWRAD_BORDA_CONTROLE)
+            color_disabled: (CRAWRAD_BORDA_CONTROLE)
 
             border_size: 0.0
             border_radius: 13.0
-
-            fn pixel(self) -> vec4 {
-                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                let base = mix(
-                    mix(self.color, self.color_hover, self.hover),
-                    self.color_down,
-                    self.down
-                );
-                let c = mix(base, self.color_disabled, self.disabled);
-                let r = min(self.rect_size.x, self.rect_size.y) * 0.5;
-                sdf.circle(self.rect_size.x * 0.5, self.rect_size.y * 0.5, r - 0.5);
-                sdf.fill(c);
-                return sdf.result;
-            }
         }
         draw_text: {
             color: #ffffff
@@ -461,52 +442,9 @@ live_design! {
 
     // Microphone button for audio input (Speech-to-Text).
     // SDF vector drawing identical to reference (capsule + U-cradle + stem + base).
-    pub CrawradMicButton = <Button> {
-        width: 24.0, height: 26.0,
+    pub CrawradMicButton = <CrawradMicrophoneButton> {
         margin: { right: (CRAWRAD_ESPACO_XS) },
-        padding: 0.,
-        align: { x: 0.5, y: 0.5 }
-        draw_bg: {
-            instance recording: 0.0
-            color: (CRAWRAD_TEXTO_SECUNDARIO)
-            color_hover: (CRAWRAD_TEXTO_PRIMARIO)
-
-            fn pixel(self) -> vec4 {
-                let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-                let ic = mix(
-                    mix(self.color, self.color_hover, self.hover),
-                    (CRAWRAD_ERRO),
-                    self.recording
-                );
-                let mid_x = self.rect_size.x * 0.5;
-                let mid_y = self.rect_size.y * 0.5;
-
-                // 1. Central microphone capsule
-                sdf.box(mid_x - 3.0, mid_y - 7.0, 6.0, 10.0, 3.0);
-                sdf.fill(ic);
-
-                // 2. U-cradle
-                sdf.move_to(mid_x - 5.5, mid_y - 2.5);
-                sdf.line_to(mid_x - 5.5, mid_y + 0.5);
-                sdf.line_to(mid_x - 3.0, mid_y + 4.5);
-                sdf.line_to(mid_x + 3.0, mid_y + 4.5);
-                sdf.line_to(mid_x + 5.5, mid_y + 0.5);
-                sdf.line_to(mid_x + 5.5, mid_y - 2.5);
-                sdf.stroke(ic, 1.3);
-
-                // 3. Vertical stem
-                sdf.move_to(mid_x, mid_y + 4.5);
-                sdf.line_to(mid_x, mid_y + 8.5);
-                sdf.stroke(ic, 1.3);
-
-                // 4. Horizontal base
-                sdf.move_to(mid_x - 3.5, mid_y + 8.5);
-                sdf.line_to(mid_x + 3.5, mid_y + 8.5);
-                sdf.stroke(ic, 1.3);
-
-                return sdf.result;
-            }
-        }
+        draw_bg: { color: (CRAWRAD_TEXTO_SECUNDARIO), color_hover: (CRAWRAD_TEXTO_PRIMARIO), color_recording: (CRAWRAD_ERRO) }
     }
 
     // Floating autocomplete container (classic Code Insight / a modern editor).

@@ -42,6 +42,7 @@ impl IdeApp {
                 || self.shrink_dialog.is_some()
                 || self.save_template.is_some()
                 || self.component_rename.is_some()
+                || self.clone_repo.is_some()
             {
                 return false;
             }

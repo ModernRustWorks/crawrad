@@ -7,13 +7,13 @@ author:
 created: 
 title: "delete_file"
 tags: []
-signature: "pub fn delete_file (root : Option < & Path > , args : & Value) -> (Answer , Option < PathBuf >)"
+signature: "pub fn delete_file (root : Option < & Path > , args : & Value) -> (Answer , Vec < PathBuf >)"
 ---
 
-Deletes a file under the project root and returns its path.
+Moves a file under the project root to the Recycle Bin and returns what went.
 
-`project.delete_file`: removes `path`; the deleted file's path too, for
-the shell to close its buffer.
+`project.delete_file`: removes `path`, and with a form the files it is made of;
+the paths that are gone too, for the shell to close their buffers.
 
 # Examples
 
@@ -21,7 +21,7 @@ the shell to close its buffer.
 use crawrad_mcp::project_tool::delete_file;
 use serde_json::json;
 
-let (ans, path) = delete_file(None, &json!({}));
+let (ans, gone) = delete_file(None, &json!({}));
 assert_eq!(ans.1, "error");
-assert!(path.is_none());
+assert!(gone.is_empty());
 ```

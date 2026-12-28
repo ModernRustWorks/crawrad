@@ -3,6 +3,7 @@
 
 use super::*;
 use crawrad_note::note;
+use crawrad_runtime_makepad::window::pressed_outside;
 
 impl MatchEvent for IdeApp {
     fn handle_startup(&mut self, cx: &mut Cx) {
@@ -67,6 +68,15 @@ impl MatchEvent for IdeApp {
 impl AppMain for IdeApp {
     #[note("ide-app-events-ideapp-handle-event")]
     fn handle_event(&mut self, cx: &mut Cx, event: &Event) {
+        // The graphics driver restarted: save the unsaved work, reopen (#363).
+        #[cfg(windows)]
+        if let Some(why) = makepad_widgets::makepad_platform::os::d3d11::device_lost() {
+            let edits = self.host.editor_edits();
+            crawrad_project::reopen::after_device_lost(why, &self.recover, edits);
+        }
+        if matches!(event, Event::MouseDown(_) | Event::KeyDown(_)) {
+            ask_path::by_person();
+        }
         let escalado = self.com_ponteiro_na_escala(cx, event);
         let event = escalado.as_ref().unwrap_or(event);
         if self.pointer_outside_modal(cx, event) {
@@ -93,7 +103,7 @@ impl AppMain for IdeApp {
             self.initial_sync = false;
             self.reabrir_no_canvas(cx);
             if self.status.is_none() {
-                self.status = crawrad_project::installed::refusal_notice();
+                self.status = crawrad_project::reopen::startup_notice();
             }
             self.sincronizar(cx);
             self.montar_cromo(cx);
@@ -114,12 +124,17 @@ impl AppMain for IdeApp {
             }
             return;
         }
+        if tab_strip::wheel(cx, event, &self.tab_list()) {
+            return;
+        }
         if let Event::MouseMove(mm) = event {
             self.hint_designer_bar(cx, mm.abs);
             self.hint_inherited_badge(cx, mm.abs);
             self.hint_form_check_pin(cx, mm.abs);
             self.hint_menu_row(cx, mm.abs);
-            self.hint_tab_close(cx, mm.abs);
+            if (self.tab_strip).hover(cx, &self.tab_list(), id!(tab_close), mm.abs) {
+                self.redraw_editor_tabs(cx);
+            }
             self.hint_toolbox_row(cx, mm.abs);
             // Back to the arrow only on LEAVING our divisor: a dock splitter sets
             // its own resize cursor once, on hover-in, and a reset every move undid it.
@@ -153,6 +168,7 @@ impl AppMain for IdeApp {
             return;
         }
         if self.match_event_with_draw_2d(cx, event).is_ok() {
+            self.fit_title(cx);
             return;
         }
         let canvas = self.canvas();
@@ -180,20 +196,12 @@ impl AppMain for IdeApp {
             if self.open_menu.is_some() && !self.point_in_menu(cx, md.abs) {
                 self.close_menu(cx);
             }
-            if self.complete.aberto {
-                let c_container = self.painel(Panel::Design).widget(id!(code_container));
-                let comp_box = c_container.view(id!(completion_box));
-                if comp_box.visible() {
-                    let box_rect = comp_box.area().rect(cx);
-                    if box_rect.size.x > 10.0
-                        && box_rect.size.y > 10.0
-                        && !box_rect.contains(md.abs)
-                    {
-                        self.complete.aberto = false;
-                        self.draw_autocomplete(cx);
-                        self.ui.redraw(cx);
-                    }
-                }
+            let code = self.painel(Panel::Design).widget(id!(code_container));
+            let list = code.view(id!(completion_box));
+            if self.complete.aberto && pressed_outside(cx, &list, md.abs) {
+                self.complete.aberto = false;
+                self.draw_autocomplete(cx);
+                self.ui.redraw(cx);
             }
             // the history list closes on a click outside it and its clock button
             let (chat, at) = (self.painel(Panel::Chat), md.abs);
@@ -219,12 +227,7 @@ impl AppMain for IdeApp {
             ];
             for (popup_id, anchor) in anchors {
                 let popup = self.painel(Panel::Chat).view(popup_id);
-                let rect = popup.area().rect(cx);
-                let outside_popup =
-                    rect.size.x > 10.0 && rect.size.y > 10.0 && !rect.contains(md.abs);
-                let outside_anchor =
-                    !(anchor.size.x > 0.0 && anchor.size.y > 0.0 && anchor.contains(md.abs));
-                if popup.visible() && outside_popup && outside_anchor {
+                if pressed_outside(cx, &popup, md.abs) && !anchor.contains(md.abs) {
                     popup.set_visible(cx, false);
                     self.painel(Panel::Chat).redraw(cx);
                 }

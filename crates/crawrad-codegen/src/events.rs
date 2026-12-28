@@ -67,6 +67,9 @@
 //!   That is why [`needs`](PayloadType::needs) exists and why the closure is
 //!   taken.
 //!
+//! In a Makepad project the types come from `crawrad_runtime::events`, one for
+//! every form, and the designer re-exports the ones this form's handlers name.
+//!
 //! So the rule is: **emit exactly what this form's handlers name, and its
 //! transitive parts.** No form gets a type it does not use, and no form that
 //! uses one is missing it.
@@ -207,6 +210,11 @@ pub const PAYLOAD_TABLE: &[PayloadType] = &[
         text: MOUSE_MOVE_EVENT,
     },
     PayloadType {
+        name: "MouseWheelEvent",
+        needs: &["ShiftState"],
+        text: MOUSE_WHEEL_EVENT,
+    },
+    PayloadType {
         name: "KeyEvent",
         needs: &["Key", "ShiftState"],
         text: KEY_EVENT,
@@ -230,168 +238,7 @@ pub const PAYLOAD_TABLE: &[PayloadType] = &[
 ];
 
 #[note("events-canvas")]
-const CANVAS: &str = r#"
-/// One thing a PaintBox's `OnPaint` drew, in the order it drew it.
-#[derive(Clone, Debug, PartialEq)]
-pub enum PaintCommand {
-    /// A rectangle (`radius` 0) or a rounded one; each part optional.
-    Rect {
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        radius: f32,
-        fill: Option<[u8; 4]>,
-        stroke: Option<([u8; 4], f32)>,
-    },
-    /// A circle around `(x, y)`.
-    Circle {
-        x: f32,
-        y: f32,
-        r: f32,
-        fill: Option<[u8; 4]>,
-        stroke: Option<([u8; 4], f32)>,
-    },
-    /// A straight line.
-    Line {
-        x0: f32,
-        y0: f32,
-        x1: f32,
-        y1: f32,
-        color: [u8; 4],
-        width: f32,
-    },
-    /// Text with its top-left corner at `(x, y)`.
-    Text {
-        text: String,
-        x: f32,
-        y: f32,
-        color: [u8; 4],
-        size: f32,
-    },
-}
-
-/// **What a PaintBox's `OnPaint` draws on**: the box's own coordinates,
-/// `(0, 0)` at its top-left corner. The names are the Canvas 2D ones —
-/// `fill_rect`, `stroke_rect`, `move_to`, `line_to`, `fill_text` — with
-/// colours as red, green, blue and alpha bytes (a `Color` converts).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Canvas {
-    width: f32,
-    height: f32,
-    fill: [u8; 4],
-    stroke: [u8; 4],
-    line_width: f32,
-    font_size: f32,
-    pen: (f32, f32),
-    commands: Vec<PaintCommand>,
-}
-
-impl Canvas {
-    /// A blank canvas of the box's size: a white brush, a black pen one
-    /// point wide, text at 12 points.
-    pub fn new(width: f32, height: f32) -> Self {
-        Self {
-            width,
-            height,
-            fill: [255, 255, 255, 255],
-            stroke: [0, 0, 0, 255],
-            line_width: 1.0,
-            font_size: 12.0,
-            pen: (0.0, 0.0),
-            commands: Vec::new(),
-        }
-    }
-
-    /// The box's width.
-    pub fn width(&self) -> f32 {
-        self.width
-    }
-
-    /// The box's height.
-    pub fn height(&self) -> f32 {
-        self.height
-    }
-
-    /// The colour fills and text use.
-    pub fn set_fill_style(&mut self, color: impl Into<[u8; 4]>) {
-        self.fill = color.into();
-    }
-
-    /// The colour outlines and lines use.
-    pub fn set_stroke_style(&mut self, color: impl Into<[u8; 4]>) {
-        self.stroke = color.into();
-    }
-
-    /// How wide outlines and lines are, in points.
-    pub fn set_line_width(&mut self, width: f32) {
-        self.line_width = width.max(0.0);
-    }
-
-    /// The size of the text `fill_text` writes, in points.
-    pub fn set_font_size(&mut self, size: f32) {
-        self.font_size = size.max(1.0);
-    }
-
-    /// A filled rectangle.
-    pub fn fill_rect(&mut self, x: f32, y: f32, w: f32, h: f32) {
-        self.fill_round_rect(x, y, w, h, 0.0);
-    }
-
-    /// A rectangle's outline.
-    pub fn stroke_rect(&mut self, x: f32, y: f32, w: f32, h: f32) {
-        self.stroke_round_rect(x, y, w, h, 0.0);
-    }
-
-    /// A filled rectangle with rounded corners.
-    pub fn fill_round_rect(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32) {
-        let fill = Some(self.fill);
-        self.commands.push(PaintCommand::Rect { x, y, w, h, radius, fill, stroke: None });
-    }
-
-    /// A rounded rectangle's outline.
-    pub fn stroke_round_rect(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32) {
-        let stroke = Some((self.stroke, self.line_width));
-        self.commands.push(PaintCommand::Rect { x, y, w, h, radius, fill: None, stroke });
-    }
-
-    /// A filled circle.
-    pub fn fill_circle(&mut self, x: f32, y: f32, r: f32) {
-        let fill = Some(self.fill);
-        self.commands.push(PaintCommand::Circle { x, y, r, fill, stroke: None });
-    }
-
-    /// A circle's outline.
-    pub fn stroke_circle(&mut self, x: f32, y: f32, r: f32) {
-        let stroke = Some((self.stroke, self.line_width));
-        self.commands.push(PaintCommand::Circle { x, y, r, fill: None, stroke });
-    }
-
-    /// Moves the pen without drawing.
-    pub fn move_to(&mut self, x: f32, y: f32) {
-        self.pen = (x, y);
-    }
-
-    /// A line from the pen to `(x, y)`, where the pen then stays.
-    pub fn line_to(&mut self, x: f32, y: f32) {
-        let (x0, y0) = self.pen;
-        let (color, width) = (self.stroke, self.line_width);
-        self.commands.push(PaintCommand::Line { x0, y0, x1: x, y1: y, color, width });
-        self.pen = (x, y);
-    }
-
-    /// Text in the fill colour, its top-left corner at `(x, y)`.
-    pub fn fill_text(&mut self, text: &str, x: f32, y: f32) {
-        let (color, size) = (self.fill, self.font_size);
-        self.commands.push(PaintCommand::Text { text: text.to_string(), x, y, color, size });
-    }
-
-    /// What was drawn, in order.
-    pub fn commands(&self) -> &[PaintCommand] {
-        &self.commands
-    }
-}
-"#;
+const CANVAS: &str = concat!("\n", include_str!("../../crawrad-runtime/src/painting.rs"));
 
 #[note("events-payload-types")]
 pub fn payload_types(reg: &crawrad_registry::Registry, handlers: &[Handler]) -> String {
@@ -404,6 +251,23 @@ pub fn payload_types_excluding(
     handlers: &[Handler],
     excluding: &[&'static str],
 ) -> String {
+    let mut needed = named_types(reg, handlers);
+    for excl in excluding {
+        needed.remove(excl);
+    }
+    PAYLOAD_TABLE
+        .iter()
+        .filter(|t| needed.contains(t.name))
+        .map(|t| t.text)
+        .collect()
+}
+
+/// The payload types this form's handlers name, with the ones inside them, in
+/// alphabetical order.
+pub fn named_types(
+    reg: &crawrad_registry::Registry,
+    handlers: &[Handler],
+) -> BTreeSet<&'static str> {
     let mut needed: BTreeSet<&'static str> = BTreeSet::new();
     for h in handlers {
         let params = method_params(reg, &h.node.class, h.event);
@@ -413,14 +277,7 @@ pub fn payload_types_excluding(
             }
         }
     }
-    for excl in excluding {
-        needed.remove(excl);
-    }
-    PAYLOAD_TABLE
-        .iter()
-        .filter(|t| needed.contains(t.name))
-        .map(|t| t.text)
-        .collect()
+    needed
 }
 
 #[note("events-key-variants")]
@@ -477,12 +334,19 @@ fn e_parte_de_nome(b: u8) -> bool {
 }
 
 const SHIFT_STATE: &str = r#"
-/// Modifiers for keyboard and mouse (Shift, Ctrl, Alt).
+/// What is held down when an event comes: the keys (Shift, Ctrl, Alt) and, in a Makepad
+/// project, the mouse buttons.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ShiftState {
     pub shift: bool,
     pub ctrl: bool,
     pub alt: bool,
+    /// The left mouse button.
+    pub left: bool,
+    /// The right mouse button.
+    pub right: bool,
+    /// The middle mouse button.
+    pub middle: bool,
 }
 "#;
 
@@ -555,6 +419,20 @@ const MOUSE_MOVE_EVENT: &str = r#"
 /// Payload for mouse movement (`OnMouseMove`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MouseMoveEvent {
+    pub x: f32,
+    pub y: f32,
+    pub shift: ShiftState,
+}
+"#;
+
+const MOUSE_WHEEL_EVENT: &str = r#"
+/// Payload for the mouse wheel (`OnMouseWheel`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MouseWheelEvent {
+    /// How far it turned: 120 for each notch, more than zero when it turned
+    /// away from the user (up) and less when it turned towards them (down).
+    /// A trackpad gives smaller steps.
+    pub wheel_delta: i32,
     pub x: f32,
     pub y: f32,
     pub shift: ShiftState,

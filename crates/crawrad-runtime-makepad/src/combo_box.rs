@@ -6,6 +6,7 @@ use makepad_widgets::*;
 use crate::drop_list::{self, DrawListCaret, DrawListCell, DrawListCheck, ListSheet, Placement};
 use crate::list::ListLook;
 use crate::list_pointer::{ListPointer, ListPointerReader, scrolled};
+use crate::paint::write_within;
 use crate::screens::ScreenPlatform;
 use crawrad_note::note;
 
@@ -29,13 +30,13 @@ live_design! {
             }
         }
         color_field: (CRAWRAD_COLOR_INPUT_BG),
-        color_field_border: (CRAWRAD_COLOR_SCROLL_BORDER),
+        color_field_border: (CRAWRAD_COLOR_BORDER),
         color_field_border_open: (CRAWRAD_COLOR_TAB_ACTIVE_FG),
         color_item_text: (CRAWRAD_COLOR_TEXT_MAIN),
         draw_field: {
             color: (CRAWRAD_COLOR_INPUT_BG),
-            border_color: (CRAWRAD_COLOR_SCROLL_BORDER),
-            radius: 2.0
+            border_color: (CRAWRAD_COLOR_BORDER),
+            radius: (THEME_CORNER_RADIUS)
         }
         draw_list_bg: {
             color: (CRAWRAD_COLOR_SURFACE_ALT),
@@ -185,6 +186,9 @@ pub struct CrawradComboBox {
     color_item_text: Vec4,
     #[live]
     sheet: ListSheet,
+    /// From the border of the field to its text.
+    #[live(8.0)]
+    text_margin: f64,
     /// What a phone's list is called at its top; empty, it has no title.
     #[live]
     sheet_title: String,
@@ -220,6 +224,7 @@ pub struct CrawradComboBox {
     read_only: bool,
     #[rust]
     filtered_indices: Vec<usize>,
+    #[area]
     #[rust]
     area: Area,
     #[rust]
@@ -498,9 +503,12 @@ impl Widget for CrawradComboBox {
                 field_text_color.z,
                 field_text_color.w * alpha_factor,
             );
-            self.draw_text.draw_abs(
+            // the text stops where the arrow begins, as in the designer
+            write_within(
                 cx,
-                dvec2(field_rect.pos.x + 8.0, text_top as f64),
+                &mut self.draw_text,
+                dvec2(field_rect.pos.x + self.text_margin, text_top as f64),
+                field_rect.size.x - 18.0 - 2.0 - self.text_margin,
                 selected_text,
             );
         }
@@ -576,7 +584,7 @@ impl CrawradComboBox {
             _ => self.scroll_offset.min(len.saturating_sub(place.rows)),
         };
 
-        self.draw_list.begin_overlay_reuse(cx);
+        drop_list::begin_over(cx, &mut self.draw_list);
         let place = if place.sheet {
             let moving = self.sheet.draw_back(cx, place);
             let title = std::mem::take(&mut self.sheet_title);
@@ -643,6 +651,7 @@ impl CrawradComboBox {
                     font_px,
                 ));
             let at = dvec2(list_rect.pos.x + text_x, top);
+            let room = pad + row_w - check_gap - text_x;
             if self.selected == Some(item_idx) {
                 let check_rect = Rect {
                     pos: dvec2(
@@ -652,16 +661,17 @@ impl CrawradComboBox {
                     size: dvec2(check_size, check_size),
                 };
                 self.draw_check.draw_abs(cx, check_rect);
-                self.draw_text_selected
-                    .draw_abs(cx, at, &self.items[item_idx]);
+                let room = room - check_size - check_gap;
+                let pen = &mut self.draw_text_selected;
+                write_within(cx, pen, at, room, &self.items[item_idx]);
             } else {
-                self.draw_text.draw_abs(cx, at, &self.items[item_idx]);
+                write_within(cx, &mut self.draw_text, at, room, &self.items[item_idx]);
             }
         }
         self.draw_text.text_style.font_size = font_size;
         self.draw_text_selected.text_style.font_size = font_size;
 
-        self.draw_list.end(cx);
+        drop_list::end_over(cx, &mut self.draw_list, self.draw_field.area(), field);
     }
 
     fn open_drop_down(&mut self, cx: &mut Cx) {
@@ -721,6 +731,15 @@ crate::palette::palette_glue!(CrawradComboBoxRef, enabled);
 impl crate::palette::TakesLook for CrawradComboBox {
     // the colours are the look's at draw time (`draw_walk`); only the font is kept
     fn take_look(&mut self, cx: &mut Cx, look: ListLook) {
+        crate::faces::dress(
+            cx,
+            look.face,
+            [&mut self.draw_text, &mut self.draw_text_selected],
+        );
+        let over = crate::faces::over(cx, look.face);
+        if !over.is_empty() {
+            self.text_input.apply_over(cx, &over);
+        }
         if look.font_size > 0.0 {
             self.draw_text.text_style.font_size = look.font_size;
             self.draw_text_selected.text_style.font_size = look.font_size;

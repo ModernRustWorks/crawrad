@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_SELECTION"
 tags: []
-signature: "pub const MAKEPAD_SELECTION : [f32 ; 4] = rgb (0x3A , 0x5A , 0x8C)"
+signature: "pub const MAKEPAD_SELECTION : [f32 ; 4] = rgb (0x2E , 0x47 , 0x7A)"
 ---
 
 The selected row of a list or tree.

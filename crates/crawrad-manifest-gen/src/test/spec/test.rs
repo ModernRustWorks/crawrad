@@ -6,6 +6,7 @@ const NOT_A_PROPERTY: &[(&str, &str)] = &[
     ("Anchors", "layout: the form owns it"),
     // the parts of other pieces, and a timing helper
     ("Key", "a part of `Shortcut`"),
+    ("Pixels", "a part of `Picture`, set by code at run time"),
     ("BusyTiming", "a timing helper, not a value"),
 ];
 

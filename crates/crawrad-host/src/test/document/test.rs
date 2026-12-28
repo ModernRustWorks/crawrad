@@ -58,3 +58,22 @@ fn save_all_says_what_was_written_or_every_failure() {
         "Save failed: a.rs: denied; b.rs: gone"
     );
 }
+
+/// A new file may live in a folder that does not exist yet (#411).
+#[test]
+fn a_save_creates_the_folders_the_file_goes_in() {
+    use crate::document::write_creating_folders;
+    let root = std::env::temp_dir().join(format!("crawrad-save-folders-{}", std::process::id()));
+    let file = root
+        .join("avs-media")
+        .join("src")
+        .join("test")
+        .join("audio")
+        .join("test.rs");
+    write_creating_folders(&file, b"fn t() {}").unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "fn t() {}");
+    // Over a file that is there, it just writes.
+    write_creating_folders(&file, b"fn u() {}").unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "fn u() {}");
+    std::fs::remove_dir_all(&root).unwrap();
+}

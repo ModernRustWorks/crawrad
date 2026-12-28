@@ -7,7 +7,7 @@ author:
 created: 
 title: "card"
 tags: []
-signature: "pub fn card (& self) -> Option < crate :: build_progress :: BuildProgress >"
+signature: "pub fn card (& mut self) -> Option < crate :: build_progress :: BuildProgress >"
 ---
 
 The Run card of the browser Run as it stands, for the window to draw.

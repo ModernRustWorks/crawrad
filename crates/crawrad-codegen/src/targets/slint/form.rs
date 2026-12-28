@@ -93,6 +93,9 @@ pub fn form_slint(
         "export component {form_type}Window inherits Window {{\n"
     ));
     out.push_str(&format!("    title: \"{title_esc}\";\n"));
+    if matches!(root.props.get("border_style"), Some(crawrad_ir::Value::Enum(s)) if s == "bsNone") {
+        out.push_str("    no-frame: true;\n");
+    }
     out.push_str(&format!("    width: {width:.1}px;\n"));
     out.push_str(&format!("    height: {height:.1}px;\n\n"));
 
@@ -176,6 +179,12 @@ pub(crate) fn form_designer_rs_with_base(
         _ => "Normal",
     };
 
+    // The programmer's data is declared in their own file, another module:
+    // the designer names it from there (#372).
+    let data_use = format!(
+        "use crate::{}::{form_type}Data;\n",
+        crate::identificador(root.name())?
+    );
     let component_structs = components::component_structs(doc, reg);
 
     Ok(format!(
@@ -184,21 +193,23 @@ pub(crate) fn form_designer_rs_with_base(
          use std::sync::{{Arc, Mutex}};\n\
          use crawrad_runtime::prelude::*;\n\
          use crawrad_runtime_slint::*;\n\
+         {data_use}\
          \n\
          slint::slint! {{\n\
          {slint_markup}\
          }}\n\
          \n\
          {component_structs}\n\
-         #[derive(Debug, Clone)]\n\
          pub struct {form_type} {{\n\
          {fields}\
+         \x20   pub data: {form_type}Data,\n\
          }}\n\
          \n\
          impl Default for {form_type} {{\n\
          \x20   fn default() -> Self {{\n\
          \x20       Self {{\n\
          {default_fields}\
+         \x20           data: Default::default(),\n\
          \x20       }}\n\
          \x20   }}\n\
          }}\n\

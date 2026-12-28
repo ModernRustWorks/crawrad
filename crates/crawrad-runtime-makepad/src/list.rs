@@ -14,6 +14,7 @@
 
 use crate::drop_list::{TOUCH_TARGET, is_phone};
 use crate::events::ClickRecord;
+use crate::faces::Face;
 use crate::pagination::LoadMore;
 use crate::press_travel::PressTravel;
 use crate::screens::ScreenPlatform;
@@ -68,7 +69,7 @@ live_design! {
     pub CrawradListBox = <CrawradListBoxBase> {
         width: Fill, height: Fill,
         show_bg: true,
-        draw_bg: { color: (CRAWRAD_COLOR_INPUT_BG) }
+        draw_bg: <CrawradEdgedFill> { color: (CRAWRAD_COLOR_INPUT_BG) }
         draw_detail: {
             color: (CRAWRAD_COLOR_TAB_INACTIVE_FG)
             text_style: <THEME_FONT_REGULAR> { font_size: 8.0 }
@@ -230,6 +231,7 @@ pub struct ListLook {
     pub font_size: f32,
     pub text: [u8; 4],
     pub background: [f32; 4],
+    pub face: Face,
 }
 
 impl Widget for CrawradListBox {
@@ -511,6 +513,7 @@ impl CrawradListBox {
             let s = f64::from(font_size);
             row.apply_over(cx, live! { draw_text: { text_style: { font_size: (s) } } });
         }
+        crate::faces::apply(cx, row, look.face);
         if !plain {
             return;
         }

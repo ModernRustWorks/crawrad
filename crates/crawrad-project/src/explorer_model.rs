@@ -94,20 +94,23 @@ pub fn intersect(plan: &[Arquivo], member: &Path) -> Vec<Line> {
         });
     }
 
-    for name in sources_on_disk(member) {
-        let path = PathBuf::from("src").join(&name);
+    for path in recursive_sources_on_disk(member) {
         if planned.contains(path.as_path()) {
             continue;
         }
-        // **The boundary is the suffix, and it is the same as `sweep_orphans`.** Only
-        // `*.designer.rs` outside the plan is stale, because only it is deleted by
-        // the next `Generate`. Any other `.rs` in `src/` belongs to the user — and
-        // since Amendment 1 of ADR 0017 the folder is shared, so this stopped being
-        // a rare case to become the normal case.
-        let (state, owner) = if name.ends_with(crawrad_codegen::SUFIXO_GERADO) {
-            (FileState::Stale, None)
-        } else {
-            (FileState::User, Some(Dono::Usuario))
+        // The same rule as the sweep that deletes: a `*.designer.rs` outside the
+        // plan is stale only when its form is gone. The plan covers the open form
+        // alone, so the generated code of every other form lands here too. Any
+        // other `.rs` belongs to the user.
+        let base = path
+            .to_str()
+            .and_then(|p| p.strip_suffix(crawrad_codegen::SUFIXO_GERADO));
+        let (state, owner) = match base {
+            Some(form) if member.join(format!("{form}.crawform")).is_file() => {
+                (FileState::OnDisk, Some(Dono::Gerador))
+            }
+            Some(_) => (FileState::Stale, None),
+            None => (FileState::User, Some(Dono::Usuario)),
         };
         lines.push(Line { path, owner, state });
     }
@@ -115,21 +118,134 @@ pub fn intersect(plan: &[Arquivo], member: &Path) -> Vec<Line> {
     // Order by path, and not by generator order: the panel groups by folder
     // immediately following, and an out-of-order list would make the same folder
     // appear twice.
-    lines.sort_by(|a, b| a.path.cmp(&b.path));
+    sort_by_folder(&mut lines);
     lines
 }
 
-#[note("explorer-model-sources-on-disk")]
-fn sources_on_disk(member: &Path) -> Vec<String> {
-    let Ok(entries) = std::fs::read_dir(member.join("src")) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .filter(|e| e.path().is_file())
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| n.ends_with(".rs"))
-        .collect()
+/// A member's files when there is no generation plan to say who owns them:
+/// a library crate, or a form crate whose form is not the open one (#409).
+/// `Cargo.toml`, `build.rs` and every `.rs` under `src/`, `tests/`,
+/// `examples/` and `benches/`; a `*.designer.rs` is the generator's, every
+/// other file the user's.
+#[note("explorer-model-plain-lines")]
+pub fn plain_lines(member: &Path) -> Vec<Line> {
+    let mut lines: Vec<Line> = [MANIFEST, "build.rs"]
+        .into_iter()
+        .filter(|f| member.join(f).is_file())
+        .map(|f| Line {
+            path: PathBuf::from(f),
+            owner: Some(Dono::Usuario),
+            state: FileState::User,
+        })
+        .collect();
+    for path in rust_files_under(member, &["src", "tests", "examples", "benches"]) {
+        let generated = path
+            .to_str()
+            .is_some_and(|p| p.ends_with(crawrad_codegen::SUFIXO_GERADO));
+        lines.push(Line {
+            path,
+            owner: Some(if generated {
+                Dono::Gerador
+            } else {
+                Dono::Usuario
+            }),
+            state: if generated {
+                FileState::OnDisk
+            } else {
+                FileState::User
+            },
+        });
+    }
+    sort_by_folder(&mut lines);
+    lines
+}
+
+/// Lists a game member's files with ownership from its flow.
+#[note("explorer-model-game-lines")]
+pub fn game_lines(member: &Path) -> Vec<Line> {
+    let plan: Vec<Arquivo> = crate::workspace::member_flows(member)
+        .into_iter()
+        .next()
+        .and_then(|flow_path| std::fs::read_to_string(flow_path).ok())
+        .and_then(|text| crawrad_game::Flow::from_json(&text).ok())
+        .and_then(|flow| {
+            let crate_name = crate::generator::package_name_in(member).replace('-', "_");
+            crawrad_game::emit(&flow, &crate_name).ok()
+        })
+        .unwrap_or_default();
+
+    let planned: BTreeSet<&Path> = plan.iter().map(|a| a.caminho.as_path()).collect();
+    let mut lines: Vec<Line> = plan
+        .iter()
+        .map(|a| Line {
+            path: a.caminho.clone(),
+            owner: Some(a.dono),
+            state: if member.join(&a.caminho).is_file() {
+                FileState::OnDisk
+            } else {
+                FileState::Pending
+            },
+        })
+        .collect();
+
+    if member.join(MANIFEST).is_file() {
+        lines.push(Line {
+            path: PathBuf::from(MANIFEST),
+            owner: Some(Dono::Usuario),
+            state: FileState::User,
+        });
+    }
+
+    for path in recursive_sources_on_disk(member) {
+        if planned.contains(path.as_path()) {
+            continue;
+        }
+        lines.push(Line {
+            path,
+            owner: Some(Dono::Usuario),
+            state: FileState::User,
+        });
+    }
+
+    sort_by_folder(&mut lines);
+    lines
+}
+
+/// Folder first, then name: every folder's files sit together, so the panel,
+/// which writes a folder caption each time the folder changes, writes each
+/// one once. Sorting by the whole path would put `src/a/x.rs` between
+/// `src/a.rs` and `src/b.rs`, and `src/` would be captioned twice.
+fn sort_by_folder(lines: &mut [Line]) {
+    lines.sort_by(|a, b| {
+        (a.path.parent(), a.path.file_name()).cmp(&(b.path.parent(), b.path.file_name()))
+    });
+}
+
+fn recursive_sources_on_disk(member: &Path) -> Vec<PathBuf> {
+    rust_files_under(member, &["src"])
+}
+
+/// Every `.rs` under the member's `roots`, relative to the member.
+fn rust_files_under(member: &Path, roots: &[&str]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut stack: Vec<PathBuf> = roots.iter().map(|r| member.join(r)).collect();
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.is_file()
+                && path.extension().and_then(|e| e.to_str()) == Some("rs")
+                && let Ok(rel) = path.strip_prefix(member)
+            {
+                out.push(rel.to_path_buf());
+            }
+        }
+    }
+    out
 }
 
 // -------------------------------------------------------------------- the group
@@ -252,8 +368,6 @@ pub enum Silence {
     /// The member is the active one, but the plan could not be assembled — the same
     /// error that `Generate` would yield.
     CannotPlan(String),
-    /// No open document in the entire IDE. Today the shell does not reach here.
-    Empty,
 }
 
 #[note("explorer-model-no-plan-with-design")]
@@ -269,26 +383,27 @@ pub fn member_files<'a>(
     lines: &'a [Line],
     has_design: bool,
 ) -> Result<&'a [Line], Silence> {
-    if !m.active {
-        return Err(Silence::Phrase(if has_design {
+    match plan {
+        Some(Ok(_)) if m.active => Ok(lines),
+        Some(Err(e)) if m.active => Err(Silence::CannotPlan(e.to_string())),
+        // The active member has no plan either when what is open is code: a
+        // plain Rust project, a cloned repository (#350).
+        _ => Err(Silence::Phrase(if has_design {
             NO_PLAN_WITH_DESIGN
         } else {
             NO_DESIGN
-        }));
-    }
-    match plan {
-        Some(Ok(_)) => Ok(lines),
-        Some(Err(e)) => Err(Silence::CannotPlan(e.to_string())),
-        // Active member without plan does not exist: active IS the one with the open
-        // document, and with an open document `generation_plan` returns something.
-        None => Err(Silence::Empty),
+        })),
     }
 }
 
 #[note("explorer-model-summary")]
 pub fn summary(lines: &[Line]) -> String {
     let count = |e: FileState| lines.iter().filter(|l| l.state == e).count();
-    let planned = lines.len() - count(FileState::Stale) - count(FileState::User);
+    // With nothing planned (a plain Rust project) the user's files are the count.
+    let planned = match lines.len() - count(FileState::Stale) - count(FileState::User) {
+        0 => count(FileState::User),
+        planned => planned,
+    };
     let mut parts = vec![format!(
         "{planned} file{}",
         if planned == 1 { "" } else { "s" }

@@ -13,7 +13,7 @@ signature: "pub fn rebuilt (& self)"
 Says a new build is on disk, which makes the page reload itself.
 
 The generation is what the page compares against. It does not matter what
-the number is, only that it has changed since the page asked — which is why
+the number is, only that it is not the one the page was given — which is why
 this counts rather than sets, and why a page that missed one change still
 reloads on the next poll.
 

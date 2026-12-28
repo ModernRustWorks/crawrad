@@ -51,3 +51,17 @@ fn a_window_bigger_than_the_area_keeps_its_caption_on_screen() {
         dvec2(0.0, 0.0)
     );
 }
+
+/// A window that fills the work area is maximized; one a border away is not.
+#[test]
+fn only_a_window_over_the_whole_work_area_is_maximized() {
+    let grown = |by: f64| ScreenRect {
+        width: work().width + by,
+        ..work()
+    };
+    assert!(covers(work(), work()));
+    assert!(covers(grown(1.5), work()), "rounding of a scaled screen");
+    assert!(!covers(grown(14.0), work()));
+    // what the zoomed numbers used to say of a maximized window at 110%
+    assert!(!covers(grown(192.0), work()));
+}

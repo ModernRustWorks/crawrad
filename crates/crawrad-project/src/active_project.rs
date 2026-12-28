@@ -28,7 +28,10 @@ pub fn active_member_folder(root: &Path) -> Option<PathBuf> {
                 return Some(folder);
             }
         }
-        crate::workspace::members(root).into_iter().next()
+        // With none said, one that runs: the first may be a library
+        let members = crate::workspace::members(root);
+        let runs = |folder: &&PathBuf| folder.join("src/main.rs").is_file();
+        members.iter().find(runs).or(members.first()).cloned()
     } else if root.join(MANIFEST).is_file() {
         Some(root.to_path_buf())
     } else {
@@ -74,22 +77,46 @@ pub fn status_project_text(project: Option<&str>) -> String {
     }
 }
 
-/// The window's title for the workspace at `root` and the file in front:
-/// the active member's name and the file's own name.
+/// The name of the project in `member`, the one Run works on.
+fn name_of(member: Option<&Path>) -> Option<String> {
+    let project = member.filter(|folder| folder.join(MANIFEST).is_file());
+    project.map(project_name)
+}
+
+/// The window's title for the project in `member` and the file in front:
+/// its name and the file's own name.
 pub fn window_title_of(
-    root: Option<&std::path::Path>,
+    member: Option<&std::path::Path>,
     active_file: Option<&std::path::Path>,
 ) -> String {
     let file = active_file
         .and_then(|p| p.file_name())
         .and_then(|n| n.to_str());
-    window_title(root.and_then(active_project_name).as_deref(), file)
+    window_title(name_of(member).as_deref(), file)
 }
 
-/// The status bar's project cell for the workspace at `root`: the active
-/// member's name, or nothing without a workspace.
-pub fn status_project_text_of(root: Option<&std::path::Path>) -> String {
-    status_project_text(root.and_then(active_project_name).as_deref())
+/// The widest a letter of the top bar's title is taken to be, in design units.
+const TITLE_LETTER: f64 = 7.0;
+
+/// What of `title` fits in `room` design units: all of it, or without the
+/// IDE's own name, or cut with `…`. Nothing where not even a word would fit,
+/// and all of it while the bar was not drawn (`room` 0).
+pub fn title_in(title: &str, room: f64) -> String {
+    let fits = (room / TITLE_LETTER) as usize;
+    let own = title.split_once(" — ").map_or(title, |(_, own)| own);
+    if room <= 0.0 || title.chars().count() <= fits {
+        title.to_string()
+    } else if own.chars().count() <= fits || fits >= 8 {
+        crate::workspace::shorten_end(own, fits)
+    } else {
+        String::new()
+    }
+}
+
+/// The status bar's project cell: the name of the project in `member`, or nothing
+/// without one.
+pub fn status_project_text_of(member: Option<&std::path::Path>) -> String {
+    status_project_text(name_of(member).as_deref())
 }
 
 #[cfg(test)]

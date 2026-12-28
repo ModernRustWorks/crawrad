@@ -59,7 +59,7 @@ pub use edges::Edges;
 pub use file_path::FilePath;
 pub use font::Font;
 pub use modal_result::ModalResult;
-pub use picture::Picture;
+pub use picture::{Picture, Pixels};
 pub use shortcut::{Key, Key as KeyCode, Shortcut};
 pub use strings::Strings;
 

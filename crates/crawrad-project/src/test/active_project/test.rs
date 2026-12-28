@@ -100,6 +100,26 @@ fn test_active_project_name() {
     let _ = fs::remove_dir_all(&ws);
 }
 
+/// The first member may be a library: it named the window, and Run asked cargo for it.
+#[test]
+fn with_no_default_the_active_project_is_one_that_runs() {
+    let ws = make_temp_dir("test_act_proj_runs");
+    fs::write(
+        ws.join(MANIFEST),
+        "[workspace]\nmembers = [\"core\", \"gui\"]\n",
+    )
+    .unwrap();
+    for name in ["core", "gui"] {
+        fs::create_dir_all(ws.join(name).join("src")).unwrap();
+        let manifest = format!("[package]\nname = \"{name}\"\n");
+        fs::write(ws.join(name).join(MANIFEST), manifest).unwrap();
+    }
+    assert_eq!(active_project_name(&ws).as_deref(), Some("core"));
+    fs::write(ws.join("gui/src/main.rs"), "").unwrap();
+    assert_eq!(active_project_name(&ws).as_deref(), Some("gui"));
+    let _ = fs::remove_dir_all(&ws);
+}
+
 #[test]
 fn test_window_title() {
     assert_eq!(
@@ -118,4 +138,33 @@ fn test_window_title() {
 fn test_status_project_text() {
     assert_eq!(status_project_text(Some("app")), "Project: app");
     assert_eq!(status_project_text(None), "");
+}
+
+#[test]
+fn the_title_says_what_fits_in_the_room_it_has() {
+    use crate::active_project::title_in;
+    let title = "CrawRAD — app_a · form_main.crawform";
+    assert_eq!(title_in(title, 400.0), title);
+    assert_eq!(title_in(title, 0.0), title, "not drawn yet");
+    assert_eq!(title_in(title, 200.0), "app_a · form_main.crawform");
+    assert_eq!(title_in(title, 90.0), "app_a · for…");
+    assert_eq!(title_in(title, 40.0), "");
+}
+
+/// **The title and the status bar name the project Run works on**, that of the open file,
+/// and not the one its workspace builds by default.
+#[test]
+fn the_title_names_the_project_of_the_open_file() {
+    let ws = make_temp_dir("test_title_of_member");
+    for name in ["engine", "studio"] {
+        fs::create_dir_all(ws.join(name)).unwrap();
+        let manifest = format!("[package]\nname = \"{name}\"\n");
+        fs::write(ws.join(name).join(MANIFEST), manifest).unwrap();
+    }
+    let member = ws.join("studio");
+    let title = window_title_of(Some(&member), Some(Path::new("src/form_main.crawform")));
+    assert_eq!(title, "CrawRAD — studio · form_main.crawform");
+    assert_eq!(status_project_text_of(Some(&member)), "Project: studio");
+    assert_eq!(status_project_text_of(Some(&ws.join("nowhere"))), "");
+    let _ = fs::remove_dir_all(&ws);
 }

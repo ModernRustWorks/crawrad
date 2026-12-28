@@ -506,7 +506,8 @@ fn o_fluxo_de_gravacao_de_audio_desabilita_prompt_e_envio_ate_conclusao() {
     );
     let theme = super::tests::TEMA_COMPLETO;
     assert!(
-        theme.contains("uniform color_disabled: (CRAWRAD_BORDA_CONTROLE)"),
+        theme.contains("pub CrawradCircleButton = <CrawradRoundButton>")
+            && theme.contains("            color_disabled: (CRAWRAD_BORDA_CONTROLE)"),
         "CrawradCircleButton send button must have disabled visual state declared in the DSL"
     );
 }

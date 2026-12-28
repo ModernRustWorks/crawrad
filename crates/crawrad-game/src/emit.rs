@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
+use crawrad_codegen::targets::makepad::caption_bar;
 use crawrad_codegen::{Adicao, Ancora, Arquivo, Dono};
 use crawrad_note::note;
 
@@ -128,6 +129,7 @@ fn emit_scene_rs(flow: &Flow, scene: &Scene) -> Option<Arquivo> {
         };
         stubs.push(sig_and_body.clone());
         adicoes.push(Adicao {
+            kind: crawrad_codegen::AdditionKind::Function,
             nome_da_fn: name.to_string(),
             texto: format!("\n{sig_and_body}\n"),
             ancora: Some(Ancora {
@@ -184,7 +186,7 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
     out.push('\n');
     out.push_str("use makepad_widgets::*;\n");
     out.push_str(
-        "use crawrad_runtime_makepad::game::{Ctx, Entity, GameViewWidgetRefExt, Key, Look, Sketch, parse_hex_color};\n",
+        "use crawrad_runtime_makepad::game::{Ctx, Entity, GameViewWidgetRefExt, Key, Look, Sketch, Sound, parse_hex_color};\n",
     );
     out.push_str("use super::state::State;\n\n");
 
@@ -212,6 +214,7 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
     out.push_str("    pub scene: Scene,\n");
     out.push_str("    pub time_in_scene: f64,\n");
     out.push_str("    pub sketch: Sketch,\n");
+    out.push_str("    pub sound: Sound,\n");
     for scene in &flow.scenes {
         let field = to_snake_case(&scene.name);
         let _ = writeln!(out, "    pub {field}: {}World,", scene.name);
@@ -230,6 +233,7 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
     let _ = writeln!(out, "            scene: Scene::{},", flow.start);
     out.push_str("            time_in_scene: 0.0,\n");
     out.push_str("            sketch: Sketch::default(),\n");
+    out.push_str("            sound: Sound::default(),\n");
     for scene in &flow.scenes {
         let field = to_snake_case(&scene.name);
         let _ = writeln!(out, "            {field}: {}World {{", scene.name);
@@ -404,6 +408,7 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
 
     // live_design! + App
     let title = escape_str(crate_name);
+    let caption_bar = caption_bar::dsl(&format!("\"{title}\""));
     let _ = writeln!(
         out,
         "live_design! {{
@@ -414,10 +419,13 @@ fn emit_flow_rs(flow: &Flow, crate_name: &str) -> Arquivo {
     App = {{{{App}}}} {{
         ui: <Window> {{
             window: {{ inner_size: vec2(800.0, 600.0), title: \"{title}\" }},
-            caption_bar = {{ caption_label = {{ label = {{ text: \"{title}\", margin: {{ left: 0 }} }} }} }},
+            {caption_bar}
+            pass: {{ clear_color: #242424 }},
             body = <View> {{
                 width: Fill,
                 height: Fill,
+                show_bg: true,
+                draw_bg: {{ color: #0b0d12 }},
                 game_view = <GameView> {{
                     width: Fill,
                     height: Fill,
@@ -469,12 +477,16 @@ impl AppMain for App {{
             to_snake_case(&flow.start)
         );
     }
+    out.push_str("        }\n");
+    out.push_str(&caption_bar::opening_rs("make_room", 800.0, 600.0));
+    out.push_str(caption_bar::FOLLOW_WINDOW_RS);
     out.push_str(
-        "        }
-        if let Some(ctx) = self.ui.game_view(id!(game_view)).frame(cx, event) {
+        "        if let Some(ctx) = self.ui.game_view(id!(game_view)).frame(cx, event) {
             step(&mut self.world, &mut self.state, &ctx);
             let ents: Vec<Entity> = entities(&self.world).into_iter().cloned().collect();
             self.ui.game_view(id!(game_view)).set_entities(cx, ents);
+            let sound = std::mem::take(&mut self.world.sound);
+            self.ui.game_view(id!(game_view)).play(cx, &sound);
         }
         self.ui.handle_event(cx, event, &mut Scope::empty());
     }

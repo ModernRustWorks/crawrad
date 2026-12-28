@@ -1,4 +1,5 @@
 use super::*;
+use crate::Doc;
 use crawrad_ir::Node;
 
 fn com_painel() -> Document {
@@ -233,4 +234,33 @@ fn the_root_and_the_selection_are_told_by_name() {
     let (root, selected) = doc.root_and_selected_names();
     assert_eq!(root.as_deref(), Some("form"));
     assert_eq!(selected.len(), 2, "{selected:?}");
+}
+
+/// **What was asked at once is taken back at once**, and comes back at once.
+#[test]
+fn the_steps_of_one_request_are_one_step_to_undo() {
+    let mut d = Doc::new(Document::new("form1", "Form"));
+    let set = |d: &mut Doc, v: i64| {
+        let c = Command::SetProp {
+            node: "form1".into(),
+            key: "tag".into(),
+            value: Some(Value::Int(v)),
+        };
+        d.apply_one(format!("tag {v}"), c).unwrap();
+    };
+    set(&mut d, 1);
+    let depth = d.undo_depth();
+    set(&mut d, 2);
+    set(&mut d, 3);
+    d.join_steps(depth);
+    let tag = |d: &Doc| d.ir().node("form1").unwrap().props.get("tag").cloned();
+    assert_eq!(d.undo_label(), Some("tag 2"));
+    d.undo().unwrap();
+    assert_eq!(tag(&d), Some(Value::Int(1)));
+    d.redo().unwrap();
+    assert_eq!(tag(&d), Some(Value::Int(3)));
+    // with nothing to join, nothing moves
+    let depth = d.undo_depth();
+    d.join_steps(depth);
+    assert_eq!(d.undo_depth(), depth);
 }

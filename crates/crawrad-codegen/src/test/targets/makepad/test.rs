@@ -46,7 +46,7 @@ fn o_gerador_makepad_emite_os_tres_arquivos() {
     assert!(dsl_rs.conteudo.contains("pub struct Form1"));
     assert!(dsl_rs.conteudo.contains("live_design!"));
     assert!(dsl_rs.conteudo.contains("app_main!(App);"));
-    assert!(dsl_rs.conteudo.contains("btn_ok = <Button>"));
+    assert!(dsl_rs.conteudo.contains("btn_ok = <CrawradButton>"));
     assert!(dsl_rs.conteudo.contains("id!(btn_ok)).clicked(actions)"));
     assert!(dsl_rs.conteudo.contains("self.form.btn_ok_click();"));
 
@@ -271,7 +271,8 @@ fn stubs_gera_bloco_para_on_enter_e_on_exit() {
 
     assert!(form_rs.conteudo.contains("pub fn Button1Enter(&mut self)"));
     assert!(form_rs.conteudo.contains("pub fn Button1Exit(&mut self)"));
-    assert_eq!(form_rs.adicoes.len(), 2);
+    // the two handlers, and the form's data struct (#372)
+    assert_eq!(form_rs.adicoes.len(), 3);
     assert!(
         form_rs
             .adicoes
@@ -331,14 +332,18 @@ fn page_control_emite_tabs_header_e_pages_body_sem_conflito_de_tabsheet() {
     assert!(designer_rs.conteudo.contains("tabs_header = <View>"));
     assert!(designer_rs.conteudo.contains("text: \"First Tab\""));
     assert!(designer_rs.conteudo.contains("text: \"Second Tab\""));
-    assert!(designer_rs.conteudo.contains("pages_body = <View>"));
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("pages_body = <CrawradFormPanel>")
+    );
 
     // TabSheet must not emit a stray <View> overlapping the form
     assert!(!designer_rs.conteudo.contains("tab_sheet1 = <View>"));
     assert!(!designer_rs.conteudo.contains("tab_sheet2 = <View>"));
 
     // The child button is emitted
-    assert!(designer_rs.conteudo.contains("button1 = <Button>"));
+    assert!(designer_rs.conteudo.contains("button1 = <CrawradButton>"));
 
     // Action dispatch for tab switching and on_change event
     assert!(
@@ -538,7 +543,7 @@ fn panel_groupbox_combobox_emitem_dsl_correto_e_acoes() {
         .expect("designer");
 
     // Styled Panel with paper and centered label
-    assert!(designer_rs.conteudo.contains("panel1 = <View>"));
+    assert!(designer_rs.conteudo.contains("panel1 = <CrawradFormPanel>"));
     assert!(
         designer_rs
             .conteudo
@@ -548,12 +553,7 @@ fn panel_groupbox_combobox_emitem_dsl_correto_e_acoes() {
 
     // Styled GroupBox with header
     assert!(designer_rs.conteudo.contains("group_box1 = <View>"));
-    assert!(
-        designer_rs
-            .conteudo
-            .contains("draw_bg: { color: (CRAWRAD_COLOR_SURFACE_ALT) }")
-    );
-    assert!(designer_rs.conteudo.contains("title = <Label>"));
+    assert!(designer_rs.conteudo.contains("title = <CrawradGroupFrame>"));
     assert!(designer_rs.conteudo.contains("text: \"Personal Data\""));
 
     // the ComboBox is our own widget: items and selection come from the form
@@ -632,12 +632,12 @@ fn scroll_bar_e_scroll_box_emitem_dsl_correto_e_acoes() {
     assert!(designer_rs.conteudo.contains("scroll_bar_h = <View>"));
     assert!(designer_rs.conteudo.contains("flow: Right"));
     assert!(designer_rs.conteudo.contains("thumb = <View>"));
-    assert!(designer_rs.conteudo.contains("width: 32.0, height: Fill"));
+    assert!(designer_rs.conteudo.contains("width: 35.4, height: Fill"));
 
     // Vertical ScrollBar (flow: Down, tall thumb)
     assert!(designer_rs.conteudo.contains("scroll_bar_v = <View>"));
     assert!(designer_rs.conteudo.contains("flow: Down"));
-    assert!(designer_rs.conteudo.contains("width: Fill, height: 32.0"));
+    assert!(designer_rs.conteudo.contains("width: Fill, height: 35.4"));
 
     // ScrollBox with CrawradScrollBox and CrawradScrollBars
     assert!(
@@ -865,7 +865,7 @@ fn sync_ui_sincroniza_visibilidade_e_texto_e_alterna_abas_de_page_control() {
     assert!(designer_rs.conteudo.contains("impl Default for Form1 {"));
     assert!(designer_rs
         .conteudo
-        .contains("list_box1: ListBox { visible: true, enabled: true, selected: None, selection: Vec::new(), items: Strings::from_slice(&[]),"));
+        .contains("list_box1: ListBox { left: 20.0, top: 40.0, width: 150.0, height: 100.0, visible: true, enabled: true, selected: None, selection: Vec::new(), items: Strings::from_slice(&[]),"));
 
     // Validates tab highlighting and redraw
     assert!(designer_rs.conteudo.contains("self.ui.redraw(cx);"));
@@ -928,10 +928,13 @@ fn scroll_box_aninha_filhos_e_emite_scroll_bars() {
     );
     assert!(designer_rs.conteudo.contains("show_scroll_x: true"));
     assert!(designer_rs.conteudo.contains("show_scroll_y: true"));
-    assert!(designer_rs.conteudo.contains("button3 = <Button> {"));
+    assert!(designer_rs.conteudo.contains("button3 = <CrawradButton> {"));
 
     // Button3 must appear only ONCE in the DSL (nested inside ScrollBox, not in the root body)
-    let occurrences = designer_rs.conteudo.matches("button3 = <Button>").count();
+    let occurrences = designer_rs
+        .conteudo
+        .matches("button3 = <CrawradButton>")
+        .count();
     assert_eq!(occurrences, 1, "button3 must be emitted exactly once");
 
     // Cascading visibility of the child with the ScrollBox
@@ -1044,10 +1047,20 @@ fn o_gerador_makepad_aninha_filhos_em_containers_e_sincroniza_sem_apply_over() {
         .expect("designer");
 
     // 1. The child button is nested inside the panel1 block in the Makepad DSL
-    assert!(designer_rs.conteudo.contains("panel1 = <View>"));
-    assert!(designer_rs.conteudo.contains("button_pnl = <Button>"));
-    let pnl_idx = designer_rs.conteudo.find("panel1 = <View>").unwrap();
-    let btn_idx = designer_rs.conteudo.find("button_pnl = <Button>").unwrap();
+    assert!(designer_rs.conteudo.contains("panel1 = <CrawradFormPanel>"));
+    assert!(
+        designer_rs
+            .conteudo
+            .contains("button_pnl = <CrawradButton>")
+    );
+    let pnl_idx = designer_rs
+        .conteudo
+        .find("panel1 = <CrawradFormPanel>")
+        .unwrap();
+    let btn_idx = designer_rs
+        .conteudo
+        .find("button_pnl = <CrawradButton>")
+        .unwrap();
     assert!(btn_idx > pnl_idx, "button must be contained in the panel");
 
     // 2. The child label is nested inside the group_box1 block
@@ -1326,17 +1339,12 @@ fn spin_edit_buttons_sit_inside_the_field() {
         2,
         "both step buttons must carry an EMPTY caption"
     );
-    // And the drawn arrow follows the control's state, which a font character
-    // never did. Named, not counted: the number of `enabled::apply` calls in
-    // the file belongs to whoever emits them, and an assertion on the total
-    // would break on a change that has nothing to do with the icons.
-    for id in ["sp_up_icon", "sp_down_icon"] {
-        assert!(
-            all.contains(&format!(
-                "enabled::apply(cx, &self.ui, id!({id}), self.form.sp.enabled)"
-            )),
-            "{id} must be dimmed with the button it sits over"
-        );
+    // The layer over the whole control fades the arrows with it, once. The buttons are
+    // told too, for they stop taking clicks.
+    assert!(all.contains("set_visible(cx, self.form.sp.visible && !self.form.sp.enabled)"));
+    for (id, told) in [("up", true), ("up_icon", false), ("down_icon", false)] {
+        let call = format!("enabled::apply(cx, &self.ui, id!(sp_{id}), self.form.sp.enabled)");
+        assert_eq!(all.contains(&call), told, "{id}");
     }
     // Each step button zeroes radius, border and all five `draw_bg` fill
     // uniforms to `#0000` so only the arrow paints directly on top of the
@@ -1482,6 +1490,42 @@ fn bit_btn_kind_maps_to_standard_caption_in_makepad() {
     );
 }
 
+/// A BitBtn takes its Font and its Color as a Button does; a SpeedButton has no
+/// Color, as in the classic RAD IDE.
+#[test]
+fn the_buttons_with_a_glyph_take_their_font_and_colour_in_makepad() {
+    let mut doc = Document::new("Form1", "Form");
+    for (id, class) in [("bbtn_new", "BitBtn"), ("sbtn_new", "SpeedButton")] {
+        let mut button = Node::new(id, class);
+        button.set_name(id);
+        doc.add_child("Form1", button).expect("into the form");
+    }
+    let files = GeradorMakepad
+        .gerar(&doc, "app_looks", &crawrad_registry::Registry::builtin())
+        .expect("generates");
+    let is_designer = |path: &std::path::Path| path.ends_with("Form1.designer.rs");
+    let designer = files.iter().find(|a| is_designer(&a.caminho));
+    let designer = &designer.expect("the designer file").conteudo;
+    for name in ["bbtn_new", "sbtn_new"] {
+        assert!(
+            designer.contains(&format!("self.form.{name}.font.size")),
+            "{name}"
+        );
+        // The unseen copy of the caption keeps the button's font, and no colour
+        let room = format!("let text = self.ui.widget(id!({name}_glyph.room));");
+        let after = designer.split_once(&room).expect("the room").1;
+        let lines: Vec<&str> = after.lines().skip(1).take(3).collect();
+        assert!(lines[0].contains("look::font_size"), "{lines:?}");
+        assert!(lines[1].contains("faces::apply"), "{lines:?}");
+        assert_eq!(lines[2].trim(), "}", "{lines:?}");
+    }
+    let painted = |name: &str| {
+        let call = format!("look::button(cx, &self.ui.widget(id!({name})), rgba)");
+        designer.contains(&call)
+    };
+    assert_eq!(["bbtn_new", "sbtn_new"].map(painted), [true, false]);
+}
+
 /// Edit component text input properties and events in Makepad.
 #[test]
 fn edit_component_properties_and_events_in_makepad() {
@@ -1597,6 +1641,9 @@ fn makepad_open_dialog_and_save_dialog_emit_execute_and_state() {
     open_dlg
         .props
         .insert("default_ext".into(), crawrad_ir::Value::Str("rs".into()));
+    open_dlg
+        .props
+        .insert("multi_select".into(), crawrad_ir::Value::Bool(true));
     doc.add_child("Form1", open_dlg).unwrap();
 
     let mut save_dlg = Node::new("dlg_save", "SaveDialog");
@@ -1640,6 +1687,10 @@ fn makepad_open_dialog_and_save_dialog_emit_execute_and_state() {
             .conteudo
             .contains("crawrad_runtime::file_dialog::pick_open(&req)")
     );
+
+    // Several files are asked for only when the property says so
+    assert!(designer_rs.conteudo.contains("multi: self.multi_select,"));
+    assert!(designer_rs.conteudo.contains("multi_select: true"));
 
     // SaveDialog struct definition and execute() calling pick_save
     assert!(designer_rs.conteudo.contains("pub struct SaveDialog {"));
@@ -2881,7 +2932,13 @@ fn makepad_overridden_inherited_event_calls_derived_handler_and_node_not_emitted
     assert!(designer.conteudo.contains("self.form.btn_derived_click();"));
     assert!(!designer.conteudo.contains("pub btn_ok:"));
     // the field is the base's, but the widget is drawn here, once
-    assert_eq!(designer.conteudo.matches("btn_ok = <Button>").count(), 1);
+    assert_eq!(
+        designer
+            .conteudo
+            .matches("btn_ok = <CrawradButton>")
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -2913,14 +2970,14 @@ fn makepad_derived_form_draws_and_syncs_the_base_components() {
     let code = &designer.conteudo;
 
     for widget in [
-        "btn_save = <Button>",
+        "btn_save = <CrawradButton>",
         "lbl_status = <View>",
-        "btn_extra = <Button>",
+        "btn_extra = <CrawradButton>",
     ] {
         assert_eq!(code.matches(widget).count(), 1, "{widget} drawn once");
     }
     // the base's components are drawn first, under the derived ones
-    assert!(code.find("btn_save = <Button>") < code.find("btn_extra = <Button>"));
+    assert!(code.find("btn_save = <CrawradButton>") < code.find("btn_extra = <CrawradButton>"));
     // their state is the base's, reached through Deref
     assert!(code.contains("self.ui.widget(id!(btn_save)).set_visible("));
     assert!(code.contains("self.form.btn_save.enabled"));
@@ -3583,6 +3640,18 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
         let _ = doc.add_child("Form1", n);
     }
 
+    // Inside a container too, with it: a panel in a panel stayed bright
+    let mut inner = Node::new("inner1", "Panel");
+    inner.set_name("inner1");
+    inner.set_rect(Rect::new(4.0, 4.0, 40.0, 20.0));
+    doc.add_child("panel1", inner).unwrap();
+    let mut cases = cases.to_vec();
+    cases.push(("Panel", "inner1"));
+
+    // Not all of one colour
+    let behind = |name| crate::targets::makepad::form::background_behind(&doc, name);
+    assert_ne!(behind("inner1"), behind("label1"));
+
     let files = GeradorMakepad
         .gerar(&doc, "meu_app", &crawrad_registry::Registry::builtin())
         .expect("must generate successfully");
@@ -3593,11 +3662,12 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
         .conteudo;
 
     for (class, name) in &cases {
-        let layer = format!("{name}_dim = <View>");
+        let layer = format!("{name}_dim = <CrawradDimLayer>");
         assert!(
             dsl.contains(&layer),
             "{class} must emit `{layer}`: its own widget cannot grey itself out"
         );
+        let behind = crate::targets::makepad::form::background_behind(&doc, name);
         // It has to be drawn AFTER the control, or it sits underneath and
         // greys nothing. The form body is `flow: Overlay`, so position in
         // the source is the z-order.
@@ -3641,8 +3711,9 @@ fn a_component_that_cannot_grey_itself_out_gets_a_layer_that_can() {
             }
         }
         assert!(
-            rest[..block_end].contains("cursor:"),
-            "{class}: its layer needs a cursor or the click passes through it"
+            rest[..block_end].contains(&format!("color: {behind} ")),
+            "{class}: its layer is of the colour behind it, {behind}: {}",
+            &rest[..block_end]
         );
         let line = format!("id!({name}_dim)).set_visible");
         assert!(dsl.contains(&line), "{class} must switch its layer");
@@ -3891,7 +3962,6 @@ fn the_patch_takes_the_colour_of_what_the_app_paints_behind_the_field() {
     // container's own emitter wrote into the DSL
     for (class, fill) in [
         ("Panel", components::panel::BACKGROUND),
-        ("GroupBox", components::group_box::BACKGROUND),
         ("ScrollBox", components::scroll_box::BACKGROUND),
     ] {
         let src = edit_with_label_inside(class);
@@ -3907,6 +3977,12 @@ fn the_patch_takes_the_colour_of_what_the_app_paints_behind_the_field() {
              match nothing"
         );
     }
+
+    // a GroupBox paints nothing of its own (#420): what shows is the form
+    assert_eq!(
+        patch(&edit_with_label_inside("GroupBox")),
+        crate::targets::makepad::drawing::FORM_BG_COLOR
+    );
 }
 
 /// The same field, but inside a container of the given class.
@@ -4348,4 +4424,203 @@ fn pagination_linked_to_list_emits_infinite_scroll_and_appending() {
             );
         }
     }
+}
+
+#[test]
+fn image_emits_frame_shown_state_and_show_frame_sync() {
+    let reg = crawrad_registry::Registry::builtin();
+    let mut doc = Document::new("Form1", "Form");
+    doc.node_mut("Form1")
+        .unwrap()
+        .set_rect(Rect::new(0.0, 0.0, 640.0, 480.0));
+
+    let img = reg
+        .instantiate("Image", "image1", Rect::new(16.0, 16.0, 320.0, 240.0))
+        .expect("Image");
+    doc.add_child("Form1", img).unwrap();
+
+    let files = GeradorMakepad.gerar(&doc, "app_img", &reg).unwrap();
+    let designer = files
+        .iter()
+        .find(|f| f.caminho.to_str() == Some("src/Form1.designer.rs"))
+        .unwrap();
+    let code = &designer.conteudo;
+
+    assert!(
+        code.contains("use crawrad_runtime_makepad::picture::Shown as CrawradPictureShown;"),
+        "{code}"
+    );
+    assert!(
+        code.contains("use crawrad_runtime_makepad::picture::FrameShown as CrawradFrameShown;"),
+        "{code}"
+    );
+    assert!(
+        code.contains("pub image1_shown: CrawradPictureShown,"),
+        "{code}"
+    );
+    assert!(
+        code.contains("pub image1_frame: CrawradFrameShown,"),
+        "{code}"
+    );
+    assert!(
+        code.contains("crawrad_runtime_makepad::picture::show(cx, &self.ui, id!(image1), self.form.image1.picture.bytes(), &mut self.image1_shown);"),
+        "{code}"
+    );
+    assert!(
+        code.contains("crawrad_runtime_makepad::picture::show_frame(cx, &self.ui, id!(image1), self.form.image1.picture.frame(), &mut self.image1_frame, &mut self.image1_shown);"),
+        "{code}"
+    );
+}
+
+/// A project that ships languages gives each Makepad form a `set_language`
+/// over its texts, starts it in the app's language and keeps the title bar
+/// in step; a project without them gets none of it (#414).
+#[test]
+fn a_translated_makepad_form_switches_language_while_running() {
+    let mut doc = Document::new("form_main", "Form");
+    {
+        let form = doc.node_mut("form_main").unwrap();
+        form.set_rect(Rect::new(0.0, 0.0, 640.0, 480.0));
+        form.set_name("form_main");
+        form.set_text("Studio");
+    }
+    let mut btn = Node::new("btn_rec", "Button");
+    btn.set_name("btn_rec");
+    btn.set_text("Record");
+    let _ = doc.add_child("form_main", btn);
+    let reg = crawrad_registry::Registry::builtin();
+    let designer = |locales: bool| {
+        let _scope = crate::LocalesScope::new(locales);
+        GeradorMakepad
+            .gerar(&doc, "studio", &reg)
+            .unwrap()
+            .into_iter()
+            .find(|f| f.caminho.ends_with("form_main.designer.rs"))
+            .unwrap()
+            .conteudo
+    };
+
+    let code = designer(true);
+    assert!(code.contains("pub fn set_language(&mut self, lang: &str)"));
+    assert!(code.contains(
+        "self.btn_rec.text = crate::locales::say(\"form_main.btn_rec.text\", \"Record\").to_string();"
+    ));
+    assert!(code.contains(
+        "Form::base_mut(self).title = crate::locales::say(\"form_main.form_main.text\", \"Studio\").to_string();"
+    ));
+    assert!(code.contains("crawrad_runtime::language::set_current(lang);"));
+    assert!(code.contains("self.form.set_language(&crawrad_runtime::language::current().unwrap_or_else(crate::locales::language));"));
+    assert!(code.contains(
+        "self.ui.label(id!(caption_label.label)).set_text(cx, &Form::base(&self.form).title);"
+    ));
+
+    let plain = designer(false);
+    assert!(!plain.contains("set_language") && !plain.contains("crate::locales"));
+}
+
+/// `TextMargin` moves the text and, with it, the label that stands on the border.
+#[test]
+fn the_text_margin_moves_the_text_and_its_label() {
+    use crawrad_component::text_line::LABEL_PAD_X;
+    let mut doc = Document::new("Form1", "Form");
+    let reg = crawrad_registry::Registry::builtin();
+    let mut n = reg
+        .instantiate("Edit", "edt", Rect::new(8.0, 8.0, 200.0, 32.0))
+        .unwrap();
+    let label = crawrad_ir::Value::Str("Name".to_string());
+    n.props.insert("makepad.TextLabel".to_string(), label);
+    let margin = crawrad_ir::Value::Int(10);
+    n.props.insert("makepad.TextMargin".to_string(), margin);
+    let _ = doc.add_child("Form1", n);
+    let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+    let code: String = files.iter().map(|f| f.conteudo.as_str()).collect();
+    assert!(
+        code.contains("left: 10.0, right: 10.0 }"),
+        "the text stayed"
+    );
+    let label = format!("margin: {{left: {},", 8.0 + 10.0 - LABEL_PAD_X);
+    assert!(code.contains(&label), "the label stayed");
+}
+
+/// Every boxed field takes `TextMargin`, not only the Edit.
+#[test]
+fn every_boxed_field_takes_the_text_margin() {
+    let reg = crawrad_registry::Registry::builtin();
+    for (class, line) in [
+        (
+            "ComboBox",
+            "text_margin: 14.0, text_input: { padding: { left: 14.0 } }",
+        ),
+        ("MultiSelect", "text_margin: 14.0"),
+        ("SpinEdit", "bottom: 0.0, left: 14.0,"),
+        ("DateTimePicker", "bottom: 0.0, left: 14.0,"),
+    ] {
+        let mut doc = Document::new("Form1", "Form");
+        let mut node = reg
+            .instantiate(class, "field", Rect::new(8.0, 8.0, 200.0, 32.0))
+            .unwrap();
+        let margin = crawrad_ir::Value::Int(14);
+        node.props.insert("makepad.TextMargin".to_string(), margin);
+        let _ = doc.add_child("Form1", node);
+        let files = GeradorMakepad.gerar(&doc, "app", &reg).unwrap();
+        let code: String = files.iter().map(|f| f.conteudo.as_str()).collect();
+        assert!(code.contains(line), "{class} stayed where it was");
+    }
+}
+
+/// Every list of texts changes language with the form, and what names an item by its
+/// text follows; a list with no such field in the target is left alone.
+#[test]
+fn the_items_of_a_list_change_language_in_makepad() {
+    let reg = crawrad_registry::Registry::builtin();
+    let mut doc = Document::new("form_main", "Form");
+    let classes: Vec<_> = [
+        "ComboBox",
+        "ListBox",
+        "RadioGroup",
+        "Chips",
+        "Breadcrumb",
+        "CheckListBox",
+        "MultiSelect",
+        "TabBar",
+    ]
+    .to_vec();
+    for class in &classes {
+        let desc = reg.get(class).unwrap();
+        let mut node = Node::new(class.to_lowercase(), *class);
+        node.set_name(class.to_lowercase());
+        for list in desc.translatable_lists() {
+            let sample = desc.prop(list).unwrap().default.clone();
+            node.props.insert(list.into(), sample);
+        }
+        doc.add_child("form_main", node).unwrap();
+    }
+    let _scope = crate::LocalesScope::new(true);
+    let files = GeradorMakepad.gerar(&doc, "studio", &reg).unwrap();
+    let code = &files
+        .iter()
+        .find(|f| f.caminho.ends_with("form_main.designer.rs"))
+        .unwrap()
+        .conteudo;
+    for class in classes {
+        let name = class.to_lowercase();
+        let list = if class == "TabBar" { "tabs" } else { "items" };
+        let key = format!("(\"form_main.{name}.{list}.0\", ");
+        assert!(code.contains(&key), "{class}");
+        let texts = if class == "TabBar" {
+            "tabs.iter_mut().map(|tab| &mut tab.text)"
+        } else {
+            "items.iter_mut()"
+        };
+        let rename = format!("language::rename(self.{name}.{texts}, &{name}_{list});");
+        assert!(code.contains(&rename), "{class}");
+    }
+    let (were, now) = (
+        code.find("let combobox_items = [").unwrap(),
+        code.find("let combobox_items = combobox_items.map(")
+            .unwrap(),
+    );
+    let change = code.find("set_current(lang);").unwrap();
+    assert!(were < change && change < now);
+    assert!(code.contains("rename([&mut self.combobox.text], &combobox_items);"));
 }

@@ -774,7 +774,7 @@ fn test_slint_generator_emits_graphic_components() {
         .find(|a| a.caminho.to_str().unwrap() == "src/FormGraphics.designer.rs")
         .unwrap();
 
-    assert!(slint_file.conteudo.contains("img_logo := Image"));
+    assert!(slint_file.conteudo.contains("img_logo := Rectangle"));
     assert!(slint_file.conteudo.contains("image-fit: contain;"));
     assert!(slint_file.conteudo.contains("shp_box := Rectangle"));
     assert!(
@@ -864,7 +864,7 @@ fn test_slint_generator_emits_timer_and_dialogs() {
     assert!(
         designer_file
             .conteudo
-            .contains("crawrad_runtime_slint::show_open_dialog(&self.file_name, &self.filter)")
+            .contains("crawrad_runtime_slint::pick_open(&req)")
     );
     assert!(
         designer_file
@@ -934,6 +934,27 @@ fn test_slint_window_state_application() {
                 .contains("FormWindowState::Maximized => window.window().set_maximized(true),")
         );
     }
+}
+
+#[test]
+fn a_form_with_no_border_has_no_frame() {
+    let reg = crawrad_registry::Registry::builtin();
+    let designer = |doc: &crawrad_ir::Document| {
+        crate::targets::slint::GeradorSlint
+            .generate_with_bases(doc, "demo", &reg, &[], false)
+            .expect("generates")
+            .into_iter()
+            .find(|f| f.caminho.display().to_string().ends_with("designer.rs"))
+            .expect("designer.rs")
+            .conteudo
+    };
+    let mut doc = valid_form_doc();
+    assert!(!designer(&doc).contains("no-frame"));
+    doc.node_mut("Form1").unwrap().props.insert(
+        "border_style".to_string(),
+        crawrad_ir::Value::Enum("bsNone".to_string()),
+    );
+    assert!(designer(&doc).contains("    no-frame: true;\n"));
 }
 
 #[test]
@@ -1802,7 +1823,8 @@ fn test_slint_slice3_components() {
     assert!(sc.contains("width: 220.0px;"), "Card width missing");
     assert!(sc.contains("height: 140.0px;"), "Card height missing");
     assert!(
-        sc.contains("border-radius: 8px;"),
+        sc.contains("in-out property <length> crd_box_corner_radius: 8px;")
+            && sc.contains("border-radius: root.crd_box_corner_radius;"),
         "Card border-radius missing"
     );
     assert!(
@@ -1810,7 +1832,9 @@ fn test_slint_slice3_components() {
         "Card background missing"
     );
     assert!(
-        sc.contains("border-color: Palette.border;"),
+        sc.contains(
+            "border-color: root.crd_box_own_border ? root.crd_box_border_color : Palette.border;"
+        ),
         "Card border-color missing"
     );
     assert!(sc.contains("text: \"Card Title\";"), "Card title missing");

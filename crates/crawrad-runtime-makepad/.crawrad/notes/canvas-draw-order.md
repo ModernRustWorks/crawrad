@@ -35,8 +35,13 @@ were a non-visual, the badge call would originate BEFORE that of the components'
 text.
 
 Who is visual and who is not comes from the catalog ([`crate::components::e_visual`]),
-never from a hand-written class list. And invisible components disappear here, in a
-single place.
+never from a hand-written class list.
+
+# `Visible = false`
+
+A control that starts hidden is **still drawn in the designer**, as in a classic
+RAD IDE: what cannot be seen cannot be selected, and the property would be a way
+to lose a control. In `Live` it disappears here, with everything inside it.
 
 # In `Preview` the non-visual DOES NOT EXIST
 

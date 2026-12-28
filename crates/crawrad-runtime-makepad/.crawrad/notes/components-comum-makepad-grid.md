@@ -7,7 +7,7 @@ author:
 created: 
 title: "MAKEPAD_GRID"
 tags: []
-signature: "pub const MAKEPAD_GRID : [f32 ; 4] = rgb (0x7A , 0x7F , 0x9A)"
+signature: "pub const MAKEPAD_GRID : [f32 ; 4] = rgb (0x73 , 0x78 , 0x7D)"
 ---
 
 The grid dots. Mirrors RXP's `PONTO_GRADE`.

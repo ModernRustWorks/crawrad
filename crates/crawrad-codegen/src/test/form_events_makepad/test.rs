@@ -281,7 +281,11 @@ fn form_with_only_on_click_also_routes_touch_tap_skipping_controls() {
 fn on_resume_emits_plain_resume_arm() {
     let e = wired("on_resume");
     assert!(!e.items.contains("resume_pending"));
-    assert!(e.handle.contains("Event::Resume => {"), "{}", e.handle);
+    assert!(
+        e.handle.contains("if let Event::Resume = event {"),
+        "{}",
+        e.handle
+    );
     assert!(e.handle.contains("self.form.my_handler();"), "{}", e.handle);
     assert!(e.handle.contains("self.sync_ui(cx);"), "{}", e.handle);
 }

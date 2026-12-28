@@ -11,7 +11,7 @@ live_design! {
         show_bg: true,
         draw_bg: {
             texture image: texture2d
-            instance kind: 0.0
+            instance kind: -1.0 // none until the row sets one
             // **Greyed**, 0 or 1. The icon of a disabled button has to go
             // quiet with it: as TEXT it did that by itself, because the
             // button dimmed its own `draw_text`; as a drawing it is a

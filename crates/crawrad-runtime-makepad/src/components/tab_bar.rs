@@ -6,6 +6,7 @@ use makepad_widgets::{Rect, dvec2};
 
 use crate::MakepadCtl;
 use crate::canvas::Brush;
+use crate::components::comum::{MAKEPAD_PANEL, MAKEPAD_PANEL_BORDER, MAKEPAD_TEXT_DIM, TAB_ACCENT};
 use crate::components::{ComponentDrawing, Scene};
 
 /// Registry class name for `TabBar`.
@@ -14,10 +15,9 @@ pub const CLASS: &str = "TabBar";
 /// Canvas drawer for `TabBar`.
 pub struct Drawing;
 
-const BG_COLOR: [f32; 4] = [0.176, 0.180, 0.196, 1.0]; // #2d2e32
-const BORDER_COLOR: [f32; 4] = [0.227, 0.235, 0.255, 1.0]; // #3a3c41
-const ACCENT_COLOR: [f32; 4] = [1.0, 0.541, 0.333, 1.0]; // #ff8a55
-const INACTIVE_COLOR: [f32; 4] = [0.647, 0.659, 0.678, 1.0]; // #a5a8ad
+const BG_COLOR: [f32; 4] = MAKEPAD_PANEL;
+const BORDER_COLOR: [f32; 4] = MAKEPAD_PANEL_BORDER;
+const INACTIVE_COLOR: [f32; 4] = MAKEPAD_TEXT_DIM;
 
 fn icon_steps_for(name: &str) -> &'static [IconStep] {
     use IconStep::*;
@@ -182,19 +182,6 @@ fn icon_steps_for(name: &str) -> &'static [IconStep] {
     }
 }
 
-/// The bar's `Color`, when it does not take the form's.
-fn own_color(c: &MakepadCtl) -> Option<[f32; 4]> {
-    if !matches!(c.props.get("parent_color"), Some(Value::Bool(false))) {
-        return None;
-    }
-    match c.props.get("color") {
-        Some(Value::Color(own)) if own.a > 0 => {
-            Some([own.r, own.g, own.b, own.a].map(|channel| f32::from(channel) / 255.0))
-        }
-        _ => None,
-    }
-}
-
 fn extract_tabs(c: &MakepadCtl) -> Vec<(String, String)> {
     if let Some(Value::List(items)) = c.props.get("tabs") {
         let out: Vec<(String, String)> = items
@@ -231,7 +218,7 @@ impl ComponentDrawing for Drawing {
     }
 
     fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
-        let background = own_color(c).unwrap_or(BG_COLOR);
+        let background = super::own_color(c).unwrap_or(BG_COLOR);
         p.rounded_box(r, background, background, 0.0);
         p.stroke(
             Rect {
@@ -253,7 +240,7 @@ impl ComponentDrawing for Drawing {
         let tab_w = r.size.x / count as f64;
         for (i, (label, icon)) in tabs.iter().enumerate() {
             let color = if i == active {
-                ACCENT_COLOR
+                p.page_pick(TAB_ACCENT)
             } else {
                 INACTIVE_COLOR
             };

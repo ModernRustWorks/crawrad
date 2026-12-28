@@ -36,9 +36,9 @@ impl EguiComponentCodegen for TrackBarCodegen {
              \x20                   readonly_track_bar(ui, r, self.{nome}.position, lo, hi, vertical)\n\
              \x20               }} else {{\n\
              \x20                   let slider = if vertical {{\n\
-             \x20                       egui::Slider::new(&mut self.{nome}.position, hi..=lo).vertical()\n\
+             \x20                       egui::Slider::new(&mut self.{nome}.position, hi..=lo).vertical().show_value(false)\n\
              \x20                   }} else {{\n\
-             \x20                       egui::Slider::new(&mut self.{nome}.position, lo..=hi)\n\
+             \x20                       egui::Slider::new(&mut self.{nome}.position, lo..=hi).show_value(false)\n\
              \x20                   }};\n\
              \x20                   ui.put(r, slider)\n\
              \x20               }};\n\

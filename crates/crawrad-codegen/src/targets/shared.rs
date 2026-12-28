@@ -740,26 +740,42 @@ pub fn literal_da_peca(v: &crawrad_ir::Value) -> Option<String> {
             if p.is_empty() {
                 if let Some(src) = &p.source {
                     Some(format!(
-                        "Picture {{ bytes: Vec::new(), source: Some({}.to_string()) }}",
+                        "Picture::empty().with_source({})",
                         crate::literal(src)
                     ))
                 } else {
                     Some("Picture::empty()".to_string())
                 }
             } else {
-                let bytes_lit = format!("vec!{:?}", p.bytes);
+                let bytes_lit = format!("{}.to_vec()", byte_string(&p.bytes));
                 let src_lit = match &p.source {
                     Some(s) => format!("Some({}.to_string())", crate::literal(s)),
                     None => "None".to_string(),
                 };
-                Some(format!(
-                    "Picture {{ bytes: {}, source: {} }}",
-                    bytes_lit, src_lit
-                ))
+                Some(format!("Picture::new({}, {})", bytes_lit, src_lit))
             }
         }
         _ => None,
     }
+}
+
+/// Bytes as ONE byte-string literal: rustfmt never splits it, so a picture
+/// is one line of `designer.rs` and a changed picture one line of a diff
+/// (#398). Printable ASCII stays itself; everything else is `\xNN`.
+#[note("targets-shared-byte-string")]
+pub fn byte_string(bytes: &[u8]) -> String {
+    let mut s = String::with_capacity(bytes.len() * 3 + 3);
+    s.push_str("b\"");
+    for &b in bytes {
+        match b {
+            b'"' => s.push_str("\\\""),
+            b'\\' => s.push_str("\\\\"),
+            0x20..=0x7e => s.push(b as char),
+            _ => s.push_str(&format!("\\x{b:02x}")),
+        }
+    }
+    s.push('"');
+    s
 }
 
 #[note("targets-shared-look-consts")]
@@ -797,6 +813,26 @@ pub fn look_consts(
         ));
     }
     s
+}
+
+#[note("targets-shared-face-consts")]
+pub fn face_consts(doc: &crawrad_ir::Document, code: &str) -> String {
+    if !code.contains("CRAWRAD_FORM_FONT_SIZE") {
+        return String::new();
+    }
+    let font = doc.node(&doc.root).and_then(|r| r.props.get("font"));
+    let (name, bold, italic) = match font {
+        Some(crawrad_ir::Value::Font(f)) => (f.name.as_str(), f.bold, f.italic),
+        _ => ("", false, false),
+    };
+    format!(
+        "\n/// The family the form's font names, for a control whose `ParentFont` is on.\n\
+         const CRAWRAD_FORM_FONT_NAME: &str = {name:?};\n\
+         /// The form's font is bold, for a control whose `ParentFont` is on.\n\
+         const CRAWRAD_FORM_FONT_BOLD: bool = {bold};\n\
+         /// The form's font is italic, the same way.\n\
+         const CRAWRAD_FORM_FONT_ITALIC: bool = {italic};\n"
+    )
 }
 
 #[note("targets-shared-with-show-hint-const")]
@@ -896,6 +932,62 @@ pub fn text_follows_selection(owner: &str) -> String {
          \x20           {owner}.text = item;\n\
          \x20       }}\n"
     )
+}
+
+/// The lines of a form's `set_language` that put the items of `node` in the new
+/// language: those before the language changes, and those after. Renamed where
+/// they are, the items keep their order and the selection.
+pub(crate) fn list_language(
+    form: &str,
+    node: &crawrad_ir::Node,
+    desc: &crawrad_registry::ComponentDesc,
+    fields: &[(String, String)],
+) -> Result<(String, String), crate::Erro> {
+    let (mut before, mut after) = (String::new(), String::new());
+    let has = |field: &str| fields.iter().any(|(name, _)| name == field);
+    for list in desc.translatable_lists().filter(|list| has(list)) {
+        let texts = node.props.get(list).map(crawrad_ir::item_texts);
+        let texts = texts.unwrap_or_default();
+        if texts.is_empty() {
+            continue;
+        }
+        let owner = crate::identificador(node.name())?;
+        let names: Vec<String> = texts
+            .iter()
+            .map(|(index, text)| {
+                let part = crawrad_ir::item_prop(list, *index);
+                let key = crawrad_ir::text_key(form, &node.id, &part);
+                format!("({key:?}, {text:?})")
+            })
+            .collect();
+        before.push_str(&format!(
+            "        let {owner}_{list} = [{}].map(|(key, english)| (key, english, crate::locales::say(key, english)));\n",
+            names.join(", ")
+        ));
+        after.push_str(&format!(
+            "        let {owner}_{list} = {owner}_{list}.map(|(key, english, was)| [english, was, crate::locales::say(key, english)]);\n"
+        ));
+        let mut rename = |texts: String| {
+            after.push_str(&format!(
+                "        crawrad_runtime::language::rename({texts}, &{owner}_{list});\n"
+            ));
+        };
+        if list == "tabs" {
+            rename(format!(
+                "self.{owner}.tabs.iter_mut().map(|tab| &mut tab.text)"
+            ));
+            continue;
+        }
+        rename(format!("self.{owner}.{list}.iter_mut()"));
+        for by_text in crawrad_ir::LISTS_BY_TEXT.iter().filter(|list| has(list)) {
+            rename(format!("self.{owner}.{by_text}.iter_mut()"));
+        }
+        // The box of a combo shows the text of the item picked
+        if desc.class == "ComboBox" {
+            rename(format!("[&mut self.{owner}.text]"));
+        }
+    }
+    Ok((before, after))
 }
 
 #[note("targets-shared-rust-type-of")]
@@ -1047,4 +1139,78 @@ pub mod parenting {
     fn parent_flag(node: &Node, key: &str) -> bool {
         !matches!(node.props.get(key), Some(Value::Bool(false)))
     }
+}
+
+/// Returns the `<Type>Data` struct declaration for a form's user file.
+pub(crate) fn form_data_struct(form_type: &str) -> String {
+    format!(
+        "/// Your own data for this form: add the fields your handlers share, and\n\
+         /// read them as `self.data.<field>`. CrawRAD never touches this struct.\n\
+         #[derive(Default)]\n\
+         pub struct {form_type}Data {{}}\n"
+    )
+}
+
+/// Returns the `Adicao` that inserts `<Type>Data` after `use crate::<form>_designer::*;`.
+pub(crate) fn form_data_addition(form: &str, form_type: &str) -> crate::Adicao {
+    let decl = form_data_struct(form_type);
+    let block = format!("\n{decl}");
+    crate::Adicao {
+        kind: crate::AdditionKind::Struct,
+        nome_da_fn: format!("{form_type}Data"),
+        texto: block.clone(),
+        ancora: Some(crate::Ancora {
+            marca: format!("use crate::{form}_designer::*;\n"),
+            texto: block,
+        }),
+    }
+}
+
+/// `match {on} { arms, _ => {} }`, `indent` spaces in, or the `if let` that clippy
+/// asks for when there is a single arm. Each arm ends with a `}` alone in its line.
+pub fn match_or_if_let(indent: usize, on: &str, arms: &str) -> String {
+    let pad = " ".repeat(indent);
+    let end = format!("{pad}    }}");
+    let single = arms.lines().filter(|line| **line == end).count() == 1;
+    if !single {
+        return format!("{pad}match {on} {{\n{arms}{pad}    _ => {{}}\n{pad}}}\n");
+    }
+    let mut out = String::new();
+    let (mut started, mut opened) = (false, false);
+    for line in arms.lines() {
+        let mut line = line.strip_prefix("    ").unwrap_or(line).to_string();
+        if !started && !line.trim_start().starts_with("//") {
+            started = true;
+            line = format!("{pad}if let {}", line.trim_start());
+        }
+        if let Some(pattern) = line.strip_suffix("=> {").filter(|_| !opened) {
+            opened = true;
+            line = format!("{pattern}= {on} {{");
+        }
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
+
+/// What a `BitBtn` shows and what it answers a modal form with, its `Kind` counted.
+pub fn bit_btn_caption_and_modal_result(node: &crawrad_ir::Node) -> (String, &'static str) {
+    use crawrad_ir::Value;
+    use crawrad_ir::bit_btn::{kind_caption, standard};
+    let kind = match node.props.get("kind") {
+        Some(Value::Enum(kind)) => kind.as_str(),
+        _ => "bkCustom",
+    };
+    let own = node.text().unwrap_or(node.name());
+    let caption = kind_caption(kind, own, node.name())
+        .map_or_else(|| crate::sem_acelerador(own), str::to_string);
+    let by_kind = standard(kind).map_or("mrNone", |(_, result)| result);
+    let result = match node.props.get("modal_result") {
+        Some(Value::Enum(own)) => ["mrOk", "mrCancel", "mrYes", "mrNo", "mrClose", "mrNone"]
+            .into_iter()
+            .find(|known| known == own)
+            .unwrap_or(by_kind),
+        _ => by_kind,
+    };
+    (caption, result)
 }

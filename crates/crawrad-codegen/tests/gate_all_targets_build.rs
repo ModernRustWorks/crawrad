@@ -87,6 +87,7 @@ fn cargo(dest: &Path, args: &[&str]) -> (Option<i32>, String) {
         // Slint's own code reading its own artefact, not ours.
         .env("SLINT_STYLE", "fluent")
         .env_remove("CARGO_TARGET_DIR")
+        .envs(comum::gate_target_env(dest))
         .env_remove("RUSTFLAGS")
         .current_dir(dest)
         .output()

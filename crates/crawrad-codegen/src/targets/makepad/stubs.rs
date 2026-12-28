@@ -1,6 +1,6 @@
 //! Generation and maintenance of the user's file (`src/<form>.rs`) for Makepad.
 
-use crate::{Adicao, Ancora, Arquivo, Dono, Erro, identificador};
+use crate::{AdditionKind, Adicao, Ancora, Arquivo, Dono, Erro, identificador};
 use crawrad_ir::{Document, Node};
 use crawrad_note::note;
 use std::path::PathBuf;
@@ -57,7 +57,7 @@ pub(crate) fn stubs_with_base(
     inheritance: Option<(&Document, &Document)>,
 ) -> Result<Arquivo, Erro> {
     let mut corpo = String::new();
-    let mut adicoes = Vec::new();
+    let mut adicoes = vec![crate::targets::shared::form_data_addition(form, tipo)];
 
     // Same reason as the egui twin: which handlers this document gives the
     // user's file is a question for `crate::events`, because the designer
@@ -66,6 +66,7 @@ pub(crate) fn stubs_with_base(
         let block = bloco_do_stub(reg, &h.node.class, h.node.name(), h.event, &h.name, None);
         corpo.push_str(&block);
         adicoes.push(Adicao {
+            kind: AdditionKind::Function,
             nome_da_fn: h.name.clone(),
             texto: format!("\nimpl {tipo} {{{block}}}\n"),
             ancora: Some(Ancora {
@@ -99,6 +100,7 @@ pub(crate) fn stubs_with_base(
                 let block = bloco_do_stub(reg, class, derived_node.name(), evento, &f, base_h);
                 corpo.push_str(&block);
                 adicoes.push(Adicao {
+                    kind: AdditionKind::Function,
                     nome_da_fn: f.clone(),
                     texto: format!("\nimpl {tipo} {{{block}}}\n"),
                     ancora: Some(Ancora {
@@ -109,6 +111,8 @@ pub(crate) fn stubs_with_base(
             }
         }
     }
+
+    let data_struct = crate::targets::shared::form_data_struct(tipo);
 
     // A single glob, for the same reason detailed in the egui twin
     // (`targets/egui/stubs.rs`): the `impl` consumes the form type in every
@@ -141,13 +145,18 @@ pub(crate) fn stubs_with_base(
              //! - renaming the form moves this file along with it and\n\
              //!   replaces the form's type name throughout — in your code\n\
              //!   AND in your comments — because otherwise it would not\n\
-             //!   compile.\n\
+             //!   compile;\n\
+             //! - `{tipo}Data` is written once if missing, right after the\n\
+             //!   designer import, and never touched again — add your own\n\
+             //!   fields there and read them as `self.data.<field>`.\n\
              \n\
              // One glob, on purpose: it brings in the form's type, which\n\
              // the `impl` below is written on, and the event payload types\n\
              // (`KeyEvent`, `MouseEvent`) that a handler signature names\n\
              // with no path.\n\
              use crate::{form}_designer::*;\n\
+             \n\
+             {data_struct}\
              \n\
              impl {tipo} {{{corpo}{MARCA}}}\n"
         ),

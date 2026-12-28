@@ -11,8 +11,10 @@
 use crawrad_note::note;
 use makepad_widgets::*;
 
+use crate::tabs::focused;
+
 #[note("tab-order-tabstop")]
-pub type TabStop = (bool, bool, WidgetRef);
+pub type TabStop = (bool, bool, bool, WidgetRef);
 
 #[note("tab-order-tab-key")]
 pub fn tab_key(cx: &mut Cx, stops: &[TabStop], event: &Event) -> bool {
@@ -23,16 +25,24 @@ pub fn tab_key(cx: &mut Cx, stops: &[TabStop], event: &Event) -> bool {
     if key.key_code != KeyCode::Tab || m.control || m.alt || m.logo {
         return false;
     }
-    let at = stops.iter().position(|(_, _, w)| w.key_focus(cx));
+    let at = stops.iter().position(|(.., w)| focused(cx, w));
     if at.is_some_and(|i| stops[i].1) {
         return false;
     }
-    let active: Vec<bool> = stops.iter().map(|(on, _, _)| *on).collect();
+    let active: Vec<bool> = stops.iter().map(|(on, ..)| *on).collect();
     let Some(next) = next(at, &active, !m.shift) else {
         return false;
     };
-    stops[next].2.set_key_focus(cx);
+    give_keyboard(cx, &stops[next]);
     true
+}
+
+/// The control at `stop` takes the keyboard, with its text selected when it asks for it.
+fn give_keyboard(cx: &mut Cx, (_, _, selects, widget): &TabStop) {
+    widget.set_key_focus(cx);
+    if *selects && let Some(mut text) = widget.as_text_input().borrow_mut() {
+        text.select_all(cx);
+    }
 }
 
 /// **A disabled control does not keep the keyboard.**
@@ -49,12 +59,70 @@ pub fn tab_key(cx: &mut Cx, stops: &[TabStop], event: &Event) -> bool {
 #[note("tab-order-release-disabled")]
 pub fn release_disabled(cx: &mut Cx, stops: &[TabStop]) -> bool {
     let mut released = false;
-    for (on, _, widget) in stops {
-        if !*on && widget.key_focus(cx) {
+    for (on, .., widget) in stops {
+        if !*on && focused(cx, widget) {
             cx.set_key_focus(Area::Empty);
             released = true;
         }
     }
+    released
+}
+
+/// What comes of a form's `active_control` written by its code.
+#[derive(Debug, PartialEq)]
+enum Asked {
+    /// The control at this stop takes the keyboard.
+    Take(usize),
+    /// It is not on the screen yet: asked again after the next event.
+    Wait,
+    /// Nobody keeps the keyboard.
+    Release,
+    /// No control of that name can have it now.
+    Refuse,
+}
+
+/// `stops` says of each control whether it is on, and whether it was drawn.
+fn asked(name: Option<&str>, names: &[&str], stops: &[(bool, bool)]) -> Asked {
+    let Some(name) = name else {
+        return Asked::Release;
+    };
+    match names.iter().position(|one| *one == name) {
+        Some(at) if !stops[at].0 => Asked::Refuse,
+        Some(at) if !stops[at].1 => Asked::Wait,
+        Some(at) => Asked::Take(at),
+        None => Asked::Refuse,
+    }
+}
+
+#[note("tab-order-active-control")]
+pub fn active_control(
+    cx: &mut Cx,
+    stops: &[TabStop],
+    names: &[&str],
+    seen: &mut Option<String>,
+    active: &mut Option<String>,
+) -> bool {
+    let drawn = |widget: &WidgetRef| !widget.area().is_empty();
+    let holder = stops.iter().position(|(.., w)| focused(cx, w));
+    if active == seen {
+        let now = holder.map(|at| names[at]);
+        if active.as_deref() != now {
+            *active = now.map(str::to_string);
+            seen.clone_from(active);
+        }
+        return false;
+    }
+    let states: Vec<(bool, bool)> = stops.iter().map(|(on, .., w)| (*on, drawn(w))).collect();
+    let asked = asked(active.as_deref(), names, &states);
+    let released = matches!(asked, Asked::Release);
+    match asked {
+        Asked::Take(at) => give_keyboard(cx, &stops[at]),
+        Asked::Release if holder.is_some() => cx.set_key_focus(Area::Empty),
+        Asked::Release => {}
+        Asked::Refuse => active.clone_from(seen),
+        Asked::Wait => return false,
+    }
+    seen.clone_from(active);
     released
 }
 

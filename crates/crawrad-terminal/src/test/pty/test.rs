@@ -270,7 +270,25 @@ fn computed_marker() -> (String, String, &'static str) {
 fn a_long_command() -> &'static str {
     match host_shell() {
         ShellType::Cmd => "ping -n 40 127.0.0.1",
-        _ => "sleep 40",
+        _ => "echo 127.0.0.1; sleep 40",
+    }
+}
+
+/// Waits for [`a_long_command`] to say something of its own.
+///
+/// Not a fixed wait: measured on 25/12/2026, on a computer with every core busy
+/// `ping` was not running yet two seconds after it was typed. The interrupt went to
+/// a shell with nothing to stop, and the forty seconds began after it.
+fn wait_for_the_long_command(term: &LiveTerminal) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    // The line typed has the address once; what the command prints has it again
+    while term.text().matches("127.0.0.1").count() < 2 {
+        assert!(
+            Instant::now() < deadline,
+            "the long command did not even start. What it shows:\n{}",
+            term.text()
+        );
+        std::thread::sleep(Duration::from_millis(50));
     }
 }
 
@@ -288,10 +306,7 @@ fn an_interrupt_frees_the_shell_for_the_next_command() {
         .expect("the host's own shell has to start");
     let (setup, ask, answer) = computed_marker();
     term.send_line(a_long_command());
-    assert!(
-        !appears_within(&term, answer, 2),
-        "the long command did not even start"
-    );
+    wait_for_the_long_command(&term);
 
     term.interrupt();
     term.send_line(&setup);
@@ -841,5 +856,50 @@ fn send_types_into_the_shown_shell_and_snapshot_reads_it() {
             .as_str()
             .unwrap()
             .contains("no session row 7")
+    );
+}
+
+/// **Shells opened at the same moment all end when their sessions close**
+/// (#375). One at a time they did; opened in parallel, as the test suite opens
+/// them, some stayed running after their session was gone -- each holding the
+/// folder it started in busy, so a finished worktree could not be deleted.
+#[cfg(windows)]
+#[test]
+fn shells_opened_together_all_end_when_closed() {
+    let pids: Vec<u32> = (0..8)
+        .map(|_| {
+            std::thread::spawn(|| {
+                let term = LiveTerminal::start(host_shell(), ".", GridSize::default())
+                    .expect("the shell has to start");
+                let pid = term.shell_pid.expect("the session knows its shell");
+                drop(term);
+                pid
+            })
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|t| t.join().expect("the thread ends"))
+        .collect();
+    let running = |pid: u32| {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+            .output()
+            .expect("tasklist runs");
+        String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let mut left: Vec<u32> = pids.clone();
+    while !left.is_empty() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        left.retain(|&pid| running(pid));
+    }
+    for pid in &left {
+        let _ = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/F"])
+            .output();
+    }
+    assert!(
+        left.is_empty(),
+        "shells {left:?} of {pids:?} outlived their sessions"
     );
 }

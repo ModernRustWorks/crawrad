@@ -8,7 +8,7 @@
 //! [`crate::paint::paint`]; a click on an item's cell reports
 //! [`CrawradRadioGroupAction::Picked`].
 
-use crate::paint::{Command, DrawPaint, paint};
+use crate::paint::{Command, DrawPaint, Pens, paint};
 use makepad_widgets::*;
 
 live_design! {
@@ -60,6 +60,7 @@ pub struct GroupState {
     /// The text's size and colour; 0 and alpha 0 mean the theme's.
     pub font_size: f32,
     pub text: [u8; 4],
+    pub face: crate::faces::Face,
 }
 
 impl Default for GroupState {
@@ -72,6 +73,7 @@ impl Default for GroupState {
             enabled: true,
             font_size: 0.0,
             text: [0; 4],
+            face: crate::faces::Face::Regular,
         }
     }
 }
@@ -98,7 +100,7 @@ pub fn cells(w: f32, h: f32, n: usize, columns: i64) -> Vec<(f32, f32, f32, f32)
 
 #[crawrad_note::note("radio-group-commands")]
 pub fn commands(state: &GroupState, w: f32, h: f32, caption_w: f32) -> Vec<Command> {
-    commands_with_theme(state, w, h, caption_w, [0xcd, 0xd6, 0xf4, 0xff])
+    commands_with_theme(state, w, h, caption_w, [0xdf, 0xe1, 0xe4, 0xff])
 }
 
 /// Builds the paint commands for a [`CrawradRadioGroup`] using `theme_text` as
@@ -113,28 +115,34 @@ pub fn commands_with_theme(
     let light = theme_text[0] < 128 && theme_text[1] < 128 && theme_text[2] < 128;
     let line = if state.enabled {
         if light {
-            [0x64, 0x74, 0x8b, 0xff]
+            [0x8c, 0x91, 0x96, 0xff]
         } else {
-            [0x7f, 0x84, 0x9c, 0xff]
+            [0x7c, 0x81, 0x87, 0xff]
         }
     } else if light {
-        [0x94, 0xa3, 0xb8, 0xff]
+        [0xc6, 0xc9, 0xcd, 0xff]
     } else {
-        [0x45, 0x47, 0x5a, 0xff]
+        [0x4a, 0x4e, 0x52, 0xff]
+    };
+    // the frame is a container's, as the GroupBox's: quieter than the marks
+    let frame = if light {
+        [0xc6, 0xc9, 0xcd, 0xff]
+    } else {
+        [0x56, 0x5a, 0x5f, 0xff]
     };
     let circle_fill = if light {
         [0xff, 0xff, 0xff, 0xff]
     } else {
-        [0x18, 0x18, 0x25, 0xff]
+        [0x17, 0x18, 0x1a, 0xff]
     };
     let text = if state.text[3] > 0 {
         state.text
     } else if state.enabled {
         theme_text
     } else if light {
-        [0x94, 0xa3, 0xb8, 0xff]
+        [0x8c, 0x91, 0x96, 0xff]
     } else {
-        [0x6c, 0x70, 0x86, 0xff]
+        [0x7c, 0x81, 0x86, 0xff]
     };
     let size = if state.font_size > 0.0 {
         state.font_size
@@ -152,7 +160,7 @@ pub fn commands_with_theme(
         y0,
         x1,
         y1,
-        color: line,
+        color: frame,
         width: 1.0,
     };
     let mut out = vec![
@@ -164,13 +172,7 @@ pub fn commands_with_theme(
         Some((x, cw)) => {
             out.push(seg(0.5, top, x - 3.0, top));
             out.push(seg((x + cw + 3.0).min(w - 0.5), top, w - 0.5, top));
-            out.push(Command::Text {
-                text: state.caption.clone(),
-                x,
-                y: 0.0,
-                color: text,
-                size,
-            });
+            out.push(Command::text(&state.caption, x, 0.0, text, size));
         }
         None => out.push(seg(0.5, top, w - 0.5, top)),
     }
@@ -195,13 +197,8 @@ pub fn commands_with_theme(
                 stroke: None,
             });
         }
-        out.push(Command::Text {
-            text: state.items[i].clone(),
-            x: x + MARK + 6.0,
-            y: cy - size * 0.75,
-            color: text,
-            size,
-        });
+        let (left, top) = (x + MARK + 6.0, cy - size * 0.75);
+        out.push(Command::text(&state.items[i], left, top, text, size));
     }
     out
 }
@@ -222,6 +219,7 @@ pub struct CrawradRadioGroup {
     draw_text: DrawText,
     #[rust]
     state: GroupState,
+    #[area]
     #[rust]
     area: Area,
     #[live(false)]
@@ -283,6 +281,7 @@ impl Widget for CrawradRadioGroup {
             9.0
         };
         self.draw_text.text_style.font_size = size;
+        crate::faces::dress(cx, self.state.face, [&mut self.draw_text]);
         let caption_w = self
             .draw_text
             .layout(
@@ -312,8 +311,13 @@ impl Widget for CrawradRadioGroup {
         );
         paint(
             cx,
-            &mut self.draw_paint,
-            &mut self.draw_text,
+            Pens {
+                shapes: &mut self.draw_paint,
+                text: &mut self.draw_text,
+                bold: None,
+                mono: None,
+                picture: None,
+            },
             rect.pos,
             &commands,
         );
