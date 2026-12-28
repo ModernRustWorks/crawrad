@@ -308,6 +308,7 @@ impl AppMain for IdeApp {
                 self.status = Some(status);
             }
             self.draw_build(cx);
+            self.draw_build_run(cx);
             if self.build.needs_tick() {
                 self.build_clock = cx.start_timeout(0.1);
             }

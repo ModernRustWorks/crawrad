@@ -111,6 +111,7 @@ impl IdeApp {
             Some(Err(said)) => self.say_on_status(cx, said),
             None => {}
         }
+        self.refresh_footer(cx);
     }
 
     /// The flow the panels are about: with a form open too, only while it is in front.

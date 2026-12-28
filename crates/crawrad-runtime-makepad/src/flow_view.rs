@@ -100,6 +100,8 @@ pub enum FlowViewAction {
     Open(usize, Option<String>),
     /// Structural or layout edit requested from the canvas or side panel.
     Edit(FlowEdit),
+    /// The flow is drawn at another zoom.
+    Zoomed,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -222,6 +224,8 @@ impl CrawradFlowView {
         self.pan_to(rect, pan);
         let said = format!("{:.0}%", scale * 100.0);
         self.view.button(id!(bar.btn_zoom_val)).set_text(cx, &said);
+        let (uid, path) = (self.widget_uid(), HeapLiveIdPath::default());
+        cx.widget_action(uid, &path, FlowViewAction::Zoomed);
         self.redraw(cx);
     }
 
@@ -414,14 +418,12 @@ impl CrawradFlowView {
         }
         self.draw_body.color = vec4(0.788, 0.808, 0.847, 1.0); // #c9ced8
         for arrow in &self.picture.arrows {
-            // The pill is wide enough for any letters; these are in its middle.
+            // The pill is wide enough for any letters; these are in its middle. The
+            // layout does not count `font_scale`: it is already in the flow's own size.
             let text =
                 (self.draw_body).layout(cx, 0.0, 0.0, None, false, Align::default(), &arrow.label);
             let text_w = f64::from(text.size_in_lpxs.width);
-            let (x, y) = (
-                arrow.label_at.0 - text_w * 0.5 / scale,
-                arrow.label_at.1 - 6.5,
-            );
+            let (x, y) = (arrow.label_at.0 - text_w * 0.5, arrow.label_at.1 - 6.5);
             self.draw_body.draw_abs(cx, at(x, y), &arrow.label);
         }
     }

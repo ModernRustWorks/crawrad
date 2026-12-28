@@ -1771,6 +1771,28 @@ fn the_source_control_header_has_a_history_that_is_drawn_read_and_painted() {
     );
 }
 
+/// Packaging says nothing for many seconds: the time has to go on by itself (#531).
+#[test]
+fn the_clock_goes_on_while_a_program_is_published() {
+    let build = include_str!("../../ide_app/build.rs");
+    let adopted = build
+        .find("self.build.adopt(BuildMode::Run, card);")
+        .unwrap();
+    let armed = build[adopted..].find("self.build_clock = cx.start_timeout(0.1);");
+    assert!(armed.is_some_and(|at| at < 120));
+    let events = include_str!("../../ide_app/events.rs");
+    let tick = events.find("if self.build_clock.is_event(event)").unwrap();
+    let drawn = events[tick..].find("self.draw_build_run(cx);");
+    assert!(drawn.is_some_and(|at| at < 300));
+}
+
+/// A commit forgets its message, and the box has to say the same (#530).
+#[test]
+fn the_message_box_follows_what_source_control_holds() {
+    let ide = include_str!("../../ide_app/source_control.rs");
+    assert!(ide.contains("view.set_message(cx, &self.source_control.message);"));
+}
+
 /// **The Source Control tools reach the panel's model** (#153): the catalogue
 /// lists exactly what the host answers, and the MCP dispatcher calls it.
 ///

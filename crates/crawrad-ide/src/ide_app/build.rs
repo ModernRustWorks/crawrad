@@ -130,14 +130,8 @@ impl IdeApp {
         self.reload_the_page();
     }
 
-    /// **A save, with a page already in the browser, builds again and
-    /// reloads it** (#155).
-    ///
-    /// Only while something is being served: with no page there is nothing
-    /// to reload, and a save on a desktop project must cost nothing. The
-    /// sentence is added to the one the save wrote, never instead of it --
-    /// the person asked to save, and that is the answer they are waiting
-    /// for.
+    /// A save with a page in the browser builds again and reloads it (#155). With no
+    /// page it costs nothing. Its sentence is added to the save's, never instead of it.
     #[note("ide-app-build-ideapp-reload-the-page")]
     fn reload_the_page(&mut self) {
         if !self.web_run.serving() {
@@ -509,10 +503,10 @@ impl IdeApp {
 
     #[note("ide-app-build-ideapp-bombear-build")]
     pub(super) fn bombear_build(&mut self, cx: &mut Cx) {
-        // A browser Run writes its own card, and the window adopts it (#159).
-        // A browser or Android Run writes its own card (#159, #157).
+        // Publishing and a browser or Android Run write their own card (#159, #157).
         for card in self.background_cards() {
             self.build.adopt(BuildMode::Run, card);
+            self.build_clock = cx.start_timeout(0.1);
             self.draw_build(cx);
             self.draw_build_run(cx);
         }
@@ -732,9 +726,7 @@ impl IdeApp {
     /// **Publishes the active web project as a plain folder** (#156).
     ///
     /// Into `<project>/publish`, which is a place the person keeps, and not
-    /// `target/`, which `cargo clean` empties. The page itself is the one
-    /// the dev server already serves -- `crawrad_project::web_run` builds
-    /// it, and this only says where it went.
+    /// `target/`, which `cargo clean` empties.
     #[note("ide-app-build-ideapp-publish-web")]
     pub(super) fn publish_web(&mut self, cx: &mut Cx) {
         let (root, member) = (self.raiz(), self.active_member_folder());

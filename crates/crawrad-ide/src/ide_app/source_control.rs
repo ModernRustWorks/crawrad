@@ -37,6 +37,7 @@ impl IdeApp {
         let shares = self.source_control.view_shares();
         let view = self.sc_view();
         view.set_view(cx, head, rows);
+        view.set_message(cx, &self.source_control.message);
         view.set_ways(cx, &ways, self.source_control.ways_open);
         view.set_shares(cx, &shares, self.source_control.shares_open);
         view.set_branches(cx, &branches, &left_over, self.source_control.branches_open);
