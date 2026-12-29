@@ -457,3 +457,49 @@ fn egui_dataset_actions_dispatch_and_enabled_and_single_open() {
         "dangling dataset must not emit adapter field:\n{code}"
     );
 }
+
+/// The row being typed is the grid's: Save took only what the dataset knew (#561).
+#[test]
+fn saving_and_cancelling_take_the_row_being_typed_in_a_grid() {
+    let r = catalog();
+    let mut d = dataset_actions_form(&r);
+    let at = Rect::new(200.0, 50.0, 300.0, 200.0);
+    let mut grid = r
+        .instantiate("Grid", "grid1".to_string(), at)
+        .expect("Grid instantiates");
+    grid.set_name("grid1");
+    grid.props
+        .insert("data_source".to_string(), Value::Ref("dst1".into()));
+    d.add_child("form_main", grid).expect("the grid goes in");
+    let code = generate_designer(&GeradorMakepad, &d, &r);
+
+    let grid = "crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1))";
+    let state =
+        "self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify())";
+    let post = makepad_click_of(&code, "act_post", "btn_post");
+    assert!(
+        post.contains(&format!("let in_grid = {grid}.save_row(cx);")),
+        "{post}"
+    );
+    let cancel = makepad_click_of(&code, "act_cancel", "btn_cancel");
+    assert!(
+        cancel.contains(&format!("let in_grid = {grid}.cancel_row(cx) && !{state};")),
+        "a record of the dataset's own is cancelled as well: {cancel}"
+    );
+    for (act, asks) in [
+        ("act_post", true),
+        ("act_cancel", true),
+        ("act_edit", false),
+    ] {
+        let line = code
+            .lines()
+            .find(|l| l.contains(&format!("self.form.{act}.enabled = ")))
+            .expect(act);
+        assert_eq!(line.ends_with(&format!("|| {grid}.is_changing();")), asks);
+    }
+    // and the same for what the code asks
+    assert!(
+        code.contains(&format!("DatasetRequest::Post => {grid}.save_row(cx),")),
+        "{code}"
+    );
+}

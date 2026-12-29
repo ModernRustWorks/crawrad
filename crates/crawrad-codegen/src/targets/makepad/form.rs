@@ -326,8 +326,16 @@ fn form_designer_rs_inner(
         if !a.has_on_update {
             let expr =
                 crate::targets::data_binding::dataset_action_enabled_expr(&a.operation, "adapter");
+            let grids = crate::targets::data_binding::grids_of(doc, emitted, &a.dataset_name)?;
+            let changing = if matches!(a.operation.as_str(), "Post" | "Cancel") && !grids.is_empty()
+            {
+                let asked = crate::targets::data_binding::asked_of_grids(&grids, "is_changing()");
+                format!(" || {asked}")
+            } else {
+                String::new()
+            };
             sync_lines.push_str(&format!(
-                "        self.form.{}.enabled = self.{}_adapter.as_ref().is_some_and(|adapter| {expr});\n",
+                "        self.form.{}.enabled = self.{}_adapter.as_ref().is_some_and(|adapter| {expr}){changing};\n",
                 a.action_name, a.dataset_name
             ));
         }

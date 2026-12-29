@@ -89,6 +89,25 @@ pub fn action_links(doc: &Document, emitted: &[&Node]) -> Result<ActionLinks, Er
             if op_call.is_empty() {
                 continue;
             }
+            let grids = crate::targets::data_binding::grids_of(doc, emitted, &da.dataset_name)?;
+            let taken = crate::targets::data_binding::grids_take(
+                &da.operation,
+                &grids,
+                &identificador(&da.dataset_name)?,
+            );
+            let op_call = match taken {
+                None => op_call,
+                Some(asked) => {
+                    let inside = op_call.replace("\n            ", "\n                ");
+                    format!(
+                        "            // a row being changed in a grid is the grid's to save or forget\n\
+                         \x20           let in_grid = {asked};\n\
+                         \x20           if !in_grid {{\n\
+                         \x20   {inside}\
+                         \x20           }}\n"
+                    )
+                }
+            };
             binding::emitir_com_corpo(&b, &ctl, &op_call)
         } else {
             continue;

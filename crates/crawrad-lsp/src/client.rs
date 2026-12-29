@@ -81,6 +81,7 @@ pub struct LspClient {
     /// The server's work in progress (`$/progress`), by token: what the
     /// status bar shows while rust-analyzer loads and indexes.
     progress: Arc<Mutex<std::collections::BTreeMap<String, String>>>,
+    trouble: Arc<Mutex<Option<String>>>,
     /// Wakes the window when the server says something it shows.
     waker: Waker,
     /// The folder the server was started for: it knows no other.
@@ -202,6 +203,7 @@ impl LspClient {
         let code_lens_refresh = Arc::new(AtomicBool::new(false));
         let semantic_refresh = Arc::new(AtomicBool::new(false));
         let progress: Arc<Mutex<std::collections::BTreeMap<String, String>>> = Arc::default();
+        let trouble: Arc<Mutex<Option<String>>> = Arc::default();
         let waker: Waker = Arc::default();
         let (writer_tx, writer_rx) = channel::<String>();
         let (diag_tx, diag_rx) = channel::<PublishDiagnosticsParams>();
@@ -246,6 +248,7 @@ impl LspClient {
             let refresh = Arc::clone(&inlay_refresh);
             let lens_refresh = Arc::clone(&code_lens_refresh);
             let work = Arc::clone(&progress);
+            let trouble = Arc::clone(&trouble);
             let wake = Arc::clone(&waker);
             let pull = Arc::clone(&pull);
             let semantic = Arc::clone(&semantic_refresh);
@@ -262,6 +265,15 @@ impl LspClient {
                         if answer_server_request(&payload, &reply_tx, &refresh, &lens_refresh) {
                             if refresh_diagnostics {
                                 pull.ask_all();
+                            }
+                            continue;
+                        }
+                        if let Some(said) = server_trouble(&payload) {
+                            if let Ok(mut kept) = trouble.lock() {
+                                *kept = said;
+                            }
+                            if let Some(w) = wake.lock().ok().as_deref().and_then(Option::as_ref) {
+                                w();
                             }
                             continue;
                         }
@@ -324,6 +336,7 @@ impl LspClient {
             code_lens_refresh,
             semantic_refresh,
             progress,
+            trouble,
             waker,
             root: PathBuf::new(),
             server_version: Mutex::new(None),
@@ -564,6 +577,8 @@ impl LspClient {
                 // rust-analyzer only sends the code lenses whose
                 // commands the client says it runs (none without this).
                 "experimental": {
+                    // Its word on a project it could not load (`trouble`).
+                    "serverStatusNotification": true,
                     "commands": {
                         "commands": [
                             "rust-analyzer.showReferences",
@@ -694,6 +709,12 @@ impl LspClient {
                 .map_or(line.as_str(), |(_, shown)| shown)
                 .to_string(),
         )
+    }
+
+    /// What keeps the server from working on the project, in its own words: a workspace
+    /// Cargo cannot read. `None` while all is well.
+    pub fn trouble(&self) -> Option<String> {
+        self.trouble.lock().ok()?.clone()
     }
 
     #[note("client-lspclient-set-waker")]
@@ -1232,6 +1253,37 @@ pub(crate) fn answer_server_request(
     let answer = serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": null });
     let _ = reply.send(answer.to_string());
     true
+}
+
+/// The health the server tells of itself (`experimental/serverStatus`): `None` when the
+/// message is another, `Some(None)` when it is well.
+///
+/// ```
+/// use crawrad_lsp::client::server_trouble;
+/// let told = |health: &str| {
+///     let params = serde_json::json!({
+///         "health": health, "quiescent": true, "message": "Failed to load workspaces.\n\nmore",
+///     });
+///     serde_json::json!({ "method": "experimental/serverStatus", "params": params }).to_string()
+/// };
+/// assert_eq!(server_trouble(&told("error")), Some(Some("Failed to load workspaces.".into())));
+/// assert_eq!(server_trouble(&told("ok")), Some(None));
+/// assert_eq!(server_trouble("{\"method\":\"$/progress\"}"), None);
+/// ```
+pub fn server_trouble(payload: &str) -> Option<Option<String>> {
+    if !payload.contains("experimental/serverStatus") {
+        return None;
+    }
+    let told: serde_json::Value = serde_json::from_str(payload).ok()?;
+    if told["method"] != "experimental/serverStatus" {
+        return None;
+    }
+    if told["params"]["health"] != "error" {
+        return Some(None);
+    }
+    let words = told["params"]["message"].as_str().unwrap_or_default();
+    let first = words.lines().map(str::trim).find(|l| !l.is_empty());
+    Some(Some(first.unwrap_or("project not loaded").to_string()))
 }
 
 #[note("client-track-progress")]

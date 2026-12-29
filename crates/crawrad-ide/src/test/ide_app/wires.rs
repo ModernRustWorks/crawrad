@@ -1700,7 +1700,7 @@ fn chat_status_label_is_not_hardcoded() {
     let chat_code = include_str!("../../ide_app/chat.rs");
     // The texts (lbl_ready_status included) come from crawrad-agent's hero_labels; the IDE only sets them.
     assert!(
-        chat_code.contains("chat_layout::hero_labels(msgs, agent, connected)"),
+        chat_code.contains("chat_layout::hero_labels(msgs, agent, self.chat.live.status())"),
         "refresh code must set the hero labels from hero_labels (real agent state)"
     );
 }

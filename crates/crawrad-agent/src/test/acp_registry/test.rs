@@ -402,8 +402,9 @@ fn connection_error_never_shows_ready_footer() {
 
 #[test]
 fn hero_labels_carry_the_real_agent_state() {
+    use crate::acp_live::LiveStatus;
     use crate::acp_registry::AgentState;
-    let labels = crate::chat_layout::hero_labels(&[], AgentState::NotInstalled, false);
+    let labels = crate::chat_layout::hero_labels(&[], AgentState::NotInstalled, &LiveStatus::Idle);
     assert_eq!(labels[0], ("lbl_session_count", "0 messages".to_string()));
     assert_eq!(labels[1].0, "lbl_session_status");
     assert_eq!(
@@ -413,8 +414,15 @@ fn hero_labels_carry_the_real_agent_state() {
             "⚪ No AI agent installed · set one up at Tools › Options › AI".to_string()
         )
     );
-    let ready = crate::chat_layout::hero_labels(&[], AgentState::Ready, true);
-    assert_eq!(ready[2].1, "🟢 Connected · ready");
+    let line = |live| {
+        crate::chat_layout::hero_labels(&[], AgentState::Ready, &live)[2]
+            .1
+            .clone()
+    };
+    let session = "abc".to_string();
+    assert_eq!(line(LiveStatus::Ready { session }), "🟢 Connected · ready");
+    assert_eq!(line(LiveStatus::Connecting), "🟡 Connecting to the agent…");
+    assert!(line(LiveStatus::Idle).contains("on your first message"));
 }
 
 /// **Only ONE agent can be the one in use.**

@@ -506,6 +506,8 @@ pub struct FollowedDataset {
     pub asked: bool,
     /// The handlers it wires.
     pub events: DatasetEvents,
+    /// The grids that show it.
+    pub grids: Vec<String>,
 }
 
 /// The datasets of `emitted` the Makepad program follows: the ones in
@@ -541,6 +543,7 @@ pub fn followed_datasets(
                         .iter()
                         .any(|c| c.dataset_name == name && c.mode == BindingMode::OneTime),
                 events: dataset_events(doc, &name)?,
+                grids: grids_of(doc, emitted, &name)?,
                 name,
                 engine,
             })
@@ -566,6 +569,55 @@ fn grids_over_datasets(
         }
     }
     Ok(out)
+}
+
+/// The grids over the dataset `dataset`, by name.
+///
+/// # Errors
+///
+/// A name the generator cannot write.
+pub fn grids_of(doc: &Document, emitted: &[&Node], dataset: &str) -> Result<Vec<String>, Erro> {
+    let grids = grids_over_datasets(doc, emitted)?.into_iter();
+    Ok(grids
+        .filter_map(|(grid, over, _)| (over == dataset).then_some(grid))
+        .collect())
+}
+
+/// Whether the grids took the operation: a row being changed is the grid's until it is
+/// saved, and the dataset does not know of it (#561). Saving it saves the dataset too;
+/// a record of the dataset's own is still there to cancel. `None`: nothing to ask.
+pub fn grids_take(operation: &str, grids: &[String], dataset: &str) -> Option<String> {
+    if grids.is_empty() {
+        return None;
+    }
+    match operation {
+        "Post" => Some(asked_of_grids(grids, "save_row(cx)")),
+        "Cancel" => {
+            let asked = asked_of_grids(grids, "cancel_row(cx)");
+            let asked = if grids.len() > 1 {
+                format!("({asked})")
+            } else {
+                asked
+            };
+            Some(format!(
+                "{asked} && !self.{dataset}_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify())"
+            ))
+        }
+        _ => None,
+    }
+}
+
+/// `call` asked of each of `grids`, as one condition.
+pub fn asked_of_grids(grids: &[String], call: &str) -> String {
+    let asked: Vec<String> = grids
+        .iter()
+        .map(|g| {
+            format!(
+                "crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({g})).{call}"
+            )
+        })
+        .collect();
+    asked.join(" || ")
 }
 
 /// The state the Makepad `App` keeps for each followed dataset.
@@ -721,8 +773,24 @@ fn requests_done(d: &FollowedDataset, again: bool) -> String {
              \x20   }}\n"
         )
     };
+    let takes = |operation| grids_take(operation, &d.grids, n);
+    let in_grids = match (takes("Post"), takes("Cancel")) {
+        (Some(post), Some(cancel)) => format!(
+            "    // a row being changed in a grid is the grid's to save or forget\n\
+             \x20   let in_grid = match request {{\n\
+             \x20       DatasetRequest::Post => {post},\n\
+             \x20       DatasetRequest::Cancel => {cancel},\n\
+             \x20       _ => false,\n\
+             \x20   }};\n\
+             \x20   if in_grid {{\n\
+             \x20       continue;\n\
+             \x20   }}\n"
+        ),
+        _ => String::new(),
+    };
     format!(
         "for request in std::mem::take(&mut self.form.{n}.requests) {{\n\
+         {in_grids}\
          \x20   let Some(adapter) = self.{n}_adapter.as_ref() else {{\n\
          \x20       break;\n\
          \x20   }};\n\

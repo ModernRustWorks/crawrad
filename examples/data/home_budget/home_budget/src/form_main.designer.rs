@@ -1656,6 +1656,15 @@ impl App {
                 }
             }
             for request in std::mem::take(&mut self.form.ds_entries.requests) {
+                // a row being changed in a grid is the grid's to save or forget
+                let in_grid = match request {
+                    DatasetRequest::Post => crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).save_row(cx),
+                    DatasetRequest::Cancel => crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).cancel_row(cx) && !self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify()),
+                    _ => false,
+                };
+                if in_grid {
+                    continue;
+                }
                 let Some(adapter) = self.ds_entries_adapter.as_ref() else {
                     break;
                 };
@@ -1757,8 +1766,8 @@ impl App {
         let ds_entries_settled = ds_entries_state == crawrad_binding::DatasetState::Browse && self.ds_entries_state != ds_entries_state;
         self.ds_entries_state = ds_entries_state;
         self.form.act_new.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| matches!(adapter.state().get(), crawrad_binding::DatasetState::Browse | crawrad_binding::DatasetState::Inactive));
-        self.form.act_save.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
-        self.form.act_cancel.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
+        self.form.act_save.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify()) || crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).is_changing();
+        self.form.act_cancel.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify()) || crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).is_changing();
         self.form.btn_new.enabled = self.form.act_new.enabled;
         self.form.btn_new.visible = self.form.act_new.visible;
         if self.form.btn_new.text != self.form.act_new.text {
@@ -3884,17 +3893,25 @@ impl MatchEvent for App {
         }
         // `btn_save` runs `act_save`
         if self.form.act_save.enabled && self.ui.button(id!(btn_save)).clicked(actions) {
-            match self.ds_entries_adapter.as_ref().map(|adapter| adapter.post()) {
-                Some(Ok(())) => self.form.read_month(),
-                Some(Err(why)) => self.ds_entries_error = Some(why),
-                None => {}
+            // a row being changed in a grid is the grid's to save or forget
+            let in_grid = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).save_row(cx);
+            if !in_grid {
+                match self.ds_entries_adapter.as_ref().map(|adapter| adapter.post()) {
+                    Some(Ok(())) => self.form.read_month(),
+                    Some(Err(why)) => self.ds_entries_error = Some(why),
+                    None => {}
+                }
             }
         }
         // `btn_cancel` runs `act_cancel`
         if self.form.act_cancel.enabled && self.ui.button(id!(btn_cancel)).clicked(actions) {
-            let refused = self.ds_entries_adapter.as_ref().map(|adapter| adapter.cancel()).and_then(Result::err);
-            if let Some(why) = refused {
-                self.ds_entries_error = Some(why);
+            // a row being changed in a grid is the grid's to save or forget
+            let in_grid = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).cancel_row(cx) && !self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
+            if !in_grid {
+                let refused = self.ds_entries_adapter.as_ref().map(|adapter| adapter.cancel()).and_then(Result::err);
+                if let Some(why) = refused {
+                    self.ds_entries_error = Some(why);
+                }
             }
         }
         self.sync_ui(cx);

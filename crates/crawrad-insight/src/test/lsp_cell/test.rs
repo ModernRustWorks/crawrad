@@ -52,10 +52,24 @@ fn the_arc_turns_once_every_nine_tenths_of_a_second() {
 fn lsp_cell_for_client_status() {
     let fallback = LspCell::down("lsp", "offline");
     assert_eq!(LspCell::for_client_status(&fallback, None, None), fallback);
-    let down = LspCell::for_client_status(&fallback, Some(("lsp", false, None)), None);
+    let down = LspCell::for_client_status(&fallback, Some(("lsp", false, None, None)), None);
     assert_eq!(down.phase, LspPhase::Failed);
     assert_eq!(down.detail, "exited");
-    let ready = LspCell::for_client_status(&fallback, Some(("lsp", true, None)), Some("note"));
+    let ready =
+        LspCell::for_client_status(&fallback, Some(("lsp", true, None, None)), Some("note"));
     assert_eq!(ready.phase, LspPhase::Ready);
     assert_eq!(ready.detail, "note");
+
+    let sick = |progress: Option<&str>| {
+        let why = Some("Failed to load workspaces.".to_string());
+        let client = Some(("lsp", true, progress.map(str::to_string), why));
+        LspCell::for_client_status(&fallback, client, None)
+    };
+    assert_eq!(sick(None).phase, LspPhase::Failed);
+    assert_eq!(sick(None).detail, "Failed to load workspaces.");
+    assert_eq!(
+        sick(Some("Fetching")).phase,
+        LspPhase::Busy,
+        "it tries again"
+    );
 }

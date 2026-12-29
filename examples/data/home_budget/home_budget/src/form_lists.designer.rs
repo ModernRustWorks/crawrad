@@ -954,6 +954,15 @@ impl App {
                 }
             }
             for request in std::mem::take(&mut self.form.ds_accounts.requests) {
+                // a row being changed in a grid is the grid's to save or forget
+                let in_grid = match request {
+                    DatasetRequest::Post => crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_accounts)).save_row(cx),
+                    DatasetRequest::Cancel => crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_accounts)).cancel_row(cx) && !self.ds_accounts_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify()),
+                    _ => false,
+                };
+                if in_grid {
+                    continue;
+                }
                 let Some(adapter) = self.ds_accounts_adapter.as_ref() else {
                     break;
                 };
@@ -987,6 +996,15 @@ impl App {
                 }
             }
             for request in std::mem::take(&mut self.form.ds_categories.requests) {
+                // a row being changed in a grid is the grid's to save or forget
+                let in_grid = match request {
+                    DatasetRequest::Post => crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_categories)).save_row(cx),
+                    DatasetRequest::Cancel => crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_categories)).cancel_row(cx) && !self.ds_categories_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify()),
+                    _ => false,
+                };
+                if in_grid {
+                    continue;
+                }
                 let Some(adapter) = self.ds_categories_adapter.as_ref() else {
                     break;
                 };
