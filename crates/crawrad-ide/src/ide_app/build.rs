@@ -710,30 +710,18 @@ impl IdeApp {
         cards.into_iter().flatten()
     }
 
-    /// Publishes the active project for other computers, with what is on the screen saved.
-    pub(super) fn publish_desktop(&mut self, cx: &mut Cx) {
+    /// Publishes the active project as `start` does it, with what is on the screen saved.
+    pub(super) fn publish_program(
+        &mut self,
+        cx: &mut Cx,
+        start: fn(&mut Publishing, Option<&std::path::Path>, Option<&std::path::Path>) -> String,
+    ) {
         if !self.prepare_build(cx) {
             return;
         }
         let (root, member) = (self.raiz(), self.active_member_folder());
-        self.status = Some(
-            self.publishing
-                .start_program(root.as_deref(), member.as_deref()),
-        );
-        self.sincronizar(cx);
-    }
-
-    /// **Publishes the active web project as a plain folder** (#156).
-    ///
-    /// Into `<project>/publish`, which is a place the person keeps, and not
-    /// `target/`, which `cargo clean` empties.
-    #[note("ide-app-build-ideapp-publish-web")]
-    pub(super) fn publish_web(&mut self, cx: &mut Cx) {
-        let (root, member) = (self.raiz(), self.active_member_folder());
-        self.status = Some(
-            self.publishing
-                .start_page(root.as_deref(), member.as_deref()),
-        );
+        let said = start(&mut self.publishing, root.as_deref(), member.as_deref());
+        self.status = Some(said);
         self.sincronizar(cx);
     }
 }

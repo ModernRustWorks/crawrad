@@ -2,6 +2,7 @@
 
 pub mod about;
 pub mod active_project;
+pub mod android_package;
 pub mod android_run;
 pub mod app_run;
 pub mod ask_path;

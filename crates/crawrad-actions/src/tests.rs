@@ -1086,6 +1086,7 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     // PUBLISHING a web project speaks of the project, not the form: the
     // page is what the build produced, and a browser project with no form
     // open publishes exactly the same folder (#156).
+    "project.publish_android",
     "project.publish_desktop",
     "project.publish_web",
     "project.run",

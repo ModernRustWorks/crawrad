@@ -6,6 +6,7 @@ fn with_no_project_there_is_nothing_to_publish() {
     let mut publishing = Publishing::default();
     assert_eq!(publishing.start_program(None, None), NO_PROJECT);
     assert_eq!(publishing.start_page(None, None), NO_PROJECT);
+    assert_eq!(publishing.start_phone(None, None), NO_PROJECT);
     assert!(publishing.card().is_none() && publishing.pump().is_none());
 }
 
