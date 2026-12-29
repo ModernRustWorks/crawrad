@@ -1861,6 +1861,28 @@ impl GridState {
         }
     }
 
+    /// The same columns over rows read again: what was typed and what was worked
+    /// out from the old rows goes, what the person arranged stays. `columns`
+    /// bring their lookups.
+    pub fn read_again(&mut self, source: &dyn datagrid::RowSource, columns: Vec<GridColumn>) {
+        for (column, new) in self.columns.iter_mut().zip(columns) {
+            column.lookup = new.lookup;
+        }
+        self.edit = None;
+        self.in_flight = None;
+        self.pending_check = None;
+        self.pending_button = None;
+        self.check_move = None;
+        self.seen_screen = None;
+        self.custom_texts.clear();
+        self.lookup_cache.clear();
+        self.seen_style_screen = None;
+        self.rule_styles.clear();
+        self.custom_styles.clear();
+        self.styles_asked = false;
+        self.writes_through(source);
+    }
+
     /// Sets whether the grid itself is read-only.
     ///
     /// Refuses in-cell editing and row insertion while keeping row selection,
@@ -2619,7 +2641,9 @@ impl GridState {
         };
         if let Err(message) = &written.result {
             let col = edit.texts.keys().next().copied().unwrap_or_default();
-            edit.error = Some((col, message.clone()));
+            // Under the cell it is the refusal that matters, not who refused.
+            let why = message.strip_prefix("backend error: ").unwrap_or(message);
+            edit.error = Some((col, why.to_string()));
             edit.ticket = None;
             if let Some(index) = edit.index {
                 self.rec_no = index;
@@ -3038,6 +3062,7 @@ impl GridState {
     #[note("grid-gridstate-footer")]
     fn footer(&self, screen: &datagrid::Screen) -> Footer {
         let mut position = match screen.total {
+            Some(0) => "No rows".to_string(),
             Some(total) => format!(
                 "Row {} of {}",
                 format_thousands_int(self.rec_no + 1),
@@ -3082,8 +3107,13 @@ impl GridState {
         let timing = match screen.busy {
             Some(busy) => match busy.ended {
                 Some(ended) => {
-                    let ms = ended.saturating_duration_since(busy.started).as_secs_f64() * 1000.0;
-                    format!("last page {:.1} ms", ms)
+                    // worth a word only when somebody waited for it
+                    let seconds = ended.saturating_duration_since(busy.started).as_secs_f64();
+                    if seconds < 1.0 {
+                        String::new()
+                    } else {
+                        format!("read in {seconds:.1} s")
+                    }
                 }
                 None => String::new(),
             },
@@ -3206,7 +3236,7 @@ impl GridState {
             .and_then(|e| e.error.as_ref())
             .and_then(|(c, message)| Some((self.position_of(*c)?, message.clone())));
         let status_text = if self.edit.is_some() {
-            "editing — Enter or row change saves, Esc undoes the row".to_string()
+            "editing — Enter saves, Esc undoes".to_string()
         } else {
             String::new()
         };

@@ -7,7 +7,7 @@
 //! writes it back the same way. Until the dataset opens there is nothing to
 //! read, and the value is `Null`.
 
-use crate::adapter::dataset::DatasetAdapter;
+use crate::adapter::dataset::{DatasetAdapter, Refusals};
 use crate::observable::Observable;
 use crawrad_ir::field::{FieldDescriptor, FieldDisplay, FieldType, FieldValue};
 
@@ -17,6 +17,7 @@ pub struct TypedField {
     descriptor: FieldDescriptor,
     display: FieldDisplay,
     value: Option<Observable<String>>,
+    refused: Refusals,
 }
 
 impl TypedField {
@@ -32,6 +33,7 @@ impl TypedField {
             descriptor,
             display: FieldDisplay::default(),
             value: None,
+            refused: Refusals::default(),
         }
     }
 
@@ -71,6 +73,7 @@ impl TypedField {
     /// writes that record's value.
     pub fn attach(&mut self, adapter: &DatasetAdapter) {
         self.value = Some(adapter.field_or_create(&self.descriptor.name));
+        self.refused = adapter.refusals();
     }
 
     /// The current record's value, typed; `Null` before the dataset opens.
@@ -98,8 +101,24 @@ impl TypedField {
     ///
     /// The dataset is not open, or `text` is not a value of the field's type.
     pub fn set_text(&self, text: &str) -> Result<(), String> {
-        let value = self.descriptor.parse(text)?;
-        self.set(&value)
+        match self.descriptor.parse(text) {
+            Ok(value) => self.set(&value),
+            Err(why) => Err(self.refuse(why)),
+        }
+    }
+
+    /// Why the text a control holds for this field was not kept, if it was
+    /// not: what a program writes beside the control. The record cannot be
+    /// saved while there is one; saving and cancelling clear it.
+    pub fn error(&self) -> Option<String> {
+        self.refused.why(&self.descriptor.name)
+    }
+
+    /// Refuses what a control holds for this field, for the reason `why`,
+    /// which it gives back.
+    pub fn refuse(&self, why: String) -> String {
+        self.refused.set(&self.descriptor.name, Some(why.clone()));
+        why
     }
 
     /// Writes `value` into the current record.
@@ -125,8 +144,10 @@ impl TypedField {
                 self.descriptor.name, self.descriptor.field_type
             ));
         }
+        self.refused.set(&self.descriptor.name, None);
         obs.set(value.to_transport_string());
-        Ok(())
+        // The table itself may refuse it
+        self.error().map_or(Ok(()), Err)
     }
 }
 

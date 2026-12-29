@@ -478,9 +478,12 @@ pub fn plan_with_prepass(
 }
 
 /// Generates missing `<form>.designer.rs` / `<form>.rs` files for sibling forms
-/// declared in `main.rs`/`lib.rs`, and refreshes any Makepad sibling
-/// `.designer.rs` whose `app_main!(App);` presence disagrees with
-/// `project_forms.main`.
+/// declared in `main.rs`/`lib.rs`, and brings the `.designer.rs` of the others up
+/// to date: this CrawRAD may write it differently from the one that did.
+///
+/// A sibling the program cannot do without stops the generation when it cannot be
+/// generated: one with a file missing, or the one that starts the program. Another
+/// keeps the file it has, for the form being edited is not to blame.
 fn complete_sibling_forms(
     dir: &Path,
     package: &str,
@@ -521,31 +524,43 @@ fn complete_sibling_forms(
             false
         };
 
-        if !missing_designer && !missing_user && !makepad_refresh {
-            continue;
-        }
-
+        let needed = missing_designer || missing_user || makepad_refresh;
         let form_path = dir.join("src").join(format!("{other}.crawform"));
-        let other_doc = Document::load(&form_path)
-            .map_err(|e| crawrad_codegen::Erro::Message(format!("form '{other}': {e:?}")))?;
+        let other_doc = match Document::load(&form_path) {
+            Ok(doc) => doc,
+            Err(_) if !needed => continue,
+            Err(e) => {
+                return Err(crawrad_codegen::Erro::Message(format!(
+                    "form '{other}': {e:?}"
+                )));
+            }
+        };
         let other_is_base = is_base_of_any(Some(dir), &other_doc);
         let other_bases = load_bases(Some(dir), &other_doc);
-        let other_files = generator
-            .generate_for_project(
-                &other_doc,
-                &crawrad_codegen::ProjectGeneration {
-                    crate_name: package,
-                    registry: catalog(),
-                    bases: &other_bases,
-                    is_base: other_is_base,
-                    project_forms,
-                    main_doc,
-                },
-            )
-            .map_err(|e| crawrad_codegen::Erro::Message(format!("form '{other}': {e}")))?;
+        let other_files = match generator.generate_for_project(
+            &other_doc,
+            &crawrad_codegen::ProjectGeneration {
+                crate_name: package,
+                registry: catalog(),
+                bases: &other_bases,
+                is_base: other_is_base,
+                project_forms,
+                main_doc,
+            },
+        ) {
+            Ok(files) => files,
+            Err(_) if !needed => continue,
+            Err(e) => {
+                return Err(crawrad_codegen::Erro::Message(format!(
+                    "form '{other}': {e}"
+                )));
+            }
+        };
 
         for file in other_files {
-            let wanted = (file.caminho == designer_rel && (missing_designer || makepad_refresh))
+            let old = || std::fs::read_to_string(&designer_path).unwrap_or_default();
+            let wanted = (file.caminho == designer_rel
+                && old().replace("\r\n", "\n") != file.conteudo.replace("\r\n", "\n"))
                 || (file.caminho == user_rel && missing_user);
             if wanted {
                 files.push(file);
@@ -681,7 +696,7 @@ fn refreshed_note(member: &Path) -> String {
 /// project would keep linking the checkout of the IDE that created it. On every
 /// generation the IDE refreshes the ones it owns, in the member manifest
 /// (`crawrad-runtime`, `crawrad-runtime-makepad`) and in the workspace root one
-/// folder above (`[patch.crates-io] makepad-platform`). Every other byte stays.
+/// folder above (`[patch.crates-io]`, `makepad-platform` and `makepad-draw`). Every other byte stays.
 ///
 /// Returns the manifests that exist but could not be read or written; a missing
 /// manifest is not a failure.
@@ -756,9 +771,17 @@ fn refresh_manifest_text(manifest_dir: &Path, text: &str) -> String {
         caminho_local_crate, manifest_path, patch_makepad_platform_at,
     };
     let slash = |p: &Path| p.display().to_string().replace('\\', "/");
-    let platform = patch_makepad_platform_at(manifest_dir)
+    let patches = patch_makepad_platform_at(manifest_dir);
+    let vendored = |name: &str| {
+        let line = patches
+            .lines()
+            .find(|l| l.split(' ').next() == Some(name))?;
+        path_value(line).map(|(s, e)| line[s..e].to_string())
+    };
+    // A project made before CrawRAD carried this crate has no line for it.
+    let has_draw = text
         .lines()
-        .find_map(|l| path_value(l).map(|(s, e)| l[s..e].to_string()));
+        .any(|l| l.trim_start().starts_with("makepad-draw"));
     let mut in_patch = false;
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
@@ -778,7 +801,7 @@ fn refresh_manifest_text(manifest_dir: &Path, text: &str) -> String {
                     &caminho_local_crate(name),
                 )))
             }
-            "makepad-platform" if in_patch => platform.clone(),
+            "makepad-platform" | "makepad-draw" if in_patch => vendored(name),
             _ => None,
         };
         match (wanted, path_value(line)) {
@@ -788,6 +811,16 @@ fn refresh_manifest_text(manifest_dir: &Path, text: &str) -> String {
                 out.push_str(&line[e..]);
             }
             _ => out.push_str(line),
+        }
+        if in_patch
+            && name == "makepad-platform"
+            && !has_draw
+            && let Some(path) = vendored("makepad-draw")
+        {
+            if !line.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push_str(&format!("makepad-draw = {{ path = \"{path}\" }}\n"));
         }
     }
     out

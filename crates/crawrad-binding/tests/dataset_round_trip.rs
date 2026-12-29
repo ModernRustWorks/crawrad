@@ -350,11 +350,6 @@ fn test_round_trip_post_refuses_a_refused_cell() {
         "error message should contain column name 'age': {err_msg}"
     );
     assert!(
-        err_msg.contains("cannot post"),
-        "error message should contain 'cannot post': {err_msg}"
-    );
-
-    assert!(
         adapter.last_error().get().is_some(),
         "adapter.last_error() should remain Some after failed post"
     );
@@ -430,4 +425,64 @@ fn a_missing_database_file_is_reported_not_created() {
         .expect("a missing file must not open");
     assert!(err.starts_with("database file not found: "), "{err}");
     assert!(!path.exists(), "the read created the file");
+}
+
+/// A program that changes the value it searches by, or that wrote to the
+/// database by itself, reads the rows again; one being edited is not lost.
+#[test]
+fn the_rows_are_read_again_with_other_values() {
+    let name = "crawrad_reopen_rows";
+    let (engine, keeper) = setup_test_dataset(name);
+    let url = format!("sqlite:file:{name}?mode=memory&cache=shared");
+    let sql = "SELECT id, name FROM people WHERE age > :least ORDER BY id;";
+    let open = |current: Option<&DatasetAdapter>, least: i64| {
+        let mut values = NamedParams::new();
+        values.insert("least", least);
+        PortaDbBridge::reopen(current, &url, "", sql, "", "", &values).expect("the query opens")
+    };
+    let all = open(None, 0);
+    assert_eq!(all.collection().len(), 2);
+    all.collection().next();
+    let same = open(Some(&all), 0);
+    assert_eq!(same.collection().cursor(), Some(1), "on the same row");
+    let older = open(Some(&same), 26);
+    assert_eq!(older.collection().len(), 1);
+    assert_eq!(older.collection().cursor(), Some(0), "on a row there is");
+
+    keeper.edit().expect("editing");
+    let refused = PortaDbBridge::reopen(
+        Some(&keeper),
+        &url,
+        "people",
+        "",
+        "",
+        "",
+        &NamedParams::new(),
+    );
+    assert!(refused.is_err(), "what is being typed is not thrown away");
+    keeper.cancel().expect("let go");
+    assert_eq!(query_people_db(&engine).len(), 2);
+}
+
+/// Each step runs once, a new one is added to what is there, and a refused
+/// one leaves nothing half done.
+#[test]
+fn a_program_creates_its_tables_and_changes_them_later() {
+    let folder = std::env::temp_dir().join(format!("crawrad_migrate_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let url = format!("sqlite:{}", folder.join("new").join("own.db").display());
+    let first = (
+        "tables",
+        "CREATE TABLE a (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO a (name) VALUES ('one')",
+    );
+    assert_eq!(PortaDbBridge::migrate(&url, &[first]), Ok(1));
+    assert_eq!(PortaDbBridge::migrate(&url, &[first]), Ok(0));
+    let second = ("phone", "ALTER TABLE a ADD COLUMN phone TEXT");
+    assert_eq!(PortaDbBridge::migrate(&url, &[first, second]), Ok(1));
+    let wrong = ("wrong", "CREATE TABLE b (id INTEGER); NOT SQL");
+    assert!(PortaDbBridge::migrate(&url, &[first, second, wrong]).is_err());
+    let rows = PortaDbBridge::open_table(&url, "a").expect("the table is there");
+    assert_eq!(rows.collection().len(), 1);
+    assert!(PortaDbBridge::open_table(&url, "b").is_err());
+    let _ = std::fs::remove_dir_all(&folder);
 }

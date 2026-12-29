@@ -671,8 +671,11 @@ impl CrawradScreenHostRef {
         let Some(mut inner) = self.borrow_mut() else {
             return false;
         };
-        // Esc closes an open list first, and the list hears it as input
-        if inner.state.slide_mode || inner.state.stack.is_empty() || crate::drop_list::is_open() {
+        if inner.state.slide_mode || inner.state.stack.is_empty() {
+            return false;
+        }
+        // Esc closes an open list, or undoes a row being changed, first: they hear it as input
+        if crate::drop_list::is_open() || crate::data_grid::takes_escape() {
             return false;
         }
         if inner.state.close_top(cx) {

@@ -209,6 +209,59 @@ impl SqlSource {
     /// paging work as on a table. The query is wrapped as a subquery: it is
     /// read, never spliced into anything that writes.
     pub fn open_sqlite_query(url: impl AsRef<str>, sql: &str) -> Result<Self, SourceError> {
+        Self::open_sqlite_query_with(url, sql, &NamedParams::new())
+    }
+
+    /// The rows of a Dataset: its `sql` when there is one, given `params`,
+    /// else its `table`, which can be edited. With a `filter` or an `order_by`
+    /// (SQL without `WHERE` and `ORDER BY`), those rows of the table, read only.
+    ///
+    /// # Errors
+    ///
+    /// The database, the table or the query cannot be read.
+    pub fn open_sqlite_dataset(
+        url: impl AsRef<str>,
+        table: &str,
+        sql: &str,
+        filter: &str,
+        order_by: &str,
+        params: &NamedParams,
+    ) -> Result<Self, SourceError> {
+        if !sql.trim().is_empty() || table.trim().is_empty() {
+            return Self::open_sqlite_query_with(url, sql, params);
+        }
+        let (filter, order_by) = (filter.trim(), order_by.trim());
+        if filter.is_empty() && order_by.is_empty() {
+            return Self::open_sqlite_table(url, table);
+        }
+        if !is_plain_identifier(table) {
+            return Err(SourceError::Backend(format!("invalid table name: {table}")));
+        }
+        let mut sql = format!("SELECT * FROM \"{table}\"");
+        if !filter.is_empty() {
+            sql.push_str(&format!(" WHERE ({filter})"));
+        }
+        if !order_by.is_empty() {
+            sql.push_str(&format!(" ORDER BY {order_by}"));
+        }
+        if filter.is_empty() {
+            Self::open_sqlite_query(url, &sql)
+        } else {
+            Self::open_sqlite_query_with(url, &sql, params)
+        }
+    }
+
+    /// [`open_sqlite_query`](Self::open_sqlite_query), giving `params` to the
+    /// `:names` of the query.
+    ///
+    /// # Errors
+    ///
+    /// The database or the query cannot be read.
+    pub fn open_sqlite_query_with(
+        url: impl AsRef<str>,
+        sql: &str,
+        params: &NamedParams,
+    ) -> Result<Self, SourceError> {
         let sql = sql.trim().trim_end_matches(';').trim();
         if sql.is_empty() {
             return Err(SourceError::Backend("the dataset has no SQL".to_string()));
@@ -220,7 +273,7 @@ impl SqlSource {
                 "CREATE TEMP TABLE \"{}\" AS SELECT * FROM ({sql})",
                 Self::QUERY_TABLE
             ),
-            &NamedParams::new(),
+            params,
         )?;
         let (columns, _) = source.read_columns(Self::QUERY_TABLE)?;
         source.table.columns = columns;

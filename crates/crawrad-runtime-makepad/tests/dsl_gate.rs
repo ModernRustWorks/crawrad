@@ -413,6 +413,12 @@ fn probe_canvas() {
     println!("{MARK_OK}");
 }
 
+/// The view a component keeps its parts in: a search by name on the component itself
+/// finds none of them (`parts::Closed`).
+fn inside<W: std::ops::Deref<Target = View>>(component: &W) -> &View {
+    component
+}
+
 /// The ListBox probe: the generated app's `CrawradListBox`, with BOTH row
 /// templates instanced — they are `PortalList` templates, applied only when a
 /// row is made (stage 3), so a wrong property inside them is only caught here.
@@ -428,7 +434,7 @@ fn probe_list_box() {
     let Some(list_box) = crawrad_runtime_makepad::list::CrawradListBox::new_main(&mut cx) else {
         panic!("the CrawradListBox was not found in the expanded DSL");
     };
-    let list = list_box.portal_list(id!(list));
+    let list = inside(&list_box).portal_list(id!(list));
     for template in [live_id!(row), live_id!(row_selected)] {
         let row = list.item(&mut cx, 0, template);
         assert!(
@@ -476,7 +482,7 @@ fn probe_check_list_box() {
     else {
         panic!("the CrawradCheckListBox was not found in the expanded DSL");
     };
-    let list = list_box.portal_list(id!(list));
+    let list = inside(&list_box).portal_list(id!(list));
     let row = list.item(&mut cx, 0, live_id!(row));
     assert!(!row.is_empty(), "the `row` template produced no widget");
     println!("{MARK_OK}");
@@ -497,7 +503,7 @@ fn probe_list_view() {
     else {
         panic!("the CrawradListView was not found in the expanded DSL");
     };
-    let list = list_view.portal_list(id!(list));
+    let list = inside(&list_view).portal_list(id!(list));
     for template in [live_id!(row), live_id!(row_selected)] {
         let row = list.item(&mut cx, 0, template);
         assert!(
@@ -558,7 +564,7 @@ fn probe_data_grid() {
     else {
         panic!("the CrawradDataGrid was not found in the expanded DSL");
     };
-    let list = data_grid.portal_list(id!(list));
+    let list = inside(&data_grid).portal_list(id!(list));
     let item = list.item(&mut cx, 0, live_id!(item));
     assert!(
         !item.is_empty(),

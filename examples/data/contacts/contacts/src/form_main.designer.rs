@@ -9,6 +9,7 @@ const _: &str = CRAWRAD_GENERATED_BY;
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
 use crate::form_main::FormMainData;
+use portadb_crawrad::Reading as DatasetReading;
 use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 // This file is EMITTED VERBATIM into the user's project. Everything in it —
@@ -677,6 +678,8 @@ pub struct App {
     pub form: FormMain,
     #[rust(true)]
     pub initial_sync: bool,
+    #[rust]
+    pub dst1_reading: Option<DatasetReading>,
     /// Who had the keyboard when the form was last told of it.
     #[rust]
     pub crawrad_active: Option<String>,
@@ -691,12 +694,16 @@ pub struct App {
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
         self.place_controls(cx);
+        let dst1_just_opened = self.form.dst1.follow(&self.form.conn1.url, &mut self.dst1_reading);
+        if dst1_just_opened {
+            self.grid1_opened = false;
+        }
         self.ui.widget(id!(grid1)).set_visible(cx, self.form.grid1.visible);
         crawrad_runtime_makepad::enabled::apply(cx, &self.ui, id!(grid1), self.form.grid1.enabled);
         self.ui.widget(id!(grid1_dim)).set_visible(cx, self.form.grid1.visible && !self.form.grid1.enabled);
         if !self.grid1_opened {
             self.grid1_opened = true;
-            let (source, columns) = match datagrid_sql::SqlSource::open_sqlite_query(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!("CARGO_MANIFEST_DIR")), &self.form.dst1.sql) {
+            let (source, columns) = match datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!("CARGO_MANIFEST_DIR")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params) {
                 Ok(source) => {
                     let columns = crawrad_runtime::grid::GridColumn::from_schema_and_design(datagrid::RowSource::schema(&source), &[]);
                     (std::sync::Arc::new(source) as std::sync::Arc<dyn datagrid::RowSource>, columns)
@@ -706,7 +713,7 @@ impl App {
                     Vec::new(),
                 ),
             };
-            crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_source(cx, source, columns);
+            crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).read_again(cx, source, columns);
             crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_row_height(self.form.grid1.default_row_height as f64);
             crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_group_bar(cx, self.form.grid1.group_bar);
         }
@@ -774,7 +781,7 @@ impl Default for FormMain {
             base: FormBase::new("Contacts", 640.0, 420.0),
             sqlite1: portadb_crawrad::SqliteProvider::default(),
             conn1: portadb_crawrad::Connection { provider: "sqlite1".to_string(), url: "sqlite:contacts.db".to_string(), max_connections: 10, connect_timeout: 30000, connected: false },
-            dst1: portadb_crawrad::Dataset { connection: "conn1".to_string(), table: "".to_string(), sql: "SELECT name, email, city FROM contacts ORDER BY name".to_string(), active: false },
+            dst1: portadb_crawrad::Dataset { connection: "conn1".to_string(), table: "".to_string(), sql: "SELECT name, email, city FROM contacts ORDER BY name".to_string(), filter: "".to_string(), order_by: "".to_string(), active: false, auto_edit: true, ..Default::default() },
             grid1: Grid { left: 24.0, top: 64.0, width: 592.0, height: 280.0,
 visible: true,
     enabled: true,
@@ -830,8 +837,8 @@ impl AppMain for App {
             self.sync_ui(cx);
         }
         if crawrad_runtime_makepad::dialogs::handle_dialog_key(cx, &self.ui.view(id!(crawrad_message_dialog)), event) {
-            // A key answered the dialog: run the action pass now, so a
-            // MessageDialog's answer reaches `modal_result`/`OnClose`
+            // An open box takes what the person does. Its answer: a
+            // MessageDialog's reaches `modal_result`/`OnClose` in this pass
             self.handle_actions(cx, &[]);
             return;
         }

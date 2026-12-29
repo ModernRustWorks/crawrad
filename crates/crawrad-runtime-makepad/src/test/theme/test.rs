@@ -423,3 +423,30 @@ fn the_outline_of_a_field_is_whole_in_every_state() {
         }
     }
 }
+
+/// Makepad reads a theme from the top: a token used above its own line has no
+/// value, and what it paints vanishes. Every field of a light form lost its outline
+/// that way. Its widgets also name tokens, and both themes have to hold them all.
+#[test]
+fn every_token_of_a_theme_exists_before_it_is_used() {
+    let tokens = |theme: &'static str| {
+        let mut known: Vec<&str> = Vec::new();
+        for line in theme.lines().map(|line| line.split("//").next().unwrap()) {
+            let (name, value) = match line.trim().strip_prefix("pub ") {
+                Some(rest) => rest.split_once(['=', ':']).unwrap(),
+                None => ("", line),
+            };
+            for used in value.split(|c: char| !c.is_ascii_alphanumeric() && c != '_') {
+                let token = used.starts_with("THEME_") || used.starts_with("CRAWRAD_");
+                assert!(!token || known.contains(&used), "{used} in `{line}`");
+            }
+            known.push(name.trim());
+        }
+        known.sort_unstable();
+        known.dedup();
+        known
+    };
+    let dark = tokens(include_str!("../../theme_dark.rs"));
+    let light = tokens(include_str!("../../theme_light.rs"));
+    assert_eq!(dark, light);
+}

@@ -1,6 +1,6 @@
 //! The gate itself, plus the proof it can go red and that it still sees.
 
-use super::{PATCHES, STAMP, scan};
+use super::{DRAW_PATCHES, PATCHES, STAMP, scan};
 use std::path::{Path, PathBuf};
 
 fn vendor_dir() -> PathBuf {
@@ -16,7 +16,7 @@ fn vendor_dir() -> PathBuf {
 /// opening a window.
 #[test]
 fn the_vendored_makepad_still_carries_every_patch() {
-    let found = scan(&vendor_dir());
+    let found = scan(&vendor_dir(), PATCHES);
     assert!(
         found.lost.is_empty(),
         "the vendored makepad lost {} patch(es):\n  {}\n\n\
@@ -35,7 +35,7 @@ fn the_vendored_makepad_still_carries_every_patch() {
 /// is the state this gate was written to end.
 #[test]
 fn the_vendored_tree_names_the_fork_commit_it_came_from() {
-    let found = scan(&vendor_dir());
+    let found = scan(&vendor_dir(), PATCHES);
     assert!(
         found.stamp.is_none(),
         "{}\n\nWrite it: see {STAMP} in `vendor/makepad-platform`.",
@@ -71,7 +71,7 @@ fn the_gate_notices_a_patch_that_was_dropped() {
     }
     std::fs::copy(real.join(STAMP), temp.join(STAMP)).expect("copying the stamp");
 
-    let found = scan(&temp);
+    let found = scan(&temp, PATCHES);
     let _ = std::fs::remove_dir_all(&temp);
 
     assert!(
@@ -106,4 +106,15 @@ fn the_gate_is_looking_at_a_tree_that_is_really_there() {
             source.len()
         );
     }
+}
+
+/// The second crate carried with fixes: its patch, its stamp, and a gate that sees.
+#[test]
+fn the_vendored_draw_crate_carries_its_patch() {
+    let dir = vendor_dir().with_file_name("makepad-draw");
+    let found = scan(&dir, DRAW_PATCHES);
+    assert!(found.lost.is_empty(), "{:?}", found.lost);
+    assert!(found.stamp.is_none(), "{:?}", found.stamp);
+    // The platform's tree has none of it.
+    assert_eq!(scan(&vendor_dir(), DRAW_PATCHES).lost.len(), 1);
 }

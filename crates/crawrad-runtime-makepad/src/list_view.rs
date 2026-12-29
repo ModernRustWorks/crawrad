@@ -5,6 +5,7 @@
 //! Virtualization is handled via Makepad's `PortalList`.
 
 use crate::pagination::LoadMore;
+use crate::parts::Closed;
 use makepad_widgets::*;
 
 live_design! {
@@ -217,6 +218,10 @@ pub struct CrawradListView {
     pub visible: bool,
     #[deref]
     view: View,
+    /// What a search from outside finds in here: nothing (`crate::parts`).
+    #[find]
+    #[rust]
+    parts: Closed,
     #[rust]
     items: Vec<ListViewItem>,
     #[rust]

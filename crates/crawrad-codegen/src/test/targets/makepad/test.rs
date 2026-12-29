@@ -1262,6 +1262,11 @@ fn the_makepad_form_takes_its_color_and_window_state() {
         designer.contains("pub crawrad_window_placed: bool,"),
         "{designer}"
     );
+    // One condition, or clippy refuses the program (#539)
+    assert!(
+        designer.contains("(e) = event && !self.crawrad_window_placed {"),
+        "{designer}"
+    );
 }
 
 /// `RememberWindow`: the memory of the window is asked before `WindowState` and

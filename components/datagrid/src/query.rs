@@ -124,6 +124,31 @@ impl Query {
         }
     }
 
+    /// This query with its groups leading the sort: the order its rows come in.
+    pub fn in_group_order(&self) -> Query {
+        let mut seen = HashSet::new();
+        let mut sort = Vec::with_capacity(self.group_by.len() + self.sort.len());
+        for group in &self.group_by {
+            if seen.insert(group.column.clone()) {
+                sort.push(SortKey {
+                    column: group.column.clone(),
+                    order: Order::Asc,
+                    nulls: Nulls::First,
+                });
+            }
+        }
+        for key in &self.sort {
+            if !self.group_by.is_empty() && !seen.insert(key.column.clone()) {
+                continue;
+            }
+            sort.push(key.clone());
+        }
+        Query {
+            sort,
+            ..self.clone()
+        }
+    }
+
     /// Returns a copy of the query with its filter scoped within the specified group column values.
     ///
     /// For each `(column, value)` pair:

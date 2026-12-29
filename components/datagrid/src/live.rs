@@ -261,6 +261,19 @@ impl LiveRows {
         self.screen != old
     }
 
+    /// Keeps showing what `old` showed until this one has read its rows: the
+    /// screen does not go blank when a source is read again.
+    pub fn stand_in_for(&mut self, old: &LiveRows) {
+        self.screen = Screen {
+            pending: self.screen.pending,
+            busy: None,
+            error: None,
+            distinct: None,
+            written: None,
+            ..old.screen.clone()
+        };
+    }
+
     /// Returns the current screen snapshot.
     pub fn screen(&self) -> &Screen {
         &self.screen

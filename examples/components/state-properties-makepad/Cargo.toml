@@ -5,3 +5,4 @@ default-members = ["state_properties"]
 
 [patch.crates-io]
 makepad-platform = { path = "../../../vendor/makepad-platform" }
+makepad-draw = { path = "../../../vendor/makepad-draw" }

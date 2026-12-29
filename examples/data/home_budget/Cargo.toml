@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["home_budget"]
+default-members = ["home_budget"]
+
+[patch.crates-io]
+makepad-platform = { path = "../../../vendor/makepad-platform" }
+makepad-draw = { path = "../../../vendor/makepad-draw" }

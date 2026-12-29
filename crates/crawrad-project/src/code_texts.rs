@@ -4,10 +4,13 @@
 //! is the record of the text: its key and its English are read from the user's
 //! files, so Translations lists a new text as soon as the file is saved.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
+
+use crate::kept_read::KeptRead;
 
 /// The function of the generated `locales` module that says a text.
 const SAY: &str = "say";
@@ -16,10 +19,20 @@ const SAY: &str = "say";
 /// `None` is a name given to two different texts, which says neither.
 type Names = BTreeMap<String, Option<String>>;
 
+thread_local! {
+    /// The texts of the project asked last, kept while its sources do not change.
+    static KEPT: RefCell<KeptRead<Vec<(String, String)>>> = const { RefCell::new(KeptRead::new()) };
+}
+
 /// The `(key, English)` of every text said in the project's own `.rs`, sorted by
 /// key. A key said twice keeps the first English found.
 pub fn read(project_dir: &Path) -> Vec<(String, String)> {
-    let sources: Vec<TokenStream> = user_sources(&project_dir.join("src"))
+    let files = user_sources(&project_dir.join("src"));
+    KEPT.with_borrow_mut(|kept| kept.of(files, texts_of))
+}
+
+fn texts_of(files: &[PathBuf]) -> Vec<(String, String)> {
+    let sources: Vec<TokenStream> = files
         .iter()
         .filter_map(|file| std::fs::read_to_string(file).ok()?.parse().ok())
         .collect();

@@ -416,3 +416,24 @@ fn the_exe_says_the_version_of_the_project() {
     assert_eq!(read(), "1 ICON \"mine.ico\"\n");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The dialog opens with the icon it was given, not saved yet; a file that is no
+/// icon leaves the project's, and says why.
+#[test]
+fn the_dialog_opens_with_the_icon_given() {
+    let tmp = std::env::temp_dir().join(format!("crawrad-opt-open-{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    std::fs::write(tmp.join("Cargo.toml"), "[package]\nname = \"my_app\"\n").unwrap();
+    let mine = tmp.join("mine.ico");
+    std::fs::write(&mine, DEFAULT_ICON).unwrap();
+
+    let (st, _) = open_dialog(&tmp, Some(mine.clone()));
+    assert_eq!(st.pending_icon, Some(IconSource::File(mine)));
+    assert_eq!(st.error, None);
+
+    let (st, shown) = open_dialog(&tmp, Some(tmp.join("Cargo.toml")));
+    assert_eq!((st.pending_icon, shown), (None, DEFAULT_ICON.to_vec()));
+    assert!(st.error.is_some());
+
+    let _ = std::fs::remove_dir_all(&tmp);
+}

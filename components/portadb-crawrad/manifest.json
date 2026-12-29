@@ -555,7 +555,6 @@
       "visual": false,
       "children": "collection",
       "item_class": "Field",
-      "private_state": false,
       "targets": ["*"],
       "provides": ["DbDataset", "DbRowSource"],
       "doc": "**The dataset that ordinary UI components bind to.**\n\nIt is the layer between a database connection and ordinary components\n(ADR 0041: there are no special DB controls — standard controls like an Edit\nor a Grid bind directly to a dataset).\n\n`table` and `sql` are mutually exclusive data sources, matching\n`portadb::DatasetSource`: specifying a `table` creates an editable,\nCRUD-capable dataset, whereas providing an `sql` query creates a read-only\ndataset.\n\nLike every component in this crate, this struct represents the designer\n**state**, not the runtime engine: it stores what the user configured in the\ndesigner without executing database operations.",
@@ -603,18 +602,57 @@
           "doc": "A custom SQL query that provides a read-only dataset.\n\nWhen set instead of [`table`](Self::table), the dataset executes this query\nin read-only mode."
         },
         {
+          "key": "filter",
+          "display": "Filter",
+          "category": "behavior",
+          "kind": "text",
+          "default": "",
+          "doc": "Which rows of the [`table`](Self::table) are shown: a condition in SQL,\nwithout `WHERE`, such as `day >= :start AND day < :end`. The values come\nfrom [`set_param`](Self::set_param). Empty shows them all."
+        },
+        {
+          "key": "order_by",
+          "display": "OrderBy",
+          "category": "behavior",
+          "kind": "text",
+          "default": "",
+          "doc": "The order of the rows of the [`table`](Self::table): columns in SQL,\nwithout `ORDER BY`, such as `day DESC, id`. Empty is the primary key."
+        },
+        {
           "key": "active",
           "display": "Active",
           "category": "behavior",
           "kind": "bool",
           "default": false,
           "doc": "**The designer asks for an active dataset, it does not open it.**\n\nFollowing the same reasoning as [`Connection::connected`], toggling this\nflag in the designer records the desired state without opening live\ndatabase cursors at design time."
+        },
+        {
+          "key": "auto_edit",
+          "display": "AutoEdit",
+          "category": "behavior",
+          "kind": "bool",
+          "default": true,
+          "doc": "Typing in a control bound to this dataset, or in a cell of its grid, starts\nchanging the record by itself.\n\nOff, the controls take no typing until the code calls\n[`edit`](Self::edit) or an Action with the Edit operation runs."
         }
       ],
       "events": [
         {
+          "name": "on_new_record",
+          "display": "OnNewRecord",
+          "signature": "fn(&mut self)"
+        },
+        {
           "name": "on_after_post",
           "display": "OnAfterPost",
+          "signature": "fn(&mut self)"
+        },
+        {
+          "name": "on_after_delete",
+          "display": "OnAfterDelete",
+          "signature": "fn(&mut self)"
+        },
+        {
+          "name": "on_data_change",
+          "display": "OnDataChange",
           "signature": "fn(&mut self)"
         },
         {

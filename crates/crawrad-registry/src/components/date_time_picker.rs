@@ -14,7 +14,7 @@ pub fn date_time_picker() -> ComponentDesc {
         props: [
             Props::readonly(false),
             Props::date_time_picker_kind("dtkDate"),
-            Props::date_time_value("2000-01-01"),
+            Props::date_time_value("2000-01-01").bindable(),
             Props::min_date(""),
             Props::max_date(""),
             Props::slint_border_radius(4),

@@ -1,0 +1,11 @@
+# This directory is materialized from the CrawRAD fork of makepad, as
+# `vendor/makepad-platform` is: see its CRAWRAD-FORK.toml for the steps. Here
+# `draw/src/` of the fork is copied over `src/`; `Cargo.toml` stays as published.
+#
+# `vendored_makepad_gate` in crawrad-doc fails when a patch goes missing.
+
+repo = "https://github.com/ModernRustWorks/makepad"
+branch = "crawrad/1.0.0"
+commit = "74fb7e59d870eb445822d54dad3eccaa1e3a88d3"
+upstream_tag = "1.0.0"
+crate_version = "1.0.0"

@@ -16,6 +16,7 @@ use crate::drop_list::{TOUCH_TARGET, is_phone};
 use crate::events::ClickRecord;
 use crate::faces::Face;
 use crate::pagination::LoadMore;
+use crate::parts::Closed;
 use crate::press_travel::PressTravel;
 use crate::screens::ScreenPlatform;
 use makepad_widgets::*;
@@ -163,6 +164,10 @@ pub struct CrawradListBox {
     pub visible: bool,
     #[deref]
     view: View,
+    /// What a search from outside finds in here: nothing (`crate::parts`).
+    #[find]
+    #[rust]
+    parts: Closed,
     /// The text at the right end of a row — a count, a shortcut.
     #[live]
     draw_detail: DrawText,

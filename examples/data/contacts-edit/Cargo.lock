@@ -157,6 +157,7 @@ version = "0.1.0"
 dependencies = [
  "crawrad-ir",
  "crawrad-note",
+ "datagrid",
  "portadb",
  "serde",
  "tokio",
@@ -225,6 +226,7 @@ name = "crawrad-os"
 version = "0.1.0"
 dependencies = [
  "crawrad-note",
+ "libc",
  "windows-sys",
 ]
 
@@ -236,6 +238,7 @@ dependencies = [
  "crawrad-component",
  "crawrad-ir",
  "crawrad-note",
+ "crawrad-os",
  "datagrid",
  "rfd",
  "thiserror",
@@ -600,8 +603,6 @@ dependencies = [
 [[package]]
 name = "makepad-draw"
 version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de6d007a4364deadfe250732712516c7f9d1e31ebb9484c9051fa6c41bd0ff03"
 dependencies = [
  "ab_glyph_rasterizer",
  "fxhash",
@@ -1158,6 +1159,7 @@ version = "0.1.0"
 dependencies = [
  "crawrad-component",
  "crawrad-component-derive",
+ "portadb-core",
 ]
 
 [[package]]

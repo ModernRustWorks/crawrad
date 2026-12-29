@@ -33,6 +33,32 @@ impl Migration {
     }
 }
 
+/// The moment, as `YYYY-MM-DDTHH:MM:SSZ`.
+fn utc_now() -> String {
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    utc_text(since.map_or(0, |d| d.as_secs()))
+}
+
+/// `seconds` since 1970 as `YYYY-MM-DDTHH:MM:SSZ`.
+fn utc_text(seconds: u64) -> String {
+    // years counted from March of the year 0, so the leap day is the last one
+    let days = seconds / 86_400 + 719_468;
+    let (era, day_of_era) = (days / 146_097, days % 146_097);
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let from_march = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * from_march + 2) / 5 + 1;
+    let month = if from_march < 10 {
+        from_march + 3
+    } else {
+        from_march - 9
+    };
+    let year = year_of_era + era * 400 + u64::from(month <= 2);
+    let (hour, minute, second) = (seconds / 3_600 % 24, seconds / 60 % 60, seconds % 60);
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
 /// Transactional migration runner managing version history and schema evolution.
 #[derive(Default, Clone, Debug)]
 pub struct Migrator {
@@ -101,7 +127,7 @@ impl Migrator {
                 tx.execute(m.up, &params![]).await?;
 
                 // Record applied migration
-                let now = "2026-09-16T19:00:00Z";
+                let now = utc_now();
                 tx.execute(
                     "INSERT INTO _dataengine_migrations (version, name, applied_at) VALUES (:version, :name, :applied_at);",
                     &params![
@@ -164,3 +190,7 @@ impl Migrator {
         Ok(Some(latest_version))
     }
 }
+
+#[cfg(test)]
+#[path = "test/migration/test.rs"]
+mod tests;

@@ -134,6 +134,23 @@ fn append_failure(
     }
 }
 
+/// What cargo works on in `dir`: `package` when one is asked for, else the package
+/// of the folder.
+fn working_on(dir: &Path, package: Option<&str>) -> String {
+    let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).unwrap_or_default();
+    let mut lines = manifest.lines().map(str::trim);
+    let own = lines
+        .by_ref()
+        .find(|line| *line == "[package]")
+        .and_then(|_| lines.find_map(|line| line.strip_prefix("name")))
+        .and_then(|line| line.trim_start().strip_prefix('='))
+        .map(|name| name.trim().trim_matches('"').to_string());
+    package
+        .map(str::to_string)
+        .or(own)
+        .unwrap_or_else(|| "the workspace".to_string())
+}
+
 #[note("cargo-tool-run")]
 pub fn run(dir: &Path, args: &Value) -> Result<(Value, String, bool), String> {
     let command = subcommand(args);
@@ -141,7 +158,12 @@ pub fn run(dir: &Path, args: &Value) -> Result<(Value, String, bool), String> {
         .get("release")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let argv = run_args(command, release);
+    let package = nonempty(args, "package");
+    let mut argv = run_args(command, release);
+    if let Some(package) = package {
+        argv.extend(["-p".to_string(), package.to_string()]);
+    }
+    let project = working_on(dir, package);
     let arg_refs: Vec<&str> = argv.iter().map(String::as_str).collect();
     let output = cargo(dir, &arg_refs).map_err(|e| format!("Failed to run cargo: {e}"))?;
     let success = output.status.success();
@@ -161,10 +183,11 @@ pub fn run(dir: &Path, args: &Value) -> Result<(Value, String, bool), String> {
         "diagnostics_count": diagnostics_count,
         "test_output": test_output,
         "stderr": stderr,
+        "project": project,
         "directory": dir.display().to_string()
     });
     let said = append_failure(
-        format!("cargo {command} finished with exit code {code}"),
+        format!("cargo {command} of {project} finished with exit code {code}"),
         success,
         &diagnostics,
         &combined,
@@ -229,15 +252,17 @@ pub fn check(dir: &Path) -> Ran {
     let summaries: Vec<Value> = diagnostics.iter().map(summary).collect();
     let (success, n) = (out.status.success(), diagnostics.len());
     let stderr = String::from_utf8_lossy(&out.stderr);
+    let project = working_on(dir, None);
     let answer = json!({
         "success": success,
+        "project": project,
         "exit_code": out.status.code().unwrap_or(-1),
         "diagnostics": diagnostics,
         "diagnostics_count": n,
         "raw_stderr": stderr,
     });
     let said = append_failure(
-        format!("cargo check finished (diagnostics: {n}, success: {success})."),
+        format!("cargo check of {project} finished (diagnostics: {n}, success: {success})."),
         success,
         &summaries,
         &stderr,
@@ -257,8 +282,10 @@ pub fn build(dir: &Path, args: &Value) -> Ran {
     let test_output = non_json_output(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
     let combined = failure_output(&test_output, &stderr);
+    let project = working_on(dir, None);
     let answer = json!({
         "success": success,
+        "project": project,
         "exit_code": code,
         "diagnostics": diagnostics,
         "diagnostics_count": diagnostics_count,
@@ -266,7 +293,7 @@ pub fn build(dir: &Path, args: &Value) -> Ran {
         "stderr": stderr,
     });
     let said = append_failure(
-        format!("cargo build finished with exit code {code}."),
+        format!("cargo build of {project} finished with exit code {code}."),
         success,
         &diagnostics,
         &combined,
@@ -280,8 +307,10 @@ pub fn diagnostics(dir: &Path) -> Ran {
         cargo(dir, check_args()).map_err(|e| format!("Failed to collect diagnostics: {e}"))?;
     let diagnostics: Vec<Value> = compiler_messages(&out.stdout).iter().map(summary).collect();
     let n = diagnostics.len();
-    let answer = json!({ "diagnostics": diagnostics, "count": n });
-    Ok((answer, format!("Collected {n} compiler diagnostics."), true))
+    let project = working_on(dir, None);
+    let answer = json!({ "project": project, "diagnostics": diagnostics, "count": n });
+    let said = format!("Collected {n} compiler diagnostics of {project}.");
+    Ok((answer, said, true))
 }
 
 #[note("cargo-tool-dependencies")]

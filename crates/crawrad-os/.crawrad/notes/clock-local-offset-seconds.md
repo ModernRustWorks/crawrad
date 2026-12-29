@@ -14,8 +14,7 @@ Returns current local time offset from UTC in seconds.
 
 Returns the current local time offset from UTC in seconds (east of UTC is positive).
 
-On Windows, queries `GetLocalTime` and `GetSystemTime` and rounds the difference to the nearest minute.
-On other platforms, returns 0.
+Rounded to the nearest minute.
 
 # Examples
 

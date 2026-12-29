@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use crawrad_os::process::CargoCall;
 
 use crate::background_card::STOPPED;
-use crate::web_run::{PUBLISH_MARKER, Step, clear_destination, copy_dir_all, metadata};
+use crate::web_run::{
+    PUBLISH_MARKER, Step, check_destination, clear_destination, copy_dir_all, metadata,
+};
 use crate::workspace::CargoPackage;
 
 /// The folder beside the program where it finds its fonts, as Makepad is told to look.
@@ -79,7 +81,7 @@ pub fn publish(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Published, String> {
     let dist = member.join("dist");
-    clear_destination(&dist)?;
+    check_destination(&dist)?;
     let about = metadata(CargoCall::new(["metadata", "--format-version", "1"], root))?;
     let own = about.packages.iter().find(|one| one.name == package);
     let own = own.ok_or_else(|| format!("{package} is not in this workspace"))?;
@@ -100,6 +102,7 @@ pub fn publish(
     if !built(package).is_file() {
         return Err(format!("{package} has no program to publish"));
     }
+    clear_destination(&dist)?;
 
     // The path as the system writes it, whatever way the project was opened
     let folder: PathBuf = dist.join(package).components().collect();

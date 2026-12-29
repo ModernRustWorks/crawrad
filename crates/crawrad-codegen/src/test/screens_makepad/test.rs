@@ -238,3 +238,46 @@ fn the_window_does_not_get_smaller_than_the_form_says() {
     );
     assert!(limited.contains("caption::make_room(cx, &self.ui, dvec2(500.0, 300.0));"));
 }
+
+/// **A form shown over another does not place the window**, which is the other's:
+/// opening it moved the program back to the middle of the monitor.
+#[test]
+fn only_the_form_that_owns_the_window_places_it() {
+    let project_forms = ProjectForms {
+        forms: vec!["form_main".to_string(), "form_order".to_string()],
+        main: "form_main".to_string(),
+    };
+    let designer = |name: &str, state: &str| {
+        let mut doc = make_form(name, 390.0, 300.0);
+        let props = &mut doc.node_mut(name).unwrap().props;
+        for (key, value) in [("position", "poScreenCenter"), ("window_state", state)] {
+            props.insert(key.to_string(), crawrad_ir::Value::Enum(value.to_string()));
+        }
+        let main_doc = make_form("form_main", 390.0, 300.0);
+        GeradorMakepad
+            .generate_for_project(
+                &doc,
+                &ProjectGeneration {
+                    crate_name: "small_app",
+                    registry: &Registry::builtin(),
+                    bases: &[],
+                    is_base: false,
+                    project_forms: &project_forms,
+                    main_doc: (name != "form_main").then_some(&main_doc),
+                },
+            )
+            .expect("generates")
+            .into_iter()
+            .find(|f| f.caminho.to_string_lossy().ends_with(".designer.rs"))
+            .expect("the designer")
+            .conteudo
+    };
+    let main = designer("form_main", "wsMaximized");
+    assert!(main.contains("window::centre(") && main.contains("CxOsOp::MaximizeWindow"));
+
+    let over = designer("form_lists", "wsMaximized");
+    assert!(
+        !over.contains("window::centre(") && !over.contains("CxOsOp::MaximizeWindow"),
+        "{over}"
+    );
+}

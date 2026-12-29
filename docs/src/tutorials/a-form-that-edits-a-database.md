@@ -160,4 +160,7 @@ The row is gone from the database, and the Grid is back to eight rows.
 
 The finished project is in `examples/data/contacts-edit` in the CrawRAD repository.
 
+Dates, choices, a search, a question before deleting: see
+[Work with the records of a Dataset](../how-to/work-with-a-dataset.md).
+
 **Next:** [Publishing your app for the web](publishing-your-app-for-the-web.md).

@@ -433,7 +433,7 @@ impl McpServer {
             }
             _ => {}
         }
-        let cargo = app.host.cargo_root().or_else(|| app.raiz());
+        let cargo = app.active_member_folder();
         if let Some(a) = project_tool::dispatch_workspace(name, app.project_folder(), args)
             .or_else(|| run_tool::dispatch_build(name, cargo, args))
         {

@@ -33,6 +33,10 @@ const NETWORK_DB_SCHEMES: &[&str] = &[
 pub enum Rule {
     Overlap,
     OutsideParent,
+    /// A control bound to something that is not a Dataset of the form.
+    LostData,
+    /// A component called as a part of the window or of a dialog is.
+    TakenName,
     Contrast,
     TabOrder,
     NoOnClick,
@@ -54,6 +58,8 @@ impl Rule {
         match self {
             Self::Overlap => "Overlap",
             Self::OutsideParent => "Outside parent",
+            Self::LostData => "Data source",
+            Self::TakenName => "Name taken",
             Self::Contrast => "Contrast",
             Self::TabOrder => "Tab order",
             Self::NoOnClick => "No OnClick",
@@ -65,11 +71,43 @@ impl Rule {
         }
     }
 
-    /// Controls that hide each other are errors; the rest are warnings.
+    /// Controls that hide each other, and one whose data never comes, are errors;
+    /// the rest are warnings.
     pub fn is_error(self) -> bool {
-        matches!(self, Self::Overlap | Self::OutsideParent)
+        matches!(
+            self,
+            Self::Overlap | Self::OutsideParent | Self::LostData | Self::TakenName
+        )
     }
 }
+
+/// The names a program's window and its message box already use.
+const WINDOW_PARTS: [&str; 24] = [
+    "body",
+    "caption_bar",
+    "caption_label",
+    "close",
+    "dlg_body",
+    "dlg_box",
+    "dlg_btn_cancel",
+    "dlg_btn_no",
+    "dlg_btn_yes",
+    "dlg_footer",
+    "dlg_header",
+    "dlg_icon",
+    "dlg_title",
+    "fullscreen",
+    "label",
+    "max",
+    "min",
+    "tooltip_label",
+    "web_fullscreen",
+    "web_xr",
+    "window",
+    "window_menu",
+    "windows_buttons",
+    "xr_on",
+];
 
 /// The one-click fix of a finding.
 #[derive(Debug, Clone, PartialEq)]
@@ -192,6 +230,8 @@ pub fn check_for(
     for id in doc.in_paint_order() {
         let Some(n) = doc.node(&id) else { continue };
         c.outside(n, &mut out);
+        c.lost_data(n, &mut out);
+        c.taken_name(n, &mut out);
         c.contrast(n, &mut out);
         c.click(n, &mut out);
         c.label_link(n, &mut out);
@@ -298,6 +338,42 @@ impl Checker<'_> {
                 rect,
             }),
         });
+    }
+
+    /// A binding whose Dataset is not in the form: the program shows nothing there.
+    fn lost_data(&self, n: &Node, out: &mut Vec<Finding>) {
+        let lost = n.bindings.values().find(|b| {
+            self.doc
+                .node(&b.source)
+                .is_none_or(|source| source.class != "Dataset")
+        });
+        if let Some(binding) = lost {
+            out.push(Finding {
+                rule: Rule::LostData,
+                nodes: vec![n.id.clone()],
+                prop: None,
+                text: format!(
+                    "{} shows data of `{}`, which is not a Dataset of this form",
+                    n.name(),
+                    binding.source
+                ),
+                fix: None,
+            });
+        }
+    }
+
+    /// The program looks its components up by name, and the window comes first: a
+    /// button called `close` was the X of the title bar.
+    fn taken_name(&self, n: &Node, out: &mut Vec<Finding>) {
+        if WINDOW_PARTS.contains(&n.name()) {
+            out.push(Finding {
+                rule: Rule::TakenName,
+                nodes: vec![n.id.clone()],
+                prop: None,
+                text: format!("`{0}` is a part of the window: call it `my_{0}`", n.name()),
+                fix: None,
+            });
+        }
     }
 
     fn overlaps(&self, p: &Node, out: &mut Vec<Finding>) {

@@ -263,17 +263,27 @@ fn footer_variations() {
     state.sort.clear();
     assert_eq!(state.view(&screen_idle, t0).footer.order, "grouped by City");
 
-    // 5. Timing from last ended wait
+    // 5. How long the last read took, only when somebody waited for it
     let screen_ended = datagrid::Screen {
+        busy: Some(datagrid::Busy {
+            started: t0,
+            ended: Some(t0 + Duration::from_millis(1240)),
+        }),
+        ..Default::default()
+    };
+    assert_eq!(state.view(&screen_ended, t0).footer.timing, "read in 1.2 s");
+    let screen_quick = datagrid::Screen {
         busy: Some(datagrid::Busy {
             started: t0,
             ended: Some(t0 + Duration::from_micros(3100)),
         }),
+        total: Some(0),
         ..Default::default()
     };
+    let quick = state.view(&screen_quick, t0).footer;
     assert_eq!(
-        state.view(&screen_ended, t0).footer.timing,
-        "last page 3.1 ms"
+        (quick.timing.as_str(), quick.position.as_str()),
+        ("", "No rows")
     );
 
     let screen_running = datagrid::Screen {
@@ -3473,10 +3483,7 @@ fn view_shows_gutter_markers_and_new_row_line() {
     let view1 = state.view(&screen, Instant::now());
     assert!(matches!(&view1.lines[0], ViewLine::Row { marker: "✎", .. }));
     assert_eq!(view1.open_editor, Some(0));
-    assert_eq!(
-        view1.status_text,
-        "editing — Enter or row change saves, Esc undoes the row"
-    );
+    assert_eq!(view1.status_text, "editing — Enter saves, Esc undoes");
 
     state.edit_key(EditKey::Escape, None, 1);
     state.edit_key(EditKey::Escape, None, 1);

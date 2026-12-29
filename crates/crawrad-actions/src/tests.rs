@@ -4174,6 +4174,8 @@ fn binding_set_action_status_for_bindable_and_non_bindable_props() {
     btn.set_rect(Rect::new(10.0, 40.0, 100.0, 24.0));
     d.add_child("form_main", edit).unwrap();
     d.add_child("form_main", btn).unwrap();
+    d.add_child("form_main", Node::new("dst1", "Dataset"))
+        .unwrap();
 
     let doc = Doc::new(d);
     let reg = Registry::builtin();

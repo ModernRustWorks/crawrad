@@ -15,7 +15,9 @@
 
 pub mod base;
 pub mod clipboard;
+pub mod clock;
 pub mod color_dialog;
+pub mod data_dir;
 pub mod db_url;
 pub mod dialogs;
 pub mod events;

@@ -81,11 +81,11 @@ jobs:
         shell: pwsh
         run: ./gate.ps1 -NoDocker
       # Whoever clones the repository builds these from their own folder.
-      - name: The example games
+      - name: The finished examples
         shell: bash
         run: |
-          for game in pong dusk_drive; do
-            cargo test --locked --manifest-path examples/games/$game/Cargo.toml --target-dir target
+          for example in games/pong games/dusk_drive data/home_budget; do
+            cargo test --locked --manifest-path examples/$example/Cargo.toml --target-dir target
           done
 
   # Behaviour on Linux and macOS: native build, clippy and the whole test suite.
@@ -117,11 +117,11 @@ jobs:
       - name: Tests
         run: cargo test --workspace --no-fail-fast
       # Whoever clones the repository builds these from their own folder.
-      - name: The example games
+      - name: The finished examples
         shell: bash
         run: |
-          for game in pong dusk_drive; do
-            cargo test --locked --manifest-path examples/games/$game/Cargo.toml --target-dir target
+          for example in games/pong games/dusk_drive data/home_budget; do
+            cargo test --locked --manifest-path examples/$example/Cargo.toml --target-dir target
           done
       # The suite above has no desktop to copy to, and the test says so and passes.
       - name: The clipboard, on a desktop

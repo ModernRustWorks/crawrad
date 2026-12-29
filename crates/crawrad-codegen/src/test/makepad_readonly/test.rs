@@ -916,7 +916,7 @@ fn every_makepad_readonly_class_refuses_input_without_conflating_with_enabled() 
 
 /// **Guard 2 (Dataset-bound Grid & SpinEdit focus release)**:
 /// - A Makepad Grid bound to a dataset in Browse derives its effective `readonly`
-///   from `declared_readonly || !can_modify()` and pushes it to `CrawradDataGrid::set_read_only`,
+///   from `declared_readonly || !takes_rows()` and pushes it to `CrawradDataGrid::set_read_only`,
 ///   never disabling via `.enabled`.
 /// - `SpinEdit` and inheriting `PriceEdit` address their inner `<field>_edit`
 ///   `TextInput` in `crawrad_tab` so `release_disabled` takes keyboard focus back
@@ -929,9 +929,9 @@ fn makepad_bound_grid_follows_dataset_and_spin_edit_releases_inner_text_focus() 
 
     assert!(
         designer.contains(
-            "self.form.grd_bound.readonly = self.grd_bound_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"
+            "self.form.grd_bound.readonly = self.grd_bound_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_rows(self.form.dst1.auto_edit));"
         ),
-        "Makepad bound Grid must derive effective readonly from declared || !can_modify()"
+        "Makepad bound Grid must derive effective readonly from declared || !takes_rows()"
     );
     assert!(
         designer.contains(

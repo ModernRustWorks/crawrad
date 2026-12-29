@@ -198,6 +198,13 @@ pub(super) const PATCHES: &[Patch] = &[
     },
 ];
 
+/// The same for `vendor/makepad-draw`.
+pub(super) const DRAW_PATCHES: &[Patch] = &[Patch {
+    file: "src/text/layouter.rs",
+    marker: "a position is measured from the text",
+    breaks: "the caret, the selection and the click of a right-aligned field miss its text (#549)",
+}];
+
 /// The stamp that says which fork commit this tree was materialized from.
 pub(super) const STAMP: &str = "CRAWRAD-FORK.toml";
 
@@ -214,7 +221,7 @@ pub(super) struct Scan {
 ///
 /// A file that cannot be read counts as a lost patch rather than as a pass:
 /// the whole point is that silence is the failure mode being guarded against.
-pub(super) fn scan(vendor_dir: &Path) -> Scan {
+pub(super) fn scan(vendor_dir: &Path, patches: &[Patch]) -> Scan {
     let mut scan = Scan::default();
 
     match std::fs::read_to_string(vendor_dir.join(STAMP)) {
@@ -231,7 +238,7 @@ pub(super) fn scan(vendor_dir: &Path) -> Scan {
         Err(_) => scan.stamp = Some(format!("{STAMP} is missing")),
     }
 
-    for patch in PATCHES {
+    for patch in patches {
         let present = std::fs::read_to_string(vendor_dir.join(patch.file))
             .map(|source| source.contains(patch.marker))
             .unwrap_or(false);

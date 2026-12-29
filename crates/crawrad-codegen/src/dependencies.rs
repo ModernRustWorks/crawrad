@@ -353,7 +353,8 @@ pub(crate) fn sem_vendor_makepad() -> String {
 #   * Alt+Enter not killing the app (DXGI's full-screen toggle);
 #   * the compiled-shader cache (first frame in 1.5s rather than 13.5s);
 #   * the window using this project's own icon;
-#   * characters past U+FFFF (emoji) surviving WM_CHAR.
+#   * characters past U+FFFF (emoji) surviving WM_CHAR;
+#   * the caret of a right-aligned field standing at its text.
 # To get them back, generate from a CrawRAD checkout that has
 # `vendor/makepad-platform` beside its `crates/`.
 "
@@ -366,11 +367,22 @@ pub(crate) fn sem_vendor_makepad() -> String {
 /// the shader cache. Cargo honours it only in the WORKSPACE root's manifest. Empty
 /// when the vendored copy is not found beside the crates.
 pub fn patch_makepad_platform() -> String {
-    match vendored_platform() {
-        Some(v) => {
-            let p = v.display().to_string().replace('\\', "/");
-            format!("\n[patch.crates-io]\nmakepad-platform = {{ path = \"{p}\" }}\n")
-        }
+    patch_of(|vendored| vendored.display().to_string())
+}
+
+/// The crates of Makepad that CrawRAD carries with its own fixes, in `vendor/`.
+const VENDORED: [&str; 2] = ["makepad-platform", "makepad-draw"];
+
+fn patch_of(written: impl Fn(&Path) -> String) -> String {
+    let lines: Option<Vec<String>> = VENDORED
+        .into_iter()
+        .map(|name| {
+            let path = written(&vendored(name)?).replace('\\', "/");
+            Some(format!("{name} = {{ path = \"{path}\" }}\n"))
+        })
+        .collect();
+    match lines {
+        Some(lines) => format!("\n[patch.crates-io]\n{}", lines.concat()),
         None => sem_vendor_makepad(),
     }
 }
@@ -412,23 +424,14 @@ pub fn cargo_toml_at(
 /// the vendored path relative to it (see [`manifest_path`]).
 #[note("dependencies-patch-makepad-platform-at")]
 pub fn patch_makepad_platform_at(manifest_dir: &Path) -> String {
-    match vendored_platform() {
-        Some(v) => {
-            let p = manifest_path(manifest_dir, &v)
-                .display()
-                .to_string()
-                .replace('\\', "/");
-            format!("\n[patch.crates-io]\nmakepad-platform = {{ path = \"{p}\" }}\n")
-        }
-        None => sem_vendor_makepad(),
-    }
+    patch_of(|vendored| manifest_path(manifest_dir, vendored).display().to_string())
 }
 
-fn vendored_platform() -> Option<PathBuf> {
+fn vendored(name: &str) -> Option<PathBuf> {
     caminho_local_crate("crawrad-runtime-makepad")
         .parent()
         .and_then(|crates| crates.parent())
-        .map(|root| root.join("vendor").join("makepad-platform"))
+        .map(|root| root.join("vendor").join(name))
         .filter(|v| v.join("Cargo.toml").is_file())
 }
 

@@ -2,7 +2,7 @@
 //! through the one field binder and hands the files to `crawrad_project::project_options`.
 
 use super::super::*;
-use crawrad_actions::project_options_dialog::{IconSource, Page, ProjectOptionsState};
+use crawrad_actions::project_options_dialog::Page;
 use crawrad_project::project_options as po;
 use makepad_code_editor::lints_view::{LintsAction, LintsViewWidgetRefExt};
 
@@ -22,22 +22,18 @@ const PREVIEWS: [(u32, &[LiveId]); 4] = [
 ];
 
 impl IdeApp {
-    pub(in super::super) fn open_project_options(&mut self, cx: &mut Cx) {
+    pub(in super::super) fn open_project_options(&mut self, cx: &mut Cx, icon: Option<String>) {
         let Some(dir) = self.membro() else {
             self.status = Some("Project Options: no project is open".into());
             return;
         };
-        let opts = po::read(&dir);
-        let package = crawrad_project::generator::package_name_in(&dir);
-        let custom = opts.icon == po::IconChoice::Custom;
-        let st =
-            ProjectOptionsState::new(&opts.title, custom, &package).with_log(po::read_log(&dir));
+        let (st, icon) = po::open_dialog(&dir, icon.map(Into::into));
         let lints = LintsPage::open(&dir, self.diagnosticos.as_deref());
         let dlg = self.ui.widget(id!(project_options_dialog.dlg));
         dlg.lints_view(id!(popt_view_lints))
             .set_view(cx, lints.parts());
         self.project_options = Some((dir.clone(), st, lints));
-        self.show_icon_previews(cx, &po::current_icon(&dir, opts.icon));
+        self.show_icon_previews(cx, &icon);
         self.refresh(cx);
     }
 
@@ -89,7 +85,7 @@ impl IdeApp {
         if dlg.button(id!(popt_load_btn)).clicked(actions)
             && let Some(path) = ask_path::file("Load icon", "Icon (*.ico, *.png)|*.ico;*.png")
         {
-            icon = st.load_result(path.clone(), po::icon_bytes(&IconSource::File(path)));
+            icon = po::load_icon(st, path);
         }
         if dlg.button(id!(plog_browse)).clicked(actions)
             && let Some(folder) = ask_path::folder("Log folder")

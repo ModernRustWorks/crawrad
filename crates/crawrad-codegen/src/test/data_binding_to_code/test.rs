@@ -125,8 +125,8 @@ fn makepad_generates_adapter_and_sync_and_writeback() {
         "missing adapter in Makepad App:\n{code}"
     );
     assert!(
-        code.contains("pub dst1_opened: bool,"),
-        "missing opened flag in Makepad App:\n{code}"
+        code.contains("pub dst1_reading: Option<DatasetReading>,"),
+        "missing what was read in Makepad App:\n{code}"
     );
     assert!(
         code.contains("pub dst1_error: Option<String>,"),
@@ -144,9 +144,9 @@ fn makepad_generates_adapter_and_sync_and_writeback() {
     // 2. Single open on first sync with exact expression
     assert!(
         code.contains(
-            "crawrad_binding::PortaDbBridge::open_table(&crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table)"
+            "crawrad_binding::PortaDbBridge::reopen(self.dst1_adapter.as_ref(), &crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params)"
         ),
-        "missing exact open_table expression in Makepad sync:\n{code}"
+        "missing exact opening expression in Makepad sync:\n{code}"
     );
 
     // 3. Per-binding sync lines (model -> widget)
@@ -313,7 +313,7 @@ fn two_bindings_on_same_dataset_open_it_once() {
 
     let makepad_code = generate_designer(&GeradorMakepad, &d, &r);
     assert_eq!(
-        makepad_code.matches("open_table").count(),
+        makepad_code.matches("PortaDbBridge::reopen").count(),
         1,
         "Makepad must open dataset table exactly once:\n{makepad_code}"
     );
@@ -359,7 +359,10 @@ fn a_check_box_normalizes_the_cell_before_comparing() {
             .expect("the cell is normalized, on a line of its own");
         let compare = after
             .lines()
-            .position(|l| l.trim_start() == "if val != self.chk_active_checked_bound {")
+            .position(|l| {
+                l.starts_with("            if ")
+                    && l.ends_with("val != self.chk_active_checked_bound {")
+            })
             .expect("then compared");
         assert!(
             normalize < compare,
@@ -478,7 +481,7 @@ fn only_a_dataset_over_a_data_engine_is_a_source() {
 }
 
 #[test]
-fn bound_controls_derive_readonly_from_declared_and_can_modify_in_both_targets() {
+fn bound_controls_derive_readonly_from_declared_and_the_dataset_in_both_targets() {
     let r = catalog();
     let mut d = bound_form(&r);
     // Declare the checkbox read-only at design time to verify both false and true cases.
@@ -497,12 +500,12 @@ fn bound_controls_derive_readonly_from_declared_and_can_modify_in_both_targets()
         "Makepad must initialize declared_readonly=true via #[rust(true)]:\n{makepad}"
     );
     assert!(
-        makepad.contains("self.form.edit_name.readonly = self.edit_name_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
-        "Makepad Edit readonly must follow declared_readonly || !can_modify():\n{makepad}"
+        makepad.contains("self.form.edit_name.readonly = self.edit_name_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_changes(self.form.dst1.auto_edit));"),
+        "Makepad Edit readonly must follow declared_readonly || !takes_changes():\n{makepad}"
     );
     assert!(
-        makepad.contains("self.form.chk_active.readonly = self.chk_active_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
-        "Makepad CheckBox readonly must follow declared_readonly || !can_modify():\n{makepad}"
+        makepad.contains("self.form.chk_active.readonly = self.chk_active_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_changes(self.form.dst1.auto_edit));"),
+        "Makepad CheckBox readonly must follow declared_readonly || !takes_changes():\n{makepad}"
     );
     assert!(
         !makepad.contains("self.form.edit_name.enabled =")
@@ -522,12 +525,12 @@ fn bound_controls_derive_readonly_from_declared_and_can_modify_in_both_targets()
         "egui must store chk_active_declared_readonly = true:\n{egui}"
     );
     assert!(
-        egui.contains("self.edit_name.readonly = self.edit_name_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
-        "egui Edit readonly must follow declared_readonly || !can_modify():\n{egui}"
+        egui.contains("self.edit_name.readonly = self.edit_name_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_changes(self.dst1.auto_edit));"),
+        "egui Edit readonly must follow declared_readonly || !takes_changes():\n{egui}"
     );
     assert!(
-        egui.contains("self.chk_active.readonly = self.chk_active_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
-        "egui CheckBox readonly must follow declared_readonly || !can_modify():\n{egui}"
+        egui.contains("self.chk_active.readonly = self.chk_active_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_changes(self.dst1.auto_edit));"),
+        "egui CheckBox readonly must follow declared_readonly || !takes_changes():\n{egui}"
     );
     assert!(
         !egui.contains("self.edit_name.enabled =") && !egui.contains("self.chk_active.enabled ="),
@@ -641,7 +644,17 @@ fn makepad_binds_through_the_typed_field() {
         "{out}"
     );
     assert!(
-        out.contains("self.form.dst1.name.set_text(&current)"),
+        out.contains("self.form.dst1.name.set_text(&self.form.edit_name.text.clone())"),
+        "{out}"
+    );
+    // `1.` is the number `1`: the box remembers what the FIELD shows, or the
+    // field's text would come back under the fingers.
+    assert!(
+        out.contains("self.edit_name_text_bound = self.form.dst1.name.text();"),
+        "{out}"
+    );
+    assert!(
+        out.contains("if dst1_settled || val != self.edit_name_text_bound {"),
         "{out}"
     );
     assert!(
@@ -807,4 +820,30 @@ fn makepad_emits_schema_checks_only_under_scope() {
             "unexpected portadb_derive::query! when SchemaCheckScope is inactive:\n{without_checks}"
         );
     }
+}
+
+/// **A dataset answers to the program** (#541): the rows follow what the code
+/// changes, and each event the Object Inspector offers is called.
+#[test]
+fn makepad_calls_the_events_of_a_dataset() {
+    let r = catalog();
+    let mut d = bound_form(&r);
+    let plain = generate_designer(&GeradorMakepad, &d, &r);
+    assert!(
+        plain.contains("self.form.dst1.follow(&self.form.conn1.url, &mut self.dst1_reading)"),
+        "{plain}"
+    );
+    assert!(
+        plain.contains("crawrad_runtime::dialogs::show_error(why);"),
+        "a refusal nobody handles is said: {plain}"
+    );
+    assert!(!plain.contains("for _ in 0..4"), "nobody to tell: {plain}");
+
+    let events = &mut d.node_mut("dst1").expect("the dataset").events;
+    events.insert("on_data_change".into(), "dst1_data_change".into());
+    events.insert("on_error".into(), "dst1_error".into());
+    let told = generate_designer(&GeradorMakepad, &d, &r);
+    assert!(told.contains("self.form.dst1_data_change();"), "{told}");
+    assert!(told.contains("self.form.dst1_error(&why);"), "{told}");
+    assert!(!told.contains("dialogs::show_error(why)"), "{told}");
 }

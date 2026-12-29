@@ -270,7 +270,6 @@ impl DriverConnection for Connection {
             .as_ref()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
 
-        let mut stmt = conn.prepare(&prepared.sql).map_err(map_rusqlite_error)?;
         let rusqlite_params: Vec<Box<dyn rusqlite::ToSql>> = prepared
             .params
             .iter()
@@ -291,25 +290,42 @@ impl DriverConnection for Connection {
             .map(|b| &**b as &dyn rusqlite::ToSql)
             .collect();
 
-        // A statement that answers with rows (`PRAGMA journal_mode = WAL`,
-        // `INSERT ... RETURNING`) makes rusqlite's `execute` fail with
-        // `ExecuteReturnedResults` after its first step already ran. Decide
-        // BEFORE running it: such a statement is stepped to the end once, its
-        // rows dropped, and the affected count read from the connection.
-        if stmt.column_count() > 0 {
-            let mut rows = stmt
-                .query(slice_params.as_slice())
-                .map_err(map_rusqlite_error)?;
-            while rows.next().map_err(map_rusqlite_error)?.is_some() {}
-            drop(rows);
-            return Ok(conn.changes());
+        // `prepare` takes the first statement of `sql` and says nothing of the
+        // others, so a script would be left half done. Each one runs, and the
+        // count is the one of the last.
+        use rusqlite::fallible_iterator::FallibleIterator as _;
+        let mut script = rusqlite::Batch::new(conn, &prepared.sql);
+        if !slice_params.is_empty() {
+            let mut ahead = rusqlite::Batch::new(conn, &prepared.sql);
+            ahead.next().map_err(map_rusqlite_error)?;
+            if ahead.next().map_err(map_rusqlite_error)?.is_some() {
+                return Err(Error::QueryError(
+                    "only one statement can run with parameters".to_string(),
+                ));
+            }
         }
-
-        let affected = stmt
-            .execute(slice_params.as_slice())
-            .map_err(map_rusqlite_error)?;
-
-        u64::try_from(affected).map_err(|e| Error::QueryError(e.to_string()))
+        let mut affected = 0;
+        while let Some(mut stmt) = script.next().map_err(map_rusqlite_error)? {
+            // A statement that answers with rows (`PRAGMA journal_mode = WAL`,
+            // `INSERT ... RETURNING`) makes rusqlite's `execute` fail with
+            // `ExecuteReturnedResults` after its first step already ran. Decide
+            // BEFORE running it: such a statement is stepped to the end once, its
+            // rows dropped, and the affected count read from the connection.
+            affected = if stmt.column_count() > 0 {
+                let mut rows = stmt
+                    .query(slice_params.as_slice())
+                    .map_err(map_rusqlite_error)?;
+                while rows.next().map_err(map_rusqlite_error)?.is_some() {}
+                drop(rows);
+                conn.changes()
+            } else {
+                let changed = stmt
+                    .execute(slice_params.as_slice())
+                    .map_err(map_rusqlite_error)?;
+                u64::try_from(changed).map_err(|e| Error::QueryError(e.to_string()))?
+            };
+        }
+        Ok(affected)
     }
 
     async fn query(&mut self, sql: &str, params: &NamedParams) -> Result<Vec<Row>, Error> {

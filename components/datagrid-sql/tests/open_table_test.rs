@@ -161,3 +161,31 @@ fn a_missing_database_file_is_reported_and_never_created() {
     }
     assert!(!path.exists(), "the read created the file");
 }
+
+/// What a person typed goes to the query as a VALUE: a quote in it finds a
+/// quote, and never ends the text of the query.
+#[test]
+fn a_query_takes_values_for_its_names() {
+    let (url, _keeper) = orders_db();
+    let sql = "SELECT id, customer FROM orders WHERE customer LIKE :search AND total > :least";
+    let count = |search: &str, least: f64| {
+        let mut values = NamedParams::new();
+        values.insert("search", search);
+        values.insert("least", least);
+        let source = SqlSource::open_sqlite_dataset(&url, "", sql, "", "", &values).expect("open");
+        source.count(&Query::default()).expect("count")
+    };
+    assert_eq!(count("%a%", 0.0), 3);
+    assert_eq!(count("%a%", 10.0), 2);
+    assert_eq!(count("' OR 1=1 --", 0.0), 0);
+}
+
+/// A dataset without a query is its table, which can be edited.
+#[test]
+fn a_dataset_without_a_query_is_its_table() {
+    let (url, _keeper) = orders_db();
+    let none = NamedParams::new();
+    let source = SqlSource::open_sqlite_dataset(&url, "orders", " ", "", "", &none).expect("open");
+    assert_eq!(source.count(&Query::default()).expect("count"), 3);
+    assert!(SqlSource::open_sqlite_dataset(&url, "", "", "", "", &none).is_err());
+}

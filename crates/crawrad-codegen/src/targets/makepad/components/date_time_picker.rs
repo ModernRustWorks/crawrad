@@ -223,6 +223,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20                   width: Fill, height: {h}\n\
              \x20                   margin: 0.0\n\
              \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: {left:.1}, right: {right:.1} }}\n\
+             \x20                   empty_text: \"\"\n\
              \x20                   text: \"{shown}\"\n\
              {flags}\
              \x20               }}\n\

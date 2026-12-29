@@ -31,8 +31,30 @@ pub enum DatasetState {
 pub enum DatasetSource {
     /// Relational database table name supporting full CRUD operations.
     Table(String),
+    /// The rows of a table that match `filter`, in the order of `order_by`: SQL
+    /// text without its `WHERE` and `ORDER BY`, either one empty for none. It is
+    /// edited as a whole [`Table`](Self::Table) is.
+    TableRows {
+        /// The table.
+        table: String,
+        /// The condition, which may name `:params`.
+        filter: String,
+        /// The columns of the order; empty is the primary key.
+        order_by: String,
+    },
     /// Raw SQL query producing a read-only dataset.
     Sql(String),
+}
+
+impl DatasetSource {
+    /// The table whose rows are edited; `None` for a query, which is read only.
+    #[must_use]
+    pub fn table(&self) -> Option<&str> {
+        match self {
+            Self::Table(table) | Self::TableRows { table, .. } => Some(table),
+            Self::Sql(_) => None,
+        }
+    }
 }
 
 /// Notification events emitted when dataset state or fields change.
@@ -57,6 +79,8 @@ type DatasetListener = Arc<dyn Fn(DatasetEvent) + Send + Sync + 'static>;
 struct DatasetInner {
     engine: Engine,
     source: DatasetSource,
+    /// The values of the `:names` of a [`DatasetSource::Sql`] or of a filter.
+    params: NamedParams,
     state: DatasetState,
     view: TableView,
     edit_buffer: Option<HashMap<String, Value>>,
@@ -76,21 +100,57 @@ pub struct Dataset {
     inner: Arc<Mutex<DatasetInner>>,
 }
 
-/// `SELECT *` of a table, ordered by its primary key when it has one — the one
-/// query `open`, `refresh` and an `INSERT` without `RETURNING` re-read with.
-fn select_table_sql(engine: &Engine, table: &str, schema: &TableSchema) -> String {
-    let quoted_table = engine.dialect().quote_identifier(table);
-    let pks = schema
-        .primary_key()
-        .iter()
-        .map(|c| engine.dialect().quote_identifier(&c.name))
-        .collect::<Vec<_>>()
-        .join(", ");
-    if pks.is_empty() {
-        format!("SELECT * FROM {quoted_table}")
-    } else {
-        format!("SELECT * FROM {quoted_table} ORDER BY {pks}")
+/// The rows of `source`, a table of `schema`: its filter, and its order or else
+/// its primary key. The one query `open`, `refresh` and an `INSERT` without
+/// `RETURNING` read with.
+async fn read_table(
+    engine: &Engine,
+    source: &DatasetSource,
+    schema: &TableSchema,
+    params: &NamedParams,
+) -> Result<Vec<Row>, Error> {
+    let (filter, order_by) = match source {
+        DatasetSource::TableRows {
+            filter, order_by, ..
+        } => (filter.trim(), order_by.trim()),
+        _ => ("", ""),
+    };
+    let dialect = engine.dialect();
+    let table = dialect.quote_identifier(source.table().unwrap_or_default());
+    let mut sql = format!("SELECT * FROM {table}");
+    if !filter.is_empty() {
+        sql.push_str(&format!(" WHERE ({filter})"));
     }
+    let order_by = if order_by.is_empty() {
+        let keys = schema.primary_key();
+        let keys: Vec<String> = keys
+            .iter()
+            .map(|c| dialect.quote_identifier(&c.name).to_string())
+            .collect();
+        keys.join(", ")
+    } else {
+        order_by.to_string()
+    };
+    if !order_by.is_empty() {
+        sql.push_str(&format!(" ORDER BY {order_by}"));
+    }
+    if filter.is_empty() {
+        engine.query(&sql, &NamedParams::new()).await
+    } else {
+        engine.query(&sql, params).await
+    }
+}
+
+/// The columns of a query that brought no row: read from one row of NULLs, which
+/// is what an outer join gives. A database that refuses it leaves them unknown.
+async fn columns_of_no_rows(engine: &Engine, sql: &str, params: &NamedParams) -> TableSchema {
+    let sql = sql.trim().trim_end_matches(';');
+    let probe = format!("SELECT q.* FROM (SELECT 1 AS one) AS o LEFT JOIN ({sql}) AS q ON 1 = 1");
+    let rows = engine.query(&probe, params).await.unwrap_or_default();
+    let names = rows.first().map(Row::columns).unwrap_or_default();
+    names.iter().fold(TableSchema::new(), |schema, name| {
+        schema.with_column(ColumnDef::new(name, DataType::Text, true))
+    })
 }
 
 impl Dataset {
@@ -101,15 +161,29 @@ impl Dataset {
     /// When opened from a [`DatasetSource::Sql`], schema is inferred from query result types,
     /// and the dataset is marked read-only.
     pub async fn open(engine: &Engine, source: DatasetSource) -> Result<Self, Error> {
+        Self::open_with(engine, source, NamedParams::new()).await
+    }
+
+    /// [`open`](Self::open), giving `params` to the `:names` of a
+    /// [`DatasetSource::Sql`] or of the filter of a [`DatasetSource::TableRows`];
+    /// [`refresh`](Self::refresh) gives them again.
+    ///
+    /// # Errors
+    ///
+    /// As [`open`](Self::open).
+    pub async fn open_with(
+        engine: &Engine,
+        source: DatasetSource,
+        params: NamedParams,
+    ) -> Result<Self, Error> {
         let (schema, rows) = match &source {
-            DatasetSource::Table(table_name) => {
-                let schema = engine.inspect_schema(table_name).await?;
-                let sql = select_table_sql(engine, table_name, &schema);
-                let rows = engine.query(&sql, &NamedParams::new()).await?;
+            DatasetSource::Table(table) | DatasetSource::TableRows { table, .. } => {
+                let schema = engine.inspect_schema(table).await?;
+                let rows = read_table(engine, &source, &schema, &params).await?;
                 (schema, rows)
             }
             DatasetSource::Sql(sql) => {
-                let rows = engine.query(sql, &NamedParams::new()).await?;
+                let rows = engine.query(sql, &params).await?;
                 let mut schema = TableSchema::new();
                 if let Some(first_row) = rows.first() {
                     for (col_idx, name) in first_row.columns().iter().enumerate() {
@@ -143,6 +217,8 @@ impl Dataset {
                         }
                         schema = schema.with_column(ColumnDef::new(name, inferred_type, true));
                     }
+                } else {
+                    schema = columns_of_no_rows(engine, sql, &params).await;
                 }
                 (schema, rows)
             }
@@ -152,6 +228,7 @@ impl Dataset {
         let inner = DatasetInner {
             engine: engine.clone(),
             source,
+            params,
             state: DatasetState::Browse,
             view,
             edit_buffer: None,
@@ -177,6 +254,13 @@ impl Dataset {
     #[must_use]
     pub fn state(&self) -> DatasetState {
         self.inner.lock().expect("lock dataset").state
+    }
+
+    /// Whether its records can be changed: the rows of a table, not of a query.
+    #[must_use]
+    pub fn can_write(&self) -> bool {
+        let guard = self.inner.lock().expect("lock dataset");
+        guard.source.table().is_some()
     }
 
     /// Returns a copy of the active table schema.
@@ -302,7 +386,7 @@ impl Dataset {
                 DatasetSource::Sql(_) => {
                     return Err(Error::query_error("cannot edit read-only SQL dataset"));
                 }
-                DatasetSource::Table(_) => {}
+                DatasetSource::Table(_) | DatasetSource::TableRows { .. } => {}
             }
             if guard.state != DatasetState::Browse {
                 return Err(Error::query_error("cannot edit unless in Browse state"));
@@ -354,7 +438,7 @@ impl Dataset {
                         "cannot insert into read-only SQL dataset",
                     ));
                 }
-                DatasetSource::Table(_) => {}
+                DatasetSource::Table(_) | DatasetSource::TableRows { .. } => {}
             }
             if guard.state != DatasetState::Browse {
                 return Err(Error::query_error("cannot insert unless in Browse state"));
@@ -540,9 +624,9 @@ impl Dataset {
                     ));
                 }
                 DatasetState::Edit => {
-                    let table = match &guard.source {
-                        DatasetSource::Table(t) => t.clone(),
-                        DatasetSource::Sql(_) => {
+                    let table = match guard.source.table() {
+                        Some(table) => table.to_string(),
+                        None => {
                             return Err(Error::ConfigurationError(
                                 "cannot post changes to read-only SQL dataset".to_string(),
                             ));
@@ -558,9 +642,9 @@ impl Dataset {
                     )
                 }
                 DatasetState::Insert => {
-                    let table = match &guard.source {
-                        DatasetSource::Table(t) => t.clone(),
-                        DatasetSource::Sql(_) => {
+                    let table = match guard.source.table() {
+                        Some(table) => table.to_string(),
+                        None => {
                             return Err(Error::ConfigurationError(
                                 "cannot post changes to read-only SQL dataset".to_string(),
                             ));
@@ -727,10 +811,24 @@ impl Dataset {
                     };
                     engine.execute(&sql, &params).await?;
 
-                    let select_sql = select_table_sql(&engine, &table_name, &schema);
-                    let rows = engine.query(&select_sql, &NamedParams::new()).await?;
+                    let (source, given) = {
+                        let guard = self.inner.lock().expect("lock dataset");
+                        (guard.source.clone(), guard.params.clone())
+                    };
+                    let rows = read_table(&engine, &source, &schema, &given).await?;
+                    // The new record: the last one holding what was written.
+                    let written = |row: &Row| {
+                        insert_cols
+                            .iter()
+                            .zip(&insert_values)
+                            .all(|(col, val)| row.get_value(col).ok() == Some(val))
+                    };
+                    let new = rows.iter().rposition(written);
                     self.view().replace_rows(rows);
-                    self.view().last();
+                    match new {
+                        Some(row) => self.view().select(row),
+                        None => self.view().last(),
+                    };
                 }
 
                 self.back_to_browse();
@@ -753,9 +851,9 @@ impl Dataset {
                     "cannot delete while dataset is in edit or insert state",
                 ));
             }
-            let table = match &guard.source {
-                DatasetSource::Table(t) => t.clone(),
-                DatasetSource::Sql(_) => {
+            let table = match guard.source.table() {
+                Some(table) => table.to_string(),
+                None => {
                     return Err(Error::ConfigurationError(
                         "cannot delete from read-only SQL dataset".to_string(),
                     ));
@@ -816,23 +914,26 @@ impl Dataset {
     ///
     /// Refused while the dataset is in `Edit` or `Insert` state.
     pub async fn refresh(&self) -> Result<(), Error> {
-        let (source, engine) = {
+        let (source, params, engine) = {
             let guard = self.inner.lock().expect("lock dataset");
             if guard.state != DatasetState::Browse {
                 return Err(Error::query_error(
                     "cannot refresh while dataset is in edit or insert state",
                 ));
             }
-            (guard.source.clone(), guard.engine.clone())
+            (
+                guard.source.clone(),
+                guard.params.clone(),
+                guard.engine.clone(),
+            )
         };
 
         let rows = match &source {
-            DatasetSource::Table(t) => {
-                let schema = engine.inspect_schema(t).await?;
-                let sql = select_table_sql(&engine, t, &schema);
-                engine.query(&sql, &NamedParams::new()).await?
+            DatasetSource::Table(table) | DatasetSource::TableRows { table, .. } => {
+                let schema = engine.inspect_schema(table).await?;
+                read_table(&engine, &source, &schema, &params).await?
             }
-            DatasetSource::Sql(sql) => engine.query(sql, &NamedParams::new()).await?,
+            DatasetSource::Sql(sql) => engine.query(sql, &params).await?,
         };
 
         self.view().replace_rows(rows);

@@ -154,7 +154,7 @@ fn emit_bound_sync(doc: &Document, node: &Node, field: &str, engine: &str) -> St
         "        if !self.{field}_opened {{\n\
          \x20           self.{field}_opened = true;\n\
          \x20           let (source, columns) = {open};\n\
-         \x20           crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).set_source(cx, source, columns);\n\
+         \x20           crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).read_again(cx, source, columns);\n\
          \x20           crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).set_row_height(self.form.{field}.default_row_height as f64);\n\
          \x20           crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).set_group_bar(cx, self.form.{field}.group_bar);\n\
          \x20       }}\n\

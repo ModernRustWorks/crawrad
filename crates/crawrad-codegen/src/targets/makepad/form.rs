@@ -314,12 +314,14 @@ fn form_designer_rs_inner(
         crate::targets::data_binding::active_datasets(&bound_controls, &dataset_actions),
         &typed_datasets,
     );
-    let typed_names: Vec<String> = typed_datasets.iter().map(|(d, _)| d.clone()).collect();
-    sync_lines.push_str(&crate::targets::data_binding::open_datasets_attaching(
+    let followed = crate::targets::data_binding::followed_datasets(
+        doc,
+        emitted,
         &datasets,
-        "self.form.",
-        &typed_names,
-    ));
+        &typed_datasets,
+        &bound_controls,
+    )?;
+    sync_lines.push_str(&crate::targets::data_binding::follow_datasets(&followed));
     for a in &dataset_actions {
         if !a.has_on_update {
             let expr =
@@ -335,13 +337,21 @@ fn form_designer_rs_inner(
         &bound_controls,
         "self.form.",
     ));
+    sync_lines.push_str(&crate::targets::data_binding::makepad_dates_to_model(
+        &bound_controls,
+    ));
     sync_lines.push_str(&crate::targets::data_binding::makepad_model_to_widget(
         &bound_controls,
     ));
-    let dataset_grids = crate::targets::data_binding::dataset_grids(doc, emitted, &datasets)?;
+    let dataset_grids = crate::targets::data_binding::dataset_grids(doc, emitted, &datasets, true)?;
+    sync_lines.push_str(&crate::targets::data_binding::grids_follow_datasets(
+        doc, emitted,
+    )?);
     sync_lines.push_str(&crate::targets::data_binding::makepad_dataset_grid_follow(
+        doc,
+        emitted,
         &dataset_grids,
-    ));
+    )?);
 
     let mut usa_fracao = false;
     let mut usa_shader = false;
@@ -355,20 +365,20 @@ fn form_designer_rs_inner(
         app.uses
             .push_str("use crawrad_runtime_makepad::toast::CrawradToastOverlayWidgetRefExt;\n");
     }
-    if let Some(db_app) = crate::targets::data_binding::makepad_app_state_with(
-        &bound_controls,
-        &dataset_actions,
-        &typed_datasets,
-    ) {
+    if let Some(db_app) =
+        crate::targets::data_binding::makepad_app_state_with(&bound_controls, &followed)
+    {
         app.uses.push_str(&db_app.uses);
         app.field.push_str(&db_app.field);
     }
     let (active_control, active_field) = super::tab_order::active_control_call(reg, doc, emitted)?;
     app.field.push_str(active_field);
+    if !dataset_grids.is_empty() {
+        app.uses.push_str("use crawrad_binding::GridFollow;\n");
+    }
     app.field
-        .push_str(&crate::targets::data_binding::dataset_grid_fields(
+        .push_str(&crate::targets::data_binding::makepad_dataset_grid_fields(
             &dataset_grids,
-            "    #[rust]\n",
         ));
     // WindowState — the window id comes with the first geometry event,
     // and the platform op maximizes or minimizes it once
@@ -413,7 +423,11 @@ fn form_designer_rs_inner(
             line
         }
     };
-    let centred = matches!(root.props.get("position"), Some(crawrad_ir::Value::Enum(s)) if s == "poScreenCenter");
+    // Only the form that owns the window places it: one shown over it gets the
+    // same first geometry event, and would take the window from where it is.
+    let window_op = window_op.filter(|_| is_main);
+    let centred = is_main
+        && matches!(root.props.get("position"), Some(crawrad_ir::Value::Enum(s)) if s == "poScreenCenter");
     if remembers {
         // By its name alone: Makepad's `Live` refuses a path as the type of a field
         app.uses
@@ -430,47 +444,21 @@ fn form_designer_rs_inner(
         ));
     }
     if let Some(op) = window_op {
-        app.field
-            .push_str("    #[rust]\n    pub crawrad_window_placed: bool,\n");
-        app.handle.push_str(&format!(
-            "        if let Event::WindowGeomChange(e) = event {{\n\
-             \x20           if !self.crawrad_window_placed {{\n\
-             \x20               self.crawrad_window_placed = true;\n\
-             \x20               {}\n\
-             \x20           }}\n\
-             \x20       }}\n",
-            as_designed(format!(
-                "cx.push_unique_platform_op(CxOsOp::{op}(e.window_id));"
-            ))
-        ));
+        let place = format!("cx.push_unique_platform_op(CxOsOp::{op}(e.window_id));");
+        once_with_its_size(&mut app, "crawrad_window_placed", &as_designed(place));
     }
     if is_main && smallest != (0.0, 0.0) {
-        app.field
-            .push_str("    #[rust]\n    pub crawrad_window_limited: bool,\n");
-        app.handle.push_str(&format!(
-            "        if let Event::WindowGeomChange(e) = event {{\n\
-             \x20           if !self.crawrad_window_limited {{\n\
-             \x20               self.crawrad_window_limited = true;\n\
-             \x20               crawrad_runtime_makepad::caption::limit(cx, &self.ui, e.window_id, dvec2({:.1}, {:.1}));\n\
-             \x20           }}\n\
-             \x20       }}\n",
-            smallest.0, smallest.1
-        ));
+        let (wide, high) = smallest;
+        let limit = format!(
+            "crawrad_runtime_makepad::caption::limit(cx, &self.ui, e.window_id, dvec2({wide:.1}, {high:.1}));"
+        );
+        once_with_its_size(&mut app, "crawrad_window_limited", &limit);
     }
     // Position poScreenCenter — the window is centred on its monitor
     // once, when the first geometry event brings its id and its size
     if centred {
-        app.field
-            .push_str("    #[rust]\n    pub crawrad_window_centred: bool,\n");
-        app.handle.push_str(&format!(
-            "        if let Event::WindowGeomChange(e) = event {{\n\
-             \x20           if !self.crawrad_window_centred {{\n\
-             \x20               self.crawrad_window_centred = true;\n\
-             \x20               {}\n\
-             \x20           }}\n\
-             \x20       }}\n",
-            as_designed("crawrad_runtime_makepad::window::centre(cx, e);".into())
-        ));
+        let centre = as_designed("crawrad_runtime_makepad::window::centre(cx, e);".into());
+        once_with_its_size(&mut app, "crawrad_window_centred", &centre);
     }
     let synced = inherited
         .iter()
@@ -1173,8 +1161,8 @@ fn form_designer_rs_inner(
              \x20           self.sync_ui(cx);\n\
              \x20       }}\n\
              \x20       if crawrad_runtime_makepad::dialogs::handle_dialog_key(cx, &self.ui.view(id!(crawrad_message_dialog)), event) {{\n\
-             \x20           // A key answered the dialog: run the action pass now, so a\n\
-             \x20           // MessageDialog's answer reaches `modal_result`/`OnClose`\n\
+             \x20           // An open box takes what the person does. Its answer: a\n\
+             \x20           // MessageDialog's reaches `modal_result`/`OnClose` in this pass\n\
              \x20           self.handle_actions(cx, &[]);\n\
              \x20           return;\n\
              \x20       }}\n\
@@ -1398,6 +1386,19 @@ fn form_designer_rs_inner(
         crate::targets::shared::with_show_hint_const(doc, code),
         reported,
     ))
+}
+
+/// Adds `does` to what happens the first time the window tells its size, and `flag`,
+/// the field that says it was done.
+fn once_with_its_size(app: &mut super::components::codegen::AppState, flag: &str, does: &str) {
+    app.field
+        .push_str(&format!("    #[rust]\n    pub {flag}: bool,\n"));
+    app.handle.push_str(&format!(
+        "        if let Event::WindowGeomChange(e) = event && !self.{flag} {{\n\
+         \x20           self.{flag} = true;\n\
+         \x20           {does}\n\
+         \x20       }}\n",
+    ));
 }
 
 #[note("targets-makepad-form-theme-link")]

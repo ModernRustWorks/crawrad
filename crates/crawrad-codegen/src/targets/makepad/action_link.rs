@@ -84,11 +84,8 @@ pub fn action_links(doc: &Document, emitted: &[&Node]) -> Result<ActionLinks, Er
             // An assigned OnExecute REPLACES the default behavior
             binding::emitir(&b, &ctl, &identificador(&exec)?)
         } else if let Some(da) = crate::targets::data_binding::dataset_action_of(doc, act)? {
-            let op_call = crate::targets::data_binding::dataset_operation_call(
-                &da.operation,
-                &format!("self.{}_adapter", da.dataset_name),
-                "            ",
-            );
+            let op_call =
+                crate::targets::data_binding::dataset_operation_told(doc, &da, "            ")?;
             if op_call.is_empty() {
                 continue;
             }

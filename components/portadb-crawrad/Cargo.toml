@@ -22,6 +22,7 @@ license = "MIT OR Apache-2.0"
 [dependencies]
 crawrad-component.workspace = true
 crawrad-component-derive.workspace = true
+portadb-core = { path = "../portadb-core" }
 
 [lints.rust]
 unsafe_code = "forbid"

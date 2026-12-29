@@ -1,5 +1,6 @@
 //! Visual grid widget rendering large datasets with virtualized rows and off-UI-thread query loading.
 
+use crate::parts::Closed;
 use crawrad_note::note;
 use crawrad_runtime::grid::{
     CellRenderer, ColumnAlign, CurrentRow, EditKey, EditOutcome, FilterInput, GridColumn,
@@ -570,8 +571,9 @@ live_design! {
                         color: #5a1d1d
                     }
                     lbl_msg = <Label> {
-                        width: Fit, height: Fit,
+                        width: Fill, height: Fit,
                         draw_text: {
+                            wrap: Word,
                             color: #ffd7d7,
                             text_style: <THEME_FONT_REGULAR> { font_size: 9.0 }
                         }
@@ -1309,14 +1311,26 @@ fn first_in_range(first: usize, total: usize) -> Option<usize> {
     (total > 0 && first >= total).then(|| total - 1)
 }
 
-/// The height of the error box under a cell in error (one line of 9 pt text and its padding).
-const ERROR_BOX_HEIGHT: f64 = 24.0;
+/// The size of the error box under a cell `cell_w` wide in a rows area `area_w` wide: wide
+/// enough to read, and as many lines of 9 pt text as the message takes there.
+fn error_box_size(message: &str, cell_w: f64, area_w: f64) -> (f64, f64) {
+    const LETTER: f64 = 6.2;
+    const LINE: f64 = 14.0;
+    const PADDING: (f64, f64) = (16.0, 10.0);
+    let w = cell_w.max(ERROR_BOX_WIDTH).min(area_w.max(1.0));
+    let letters = ((w - PADDING.0) / LETTER).floor().max(1.0);
+    let lines = (message.chars().count() as f64 / letters).ceil().max(1.0);
+    (w, lines * LINE + PADDING.1)
+}
 
-/// Where the error box of a cell at `y` (`h` tall) goes in a rows area `area_h` tall: right
-/// under the cell, or right over it when it would leave the area.
-fn error_box_top(y: f64, h: f64, area_h: f64) -> f64 {
-    if y + h + 1.0 + ERROR_BOX_HEIGHT > area_h {
-        (y - 1.0 - ERROR_BOX_HEIGHT).max(0.0)
+/// The error box is this wide at least, where the grid has the room.
+const ERROR_BOX_WIDTH: f64 = 220.0;
+
+/// Where the error box (`box_h` tall) of a cell at `y` (`h` tall) goes in a rows area
+/// `area_h` tall: right under the cell, or right over it when it would leave the area.
+fn error_box_top(y: f64, h: f64, box_h: f64, area_h: f64) -> f64 {
+    if y + h + 1.0 + box_h > area_h {
+        (y - 1.0 - box_h).max(0.0)
     } else {
         y + h + 1.0
     }
@@ -1424,6 +1438,10 @@ pub struct CrawradDataGrid {
     pub visible: bool,
     #[deref]
     pub view: View,
+    /// What a search from outside finds in here: nothing (`crate::parts`).
+    #[find]
+    #[rust]
+    parts: Closed,
     #[live]
     pub draw_measure: DrawText,
     #[rust]
@@ -1433,6 +1451,9 @@ pub struct CrawradDataGrid {
     /// The last row announced as `RowSelected`.
     #[rust]
     reported_rec_no: Option<usize>,
+    /// The filter and the order last told to whoever follows the grid.
+    #[rust]
+    reported_order: Option<(Option<datagrid::Filter>, Vec<datagrid::SortKey>)>,
     #[rust]
     pub live: Option<LiveRows>,
     #[rust]
@@ -1555,6 +1576,22 @@ pub struct CrawradDataGrid {
     // Disabled controls refuse input; see `enabled::crawrad_disabled`.
     pub disabled: bool,
 }
+
+thread_local! {
+    /// A grid has a row being changed under the keyboard: its next Esc undoes it.
+    static UNDOES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the Esc being pressed is a grid's, to undo what is typed in it, before
+/// it closes a form. Asked once: the grid says so again while it goes on.
+pub(crate) fn takes_escape() -> bool {
+    UNDOES.take()
+}
+
+/// The write of a grid came to its end, after the event that asked for it: the
+/// form looks at its datasets again.
+#[derive(Debug)]
+struct GridWrote;
 
 impl CrawradDataGrid {
     /// Sends the write or records the pending check an editing key or click produced.
@@ -1846,6 +1883,8 @@ impl Widget for CrawradDataGrid {
             // The rows read again after the write may move: once they arrive (the answer
             // comes before them), the user's row is brought into view.
             self.reveal_rec = true;
+            // Saved or refused, the dataset is not what the form last showed.
+            cx.action(GridWrote);
         }
 
         let mut finger_lifted = None;
@@ -2014,6 +2053,14 @@ impl Widget for CrawradDataGrid {
         if focus_lost && editor_open && !self.pointer_down {
             let back = self.modifiers.shift;
             self.handle_edit_key(cx, EditKey::Tab { back });
+        }
+
+        if crate::screens::is_input_event(event) {
+            let changing = self.state.as_ref().is_some_and(|s| s.edit.is_some());
+            // Another grid of the form may be the one with the keyboard
+            if self.keyboard || crate::tabs::focused(cx, &ed) {
+                UNDOES.set(changing);
+            }
         }
 
         let cell_editor_view = self.view.view(id!(cell_editor));
@@ -2519,6 +2566,20 @@ impl Widget for CrawradDataGrid {
                 self.widget_uid(),
                 &scope.path,
                 CrawradDataGridAction::RowSelected(rec_no),
+            );
+        }
+        // Another order or filter puts another record on the row: whoever follows
+        // the grid has to look again.
+        let shown = self.state.as_ref().map(|s| {
+            let query = s.query().in_group_order();
+            (query.filter, query.sort)
+        });
+        if self.reported_order != shown {
+            self.reported_order = shown;
+            cx.widget_action(
+                self.widget_uid(),
+                &scope.path,
+                CrawradDataGridAction::Pending,
             );
         }
     }
@@ -3056,6 +3117,11 @@ impl Widget for CrawradDataGrid {
                 // At the end of the list the PortalList draws its last item FIRST and then
                 // the ones above it: the visible range is the lowest and highest item seen.
                 while let Some(i) = list.next_visible_item(cx) {
+                    // The list asks for one more to fill its area: there is no such row,
+                    // and an empty grey strip stood below the last one.
+                    if i >= total {
+                        continue;
+                    }
                     first_visible = Some(first_visible.map_or(i, |f: usize| f.min(i)));
                     last_visible = Some(last_visible.map_or(i, |l: usize| l.max(i)));
 
@@ -3765,21 +3831,22 @@ impl Widget for CrawradDataGrid {
                         pos: dvec2(x, y),
                         size: dvec2(w, h),
                     };
-                    if self.last_error_rect != Some(frame_rect) {
+                    let lbl_msg = edit_error.label(id!(lbl_msg));
+                    if self.last_error_rect != Some(frame_rect) || lbl_msg.text() != *message {
                         self.last_error_rect = Some(frame_rect);
                         edit_error_frame.apply_over(
                             cx,
                             live! { margin: { left: (x), top: (y) }, width: (w), height: (h) },
                         );
-                        let err_w = w.max(160.0);
+                        let (err_w, err_h) = error_box_size(message, w, body_rect.size.x);
                         // Under the cell, or over it when the rows' area has no room below.
-                        let err_top = error_box_top(y, h, body_rect.size.y);
+                        let err_top = error_box_top(y, h, err_h, body_rect.size.y);
                         edit_error.apply_over(
                             cx,
-                            live! { margin: { left: (error_box_left(x, err_w, body_rect.size.x)), top: (err_top) }, width: (err_w) },
+                            live! { margin: { left: (error_box_left(x, err_w, body_rect.size.x)), top: (err_top) }, width: (err_w), height: (err_h) },
                         );
                     }
-                    edit_error.label(id!(lbl_msg)).set_text(cx, message);
+                    lbl_msg.set_text(cx, message);
                     edit_error_frame.set_visible(cx, true);
                     edit_error.set_visible(cx, true);
                 } else {
@@ -3861,6 +3928,56 @@ impl CrawradDataGridRef {
             inner.last_touch_travelled = false;
             inner.view.redraw(cx);
         }
+    }
+
+    /// The rows of `source` in place of the ones shown, keeping what the person
+    /// chose: the order, the filters, the groups and the widths. With other
+    /// columns it is [`set_source`](Self::set_source).
+    pub fn read_again(
+        &self,
+        cx: &mut Cx,
+        source: Arc<dyn datagrid::RowSource>,
+        columns: Vec<GridColumn>,
+    ) {
+        let nothing = || source.count(&datagrid::Query::default()) == Ok(0);
+        let same = self.borrow().is_some_and(|inner| {
+            inner.state.as_ref().is_some_and(|state| {
+                let old = &state.columns;
+                let named =
+                    |a: &GridColumn, b: &GridColumn| a.name == b.name && a.source == b.source;
+                !columns.is_empty()
+                    && old.len() == columns.len()
+                    && old.iter().zip(&columns).all(|(a, b)| named(a, b))
+                    && (old.iter().zip(&columns).all(|(a, b)| a.kind == b.kind) || nothing())
+            })
+        });
+        if !same {
+            self.set_source(cx, source, columns);
+            return;
+        }
+        if let Some(mut guard) = self.borrow_mut() {
+            let inner = &mut *guard;
+            let Some(state) = inner.state.as_mut() else {
+                return;
+            };
+            state.read_again(source.as_ref(), columns);
+            let mut live = LiveRows::spawn(source, state.query(), 200, 8);
+            let (first, count) = inner.requested;
+            live.show(first, count);
+            if let Some(old) = &inner.live {
+                live.stand_in_for(old);
+            }
+            inner.live = Some(live);
+            inner.open_list = None;
+            inner.view.redraw(cx);
+            cx.new_next_frame();
+        }
+    }
+
+    /// The order, filters and groups the grid shows now.
+    pub fn query(&self) -> Option<datagrid::Query> {
+        self.borrow()
+            .and_then(|inner| inner.state.as_ref().map(|s| s.query()))
     }
 
     #[note("data-grid-crawraddatagridref-set-timing")]

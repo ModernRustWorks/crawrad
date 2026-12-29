@@ -202,26 +202,42 @@ pub fn handle_dialog_actions(cx: &mut Cx, view: &WidgetRef, actions: &Actions) -
 pub fn handle_dialog_key(cx: &mut Cx, view: &WidgetRef, event: &Event) -> bool {
     crate::events::watch_buttons(event);
     if !is_dialog_open() {
-        let closed = color_dialog::handle_event(cx, &view.view(id!(color_box)), event);
-        if closed {
+        if color_dialog::handle_event(cx, &view.view(id!(color_box)), event) {
             sync_message_dialog(cx, view);
+            return true;
         }
-        return closed;
-    }
-
-    if let Event::KeyDown(ke) = event
+        if !color_dialog::is_open() {
+            return false;
+        }
+    } else if let Event::KeyDown(ke) = event
         && let Some(req) = active_dialog()
     {
-        if ke.key_code == KeyCode::ReturnKey {
-            resolve_dialog(req.buttons.default_result());
-            sync_message_dialog(cx, view);
-            return true;
-        } else if ke.key_code == KeyCode::Escape {
-            resolve_dialog(req.buttons.cancel_result());
+        let answer = match ke.key_code {
+            KeyCode::ReturnKey => Some(req.buttons.default_result()),
+            KeyCode::Escape => Some(req.buttons.cancel_result()),
+            _ => None,
+        };
+        if let Some(answer) = answer {
+            resolve_dialog(answer);
             sync_message_dialog(cx, view);
             return true;
         }
     }
-
-    false
+    if !held(event) {
+        return false;
+    }
+    let actions = cx.capture_actions(|cx| view.handle_event(cx, event, &mut Scope::empty()));
+    handle_dialog_actions(cx, view, &actions);
+    true
 }
+
+/// Whether an open box keeps `event` from the form behind it: all that the person
+/// does. That the form lost the keyboard to the box, the form has to know.
+fn held(event: &Event) -> bool {
+    !matches!(event, Event::KeyFocus(_) | Event::KeyFocusLost(_))
+        && crate::screens::is_input_event(event)
+}
+
+#[cfg(test)]
+#[path = "test/dialogs/test.rs"]
+mod tests;

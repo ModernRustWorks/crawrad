@@ -1,0 +1,30 @@
+[package]
+name = "home_budget"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+
+[dependencies]
+makepad-widgets = "1.0"
+crawrad-runtime = { path = "../../../../crates/crawrad-runtime" }
+crawrad-runtime-makepad = { path = "../../../../crates/crawrad-runtime-makepad" }
+portadb-crawrad = { path = "../../../../components/portadb-crawrad" }
+crawrad-binding = { features = ["rusqlite"], path = "../../../../crates/crawrad-binding" }
+datagrid = { path = "../../../../components/datagrid" }
+datagrid-sql = { path = "../../../../components/datagrid-sql" }
+
+[build-dependencies]
+embed-resource = "3.0"
+
+[package.metadata.crawrad]
+title = "Home budget"
+icon = "custom"
+
+[package.metadata.crawrad.log]
+enabled = true
+file_name = "{app}_{date}.log"
+folder = "user"
+debug_level = "info"
+release_level = "warn"
+new_file = "day"
+keep = 30

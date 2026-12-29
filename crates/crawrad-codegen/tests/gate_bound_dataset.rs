@@ -138,8 +138,108 @@ fn form(r: &Registry) -> Document {
         d.add_child("form_main", btn).expect("the button goes in");
     }
 
+    all_a_dataset_does(r, &mut d);
+
     d.validate().expect("valid");
     d
+}
+
+/// `dst2`, a table with typed fields and every event wired, under two Edits;
+/// and `dst3`, a query only a grid reads.
+fn all_a_dataset_does(r: &Registry, d: &mut Document) {
+    let mut put = |parent: &str, class: &str, name: &str, y: f32, props: &[(&str, Value)]| {
+        let mut node = r
+            .instantiate(class, name, Rect::new(300.0, y, 200.0, 24.0))
+            .expect("it instantiates");
+        node.set_name(name);
+        for (key, value) in props {
+            node.props.insert((*key).to_string(), value.clone());
+        }
+        d.add_child(parent, node).expect("it goes in");
+    };
+    let text = |s: &str| Value::Str(s.into());
+    let conn = ("connection", Value::Ref("conn1".into()));
+    let table = ("table", text("entries"));
+    put("form_main", "Dataset", "dst2", 8.0, &[conn.clone(), table]);
+    let sql = ("sql", text("SELECT * FROM entries WHERE note LIKE :search"));
+    put("form_main", "Dataset", "dst3", 8.0, &[conn, sql]);
+    let grid = [("data_source", Value::Ref("dst3".into()))];
+    put("form_main", "Grid", "grid1", 220.0, &grid);
+    // and one over a dataset the program changes, which follows its records
+    let grid = [("data_source", Value::Ref("dst2".into()))];
+    put("form_main", "Grid", "grid2", 220.0, &grid);
+    let amount = [
+        ("field", text("amount")),
+        ("data_type", Value::Enum("float".into())),
+    ];
+    put("dst2", "Field", "amount", 0.0, &amount);
+    put("dst2", "Field", "note", 0.0, &[("field", text("note"))]);
+    let day = [
+        ("field", text("day")),
+        ("data_type", Value::Enum("date".into())),
+    ];
+    put("dst2", "Field", "day", 0.0, &day);
+    put("dst2", "Field", "kind", 0.0, &[("field", text("kind"))]);
+    put("form_main", "DateTimePicker", "dtp_day", 150.0, &[]);
+    put("form_main", "ComboBox", "cbo_kind", 180.0, &[]);
+    put("form_main", "DateTimePicker", "dtp_plain", 150.0, &[]);
+    put("form_main", "ComboBox", "cbo_plain", 180.0, &[]);
+    put("form_main", "Edit", "edit_amount", 48.0, &[]);
+    put("form_main", "Edit", "edit_note", 80.0, &[]);
+    for (edit, field) in [("edit_amount", "amount"), ("edit_note", "note")] {
+        let node = d.node_mut(edit).expect("the edit");
+        let to = BindingDef::new("dst2", BindingMode::TwoWay).with_field(field);
+        node.set_binding("text", to);
+    }
+    // the date and the choice, over typed fields and over plain columns
+    for (control, prop, source, column) in [
+        ("dtp_day", "date_time", "dst2", "day"),
+        ("cbo_kind", "text", "dst2", "kind"),
+        ("dtp_plain", "date_time", "dst1", "since"),
+        ("cbo_plain", "text", "dst1", "city"),
+    ] {
+        let node = d.node_mut(control).expect("the control");
+        let to = BindingDef::new(source, BindingMode::TwoWay).with_field(column);
+        node.set_binding(prop, to);
+    }
+    let mut wire = |node: &str, event: &str| {
+        let handler = format!("{node}_{event}");
+        let events = &mut d.node_mut(node).expect("it is there").events;
+        events.insert(event.to_string(), handler);
+    };
+    for event in [
+        "on_new_record",
+        "on_after_post",
+        "on_after_delete",
+        "on_data_change",
+        "on_error",
+    ] {
+        wire("dst2", event);
+    }
+    wire("amount", "on_field_validate");
+    for (act, op) in [
+        ("act_new2", "Insert"),
+        ("act_save2", "Post"),
+        ("act_drop2", "Delete"),
+    ] {
+        let mut node = r
+            .instantiate("Action", act, Rect::new(0.0, 0.0, 28.0, 28.0))
+            .expect("Action instantiates");
+        node.set_name(act);
+        node.props
+            .insert("dataset".to_string(), Value::Ref("dst2".into()));
+        node.props
+            .insert("dataset_operation".to_string(), Value::Enum(op.into()));
+        d.add_child("acl1", node).expect("the action goes in");
+        let button = format!("btn_{act}");
+        let mut btn = r
+            .instantiate("Button", &button, Rect::new(300.0, 112.0, 96.0, 28.0))
+            .expect("Button instantiates");
+        btn.set_name(&button);
+        btn.props
+            .insert("action".to_string(), Value::Ref(act.into()));
+        d.add_child("form_main", btn).expect("the button goes in");
+    }
 }
 
 struct Target {
@@ -197,7 +297,10 @@ fn draft_intact(group: &Path, dest: &Path, toolkit: &str) -> bool {
         return false;
     }
     std::fs::read_to_string(dest.join("Cargo.toml")).is_ok_and(|m| {
-        m.contains(toolkit) && m.contains("crawrad-binding") && m.contains("portadb-crawrad")
+        m.contains(toolkit)
+            && m.contains("datagrid-sql")
+            && m.contains("crawrad-binding")
+            && m.contains("portadb-crawrad")
     })
 }
 
@@ -284,7 +387,7 @@ fn a_bound_dataset_project_compiles_clean_on_both_targets() {
             .map(|a| a.conteudo.clone())
             .unwrap_or_default();
         assert!(
-            designer.contains("PortaDbBridge::open_table"),
+            designer.contains("PortaDbBridge::"),
             "[{}] the controls were not generated bound",
             target.name
         );

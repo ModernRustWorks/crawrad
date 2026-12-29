@@ -728,6 +728,38 @@ pub fn save(project_dir: &Path, title: &str, icon: Option<IconSource>) -> Result
     ))
 }
 
+/// The dialog as it opens on `project_dir`, and the icon it previews: the one in
+/// the file `icon`, still to be saved, or the project's own.
+pub fn open_dialog(
+    project_dir: &Path,
+    icon: Option<PathBuf>,
+) -> (
+    crawrad_actions::project_options_dialog::ProjectOptionsState,
+    Vec<u8>,
+) {
+    let opts = read(project_dir);
+    let mut st = crawrad_actions::project_options_dialog::ProjectOptionsState::new(
+        &opts.title,
+        opts.icon == IconChoice::Custom,
+        &crate::generator::package_name_in(project_dir),
+    )
+    .with_log(read_log(project_dir));
+    let picked = icon.and_then(|path| load_icon(&mut st, path));
+    (
+        st,
+        picked.unwrap_or_else(|| current_icon(project_dir, opts.icon)),
+    )
+}
+
+/// Puts the icon in the file `path` in the dialog, which says why when it cannot
+/// be one. Returns what the previews show.
+pub fn load_icon(
+    st: &mut crawrad_actions::project_options_dialog::ProjectOptionsState,
+    path: PathBuf,
+) -> Option<Vec<u8>> {
+    st.load_result(path.clone(), icon_bytes(&IconSource::File(path)))
+}
+
 /// The dialog's OK: the log settings are checked first, so a refused page writes
 /// nothing; then the Application page, then the Log page.
 pub fn save_dialog(

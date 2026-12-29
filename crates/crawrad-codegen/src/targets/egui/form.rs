@@ -322,7 +322,9 @@ fn ui_rs_inner(
     campos.push_str(&form_events_out.field);
     padroes.push_str(&form_events_out.default);
 
-    let bound_controls = crate::targets::data_binding::collect_bound_controls(doc, emitidos)?;
+    let mut bound_controls = crate::targets::data_binding::collect_bound_controls(doc, emitidos)?;
+    // #542: a choice and a date follow a field on the Makepad target only
+    bound_controls.retain(|c| matches!(c.class.as_str(), "Edit" | "CheckBox"));
     let dataset_actions = crate::targets::data_binding::collect_dataset_actions(doc, emitidos)?;
     let (db_campos, db_padroes) =
         crate::targets::data_binding::egui_fields_all(&bound_controls, &dataset_actions);
@@ -332,6 +334,7 @@ fn ui_rs_inner(
         doc,
         emitidos,
         &crate::targets::data_binding::active_datasets(&bound_controls, &dataset_actions),
+        false,
     )?;
     campos.push_str(&crate::targets::data_binding::dataset_grid_fields(
         &dataset_grids,
