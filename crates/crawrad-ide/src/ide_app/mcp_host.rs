@@ -462,9 +462,8 @@ impl McpServer {
         if name == "project.open" {
             return self.tool_project_open(app, cx, args);
         }
-        // The diff review, reachable from outside: a write tool answers
-        // "pending_approval" and the edit waits in the editor. Without these the
-        // caller is told to wait for a human and has no way to finish.
+        // The diff review: a write tool answers "pending_approval" and the edit waits in
+        // the editor. Without these the caller has no way to finish.
         if name == "review.status" {
             return self.tool_review_status(&app.diff_reviews);
         }
@@ -488,7 +487,8 @@ impl McpServer {
             return self.tool_run_start(app.project_folder(), args);
         }
         if name == "run.stop" {
-            let a = self.running_process.stop_or(|| app.app_run.stop());
+            let ended = app.host.end_debug();
+            let a = self.running_process.stop_or(|| app.app_run.stop(), ended);
             return self.audited(name, &json!({}), a);
         }
         if name == "debug.state" {

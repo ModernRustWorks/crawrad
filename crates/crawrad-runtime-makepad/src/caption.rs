@@ -69,6 +69,16 @@ pub trait WithoutWindowLimit {
 
 impl WithoutWindowLimit for Cx {}
 
+/// A title bar drawn by the program, on a Mac: the system's three buttons are over the
+/// left of the window, so `bar` begins after them and `own`, with its buttons, is hidden.
+/// On the other systems it does nothing.
+pub fn leave_to_the_system(cx: &mut Cx, bar: &ViewRef, own: &[LiveId]) {
+    if cfg!(target_os = "macos") {
+        bar.apply_over(cx, live! { padding: { left: 78.0 } });
+        bar.view(own).set_visible(cx, false);
+    }
+}
+
 fn opening_size(form: DVec2, caption: bool) -> DVec2 {
     let bar = if caption {
         crate::anchors::CAPTION_BAR

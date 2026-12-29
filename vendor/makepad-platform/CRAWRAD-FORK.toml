@@ -21,7 +21,7 @@
 
 repo = "https://github.com/ModernRustWorks/makepad"
 branch = "crawrad/1.0.0"
-commit = "bbaa57c17741645240fb75f50da5e9ae3eec928b"
+commit = "effffdb7b8be0b8d5427362d17fccb7637556818"
 upstream_tag = "1.0.0"
 crate_version = "1.0.0"
 

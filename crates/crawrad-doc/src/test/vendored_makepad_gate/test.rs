@@ -119,6 +119,6 @@ fn the_other_vendored_crates_carry_their_patch() {
         assert!(found.lost.is_empty(), "{name}: {:?}", found.lost);
         assert!(found.stamp.is_none(), "{name}: {:?}", found.stamp);
         // The platform's tree has none of it.
-        assert_eq!(scan(&vendor_dir(), patches).lost.len(), 1);
+        assert_eq!(scan(&vendor_dir(), patches).lost.len(), patches.len());
     }
 }
