@@ -40,5 +40,10 @@ fn the_types_of_a_program_built_by_cargo_are_read() {
     assert!(at < 32, "inside the struct: {at}");
     assert_eq!(index.get(ty).name, "alloc::string::String");
     assert_eq!(index.get(ty).size, 24);
+    let letters = ["vec", "buf", "inner", "ptr", "pointer", "pointer"];
+    let (at, _) = index
+        .member_path(ty, &letters)
+        .expect("the way to the letters of a String is found");
+    assert!(at < 24, "inside the String: {at}");
     let _ = std::fs::remove_dir_all(dir);
 }

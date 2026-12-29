@@ -553,3 +553,48 @@ fn a_vec_whose_elements_cannot_be_read_leaves_the_count_to_the_caller() {
         None
     );
 }
+
+/// What the adapter answers on macOS (measured on 29/12/2026): how long a buffer is and
+/// where the variable is, never where the buffer is.
+struct OnlyLengths(Memory);
+
+impl ValueSource for OnlyLengths {
+    fn children(&self, r: i64) -> Result<Vec<Variable>, DapError> {
+        self.0.children(r)
+    }
+    fn read_memory(&self, at: &str, count: usize) -> Result<Vec<u8>, DapError> {
+        self.0.read_memory(at, count)
+    }
+    fn evaluate(&self, e: &str, _f: Option<i64>) -> Result<Variable, DapError> {
+        if e != "name.vec.len" {
+            return Err(DapError::Closed);
+        }
+        Ok(Variable {
+            name: e.into(),
+            value: "3".into(),
+            type_name: None,
+            variables_reference: 0,
+            evaluate_name: None,
+            memory_reference: None,
+        })
+    }
+}
+
+#[test]
+fn a_string_is_shown_when_the_adapter_does_not_say_where_its_letters_are() {
+    let mut memory = Memory::default();
+    memory.put(0x0001_6FDF_5310, &0x9000u64.to_le_bytes());
+    memory.put(0x9000, b"Ana");
+    let name = Variable {
+        name: "name".into(),
+        value: "alloc::string::String".into(),
+        type_name: Some("alloc::string::String".into()),
+        variables_reference: 1,
+        evaluate_name: Some("name".into()),
+        memory_reference: Some("0x16FDF5308".into()),
+    };
+    let (src, index) = (OnlyLengths(memory), index());
+    let shown = |index| crate::render::present(&name, &crate::render::Cx { src: &src, index }, 3);
+    assert_eq!(shown(Some(&index)).as_deref(), Some("\"Ana\""));
+    assert_eq!(shown(None), None, "without the layout there is no guess");
+}
