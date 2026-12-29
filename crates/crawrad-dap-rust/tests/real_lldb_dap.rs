@@ -85,6 +85,8 @@ fn build(dir: &Path, toolchain: Option<&str>) -> PathBuf {
         .current_dir(dir)
         .env_remove("CARGO_TARGET_DIR")
         .env_remove("RUSTFLAGS")
+        // what the IDE asks of every cargo
+        .env("CARGO_PROFILE_DEV_DEBUG", "full")
         .status()
         .expect("cargo runs");
     assert!(status.success(), "the probe program must build");

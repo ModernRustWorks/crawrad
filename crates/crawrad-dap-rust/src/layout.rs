@@ -14,6 +14,8 @@ pub const VEC_LEN: &[&str] = &["{}.len"];
 pub const VEC_PTR: &[&str] = &[
     // measured on 30/09/2026 (Rust 1.95 / 1.98, -gnu)
     "{}.buf.inner.ptr.pointer.pointer",
+    // measured on 29/12/2026 (the stable Rust of that day, macOS): no `Unique` around it
+    "{}.buf.inner.ptr.pointer",
     // before `RawVecInner`
     "{}.buf.ptr.pointer.pointer",
     "{}.buf.ptr.pointer",
@@ -25,6 +27,11 @@ pub const STRING_VEC: &str = "{}.vec";
 #[note("layout-at")]
 pub fn at(path: &str, base: &str) -> String {
     path.replacen("{}", base, 1)
+}
+
+/// The members a path goes through, without the place of its base.
+pub fn members(path: &str) -> Vec<&str> {
+    path.split('.').filter(|member| *member != "{}").collect()
 }
 
 #[note("layout-hash-len")]

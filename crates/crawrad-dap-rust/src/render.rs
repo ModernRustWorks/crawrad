@@ -85,6 +85,24 @@ fn eval_first(cx: &Cx<'_>, paths: &[&str], base: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+/// The address kept at one of `paths` inside `var`: read from the program's memory by
+/// the layout of its type, or asked of the adapter.
+fn pointer_at(var: &Variable, cx: &Cx<'_>, inside: &str, paths: &[&str]) -> Option<u64> {
+    let kept = |path: &str| -> Option<u64> {
+        let index = cx.index?;
+        let (ty, _) = index.by_name(var.type_name.as_deref()?)?;
+        let path = layout::at(path, inside);
+        let (offset, _) = index.member_path(ty, &layout::members(&path))?;
+        let at = address(var.memory_reference.as_deref()?)?.checked_add(offset)?;
+        let bytes = cx.src.read_memory(&format!("0x{at:x}"), 8).ok()?;
+        Some(u64::from_le_bytes(bytes.try_into().ok()?))
+    };
+    paths.iter().find_map(|path| kept(path)).or_else(|| {
+        let base = layout::at(inside, var.evaluate_name.as_deref()?);
+        address(&eval_first(cx, paths, &base)?)
+    })
+}
+
 #[note("render-address")]
 fn address(text: &str) -> Option<u64> {
     let first = text.split_whitespace().next()?;
@@ -129,7 +147,7 @@ fn string(var: &Variable, cx: &Cx<'_>) -> Option<String> {
     if len == 0 {
         return Some("\"\"".to_string());
     }
-    let addr = address(&eval_first(cx, layout::VEC_PTR, &vec_path)?)?;
+    let addr = pointer_at(var, cx, layout::STRING_VEC, layout::VEC_PTR)?;
     utf8_at(cx, addr, len)
 }
 
@@ -144,7 +162,7 @@ fn str_slice(var: &Variable, cx: &Cx<'_>) -> Option<String> {
 fn vec(var: &Variable, cx: &Cx<'_>, elem: &str) -> Option<String> {
     let base = var.evaluate_name.as_deref()?;
     let len = number(&eval_first(cx, layout::VEC_LEN, base)?)?;
-    let addr = eval_first(cx, layout::VEC_PTR, base).and_then(|v| address(&v));
+    let addr = pointer_at(var, cx, "{}", layout::VEC_PTR);
     elements(cx, elem, addr, len)
 }
 
@@ -354,7 +372,7 @@ fn hash_collection(var: &Variable, cx: &Cx<'_>, ty: &str) -> Option<String> {
     let from_dwarf = || {
         let index = cx.index?;
         let (entry, set) = types::hash_entry(ty)?;
-        let ctrl = address(&eval_first(cx, layout::HASH_CTRL, base)?)?;
+        let ctrl = pointer_at(var, cx, "{}", layout::HASH_CTRL)?;
         let mask = number(&eval_first(cx, layout::HASH_BUCKET_MASK, base)?)?;
         let table = crate::memory::HashTable {
             ctrl,

@@ -7,7 +7,7 @@ author:
 created: 
 title: "VEC_PTR"
 tags: []
-signature: "pub const VEC_PTR : & [& str] = & [\"{}.buf.inner.ptr.pointer.pointer\" , \"{}.buf.ptr.pointer.pointer\" , \"{}.buf.ptr.pointer\" ,]"
+signature: "pub const VEC_PTR : & [& str] = & [\"{}.buf.inner.ptr.pointer.pointer\" , \"{}.buf.inner.ptr.pointer\" , \"{}.buf.ptr.pointer.pointer\" , \"{}.buf.ptr.pointer\" ,]"
 ---
 
 From a `Vec` to the address of its first element.

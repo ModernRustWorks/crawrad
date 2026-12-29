@@ -55,6 +55,29 @@ pub fn no_console(program: impl AsRef<std::ffi::OsStr>) -> Command {
     cmd
 }
 
+/// How much debug information cargo writes in a Debug build.
+const DEV_DEBUG: &str = "CARGO_PROFILE_DEV_DEBUG";
+
+/// Whether the manifest itself says how much debug information a Debug build has.
+fn chooses_dev_debug(manifest: &str) -> bool {
+    let mut table = String::new();
+    manifest.lines().any(|line| {
+        let line = line.split('#').next().unwrap_or_default();
+        let line: String = line.split_whitespace().collect();
+        if line.starts_with('[') {
+            table = line;
+            return false;
+        }
+        let key = line.split('=').next().unwrap_or_default();
+        match table.as_str() {
+            "[profile.dev]" => key == "debug",
+            "[profile]" => key == "dev.debug",
+            "" => key == "profile.dev.debug",
+            _ => false,
+        }
+    })
+}
+
 #[note("process-cargocall")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CargoCall {
@@ -143,6 +166,12 @@ impl CargoCall {
             // text.
             .env("CARGO_TERM_COLOR", "never")
             .current_dir(&self.dir);
+        // The debugger reads the variables of the program from its debug information, and a
+        // newer cargo (1.102, measured on 29/12/2026) leaves them out unless it is asked.
+        let manifest = std::fs::read_to_string(self.dir.join("Cargo.toml")).unwrap_or_default();
+        if std::env::var_os(DEV_DEBUG).is_none() && !chooses_dev_debug(&manifest) {
+            cmd.env(DEV_DEBUG, "full");
+        }
         cmd
     }
 
