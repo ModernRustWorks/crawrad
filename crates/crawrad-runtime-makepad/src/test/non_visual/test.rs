@@ -512,6 +512,44 @@ fn o_nome_do_nao_visual_e_escrito_fora_do_retangulo_do_selo() {
     );
 }
 
+/// Two badges side by side: each name stops before the other's.
+#[test]
+fn the_names_of_badges_side_by_side_do_not_write_over_each_other() {
+    let mut doc = documento_com_nao_visual("Timer", "a_long_name_for_it", 40.0, 40.0);
+    for (id, x, y) in [
+        ("another_long_name", 76.0, 40.0),
+        ("one_far_below_it", 40.0, 140.0),
+    ] {
+        let rect = Value::Rect(RectIr::new(x, y, LADO_DO_ICONE, LADO_DO_ICONE));
+        let one = crawrad_ir::Node::new(id, "Timer").with_prop("rect", rect);
+        doc.add_child("form", one).expect("goes in the form");
+    }
+    let mut rt = MakepadRuntime::new();
+    rt.open(&doc).expect("opens");
+    let mut probe = crate::canvas::Probe::default();
+    let t = Transformacao::new(0.0, 0.0, 1.0);
+    let name = |id: &str, probe: &mut crate::canvas::Probe| {
+        let before = probe.marks().len();
+        let mut p = crate::canvas::Brush::probing(probe, t);
+        let r = rect_on_screen(&t, doc.rect_in_form(id).expect("has a rect"));
+        let scene = crate::components::Scene::new(&rt.ctls);
+        desenho_de("Timer").draw(&mut p, rt.ctl(id).expect("is there"), r, &scene);
+        let last = probe.marks()[before..].last().cloned();
+        last.expect("the name is written")
+    };
+    let (left, right) = (
+        name("a_long_name_for_it", &mut probe),
+        name("another_long_name", &mut probe),
+    );
+    assert!(
+        left.rect.pos.x + left.rect.size.x <= right.rect.pos.x,
+        "{left:?} {right:?}"
+    );
+    // With nobody beside it, the whole name.
+    let alone = name("one_far_below_it", &mut probe);
+    assert_eq!(alone.text.as_deref(), Some("one_far_below_it"));
+}
+
 /// **The non-visual badge is the only item in the catalog that does not clip to its own
 /// box.**
 ///

@@ -489,6 +489,20 @@ fn errors_come_first() {
 }
 
 #[test]
+fn a_big_number_over_an_edit_is_not_its_label() {
+    let mut doc = form();
+    let above = Rect::new(10.0, 10.0, 200.0, 58.0);
+    add(&mut doc, "form1", "clock", "Label", above);
+    let field = Rect::new(10.0, 72.0, 200.0, 24.0);
+    add(&mut doc, "form1", "edt1", "Edit", field);
+    assert_eq!(rules(&doc), []);
+    // The same place, no taller than the field: a label.
+    let low = Rect::new(10.0, 50.0, 200.0, 20.0);
+    doc.node_mut("clock").unwrap().set_rect(low);
+    assert_eq!(rules(&doc), [Rule::LabelLink]);
+}
+
+#[test]
 fn a_label_with_an_edit_to_its_right_suggests_a_link_and_applying_it_clears_the_finding() {
     let mut doc = form();
     add(

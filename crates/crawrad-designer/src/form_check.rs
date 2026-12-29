@@ -644,8 +644,11 @@ impl Checker<'_> {
             let right = t.x >= l.x + l.w - 4.0
                 && t.x - (l.x + l.w) <= 24.0
                 && ((l.y + l.h / 2.0) - (t.y + t.h / 2.0)).abs() <= l.h.max(t.h) / 2.0;
-            let below =
-                (t.x - l.x).abs() <= 8.0 && t.y >= l.y + l.h - 2.0 && t.y - (l.y + l.h) <= 12.0;
+            // Taller than the field under it, it is a big number or a title, not its label.
+            let below = l.h <= t.h
+                && (t.x - l.x).abs() <= 8.0
+                && t.y >= l.y + l.h - 2.0
+                && t.y - (l.y + l.h) <= 12.0;
             let gap = match (right, below) {
                 (true, true) => (t.x - (l.x + l.w)).min(t.y - (l.y + l.h)),
                 (true, false) => t.x - (l.x + l.w),
