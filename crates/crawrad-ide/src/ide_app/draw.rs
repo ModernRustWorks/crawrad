@@ -7,7 +7,6 @@
 //! region isolated (rail, editor, inspector, dialogs, menus, and dock panels).
 
 use crawrad_ir::NodeId;
-use makepad_widgets::*;
 
 use super::class_icon_strip as strip;
 use super::icon;

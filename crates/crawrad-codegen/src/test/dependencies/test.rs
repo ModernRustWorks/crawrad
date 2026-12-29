@@ -145,7 +145,7 @@ fn the_platform_patch_points_at_the_vendored_copy() {
         "{patch}"
     );
     assert!(patch.contains("vendor/makepad-platform\" }\n"), "{patch}");
-    assert!(patch.ends_with("vendor/makepad-draw\" }\n"), "{patch}");
+    assert!(patch.ends_with("vendor/makepad-widgets\" }\n"), "{patch}");
     let member = gerar_cargo_toml("app", AlvoGerador::Makepad, true, false, &[]);
     assert!(
         !member.contains("[patch"),

@@ -159,7 +159,7 @@ pub fn tool_install_step(tool: Tool, statuses: &[ToolStatus], host: Host) -> Opt
                 args: vec!["--install"],
             }),
             Host::LinuxX64 | Host::LinuxArm64 => Some(InstallStep::CopyCommand {
-                command: "sudo apt install build-essential pkg-config libx11-dev libxcursor-dev libxkbcommon-dev libasound2-dev",
+                command: "sudo apt install build-essential pkg-config libx11-dev libxcursor-dev libxkbcommon-dev libasound2-dev libpulse-dev",
             }),
         },
         Tool::RustToolchain => match &status.state {

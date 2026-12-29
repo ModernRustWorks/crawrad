@@ -196,6 +196,11 @@ pub(super) const PATCHES: &[Patch] = &[
         marker: "does not watch the source of its screens",
         breaks: "a finished program reads all its source files ten times a second (#535)",
     },
+    Patch {
+        file: "src/os/windows/win32_window.rs",
+        marker: "Ctrl+Backspace sends DEL",
+        breaks: "Ctrl+Backspace writes a box into a text field (#556)",
+    },
 ];
 
 /// The same for `vendor/makepad-draw`.
@@ -203,6 +208,13 @@ pub(super) const DRAW_PATCHES: &[Patch] = &[Patch {
     file: "src/text/layouter.rs",
     marker: "a position is measured from the text",
     breaks: "the caret, the selection and the click of a right-aligned field miss its text (#549)",
+}];
+
+/// The same for `vendor/makepad-widgets`.
+pub(super) const WIDGETS_PATCHES: &[Patch] = &[Patch {
+    file: "src/text_input.rs",
+    marker: "the keys that go further than one letter",
+    breaks: "Home, End and the word keys do nothing in a text field (#556)",
 }];
 
 /// The stamp that says which fork commit this tree was materialized from.

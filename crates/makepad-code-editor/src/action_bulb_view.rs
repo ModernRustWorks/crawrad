@@ -151,7 +151,7 @@ pub struct ActionBulb {
     pub dark: bool,
     #[rust]
     pub hover: bool,
-    #[rust(1.0)]
+    #[rust(1.0_f32)]
     pub pulse: f32,
     #[rust]
     next_frame: NextFrame,

@@ -366,6 +366,7 @@ const LEXICO: &[&str] = &[
     "start",
     "started",
     "step",
+    "stopped",
     "stream",
     "stroke",
     "such",

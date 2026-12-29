@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 
 use crawrad_actions::Panel;
 use crawrad_host::disk_watch::{DiskAction, file_name};
-use makepad_widgets::*;
 
 use super::*;
 use crawrad_note::note;

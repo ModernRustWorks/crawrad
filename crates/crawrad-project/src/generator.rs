@@ -696,7 +696,7 @@ fn refreshed_note(member: &Path) -> String {
 /// project would keep linking the checkout of the IDE that created it. On every
 /// generation the IDE refreshes the ones it owns, in the member manifest
 /// (`crawrad-runtime`, `crawrad-runtime-makepad`) and in the workspace root one
-/// folder above (`[patch.crates-io]`, `makepad-platform` and `makepad-draw`). Every other byte stays.
+/// folder above (`[patch.crates-io]`, the crates of Makepad in `VENDORED`). Every other byte stays.
 ///
 /// Returns the manifests that exist but could not be read or written; a missing
 /// manifest is not a failure.
@@ -768,7 +768,7 @@ pub(crate) fn pin_crates(member_dir: &Path) -> Option<String> {
 /// copy, as seen from `manifest_dir`. Only the quoted value moves.
 fn refresh_manifest_text(manifest_dir: &Path, text: &str) -> String {
     use crawrad_codegen::dependencies::{
-        caminho_local_crate, manifest_path, patch_makepad_platform_at,
+        VENDORED, caminho_local_crate, manifest_path, patch_makepad_platform_at,
     };
     let slash = |p: &Path| p.display().to_string().replace('\\', "/");
     let patches = patch_makepad_platform_at(manifest_dir);
@@ -778,10 +778,17 @@ fn refresh_manifest_text(manifest_dir: &Path, text: &str) -> String {
             .find(|l| l.split(' ').next() == Some(name))?;
         path_value(line).map(|(s, e)| line[s..e].to_string())
     };
-    // A project made before CrawRAD carried this crate has no line for it.
-    let has_draw = text
-        .lines()
-        .any(|l| l.trim_start().starts_with("makepad-draw"));
+    // A project made before CrawRAD carried one of these crates has no line for it.
+    let missing: String = VENDORED
+        .into_iter()
+        .filter(|crate_| !patched(text, crate_))
+        .filter_map(|crate_| {
+            Some(format!(
+                "{crate_} = {{ path = \"{}\" }}\n",
+                vendored(crate_)?
+            ))
+        })
+        .collect();
     let mut in_patch = false;
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
@@ -801,7 +808,7 @@ fn refresh_manifest_text(manifest_dir: &Path, text: &str) -> String {
                     &caminho_local_crate(name),
                 )))
             }
-            "makepad-platform" | "makepad-draw" if in_patch => vendored(name),
+            _ if in_patch && VENDORED.contains(&name) => vendored(name),
             _ => None,
         };
         match (wanted, path_value(line)) {
@@ -812,18 +819,23 @@ fn refresh_manifest_text(manifest_dir: &Path, text: &str) -> String {
             }
             _ => out.push_str(line),
         }
-        if in_patch
-            && name == "makepad-platform"
-            && !has_draw
-            && let Some(path) = vendored("makepad-draw")
-        {
+        if in_patch && name == "makepad-platform" && !missing.is_empty() {
             if !line.ends_with('\n') {
                 out.push('\n');
             }
-            out.push_str(&format!("makepad-draw = {{ path = \"{path}\" }}\n"));
+            out.push_str(&missing);
         }
     }
     out
+}
+
+/// Whether the manifest already says, under `[patch.crates-io]`, where `name` comes from.
+fn patched(text: &str, name: &str) -> bool {
+    text.lines()
+        .skip_while(|line| line.trim() != "[patch.crates-io]")
+        .skip(1)
+        .take_while(|line| !line.trim_start().starts_with('['))
+        .any(|line| line.split('=').next().map(str::trim) == Some(name))
 }
 
 /// Byte range of the quoted value of `path = "..."` inside a dependency line.

@@ -492,3 +492,39 @@ fn a_build_that_lands_between_two_questions_still_reloads_the_page() {
     assert!(answer.contains("file_change"), "{answer}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// rust-analyzer holds every folder it watches, and Windows moves no folder that has one
+/// held inside: the second publish was refused with the IDE's own server running (#559).
+#[cfg(windows)]
+#[test]
+fn a_watched_folder_is_emptied_and_one_with_a_file_in_use_is_left_whole() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = std::env::temp_dir().join(format!("crawrad_watched_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let inside = dir.join("app").join("resources");
+    std::fs::create_dir_all(&inside).unwrap();
+    std::fs::write(dir.join(super::PUBLISH_MARKER), "x").unwrap();
+    std::fs::write(inside.join("a.ttf"), "x").unwrap();
+    // FILE_FLAG_BACKUP_SEMANTICS: what it takes to open a folder.
+    let watched = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(0x0200_0000)
+        .open(&inside)
+        .unwrap();
+
+    // A program that runs shares its file for reading and for nothing else.
+    let running = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(inside.join("a.ttf"))
+        .unwrap();
+    let why = super::clear_destination(&dir).expect_err("a file of it is in use");
+    assert!(why.contains("Close what is open"), "{why}");
+    assert!(inside.join("a.ttf").is_file() && dir.join(super::PUBLISH_MARKER).is_file());
+
+    drop(running);
+    super::clear_destination(&dir).expect("only watched");
+    assert!(!dir.join("app").exists() && !dir.join(super::PUBLISH_MARKER).exists());
+    drop(watched);
+    let _ = std::fs::remove_dir_all(&dir);
+}

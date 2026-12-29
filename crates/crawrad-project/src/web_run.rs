@@ -300,8 +300,36 @@ pub fn clear_destination(into: &Path) -> Result<(), String> {
     if old.exists() && check_destination(&old)? {
         std::fs::remove_dir_all(&old).map_err(refused)?;
     }
-    std::fs::rename(into, &old).map_err(refused)?;
-    std::fs::remove_dir_all(&old).map_err(refused)
+    if std::fs::rename(into, &old).is_ok() {
+        return std::fs::remove_dir_all(&old).map_err(refused);
+    }
+    // On Windows a folder does not move while somebody watches one inside it, and
+    // rust-analyzer watches them all (#559). With no file in use it is emptied in place.
+    each_file(into, &mut |file| {
+        std::fs::OpenOptions::new().write(true).open(file).map(drop)
+    })
+    .map_err(refused)?;
+    for entry in std::fs::read_dir(into).map_err(refused)? {
+        let path = entry.map_err(refused)?.path();
+        if path.is_dir() {
+            std::fs::remove_dir_all(&path).map_err(refused)?;
+        } else {
+            std::fs::remove_file(&path).map_err(refused)?;
+        }
+    }
+    Ok(())
+}
+
+fn each_file(dir: &Path, ask: &mut dyn FnMut(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            each_file(&path, ask)?;
+        } else {
+            ask(&path)?;
+        }
+    }
+    Ok(())
 }
 
 /// Whether `into` has a publish of ours in it, to be emptied. It changes nothing: a

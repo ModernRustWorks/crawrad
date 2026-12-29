@@ -84,7 +84,7 @@ impl Tool {
             }
             (Tool::BuildTools, Host::MacX64 | Host::MacArm64) => "Xcode Command Line Tools.",
             (Tool::BuildTools, Host::LinuxX64 | Host::LinuxArm64) => {
-                "A C compiler (cc) and the X11, Wayland and ALSA development libraries."
+                "A C compiler (cc) and the X11, Wayland, ALSA and PulseAudio development libraries."
             }
             _ => "",
         }
@@ -319,7 +319,7 @@ pub fn install_plan(statuses: &[ToolStatus], host: Host) -> Vec<InstallStep> {
             }
             Host::LinuxX64 | Host::LinuxArm64 => {
                 plan.push(InstallStep::CopyCommand {
-                    command: "sudo apt install build-essential pkg-config libx11-dev libxcursor-dev libxkbcommon-dev libasound2-dev",
+                    command: "sudo apt install build-essential pkg-config libx11-dev libxcursor-dev libxkbcommon-dev libasound2-dev libpulse-dev",
                 });
             }
         }
@@ -465,7 +465,14 @@ fn check_build_tools(probe: &dyn Probe) -> ToolState {
                 && probe
                     .output(
                         "pkg-config",
-                        &["--exists", "x11", "xcursor", "xkbcommon", "alsa"],
+                        &[
+                            "--exists",
+                            "x11",
+                            "xcursor",
+                            "xkbcommon",
+                            "alsa",
+                            "libpulse",
+                        ],
                     )
                     .is_some()
         }

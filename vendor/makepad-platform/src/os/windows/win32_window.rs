@@ -679,7 +679,8 @@ impl Win32Window {
                 // alone fails `from_utf16`, so both were dropped.
                 if let Some(utf8) = utf16_unit(&mut window.pending_high_surrogate, wparam.0 as u16) {
                     let char_code = utf8.chars().next().unwrap();
-                    if char_code >= ' ' {
+                    // CrawRAD patch: Ctrl+Backspace sends DEL, which is no text.
+                    if char_code >= ' ' && char_code != '\u{7f}' {
                         window.do_callback(
                             Win32Event::TextInput(TextInputEvent {
                                 input: utf8,

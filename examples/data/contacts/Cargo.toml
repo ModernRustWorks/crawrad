@@ -6,3 +6,4 @@ default-members = ["contacts"]
 [patch.crates-io]
 makepad-platform = { path = "../../../vendor/makepad-platform" }
 makepad-draw = { path = "../../../vendor/makepad-draw" }
+makepad-widgets = { path = "../../../vendor/makepad-widgets" }

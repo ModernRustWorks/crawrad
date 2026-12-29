@@ -35,6 +35,7 @@ assert!(res.is_null());
 # Errors
 
 Returns [`LspError::Cancelled`] if superseded, [`LspError::Timeout`] on timeout,
+[`LspError::Ended`] when the server is gone,
 [`LspError::RpcError`] on server error, or [`LspError::ChannelClosed`].
 
 # Panics
