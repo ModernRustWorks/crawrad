@@ -10,7 +10,7 @@ Before building and running applications in CrawRAD, ensure your system has:
 2. **System build tools**:
    - **Windows**: the C++ build tools (MSVC linker and Windows SDK).
    - **macOS**: Command line developer tools.
-   - **Linux**: A C compiler (`cc`), `pkg-config`, and development libraries for X11, Wayland, and ALSA (`libx11-dev`, `libxcursor-dev`, `libxkbcommon-dev`, `libasound2-dev`).
+   - **Linux**: A C compiler (`cc`), `pkg-config`, and development libraries for X11, Wayland, ALSA and PulseAudio (`libx11-dev`, `libxcursor-dev`, `libxkbcommon-dev`, `libasound2-dev`, `libpulse-dev`).
 
 If any of these tools are missing when you first launch CrawRAD, the built-in **Environment Check** helps you set them up.
 

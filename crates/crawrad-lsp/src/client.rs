@@ -28,10 +28,13 @@ pub enum LspError {
     Transport(#[from] TransportError),
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),
-    #[error("LSP server executable not found: {0}")]
+    #[error("{0}")]
     ServerNotFound(String),
     #[error("Request timed out")]
     Timeout,
+    /// The server's process ended, and what it wrote last.
+    #[error("the server stopped: {0}")]
+    Ended(String),
     #[error("Server responded with error ({code}): {message}")]
     RpcError { code: i64, message: String },
     #[error("Channel closed")]
@@ -58,6 +61,8 @@ pub struct LspClient {
     next_id: Arc<AtomicU64>,
     pending_requests: Arc<Mutex<HashMap<u64, ResponseCallback>>>,
     diagnostics_rx: Mutex<Receiver<PublishDiagnosticsParams>>,
+    /// The last line the server wrote to its error output.
+    last_words: Arc<Mutex<String>>,
     is_alive: Arc<AtomicBool>,
     /// What the server last said about ITSELF — above all whether it managed to
     /// load the project. An empty answer on a project that never loaded is not
@@ -177,7 +182,9 @@ impl LspClient {
         if let Ok(mut slot) = client.tree.lock() {
             *slot = tree;
         }
-        client.initialize(workspace_root)?;
+        client
+            .initialize(workspace_root)
+            .map_err(|error| missing_component(error, &executable))?;
         Ok(client)
     }
 
@@ -284,15 +291,20 @@ impl LspClient {
         }
 
         // 3. Stderr drain thread to prevent child pipe buffering deadlocks
+        let last_words: Arc<Mutex<String>> = Arc::default();
         if let Some(stderr) = stderr {
+            let words = Arc::clone(&last_words);
             thread::Builder::new()
                 .name("lsp-stderr".into())
                 .spawn(move || {
                     use std::io::BufRead;
                     let reader = BufReader::new(stderr);
                     for line in reader.lines() {
-                        if line.is_err() {
-                            break;
+                        let Ok(line) = line else { break };
+                        if let Ok(mut last) = words.lock()
+                            && !line.trim().is_empty()
+                        {
+                            *last = line.trim().to_string();
                         }
                     }
                 })?;
@@ -305,6 +317,7 @@ impl LspClient {
             next_id,
             pending_requests,
             diagnostics_rx: Mutex::new(diag_rx),
+            last_words,
             is_alive,
             says,
             inlay_refresh,
@@ -396,10 +409,22 @@ impl LspClient {
                 self.cancel(id);
                 return Err(LspError::Cancelled);
             }
+            // Asked before the answer is: what the server said before ending counts.
+            let ended = !self.is_alive();
             match resp_rx.recv_timeout(CANCEL_POLL) {
                 Ok(res) => return res,
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
                     return Err(LspError::ChannelClosed);
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) if ended => {
+                    if let Ok(mut pending) = self.pending_requests.lock() {
+                        pending.remove(&id);
+                    }
+                    let words = self.last_words.lock().map(|last| last.clone());
+                    let words = words.ok().filter(|last| !last.is_empty());
+                    return Err(LspError::Ended(
+                        words.unwrap_or_else(|| "it said nothing".to_string()),
+                    ));
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
             }
@@ -1166,6 +1191,22 @@ impl LspClient {
 impl Drop for LspClient {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+/// rustup leaves a stand-in in the PATH for a component that is not installed: it
+/// starts, says so and ends.
+pub(crate) fn missing_component(error: LspError, executable: &Path) -> LspError {
+    match error {
+        LspError::Ended(words)
+            if words.contains("Unknown binary") || words.contains("is not installed") =>
+        {
+            let name = executable.file_stem().unwrap_or_default().to_string_lossy();
+            LspError::ServerNotFound(format!(
+                "not installed. Help > Check Environment installs {name}"
+            ))
+        }
+        other => other,
     }
 }
 

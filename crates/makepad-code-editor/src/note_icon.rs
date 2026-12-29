@@ -88,7 +88,7 @@ pub struct NoteKindIcon {
     walk: Walk,
     #[live(0)]
     pub kind: i64,
-    #[live(1.0)]
+    #[live(1.0_f32)]
     pub alpha: f32,
     #[live]
     draw_doc: DrawColor,

@@ -1,6 +1,6 @@
 //! The gate itself, plus the proof it can go red and that it still sees.
 
-use super::{DRAW_PATCHES, PATCHES, STAMP, scan};
+use super::{DRAW_PATCHES, PATCHES, STAMP, WIDGETS_PATCHES, scan};
 use std::path::{Path, PathBuf};
 
 fn vendor_dir() -> PathBuf {
@@ -108,13 +108,17 @@ fn the_gate_is_looking_at_a_tree_that_is_really_there() {
     }
 }
 
-/// The second crate carried with fixes: its patch, its stamp, and a gate that sees.
+/// The other crates carried with fixes: their patch, their stamp, and a gate that sees.
 #[test]
-fn the_vendored_draw_crate_carries_its_patch() {
-    let dir = vendor_dir().with_file_name("makepad-draw");
-    let found = scan(&dir, DRAW_PATCHES);
-    assert!(found.lost.is_empty(), "{:?}", found.lost);
-    assert!(found.stamp.is_none(), "{:?}", found.stamp);
-    // The platform's tree has none of it.
-    assert_eq!(scan(&vendor_dir(), DRAW_PATCHES).lost.len(), 1);
+fn the_other_vendored_crates_carry_their_patch() {
+    for (name, patches) in [
+        ("makepad-draw", DRAW_PATCHES),
+        ("makepad-widgets", WIDGETS_PATCHES),
+    ] {
+        let found = scan(&vendor_dir().with_file_name(name), patches);
+        assert!(found.lost.is_empty(), "{name}: {:?}", found.lost);
+        assert!(found.stamp.is_none(), "{name}: {:?}", found.stamp);
+        // The platform's tree has none of it.
+        assert_eq!(scan(&vendor_dir(), patches).lost.len(), 1);
+    }
 }

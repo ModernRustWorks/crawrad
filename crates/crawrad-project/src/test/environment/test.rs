@@ -455,11 +455,11 @@ fn tool_properties_and_host_current() {
     );
     assert_eq!(
         Tool::BuildTools.detail(Host::LinuxX64),
-        "A C compiler (cc) and the X11, Wayland and ALSA development libraries."
+        "A C compiler (cc) and the X11, Wayland, ALSA and PulseAudio development libraries."
     );
     assert_eq!(
         Tool::BuildTools.detail(Host::LinuxArm64),
-        "A C compiler (cc) and the X11, Wayland and ALSA development libraries."
+        "A C compiler (cc) and the X11, Wayland, ALSA and PulseAudio development libraries."
     );
     assert_eq!(Tool::RustToolchain.detail(Host::WindowsX64), "");
 
@@ -546,14 +546,21 @@ fn linux_with_cc_but_pkg_config_failing_is_missing_and_plan_copies_command() {
     assert_eq!(
         plan[0],
         InstallStep::CopyCommand {
-            command: "sudo apt install build-essential pkg-config libx11-dev libxcursor-dev libxkbcommon-dev libasound2-dev",
+            command: "sudo apt install build-essential pkg-config libx11-dev libxcursor-dev libxkbcommon-dev libasound2-dev libpulse-dev",
         }
     );
 
     // When pkg-config also succeeds -> Installed
     probe.set_output(
         "pkg-config",
-        &["--exists", "x11", "xcursor", "xkbcommon", "alsa"],
+        &[
+            "--exists",
+            "x11",
+            "xcursor",
+            "xkbcommon",
+            "alsa",
+            "libpulse",
+        ],
         "",
     );
     let statuses_ok = check(&probe);

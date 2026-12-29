@@ -393,7 +393,7 @@ pub struct DrawCaixa {
     pub borda: Vec4,
     #[live]
     pub raio: f32,
-    #[live(1.0)]
+    #[live(1.0_f32)]
     pub espessura: f32,
 }
 
@@ -405,7 +405,7 @@ pub struct DrawPicture {
     #[live]
     pub uv: Vec4,
     /// How much of it shows: 1 is all, 0 is nothing.
-    #[live(1.0)]
+    #[live(1.0_f32)]
     pub alpha: f32,
     #[live]
     pub radius: f32,
@@ -459,7 +459,7 @@ pub struct DrawSelo {
     pub borda: Vec4,
     #[live]
     pub raio: f32,
-    #[live(1.0)]
+    #[live(1.0_f32)]
     pub espessura: f32,
 }
 
@@ -475,7 +475,7 @@ pub struct DrawChrome {
     pub borda: Vec4,
     #[live]
     pub raio: f32,
-    #[live(1.0)]
+    #[live(1.0_f32)]
     pub espessura: f32,
 }
 

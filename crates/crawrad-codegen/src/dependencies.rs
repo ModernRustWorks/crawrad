@@ -371,7 +371,7 @@ pub fn patch_makepad_platform() -> String {
 }
 
 /// The crates of Makepad that CrawRAD carries with its own fixes, in `vendor/`.
-const VENDORED: [&str; 2] = ["makepad-platform", "makepad-draw"];
+pub const VENDORED: [&str; 3] = ["makepad-platform", "makepad-draw", "makepad-widgets"];
 
 fn patch_of(written: impl Fn(&Path) -> String) -> String {
     let lines: Option<Vec<String>> = VENDORED

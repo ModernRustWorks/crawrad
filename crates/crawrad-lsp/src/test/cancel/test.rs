@@ -292,3 +292,29 @@ fn the_trigger_characters_are_read_from_the_server() {
     assert!(completion_triggers_from(Some(&serde_json::json!({}))).is_empty());
     assert!(completion_triggers_from(None).is_empty());
 }
+
+/// rustup's stand-in for a component that is not installed writes a line and ends: the
+/// person waited the whole timeout and read "Request timed out" (#558).
+#[test]
+fn a_server_that_ends_is_noticed_at_once_with_what_it_said() {
+    let said = "error: Unknown binary 'rust-analyzer' in official toolchain 'stable'.\n";
+    let client = LspClient::over_streams(
+        None,
+        std::io::sink(),
+        std::io::empty(),
+        Some(std::io::Cursor::new(said)),
+        ServerSource::Override,
+    )
+    .unwrap();
+    let started = Instant::now();
+    let error = client
+        .send_request("initialize", completion_params(0), Duration::from_secs(20))
+        .unwrap_err();
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert_eq!(
+        error.to_string(),
+        format!("the server stopped: {}", said.trim())
+    );
+    let shown = crate::client::missing_component(error, std::path::Path::new("bin/rust-analyzer"));
+    assert!(shown.to_string().contains("Check Environment"), "{shown}");
+}
