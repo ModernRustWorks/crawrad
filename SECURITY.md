@@ -6,11 +6,11 @@ Materials (SBOM) practices.
 
 ## Supported Versions
 
-During the beta phase, security updates are provided only for the latest Beta release.
+Security updates are provided for the latest release.
 
 | Version | Supported |
 |---|---|
-| Latest Beta release | :white_check_mark: Supported |
+| Latest release | :white_check_mark: Supported |
 | Older releases | :x: Please update |
 
 ## Reporting a Vulnerability

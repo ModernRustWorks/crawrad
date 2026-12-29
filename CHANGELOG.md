@@ -2,6 +2,74 @@
 
 Notable changes to CrawRAD. Each entry links the issue that tracks it.
 
+## 1.0.0 — draw the screen, write the Rust, publish the program
+
+The first version meant for real work. Before it was called 1.0, finished programs
+were made with it from beginning to end: a house budget, a time sheet for the desktop
+and one for the phone, a racing game, Pong, and a video studio. What each of them
+showed was fixed here. Five are open source in
+[crawrad-demos](https://github.com/ModernRustWorks/crawrad-demos).
+
+### Where a program runs
+
+- **Android**: run on a device or an emulator, with the device's log in the IDE, touch,
+  the phone's keyboard, screens that follow the size, and **Publish for Android**, an
+  `.apk` with the icon and the version of the program.
+- **Web**: the page reloads when the project is saved, builds show their steps, and a
+  project is published as a plain folder.
+- **Desktop**: **Publish** gathers the program and everything it needs in a folder that
+  runs on another computer, and on Windows makes an installer too. One project can build for the desktop and for the web.
+- The palette, the Object Inspector and the sizes follow the platform chosen.
+
+### Designing
+
+- The designer draws the components as the program does, with one palette for both.
+- Forms inside a panel, forms with no frame, panels and cards with their own border,
+  pictures, live drawing on a `PaintBox`, menus edited in place, popup menus.
+- Every boxed field has a floating label. Fonts have faces. Every icon is drawn by
+  CrawRAD, so none can go missing.
+- Forms and the texts of the code are translated, and the program changes language.
+- A program remembers its window; controls follow their panel and can move at run time.
+
+### Data
+
+- **Data Explorer**: connections, tables, a query tab, and cells edited in place.
+- A dataset keeps its typed fields in the form, with labels, formats, masks and events.
+- PostgreSQL, MySQL / MariaDB, SQL Server and SQLite, with SQL checked at compile time
+  against a snapshot of the schema.
+
+### Games
+
+- **Game**, **Pong** and **Road Racer** in New Project. Scenes and transitions are drawn
+  on a canvas, scenes are edited with the mouse and in the Object Inspector, and there
+  is sound.
+
+### Code, build and debugger
+
+- **Source control**: changes, commit, branches, push and pull, history with its graph,
+  who last touched a line, and conflicts settled in the editor.
+- **A terminal** with several shells and a split.
+- **The debugger comes with the IDE** on the three systems, and shows texts, lists and
+  variables of programs built with the newest Rust.
+- The `[lints]` table, a Fix on each finding, rules of a team, SARIF analyzers, and
+  `crawrad lint` with a baseline for CI.
+- Templates of your own and a public gallery. Colour schemes for the editor, with a
+  light one.
+- A panic's trace shows your frames first.
+
+### Agents
+
+- The MCP server reaches the designer, the code, the data, the games, source control
+  and publishing, and an answer says what the IDE shows.
+- The chat works with any agent that speaks ACP.
+
+### Known limits
+
+- The Windows installer is not signed yet, so Windows asks for a confirmation.
+- Android was proved on emulators of a phone and of a tablet.
+- On Linux and macOS, the picture of the IDE's window that an agent asks for is not
+  available ([#564](https://github.com/ModernRustWorks/crawrad/issues/564)).
+
 ## 0.1.4 — the icons, and the check that was missing
 
 0.1.3 was built and never published: it has everything below, and two icon
@@ -164,36 +232,6 @@ its events, and get an ordinary Rust project you own. The full list is in
 - **AI and automation.** An MCP server that drives the whole IDE, and a chat that sees the form and the selection.
 - **The user manual:** [isaquepinheiro.com.br/crawrad/manual](https://isaquepinheiro.com.br/crawrad/manual/).
 
-## Planned — after the beta
+## What comes next
 
-These features are decided and tracked, and they are scheduled for after the beta.
-
-- **Game projects** ([#161](https://github.com/ModernRustWorks/crawrad/issues/161)).
-  - **File › New › Game**: design the game's flow (scenes, states, the loop, events) on a canvas.
-  - CrawRAD generates readable Rust game code from that flow.
-- **Python with Rust** ([#166](https://github.com/ModernRustWorks/crawrad/issues/166)).
-  - A project template for Python extensions written in Rust (PyO3 + maturin).
-  - Python as a first-class language in the editor, with project environments through `uv`.
-  - A `PythonScript` component. A build option chooses whether the app ships its own Python.
-- **An open code editor** ([#165](https://github.com/ModernRustWorks/crawrad/issues/165)).
-  - Any language that has a language server, through installable **language packages**: the server, highlighting, formatter and snippets.
-  - Rust becomes the first package, then Python, HTML/CSS/JS for WebAssembly projects, TOML and Markdown.
-- **Editor colour schemes** ([#164](https://github.com/ModernRustWorks/crawrad/issues/164)).
-  - Ready-made schemes, chosen like the keymap schemes.
-  - Colours grouped by token type, overridable per language.
-  - Schemes can be edited, exported and imported.
-- **Git inside the IDE** ([#153](https://github.com/ModernRustWorks/crawrad/issues/153)).
-  - A source control panel (stage, commit, amend) and changed lines marked in the editor's gutter.
-  - Branches, fetch/pull/push, history and blame, and conflict resolution in the editor.
-  - The chat agent can do all of it through MCP.
-- **A docked terminal** ([#168](https://github.com/ModernRustWorks/crawrad/issues/168)).
-  - The human's terminal panel inside the IDE, on `alacritty_terminal`, drawn by CrawRAD itself.
-  - Several tabs, a shell chosen in the options, and drivable by the chat agent.
-- **Installable project templates** ([#160](https://github.com/ModernRustWorks/crawrad/issues/160)).
-  - **New Project › Other…** lists every template in a category tree, with a folder-structure preview.
-  - A template is a package with metadata and wizard options. It can be installed from a Git URL, crates.io or a folder, and an open project can be saved as a template.
-  - A public gallery offers ready skeletons, e.g. Axum MVC or MVVM, desktop MVC, CLI.
-- **Code Quality: custom lints** ([#167](https://github.com/ModernRustWorks/crawrad/issues/167)).
-  - One page for Rust and Clippy lints, written to the `[lints]` table of `Cargo.toml` so `cargo` and CI obey the same settings.
-  - Custom rules from the team, a company or a component package: declarative patterns, or analyzers in their own process.
-  - Findings in the editor and the Problems panel with quick fixes, a baseline for old projects, profiles, and `crawrad lint` for CI.
+The plan is in [ROADMAP.md](ROADMAP.md).

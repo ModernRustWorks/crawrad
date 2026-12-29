@@ -7,12 +7,12 @@
 **A RAD IDE for Rust.** Drop components on a form, set them in the Object Inspector,
 double-click to write the event, build a native app.
 
-![status](https://img.shields.io/badge/status-pre--Beta-orange)
+![status](https://img.shields.io/badge/status-1.0-2f7d4f)
 ![rust](https://img.shields.io/badge/Rust-edition%202024-b7410e)
-![targets](https://img.shields.io/badge/targets-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Web-555)
-![components](https://img.shields.io/badge/components-51-2f7d4f)
+![targets](https://img.shields.io/badge/targets-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android%20%C2%B7%20Web-555)
+![components](https://img.shields.io/badge/components-55-2f7d4f)
 
-[Today](#-today) · [Before the Beta](#-before-the-beta) · [After the Beta](#-after-the-beta)
+[Today](#-today) · [Next](#-next)
 
 </div>
 
@@ -22,16 +22,15 @@ double-click to write the event, build a native app.
 timeline
     title Where CrawRAD stands
     Aug 2026 : Core restart on a measured design
-    Now      : Pre-Beta, every item below "Today" merged and running
-    Beta     : Manual, examples, crash reports with file and line
-    After    : Android, templates gallery, language packages, PyO3
+    Dec 2026 : 0.1, the beta
+    Now      : 1.0, finished programs made with it on every platform
+    Next     : GPU templates, language packages, PyO3
 ```
 
 | Legend | |
 |:--:|---|
 | ✅ | Merged and working in the IDE |
-| 🚧 | In progress for the Beta |
-| 🗓️ | Planned after the Beta, with an open issue |
+| 🗓️ | Planned, with an open issue |
 
 ---
 
@@ -54,7 +53,7 @@ timeline
 </td><td width="50%" valign="top">
 
 ### 🧩 Components
-- **51 components** on five palette pages, with the classic events of
+- **55 components** on five palette pages, with the classic events of
   their kind ([reference](docs/src/reference/components.md))
 - **Data Grid bound to a table**: real rows at design time, typed columns,
   sort, group, totals, filter row, in-cell editing with write-back
@@ -77,11 +76,13 @@ timeline
 
 ### 🔨 Build, run and test
 - Build window with live progress and a real Cancel
-- Run on desktop; **a Web App runs as WebAssembly in the browser**
+- Run on the desktop, **on Android** and **in the browser** as WebAssembly
+- **Publish**: installer for Windows, folder for Linux and macOS, `.apk`, web folder
+- **Games**: scenes drawn as a flow, with sound
 - Your app's panic lands in the Problems panel and the editor
 - **Tests panel**: `cargo test` as a tree, a click goes to the assert
 - Release report: size per build, Size page, Shrink dialog
-- Seven project templates ([reference](docs/src/reference/templates.md))
+- Twelve project templates, your own, and a public gallery ([reference](docs/src/reference/templates.md))
 - Example projects that cannot rot: the Windows gate builds every one of
   them ([examples/](examples/))
 
@@ -116,12 +117,14 @@ timeline
   schema snapshot, the form's datasets included
 - A dataset keeps its **typed fields** in the form: `dst1.` completes them,
   each with its label, format, mask and events
+- **Data Explorer**: connections, tables, queries, cells edited in place
 - **Lint manager**: the `[lints]` table on a page, a Fix on a Problems row,
-  `crawrad lint` for CI with a baseline for old projects, profiles
+  `crawrad lint` for CI with a baseline for old projects, profiles,
+  the rules of a team and SARIF analyzers
 
 </td><td valign="top">
 
-### 🌿 Since the pre-Beta
+### 🌿 Around the code
 - **Git inside the IDE**: changes, gutter diff, branches, history graph,
   line blame, conflict lenses
 - **Built-in terminal** panel
@@ -136,31 +139,20 @@ timeline
 
 ---
 
-## 🚧 Before the Beta
-
-| | Item | Why it matters |
-|:--:|---|---|
-| 📸 | **Pictures for the manual**: every tutorial step done in the real IDE and captured | The manual has 30 pages and 4 images, so the steps are written and not shown |
-
----
-
-## 🗓️ After the Beta
+## 🗓️ Next
 
 | Area | Planned | Issue |
 |---|---|:--:|
-| 📱 Mobile | Run on an Android device or emulator | [#157](https://github.com/ModernRustWorks/crawrad/issues/157) |
-| 🗂️ Templates | Installable templates with wizards and a public gallery | [#160](https://github.com/ModernRustWorks/crawrad/issues/160) |
-| 🎮 Templates | Game projects: design the flow visually | [#161](https://github.com/ModernRustWorks/crawrad/issues/161) |
 | ⚡ Templates | GPU projects with CUDA | [#162](https://github.com/ModernRustWorks/crawrad/issues/162) |
 | ⛓️ Templates | Educational blockchain | [#163](https://github.com/ModernRustWorks/crawrad/issues/163) |
 | 🌍 Editor | Any language through installable language packages | [#165](https://github.com/ModernRustWorks/crawrad/issues/165) |
 | 🐍 Editor | Python with Rust through PyO3 | [#166](https://github.com/ModernRustWorks/crawrad/issues/166) |
-| ✔️ Quality | Team lint rules and SARIF analyzers, in `crawrad lint` and Problems | [#274](https://github.com/ModernRustWorks/crawrad/issues/274) |
+| 🗄️ Data | SQL written through objects, with names checked at compile time | [#299](https://github.com/ModernRustWorks/crawrad/issues/299) |
 
 <div align="center">
 
 ---
 
-<sub>This page lists only what is merged (✅) or has an open issue (🚧 🗓️). Nothing here is a promise without a plan behind it.</sub>
+<sub>This page lists only what is merged (✅) or has an open issue (🗓️). Nothing here is a promise without a plan behind it.</sub>
 
 </div>

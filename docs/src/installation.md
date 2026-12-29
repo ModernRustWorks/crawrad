@@ -1,6 +1,6 @@
 # Install CrawRAD
 
-CrawRAD is a visual RAD IDE for Rust. It builds native desktop, web, and console applications using the standard Rust toolchain.
+CrawRAD is a visual RAD IDE for Rust. It builds native desktop, Android, web and console applications using the standard Rust toolchain.
 
 ## What you need
 
@@ -31,9 +31,9 @@ CrawRAD is distributed for 64-bit Windows as an installer and as a portable arch
 
 ### Linux and macOS
 
-The Beta downloads are for Windows. Packages for Linux (AppImage and `.tar.gz`)
-and macOS (`.dmg`) are already prepared in the source tree and will be
-published in a following release.
+- **Linux**, 64-bit: `CrawRAD-<version>-x86_64.AppImage`, which runs after `chmod +x`, or
+  `CrawRAD-<version>-linux-x64.tar.gz`, to extract to any folder.
+- **macOS**, Apple silicon: open `CrawRAD-<version>-macos.dmg` and drag CrawRAD to Applications.
 
 ## First start and the Environment Check
 
@@ -48,7 +48,7 @@ The dialog inspects five tools:
 | **System build tools** | Required | The linker and system libraries Rust needs to build an app. |
 | **Rust toolchain** (`rustc · cargo`) | Required | Builds and runs every project. Needs 1.85 or newer (edition 2024). |
 | **rust-analyzer** | Required | Completion, hover, go to definition and errors as you type. |
-| **Debugger** (`lldb-dap`) | Optional | Breakpoints and stepping. Run works without it. |
+| **Debugger** (`lldb-dap`) | Comes with CrawRAD | Breakpoints and stepping. Run works without it. |
 | **Web target** (`wasm32-unknown-unknown`) | Optional | Only for Web App projects. |
 
 ### Installing missing tools
