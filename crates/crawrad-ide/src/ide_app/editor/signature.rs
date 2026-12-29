@@ -122,7 +122,7 @@ impl IdeApp {
         let was = self.nav.signature.close();
         if was {
             self.signature_card().set_visible(cx, false);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
         was
     }

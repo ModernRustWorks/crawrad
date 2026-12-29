@@ -77,6 +77,18 @@ impl AppMain for IdeApp {
         if matches!(event, Event::MouseDown(_) | Event::KeyDown(_)) {
             ask_path::by_person();
         }
+        // The turning icon alone: nothing else of the IDE waits for it (#535).
+        if self.spin_lsp_icon(cx, event) {
+            return;
+        }
+        // For the answers that do not wake the window, as the AI agent's (#535).
+        let pulse = self.pulse.is_event(event).is_some();
+        let event = if pulse { &Event::Signal } else { event };
+        match event {
+            Event::MouseDown(_) => self.mouse_down = true,
+            Event::MouseUp(_) => self.mouse_down = false,
+            _ => {}
+        }
         let escalado = self.com_ponteiro_na_escala(cx, event);
         let event = escalado.as_ref().unwrap_or(event);
         if self.pointer_outside_modal(cx, event) {
@@ -101,6 +113,7 @@ impl AppMain for IdeApp {
         }
         if self.initial_sync && !matches!(event, Event::Startup) {
             self.initial_sync = false;
+            self.pulse = cx.start_interval(0.25);
             self.reabrir_no_canvas(cx);
             if self.status.is_none() {
                 self.status = crawrad_project::reopen::startup_notice();
@@ -128,6 +141,7 @@ impl AppMain for IdeApp {
             return;
         }
         if let Event::MouseMove(mm) = event {
+            self.menu_under(cx, mm.abs);
             self.follow_hint(cx, mm.abs);
             self.hint_form_check_pin(cx, mm.abs);
             if (self.tab_strip).hover(cx, &self.tab_list(), id!(tab_close), mm.abs) {
@@ -168,6 +182,9 @@ impl AppMain for IdeApp {
             self.fit_title(cx);
             return;
         }
+        if self.follow_panel_drag(cx, event) {
+            return;
+        }
         let canvas = self.canvas();
         match event.drag_hits(cx, canvas.area()) {
             DragHit::Drag(f) if classe_arrastada(&f.items).is_some() => {
@@ -182,6 +199,7 @@ impl AppMain for IdeApp {
                 {
                     self.colocar(cx, self.designer.placing(d.ir(), &classe, at, at));
                     self.tool_armed = None;
+                    self.status = None;
                 }
             }
             _ => {}
@@ -200,7 +218,7 @@ impl AppMain for IdeApp {
             if self.complete.aberto && pressed_outside(cx, &list, md.abs) {
                 self.complete.aberto = false;
                 self.draw_autocomplete(cx);
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
             // the history list closes on a click outside it and its clock button
             let (chat, at) = (self.painel(Panel::Chat), md.abs);
@@ -302,7 +320,6 @@ impl AppMain for IdeApp {
         }
         self.auto_save_event(cx, event);
         self.recovery_tick(cx, event);
-        self.spin_lsp_icon(cx, event);
         if self.build_clock.is_event(event).is_some() {
             if let Some(status) = self.build.status_line_now() {
                 self.status = Some(status);
@@ -314,6 +331,13 @@ impl AppMain for IdeApp {
             }
         }
         self.ui.handle_event(cx, event, &mut Scope::empty());
+        self.pull_panel(cx, event);
+        // The mouse passing over changes no text, caret or project (#535).
+        if matches!(event, Event::MouseMove(_)) && !self.mouse_down {
+            self.serve_hover(cx);
+            self.bombear(cx);
+            return;
+        }
         self.follow_editor_focus(cx);
         self.follow_diff_review(cx);
         self.bombear(cx);
@@ -332,7 +356,7 @@ impl AppMain for IdeApp {
                 cx.new_next_frame();
             } else {
                 // Redraw if code editor area is empty so landing executes next frame.
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
         }
         // A landing on a tab opened this frame happens before the editor is

@@ -46,3 +46,18 @@ panel you resize follow it by their own anchors.
 
 The buttons of a `ToolBar` are placed by the bar, and a `TabSheet` is always as
 large as its `PageControl` lets it be.
+
+## Open the window as it was left
+
+Turn **RememberWindow** on in the main form of a Makepad app, and the program opens
+where the window was, as big as it was, and maximized if it was closed that way. A
+new project already comes with it on.
+
+`Position` and `WindowState` say how the program opens the first time. From the
+second on, what was remembered wins. A window left on a monitor that is no longer
+there opens on one that is.
+
+It is kept in `window.txt`, in the folder of the program: `%APPDATA%\<app>` on
+Windows, `~/Library/Application Support/<app>` on macOS and `~/.config/<app>` on
+Linux. Delete the file and the program opens as it was designed. On macOS and Linux
+the system chooses the place of the window; the size and the maximize come back.

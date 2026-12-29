@@ -917,6 +917,10 @@ fn write_starter_form_sized(
             root.set_rect(crawrad_ir::Rect::new(0.0, 0.0, w, h));
         }
         root.set_text(title);
+        if framework == crawrad_codegen::AlvoGerador::Makepad {
+            let on = crawrad_ir::Value::Bool(true);
+            root.props.insert("makepad.remember_window".into(), on);
+        }
     }
     doc.save(member.join("src").join("form_main.crawform"))
         .map_err(|e| format!("Failed to write src/form_main.crawform: {e}"))?;

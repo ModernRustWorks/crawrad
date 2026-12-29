@@ -330,7 +330,7 @@ impl IdeApp {
             card.set_visible(cx, false);
             card.redraw(cx);
             chat.redraw(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
             return;
         }
 
@@ -373,7 +373,7 @@ impl IdeApp {
         }
         card.redraw(cx);
         chat.redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-chat-bar-ideapp-get-active-agent-name")]

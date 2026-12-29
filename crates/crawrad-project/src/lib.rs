@@ -65,6 +65,7 @@ pub mod platforms;
 pub mod pong_template;
 pub mod profile;
 pub mod project_options;
+pub mod project_place;
 pub mod project_template;
 pub mod publishing;
 pub mod racer_template;

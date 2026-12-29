@@ -34,7 +34,7 @@ impl IdeApp {
         self.status = Some(format!("interface {}%", (fator * 100.0).round()));
         // A zoom asked over MCP comes with no key event behind it to repaint the footer.
         self.refresh_footer(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-ui-zoom-ideapp-dpi-da-area-de-trabalho")]

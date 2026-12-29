@@ -152,20 +152,25 @@ impl IdeApp {
         let view = self.code_view();
         let line = self.code_place(cx).map(|p| p.2.0);
         let anchor = line.and_then(|l| view.borrow::<CodeView>().and_then(|c| c.line_anchor(l)));
-        let shown = bulb.visible();
+        let was = std::mem::take(&mut self.bulb_at);
         match (here, anchor) {
             (Some(preferred), Some(a)) => {
                 let origin = self.painel(Panel::Design).widget(id!(code_container));
                 let origin = origin.area().rect(cx).pos;
                 let (x, y) = (a.at.x - origin.x - 23.0, a.at.y - origin.y + 1.0);
+                self.bulb_at = Some((preferred, x, y));
+                if was == self.bulb_at && bulb.visible() {
+                    return;
+                }
                 bulb.set_preferred(cx, preferred);
                 bulb.apply_over(cx, live! { margin: { left: (x), top: (y) } });
                 bulb.set_visible(cx, true);
             }
             _ => bulb.set_visible(cx, false),
         }
-        if shown != bulb.visible() || shown {
-            self.ui.redraw(cx);
+        // Only when it moved: asked at every event, this drew the IDE without end.
+        if was != self.bulb_at {
+            cx.redraw_all();
         }
     }
 

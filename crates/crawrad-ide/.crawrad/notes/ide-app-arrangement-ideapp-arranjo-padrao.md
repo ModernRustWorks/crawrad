@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::arranjo_padrao"
 tags: []
-signature: "pub (super) fn arranjo_padrao () -> std :: collections :: HashMap < LiveId , DockItem >"
+signature: "pub (super) fn arranjo_padrao () -> HashMap < LiveId , DockItem >"
 ---
 
 The factory layout, in Rust.

@@ -1332,3 +1332,19 @@ fn the_area_has_a_maximize_an_output_tab_and_filters_on_the_right() {
         "the terminal is always last"
     );
 }
+
+/// The panels whose frame follows their place are the ones drawn with that
+/// frame, and the gap they get away from the rail is every card's (#534).
+#[test]
+fn a_side_frame_belongs_to_the_panels_that_follow_their_place() {
+    for p in Panel::ALL {
+        let side = format!("{} = <CrawradPanelLeft>", p.template_name());
+        assert_eq!(CASCA.contains(&side), !p.draws_own_card(), "{side}");
+    }
+    let tokens = include_str!("../../ide_app/theme/tokens.rs");
+    let gap = format!("CRAWRAD_CARD_GAP = {:?}", layout::CARD_GAP);
+    assert!(
+        tokens.lines().any(|l| l.trim_end().ends_with(&gap)),
+        "{gap}"
+    );
+}

@@ -8,7 +8,7 @@ impl IdeApp {
     #[note("ide-app-sync-ideapp-refresh")]
     pub(crate) fn refresh(&mut self, cx: &mut Cx) {
         self.sincronizar(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     /// With nothing selected on a form, the form itself is the selection, as on the
@@ -193,7 +193,7 @@ impl IdeApp {
         };
         minimap.set_visible(cx, shown);
         if shown && minimap.follow(cx, &self.code_view(), &mut self.texto_na_vista) {
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
     }
 
@@ -323,7 +323,7 @@ impl IdeApp {
         self.update_diff_review_bar(cx);
         self.update_disk_change_bar(cx);
         self.escrever_rodape_do_editor(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     fn sync_run_on(&mut self, cx: &mut Cx) {

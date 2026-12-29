@@ -240,7 +240,7 @@ impl IdeApp {
         self.standard = false;
         self.classes_marcadas.clear();
         self.redraw_actions(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-dialogs-actions-ideapp-habilitar")]
@@ -268,7 +268,7 @@ impl IdeApp {
         let dlg = self.ui.view(id!(actions_dialog.dlg));
         dlg.portal_list(id!(cat_list)).redraw(cx);
         dlg.portal_list(id!(act_list)).redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     pub(in super::super) fn redraw_standard(&mut self, cx: &mut Cx) {
@@ -277,7 +277,7 @@ impl IdeApp {
             .view(id!(standard_dialog.dlg))
             .portal_list(id!(std_list))
             .redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     // --- The LINES EDITOR — the classic `String List Editor` ---

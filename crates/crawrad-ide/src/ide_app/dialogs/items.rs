@@ -214,6 +214,6 @@ impl IdeApp {
             .view(id!(items_dialog.dlg))
             .portal_list(id!(items_list))
             .redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 }

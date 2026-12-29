@@ -355,7 +355,7 @@ impl IdeApp {
                 }
                 .into(),
             );
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
         if let Some(crawrad_actions::DesignerMode::ToggleLock) = efeito.designer {
             self.designer.locked = !self.designer.locked;
@@ -403,7 +403,7 @@ impl IdeApp {
                 self.check_form(cx);
                 self.check_sizes(cx);
                 self.sincronizar(cx);
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
         }
         if let Some(code) = efeito.run_language {
@@ -411,7 +411,7 @@ impl IdeApp {
             if self.run_language != next_run {
                 self.run_language = next_run;
                 self.sincronizar(cx);
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
         }
         if let Some(target) = efeito.run_on {
@@ -432,7 +432,7 @@ impl IdeApp {
         if antes != depois {
             self.reabrir_no_canvas(cx);
             self.sincronizar(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
         err_res
     }

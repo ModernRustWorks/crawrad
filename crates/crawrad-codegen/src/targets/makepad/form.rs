@@ -400,6 +400,35 @@ fn form_designer_rs_inner(
         app.uses
             .push_str("use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};\n");
     }
+    // RememberWindow — asked before the two below, which it answers for
+    let remembers = is_main
+        && matches!(
+            root.props.get("makepad.remember_window"),
+            Some(crawrad_ir::Value::Bool(true))
+        );
+    let as_designed = |line: String| {
+        if remembers {
+            format!("if !remembered {{ {line} }}")
+        } else {
+            line
+        }
+    };
+    let centred = matches!(root.props.get("position"), Some(crawrad_ir::Value::Enum(s)) if s == "poScreenCenter");
+    if remembers {
+        // By its name alone: Makepad's `Live` refuses a path as the type of a field
+        app.uses
+            .push_str("use crawrad_runtime_makepad::remember::WindowMemory;\n");
+        app.field
+            .push_str("    #[rust]\n    pub crawrad_window_memory: WindowMemory,\n");
+        let answer = if window_op.is_some() || centred {
+            "let remembered = "
+        } else {
+            ""
+        };
+        app.handle.push_str(&format!(
+            "        {answer}self.crawrad_window_memory.follow(cx, event, env!(\"CARGO_PKG_NAME\"));\n",
+        ));
+    }
     if let Some(op) = window_op {
         app.field
             .push_str("    #[rust]\n    pub crawrad_window_placed: bool,\n");
@@ -407,9 +436,12 @@ fn form_designer_rs_inner(
             "        if let Event::WindowGeomChange(e) = event {{\n\
              \x20           if !self.crawrad_window_placed {{\n\
              \x20               self.crawrad_window_placed = true;\n\
-             \x20               cx.push_unique_platform_op(CxOsOp::{op}(e.window_id));\n\
+             \x20               {}\n\
              \x20           }}\n\
-             \x20       }}\n"
+             \x20       }}\n",
+            as_designed(format!(
+                "cx.push_unique_platform_op(CxOsOp::{op}(e.window_id));"
+            ))
         ));
     }
     if is_main && smallest != (0.0, 0.0) {
@@ -427,18 +459,18 @@ fn form_designer_rs_inner(
     }
     // Position poScreenCenter — the window is centred on its monitor
     // once, when the first geometry event brings its id and its size
-    if matches!(root.props.get("position"), Some(crawrad_ir::Value::Enum(s)) if s == "poScreenCenter")
-    {
+    if centred {
         app.field
             .push_str("    #[rust]\n    pub crawrad_window_centred: bool,\n");
-        app.handle.push_str(
-            "        if let Event::WindowGeomChange(e) = event {\n\
-             \x20           if !self.crawrad_window_centred {\n\
+        app.handle.push_str(&format!(
+            "        if let Event::WindowGeomChange(e) = event {{\n\
+             \x20           if !self.crawrad_window_centred {{\n\
              \x20               self.crawrad_window_centred = true;\n\
-             \x20               crawrad_runtime_makepad::window::centre(cx, e);\n\
-             \x20           }\n\
-             \x20       }\n",
-        );
+             \x20               {}\n\
+             \x20           }}\n\
+             \x20       }}\n",
+            as_designed("crawrad_runtime_makepad::window::centre(cx, e);".into())
+        ));
     }
     let synced = inherited
         .iter()

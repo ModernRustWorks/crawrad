@@ -84,7 +84,7 @@ impl IdeApp {
                 } else {
                     crawrad_project::installed::ComponentScope::Mine
                 };
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
             if dlg.button(id!(nc_next)).clicked(actions)
                 || dlg.text_input(id!(nc_name)).returned(actions).is_some()

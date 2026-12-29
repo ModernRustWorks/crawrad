@@ -291,7 +291,7 @@ impl IdeApp {
             .view(id!(addicon_dialog.dlg))
             .portal_list(id!(add_list))
             .redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     // -----------------------------------------------------------------

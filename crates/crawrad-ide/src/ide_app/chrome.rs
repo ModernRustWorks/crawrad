@@ -136,6 +136,8 @@ impl IdeApp {
                 .set_visible(cx, true);
         }
         self.warm_live_agent(cx);
+        // A panel made again starts from the words of its design, not from the chat.
+        self.renderizar_historico_chat(cx);
         self.alvo_na_tela.clear();
         self.sincronizar(cx);
     }
@@ -333,7 +335,7 @@ impl IdeApp {
         sub_panel.set_visible(cx, false);
         let Some(aberto) = self.open_menu else {
             painel.set_visible(cx, false);
-            self.ui.redraw(cx);
+            cx.redraw_all();
             return;
         };
         let comandos = self.menu_rows();
@@ -431,7 +433,7 @@ impl IdeApp {
             );
         }
 
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-chrome-ideapp-run-menu-row")]

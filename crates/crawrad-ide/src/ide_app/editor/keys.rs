@@ -79,7 +79,7 @@ impl super::IdeApp {
                     self.complete.aberto = false;
                     self.complete.quiet_pending = false;
                     self.draw_autocomplete(cx);
-                    self.ui.redraw(cx);
+                    cx.redraw_all();
                     return true;
                 }
                 KeyCode::ArrowDown => {
@@ -87,7 +87,7 @@ impl super::IdeApp {
                         let total = self.complete.sugestoes.len();
                         self.complete.selecionado = (self.complete.selecionado + 1) % total;
                         self.draw_autocomplete(cx);
-                        self.ui.redraw(cx);
+                        cx.redraw_all();
                     }
                     return true;
                 }
@@ -100,7 +100,7 @@ impl super::IdeApp {
                             self.complete.selecionado - 1
                         };
                         self.draw_autocomplete(cx);
-                        self.ui.redraw(cx);
+                        cx.redraw_all();
                     }
                     return true;
                 }
@@ -116,7 +116,7 @@ impl super::IdeApp {
                 | KeyCode::PageDown => {
                     self.complete.aberto = false;
                     self.draw_autocomplete(cx);
-                    self.ui.redraw(cx);
+                    cx.redraw_all();
                 }
                 _ => {}
             }
@@ -327,7 +327,7 @@ impl super::IdeApp {
                 if let Some((l, b)) = self.find.proxima() {
                     self.selecionar_ocorrencia(cx, l, b, self.find.busca.len());
                     self.draw_find_replace(cx);
-                    self.ui.redraw(cx);
+                    cx.redraw_all();
                 }
                 return true;
             }
@@ -336,7 +336,7 @@ impl super::IdeApp {
                 if let Some((l, b)) = self.find.anterior() {
                     self.selecionar_ocorrencia(cx, l, b, self.find.busca.len());
                     self.draw_find_replace(cx);
-                    self.ui.redraw(cx);
+                    cx.redraw_all();
                 }
                 return true;
             }

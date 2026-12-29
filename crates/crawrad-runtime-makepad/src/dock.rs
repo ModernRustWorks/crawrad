@@ -148,6 +148,263 @@ pub fn group_of(
     })
 }
 
+/// Whether the group of `tab` touches the left side of the dock.
+///
+/// Every splitter above it that has two sides has it on the left one.
+#[note("dock-touches-left")]
+pub fn touches_left(arrangement: &HashMap<LiveId, DockItem>, tab: LiveId) -> bool {
+    let mut at = vec![live_id!(root)];
+    while let Some(id) = at.pop() {
+        match arrangement.get(&id) {
+            Some(DockItem::Splitter { axis, a, b, .. }) => {
+                at.push(*a);
+                if matches!(axis, SplitterAxis::Vertical) {
+                    at.push(*b);
+                }
+            }
+            Some(DockItem::Tabs { tabs, .. }) if tabs.contains(&tab) => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// The frame of a side panel, for where it is docked.
+///
+/// It is open to what is on its left when `joined`, and a whole card `gap` away
+/// from it when not.
+///
+/// The frame's shader reads `instance joined`. Written only when it changes, so
+/// it may be called with every picture.
+#[note("dock-fit-frame")]
+pub fn fit_frame(cx: &mut Cx, panel: &ViewRef, joined: bool, gap: f64) {
+    let left = if joined { 0.0 } else { gap };
+    if panel.borrow().is_none_or(|v| v.walk.margin.left == left) {
+        return;
+    }
+    let joined = f64::from(u8::from(joined));
+    panel.apply_over(
+        cx,
+        live! { margin: { left: (left) }, draw_bg: { joined: (joined) } },
+    );
+    panel.redraw(cx);
+}
+
+/// Where a panel that is in no group goes back to.
+#[note("dock-side")]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Side {
+    /// A column of that width at the left of everything.
+    Left(f64),
+    /// A column of that width at the right of the group of the centre.
+    Right(LiveId, f64),
+    /// A tab of this group, or of another when it is not there.
+    Among(LiveId),
+}
+
+/// The arrangement with a panel put back in it, shown.
+///
+/// `panel` is the group it has when it is a column, its tab and what the tab
+/// is. `None` when there is nothing to put it beside.
+#[note("dock-put-back")]
+pub fn put_back(
+    mut all: HashMap<LiveId, DockItem>,
+    panel: (LiveId, LiveId, DockItem),
+    side: Side,
+) -> Option<HashMap<LiveId, DockItem>> {
+    let (group, tab, item) = panel;
+    let root = live_id!(root);
+    match side {
+        Side::Right(center, width) => {
+            let rest = live_id!(dock_rest);
+            let mut beside = false;
+            for item in all.values_mut() {
+                if let DockItem::Splitter { a, b, .. } = item {
+                    for one in [a, b].into_iter().filter(|one| **one == center) {
+                        *one = rest;
+                        beside = true;
+                    }
+                }
+            }
+            let pair = side_by_side(center, group, SplitterAlign::FromB(width));
+            if beside {
+                all.insert(rest, pair);
+            } else if let Some(item) = all.remove(&root) {
+                all.extend([(center, item), (root, pair)]);
+            }
+            all.insert(group, lone_group(tab));
+        }
+        Side::Left(width) => {
+            let old = live_id!(antigo_root);
+            let item = all.remove(&root)?;
+            let pair = side_by_side(group, old, SplitterAlign::FromA(width));
+            all.extend([(old, item), (root, pair), (group, lone_group(tab))]);
+        }
+        Side::Among(first) => {
+            let mut groups: Vec<_> = all
+                .iter_mut()
+                .filter_map(|(id, item)| match item {
+                    DockItem::Tabs { tabs, selected, .. } => Some((*id, tabs, selected)),
+                    _ => None,
+                })
+                .collect();
+            groups.sort_by_key(|(id, ..)| (*id != first, id.0));
+            let (_, tabs, selected) = groups.into_iter().next()?;
+            if !tabs.contains(&tab) {
+                tabs.push(tab);
+            }
+            *selected = tabs.len().saturating_sub(1);
+        }
+    }
+    all.insert(tab, item);
+    Some(all)
+}
+
+/// The least a column is left with when a panel leaves it.
+const LEAST: f64 = 200.0;
+/// How far the mouse goes, button down, before a press is a pull.
+const PULL: f64 = 8.0;
+/// How much of the top of a panel it is pulled by: its header.
+const HEADER: f64 = 34.0;
+
+/// A panel pulled by its header to another place of the dock.
+///
+/// For a dock with no bar of tabs, which is where Makepad starts a drag.
+#[note("dock-paneldrag")]
+#[derive(Debug, Default)]
+pub struct PanelDrag {
+    pressed: Option<(LiveId, DVec2)>,
+    /// The dock shows where the panel would go.
+    shown: bool,
+}
+
+impl PanelDrag {
+    /// Starts the drag when one of `panels` is pulled by its header.
+    ///
+    /// Called after the widgets saw the event: a press that a button of the
+    /// header took pulls nothing. The body of the window, behind every panel,
+    /// takes what nothing else did, and that one still pulls.
+    #[note("dock-paneldrag-pull")]
+    pub fn pull(&mut self, cx: &mut Cx, event: &Event, dock: &DockRef, shown: &[LiveId]) {
+        match event {
+            Event::MouseDown(e) if e.button.is_primary() => {
+                let place = |tab: &LiveId| (*tab, dock.item(*tab).area().rect(cx));
+                let panels: Vec<_> = shown.iter().map(place).collect();
+                let took = e.handled.get();
+                let free = took.is_empty() || behind(took.rect(cx), &panels, e.abs);
+                self.pressed = header_at(&panels, e.abs)
+                    .filter(|_| free)
+                    .map(|tab| (tab, e.abs));
+            }
+            Event::MouseUp(_) => self.pressed = None,
+            Event::MouseMove(e) => {
+                if let Some((tab, _)) = self
+                    .pressed
+                    .take_if(|(_, at)| (e.abs - *at).length() > PULL)
+                {
+                    // A path, though it is none: Windows drags nothing else
+                    cx.start_dragging(vec![DragItem::FilePath {
+                        path: "panel".into(),
+                        internal_id: Some(tab),
+                    }]);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Shows where the panel would go, and answers where it was dropped.
+    ///
+    /// The first answer is `true` when the event was of a panel being dragged;
+    /// the second is its tab and the point.
+    ///
+    /// Called before the widgets see the event, or the one under the mouse
+    /// would take the panel for something of its own.
+    #[note("dock-paneldrag-follow")]
+    pub fn follow(
+        &mut self,
+        cx: &mut Cx,
+        event: &Event,
+        dock: &DockRef,
+        panels: &[LiveId],
+    ) -> (bool, Option<(LiveId, DVec2)>) {
+        match event {
+            Event::Drag(e) if dragged(&e.items, panels).is_some() => {
+                self.shown = true;
+                let hit = DragHitEvent {
+                    modifiers: e.modifiers,
+                    abs: e.abs,
+                    rect: dock.area().rect(cx),
+                    state: DragState::Over,
+                    items: e.items.clone(),
+                    response: e.response.clone(),
+                };
+                end_drag(cx, dock);
+                dock.accept_drag(cx, hit, DragResponse::Move);
+                (true, None)
+            }
+            Event::Drop(e) => match dragged(&e.items, panels) {
+                Some(tab) => {
+                    self.forget(cx, dock);
+                    (true, Some((tab, e.abs)))
+                }
+                None => (false, None),
+            },
+            // Given up: Windows says no more than that the button is up
+            Event::DragEnd | Event::MouseUp(_) => {
+                self.forget(cx, dock);
+                (false, None)
+            }
+            _ => (false, None),
+        }
+    }
+
+    /// Takes the place shown out of the picture.
+    fn forget(&mut self, cx: &mut Cx, dock: &DockRef) {
+        if std::mem::take(&mut self.shown) {
+            end_drag(cx, dock);
+        }
+    }
+}
+
+/// Tells the dock that a drag is over, which Windows never does. The place it
+/// shows is in a layer of its own, drawn again only when the dock hears this.
+fn end_drag(cx: &mut Cx, dock: &DockRef) {
+    dock.handle_event(cx, &Event::DragEnd, &mut Scope::empty());
+}
+
+/// The panel whose header is at `at`.
+fn header_at(panels: &[(LiveId, Rect)], at: DVec2) -> Option<LiveId> {
+    panels.iter().find_map(|(tab, r)| {
+        let size = dvec2(r.size.x, r.size.y.min(HEADER));
+        Rect { pos: r.pos, size }.contains(at).then_some(*tab)
+    })
+}
+
+/// Whether what is at `taker` is behind the panel at `at`, and no part of it.
+fn behind(taker: Rect, panels: &[(LiveId, Rect)], at: DVec2) -> bool {
+    let end = |r: Rect| r.pos + r.size;
+    let inside = |r: Rect| {
+        taker.pos.x <= r.pos.x
+            && taker.pos.y <= r.pos.y
+            && end(taker).x >= end(r).x
+            && end(taker).y >= end(r).y
+    };
+    let under = panels.iter().find(|(_, r)| r.contains(at));
+    under.is_some_and(|(_, r)| inside(*r))
+}
+
+/// The panel that a drag carries, if it is one of `panels`.
+fn dragged(items: &[DragItem], panels: &[LiveId]) -> Option<LiveId> {
+    items.iter().find_map(|item| match item {
+        DragItem::FilePath {
+            internal_id: Some(tab),
+            ..
+        } if panels.contains(tab) => Some(*tab),
+        _ => None,
+    })
+}
+
 /// `mine` as a tab of the group that already holds one of `siblings`.
 #[note("dock-joined-group")]
 pub fn joined_group(
@@ -267,6 +524,73 @@ pub fn as_wide(
     })?;
     *align.0 = align.1;
     Some(arrangement)
+}
+
+/// The arrangement after a panel was moved or taken away, with its room right.
+///
+/// The dock splits a column in two when a panel is docked in it, and squeezes
+/// what was there. Here the outer column grows by the `width` of the panel, and
+/// gives it back when the panel leaves. `before` is how it was before the move.
+/// `None` when every column is already as it should be.
+#[note("dock-settled")]
+pub fn settled(
+    before: &HashMap<LiveId, DockItem>,
+    mut after: HashMap<LiveId, DockItem>,
+    tab: LiveId,
+    width: f64,
+) -> Option<HashMap<LiveId, DockItem>> {
+    let mut changed = false;
+    if let Some((outer, Some(own))) = outer_column(before, tab) {
+        widen(&mut after, outer, -own);
+        changed = true;
+    }
+    if let Some(wide) = as_wide(after.clone(), tab, width) {
+        after = wide;
+        changed = true;
+        if let Some((outer, _)) = outer_column(&after, tab) {
+            widen(&mut after, outer, width);
+        }
+    }
+    changed.then_some(after)
+}
+
+/// The splitter whose column of a fixed width holds the one of `tab`, a panel
+/// beside another in it, and how wide the panel is, when that is fixed.
+fn outer_column(all: &HashMap<LiveId, DockItem>, tab: LiveId) -> Option<(LiveId, Option<f64>)> {
+    let beside = |one: LiveId| {
+        all.iter().find_map(|(id, item)| match item {
+            DockItem::Splitter {
+                axis: SplitterAxis::Horizontal,
+                align,
+                a,
+                b,
+            } if *a == one || *b == one => Some((
+                *id,
+                match align {
+                    SplitterAlign::FromA(w) if *a == one => Some(*w),
+                    SplitterAlign::FromB(w) if *b == one => Some(*w),
+                    _ => None,
+                },
+            )),
+            _ => None,
+        })
+    };
+    if group_of(all, tab)?.0.len() > 1 {
+        return None;
+    }
+    let (split, own) = beside(group_id(all, tab)?)?;
+    let (outer, fixed) = beside(split)?;
+    fixed.map(|_| (outer, own))
+}
+
+/// The column of a fixed width of a splitter wider by `more`, and never closed.
+fn widen(all: &mut HashMap<LiveId, DockItem>, splitter: LiveId, more: f64) {
+    if let Some(DockItem::Splitter { align, .. }) = all.get_mut(&splitter) {
+        match align {
+            SplitterAlign::FromA(w) | SplitterAlign::FromB(w) => *w = (*w + more).max(LEAST),
+            SplitterAlign::Weighted(_) => {}
+        }
+    }
 }
 
 /// Takes a tab out of whichever group holds it, keeping that group's

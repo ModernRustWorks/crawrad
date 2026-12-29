@@ -272,7 +272,8 @@ pub fn group_root_of(document: &Path) -> Option<PathBuf> {
 pub fn group_of_member(member: &Path) -> PathBuf {
     let parent = member.parent().filter(|parent| {
         let members = workspace::members(parent);
-        members.iter().any(|m| model::same_location(m, member))
+        members.iter().any(|m| m == member)
+            || members.iter().any(|m| model::same_location(m, member))
     });
     parent.unwrap_or(member).to_path_buf()
 }

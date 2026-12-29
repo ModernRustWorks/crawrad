@@ -74,7 +74,7 @@ impl IdeApp {
         {
             self.selecionar_ocorrencia(cx, l, b, self.find.busca.len());
         }
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     pub(crate) fn close_find(&mut self, cx: &mut Cx) {
@@ -83,7 +83,7 @@ impl IdeApp {
         vista.view(id!(find_box)).set_visible(cx, false);
         let cv = self.code_view();
         cx.set_key_focus(cv.area());
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     pub(crate) fn draw_find_replace(&mut self, cx: &mut Cx) {
@@ -119,7 +119,7 @@ impl IdeApp {
         if find_box.button(id!(btn_toggle_replace)).clicked(actions) {
             self.find.alternar_modo_substituir();
             self.draw_find_replace(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
             return;
         }
 
@@ -137,7 +137,7 @@ impl IdeApp {
             find_box
                 .label(id!(find_count))
                 .set_text(cx, &self.find.contagem_texto());
-            self.ui.redraw(cx);
+            cx.redraw_all();
             return;
         }
 
@@ -147,7 +147,7 @@ impl IdeApp {
                 find_box
                     .label(id!(find_count))
                     .set_text(cx, &self.find.contagem_texto());
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
             return;
         }
@@ -158,7 +158,7 @@ impl IdeApp {
                 find_box
                     .label(id!(find_count))
                     .set_text(cx, &self.find.contagem_texto());
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
             return;
         }
@@ -173,7 +173,7 @@ impl IdeApp {
                 self.show_edited_source(cx, novo_texto);
                 self.selecionar_ocorrencia(cx, l, b, self.find.substituicao.len());
                 self.draw_find_replace(cx);
-                self.ui.redraw(cx);
+                cx.redraw_all();
             }
             return;
         }
@@ -182,7 +182,7 @@ impl IdeApp {
             let (novo_texto, _) = self.find.substituir_tudo(&self.texto_na_vista);
             self.show_edited_source(cx, novo_texto);
             self.draw_find_replace(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
     }
 }

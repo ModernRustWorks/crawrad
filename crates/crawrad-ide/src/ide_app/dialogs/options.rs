@@ -823,12 +823,14 @@ impl IdeApp {
     }
 
     pub(in super::super) fn redraw_options(&mut self, cx: &mut Cx) {
+        // The footer and the breadcrumbs follow these choices too.
+        self.rodape_do_editor_na_tela.clear();
         self.sincronizar(cx);
         let dlg = self.ui.view(id!(options_dialog.dlg));
         dlg.portal_list(id!(opt_tree)).redraw(cx);
         dlg.portal_list(id!(opt_reg_list)).redraw(cx);
         dlg.portal_list(id!(opt_keymap_list)).redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     // --- UNSAVED CHANGES — what prevents closing over work ---

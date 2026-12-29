@@ -181,7 +181,7 @@ impl IdeApp {
             .item(layout::tab_of(p))
             .widget(caminho)
             .redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-packages-app-ideapp-marcar-aba-dos-pacotes")]

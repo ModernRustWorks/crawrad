@@ -635,6 +635,10 @@ impl IdeApp {
         if let Some(eventos) = rects_dos_eventos {
             self.rects_dos_eventos = eventos;
         }
+        for p in Panel::ALL.iter().filter(|p| !p.draws_own_card()) {
+            let joined = layout::touches_left(&arranjo, layout::tab_of(*p));
+            layout::fit_frame(cx, &self.painel(*p).as_view(), joined, layout::CARD_GAP);
+        }
         if self.painel_a_vista(&arranjo, Panel::Notes) {
             self.notes_rects = self.notes_view().captured_rects();
         }

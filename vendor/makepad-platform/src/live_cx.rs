@@ -195,6 +195,12 @@ impl Cx {
     }
     
     pub fn start_disk_live_file_watcher(&mut self, milis:u64){
+        // CrawRAD patch: a finished program does not watch the source of its screens.
+        // This read every one of those files many times a second, for as long as the
+        // program was open, and drew again what somebody was still editing.
+        if !cfg!(debug_assertions) {
+            return;
+        }
         let live_registry = self.live_registry.borrow();
         
         let mut file_list:Vec<(String,String, Option<String>)> = Vec::new();

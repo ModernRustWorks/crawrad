@@ -173,7 +173,7 @@ impl IdeApp {
     pub(crate) fn check_timeout(&mut self, cx: &mut Cx) {
         if self.complete.expire_deadline(std::time::Instant::now()) {
             self.draw_autocomplete(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
     }
 
@@ -211,7 +211,7 @@ impl IdeApp {
                 _ => self.complete.aberto = false,
             }
             self.draw_autocomplete(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
         // Without a server the dot still opens the form's fields.
         let triggers = self
@@ -243,7 +243,7 @@ impl IdeApp {
         self.complete.top =
             crawrad_insight::typing::list_top(self.complete.top, sel, false, rows, total);
         self.draw_autocomplete(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
         true
     }
 
@@ -307,7 +307,7 @@ impl IdeApp {
             self.complete.aberto = false;
         }
         self.draw_autocomplete(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     /// Draws the floating autocomplete popup directly below the cursor (classic RAD IDEs / a modern editor).
@@ -532,6 +532,6 @@ impl IdeApp {
         if matches!(self.open_menu, Some(super::Aberto::CodeActions { .. })) {
             self.close_menu(cx);
         }
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 }

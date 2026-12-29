@@ -48,7 +48,7 @@ impl IdeApp {
         if let Some(txt) = mem_inp.changed(actions) {
             self.memoria_texto = txt;
             self.draw_memory(cx);
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
 
         if dlg.button(id!(mem_cancel)).clicked(actions) {
@@ -65,7 +65,7 @@ impl IdeApp {
                 self.display_chat_response(cx, "🧠 Global memory instructions saved successfully.");
                 self.sincronizar(cx);
             }
-            self.ui.redraw(cx);
+            cx.redraw_all();
         }
     }
 }

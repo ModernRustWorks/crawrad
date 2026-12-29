@@ -404,7 +404,7 @@ impl IdeApp {
             .set_scroll_pos(cx, dvec2(0.0, 100_000.0));
         chat.view(id!(ai_messages_view)).redraw(cx);
         chat.redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-chat-ideapp-chat-messages-json")]
@@ -803,7 +803,7 @@ impl IdeApp {
         });
         self.chat.busy_clock = cx.start_timeout(1.0);
         self.painel(Panel::Chat).redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-chat-ideapp-show-live-status")]
@@ -1086,7 +1086,7 @@ impl IdeApp {
         self.status = Some(message);
         self.sincronizar(cx);
         self.painel(Panel::Chat).redraw(cx);
-        self.ui.redraw(cx);
+        cx.redraw_all();
     }
 
     #[note("ide-app-chat-ideapp-parar-gravacao-audio")]

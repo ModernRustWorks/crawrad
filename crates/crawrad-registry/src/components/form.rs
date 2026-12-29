@@ -19,6 +19,8 @@ pub fn form() -> ComponentDesc {
     props.push(Props::font(crate::components::base::theme_font()));
     props.push(Props::form_position("poDesigned"));
     props.push(Props::window_state("wsNormal"));
+    // Off here: a new project turns it on, a form made before stays as it was
+    props.push(Props::remember_window(false));
     // Below this the person cannot drag the window; 0 leaves the side free
     props.push(Props::min_width(0));
     props.push(Props::min_height(0));

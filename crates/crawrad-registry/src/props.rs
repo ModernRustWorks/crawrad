@@ -1279,6 +1279,21 @@ impl Props {
         .with_options(&["wsNormal", "wsMaximized", "wsMinimized"])
     }
 
+    /// The program opens as its window was left (`RememberWindow`).
+    ///
+    /// The main form's: where the window was, how big, and whether it was
+    /// maximized. From the second time on it wins over `Position` and `WindowState`.
+    #[note("props-props-remember-window")]
+    pub fn remember_window(default: bool) -> PropDesc {
+        PropDesc::new_typed(
+            "makepad.remember_window",
+            "RememberWindow",
+            Value::Bool(default),
+            Category::Behavior,
+            PropKind::Bool,
+        )
+    }
+
     #[note("props-props-border-style")]
     pub fn border_style(default: &'static str) -> PropDesc {
         PropDesc::new_typed(

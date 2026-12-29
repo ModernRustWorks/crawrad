@@ -7,7 +7,7 @@ author:
 created: 
 title: "IdeApp::load_state"
 tags: []
-signature: "pub (super) fn load_state (& mut self , cx : & mut Cx , arranjo : std :: collections :: HashMap < LiveId , DockItem > ,)"
+signature: "pub (super) fn load_state (& mut self , cx : & mut Cx , arranjo : HashMap < LiveId , DockItem > ,)"
 ---
 
 Reloads the entire dock arrangement.
