@@ -6,17 +6,28 @@
 //! this is where it asks.
 
 use crawrad_note::note;
+use std::sync::Mutex;
+
+/// The one clipboard of the IDE, open until the IDE closes: on Linux a copied
+/// text belongs to the program that copied it, and letting go loses it (#597).
+static OPEN: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
+
+fn ask<T>(what: impl FnOnce(&mut arboard::Clipboard) -> Result<T, arboard::Error>) -> Option<T> {
+    let mut open = OPEN.lock().ok()?;
+    if open.is_none() {
+        *open = arboard::Clipboard::new().ok();
+    }
+    what(open.as_mut()?).ok()
+}
+
 #[note("clipboard-read-text")]
 pub fn read_text() -> Option<String> {
-    let text = arboard::Clipboard::new().ok()?.get_text().ok()?;
-    (!text.is_empty()).then_some(text)
+    ask(|c| c.get_text()).filter(|text| !text.is_empty())
 }
 
 #[note("clipboard-write-text")]
 pub fn write_text(text: &str) -> bool {
-    arboard::Clipboard::new()
-        .and_then(|mut c| c.set_text(text.to_string()))
-        .is_ok()
+    ask(|c| c.set_text(text)).is_some()
 }
 
 #[note("clipboard-rgba-to-png")]
@@ -40,7 +51,7 @@ pub fn rgba_to_png(width: usize, height: usize, rgba: &[u8]) -> Option<Vec<u8>> 
 
 #[note("clipboard-read-image-png")]
 pub fn read_image_png() -> Option<Vec<u8>> {
-    let image = arboard::Clipboard::new().ok()?.get_image().ok()?;
+    let image = ask(|c| c.get_image())?;
     rgba_to_png(image.width, image.height, &image.bytes)
 }
 

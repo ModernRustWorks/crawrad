@@ -19,7 +19,7 @@ battery (CB13), which read the old text right after `chat.copy_message`.
 
 # Examples
 
-```rust
+```rust,no_run
 use crawrad_os::clipboard::{read_text, write_text};
 
 if write_text("CrawRAD") {

@@ -126,8 +126,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y --no-install-recommends xvfb
-          xvfb-run -a cargo test -p crawrad-runtime clipboard -- --nocapture 2>&1 | tee clipboard.log
-          grep -q "1 passed" clipboard.log
+          xvfb-run -a cargo test -p crawrad-runtime -p crawrad-os clipboard -- --nocapture 2>&1 | tee clipboard.log
+          grep -q "what_is_copied_is_read_back ... ok" clipboard.log
+          grep -q "what_is_copied_is_still_there ... ok" clipboard.log
           ! grep -q SKIPPED clipboard.log
 
   # The ONE required check on main: green only when every job above says
