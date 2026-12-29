@@ -131,15 +131,10 @@ pub fn emit_default(node: &Node) -> String {
 
 #[crawrad_note::note("targets-makepad-components-combobox-emit-sync")]
 pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
-    let forget = crate::targets::shared::forget_selection_past_end(
-        &format!("self.form.{field}"),
-        crate::targets::shared::Selection::Optional,
-    );
-    let forget =
-        forget + &crate::targets::shared::text_follows_selection(&format!("self.form.{field}"));
     // the items first: a selection set before them would point into the old list
     format!(
-        "{forget}        if self.form.{field}.sorted {{\n\
+        "        crawrad_runtime::list_selection::agree(&self.form.{field}.items, &mut self.form.{field}.selected, &mut self.form.{field}.text, self.ui.crawrad_combo_box(id!({field})).selected_item());\n\
+         \x20       if self.form.{field}.sorted {{\n\
          \x20           crawrad_runtime::list_selection::sort(&mut self.form.{field}.items, &mut self.form.{field}.selected, &mut []);\n\
          \x20       }}\n\
          \x20       {{\n\

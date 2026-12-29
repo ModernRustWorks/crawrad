@@ -311,6 +311,9 @@ pub struct ScreenHostState {
     /// The window's last geometry. It is announced only when it changes, and a
     /// screen pushed later would never hear it.
     geometry: Option<WindowGeomChangeEvent>,
+    /// The form under every screen was covered (`false`) or came back (`true`), and has
+    /// not heard it yet.
+    turn: Option<bool>,
 }
 
 impl Default for ScreenHostState {
@@ -321,6 +324,7 @@ impl Default for ScreenHostState {
             anim_timer: None,
             modal_rect: None,
             geometry: None,
+            turn: None,
         }
     }
 }
@@ -379,10 +383,31 @@ impl ScreenHostState {
         }
     }
 
+    /// The form on top became the active one, or is no longer: the same event the
+    /// window's focus gives it, so its `OnActivate` and `OnDeactivate` run. The one under
+    /// every screen is the program's own, which asks with `take_turn`.
+    fn tell_top(&mut self, cx: &mut Cx, active: bool) {
+        if let Some(top) = self.stack.top_mut() {
+            let event = if active {
+                Event::AppGotFocus
+            } else {
+                Event::AppLostFocus
+            };
+            top.app.handle_event(cx, &event);
+        } else {
+            self.turn = Some(active);
+            cx.new_next_frame();
+        }
+    }
+
     fn close_top(&mut self, cx: &mut Cx) -> bool {
         let now = cx.seconds_since_app_start();
+        if !self.stack.is_empty() {
+            self.tell_top(cx, false);
+        }
         let closed = self.stack.close_top(now, self.slide_mode);
         if closed {
+            self.tell_top(cx, true);
             // a list still open was on the screen that closed
             crate::drop_list::close_any(cx);
             self.sync_timer(cx);
@@ -588,7 +613,9 @@ impl CrawradScreenHostRef {
                         screen.app.init(cx);
                         let now = cx.seconds_since_app_start();
                         let animated = inner.state.slide_mode;
+                        inner.state.tell_top(cx, false);
                         inner.state.stack.push(screen, now, animated);
+                        inner.state.tell_top(cx, true);
                         inner.state.sync_back_depth(cx);
                         inner.state.announce_geometry(cx);
                         changed = true;
@@ -613,6 +640,13 @@ impl CrawradScreenHostRef {
     pub fn has_screens(&self) -> bool {
         self.borrow()
             .is_some_and(|inner| !inner.state.stack.is_empty())
+    }
+
+    /// Whether the form under the screens was covered (`false`) or came back (`true`)
+    /// since the last call: what runs its `OnDeactivate` and `OnActivate`.
+    pub fn take_turn(&self) -> Option<bool> {
+        self.borrow_mut()
+            .and_then(|mut inner| inner.state.turn.take())
     }
 
     /// Returns the bottom inset of the top-most pushed screen (e.g. a visible `TabBar`).

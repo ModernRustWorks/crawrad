@@ -124,6 +124,12 @@ pub fn type_code(
          \x20       let rows = self.adapter.as_ref().map(|adapter| adapter.collection());\n\
          \x20       rows.map(|rows| rows.window(0, rows.len())).unwrap_or_default()\n\
          \x20   }}\n\
+         \n\
+         \x20   /// Whether its record is only read, edited or inserted.\n\
+         \x20   pub fn state(&self) -> crawrad_binding::DatasetState {{\n\
+         \x20       let state = self.adapter.as_ref().map(|adapter| adapter.state().get());\n\
+         \x20       state.unwrap_or_default()\n\
+         \x20   }}\n\
          }}\n\
          \n\
          impl std::ops::Deref for {name} {{\n\

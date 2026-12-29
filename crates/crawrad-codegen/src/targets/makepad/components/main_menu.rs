@@ -1,6 +1,7 @@
 //! Makepad component implementation for `MainMenu`.
 
 use super::codegen::MakepadComponentCodegen;
+use crate::targets::makepad::action_link::linked_action;
 use crate::targets::makepad::state;
 use crawrad_ir::{Document, Node};
 
@@ -133,11 +134,18 @@ impl MakepadComponentCodegen for MenuItemCodegen {
                  \x20       let _ = (&self.form.{f}.text, self.form.{f}.checked, &self.form.{f}.shortcut, self.form.{f}.enabled);\n"
             );
         }
+        // the keys an item shows are its action's when it has none of its own
+        let keys = match linked_action(doc, node).map(|a| crate::identificador(a.name())) {
+            Some(Ok(a)) => format!(
+                "if self.form.{f}.shortcut == Shortcut::NONE {{ self.form.{a}.shortcut }} else {{ self.form.{f}.shortcut }}.to_string()"
+            ),
+            _ => format!("self.form.{f}.shortcut.to_string()"),
+        };
         // in a list the check mark has its room even when absent, so the
         // captions line up; on the bar it takes none
         let text = if on_bar {
             format!(
-                "let text = crawrad_runtime_makepad::menu::entry(&self.form.{f}.text, self.form.{f}.checked, &self.form.{f}.shortcut.to_string());"
+                "let text = crawrad_runtime_makepad::menu::entry(&self.form.{f}.text, self.form.{f}.checked, &{{ {keys} }});"
             )
         } else if crate::targets::makepad::menus::items_of(doc, node).is_empty() {
             format!(
@@ -154,7 +162,7 @@ impl MakepadComponentCodegen for MenuItemCodegen {
         } else {
             format!(
                 "        {{\n\
-                 \x20           let key = self.form.{f}.shortcut.to_string();\n\
+                 \x20           let key = {keys};\n\
                  \x20           let l = self.ui.label(id!({f}_key));\n\
                  \x20           if l.text() != key {{\n\
                  \x20               l.set_text(cx, &key);\n\

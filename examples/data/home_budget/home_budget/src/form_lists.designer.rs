@@ -1569,6 +1569,12 @@ impl DsAccountsFields {
         let rows = self.adapter.as_ref().map(|adapter| adapter.collection());
         rows.map(|rows| rows.window(0, rows.len())).unwrap_or_default()
     }
+
+    /// Whether its record is only read, edited or inserted.
+    pub fn state(&self) -> crawrad_binding::DatasetState {
+        let state = self.adapter.as_ref().map(|adapter| adapter.state().get());
+        state.unwrap_or_default()
+    }
 }
 
 impl std::ops::Deref for DsAccountsFields {
@@ -1615,6 +1621,12 @@ impl DsCategoriesFields {
     pub fn rows(&self) -> Vec<crawrad_binding::DataRecord> {
         let rows = self.adapter.as_ref().map(|adapter| adapter.collection());
         rows.map(|rows| rows.window(0, rows.len())).unwrap_or_default()
+    }
+
+    /// Whether its record is only read, edited or inserted.
+    pub fn state(&self) -> crawrad_binding::DatasetState {
+        let state = self.adapter.as_ref().map(|adapter| adapter.state().get());
+        state.unwrap_or_default()
     }
 }
 

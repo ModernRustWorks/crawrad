@@ -317,7 +317,12 @@ impl PortalList {
                 self.tail_range = true;
             }
         }
-        let total_views = (self.range_end - self.range_start) as f64 / self.view_window as f64;
+        // a list shorter than its window is one view, and needs no bar
+        let total_views = if self.not_filling_viewport {
+            1.0
+        } else {
+            (self.range_end - self.range_start) as f64 / self.view_window as f64
+        };
         match self.vec_index {
             Vec2Index::Y => {
                 self.scroll_bar.draw_scroll_bar(cx, ScrollAxis::Vertical, rect, dvec2(100.0, rect.size.y * total_views));

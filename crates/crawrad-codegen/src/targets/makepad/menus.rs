@@ -13,6 +13,7 @@
 //! `Bind` table's `button` / `clicked`, the same as a `Button` — and a linked
 //! `Action` runs through the same link.
 
+use super::action_link::linked_action;
 use super::components::codegen::AppState;
 use crate::{Erro, identificador, literal};
 use crawrad_ir::{Document, Node};
@@ -29,6 +30,9 @@ pub struct List<'a> {
     pub items: Vec<&'a Node>,
     /// The lists this one opened from, outermost first.
     pub ancestors: Vec<String>,
+    /// Its width and its height with every item in it: wide enough for both columns, the
+    /// longest caption and the longest shortcut.
+    pub size: (f32, f32),
 }
 
 #[note("targets-makepad-menus-items-of")]
@@ -47,22 +51,9 @@ pub fn list_id(owner: &Node) -> Result<String, Erro> {
 }
 
 impl List<'_> {
-    /// Its width and its height with every item in it: wide enough for both columns, the
-    /// longest caption and the longest shortcut.
-    fn size(&self) -> (f32, f32) {
-        let longest = |text: fn(&Node) -> String| {
-            let sizes = self.items.iter().map(|i| text(i).chars().count());
-            sizes.max().unwrap_or(0) as f32
-        };
-        let width = (longest(caption) + longest(shortcut_text)) * 7.5 + 72.0;
-        let row = |i: &&Node| if is_separator(i) { 7.0 } else { 24.0 };
-        let height = self.items.iter().map(row).sum::<f32>() + 6.0;
-        (width.max(140.0), height)
-    }
-
     /// The line that opens it at the point the code `at` gives.
     fn open_at(&self, at: &str) -> String {
-        let (width, height) = self.size();
+        let (width, height) = self.size;
         format!(
             "crawrad_runtime_makepad::menu::open(cx, &self.ui.widget(id!({})), &crawrad_runtime_makepad::menu::body_of(&self.ui), {at}, ({width:.1}, {height:.1}));",
             self.id
@@ -86,7 +77,15 @@ fn collect<'a>(
     for item in &items {
         collect(doc, item, inner.clone(), out)?;
     }
+    let longest = |text: fn(&Document, &Node) -> String| {
+        let sizes = items.iter().map(|i| text(doc, i).chars().count());
+        sizes.max().unwrap_or(0) as f32
+    };
+    let width = (longest(shown_caption) + longest(shortcut_text)) * 7.5 + 72.0;
+    let row = |i: &&Node| if is_separator(i) { 7.0 } else { 24.0 };
+    let height = items.iter().map(row).sum::<f32>() + 6.0;
     out.push(List {
+        size: (width.max(140.0), height),
         id,
         owner,
         items,
@@ -132,6 +131,14 @@ fn caption(item: &Node) -> String {
     super::layout::text(item)
 }
 
+/// The caption an item shows: its action's, or its own.
+fn shown_caption(doc: &Document, item: &Node) -> String {
+    linked_action(doc, item)
+        .map(caption)
+        .filter(|text| !text.is_empty())
+        .unwrap_or_else(|| caption(item))
+}
+
 #[note("targets-makepad-menus-is-separator")]
 pub fn is_separator(item: &Node) -> bool {
     caption(item) == "-"
@@ -168,13 +175,13 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
                  \x20                       text: \"{}\"\n\
                  \x20                   }}\n",
                 identificador(t.name())?,
-                escaped(&caption(t))
+                escaped(&shown_caption(doc, t))
             ));
         }
         out.push_str("                }\n");
     }
     for l in lists(doc, emitted)? {
-        let (width, _) = l.size();
+        let (width, _) = l.size;
         out.push_str(&format!(
             "                {} = <RoundedView> {{\n\
              \x20                   visible: false,\n\
@@ -219,8 +226,8 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
                      \x20                           }}\n\
                      \x20                       }}\n\
                      \x20                   }}\n",
-                    escaped(&caption(i)),
-                    escaped(&shortcut_text(i))
+                    escaped(&shown_caption(doc, i)),
+                    escaped(&shortcut_text(doc, i))
                 ));
             }
         }
@@ -230,11 +237,16 @@ pub fn dsl(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
 }
 
 #[note("targets-makepad-menus-shortcut-text")]
-fn shortcut_text(item: &Node) -> String {
-    match item.props.get("shortcut") {
+fn shortcut_text(doc: &Document, item: &Node) -> String {
+    let own = |n: &Node| match n.props.get("shortcut") {
         Some(crawrad_ir::Value::Shortcut(s)) => s.to_string(),
         _ => String::new(),
-    }
+    };
+    let action = linked_action(doc, item).map(own);
+    Some(own(item))
+        .filter(|keys| !keys.is_empty())
+        .or(action)
+        .unwrap_or_default()
 }
 
 #[note("targets-makepad-menus-none-open")]

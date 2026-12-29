@@ -28,7 +28,7 @@ pub struct ActionLinks {
 }
 
 #[note("targets-makepad-action-link-linked-action")]
-fn linked_action<'a>(doc: &'a Document, n: &Node) -> Option<&'a Node> {
+pub(super) fn linked_action<'a>(doc: &'a Document, n: &Node) -> Option<&'a Node> {
     match n.props.get("action") {
         Some(Value::Ref(id)) if !id.trim().is_empty() => {
             doc.node(id).filter(|a| a.class == "Action")

@@ -21,7 +21,7 @@ live_design! {
             let b = clamp(abs(fract(h + 1.0 / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
             let rgb = mix(vec3(1.0, 1.0, 1.0), vec3(r, g, b), s) * v;
             let p = self.pos * self.rect_size;
-            if p.x < 1.0 || p.x > self.rect_size.x - 1.0 || p.y < 1.0 || p.y > self.rect_size.y - 1.0 {
+            if p.x < 1.0 || p.x > self.rect_size.x - 1.01 || p.y < 1.0 || p.y > self.rect_size.y - 1.01 {
                 return vec4(0.29, 0.30, 0.32, 1.0);
             }
             return vec4(rgb, 1.0);
@@ -50,7 +50,7 @@ live_design! {
             let g = clamp(abs(fract(h + 2.0 / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
             let b = clamp(abs(fract(h + 1.0 / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
             let p = self.pos * self.rect_size;
-            if p.x < 1.0 || p.x > self.rect_size.x - 1.0 || p.y < 1.0 || p.y > self.rect_size.y - 1.0 {
+            if p.x < 1.0 || p.x > self.rect_size.x - 1.01 || p.y < 1.0 || p.y > self.rect_size.y - 1.01 {
                 return vec4(0.29, 0.30, 0.32, 1.0);
             }
             return vec4(r, g, b, 1.0);

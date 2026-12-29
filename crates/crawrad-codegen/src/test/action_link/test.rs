@@ -91,3 +91,48 @@ fn on_egui_the_control_takes_the_actions_caption_too() {
         );
     }
 }
+
+/// The keys of the action stand at the right of the menu item linked to it, unless
+/// the item has keys of its own (#575).
+#[test]
+fn a_menu_item_shows_the_keys_of_its_action() {
+    use crate::targets::makepad::{components, menus};
+    let r = Registry::builtin();
+    let mut d = linked("Button");
+    let at = Rect::new(0.0, 0.0, 24.0, 24.0);
+    let keys = |text: &str| Value::Shortcut(text.parse().expect("keys"));
+    d.node_mut("act_save")
+        .expect("the action")
+        .props
+        .insert("shortcut".into(), keys("Ctrl+S"));
+    let mut parent = "form_main";
+    for (class, id) in [
+        ("MainMenu", "menu"),
+        ("MenuItem", "file"),
+        ("MenuItem", "save"),
+    ] {
+        let mut n = r.instantiate(class, id, at).expect("the menu's parts");
+        n.set_name(id);
+        d.add_child(parent, n).expect("into the menu");
+        parent = id;
+    }
+    let link = Value::Ref("act_save".into());
+    let item = d.node_mut("save").expect("the item");
+    item.props.insert("action".into(), link);
+
+    let shown = |d: &Document| {
+        let markup = menus::dsl(d, &[d.node("menu").expect("the menu")]).expect("emitting");
+        let item = d.node("save").expect("the item");
+        let sync = components::for_class("MenuItem")
+            .expect("it has a widget")
+            .emit_sync(d, item, "save");
+        (markup, sync)
+    };
+    let (markup, sync) = shown(&d);
+    assert!(markup.contains("text: \"Ctrl+S\""), "{markup}");
+    assert!(sync.contains("{ self.form.act_save.shortcut }"), "{sync}");
+
+    let item = d.node_mut("save").expect("the item");
+    item.props.insert("shortcut".into(), keys("F2"));
+    assert!(shown(&d).0.contains("text: \"F2\""));
+}

@@ -25,7 +25,7 @@ live_design! {
             instance line_color: #0000
             fn pixel(self) -> vec4 {
                 let px = self.pos * self.rect_size;
-                if px.x > self.rect_size.x - 1.0 || px.y > self.rect_size.y - 1.0 {
+                if px.x > self.rect_size.x - 1.01 || px.y > self.rect_size.y - 1.01 {
                     return mix(self.color, vec4(self.line_color.xyz, 1.0), self.line_color.w);
                 }
                 return self.color;

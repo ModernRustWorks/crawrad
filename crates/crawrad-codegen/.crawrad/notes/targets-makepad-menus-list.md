@@ -27,6 +27,7 @@ let list = List {
     owner: &owner,
     items: Vec::new(),
     ancestors: Vec::new(),
+    size: (140.0, 6.0),
 };
 assert_eq!(list.id, "menu_list");
 ```

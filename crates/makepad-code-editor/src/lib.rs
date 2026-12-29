@@ -18,6 +18,7 @@ pub mod decoration;
 pub mod document;
 pub mod editor_pair;
 pub mod environment_view;
+pub mod floating_layer;
 pub mod form_check_view;
 pub mod group_tabs;
 pub mod gutter;
@@ -99,6 +100,7 @@ pub use self::{
 
 pub fn live_design(cx: &mut Cx) {
     crate::action_bulb_view::live_design(cx);
+    crate::floating_layer::live_design(cx);
     crate::combo_view::live_design(cx);
     crate::terminal_view::live_design(cx);
     crate::group_tabs::live_design(cx);

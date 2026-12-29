@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["time_sheet"]
+default-members = ["time_sheet"]
+
+[patch.crates-io]
+makepad-platform = { path = "../../../vendor/makepad-platform" }
+makepad-draw = { path = "../../../vendor/makepad-draw" }
+makepad-widgets = { path = "../../../vendor/makepad-widgets" }

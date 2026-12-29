@@ -117,7 +117,7 @@ impl TypedField {
     /// Refuses what a control holds for this field, for the reason `why`,
     /// which it gives back.
     pub fn refuse(&self, why: String) -> String {
-        self.refused.set(&self.descriptor.name, Some(why.clone()));
+        self.refused.say(&self.descriptor.name, why.clone());
         why
     }
 

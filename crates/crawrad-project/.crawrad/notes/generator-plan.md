@@ -21,6 +21,7 @@ let plan = Plan {
     saved: None,
     expired: Vec::new(),
     files: Ok(Vec::new()),
+    left: Vec::new(),
 };
 assert!(plan.expired.is_empty());
 ```

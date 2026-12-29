@@ -7,7 +7,7 @@ author:
 created: 
 title: "shortcut_text"
 tags: []
-signature: "fn shortcut_text (item : & Node) -> String"
+signature: "fn shortcut_text (doc : & Document , item : & Node) -> String"
 ---
 
-The shortcut an item shows, as text.
+The shortcut an item shows, as text: its own, or its action's.

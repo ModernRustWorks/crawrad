@@ -22,6 +22,7 @@ cargo run --manifest-path examples/getting-started/calculator/Cargo.toml
 | [contacts](data/contacts/) | A Grid bound to a `Dataset` (an SQL query) on a `Connection` and a `SqliteProvider`. It lists the contacts of the shipped `contacts.db` in name order. There is no code: the form is the whole app. The tutorial [A form that reads a database](../docs/src/tutorials/a-form-that-reads-a-database.md) builds it step by step. |
 | [contacts-edit](data/contacts-edit/) | The same contacts table opened in table mode. Click a row and three Edits bound to its fields show it. Insert, Save, Delete and Cancel buttons run dataset actions that write to `contacts.db`. There is no code. The tutorial [A form that edits a database](../docs/src/tutorials/a-form-that-edits-a-database.md) builds it step by step. |
 | [home_budget](data/home_budget/) | A finished program: what came into the house and what went out, month by month, with accounts, categories, totals and a chart. It was made in CrawRAD from **New Project** to the installer. Its [README](data/home_budget/README.md) says how to use it and what each part teaches. |
+| [time_sheet](data/time_sheet/) | A finished program: a clock for the work being done, the entries of the week and the hours of each project, with a chart, a menu and an export to CSV. It was made in CrawRAD from **New Project** to the installer. Its [README](data/time_sheet/README.md) says how to use it and what each part teaches. |
 
 ## Web
 

@@ -325,7 +325,7 @@ pub fn collect_bound_controls(
 /// The dataset keeps fields and `column` is none of them: the binding would
 /// read a field the dataset does not declare, so the generation stops and
 /// says where to add it.
-fn typed_member(
+pub(crate) fn typed_member(
     doc: &Document,
     dataset: &str,
     column: &str,
@@ -1346,7 +1346,8 @@ pub fn makepad_dataset_grid_follow(
         };
         let specs = crate::targets::shared::column_specs_literal(doc, node);
         let lookups =
-            crate::targets::shared::grid_lookups_code(doc, node, "self.form.", "        ")?;
+            crate::targets::shared::grid_lookups_code(doc, node, "self.form.", "        ")?
+                + &crate::targets::makepad::components::grid::texts_hook(doc, node, "        ")?;
         let columns = if lookups.is_empty() {
             "columns"
         } else {

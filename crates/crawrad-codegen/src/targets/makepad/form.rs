@@ -1099,8 +1099,10 @@ fn form_designer_rs_inner(
              \x20       if !crawrad_runtime_makepad::screens::is_input_event(event) {\n\
              \x20           crawrad_screens.handle_background_event(cx, event);\n\
              \x20       }\n"
+                .to_string()
+                + &super::form_events::turns(root)?
         } else {
-            ""
+            String::new()
         };
         let screen_route_after = if has_screen_host {
             "        crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\

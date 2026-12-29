@@ -48,6 +48,38 @@ pub fn settle(selection: &mut Vec<usize>, selected: Option<usize>, len: usize, m
     selection.retain(|&i| i < len);
 }
 
+/// The item picked in a drop-down and its text say the same thing, whichever of
+/// the two the code of the person wrote. `shown` is the item the control still
+/// shows: a `selected` that left it was chosen, and one that did not follows the
+/// text.
+///
+/// # Examples
+///
+/// ```rust
+/// use crawrad_runtime::list_selection::agree;
+///
+/// let items = ["Red".to_string(), "Blue".to_string()];
+/// let (mut selected, mut text) = (None, "Blue".to_string());
+/// agree(&items, &mut selected, &mut text, None);
+/// assert_eq!(selected, Some(1));
+/// ```
+pub fn agree(
+    items: &[String],
+    selected: &mut Option<usize>,
+    text: &mut String,
+    shown: Option<usize>,
+) {
+    let item = |at: Option<usize>| at.and_then(|at| items.get(at));
+    if item(*selected).is_some_and(|item| item == text) {
+        return;
+    }
+    match *selected {
+        Some(at) if at < items.len() && *selected != shown => text.clone_from(&items[at]),
+        None if item(shown).is_some_and(|item| item == text) => text.clear(),
+        _ => *selected = items.iter().position(|item| item == text),
+    }
+}
+
 #[note("list-selection-compare")]
 pub fn compare(a: &str, b: &str) -> Ordering {
     a.chars()

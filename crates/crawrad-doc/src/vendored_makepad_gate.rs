@@ -232,6 +232,11 @@ pub(super) const WIDGETS_PATCHES: &[Patch] = &[
         marker: "the content goes under the system's title bar",
         breaks: "on macOS the system's buttons cover what is at the top left of a program (#565)",
     },
+    Patch {
+        file: "src/portal_list.rs",
+        marker: "a list shorter than its window is one view",
+        breaks: "a list whose rows all fit shows a scroll bar (#575)",
+    },
 ];
 
 /// The stamp that says which fork commit this tree was materialized from.

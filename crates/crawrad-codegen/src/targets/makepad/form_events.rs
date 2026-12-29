@@ -63,6 +63,30 @@ impl FormEvents {
     }
 }
 
+/// The program's own form hears when another screen covers it and when it comes back:
+/// its `OnDeactivate` and `OnActivate`, as when the window loses and takes the focus.
+pub(super) fn turns(root: &Node) -> Result<String, Erro> {
+    let mut arms = String::new();
+    for (event, active) in [("on_activate", true), ("on_deactivate", false)] {
+        if let Some(f) = handler(root, event) {
+            arms.push_str(&format!(
+                "        if crawrad_turn == Some({active}) {{\n\
+                 \x20           self.form.{}();\n\
+                 \x20           self.sync_ui(cx);\n\
+                 \x20       }}\n",
+                identificador(&f)?
+            ));
+        }
+    }
+    if arms.is_empty() {
+        return Ok(arms);
+    }
+    Ok(format!(
+        "        // `OnActivate` and `OnDeactivate`, when another screen closes or opens\n\
+         \x20       let crawrad_turn = crawrad_screens.take_turn();\n{arms}"
+    ))
+}
+
 #[note("targets-makepad-form-events-form-events")]
 pub fn form_events(root: &Node) -> Result<FormEvents, Erro> {
     form_events_for(root, &[])

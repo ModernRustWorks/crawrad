@@ -129,27 +129,7 @@ impl IdeApp {
         at: (usize, usize),
         typed: String,
     ) {
-        use makepad_code_editor::code_view::CodeView;
-        let (line, start_byte) = at;
-        let view = self.code_view();
-        // Placed when it opens, then frozen (it does not chase the caret): at
-        // the start of the word, in the container's coordinates.
-        let word = view.borrow::<CodeView>().and_then(|cv| {
-            let a = cv.place_anchor(line, start_byte)?;
-            Some(([a.at.x, a.at.y], [cv.cell_size().x, a.line_height]))
-        });
-        drop(view);
-        let container = self.painel(Panel::Design).widget(id!(code_container));
-        let r = container.area().rect(cx);
-        let [_, _, w, h] = self.complete.area;
-        let size = if w > 0.0 { [w, h] } else { [480.0, 220.0] };
-        if let Some((word, cell)) = word {
-            let frame = xywh(r);
-            let a = crawrad_insight::anchor::place(word, 0, cell, frame, size);
-            (self.complete.pos_x, self.complete.pos_y) = (a.left, a.top);
-            self.complete.word_at = a.word;
-        }
-        self.complete.open_for(items, line, start_byte, typed);
+        self.complete.open_for(items, at.0, at.1, typed);
         self.draw_autocomplete(cx);
         self.refresh(cx);
     }
@@ -320,7 +300,24 @@ impl IdeApp {
             return self.follow_item_doc(cx);
         }
 
-        // Placement frozen on opening: the box does NOT follow the cursor
+        // At the start of the word: it does NOT follow the cursor, only its own line. The
+        // side is chosen for a full list, so that it does not jump while the list narrows.
+        let (line, start) = (self.complete.linha_abertura, self.complete.start_byte);
+        let word = self.with_code_view(|cv| {
+            let a = cv.place_anchor(line, start)?;
+            Some(([a.at.x, a.at.y], [cv.cell_size().x, a.line_height]))
+        });
+        if let Some((word, cell)) = word.flatten() {
+            let frame = xywh(code_container.area().rect(cx));
+            let height = |rows: usize| 8.0 + 22.0 * rows.min(COMPLETION_SLOTS) as f64;
+            let full = height(COMPLETION_SLOTS);
+            let a = crawrad_insight::anchor::place(word, 0, cell, frame, [480.0, full]);
+            let above = a.top + frame[1] < word[1];
+            let short = full - height(self.complete.sugestoes.len());
+            let top = a.top + if above { short } else { 0.0 };
+            (self.complete.pos_x, self.complete.pos_y) = (a.left, top);
+            self.complete.word_at = a.word;
+        }
         let (pos_x, pos_y) = (self.complete.pos_x, self.complete.pos_y);
         comp_box.apply_over(cx, live! { margin: { left: (pos_x), top: (pos_y) } });
 

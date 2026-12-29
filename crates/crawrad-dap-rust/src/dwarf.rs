@@ -80,7 +80,61 @@ impl TypeIndex {
     #[note("dwarf-typeindex-load")]
     pub fn load(path: &Path) -> Option<Self> {
         let data = std::fs::read(path).ok()?;
-        Self::parse(&data)
+        Self::parse(&data).or_else(|| Self::from_objects(&data))
+    }
+
+    /// The types of a macOS program: its linker leaves the DWARF in the object
+    /// files, and the program only says where each one is.
+    fn from_objects(program: &[u8]) -> Option<Self> {
+        let file = object::File::parse(program).ok()?;
+        let map = file.object_map();
+        // One read per file: many objects live in the same library.
+        let mut members: HashMap<&[u8], Vec<Option<&[u8]>>> = HashMap::new();
+        for from in map.objects() {
+            members.entry(from.path()).or_default().push(from.member());
+        }
+        let mut index = Self::default();
+        for (path, wanted) in members {
+            let Ok(data) = std::fs::read(String::from_utf8_lossy(path).as_ref()) else {
+                continue;
+            };
+            let Ok(library) = object::read::archive::ArchiveFile::parse(&*data) else {
+                index.absorb(Self::parse(&data));
+                continue;
+            };
+            for member in library.members().flatten() {
+                if wanted.contains(&Some(member.name()))
+                    && let Ok(object) = member.data(&*data)
+                {
+                    index.absorb(Self::parse(object));
+                }
+            }
+        }
+        (!index.types.is_empty()).then_some(index)
+    }
+
+    /// Adds the types of another file, which count from zero there.
+    fn absorb(&mut self, other: Option<Self>) {
+        let Some(other) = other else { return };
+        let base = self.types.len();
+        let moved = |m: &mut Member| m.ty = m.ty.map(|id| id + base);
+        self.types.extend(other.types.into_iter().map(|mut t| {
+            match &mut t.kind {
+                Kind::Pointer(to) => *to = to.map(|id| id + base),
+                Kind::Struct { members, variants } => {
+                    members.iter_mut().for_each(moved);
+                    if let Some(v) = variants {
+                        v.discr.iter_mut().for_each(moved);
+                        v.arms.iter_mut().for_each(|arm| moved(&mut arm.member));
+                    }
+                }
+                Kind::Base(_) | Kind::Other => {}
+            }
+            t
+        }));
+        for (name, id) in other.by_name {
+            self.by_name.entry(name).or_insert(id + base);
+        }
     }
 
     pub fn parse(data: &[u8]) -> Option<Self> {

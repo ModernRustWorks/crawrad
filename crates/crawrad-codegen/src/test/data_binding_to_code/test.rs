@@ -718,7 +718,25 @@ fn makepad_runs_a_field_s_events_on_the_binding() {
         .insert("field".into(), Value::Str("active".into()));
     d.add_child("dst1", active).unwrap();
 
+    let mut grid = r
+        .instantiate(
+            "Grid",
+            "grid1".to_string(),
+            Rect::new(0.0, 0.0, 200.0, 90.0),
+        )
+        .expect("Grid instantiates");
+    grid.set_name("grid1");
+    grid.props
+        .insert("data_source".into(), Value::Ref("dst1".into()));
+    d.add_child("form_main", grid).unwrap();
+
     let out = generate_designer(&GeradorMakepad, &d, &r);
+    // the Grid shows the same text the other controls do (#574)
+    assert!(
+        out.contains(".filter(|c| [\"name\"].contains(&c.name.as_str()))")
+            && out.contains("self.form.name_get_text(&value, &mut req.text);"),
+        "{out}"
+    );
     assert!(
         out.contains("self.form.name_get_text(&value, &mut text);"),
         "{out}"

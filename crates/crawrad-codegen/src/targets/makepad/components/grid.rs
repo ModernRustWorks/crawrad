@@ -133,13 +133,57 @@ fn bound_app_state(node: &Node, field: &str) -> Option<AppState> {
     }
 }
 
+/// The columns whose text the `OnGetText` of their dataset's field writes, as the
+/// other controls bound to it show it: the column, the field's member and the handler.
+/// A column with an `OnGetText` of its own is not here.
+fn field_texts(doc: &Document, grid: &Node) -> Result<Vec<(String, String, String)>, crate::Erro> {
+    let Some(Value::Ref(id)) = grid.props.get("data_source") else {
+        return Ok(Vec::new());
+    };
+    let Some(dataset) = doc.node(id).filter(|n| n.class == "Dataset") else {
+        return Ok(Vec::new());
+    };
+    let own = crate::targets::compartilhado::column_handlers(doc, grid);
+    let name = identificador(dataset.name())?;
+    let mut found = Vec::new();
+    for (_, field) in crate::targets::makepad::dataset_fields::fields_of(doc, dataset)? {
+        let member = crate::targets::data_binding::typed_member(doc, id, &field.name, grid.name())?;
+        if let Some((member, handler)) = member.and_then(|m| Some((m.name, m.get_text?)))
+            && !own
+                .iter()
+                .any(|c| c.on_get_text.is_some() && c.field.eq_ignore_ascii_case(&field.name))
+        {
+            found.push((field.name, format!("{name}.{member}"), handler));
+        }
+    }
+    Ok(found)
+}
+
+/// The code that has the columns of [`field_texts`] ask for their text.
+pub fn texts_hook(doc: &Document, grid: &Node, indent: &str) -> Result<String, crate::Erro> {
+    let names: Vec<String> = field_texts(doc, grid)?
+        .iter()
+        .map(|(column, ..)| crate::literal(column))
+        .collect();
+    if names.is_empty() {
+        return Ok(String::new());
+    }
+    Ok(format!(
+        "{indent}        for col in columns.iter_mut().filter(|c| [{}].contains(&c.name.as_str())) {{\n\
+         {indent}            col.get_text_hook = true;\n\
+         {indent}        }}\n",
+        names.join(", ")
+    ))
+}
+
 #[note("targets-makepad-components-grid-emit-bound-sync")]
 fn emit_bound_sync(doc: &Document, node: &Node, field: &str, engine: &str) -> String {
     let specs = crate::targets::compartilhado::column_specs_literal(doc, node);
     let lookups_code =
         crate::targets::compartilhado::grid_lookups_code(doc, node, "self.form.", "            ")
             // As in `emit_sync`: a name the generator cannot write was refused by the DSL pass.
-            .unwrap_or_default();
+            .unwrap_or_default()
+            + &texts_hook(doc, node, "            ").unwrap_or_default();
     let (opener, target) =
         crate::targets::compartilhado::bound_grid_target(doc, node, "self.form.", field);
     let open = crate::targets::compartilhado::bound_grid_open(
@@ -212,8 +256,9 @@ pub fn emit_actions(
             ));
         }
         let handlers = crate::targets::compartilhado::column_handlers(doc, node);
-        if !handlers.is_empty() {
-            let has_get = handlers.iter().any(|h| h.on_get_text.is_some());
+        let texts = field_texts(doc, node)?;
+        if !handlers.is_empty() || !texts.is_empty() {
+            let has_get = !texts.is_empty() || handlers.iter().any(|h| h.on_get_text.is_some());
             let has_draw = handlers.iter().any(|h| h.on_draw_cell.is_some());
             let has_check = handlers
                 .iter()
@@ -228,6 +273,17 @@ pub fn emit_actions(
                             "                    \"{field_name}\" => self.form.{h_ident}(&req.row, &mut req.text),\n"
                         ));
                     }
+                }
+                for (column, member, handler) in &texts {
+                    get_arms.push_str(&format!(
+                        "                    \"{column}\" => {{\n\
+                         \x20                       let stored = req.row.get(\"{column}\").unwrap_or_default();\n\
+                         \x20                       if let Ok(value) = self.form.{member}.descriptor().parse(stored) {{\n\
+                         \x20                           req.text = stored.to_string();\n\
+                         \x20                           self.form.{handler}(&value, &mut req.text);\n\
+                         \x20                       }}\n\
+                         \x20                   }}\n"
+                    ));
                 }
                 code.push_str(&format!(
                     "        let mut reqs = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).text_requests();\n\

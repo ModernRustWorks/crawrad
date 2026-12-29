@@ -80,8 +80,12 @@ fn every_list_forgets_a_selection_past_its_end_on_both_targets() {
         ] {
             let optional = format!("if {owner}.selected.is_some_and(|i| i >= {owner}.items.len())");
             let signed = format!("if {owner}.item_index >= {owner}.items.len() as i64");
+            // its text and its item settle together, and past the end is none
+            let agreed = format!("list_selection::agree(&{owner}.items, ");
             assert!(
-                source.contains(&optional) || source.contains(&signed),
+                [optional, signed, agreed]
+                    .iter()
+                    .any(|rule| source.contains(rule)),
                 "{class} on {target} keeps a selection past the end of its list:\n{source}"
             );
         }

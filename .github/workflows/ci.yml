@@ -84,7 +84,7 @@ jobs:
       - name: The finished examples
         shell: bash
         run: |
-          for example in games/pong games/dusk_drive data/home_budget; do
+          for example in games/pong games/dusk_drive data/home_budget data/time_sheet; do
             cargo test --locked --manifest-path examples/$example/Cargo.toml --target-dir target
           done
 
@@ -120,7 +120,7 @@ jobs:
       - name: The finished examples
         shell: bash
         run: |
-          for example in games/pong games/dusk_drive data/home_budget; do
+          for example in games/pong games/dusk_drive data/home_budget data/time_sheet; do
             cargo test --locked --manifest-path examples/$example/Cargo.toml --target-dir target
           done
       # The suite above has no desktop to copy to, and the test says so and passes.

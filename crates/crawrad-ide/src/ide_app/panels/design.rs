@@ -10,6 +10,7 @@ live_design! {
     use link::crawrad_minimap::*;
     use link::crawrad::*;
     use makepad_code_editor::action_bulb_view::*;
+    use makepad_code_editor::floating_layer::*;
     use makepad_code_editor::editor_pair::*;
     use makepad_code_editor::data_grid_view::CenterDockBar;
     // The central Form / Designer / Code Editor panel as an independent floating card.
@@ -327,57 +328,6 @@ live_design! {
                     }
                 }
 
-                // Floating Autocomplete / IntelliSense in classic Code Insight / modern-editor style
-                completion_box = <CrawradCompletionBox> {
-                    margin: { left: 40.0, top: 40.0 },
-                    flow: Right,
-                    comp_rows = <View> {
-                        width: Fill, height: Fit, flow: Down,
-                        comp_item_0 = <CrawradCompletionItem> {}
-                        comp_item_1 = <CrawradCompletionItem> {}
-                        comp_item_2 = <CrawradCompletionItem> {}
-                        comp_item_3 = <CrawradCompletionItem> {}
-                        comp_item_4 = <CrawradCompletionItem> {}
-                        comp_item_5 = <CrawradCompletionItem> {}
-                        comp_item_6 = <CrawradCompletionItem> {}
-                        comp_item_7 = <CrawradCompletionItem> {}
-                        comp_item_8 = <CrawradCompletionItem> {}
-                        comp_item_9 = <CrawradCompletionItem> {}
-                    }
-                    comp_track = <View> { width: 6.0, height: Fit, margin: { left: 4.0 },
-                        comp_thumb = <RoundedView> { width: Fill, height: 0.0, draw_bg: { color: (CRAWRAD_BORDA_CONTROLE), border_radius: 3.0 } }
-                    }
-                }
-
-                // The hover card: rust-analyzer's answer, selectable; over a
-                // noted item, the note as rustdoc shows it and where to open it.
-                hover_box = <CrawradCompletionBox> {
-                    width: 520.0,
-                    hover_plain = <View> { width: Fill, height: Fit,
-                        hover_text = <CrawradTextInput> {
-                            height: Fit, flow: RightWrap, is_read_only: true,
-                            draw_text: { text_style: <THEME_FONT_CODE> {} }
-                        }
-                    }
-                    hover_rich = <ScrollYView> { visible: false, width: Fill, height: 200.0,
-                        hover_md = <Markdown> { width: Fill, height: Fit, body: "" }
-                    }
-                    hover_note_row = <View> { visible: false, width: Fill, height: Fit, flow: Right, align: { y: 0.5 },
-                        hover_note_kind = <CrawradLabelMuted> { text: "" }
-                        <View> { width: Fill, height: Fit }
-                        hover_open_note = <CrawradButton> { text: "" }
-                    }
-                }
-
-                // The selected completion item's documentation.
-                completion_doc = <CrawradCompletionBox> {
-                    width: 420.0,
-                    doc_text = <CrawradTextInput> {
-                        height: Fit, flow: RightWrap, is_read_only: true,
-                        draw_text: { text_style: <THEME_FONT_CODE> {} }
-                    }
-                }
-
                 code_bulb = <ActionBulb> {
                     visible: false, width: 20.0, height: 17.0,
                     align: { x: 0.5, y: 0.5 }, padding: 0.0,
@@ -397,12 +347,65 @@ live_design! {
                     }
                 }
 
-                // The parameter card: the current parameter in Rust orange.
-                signature_box = <CrawradCompletionBox> {
-                    width: Fit, flow: Right, padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },
-                    sig_before = <CrawradLabel> { draw_text: { text_style: <THEME_FONT_CODE> {} } }
-                    sig_active = <CrawradLabel> { draw_text: { color: (CRAWRAD_BOTAO_PRIMARIO_HOVER), text_style: <THEME_FONT_CODE> {} } }
-                    sig_after = <CrawradLabel> { draw_text: { text_style: <THEME_FONT_CODE> {} } }
+                floating = <FloatingLayer> {
+                    // Floating Autocomplete / IntelliSense in classic Code Insight / modern-editor style
+                    completion_box = <CrawradCompletionBox> {
+                        margin: { left: 40.0, top: 40.0 },
+                        flow: Right,
+                        comp_rows = <View> {
+                            width: Fill, height: Fit, flow: Down,
+                            comp_item_0 = <CrawradCompletionItem> {}
+                            comp_item_1 = <CrawradCompletionItem> {}
+                            comp_item_2 = <CrawradCompletionItem> {}
+                            comp_item_3 = <CrawradCompletionItem> {}
+                            comp_item_4 = <CrawradCompletionItem> {}
+                            comp_item_5 = <CrawradCompletionItem> {}
+                            comp_item_6 = <CrawradCompletionItem> {}
+                            comp_item_7 = <CrawradCompletionItem> {}
+                            comp_item_8 = <CrawradCompletionItem> {}
+                            comp_item_9 = <CrawradCompletionItem> {}
+                        }
+                        comp_track = <View> { width: 6.0, height: Fit, margin: { left: 4.0 },
+                            comp_thumb = <RoundedView> { width: Fill, height: 0.0, draw_bg: { color: (CRAWRAD_BORDA_CONTROLE), border_radius: 3.0 } }
+                        }
+                    }
+
+                    // The hover card: rust-analyzer's answer, selectable; over a
+                    // noted item, the note as rustdoc shows it and where to open it.
+                    hover_box = <CrawradCompletionBox> {
+                        width: 520.0,
+                        hover_plain = <View> { width: Fill, height: Fit,
+                            hover_text = <CrawradTextInput> {
+                                height: Fit, flow: RightWrap, is_read_only: true,
+                                draw_text: { text_style: <THEME_FONT_CODE> {} }
+                            }
+                        }
+                        hover_rich = <ScrollYView> { visible: false, width: Fill, height: 200.0,
+                            hover_md = <Markdown> { width: Fill, height: Fit, body: "" }
+                        }
+                        hover_note_row = <View> { visible: false, width: Fill, height: Fit, flow: Right, align: { y: 0.5 },
+                            hover_note_kind = <CrawradLabelMuted> { text: "" }
+                            <View> { width: Fill, height: Fit }
+                            hover_open_note = <CrawradButton> { text: "" }
+                        }
+                    }
+
+                    // The selected completion item's documentation.
+                    completion_doc = <CrawradCompletionBox> {
+                        width: 420.0,
+                        doc_text = <CrawradTextInput> {
+                            height: Fit, flow: RightWrap, is_read_only: true,
+                            draw_text: { text_style: <THEME_FONT_CODE> {} }
+                        }
+                    }
+
+                    // The parameter card: the current parameter in Rust orange.
+                    signature_box = <CrawradCompletionBox> {
+                        width: Fit, flow: Right, padding: { left: 8.0, right: 8.0, top: 4.0, bottom: 4.0 },
+                        sig_before = <CrawradLabel> { draw_text: { text_style: <THEME_FONT_CODE> {} } }
+                        sig_active = <CrawradLabel> { draw_text: { color: (CRAWRAD_BOTAO_PRIMARIO_HOVER), text_style: <THEME_FONT_CODE> {} } }
+                        sig_after = <CrawradLabel> { draw_text: { text_style: <THEME_FONT_CODE> {} } }
+                    }
                 }
             }
 

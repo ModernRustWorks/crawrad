@@ -197,15 +197,15 @@ impl FieldType {
                 .trim()
                 .parse::<i64>()
                 .map(FieldValue::Integer)
-                .map_err(|err| format!("not an integer: {err}")),
+                .map_err(|_| "not a whole number".to_string()),
             FieldType::Float => text
                 .trim()
                 .parse::<f64>()
                 .map(FieldValue::Float)
-                .map_err(|err| format!("not a float: {err}")),
+                .map_err(|_| "not a number".to_string()),
             FieldType::Decimal => validate_decimal(text.trim())
                 .map(FieldValue::Decimal)
-                .map_err(|err| format!("not a decimal: {err}")),
+                .map_err(|err| format!("not a decimal number: {err}")),
             FieldType::Boolean => parse_boolean(text.trim())
                 .map(FieldValue::Boolean)
                 .map_err(|err| format!("not a boolean: {err}")),
