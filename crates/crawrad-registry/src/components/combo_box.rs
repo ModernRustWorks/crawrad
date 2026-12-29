@@ -10,6 +10,7 @@ pub fn combo_box() -> ComponentDesc {
         palette: "Standard",
         prefix: "cbo",
         size: (145.0, 24.0),
+        provides: [crate::OWN_FACE],
         props: [
             Props::readonly(false),
             Props::flat_items_sample(&["Item1", "Item2", "Item3"]),

@@ -11,6 +11,7 @@ pub fn bit_btn() -> ComponentDesc {
         prefix: "bbtn",
         size: (96.0, 32.0),
         text: TextLine::Centered,
+        provides: [crate::OWN_FACE],
         props: [
             Props::action(),
             Props::caption("BitBtn"),

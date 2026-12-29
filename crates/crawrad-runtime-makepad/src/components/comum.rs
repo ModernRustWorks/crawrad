@@ -185,6 +185,15 @@ pub fn page_ink(light: bool, c: [f32; 4]) -> [f32; 4] {
     if light { light_page_ink(c) } else { c }
 }
 
+/// What a control with no colour of its own shows: the text, the page under it
+/// and the face of a box.
+pub fn page_colours(light: bool) -> [crawrad_ir::Color; 3] {
+    [MAKEPAD_TEXT, MAKEPAD_PAPER, MAKEPAD_WIDGET_INPUT].map(|role| {
+        let [r, g, b, _] = page_ink(light, role).map(|c| (c * 255.0).round() as u8);
+        crawrad_ir::Color::rgb(r, g, b)
+    })
+}
+
 /// The colours a page picks by itself, dark page first: they are no role of
 /// [`light_page_ink`], because the designer draws its own marks with some of them.
 pub type PagePair = [[f32; 4]; 2];

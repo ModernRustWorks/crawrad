@@ -392,6 +392,7 @@ fn a_failed_plan_writes_nothing_and_reloads_nothing() {
         saved: Some(user_file(&root)),
         expired: Vec::new(),
         files: Err(crawrad_codegen::Erro::SemRaiz),
+        left: Vec::new(),
     };
 
     let sentence = write(&root, plan, &mut spy);
@@ -926,6 +927,18 @@ fn missing_sibling_form_files_are_generated_without_touching_existing_user_file(
     write(&root, plan, &mut ());
     assert_eq!(read(&designer), today);
     assert_eq!(read(&root.join("src/form_order.rs")), custom_user);
+
+    // One that can no longer be generated keeps its code, and the sentence says it.
+    let order = root.join("src/form_order.crawform");
+    std::fs::write(&order, "{ not a form").expect("break it");
+    let plan = prepare(&root, &mut (), &doc, "meu_app", EmptyHandlers::Remove).expect("prepare");
+    let sentence = write(&root, plan, &mut ());
+    assert!(!refused(&sentence), "{sentence}");
+    assert!(
+        sentence.contains("Kept the code it had: form 'form_order'"),
+        "{sentence}"
+    );
+    assert_eq!(read(&designer), today);
 
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -667,7 +667,9 @@ pub fn texto_das_pecas(doc: &crawrad_ir::Document, reg: &crawrad_registry::Regis
             "date_time" => PECA_DATETIME,
             "file_path" => PECA_FILEPATH,
             "cursor" => PECA_CURSOR,
-            "modal_result" => PECA_MODAL_RESULT,
+            // the Makepad form takes it from the runtime, which closes its screens
+            // by the same type; egui adds the text (`ui_rs`)
+            "modal_result" => "",
             // the Makepad form takes `Shortcut` from `FormBase`; egui adds it (`ui_rs`)
             "shortcut" => "",
             "font" => PECA_FONT,

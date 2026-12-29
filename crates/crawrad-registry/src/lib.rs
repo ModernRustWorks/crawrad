@@ -649,6 +649,9 @@ pub struct CrateRequirement {
 pub const DRAWING: &str = "Drawing";
 /// What a component offers when what is under it goes on being seen.
 pub const SEE_THROUGH: &str = "SeeThrough";
+/// What a component offers when the theme paints a face under its text: with no
+/// colour of its own it shows that face, never the colour of what holds it.
+pub const OWN_FACE: &str = "OwnFace";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComponentDesc {

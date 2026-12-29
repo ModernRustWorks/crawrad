@@ -4,19 +4,15 @@
 
 use crawrad_actions::Panel;
 use crawrad_designer::form_check_panel::{CheckEffect, CheckInput as I, revision_in, tab_badges};
+use crawrad_project::page_look::of_form;
 use crawrad_runtime::Runtime;
 use crawrad_runtime_makepad::canvas::DesignCanvas;
+use crawrad_runtime_makepad::page_colours;
 use makepad_code_editor::form_check_view::FormCheckAction as A;
 use makepad_code_editor::form_check_view::*;
 use makepad_widgets::*;
 
 use super::{IdeApp, layout};
-
-/// What a control with no colour of its own shows: `ROLE_TEXT` on `MAKEPAD_PAPER`.
-const CHECK_THEME: crawrad_designer::form_check::Theme = crawrad_designer::form_check::Theme {
-    text: crawrad_ir::Color::rgb(0xCD, 0xD6, 0xF4),
-    surface: crawrad_ir::Color::rgb(0x25, 0x25, 0x38),
-};
 
 /// As cores do selo, COPIADAS de `theme/tokens.rs`.
 ///
@@ -33,10 +29,7 @@ const COLOR_MUTED: Vec4 = vec4(152.0 / 255.0, 152.0 / 255.0, 155.0 / 255.0, 1.0)
 impl IdeApp {
     /// A web project's form is a white page, badged in the bar.
     pub(super) fn sync_page_look(&mut self, cx: &mut Cx) {
-        let (light, web) = crawrad_project::page_look::of_form(
-            self.membro().as_deref(),
-            self.host.doc().map(|d| d.ir()),
-        );
+        let (light, web) = of_form(self.membro().as_deref(), self.host.doc().map(|d| d.ir()));
         let look = crawrad_runtime_makepad::canvas::PageLook { light, web };
         if self
             .canvas()
@@ -68,10 +61,11 @@ impl IdeApp {
                 };
                 let rev = revision_in(d.revision(), self.design_language.as_deref());
                 let families = crawrad_project::platforms::active_families();
+                let light = of_form(self.membro().as_deref(), Some(d.ir())).0;
                 let findings_changed = self.form_check.refresh_for(
                     ir_to_check,
                     &reg,
-                    CHECK_THEME,
+                    page_colours(light).into(),
                     &form,
                     rev,
                     &families,

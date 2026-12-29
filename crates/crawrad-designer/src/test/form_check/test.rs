@@ -4,6 +4,7 @@ use crawrad_ir::{Font, ModalResult};
 const THEME: Theme = Theme {
     text: Color::rgb(0xD9, 0xD9, 0xDB),
     surface: Color::rgb(0x2B, 0x2E, 0x31),
+    face: Color::rgb(0x17, 0x18, 0x1A),
 };
 
 fn form() -> Document {
@@ -284,6 +285,26 @@ fn contrast_reads_the_parents_colour_and_leaves_the_themes_own_pair_alone() {
     )
     .set_text("Hi");
     assert_eq!(rules(&plain), []);
+}
+
+/// A box shows the theme's face, whatever the colour of the form (#569).
+#[test]
+fn a_box_is_read_on_its_own_face_and_not_on_the_form() {
+    let mut doc = form();
+    let light = Value::Color(Color::rgb(0xF4, 0xF6, 0xF8));
+    let props = &mut doc.nodes.get_mut("form1").unwrap().props;
+    props.insert("color".into(), light);
+    let place = Rect::new(0.0, 0.0, 90.0, 24.0);
+    add(&mut doc, "form1", "combo1", "ComboBox", place).set_text("All");
+    assert_eq!(rules(&doc), [], "the theme's own pair");
+    let font = Font {
+        color: Color::rgb(0x20, 0x20, 0x20),
+        ..Font::default()
+    };
+    let combo = doc.nodes.get_mut("combo1").unwrap();
+    combo.props.insert("font".into(), Value::Font(font));
+    combo.props.insert("parent_font".into(), Value::Bool(false));
+    assert_eq!(rules(&doc), [Rule::Contrast], "dark on the dark face");
 }
 
 #[test]
@@ -862,6 +883,46 @@ fn a_control_bound_to_no_dataset_is_an_error() {
     assert_eq!(errors("dst1"), 0);
     assert_eq!(errors("ds_people"), 1, "the name is not the id");
     assert!(Rule::LostData.is_error());
+}
+
+/// The generator refuses this form: the check says it first, and says the
+/// column when the name of the component was taken for it (#571).
+#[test]
+fn a_control_bound_to_a_field_the_dataset_does_not_have_is_an_error() {
+    let reg = Registry::builtin();
+    let mut doc = Document::new("form_main", "Form");
+    let mut dataset = Node::new("dst1", "Dataset");
+    dataset.set_name("ds_people");
+    doc.add_child("form_main", dataset).unwrap();
+    let mut edit = Node::new("edit1", "Edit");
+    edit.set_rect(Rect::new(10.0, 10.0, 100.0, 24.0));
+    doc.add_child("form_main", edit).unwrap();
+    let bind = |doc: &mut Document, field: &str| {
+        let bound = crawrad_ir::binding::BindingDef {
+            source: "dst1".to_string(),
+            field: Some(field.to_string()),
+            mode: Default::default(),
+            converter: None,
+        };
+        doc.node_mut("edit1").unwrap().set_binding("text", bound);
+        check(doc, &reg, THEME)
+            .into_iter()
+            .find(|f| f.rule == Rule::LostData)
+            .map(|f| f.text)
+    };
+    assert_eq!(bind(&mut doc, "anything"), None, "its fields are not kept");
+    let mut field = Node::new("field1", "Field");
+    field.set_name("people_name");
+    field
+        .props
+        .insert("field".into(), Value::Str("name".to_string()));
+    doc.add_child("dst1", field).unwrap();
+    assert_eq!(bind(&mut doc, "name"), None);
+    let said = bind(&mut doc, "people_name").expect("found");
+    assert_eq!(
+        said,
+        "edit1 shows `people_name`, which is not a field of ds_people: its column is `name`"
+    );
 }
 
 #[test]

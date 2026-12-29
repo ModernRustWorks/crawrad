@@ -281,3 +281,40 @@ fn only_the_form_that_owns_the_window_places_it() {
         "{over}"
     );
 }
+
+/// A second screen closes by the runtime's `ModalResult`: a dialog on it uses
+/// the same type, or the screen does not compile (#568).
+#[test]
+fn a_screen_with_a_dialog_has_one_type_of_answer() {
+    let reg = Registry::builtin();
+    let main_doc = make_form("form_main", 390.0, 844.0);
+    let mut lists_doc = make_form("form_lists", 360.0, 640.0);
+    let asks = reg
+        .instantiate("MessageDialog", "dlg1", Rect::new(8.0, 8.0, 28.0, 28.0))
+        .unwrap();
+    lists_doc.add_child("form_lists", asks).unwrap();
+    let files = GeradorMakepad
+        .generate_for_project(
+            &lists_doc,
+            &ProjectGeneration {
+                crate_name: "lists_app",
+                registry: &reg,
+                bases: &[],
+                is_base: false,
+                project_forms: &ProjectForms {
+                    forms: vec!["form_main".to_string(), "form_lists".to_string()],
+                    main: "form_main".to_string(),
+                },
+                main_doc: Some(&main_doc),
+            },
+        )
+        .expect("the second screen");
+    let designer = files
+        .iter()
+        .find(|f| f.caminho.ends_with("form_lists.designer.rs"))
+        .expect("its designer");
+    let text = &designer.conteudo;
+    assert!(text.contains("self.form.modal_result() != ModalResult::None"));
+    assert!(text.contains("pub use crawrad_runtime::ModalResult;"));
+    assert!(!text.contains("enum ModalResult"));
+}
