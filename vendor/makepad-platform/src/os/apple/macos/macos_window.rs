@@ -122,6 +122,9 @@ impl MacosWindow {
             let () = msg_send![self.window, setContentView: self.view];
             let () = msg_send![self.window, makeFirstResponder: self.view];
             let () = msg_send![self.window, makeKeyAndOrderFront: nil];
+            // CrawRAD patch: the system may refuse to activate a program that another
+            // one started; its window is seen all the same, and a click activates it.
+            let () = msg_send![self.window, orderFrontRegardless];
             
             let rect = NSRect {
                 origin: NSPoint {x: 0., y: 0.},
