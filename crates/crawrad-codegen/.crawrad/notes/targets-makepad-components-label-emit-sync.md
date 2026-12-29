@@ -7,7 +7,7 @@ author:
 created: 
 title: "emit_sync"
 tags: []
-signature: "pub fn emit_sync (_doc : & Document , node : & Node , field : & str) -> String"
+signature: "pub fn emit_sync (_doc : & Document , _node : & Node , field : & str) -> String"
 ---
 
 The text goes to the `Label` INSIDE the wrapper — see `emit_dsl`.

@@ -83,11 +83,7 @@ pub fn emit_default(node: &Node) -> String {
 }
 
 #[crawrad_note::note("targets-makepad-components-label-emit-sync")]
-pub fn emit_sync(_doc: &Document, node: &Node, field: &str) -> String {
-    let (w, h) = node
-        .rect()
-        .map(|r| (r.w as f64, r.h as f64))
-        .unwrap_or((100.0, 20.0));
+pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
     format!(
         "        let lbl = self.ui.label(id!({field}.{field}_text));\n\
          \x20       if lbl.text() != self.form.{field}.text {{\n\
@@ -103,7 +99,7 @@ pub fn emit_sync(_doc: &Document, node: &Node, field: &str) -> String {
          \x20               layout: &self.form.{field}.layout,\n\
          \x20               word_wrap: self.form.{field}.word_wrap,\n\
          \x20               auto_size: self.form.{field}.auto_size,\n\
-         \x20               size: ({w:?}, {h:?}),\n\
+         \x20               size: (f64::from(self.form.{field}.width.max(1.0)), f64::from(self.form.{field}.height.max(1.0))),\n\
          \x20           }},\n\
          \x20       );\n"
     )

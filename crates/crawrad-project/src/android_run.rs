@@ -1037,6 +1037,9 @@ impl AndroidRun {
             let mut cmd = crawrad_os::process::no_console("cargo");
             cmd.args(&args)
                 .env("CARGO_TERM_COLOR", "never")
+                // the packager only looks for the library in the project's own `target`
+                .env_remove("CARGO_TARGET_DIR")
+                .env_remove("CARGO_BUILD_TARGET_DIR")
                 .current_dir(&root);
             let outcome = match crawrad_os::process::stream(
                 &mut cmd,

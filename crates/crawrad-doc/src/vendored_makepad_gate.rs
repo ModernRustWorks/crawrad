@@ -211,6 +211,21 @@ pub(super) const PATCHES: &[Patch] = &[
         marker: "Ctrl+Backspace sends DEL",
         breaks: "Ctrl+Backspace writes a box into a text field (#556)",
     },
+    Patch {
+        file: "src/const_table.rs",
+        marker: "four in each uniform vector",
+        breaks: "a program with a grid does not open on a phone (#587)",
+    },
+    Patch {
+        file: "src/os/linux/opengl.rs",
+        marker: "as many numbers as the shader declares",
+        breaks: "what is behind a new screen shows through it on a phone (#588)",
+    },
+    Patch {
+        file: "src/os/linux/android/android_jni.rs",
+        marker: "only the screen is changed for another one",
+        breaks: "the program goes black when the phone changes to dark mode (#590)",
+    },
 ];
 
 /// The same for `vendor/makepad-draw`.

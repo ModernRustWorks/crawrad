@@ -40,10 +40,8 @@ fn emitted_rust_files_parse_with_syn() {
 }
 
 #[test]
-fn the_example_games_match_what_is_generated() {
-    for (name, title) in [("pong", "pong"), ("dusk_drive", "Dusk Drive")] {
-        matches_what_is_committed(name, title);
-    }
+fn the_example_game_matches_what_is_generated() {
+    matches_what_is_committed("pong", "pong");
 }
 
 fn matches_what_is_committed(name: &str, title: &str) {

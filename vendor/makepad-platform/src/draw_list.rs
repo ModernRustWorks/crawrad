@@ -122,7 +122,7 @@ pub struct CxDrawCallUniforms {
 
 
 impl CxDrawCallUniforms {
-    pub fn as_slice(&self) -> &[f32; std::mem::size_of::<CxDrawCallUniforms>()] {
+    pub fn as_slice(&self) -> &[f32; std::mem::size_of::<CxDrawCallUniforms>() >> 2] {
         unsafe {std::mem::transmute(self)}
     }
     /*
@@ -254,7 +254,7 @@ impl Default for CxDrawListUniforms{
 }
 
 impl CxDrawListUniforms {
-    pub fn as_slice(&self) -> &[f32; std::mem::size_of::<CxDrawListUniforms>()] {
+    pub fn as_slice(&self) -> &[f32; std::mem::size_of::<CxDrawListUniforms>() >> 2] {
         unsafe {std::mem::transmute(self)}
     }
 }

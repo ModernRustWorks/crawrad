@@ -155,11 +155,14 @@ fn a_missing_browser_target_is_installed_by_the_run_click_and_said_out_loud() {
         );
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    assert_eq!(
-        INSTALLED.load(SeqCst),
-        1,
-        "the target was not installed exactly once"
-    );
+    // It is announced just before it begins.
+    while INSTALLED.load(SeqCst) == 0 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "announced and never begun"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
 
     // And the run goes on by itself once the install is done.
     LET_THE_INSTALL_FINISH.store(true, SeqCst);
@@ -173,6 +176,11 @@ fn a_missing_browser_target_is_installed_by_the_run_click_and_said_out_loud() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     };
     assert!(ended.starts_with("web build failed: "), "{ended}");
+    assert_eq!(
+        INSTALLED.load(SeqCst),
+        1,
+        "the target was not installed exactly once"
+    );
 }
 
 #[test]
@@ -221,6 +229,23 @@ fn the_missing_target_is_explained_and_everything_else_is_the_compilers_own_word
         mine,
         "a real error is not rephrased"
     );
+}
+
+#[test]
+fn a_program_with_a_database_says_so_before_it_is_built_for_the_browser() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let catalog = crawrad_codegen::check::registry_with_workspace_components(&root);
+    let why = |example: &str| super::no_database(&root.join("examples").join(example), &catalog);
+
+    let said = why("data/contacts/contacts").expect("the contacts are in a database");
+    assert!(
+        said.starts_with("this program does not run in a browser"),
+        "{said}"
+    );
+    for named in ["SqliteProvider", "form_main.crawform", "a database file"] {
+        assert!(said.contains(named), "{named}: {said}");
+    }
+    assert_eq!(why("web/web-greeter/web_greeter"), None);
 }
 
 /// Written by the card test's stubs, which run beside the others.

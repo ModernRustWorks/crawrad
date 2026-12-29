@@ -2,7 +2,7 @@ use makepad_jni_sys as jni_sys;
 use crate::module_loader::ModuleLoader;
 
 use {
-    std::sync::Mutex,
+    std::sync::{atomic::{AtomicBool, Ordering}, Mutex},
     std::{cell::Cell, ffi::CString, sync::mpsc::{self, Sender}},
     self::super::{
         ndk_sys,
@@ -223,10 +223,13 @@ pub unsafe extern "C" fn Java_dev_makepad_android_MakepadNative_initChoreographe
             CHOREOGRAPHER_POST_CALLBACK_FN = func;
         } else if sdk_version >= 29 {
             CHOREOGRAPHER_POST_CALLBACK_FN = Some(ndk_sys::AChoreographer_postFrameCallback64 as _);
-        } else {
+        } else if !FRAMES_COME.swap(true, Ordering::SeqCst) {
             init_simple_render_loop(device_refresh_rate);
         }
-        post_vsync_callback();
+        // CrawRAD: the frames of the screen before still come, one for each is enough
+        if !FRAMES_COME.load(Ordering::SeqCst) {
+            post_vsync_callback();
+        }
     }
 }
 
@@ -240,7 +243,11 @@ unsafe extern "C" fn vsync_callback(
 }
 
 #[cfg(not(no_android_choreographer))]
+static FRAMES_COME: AtomicBool = AtomicBool::new(false);
+
+#[cfg(not(no_android_choreographer))]
 pub unsafe fn post_vsync_callback() {
+    let mut posted = false;
     if let Some(post_callback) = CHOREOGRAPHER_POST_CALLBACK_FN {
         if !CHOREOGRAPHER.is_null() && from_java_messages_already_set() {
             post_callback(
@@ -248,7 +255,9 @@ pub unsafe fn post_vsync_callback() {
                 Some(vsync_callback),
                 std::ptr::null_mut(),
             );
+            posted = true;
         }
+        FRAMES_COME.store(posted, Ordering::SeqCst);
     }
 }
 
@@ -350,6 +359,15 @@ unsafe extern "C" fn Java_dev_makepad_android_MakepadNative_activityOnDestroy(
     _: *mut jni_sys::JNIEnv,
     _: jni_sys::jobject,
 ) {
+    // CrawRAD: only the screen is changed for another one, as when the phone goes to its
+    // dark mode. Ended here, the program left the new screen black.
+    let env = attach_jni_env();
+    let activity = get_activity();
+    if !activity.is_null()
+        && ndk_utils::call_bool_method!(env, activity, "isChangingConfigurations", "()Z") != 0
+    {
+        return;
+    }
     send_from_java_message(FromJavaMessage::Destroy);
 }
 

@@ -15,7 +15,8 @@ The folder where `program` keeps the data of the person using it.
 The folder where the program is installed may not accept a file, as `Program Files`
 does not. This one always does: `%LOCALAPPDATA%\program` on Windows,
 `~/Library/Application Support/program` on macOS and `~/.local/share/program`
-(or `$XDG_DATA_HOME`) on Linux. It is not created here.
+(or `$XDG_DATA_HOME`) on Linux. On a phone it is inside the folder the system keeps
+for the app, which goes away with it. It is not created here.
 
 # Examples
 

@@ -143,6 +143,9 @@ previous tutorials for desktop projects.
 
 ![The Toolbox of a web project, with the SQLite providers greyed and the reason in the tooltip](../images/tutorials/web/07-web-toolbox.png)
 
+A project for the desktop **and** the web may already have a database. **Run** for the
+web then says which component it is and does not build.
+
 ## What you learned
 
 - A project is a web project because of `platform = "web"` in its `Cargo.toml`.

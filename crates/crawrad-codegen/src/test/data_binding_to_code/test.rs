@@ -865,3 +865,29 @@ fn makepad_calls_the_events_of_a_dataset() {
     assert!(told.contains("self.form.dst1_error(&why);"), "{told}");
     assert!(!told.contains("dialogs::show_error(why)"), "{told}");
 }
+
+/// A record begun in `OnCreate` keeps the day its program gave it: the date the picker
+/// was drawn with is nobody's choice, and is not written into it.
+#[test]
+fn the_date_a_picker_was_drawn_with_is_not_written_into_a_new_record() {
+    let r = catalog();
+    let mut d = bound_form(&r);
+    let mut picker = r
+        .instantiate(
+            "DateTimePicker",
+            "dtp_day",
+            Rect::new(8.0, 200.0, 120.0, 24.0),
+        )
+        .expect("it instantiates");
+    picker.set_name("dtp_day");
+    picker
+        .props
+        .insert("date_time".into(), Value::Str("2000-01-01".into()));
+    let to = BindingDef::new("dst1", BindingMode::TwoWay).with_field("day");
+    picker.set_binding("date_time", to);
+    d.add_child("form_main", picker).expect("it goes in");
+
+    let code = generate_designer(&GeradorMakepad, &d, &r);
+    let known = "#[rust(\"2000-01-01\".to_string())]\n    pub dtp_day_date_time_bound";
+    assert!(code.contains(known), "{code}");
+}

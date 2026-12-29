@@ -475,7 +475,9 @@ impl Cx {
                     self.call_event_handler(&Event::AppLostFocus);
                 }
             }
-            FromJavaMessage::Init(_) => {
+            FromJavaMessage::Init(params) => {
+                self.os.dpi_factor = params.density;
+                self.os_type = OsType::Android(params);
             }
         }
     }

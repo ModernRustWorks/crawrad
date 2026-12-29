@@ -31,7 +31,7 @@ pub struct LabelLook<'a> {
     pub layout: &'a str,
     pub word_wrap: bool,
     pub auto_size: bool,
-    /// The size the designer gave it, for when `auto_size` is off.
+    /// The size it has now, for when `auto_size` is off.
     pub size: (f64, f64),
 }
 

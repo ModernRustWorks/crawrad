@@ -198,9 +198,9 @@ impl Cx {
                         let pass_uniforms = self.passes[pass_id].pass_uniforms.as_slice();
                         let draw_list_uniforms = draw_list.draw_list_uniforms.as_slice();
                         let draw_call_uniforms = draw_call.draw_call_uniforms.as_slice();
-                        GlShader::set_uniform_array(gl, &shgl.uniforms.pass_uniforms, pass_uniforms);
-                        GlShader::set_uniform_array(gl, &shgl.uniforms.draw_list_uniforms, draw_list_uniforms);
-                        GlShader::set_uniform_array(gl, &shgl.uniforms.draw_call_uniforms, draw_call_uniforms);
+                        GlShader::set_uniform_array(gl, &shgl.uniforms.pass_uniforms, slots_of(&pass_uniforms[..], &sh.mapping.pass_uniforms));
+                        GlShader::set_uniform_array(gl, &shgl.uniforms.draw_list_uniforms, slots_of(&draw_list_uniforms[..], &sh.mapping.draw_list_uniforms));
+                        GlShader::set_uniform_array(gl, &shgl.uniforms.draw_call_uniforms, slots_of(&draw_call_uniforms[..], &sh.mapping.draw_call_uniforms));
                         GlShader::set_uniform_array(gl, &shgl.uniforms.user_uniforms, &draw_call.user_uniforms);
                     }
                     
@@ -503,6 +503,7 @@ impl Cx {
                     &self.shader_registry,
                    glsl_options
                 );
+                let (vertex, pixel) = (crate::const_table::packed(&vertex), crate::const_table::packed(&pixel));
                 
                 if cx_shader.mapping.flags.debug {
                     crate::log!("{}\n{}", vertex, pixel);
@@ -533,6 +534,14 @@ impl Cx {
 }
 
 const NUM_SHADER_VARIANTS:usize = 2;
+
+// CrawRAD: a table goes with as many numbers as the shader declares. Some phone drivers
+// refuse the whole call when an array of one is given more, and then the depth of every
+// drawing stayed at zero: what was behind a new screen showed through it.
+#[cfg(not(use_gles_3))]
+fn slots_of<'a>(values: &'a [f32], inputs: &crate::draw_shader::DrawShaderInputs) -> &'a [f32] {
+    &values[..inputs.total_slots.min(values.len())]
+}
 
 pub struct CxOsDrawShader {
     pub gl_shader: [Option<GlShader>;NUM_SHADER_VARIANTS],
@@ -766,7 +775,10 @@ impl GlShader{
 
             let ct = &mapping.const_table.table;
             if ct.len()>0 {
-                GlShader::set_uniform_array(gl, &uniforms.const_table_uniform, ct);
+                if let Some(loc) = uniforms.const_table_uniform.loc {
+                    let ct = crate::const_table::values(ct);
+                    (gl.glUniform4fv)(loc, (ct.len() / 4) as i32, ct.as_ptr());
+                }
             }
             
             (gl.glUseProgram)(0);              

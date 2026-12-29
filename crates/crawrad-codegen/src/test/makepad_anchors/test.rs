@@ -357,3 +357,23 @@ fn every_main_window_behaves_like_a_windows_window() {
         assert!(designer.contains(want), "missing `{want}`:\n{designer}");
     }
 }
+
+#[test]
+fn a_stretched_label_keeps_the_size_it_has_now() {
+    // #589: each update of the form put it back in the size it was designed with.
+    use crate::Gerador;
+    use crate::targets::makepad::GeradorMakepad;
+    let mut d = form();
+    let both = [("anchors", anchors(true, true, true, false))];
+    add(&mut d, "form_main", "Label", "lbl", &both);
+    let reg = Registry::builtin();
+    let files = GeradorMakepad.gerar(&d, "meu_app", &reg).unwrap();
+    let designer = files
+        .iter()
+        .find(|f| f.caminho.ends_with("form_main.designer.rs"));
+    let code = &designer.unwrap().conteudo;
+    assert!(
+        code.contains("size: (f64::from(self.form.lbl.width.max(1.0)), f64::from(self.form.lbl.height.max(1.0))),"),
+        "{code}"
+    );
+}

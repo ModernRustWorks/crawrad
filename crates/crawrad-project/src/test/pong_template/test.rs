@@ -175,3 +175,18 @@ fn every_generated_file_is_already_rustfmt_clean() {
         }
     }
 }
+
+#[test]
+fn the_words_of_the_title_are_in_the_middle_of_the_scene() {
+    for players in ["two", "computer"] {
+        let answers = Answers::from([("players".to_string(), players.to_string())]);
+        for text in &pong_flow(&answers).scenes[0].entities {
+            let middle = text.rect.x + text.rect.w / 2.0;
+            assert!(
+                (middle - 400.0).abs() < 1.0,
+                "{players}: {} at {middle}",
+                text.name
+            );
+        }
+    }
+}
