@@ -209,8 +209,7 @@ fn scene_with_at_uses_saved_position() {
 /// Every line and every label of a finished game can be told from the others.
 #[test]
 fn a_whole_game_has_no_line_or_label_over_another() {
-    const DUSK: &str =
-        include_str!("../../../../../examples/games/dusk_drive/dusk_drive/dusk_drive.crawflow");
+    const DUSK: &str = include_str!("dusk_drive.crawflow");
     let pic = picture(&Flow::from_json(DUSK).expect("a flow"), None);
     let pill = |i: usize| {
         let a = &pic.arrows[i];

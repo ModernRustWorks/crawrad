@@ -31,6 +31,9 @@ pub struct BoundControl {
     /// persistent fields (#126 stage 3): the Makepad target then reads and
     /// writes through it, so a wrong name does not compile.
     pub member: Option<TypedMember>,
+    /// The date a `DateTimePicker` was designed with, empty for the other classes. Nobody
+    /// chose it, so the first sync must not write it into a record begun in `OnCreate`.
+    pub designed: String,
 }
 
 /// The typed field a binding goes through, and the handlers its `Field`
@@ -300,6 +303,12 @@ pub fn collect_bound_controls(
                 node.props.get("readonly"),
                 Some(crawrad_ir::Value::Bool(true))
             );
+        let designed = match node.props.get("date_time") {
+            Some(crawrad_ir::Value::Str(date)) if expected_class == "DateTimePicker" => {
+                date.clone()
+            }
+            _ => String::new(),
+        };
         controls.push(BoundControl {
             node_id: node.id.clone(),
             node_name,
@@ -311,6 +320,7 @@ pub fn collect_bound_controls(
             engine_name: conn.engine_name,
             declared_readonly,
             member,
+            designed,
         });
     }
     Ok(controls)
@@ -1118,8 +1128,12 @@ pub fn makepad_app_state_with(
         } else {
             "    #[rust]\n"
         };
+        let first = match c.designed.as_str() {
+            "" => String::new(),
+            date => format!("({}.to_string())", literal(date)),
+        };
         field.push_str(&format!(
-            "    #[rust]\n    pub {name}_{prop}_bound: String,\n\
+            "    #[rust{first}]\n    pub {name}_{prop}_bound: String,\n\
              {ro_attr}    pub {name}_declared_readonly: bool,\n"
         ));
     }

@@ -138,6 +138,29 @@ pub fn explain_failure(report: &str) -> String {
     )
 }
 
+/// Why the program at `member` cannot start in a browser: a provider of its forms that no
+/// page has. It would build for minutes and then show an empty page (#579).
+fn no_database(member: &Path, catalog: &crawrad_registry::Registry) -> Option<String> {
+    let web = crawrad_registry::PlatformFamily::Web;
+    crate::workspace::member_documents(member)
+        .iter()
+        .find_map(|form| {
+            let document = crawrad_ir::Document::load(form).ok()?;
+            let (node, reason) = document.nodes.values().find_map(|node| {
+                let provider = node.class.ends_with("Provider");
+                let desc = catalog.get(&node.class).filter(|_| provider)?;
+                Some((node, desc.unavailable_reason(web)?))
+            })?;
+            Some(format!(
+                "this program does not run in a browser: {reason}. It is {} ({}), in {}. Run it \
+                 for the desktop or for a phone.",
+                node.name(),
+                node.class,
+                form.file_name()?.to_string_lossy()
+            ))
+        })
+}
+
 #[note("web-run-build-package")]
 pub fn build_package(root: &Path, package: &str) -> Result<PathBuf, String> {
     build_package_watched(root, package, &mut |_| {}, &|| false)
@@ -159,6 +182,13 @@ pub fn build_package_watched(
     let call = crawrad_os::process::CargoCall::new(["metadata", "--format-version", "1"], root);
     let metadata = metadata(call)?;
     let target_dir = &metadata.target_directory;
+    let built = metadata.packages.iter().find(|p| p.name == package);
+    if let Some(why) = built
+        .and_then(|p| p.manifest_path.parent())
+        .and_then(|member| no_database(member, crate::generator::catalog()))
+    {
+        return Err(why);
+    }
     let args = ["build", "--target", WEB_TARGET, "--release", "-p", package];
     watch(Step::Stage {
         action: "Building",

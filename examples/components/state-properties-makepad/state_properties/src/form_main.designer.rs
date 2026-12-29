@@ -2754,7 +2754,7 @@ impl App {
                 layout: &self.form.label1.layout,
                 word_wrap: self.form.label1.word_wrap,
                 auto_size: self.form.label1.auto_size,
-                size: (230.0, 44.0),
+                size: (f64::from(self.form.label1.width.max(1.0)), f64::from(self.form.label1.height.max(1.0))),
             },
         );
         self.ui.widget(id!(edit1_vis)).set_visible(cx, self.form.edit1.visible);

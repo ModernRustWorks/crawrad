@@ -59,6 +59,8 @@ text and says so.
 — tutorials, how-to guides, concepts and reference. Its source lives in [`docs/`](docs/)
 (mdBook, organised by the [Diátaxis](https://diataxis.fr/) framework). Small real projects you can open in the IDE
 are in [`examples/`](examples/).
+Finished programs to open, run and change are in
+[crawrad-demos](https://github.com/ModernRustWorks/crawrad-demos).
 
 ## Support CrawRAD
 

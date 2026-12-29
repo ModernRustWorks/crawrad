@@ -623,7 +623,7 @@ impl App {
                 layout: &self.form.label1.layout,
                 word_wrap: self.form.label1.word_wrap,
                 auto_size: self.form.label1.auto_size,
-                size: (240.0, 20.0),
+                size: (f64::from(self.form.label1.width.max(1.0)), f64::from(self.form.label1.height.max(1.0))),
             },
         );
         self.ui.widget(id!(edit1_vis)).set_visible(cx, self.form.edit1.visible);
@@ -707,7 +707,7 @@ impl App {
                 layout: &self.form.label2.layout,
                 word_wrap: self.form.label2.word_wrap,
                 auto_size: self.form.label2.auto_size,
-                size: (400.0, 20.0),
+                size: (f64::from(self.form.label2.width.max(1.0)), f64::from(self.form.label2.height.max(1.0))),
             },
         );
         crawrad_runtime_makepad::dialogs::sync_message_dialog(cx, &self.ui.view(id!(crawrad_message_dialog)));

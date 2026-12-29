@@ -359,6 +359,7 @@ impl Cx {
                     &self.shader_registry,
                     glsl_options
                 );
+                let (vertex, pixel) = (crate::const_table::packed(&vertex), crate::const_table::packed(&pixel));
                  
                 if cx_shader.mapping.flags.debug {
                    crate::log!("{}\n{}", vertex,pixel);

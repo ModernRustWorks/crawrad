@@ -498,12 +498,31 @@ export class WasmWebBrowser extends WasmBridge {
         }
         this.audio_context.close();
         this.audio_context = null;
+        this.audio_node = null;
     }
     
     FromWasmStartAudioOutput(args) {
         if (this.audio_context) {
             return
         }
+        // CrawRAD patch: a program built without threads has no memory to share with an audio
+        // worklet, so its sound is made on the page's own thread (a silent game before this).
+        const start_on_page = () => {
+            const node = this.audio_context.createScriptProcessor(2048, 0, 2);
+            node.onaudioprocess = (e) => {
+                const out = e.outputBuffer;
+                const ptr = this.exports.wasm_audio_output_entrypoint(args.context_ptr, out.length, out.numberOfChannels);
+                // The sound may have made the memory grow, and that leaves the old views empty.
+                this.update_array_buffer_refs();
+                const f32 = new Float32Array(this.memory.buffer, ptr, out.length * out.numberOfChannels);
+                for (let c = 0; c < out.numberOfChannels; c ++) {
+                    out.getChannelData(c).set(f32.subarray(c * out.length, (c + 1) * out.length));
+                }
+            };
+            node.connect(this.audio_context.destination);
+            // A node that nothing holds is collected, and the sound stops.
+            this.audio_node = node;
+        };
         const start_worklet = async () => {
 
             await this.audio_context.audioWorklet.addModule("./makepad_platform/audio_worklet.js", {credentials: 'omit'});
@@ -536,7 +555,7 @@ export class WasmWebBrowser extends WasmBridge {
         };
         
         let user_interact_hook = (arg) => {
-            if (this.audio_context.state === "suspended") {
+            if (this.audio_context?.state === "suspended") {
                 this.audio_context.resume();
             }
         }
@@ -544,9 +563,15 @@ export class WasmWebBrowser extends WasmBridge {
             latencyHint: "interactive",
             sampleRate: 48000
         });
-        start_worklet();
+        if (typeof SharedArrayBuffer !== 'undefined' && this.memory.buffer instanceof SharedArrayBuffer) {
+            start_worklet();
+        }
+        else {
+            start_on_page();
+        }
         window.addEventListener('mousedown', user_interact_hook)
         window.addEventListener('touchstart', user_interact_hook)
+        window.addEventListener('keydown', user_interact_hook, true)
     }
     
     FromWasmQueryAudioDevices(args) {

@@ -162,6 +162,7 @@ pub type TglCreateProgram = unsafe extern "C" fn() -> GLuint ;
 pub type TglAttachShader = unsafe extern "C" fn(program: GLuint, shader: GLuint) -> () ;
 pub type TglLinkProgram = unsafe extern "C" fn(program: GLuint) -> () ;
 pub type TglDeleteShader = unsafe extern "C" fn(shader: GLuint) -> () ;
+pub type TglUniform4fv = unsafe extern "C" fn(location: GLint, count: GLsizei, value: *const GLfloat) -> () ;
 pub type TglUniform1fv = unsafe extern "C" fn(location: GLint, count: GLsizei, value: *const GLfloat) -> () ;
 pub type TglGenTextures = unsafe extern "C" fn(n: GLsizei, textures: *mut GLuint) -> () ;
 pub type TglTexParameteri = unsafe extern "C" fn(target: GLenum, pname: GLenum, param: GLint) -> () ;
@@ -257,6 +258,7 @@ pub struct LibGl{
     pub glLinkProgram: TglLinkProgram,
     pub glDeleteShader: TglDeleteShader,
     pub glUniform1fv: TglUniform1fv,
+    pub glUniform4fv: TglUniform4fv,
     pub glGenTextures: TglGenTextures,
     pub glTexParameteri: TglTexParameteri,
     pub glTexParameterfv: TglTexParameterfv,
@@ -373,6 +375,7 @@ impl LibGl{
             glLinkProgram: load!(loadfn, TglLinkProgram, "glLinkProgram", "glLinkProgramARB")?,
             glDeleteShader: load!(loadfn, TglDeleteShader, "glDeleteShader")?,
             glUniform1fv: load!(loadfn, TglUniform1fv, "glUniform1fv", "glUniform1fvARB")?,
+            glUniform4fv: load!(loadfn, TglUniform4fv, "glUniform4fv", "glUniform4fvARB")?,
             glGenTextures: load!(loadfn, TglGenTextures, "glGenTextures")?,
             glTexParameteri: load!(loadfn, TglTexParameteri, "glTexParameteri")?,
             glTexParameterfv: load!(loadfn, TglTexParameterfv, "glTexParameterfv")?,

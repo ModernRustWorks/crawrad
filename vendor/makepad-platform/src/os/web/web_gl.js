@@ -364,7 +364,12 @@ export class WasmWebGL extends WasmWebBrowser {
         
         if (args.user_uniforms.ptr != 0) gl.uniform1fv(shader.user_uniform, new Float32Array(this.memory.buffer, args.user_uniforms.ptr, args.user_uniforms.len));
         if (args.live_uniforms.ptr != 0) gl.uniform1fv(shader.live_uniform, new Float32Array(this.memory.buffer, args.live_uniforms.ptr, args.live_uniforms.len));
-        if (args.const_table.ptr != 0) gl.uniform1fv(shader.const_uniform, new Float32Array(this.memory.buffer, args.const_table.ptr, args.const_table.len));
+        if (args.const_table.ptr != 0) {
+            // four numbers in each vector, as `const_table.rs` writes them in the shader
+            let numbers = new Float32Array(Math.ceil(args.const_table.len / 4) * 4);
+            numbers.set(new Float32Array(this.memory.buffer, args.const_table.ptr, args.const_table.len));
+            gl.uniform4fv(shader.const_uniform, numbers);
+        }
 
         let indices = index_buffer.length;
         let instances = instance_buffer.length / shader.instance_slots;

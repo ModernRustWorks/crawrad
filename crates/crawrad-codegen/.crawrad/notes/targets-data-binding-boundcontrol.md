@@ -31,6 +31,7 @@ let ctrl = BoundControl {
     // the dataset is in Edit or Insert.
     declared_readonly: false,
     member: None,
+    designed: String::new(),
 };
 assert_eq!(ctrl.class, "Edit");
 ```

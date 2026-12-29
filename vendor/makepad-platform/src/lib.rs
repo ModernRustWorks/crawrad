@@ -26,6 +26,8 @@ pub mod video;
 pub mod scope;
 
 mod draw_matrix;
+#[cfg(any(test, target_os = "linux", target_os = "android", target_arch = "wasm32"))]
+mod const_table;
 mod draw_shader; 
 mod draw_list;
 mod draw_vars;

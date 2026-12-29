@@ -1079,7 +1079,7 @@ impl App {
                 layout: &self.form.lbl_name.layout,
                 word_wrap: self.form.lbl_name.word_wrap,
                 auto_size: self.form.lbl_name.auto_size,
-                size: (80.0, 20.0),
+                size: (f64::from(self.form.lbl_name.width.max(1.0)), f64::from(self.form.lbl_name.height.max(1.0))),
             },
         );
         self.ui.widget(id!(edt_name_vis)).set_visible(cx, self.form.edt_name.visible);
@@ -1144,7 +1144,7 @@ impl App {
                 layout: &self.form.lbl_email.layout,
                 word_wrap: self.form.lbl_email.word_wrap,
                 auto_size: self.form.lbl_email.auto_size,
-                size: (80.0, 20.0),
+                size: (f64::from(self.form.lbl_email.width.max(1.0)), f64::from(self.form.lbl_email.height.max(1.0))),
             },
         );
         self.ui.widget(id!(edt_email_vis)).set_visible(cx, self.form.edt_email.visible);
@@ -1209,7 +1209,7 @@ impl App {
                 layout: &self.form.lbl_city.layout,
                 word_wrap: self.form.lbl_city.word_wrap,
                 auto_size: self.form.lbl_city.auto_size,
-                size: (80.0, 20.0),
+                size: (f64::from(self.form.lbl_city.width.max(1.0)), f64::from(self.form.lbl_city.height.max(1.0))),
             },
         );
         self.ui.widget(id!(edt_city_vis)).set_visible(cx, self.form.edt_city.visible);

@@ -9,6 +9,11 @@ Open Project…**, or build it from the command line:
 cargo run --manifest-path examples/getting-started/calculator/Cargo.toml
 ```
 
+**Finished programs** have a place of their own:
+[crawrad-demos](https://github.com/ModernRustWorks/crawrad-demos), with games and data
+programs made in CrawRAD from **New Project** to the installer. The ones here are small,
+and each teaches one thing.
+
 ## Getting started
 
 | Example | What it shows |
@@ -21,21 +26,12 @@ cargo run --manifest-path examples/getting-started/calculator/Cargo.toml
 |---|---|
 | [contacts](data/contacts/) | A Grid bound to a `Dataset` (an SQL query) on a `Connection` and a `SqliteProvider`. It lists the contacts of the shipped `contacts.db` in name order. There is no code: the form is the whole app. The tutorial [A form that reads a database](../docs/src/tutorials/a-form-that-reads-a-database.md) builds it step by step. |
 | [contacts-edit](data/contacts-edit/) | The same contacts table opened in table mode. Click a row and three Edits bound to its fields show it. Insert, Save, Delete and Cancel buttons run dataset actions that write to `contacts.db`. There is no code. The tutorial [A form that edits a database](../docs/src/tutorials/a-form-that-edits-a-database.md) builds it step by step. |
-| [home_budget](data/home_budget/) | A finished program: what came into the house and what went out, month by month, with accounts, categories, totals and a chart. It was made in CrawRAD from **New Project** to the installer. Its [README](data/home_budget/README.md) says how to use it and what each part teaches. |
-| [time_sheet](data/time_sheet/) | A finished program: a clock for the work being done, the entries of the week and the hours of each project, with a chart, a menu and an export to CSV. It was made in CrawRAD from **New Project** to the installer. Its [README](data/time_sheet/README.md) says how to use it and what each part teaches. |
 
 ## Web
 
 | Example | What it shows |
 |---|---|
 | [web-greeter](web/web-greeter/) | A Web App (WASM) project with one form: type a name, click Greet, and a label greets you. **Run** builds it to WebAssembly and opens it in the browser. The tutorial [Publishing your app for the web](../docs/src/tutorials/publishing-your-app-for-the-web.md) builds it step by step and shows how to serve the page. |
-
-## Games
-
-| Example | What it shows |
-|---|---|
-| [pong](games/pong/) | A game as a flow of scenes (`pong.crawflow`): Title, Playing and Game Over. Two paddles read the keys every frame, OnCollide bounces the ball, and the condition `someone_won` ends the match. Open the `.crawflow` to see the scenes on the canvas. The Pong template in **New Project** builds the same game from your answers. |
-| [dusk_drive](games/dusk_drive/) | A finished game: an arcade race through four regions, with traffic, weather, points, pause and sound. Everything is drawn and heard from code, with no picture or sound file. It was made in CrawRAD from **New Project** to the installer. Its [README](games/dusk_drive/README.md) says how to build and play it. |
 
 ## Components
 

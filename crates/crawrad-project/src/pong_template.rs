@@ -103,10 +103,12 @@ fn ball_speeds(answers: &Answers) -> (f64, f64) {
 /// Builds the `.crawflow` scene graph for Pong from resolved `answers`.
 #[note("pong-template-pong-flow")]
 pub fn pong_flow(answers: &Answers) -> Flow {
-    let prompt_text = if is_computer(answers) {
-        "Space to play · W/S or ↑/↓"
+    // A text is drawn from the left edge of its box: each box is as wide as its words,
+    // so the three lines are in the middle of the scene.
+    let (prompt_text, prompt_w) = if is_computer(answers) {
+        ("Space to play · W/S or ↑/↓", 386.0)
     } else {
-        "Space to play · W/S and ↑/↓"
+        ("Space to play · W/S and ↑/↓", 404.0)
     };
     let win_score = win_score_value(answers);
 
@@ -120,9 +122,9 @@ pub fn pong_flow(answers: &Answers) -> Flow {
                     Entity {
                         name: "title".into(),
                         rect: Rect {
-                            x: 300.0,
+                            x: 283.0,
                             y: 180.0,
-                            w: 200.0,
+                            w: 234.0,
                             h: 70.0,
                         },
                         visual: Visual::Text {
@@ -135,9 +137,9 @@ pub fn pong_flow(answers: &Answers) -> Flow {
                     Entity {
                         name: "prompt".into(),
                         rect: Rect {
-                            x: 310.0,
+                            x: (800.0 - prompt_w) / 2.0,
                             y: 310.0,
-                            w: 200.0,
+                            w: prompt_w,
                             h: 30.0,
                         },
                         visual: Visual::Text {
@@ -150,9 +152,9 @@ pub fn pong_flow(answers: &Answers) -> Flow {
                     Entity {
                         name: "goal".into(),
                         rect: Rect {
-                            x: 310.0,
+                            x: 346.0,
                             y: 350.0,
-                            w: 200.0,
+                            w: 108.0,
                             h: 28.0,
                         },
                         visual: Visual::Text {
@@ -473,8 +475,9 @@ pub fn pong_game_over_rs(answers: &Answers) -> String {
 use super::state::State;
 use crawrad_runtime_makepad::game::*;
 
-pub fn game_over_enter(world: &mut World, state: &mut State, _ctx: &Ctx) {{
-    if let Look::Text {{ text, .. }} = &mut world.game_over.banner.look {{
+pub fn game_over_enter(world: &mut World, state: &mut State, ctx: &Ctx) {{
+    let banner = &mut world.game_over.banner;
+    if let Look::Text {{ text, .. }} = &mut banner.look {{
         let l = state.left_score;
         let r = state.right_score;
         *text = if l >= r {{
@@ -482,6 +485,8 @@ pub fn game_over_enter(world: &mut World, state: &mut State, _ctx: &Ctx) {{
         }} else {{
             {right_wins}
         }};
+        // In the middle: a letter of this size is about 26.5 wide.
+        banner.x = (ctx.width - text.len() as f64 * 26.5) / 2.0;
     }}
 }}
 
