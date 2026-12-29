@@ -520,15 +520,19 @@ pub fn agent_chip(
 pub fn hero_labels(
     messages: &[crate::session::ChatMessage],
     agent: crate::acp_registry::AgentState,
-    connected: bool,
+    live: &crate::acp_live::LiveStatus,
 ) -> [(&'static str, String); 3] {
+    use crate::acp_live::LiveStatus;
+    use crate::acp_registry::{AgentState, chat_status_line};
+    let status = match live {
+        // The chip above says the same: a connection on its way waits for no message
+        LiveStatus::Connecting if agent == AgentState::Ready => "🟡 Connecting to the agent…",
+        _ => chat_status_line(agent, matches!(live, LiveStatus::Ready { .. })),
+    };
     [
         ("lbl_session_count", message_count_label(messages.len())),
         ("lbl_session_status", session_summary(messages)),
-        (
-            "lbl_ready_status",
-            crate::acp_registry::chat_status_line(agent, connected).to_string(),
-        ),
+        ("lbl_ready_status", status.to_string()),
     ]
 }
 

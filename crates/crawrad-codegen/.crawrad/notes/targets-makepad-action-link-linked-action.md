@@ -7,7 +7,7 @@ author:
 created: 
 title: "linked_action"
 tags: []
-signature: "fn linked_action < 'a > (doc : & 'a Document , n : & Node) -> Option < & 'a Node >"
+signature: "pub (super) fn linked_action < 'a > (doc : & 'a Document , n : & Node) -> Option < & 'a Node >"
 ---
 
 The `Action` node `n` is linked to, if any.

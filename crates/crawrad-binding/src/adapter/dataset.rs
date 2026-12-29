@@ -88,24 +88,46 @@ struct Mirror {
 
 /// The cells holding a text their field refused, and why.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Refusals(Arc<Mutex<BTreeMap<String, String>>>);
+pub(crate) struct Refusals(Arc<Mutex<BTreeMap<String, Refusal>>>, Arc<AtomicU64>);
+
+/// Why a cell was refused, and whether the field itself said it.
+#[derive(Debug, Clone)]
+struct Refusal {
+    why: String,
+    whole: bool,
+}
 
 impl Refusals {
-    fn map(&self) -> MutexGuard<'_, BTreeMap<String, String>> {
+    fn map(&self) -> MutexGuard<'_, BTreeMap<String, Refusal>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Why the text of the cell `name` was refused.
     pub(crate) fn why(&self, name: &str) -> Option<String> {
-        self.map().get(name).cloned()
+        self.map().get(name).map(|r| r.why.clone())
     }
 
     /// Keeps `why` for the cell `name`, or forgets it.
     pub(crate) fn set(&self, name: &str, why: Option<String>) {
         match why {
-            Some(why) => self.map().insert(name.to_string(), why),
+            Some(why) => self
+                .map()
+                .insert(name.to_string(), Refusal { why, whole: false }),
             None => self.map().remove(name),
         };
+    }
+
+    /// Keeps `why`, a sentence that stands by itself, for the cell `name`.
+    pub(crate) fn say(&self, name: &str, why: String) {
+        let new = self.why(name).as_ref() != Some(&why);
+        self.map()
+            .insert(name.to_string(), Refusal { why, whole: true });
+        // the text never reached the dataset, and the form is to hear of it all the same
+        self.1.fetch_add(u64::from(new), Ordering::SeqCst);
+    }
+
+    fn is_whole(&self, name: &str) -> bool {
+        self.map().get(name).is_some_and(|r| r.whole)
     }
 
     /// The first cell refused, by name.
@@ -113,7 +135,7 @@ impl Refusals {
         self.map()
             .iter()
             .next()
-            .map(|(f, w)| (f.clone(), w.clone()))
+            .map(|(f, r)| (f.clone(), r.why.clone()))
     }
 }
 
@@ -210,7 +232,7 @@ impl DatasetAdapter {
 
     #[note("adapter-dataset-datasetadapter-revision")]
     pub fn revision(&self) -> u64 {
-        self.mirror.revision.load(Ordering::SeqCst)
+        self.mirror.revision.load(Ordering::SeqCst) + self.mirror.refused.1.load(Ordering::SeqCst)
     }
 
     /// Where the records are kept.
@@ -261,7 +283,15 @@ impl DatasetAdapter {
     #[note("adapter-dataset-datasetadapter-post")]
     pub fn post(&self) -> Result<(), String> {
         if let Some((field, why)) = self.mirror.refused.first() {
-            return self.mirror.report(Err(format!("{field}: {why}")));
+            // a reason that came through the field is whole; the table's does not say
+            // which field it is about
+            let whole = self.mirror.refused.is_whole(&field);
+            let why = if whole {
+                why
+            } else {
+                format!("{field}: {why}")
+            };
+            return self.mirror.report(Err(why));
         }
         self.mirror.report(self.store.post())
     }

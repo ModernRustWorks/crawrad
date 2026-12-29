@@ -37,6 +37,12 @@ pub(crate) fn visible_lines<'a>(
         })
 }
 
+/// How tall is the part of a line where its number stands, in pixels: a mark
+/// goes beside the number, however many rows the wrapped line takes.
+pub(crate) fn number_row(scale: f64, cell_height: f64) -> f64 {
+    scale * cell_height
+}
+
 /// Computes the total gutter width: glyph margin, digit column and right padding.
 pub fn calculate_gutter_width(
     session: &CodeSession,
@@ -180,7 +186,7 @@ pub fn draw_gutter_marks(
     }
     let layout = session.layout();
     for (line_index, line, origin_y) in visible_lines(&layout, line_start, line_end) {
-        let height = line.height() * cell_size.y;
+        let height = number_row(line.scale(), cell_size.y);
         let size = (cell_size.y * line.scale() * 0.8).min(glyph_margin * 0.6);
         let dot = Rect {
             pos: DVec2 {
@@ -261,7 +267,7 @@ pub fn draw_bookmarks(
     let layout = session.layout();
     for (line_index, line, origin_y) in visible_lines(&layout, line_start, line_end) {
         if let Some((n, _)) = bookmarks.iter().find(|(_, l)| *l == line_index) {
-            let height = line.height() * cell_size.y;
+            let height = number_row(line.scale(), cell_size.y);
             let h = (height * 0.86).max(8.0);
             let w = (h * 0.72).max(8.0);
             let pos = DVec2 {
@@ -332,6 +338,7 @@ pub fn draw_execution_point(
                 },
             );
             let w = glyph_margin * 0.62;
+            let height = number_row(line.scale(), cell_size.y);
             let h = (height * 0.7).min(w);
             draw_arrow.draw_abs(
                 cx,

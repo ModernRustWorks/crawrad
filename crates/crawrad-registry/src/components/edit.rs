@@ -9,6 +9,7 @@ pub fn edit() -> ComponentDesc {
         prefix: "edt",
         size: (200.0, 24.0),
         text: TextLine::Centered,
+        provides: [crate::OWN_FACE],
         props: [
             Props::text("").bindable().runtime_state(),
             Props::password_char(""),

@@ -142,12 +142,14 @@ live_design! {
         }
     }
 
+    // 1.01 and not 1.0: at a width that ends in half a pixel the centre of the
+    // last pixel stands exactly on the limit, and the line was lost
     GridCell = <View> {
         draw_bg: {
             instance line_color: (CRAWRAD_COLOR_GRID_LINE)
             fn pixel(self) -> vec4 {
                 let px = self.pos * self.rect_size;
-                if px.x > self.rect_size.x - 1.0 || px.y > self.rect_size.y - 1.0 {
+                if px.x > self.rect_size.x - 1.01 || px.y > self.rect_size.y - 1.01 {
                     return mix(self.color, vec4(self.line_color.xyz, 1.0), self.line_color.w);
                 }
                 return self.color;
@@ -172,7 +174,7 @@ live_design! {
             instance border_color: (CRAWRAD_COLOR_SCROLL_BORDER)
             fn pixel(self) -> vec4 {
                 let px = self.pos * self.rect_size;
-                if px.x < 1.0 || px.y < 1.0 || px.x > self.rect_size.x - 1.0 || px.y > self.rect_size.y - 1.0 {
+                if px.x < 1.0 || px.y < 1.0 || px.x > self.rect_size.x - 1.01 || px.y > self.rect_size.y - 1.01 {
                     return self.border_color;
                 }
                 return self.color;
@@ -308,9 +310,9 @@ live_design! {
     // NEVER changed with `apply_over` per frame — inside a PortalList that
     // breaks the draw order and the backgrounds of later rows cover the texts.
     // The gutter cell of the header, filter and summary bars: no mark, just the width.
-    BlankGutter = <View> {
+    BlankGutter = <GridCell> {
         visible: false, width: 22.0, height: Fill,
-        show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
+        show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: #0000 }
     }
 
     GroupHeaderRow = <View> {
@@ -424,7 +426,7 @@ live_design! {
                     color: (CRAWRAD_COLOR_ROW_HOVER)
                     fn pixel(self) -> vec4 {
                         let px = self.pos * self.rect_size;
-                        if px.y > self.rect_size.y - 1.0 {
+                        if px.y > self.rect_size.y - 1.01 {
                             return self.line_color;
                         }
                         return self.color;
@@ -469,7 +471,7 @@ live_design! {
                     color: #0000
                     fn pixel(self) -> vec4 {
                         let px = self.pos * self.rect_size;
-                        if px.x < 1.0 || px.y < 1.0 || px.x > self.rect_size.x - 1.0 || px.y > self.rect_size.y - 1.0 {
+                        if px.x < 1.0 || px.y < 1.0 || px.x > self.rect_size.x - 1.01 || px.y > self.rect_size.y - 1.01 {
                             return self.border_color;
                         }
                         return self.color;
@@ -483,7 +485,7 @@ live_design! {
                     show_bg: true,
                     draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
 
-                    gutter = <BlankGutter> {}
+                    gutter = <BlankGutter> { draw_bg: { line_color: (CRAWRAD_COLOR_GRID_LINE) } }
 
                 c0 = <GridCell> { visible: false, cursor: Hand, width: 120.0, height: Fill, padding: { left: 8.0, right: 8.0 }, align: { x: 0.0, y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, lbl = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_TEXT_MAIN), text_style: <THEME_FONT_BOLD> { font_size: 9.0 } }, text: "" } }
                 scroll_cols = <GridScrollCols> {
@@ -514,7 +516,7 @@ live_design! {
                 show_bg: true,
                 draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG) }
 
-                gutter = <BlankGutter> {}
+                gutter = <BlankGutter> { draw_bg: { line_color: (CRAWRAD_COLOR_GRID_LINE) } }
 
                 c0 = <GridCell> { visible: false, width: 120.0, height: Fill, padding: { left: 4.0, right: 4.0 }, align: { y: 0.5 }, show_bg: true, draw_bg: { color: (CRAWRAD_COLOR_PANEL_BG), line_color: (CRAWRAD_COLOR_GRID_LINE) }, flow: Overlay, txt_box = <View> { visible: false, width: Fill, height: Fill, align: { y: 0.5 }, txt = <FilterTextInput> { empty_text: "" } }, range_box = <View> { visible: false, width: Fill, height: Fill, flow: Right, align: { y: 0.5 }, spacing: 2.0, lo = <FilterTextInput> { width: Fill, empty_text: "min" }, dash = <Label> { width: Fit, height: Fit, draw_text: { color: (CRAWRAD_COLOR_MUTED_TEXT), text_style: <THEME_FONT_REGULAR> { font_size: 9.0 } }, text: "–" }, hi = <FilterTextInput> { width: Fill, empty_text: "max" } }, pick = <FilterButton> { visible: false, text: "All ▼" } }
                 scroll_cols = <GridScrollCols> {
@@ -611,7 +613,7 @@ live_design! {
                             color: (CRAWRAD_COLOR_PANEL_BG)
                             fn pixel(self) -> vec4 {
                                 let px = self.pos * self.rect_size;
-                                if px.x < 1.0 || px.y < 1.0 || px.x > self.rect_size.x - 1.0 || px.y > self.rect_size.y - 1.0 {
+                                if px.x < 1.0 || px.y < 1.0 || px.x > self.rect_size.x - 1.01 || px.y > self.rect_size.y - 1.01 {
                                     return self.border_color;
                                 }
                                 return self.color;
@@ -1454,6 +1456,9 @@ pub struct CrawradDataGrid {
     /// The filter and the order last told to whoever follows the grid.
     #[rust]
     reported_order: Option<(Option<datagrid::Filter>, Vec<datagrid::SortKey>)>,
+    /// Whether the program heard that a row is being changed (its Save button lives by it).
+    #[rust]
+    reported_changing: bool,
     #[rust]
     pub live: Option<LiveRows>,
     #[rust]
@@ -2566,6 +2571,15 @@ impl Widget for CrawradDataGrid {
                 self.widget_uid(),
                 &scope.path,
                 CrawradDataGridAction::RowSelected(rec_no),
+            );
+        }
+        let changing = self.state.as_ref().is_some_and(|s| s.is_changing());
+        if self.reported_changing != changing {
+            self.reported_changing = changing;
+            cx.widget_action(
+                self.widget_uid(),
+                &scope.path,
+                CrawradDataGridAction::Pending,
             );
         }
         // Another order or filter puts another record on the row: whoever follows
@@ -4165,6 +4179,41 @@ impl CrawradDataGridRef {
             inner.styled_rows.clear();
             inner.view.redraw(cx);
         }
+    }
+
+    /// Whether a row of the grid has something the person typed and did not save yet.
+    pub fn is_changing(&self) -> bool {
+        self.borrow()
+            .and_then(|inner| Some(inner.state.as_ref()?.is_changing()))
+            .unwrap_or(false)
+    }
+
+    /// Saves the row being changed, as leaving it does; false when there is none, and the
+    /// save asked for is then the dataset's (#561).
+    pub fn save_row(&self, cx: &mut Cx) -> bool {
+        self.settle_row(cx, |state| state.post())
+    }
+
+    /// Forgets what was typed in the row being changed; false when there is none.
+    pub fn cancel_row(&self, cx: &mut Cx) -> bool {
+        self.settle_row(cx, |state| {
+            state.cancel_row();
+            EditOutcome::Handled
+        })
+    }
+
+    fn settle_row(&self, cx: &mut Cx, settle: fn(&mut GridState) -> EditOutcome) -> bool {
+        let Some(mut inner) = self.borrow_mut() else {
+            return false;
+        };
+        let Some(state) = inner.state.as_mut().filter(|s| s.is_changing()) else {
+            return false;
+        };
+        let outcome = settle(state);
+        inner.open_cell_list = false;
+        inner.apply(outcome);
+        inner.view.redraw(cx);
+        true
     }
 
     /// Returns the active row check waiting for OnSetText / OnValidate answers.

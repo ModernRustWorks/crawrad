@@ -127,7 +127,7 @@ pub struct MacosApp {
     #[allow(unused)]
     pasteboard: ObjcId,
     startup_focus_hack_ran: bool,
-    event_callback: Option<Box<dyn FnMut(MacosEvent) -> EventFlow >>,
+    pub(crate) event_callback: Option<Box<dyn FnMut(MacosEvent) -> EventFlow >>,
     event_flow: EventFlow,
     
     pub cursors: HashMap<MouseCursor, ObjcId>,
@@ -544,8 +544,10 @@ impl MacosApp {
     pub fn event_loop() {
         unsafe {
             let ns_app: ObjcId = msg_send![class!(NSApplication), sharedApplication];
-            //let () = msg_send![ns_app, activateIgnoringOtherApps:YES];
             let () = msg_send![ns_app, finishLaunching];
+            // CrawRAD patch: started by another program, the window opened behind
+            // that program's, and nothing seemed to have happened.
+            let () = msg_send![ns_app, activateIgnoringOtherApps: YES];
            // get_macos_app_global().init_quit_menu();
            // get_macos_app_global().startup_focus_hack();
            

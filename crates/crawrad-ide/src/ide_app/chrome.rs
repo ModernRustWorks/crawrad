@@ -14,12 +14,10 @@ impl IdeApp {
 
     #[note("ide-app-chrome-ideapp-show-window-button")]
     pub(super) fn show_window_button(&mut self, cx: &mut Cx) {
-        self.ui
-            .button(id!(top_titlebar.btn_max))
-            .set_visible(cx, !self.maximizada);
-        self.ui
-            .button(id!(top_titlebar.btn_restore))
-            .set_visible(cx, self.maximizada);
+        let ui = self.ui.view(id!(top_titlebar));
+        ui.button(id!(btn_max)).set_visible(cx, !self.maximizada);
+        ui.button(id!(btn_restore)).set_visible(cx, self.maximizada);
+        crawrad_runtime_makepad::caption::leave_to_the_system(cx, &ui, id!(window_buttons));
     }
 
     #[note("ide-app-chrome-ideapp-montar-cromo")]

@@ -31,6 +31,7 @@ let plan = Plan {
     saved: None,
     expired: Vec::new(),
     files: Ok(Vec::new()),
+    left: Vec::new(),
 };
 assert!(plan.unlink().is_none());
 ```

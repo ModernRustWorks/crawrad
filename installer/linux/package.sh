@@ -10,6 +10,17 @@ BUNDLE="${BUNDLE:-$ROOT/target/bundle/CrawRAD}"
 OUT="$ROOT/target/installer"
 mkdir -p "$OUT"
 
+# A program asks for the C library it was built with, or a newer one. Built on a
+# newer system the IDE ended at once on Ubuntu 24.04 (#563). 2.35 is Ubuntu 22.04's.
+OLDEST=2.35
+for bin in "$BUNDLE"/crawrad-*; do
+  asks="$(objdump -T "$bin" 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | cut -d_ -f2 | sort -uV | tail -1 || true)"
+  if [ "$(printf '%s\n' "$OLDEST" "${asks:-0}" | sort -V | tail -1)" != "$OLDEST" ]; then
+    echo "error: $(basename "$bin") asks for glibc $asks; build it on a system with $OLDEST" >&2
+    exit 1
+  fi
+done
+
 tar -C "$(dirname "$BUNDLE")" -czf "$OUT/CrawRAD-$VERSION-linux-x64.tar.gz" "$(basename "$BUNDLE")"
 echo "made $OUT/CrawRAD-$VERSION-linux-x64.tar.gz"
 
@@ -22,11 +33,30 @@ APPDIR="$ROOT/target/installer/CrawRAD.AppDir"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/lib"
 cp -a "$BUNDLE" "$APPDIR/usr/lib/crawrad"
+# The projects build with the crates that come here, and an AppImage is mounted under
+# /tmp with another name at each start. So the first start keeps a copy, and the IDE
+# always runs from it; a newer package takes the older one's place.
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/sh
-HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/lib/crawrad/crawrad-ide" "$@"
+HERE="$(dirname "$(readlink -f "$0")")/usr/lib/crawrad"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/CrawRAD"
+KEPT="$DATA/app-$(cat "$HERE/PACKAGE")"
+if [ ! -x "$KEPT/crawrad-ide" ]; then
+  mkdir -p "$DATA"
+  NEW="$(mktemp -d "$DATA/new-XXXXXX")"
+  if cp -a "$HERE/." "$NEW" && chmod 755 "$NEW" && mv -T "$NEW" "$KEPT"; then
+    for old in "$DATA"/app-*; do
+      [ "$old" = "$KEPT" ] || rm -rf "$old"
+    done
+  else
+    # No room for the copy: the IDE still opens, from where it is
+    rm -rf "$NEW"
+    [ -x "$KEPT/crawrad-ide" ] || KEPT="$HERE"
+  fi
+fi
+exec "$KEPT/crawrad-ide" "$@"
 EOF
+cksum "$BUNDLE/crawrad-ide" | awk -v v="$VERSION" '{ print v "-" $1 }' > "$APPDIR/usr/lib/crawrad/PACKAGE"
 chmod +x "$APPDIR/AppRun"
 cat > "$APPDIR/crawrad.desktop" <<'EOF'
 [Desktop Entry]

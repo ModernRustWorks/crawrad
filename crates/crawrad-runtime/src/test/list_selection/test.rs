@@ -1,4 +1,4 @@
-use super::{click, compare, matching, settle, sort, sorted_order};
+use super::{agree, click, compare, matching, settle, sort, sorted_order};
 
 #[test]
 fn a_plain_click_marks_only_its_row() {
@@ -96,4 +96,41 @@ fn matching_filters_by_case_insensitive_prefix() {
     assert_eq!(matching(&items, "APP"), vec![0, 3]);
     assert_eq!(matching(&items, "b"), vec![2]);
     assert_eq!(matching(&items, "xyz"), Vec::<usize>::new());
+}
+
+/// Writing the text of a drop-down picks its item, writing the item gives its
+/// text, and a list filled anew keeps what was picked (#572).
+#[test]
+fn the_text_and_the_item_of_a_drop_down_agree() {
+    let after = |items: &[&str], selected, text: &str, shown| {
+        let items: Vec<String> = items.iter().map(ToString::to_string).collect();
+        let (mut selected, mut text) = (selected, text.to_string());
+        agree(&items, &mut selected, &mut text, shown);
+        (selected, text)
+    };
+    let list = ["All", "Study", "Work"];
+    let study = || (Some(1), "Study".to_string());
+    assert_eq!(after(&list, None, "Study", None), study(), "the text");
+    assert_eq!(
+        after(&list, Some(0), "Study", Some(0)),
+        study(),
+        "over another"
+    );
+    assert_eq!(after(&list, Some(1), "", None), study(), "the item");
+    assert_eq!(
+        after(&list, Some(1), "All", Some(0)),
+        study(),
+        "over another"
+    );
+    assert_eq!(
+        after(&["Study", "All"], Some(1), "Study", Some(1)).0,
+        Some(0)
+    );
+    assert_eq!(after(&list, None, "Study", Some(1)), (None, String::new()));
+    assert_eq!(after(&list, None, "typed", Some(1)), (None, "typed".into()));
+    assert_eq!(
+        after(&[], Some(1), "Study", Some(1)),
+        (None, "Study".into())
+    );
+    assert_eq!(after(&["a", "a"], Some(1), "a", Some(1)).0, Some(1));
 }

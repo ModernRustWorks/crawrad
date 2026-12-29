@@ -143,10 +143,12 @@ pub CrawradMainUi = <Window> {
                         }
                     }
 
-                    btn_min = <CrawradMinButton> {}
-                    btn_max = <CrawradMaxButton> {}
-                    btn_restore = <CrawradRestoreButton> {}
-                    btn_close = <CrawradCloseButton> {}
+                    window_buttons = <View> { width: Fit, height: Fit,
+                        btn_min = <CrawradMinButton> {}
+                        btn_max = <CrawradMaxButton> {}
+                        btn_restore = <CrawradRestoreButton> {}
+                        btn_close = <CrawradCloseButton> {}
+                    }
                 }
 
                 // --- 2. MAIN HORIZONTAL WORKSPACE ---

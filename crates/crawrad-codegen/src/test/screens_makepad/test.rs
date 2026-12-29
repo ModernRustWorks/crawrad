@@ -17,6 +17,9 @@ fn make_form(name: &str, w: f32, h: f32) -> Document {
 fn two_form_project_emits_screen_host_and_secondary_push_without_window() {
     let reg = Registry::builtin();
     let mut main_doc = make_form("form_main", 390.0, 844.0);
+    let events = &mut main_doc.node_mut("form_main").expect("the root").events;
+    events.insert("on_activate".to_string(), "come_back".to_string());
+    events.insert("on_deactivate".to_string(), "leave".to_string());
     let field = reg
         .instantiate("Edit", "edit1", Rect::new(8.0, 8.0, 90.0, 24.0))
         .unwrap();
@@ -72,6 +75,17 @@ fn two_form_project_emits_screen_host_and_secondary_push_without_window() {
         .expect("the routing block");
     assert!(!block.contains("handle_background_event"), "{block}");
     assert!(main_designer.contains("crawrad_screens.handle_background_event(cx, event);"));
+    // The form hears that another one covered it, and that it closed (#576)
+    let turns = main_designer
+        .split("let crawrad_turn = crawrad_screens.take_turn();")
+        .nth(1)
+        .expect("the main form asks for its turn");
+    let runs = |turn: &str, handler: &str| {
+        let body = turns.split(turn).nth(1).expect("the turn is answered");
+        body.trim_start().starts_with(handler)
+    };
+    assert!(runs("Some(true) {", "self.form.come_back();"), "{turns}");
+    assert!(runs("Some(false) {", "self.form.leave();"), "{turns}");
     // Forms shown in a Panel are placed before the event reaches the widgets
     // and after the handlers ran; the main form leaves them Tab and the cursor.
     assert_eq!(
@@ -280,4 +294,41 @@ fn only_the_form_that_owns_the_window_places_it() {
         !over.contains("window::centre(") && !over.contains("CxOsOp::MaximizeWindow"),
         "{over}"
     );
+}
+
+/// A second screen closes by the runtime's `ModalResult`: a dialog on it uses
+/// the same type, or the screen does not compile (#568).
+#[test]
+fn a_screen_with_a_dialog_has_one_type_of_answer() {
+    let reg = Registry::builtin();
+    let main_doc = make_form("form_main", 390.0, 844.0);
+    let mut lists_doc = make_form("form_lists", 360.0, 640.0);
+    let asks = reg
+        .instantiate("MessageDialog", "dlg1", Rect::new(8.0, 8.0, 28.0, 28.0))
+        .unwrap();
+    lists_doc.add_child("form_lists", asks).unwrap();
+    let files = GeradorMakepad
+        .generate_for_project(
+            &lists_doc,
+            &ProjectGeneration {
+                crate_name: "lists_app",
+                registry: &reg,
+                bases: &[],
+                is_base: false,
+                project_forms: &ProjectForms {
+                    forms: vec!["form_main".to_string(), "form_lists".to_string()],
+                    main: "form_main".to_string(),
+                },
+                main_doc: Some(&main_doc),
+            },
+        )
+        .expect("the second screen");
+    let designer = files
+        .iter()
+        .find(|f| f.caminho.ends_with("form_lists.designer.rs"))
+        .expect("its designer");
+    let text = &designer.conteudo;
+    assert!(text.contains("self.form.modal_result() != ModalResult::None"));
+    assert!(text.contains("pub use crawrad_runtime::ModalResult;"));
+    assert!(!text.contains("enum ModalResult"));
 }

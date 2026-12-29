@@ -389,7 +389,7 @@ impl IdeApp {
         let connected = self.chat.live.client().is_some();
         let agent = crawrad_agent::acp_registry::agent_card(&self.acp_config, why, connected).state;
         let msgs = &self.chat.session.messages;
-        for (label, text) in chat_layout::hero_labels(msgs, agent, connected) {
+        for (label, text) in chat_layout::hero_labels(msgs, agent, self.chat.live.status()) {
             hero.label(&[LiveId::from_str(label)]).set_text(cx, &text);
         }
 

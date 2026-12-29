@@ -384,6 +384,7 @@ pub fn plan_with_prepass(
 ) -> (
     Vec<crawrad_codegen::Desligamento>,
     Result<Vec<crawrad_codegen::Arquivo>, crawrad_codegen::Erro>,
+    Vec<String>,
 ) {
     let is_base = is_base_of_any(destination, ir);
     let bases = load_bases(destination, ir);
@@ -405,6 +406,7 @@ pub fn plan_with_prepass(
                             "form '{}': {e:?}",
                             pf.main
                         ))),
+                        Vec::new(),
                     );
                 }
             }
@@ -460,6 +462,7 @@ pub fn plan_with_prepass(
             ),
         )
     };
+    let mut left = Vec::new();
     let files = match (
         files,
         destination,
@@ -468,13 +471,16 @@ pub fn plan_with_prepass(
     ) {
         (Ok(mut f), Some(d), Some(pf), Some(cur)) if pf.forms.len() > 1 => {
             match complete_sibling_forms(d, package, pf, cur, main_doc.as_ref(), &mut f) {
-                Ok(()) => Ok(with_project_locales(destination, f)),
+                Ok(kept) => {
+                    left = kept;
+                    Ok(with_project_locales(destination, f))
+                }
                 Err(e) => Err(e),
             }
         }
         (other, _, _, _) => other.map(|f| with_project_locales(destination, f)),
     };
-    (expired, files)
+    (expired, files, left)
 }
 
 /// Generates missing `<form>.designer.rs` / `<form>.rs` files for sibling forms
@@ -483,7 +489,8 @@ pub fn plan_with_prepass(
 ///
 /// A sibling the program cannot do without stops the generation when it cannot be
 /// generated: one with a file missing, or the one that starts the program. Another
-/// keeps the file it has, for the form being edited is not to blame.
+/// keeps the file it has, for the form being edited is not to blame: the answer
+/// says which ones, and why.
 fn complete_sibling_forms(
     dir: &Path,
     package: &str,
@@ -491,8 +498,9 @@ fn complete_sibling_forms(
     current_form: &str,
     main_doc: Option<&Document>,
     files: &mut Vec<crawrad_codegen::Arquivo>,
-) -> Result<(), crawrad_codegen::Erro> {
+) -> Result<Vec<String>, crawrad_codegen::Erro> {
     use crawrad_codegen::Gerador as _;
+    let mut left = Vec::new();
     let generator = project_generator();
     let is_makepad = active_target() == crawrad_codegen::AlvoGerador::Makepad;
 
@@ -528,7 +536,10 @@ fn complete_sibling_forms(
         let form_path = dir.join("src").join(format!("{other}.crawform"));
         let other_doc = match Document::load(&form_path) {
             Ok(doc) => doc,
-            Err(_) if !needed => continue,
+            Err(e) if !needed => {
+                left.push(format!("form '{other}': {e:?}"));
+                continue;
+            }
             Err(e) => {
                 return Err(crawrad_codegen::Erro::Message(format!(
                     "form '{other}': {e:?}"
@@ -549,7 +560,10 @@ fn complete_sibling_forms(
             },
         ) {
             Ok(files) => files,
-            Err(_) if !needed => continue,
+            Err(e) if !needed => {
+                left.push(format!("form '{other}': {e}"));
+                continue;
+            }
             Err(e) => {
                 return Err(crawrad_codegen::Erro::Message(format!(
                     "form '{other}': {e}"
@@ -567,7 +581,7 @@ fn complete_sibling_forms(
             }
         }
     }
-    Ok(())
+    Ok(left)
 }
 
 // ------------------------------------------------------- the editor's side
@@ -607,6 +621,9 @@ pub struct Plan {
     pub expired: Vec<crawrad_codegen::Desligamento>,
     /// The files [`write`](fn@write) would write, or why there are none.
     pub files: Result<Vec<crawrad_codegen::Arquivo>, crawrad_codegen::Erro>,
+    /// The other forms that could not be generated and keep the code they had,
+    /// each with the reason: the program may not compile because of them.
+    pub left: Vec<String>,
 }
 
 impl Plan {
@@ -640,11 +657,13 @@ pub fn prepare(
     // THIS LINE COMES FIRST. Moving it after `plan_with_prepass` gives the bug
     // back whole.
     let saved = pending.flush().map_err(refusal)?;
-    let (expired, files) = plan_with_prepass(Some(destination), ir, package, &|_| None, empty);
+    let (expired, files, left) =
+        plan_with_prepass(Some(destination), ir, package, &|_| None, empty);
     Ok(Plan {
         saved,
         expired,
         files,
+        left,
     })
 }
 
@@ -669,6 +688,9 @@ pub fn write(destination: &Path, plan: Plan, pending: &mut dyn PendingEdits) -> 
                 plan.saved.as_deref(),
                 report_sentence(target, destination, &report),
             );
+            for form in &plan.left {
+                sentence.push_str(&format!(". Kept the code it had: {form}"));
+            }
             sentence.push_str(&refreshed_note(destination));
             if let Some(note) = stale_note(&stale) {
                 sentence.push_str(&note);

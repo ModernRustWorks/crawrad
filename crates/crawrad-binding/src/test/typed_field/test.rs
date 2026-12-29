@@ -121,8 +121,13 @@ fn a_refused_text_is_told_and_holds_the_save_until_it_is_right() {
     assert_eq!(id.text(), "7");
 
     name.set_text("Dora").expect("text");
+    let before = adapter.revision();
     id.refuse("only even numbers".to_string());
-    assert_eq!(adapter.post(), Err("id: only even numbers".to_string()));
+    assert!(adapter.revision() > before, "the form hears of the refusal");
+    let told = adapter.revision();
+    id.refuse("only even numbers".to_string());
+    assert_eq!(adapter.revision(), told, "said once");
+    assert_eq!(adapter.post(), Err("only even numbers".to_string()));
     adapter.cancel().expect("let go");
     assert_eq!(id.error(), None);
     assert_eq!(name.text(), "Cris");

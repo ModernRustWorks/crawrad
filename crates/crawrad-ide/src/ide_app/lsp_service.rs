@@ -57,6 +57,7 @@ impl IdeApp {
             })
             .unwrap_or_else(|| PathBuf::from("."));
 
+        crawrad_project::pinned_source::mend(&raiz);
         if LspClient::find_rust_analyzer().is_none() {
             self.lsp_cell = LspCell::down(SERVER, "offline");
             return;
@@ -171,13 +172,12 @@ impl IdeApp {
         let generated = self
             .membro()
             .is_none_or(|m| crawrad_project::generator::has_a_target(&m));
-        let progress = self.lsp.as_ref().and_then(|l| l.progress());
-        let client_info = self
-            .lsp
-            .as_ref()
-            .map(|l| (l.status_name(), l.is_alive(), progress.as_deref()));
+        let status = |l: &std::sync::Arc<LspClient>| {
+            (l.status_name(), l.is_alive(), l.progress(), l.trouble())
+        };
+        let client = self.lsp.as_ref().map(status);
         let idle_note = (!generated).then_some(crawrad_project::generator::NOT_GENERATED);
-        let cell = LspCell::for_client_status(&self.lsp_cell, client_info, idle_note);
+        let cell = LspCell::for_client_status(&self.lsp_cell, client, idle_note);
         if cell != self.lsp_shown.0 {
             // Written now: an idle IDE has no other event to repaint the bar.
             self.draw_lsp_cell(cx, cell);

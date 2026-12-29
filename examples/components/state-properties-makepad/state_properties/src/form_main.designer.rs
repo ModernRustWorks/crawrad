@@ -2886,14 +2886,7 @@ impl App {
             let background = if self.form.combo_box1.parent_color { [0.0; 4] } else { self.form.combo_box1.color.to_f32() };
             self.ui.crawrad_combo_box(id!(combo_box1)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
-        if self.form.combo_box1.selected.is_some_and(|i| i >= self.form.combo_box1.items.len()) {
-            self.form.combo_box1.selected = None;
-        }
-        if self.form.combo_box1.text.is_empty()
-            && let Some(item) = self.form.combo_box1.selected.and_then(|i| self.form.combo_box1.items.get(i).cloned())
-        {
-            self.form.combo_box1.text = item;
-        }
+        crawrad_runtime::list_selection::agree(&self.form.combo_box1.items, &mut self.form.combo_box1.selected, &mut self.form.combo_box1.text, self.ui.crawrad_combo_box(id!(combo_box1)).selected_item());
         if self.form.combo_box1.sorted {
             crawrad_runtime::list_selection::sort(&mut self.form.combo_box1.items, &mut self.form.combo_box1.selected, &mut []);
         }

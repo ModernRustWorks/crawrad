@@ -2653,6 +2653,23 @@ impl GridState {
         true
     }
 
+    /// Whether a row has something to save: a cell typed in, or a row being added.
+    pub fn is_changing(&self) -> bool {
+        self.edit.as_ref().is_some_and(|e| {
+            e.index.is_none()
+                || !e.texts.is_empty()
+                || (e.open.is_some() && e.editor_text != e.editor_from)
+        })
+    }
+
+    /// Forgets the row being changed, with the cell open in it; false when there is none.
+    pub fn cancel_row(&mut self) -> bool {
+        let changing = self.is_changing();
+        self.close_editor();
+        self.undo_row();
+        changing
+    }
+
     /// Posts the row being left; the cursor moves to `to` unless the row is in error.
     fn leave_row(&mut self, to: usize) -> EditOutcome {
         let outcome = self.post();

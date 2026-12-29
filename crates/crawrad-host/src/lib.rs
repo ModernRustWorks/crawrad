@@ -856,6 +856,11 @@ impl HostModel {
         &mut self.debug
     }
 
+    /// Ends the program that is being debugged; `false` when there is none.
+    pub fn end_debug(&mut self) -> bool {
+        self.debug.is_active() && self.debug.send(crawrad_dap::Command::Stop)
+    }
+
     #[note("hostmodel-clear-selection")]
     pub fn clear_selection(&mut self) {
         if let Some(doc) = self.doc_mut() {

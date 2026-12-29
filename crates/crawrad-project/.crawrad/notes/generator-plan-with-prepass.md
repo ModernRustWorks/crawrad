@@ -7,7 +7,7 @@ author:
 created: 
 title: "plan_with_prepass"
 tags: []
-signature: "pub fn plan_with_prepass (destination : Option < & Path > , ir : & Document , package : & str , editing : & dyn Fn (& Path) -> Option < String > , empty : EmptyHandlers ,) -> (Vec < crawrad_codegen :: Desligamento > , Result < Vec < crawrad_codegen :: Arquivo > , crawrad_codegen :: Erro > ,)"
+signature: "pub fn plan_with_prepass (destination : Option < & Path > , ir : & Document , package : & str , editing : & dyn Fn (& Path) -> Option < String > , empty : EmptyHandlers ,) -> (Vec < crawrad_codegen :: Desligamento > , Result < Vec < crawrad_codegen :: Arquivo > , crawrad_codegen :: Erro > , Vec < String > ,)"
 ---
 
 Generates the plan and identifies unlinked event bindings.
@@ -60,7 +60,7 @@ use crawrad_ir::Document;
 use crawrad_project::generator::{EmptyHandlers, plan_with_prepass};
 
 let doc = Document::new("MainForm", "Form");
-let (unlinked, plan) = plan_with_prepass(None, &doc, "app", &|_| None, EmptyHandlers::Remove);
+let (unlinked, plan, _) = plan_with_prepass(None, &doc, "app", &|_| None, EmptyHandlers::Remove);
 assert!(unlinked.is_empty());
 assert!(plan.is_ok());
 ```

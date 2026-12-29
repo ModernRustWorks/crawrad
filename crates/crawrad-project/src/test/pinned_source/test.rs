@@ -172,3 +172,24 @@ fn the_dialog_says_where_the_crates_come_from() {
     assert!(said(None).contains("by path"));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// The IDE went to another folder: Cargo read nothing of the project until a Generate (#562).
+#[test]
+fn a_project_whose_copy_is_gone_is_pointed_at_this_one() {
+    let (dir, pin_to, member) = scene("moved");
+    let (root, config) = (dir.join("app"), dir.join("app/.cargo/config.toml"));
+    pin(&member, &pin_to).unwrap();
+    let right = read(config.clone());
+    assert!(!mend_to(&root, &pin_to.local), "nothing to repair");
+
+    let old = right.replace("/crawrad/", "/crawrad-old/") + "\n[build]\njobs = 2 # mine\n";
+    assert_ne!(old, right);
+    std::fs::write(&config, old).unwrap();
+    assert!(mend_to(&root, &pin_to.local));
+    assert_eq!(
+        read(config.clone()),
+        right.clone() + "\n[build]\njobs = 2 # mine\n"
+    );
+    assert!(!mend_to(&dir, &pin_to.local), "no such file is no harm");
+    std::fs::remove_dir_all(dir).unwrap();
+}

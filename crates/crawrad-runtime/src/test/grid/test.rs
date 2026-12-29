@@ -4416,3 +4416,29 @@ fn grid_level_read_only_refuses_editing_and_inserting_while_keeping_navigation_a
     assert!(state.pending_button.is_none());
     assert!(state.check_move.is_none());
 }
+
+#[test]
+fn a_row_is_changing_from_the_first_letter_until_it_is_saved_or_forgotten() {
+    let raw = [Some("Ana".to_string()), Some("Natal".to_string())];
+    let r = row(0, 100, &raw);
+    let mut state = editable_grid(&["name", "city"]);
+    assert!(!state.is_changing());
+    state.edit_key(EditKey::F2, Some(&r), 1);
+    assert!(
+        !state.is_changing(),
+        "a cell only opened has nothing to save"
+    );
+    type_in(&mut state, "Bia");
+    assert!(state.is_changing(), "the cell is still open");
+
+    let EditOutcome::Write(_) = state.post() else {
+        panic!("a write");
+    };
+    assert!(!state.is_changing(), "it is on its way");
+
+    let mut state = editable_grid(&["name", "city"]);
+    state.edit_key(EditKey::F2, Some(&r), 1);
+    type_in(&mut state, "Bia");
+    assert!(state.cancel_row());
+    assert!(state.edit.is_none() && !state.cancel_row());
+}

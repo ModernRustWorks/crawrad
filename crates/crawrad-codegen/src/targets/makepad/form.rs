@@ -326,8 +326,16 @@ fn form_designer_rs_inner(
         if !a.has_on_update {
             let expr =
                 crate::targets::data_binding::dataset_action_enabled_expr(&a.operation, "adapter");
+            let grids = crate::targets::data_binding::grids_of(doc, emitted, &a.dataset_name)?;
+            let changing = if matches!(a.operation.as_str(), "Post" | "Cancel") && !grids.is_empty()
+            {
+                let asked = crate::targets::data_binding::asked_of_grids(&grids, "is_changing()");
+                format!(" || {asked}")
+            } else {
+                String::new()
+            };
             sync_lines.push_str(&format!(
-                "        self.form.{}.enabled = self.{}_adapter.as_ref().is_some_and(|adapter| {expr});\n",
+                "        self.form.{}.enabled = self.{}_adapter.as_ref().is_some_and(|adapter| {expr}){changing};\n",
                 a.action_name, a.dataset_name
             ));
         }
@@ -1091,8 +1099,10 @@ fn form_designer_rs_inner(
              \x20       if !crawrad_runtime_makepad::screens::is_input_event(event) {\n\
              \x20           crawrad_screens.handle_background_event(cx, event);\n\
              \x20       }\n"
+                .to_string()
+                + &super::form_events::turns(root)?
         } else {
-            ""
+            String::new()
         };
         let screen_route_after = if has_screen_host {
             "        crawrad_screens.drain_requests(cx, crawrad_create_screen);\n\

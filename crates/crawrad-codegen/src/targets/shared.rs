@@ -667,7 +667,9 @@ pub fn texto_das_pecas(doc: &crawrad_ir::Document, reg: &crawrad_registry::Regis
             "date_time" => PECA_DATETIME,
             "file_path" => PECA_FILEPATH,
             "cursor" => PECA_CURSOR,
-            "modal_result" => PECA_MODAL_RESULT,
+            // the Makepad form takes it from the runtime, which closes its screens
+            // by the same type; egui adds the text (`ui_rs`)
+            "modal_result" => "",
             // the Makepad form takes `Shortcut` from `FormBase`; egui adds it (`ui_rs`)
             "shortcut" => "",
             "font" => PECA_FONT,
@@ -1176,6 +1178,26 @@ pub(crate) fn form_data_addition(form: &str, form_type: &str) -> crate::Adicao {
             texto: block,
         }),
     }
+}
+
+/// What is done for each column of a grid, `indent` spaces in: a `match` on the
+/// field of `on`, or the `if` that clippy asks for when a single column has it.
+pub fn for_each_column(indent: usize, on: &str, columns: &[(String, String)]) -> String {
+    let pad = " ".repeat(indent);
+    let body = |code: &str, more: usize| -> String {
+        let pad = " ".repeat(indent + more);
+        code.lines().map(|line| format!("{pad}{line}\n")).collect()
+    };
+    if let [(column, code)] = columns {
+        let code = body(code, 4);
+        return format!("{pad}if {on}.field == \"{column}\" {{\n{code}{pad}}}\n");
+    }
+    let mut out = format!("{pad}match {on}.field.as_str() {{\n");
+    for (column, code) in columns {
+        let code = body(code, 8);
+        out.push_str(&format!("{pad}    \"{column}\" => {{\n{code}{pad}    }}\n"));
+    }
+    out + &format!("{pad}    _ => {{}}\n{pad}}}\n")
 }
 
 /// `match {on} { arms, _ => {} }`, `indent` spaces in, or the `if let` that clippy

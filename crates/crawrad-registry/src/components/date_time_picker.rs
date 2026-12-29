@@ -11,6 +11,7 @@ pub fn date_time_picker() -> ComponentDesc {
         prefix: "dtp",
         size: (140.0, 24.0),
         text: TextLine::Centered,
+        provides: [crate::OWN_FACE],
         props: [
             Props::readonly(false),
             Props::date_time_picker_kind("dtkDate"),

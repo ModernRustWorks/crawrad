@@ -62,6 +62,9 @@ Three events of each field change its text on the way:
 - **OnValidate**, which refuses a value with a reason. `self.dst1.city.error()`
   gives the reason while the field is refused, to show it beside the control.
 
+`self.dst1.state()` says whether the record is only read (`DatasetState::Browse`), edited
+(`Edit`) or a new one (`Insert`), for a button that makes sense in one of them only.
+
 `self.dst1.rows()` gives every record, for a chart or a sum:
 
 ```rust,ignore

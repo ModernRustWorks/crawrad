@@ -183,6 +183,12 @@ pub fn define_macos_window_delegate() -> *const Class {
         cw.end_live_resize();
     }
     
+    // CrawRAD patch: the news `send_change_event` could not tell at once
+    extern "C" fn tell_change(this: &Object, _: Sel, _: ObjcId) {
+        let cw = get_cocoa_window(this);
+        cw.send_change_event();
+    }
+    
     // This won't be triggered if the move was part of a resize.
     extern "C" fn window_did_move(this: &Object, _: Sel, _: ObjcId) {
         let cw = get_cocoa_window(this);
@@ -268,6 +274,7 @@ pub fn define_macos_window_delegate() -> *const Class {
         decl.add_method(sel!(windowDidEndLiveResize:), window_did_end_live_resize as extern "C" fn(&Object, Sel, ObjcId));
         
         decl.add_method(sel!(windowDidMove:), window_did_move as extern "C" fn(&Object, Sel, ObjcId));
+        decl.add_method(sel!(tellChange:), tell_change as extern "C" fn(&Object, Sel, ObjcId));
         decl.add_method(sel!(windowChangedScreen:), window_did_change_screen as extern "C" fn(&Object, Sel, ObjcId));
         decl.add_method(sel!(windowChangedBackingProperties:), window_did_change_backing_properties as extern "C" fn(&Object, Sel, ObjcId));
         decl.add_method(sel!(windowDidBecomeKey:), window_did_become_key as extern "C" fn(&Object, Sel, ObjcId));

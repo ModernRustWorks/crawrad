@@ -133,13 +133,57 @@ fn bound_app_state(node: &Node, field: &str) -> Option<AppState> {
     }
 }
 
+/// The columns whose text the `OnGetText` of their dataset's field writes, as the
+/// other controls bound to it show it: the column, the field's member and the handler.
+/// A column with an `OnGetText` of its own is not here.
+fn field_texts(doc: &Document, grid: &Node) -> Result<Vec<(String, String, String)>, crate::Erro> {
+    let Some(Value::Ref(id)) = grid.props.get("data_source") else {
+        return Ok(Vec::new());
+    };
+    let Some(dataset) = doc.node(id).filter(|n| n.class == "Dataset") else {
+        return Ok(Vec::new());
+    };
+    let own = crate::targets::compartilhado::column_handlers(doc, grid);
+    let name = identificador(dataset.name())?;
+    let mut found = Vec::new();
+    for (_, field) in crate::targets::makepad::dataset_fields::fields_of(doc, dataset)? {
+        let member = crate::targets::data_binding::typed_member(doc, id, &field.name, grid.name())?;
+        if let Some((member, handler)) = member.and_then(|m| Some((m.name, m.get_text?)))
+            && !own
+                .iter()
+                .any(|c| c.on_get_text.is_some() && c.field.eq_ignore_ascii_case(&field.name))
+        {
+            found.push((field.name, format!("{name}.{member}"), handler));
+        }
+    }
+    Ok(found)
+}
+
+/// The code that has the columns of [`field_texts`] ask for their text.
+pub fn texts_hook(doc: &Document, grid: &Node, indent: &str) -> Result<String, crate::Erro> {
+    let names: Vec<String> = field_texts(doc, grid)?
+        .iter()
+        .map(|(column, ..)| crate::literal(column))
+        .collect();
+    if names.is_empty() {
+        return Ok(String::new());
+    }
+    Ok(format!(
+        "{indent}        for col in columns.iter_mut().filter(|c| [{}].contains(&c.name.as_str())) {{\n\
+         {indent}            col.get_text_hook = true;\n\
+         {indent}        }}\n",
+        names.join(", ")
+    ))
+}
+
 #[note("targets-makepad-components-grid-emit-bound-sync")]
 fn emit_bound_sync(doc: &Document, node: &Node, field: &str, engine: &str) -> String {
     let specs = crate::targets::compartilhado::column_specs_literal(doc, node);
     let lookups_code =
         crate::targets::compartilhado::grid_lookups_code(doc, node, "self.form.", "            ")
             // As in `emit_sync`: a name the generator cannot write was refused by the DSL pass.
-            .unwrap_or_default();
+            .unwrap_or_default()
+            + &texts_hook(doc, node, "            ").unwrap_or_default();
     let (opener, target) =
         crate::targets::compartilhado::bound_grid_target(doc, node, "self.form.", field);
     let open = crate::targets::compartilhado::bound_grid_open(
@@ -212,62 +256,73 @@ pub fn emit_actions(
             ));
         }
         let handlers = crate::targets::compartilhado::column_handlers(doc, node);
-        if !handlers.is_empty() {
-            let has_get = handlers.iter().any(|h| h.on_get_text.is_some());
+        let texts = field_texts(doc, node)?;
+        if !handlers.is_empty() || !texts.is_empty() {
+            let has_get = !texts.is_empty() || handlers.iter().any(|h| h.on_get_text.is_some());
             let has_draw = handlers.iter().any(|h| h.on_draw_cell.is_some());
             let has_check = handlers
                 .iter()
                 .any(|h| h.on_set_text.is_some() || h.on_validate.is_some());
             if has_get {
-                let mut get_arms = String::new();
+                let mut get_arms = Vec::new();
                 for h in &handlers {
                     if let Some(on_get) = &h.on_get_text {
                         let h_ident = identificador(on_get)?;
                         let field_name = &h.field;
-                        get_arms.push_str(&format!(
-                            "                    \"{field_name}\" => self.form.{h_ident}(&req.row, &mut req.text),\n"
+                        get_arms.push((
+                            field_name.clone(),
+                            format!("self.form.{h_ident}(&req.row, &mut req.text);"),
                         ));
                     }
                 }
+                for (column, member, handler) in &texts {
+                    get_arms.push((
+                        column.clone(),
+                        format!(
+                            "let stored = req.row.get(\"{column}\").unwrap_or_default();\n\
+                             if let Ok(value) = self.form.{member}.descriptor().parse(stored) {{\n\
+                             \x20   req.text = stored.to_string();\n\
+                             \x20   self.form.{handler}(&value, &mut req.text);\n\
+                             }}"
+                        ),
+                    ));
+                }
+                let get_arms = crate::targets::shared::for_each_column(16, "req", &get_arms);
                 code.push_str(&format!(
                     "        let mut reqs = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).text_requests();\n\
                      \x20       if !reqs.is_empty() {{\n\
                      \x20           for req in &mut reqs {{\n\
-                     \x20               match req.field.as_str() {{\n\
                      {get_arms}\
-                     \x20                   _ => {{}}\n\
-                     \x20               }}\n\
                      \x20           }}\n\
                      \x20           crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).set_texts(cx, reqs);\n\
                      \x20       }}\n"
                 ));
             }
             if has_draw {
-                let mut draw_arms = String::new();
+                let mut draw_arms = Vec::new();
                 for h in &handlers {
                     if let Some(on_draw) = &h.on_draw_cell {
                         let h_ident = identificador(on_draw)?;
                         let field_name = &h.field;
-                        draw_arms.push_str(&format!(
-                            "                    \"{field_name}\" => self.form.{h_ident}(&req.row, &mut req.style),\n"
+                        draw_arms.push((
+                            field_name.clone(),
+                            format!("self.form.{h_ident}(&req.row, &mut req.style);"),
                         ));
                     }
                 }
+                let draw_arms = crate::targets::shared::for_each_column(16, "req", &draw_arms);
                 code.push_str(&format!(
                     "        let mut style_reqs = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).style_requests();\n\
                      \x20       if !style_reqs.is_empty() {{\n\
                      \x20           for req in &mut style_reqs {{\n\
-                     \x20               match req.field.as_str() {{\n\
                      {draw_arms}\
-                     \x20                   _ => {{}}\n\
-                     \x20               }}\n\
                      \x20           }}\n\
                      \x20           crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).set_styles(cx, style_reqs);\n\
                      \x20       }}\n"
                 ));
             }
             if has_check {
-                let mut check_arms = String::new();
+                let mut check_arms = Vec::new();
                 for h in &handlers {
                     if h.on_set_text.is_some() || h.on_validate.is_some() {
                         let field_name = &h.field;
@@ -275,27 +330,23 @@ pub fn emit_actions(
                         if let Some(on_set) = &h.on_set_text {
                             let set_ident = identificador(on_set)?;
                             body.push_str(&format!(
-                                "                        self.form.{set_ident}(&check.row, &mut cell.text);\n"
+                                "self.form.{set_ident}(&check.row, &mut cell.text);\n"
                             ));
                         }
                         if let Some(on_val) = &h.on_validate {
                             let val_ident = identificador(on_val)?;
                             body.push_str(&format!(
-                                "                        self.form.{val_ident}(&check.row, &cell.text, &mut cell.error);\n"
+                                "self.form.{val_ident}(&check.row, &cell.text, &mut cell.error);\n"
                             ));
                         }
-                        check_arms.push_str(&format!(
-                            "                    \"{field_name}\" => {{\n{body}                    }}\n"
-                        ));
+                        check_arms.push((field_name.clone(), body));
                     }
                 }
+                let check_arms = crate::targets::shared::for_each_column(16, "cell", &check_arms);
                 code.push_str(&format!(
                     "        if !self.form.{field}.readonly && let Some(mut check) = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).pending_check() {{\n\
                      \x20           for cell in &mut check.cells {{\n\
-                     \x20               match cell.field.as_str() {{\n\
                      {check_arms}\
-                     \x20                   _ => {{}}\n\
-                     \x20               }}\n\
                      \x20           }}\n\
                      \x20           crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).resolve_check(cx, check);\n\
                      \x20       }}\n"
@@ -303,22 +354,21 @@ pub fn emit_actions(
             }
             let has_button = handlers.iter().any(|h| h.on_button_click.is_some());
             if has_button {
-                let mut btn_arms = String::new();
+                let mut btn_arms = Vec::new();
                 for h in &handlers {
                     if let Some(on_btn) = &h.on_button_click {
                         let btn_ident = identificador(on_btn)?;
                         let field_name = &h.field;
-                        btn_arms.push_str(&format!(
-                            "                    \"{field_name}\" => self.form.{btn_ident}(&req.row, &mut req.text),\n"
+                        btn_arms.push((
+                            field_name.clone(),
+                            format!("self.form.{btn_ident}(&req.row, &mut req.text);"),
                         ));
                     }
                 }
+                let btn_arms = crate::targets::shared::for_each_column(12, "req", &btn_arms);
                 code.push_str(&format!(
                     "        if !self.form.{field}.readonly && let Some(mut req) = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).pending_button() {{\n\
-                     \x20           match req.field.as_str() {{\n\
                      {btn_arms}\
-                     \x20               _ => {{}}\n\
-                     \x20           }}\n\
                      \x20           crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({field})).button_done(cx, req);\n\
                      \x20       }}\n"
                 ));

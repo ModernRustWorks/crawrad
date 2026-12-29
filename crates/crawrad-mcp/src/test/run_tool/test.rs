@@ -85,7 +85,7 @@ fn run_stop_consults_external_runner_and_stays_honest_when_idle() {
     let mut slot = RunSlot::default();
 
     // Neither RunSlot nor external runner is active -> honest "not_running".
-    let idle = slot.stop_or(|| None);
+    let idle = slot.stop_or(|| None, false);
     assert_eq!((status(&idle), idle.1), (json!("not_running"), "applied"));
     let ToolContent::Text { text } = &idle.0.content[0] else {
         panic!("expected text content");
@@ -93,13 +93,17 @@ fn run_stop_consults_external_runner_and_stays_honest_when_idle() {
     assert_eq!(text, "No application process was running.");
 
     // RunSlot idle, external runner (e.g. AppRun from `project.run`) stops PID 4242.
-    let stopped = slot.stop_or(|| Some(4242));
+    let stopped = slot.stop_or(|| Some(4242), false);
     assert_eq!((status(&stopped), stopped.1), (json!("stopped"), "applied"));
     assert_eq!(stopped.0.data.as_ref().unwrap()["pid"], json!(4242));
     let ToolContent::Text { text } = &stopped.0.content[0] else {
         panic!("expected text content");
     };
     assert_eq!(text, "Application process with PID 4242 stopped.");
+
+    // The one `project.run` started under the debugger (#566).
+    let debugged = slot.stop_or(|| None, true);
+    assert_eq!(status(&debugged), json!("stopped"));
 }
 
 /// **The build tools say what they checked, and it is the project of the folder, not the

@@ -122,6 +122,9 @@ impl MacosWindow {
             let () = msg_send![self.window, setContentView: self.view];
             let () = msg_send![self.window, makeFirstResponder: self.view];
             let () = msg_send![self.window, makeKeyAndOrderFront: nil];
+            // CrawRAD patch: the system may refuse to activate a program that another
+            // one started; its window is seen all the same, and a click activates it.
+            let () = msg_send![self.window, orderFrontRegardless];
             
             let rect = NSRect {
                 origin: NSPoint {x: 0., y: 0.},
@@ -207,9 +210,24 @@ impl MacosWindow {
     
     pub fn restore(&mut self) {
         unsafe {
-            let () = msg_send![self.window, toggleFullScreen: nil];
+            if self.is_fullscreen {
+                let () = msg_send![self.window, toggleFullScreen: nil];
+            }
+            else if self.is_zoomed() {
+                let () = msg_send![self.window, zoom: nil];
+            }
         }
+        self.send_change_event();
     }
+    
+    /// CrawRAD patch: maximized is covering the screen without the menu bar and
+    /// the Dock, as on the other systems. Full screen moves the window to a space
+    /// of its own, where no other window is seen; that stays with the green button.
+    fn is_zoomed(&self) -> bool {
+        let zoomed: BOOL = unsafe {msg_send![self.window, isZoomed]};
+        zoomed == YES
+    }
+    
     pub fn hide(&mut self) {
         unsafe {
             let () = msg_send![self.window, orderOut: nil];
@@ -221,9 +239,12 @@ impl MacosWindow {
         }
     }
     pub fn maximize(&mut self) {
-        unsafe {
-            let () = msg_send![self.window, toggleFullScreen: nil];
+        if !self.is_fullscreen && !self.is_zoomed() {
+            unsafe {
+                let () = msg_send![self.window, zoom: nil];
+            }
         }
+        self.send_change_event();
     }
     
     pub fn minimize(&mut self) {
@@ -240,7 +261,7 @@ impl MacosWindow {
         WindowGeom {
             xr_is_presenting: false,
             is_topmost: false,
-            is_fullscreen: self.is_fullscreen,
+            is_fullscreen: self.is_fullscreen || self.is_zoomed(),
             can_fullscreen: false,
             inner_size: self.get_inner_size(),
             outer_size: self.get_outer_size(),
@@ -307,7 +328,19 @@ impl MacosWindow {
     }
     
     pub fn send_change_event(&mut self) {
-        //return;
+        // CrawRAD patch: inside a callback the news would be lost, so it is told
+        // when that one ends.
+        if with_macos_app(|app| app.event_callback.is_none()) {
+            unsafe {
+                let () = msg_send![
+                    self.window_delegate,
+                    performSelector: sel!(tellChange:)
+                    withObject: nil
+                    afterDelay: 0.0f64
+                ];
+            }
+            return;
+        }
         let new_geom = self.get_window_geom();
         let old_geom = if let Some(old_geom) = &self.last_window_geom {
             old_geom.clone()
@@ -421,6 +454,12 @@ impl MacosWindow {
     }
     
     pub fn send_window_closed_event(&mut self) {
+        unsafe {
+            let () = msg_send![
+                class!(NSObject),
+                cancelPreviousPerformRequestsWithTarget: self.window_delegate
+            ];
+        }
         self.do_callback(MacosEvent::WindowClosed(WindowClosedEvent {
             window_id: self.window_id
         }))

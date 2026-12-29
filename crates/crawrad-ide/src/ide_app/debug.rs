@@ -62,10 +62,10 @@ impl IdeApp {
         let config = LaunchConfig {
             program,
             cwd: Some(cwd.to_path_buf()),
-            // A panic then names the project's frames.
+            // A panic names the project's frames, and macOS keeps its own log to itself.
             extra: serde_json::Map::from_iter([(
                 "env".to_string(),
-                serde_json::json!(["RUST_BACKTRACE=1"]),
+                serde_json::json!(["RUST_BACKTRACE=1", "IDE_DISABLED_OS_ACTIVITY_DT_MODE=1"]),
             )]),
             ..LaunchConfig::default()
         };

@@ -132,17 +132,23 @@ impl RunSlot {
 
     #[note("run-tool-runslot-stop")]
     pub fn stop(&mut self) -> Answer {
-        self.stop_or(|| None)
+        self.stop_or(|| None, false)
     }
 
     /// Stops this slot and consults `other` (e.g., an app started by `project.run`).
-    pub fn stop_or(&mut self, other: impl FnOnce() -> Option<u32>) -> Answer {
+    /// `debugged` says that the program under the debugger was told to end.
+    pub fn stop_or(&mut self, other: impl FnOnce() -> Option<u32>, debugged: bool) -> Answer {
         let own = self.stop_own();
         let ext = other();
         match own.or(ext) {
             Some(pid) => {
                 let said = format!("Application process with PID {pid} stopped.");
                 let data = json!({ "status": "stopped", "pid": pid });
+                (ToolCallResult::success_json(data, said), "applied")
+            }
+            None if debugged => {
+                let data = json!({ "status": "stopped", "debugged": true });
+                let said = "The program running under the debugger was stopped.";
                 (ToolCallResult::success_json(data, said), "applied")
             }
             None => {

@@ -150,6 +150,8 @@ impl From<&[&str]> for Strings {
     }
 }
 
+pub use crawrad_runtime::ModalResult;
+
 // This file is EMITTED VERBATIM into the user's project. Everything in it --
 // comments included -- ends up in front of whoever opens the generated code, so
 // it is English from the first line (ADR 0030). The house rationale, in
@@ -603,123 +605,6 @@ impl FromStr for Font {
     }
 }
 
-
-/// Dialog and modal window result codes.
-#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
-pub enum ModalResult {
-    /// No modal result (window remains open).
-    #[default]
-    None,
-    /// Confirmation result (OK button).
-    Ok,
-    /// Cancellation result (Cancel button or ESC key).
-    Cancel,
-    /// Abort operation result.
-    Abort,
-    /// Retry operation result.
-    Retry,
-    /// Ignore error result.
-    Ignore,
-    /// Affirmative response (Yes button).
-    Yes,
-    /// Negative response (No button).
-    No,
-    /// Close window result.
-    Close,
-}
-
-impl ModalResult {
-    /// Returns the static string representation of this modal result.
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::None => "none",
-            Self::Ok => "ok",
-            Self::Cancel => "cancel",
-            Self::Abort => "abort",
-            Self::Retry => "retry",
-            Self::Ignore => "ignore",
-            Self::Yes => "yes",
-            Self::No => "no",
-            Self::Close => "close",
-        }
-    }
-
-    /// Parses a modal result from a string slice.
-    pub fn from_str_name(s: &str) -> Option<Self> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "none" | "mrnone" => Some(Self::None),
-            "ok" | "mrok" => Some(Self::Ok),
-            "cancel" | "mrcancel" => Some(Self::Cancel),
-            "abort" | "mrabort" => Some(Self::Abort),
-            "retry" | "mrretry" => Some(Self::Retry),
-            "ignore" | "mrignore" => Some(Self::Ignore),
-            "yes" | "mryes" => Some(Self::Yes),
-            "no" | "mrno" => Some(Self::No),
-            "close" | "mrclose" => Some(Self::Close),
-            _ => None,
-        }
-    }
-
-    /// Converts this modal result to its traditional integer code.
-    pub const fn as_i32(&self) -> i32 {
-        match self {
-            Self::None => 0,
-            Self::Ok => 1,
-            Self::Cancel => 2,
-            Self::Abort => 3,
-            Self::Retry => 4,
-            Self::Ignore => 5,
-            Self::Yes => 6,
-            Self::No => 7,
-            Self::Close => 8,
-        }
-    }
-
-    /// Resolves a modal result from its traditional integer code.
-    pub const fn from_i32(val: i32) -> Option<Self> {
-        match val {
-            0 => Some(Self::None),
-            1 => Some(Self::Ok),
-            2 => Some(Self::Cancel),
-            3 => Some(Self::Abort),
-            4 => Some(Self::Retry),
-            5 => Some(Self::Ignore),
-            6 => Some(Self::Yes),
-            7 => Some(Self::No),
-            8 => Some(Self::Close),
-            _ => None,
-        }
-    }
-
-    /// Returns true if this is None (no modal result).
-    pub const fn is_none(&self) -> bool {
-        matches!(self, Self::None)
-    }
-
-    /// Returns true if this is an OK or Yes affirmative result.
-    pub const fn is_affirmative(&self) -> bool {
-        matches!(self, Self::Ok | Self::Yes)
-    }
-
-    /// Returns true if this is a Cancel or Abort result.
-    pub const fn is_dismissive(&self) -> bool {
-        matches!(self, Self::Cancel | Self::Abort | Self::Close)
-    }
-}
-
-impl fmt::Display for ModalResult {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
-impl FromStr for ModalResult {
-    type Err = ();
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Self::from_str_name(s).ok_or(())
-    }
-}
 
 
 #[derive(Debug, Clone, Default)]
@@ -1656,6 +1541,15 @@ impl App {
                 }
             }
             for request in std::mem::take(&mut self.form.ds_entries.requests) {
+                // a row being changed in a grid is the grid's to save or forget
+                let in_grid = match request {
+                    DatasetRequest::Post => crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).save_row(cx),
+                    DatasetRequest::Cancel => crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).cancel_row(cx) && !self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify()),
+                    _ => false,
+                };
+                if in_grid {
+                    continue;
+                }
                 let Some(adapter) = self.ds_entries_adapter.as_ref() else {
                     break;
                 };
@@ -1757,8 +1651,8 @@ impl App {
         let ds_entries_settled = ds_entries_state == crawrad_binding::DatasetState::Browse && self.ds_entries_state != ds_entries_state;
         self.ds_entries_state = ds_entries_state;
         self.form.act_new.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| matches!(adapter.state().get(), crawrad_binding::DatasetState::Browse | crawrad_binding::DatasetState::Inactive));
-        self.form.act_save.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
-        self.form.act_cancel.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
+        self.form.act_save.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify()) || crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).is_changing();
+        self.form.act_cancel.enabled = self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify()) || crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).is_changing();
         self.form.btn_new.enabled = self.form.act_new.enabled;
         self.form.btn_new.visible = self.form.act_new.visible;
         if self.form.btn_new.text != self.form.act_new.text {
@@ -1847,7 +1741,10 @@ impl App {
         if let Some(adapter) = self.ds_entries_adapter.as_ref() {
             let grid = crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries));
             if let Some(source) = self.grd_entries_follow.rows(adapter) {
-                let columns = crawrad_runtime::grid::GridColumn::from_schema_and_design(datagrid::RowSource::schema(source.as_ref()), &[crawrad_runtime::grid::ColumnSpec { field: "day".to_string(), title: "Day".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "dd/mm/yyyy".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "DATE".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "description".to_string(), title: "Description".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "kind".to_string(), title: "Kind".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "category".to_string(), title: "Category".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "account".to_string(), title: "Account".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "amount".to_string(), title: "Amount".to_string(), width: 0, align: "taRightJustify".to_string(), display_format: "#,##0.00".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taRightJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "DECIMAL".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }]);
+                let mut columns = crawrad_runtime::grid::GridColumn::from_schema_and_design(datagrid::RowSource::schema(source.as_ref()), &[crawrad_runtime::grid::ColumnSpec { field: "day".to_string(), title: "Day".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "dd/mm/yyyy".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "DATE".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "description".to_string(), title: "Description".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "kind".to_string(), title: "Kind".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "category".to_string(), title: "Category".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "account".to_string(), title: "Account".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "amount".to_string(), title: "Amount".to_string(), width: 0, align: "taRightJustify".to_string(), display_format: "#,##0.00".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taRightJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "DECIMAL".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }]);
+                for col in columns.iter_mut().filter(|c| ["amount"].contains(&c.name.as_str())) {
+                    col.get_text_hook = true;
+                }
                 grid.read_again(cx, source, columns);
                 grid.set_row_height(self.form.grd_entries.default_row_height as f64);
                 grid.set_group_bar(cx, self.form.grd_entries.group_bar);
@@ -2354,7 +2251,10 @@ impl App {
             self.grd_entries_opened = true;
             let (source, columns) = match datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!("CARGO_MANIFEST_DIR")), &self.form.ds_entries.table, &self.form.ds_entries.sql, &self.form.ds_entries.filter, &self.form.ds_entries.order_by, &self.form.ds_entries.params) {
                 Ok(source) => {
-                    let columns = crawrad_runtime::grid::GridColumn::from_schema_and_design(datagrid::RowSource::schema(&source), &[crawrad_runtime::grid::ColumnSpec { field: "day".to_string(), title: "Day".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "dd/mm/yyyy".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "DATE".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "description".to_string(), title: "Description".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "kind".to_string(), title: "Kind".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "category".to_string(), title: "Category".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "account".to_string(), title: "Account".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "amount".to_string(), title: "Amount".to_string(), width: 0, align: "taRightJustify".to_string(), display_format: "#,##0.00".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taRightJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "DECIMAL".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }]);
+                    let mut columns = crawrad_runtime::grid::GridColumn::from_schema_and_design(datagrid::RowSource::schema(&source), &[crawrad_runtime::grid::ColumnSpec { field: "day".to_string(), title: "Day".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "dd/mm/yyyy".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "DATE".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "description".to_string(), title: "Description".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "kind".to_string(), title: "Kind".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "category".to_string(), title: "Category".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "account".to_string(), title: "Account".to_string(), width: 0, align: "taLeftJustify".to_string(), display_format: "".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taLeftJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "TEXT".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }, crawrad_runtime::grid::ColumnSpec { field: "amount".to_string(), title: "Amount".to_string(), width: 0, align: "taRightJustify".to_string(), display_format: "#,##0.00".to_string(), visible: true, null_text: "".to_string(), boolean_texts: "".to_string(), value_map: "".to_string(), renderer: "crText".to_string(), title_alignment: "taRightJustify".to_string(), min_width: 0, max_width: 0, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, text_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, title_color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 }, vertical_alignment: "tlCenter".to_string(), padding: crawrad_runtime::grid::Edges { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 }, ellipsis: false, word_wrap: false, title_word_wrap: false, title_hint: "".to_string(), cell_hint: false, title_font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, font: crawrad_runtime::grid::Font { name: "".to_string(), size: 0.0, bold: false, italic: false, underline: false, strike_out: false, color: crawrad_runtime::grid::Color { r: 0, g: 0, b: 0, a: 0 } }, auto_size: false, resizable: true, movable: true, sortable: true, sort_order: "soNone".to_string(), sort_priority: 0, nulls_position: "npLast".to_string(), groupable: true, group_index: 0, summary: "smNone".to_string(), summary_format: "".to_string(), group_summary: "smNone".to_string(), filterable: false, filter_kind: "fkAuto".to_string(), read_only: false, required: false, default_value: "".to_string(), max_length: 0, min_value: 0, max_value: 0, tab_stop: true, editor: "edAuto".to_string(), pick_list: vec![], edit_mask: "".to_string(), get_text_hook: false, set_text_hook: false, validate_hook: false, field_type: "DECIMAL".to_string(), lookup_key: "".to_string(), lookup_display: vec![], button_hook: false, drop_down_count: 8, draw_cell_hook: false, style_rules: vec![] }]);
+                    for col in columns.iter_mut().filter(|c| ["amount"].contains(&c.name.as_str())) {
+                        col.get_text_hook = true;
+                    }
                     (std::sync::Arc::new(source) as std::sync::Arc<dyn datagrid::RowSource>, columns)
                 }
                 Err(e) => (
@@ -2639,14 +2539,7 @@ impl App {
             let background = if self.form.cbo_kind.parent_color { [0.0; 4] } else { self.form.cbo_kind.color.to_f32() };
             self.ui.crawrad_combo_box(id!(cbo_kind)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
-        if self.form.cbo_kind.selected.is_some_and(|i| i >= self.form.cbo_kind.items.len()) {
-            self.form.cbo_kind.selected = None;
-        }
-        if self.form.cbo_kind.text.is_empty()
-            && let Some(item) = self.form.cbo_kind.selected.and_then(|i| self.form.cbo_kind.items.get(i).cloned())
-        {
-            self.form.cbo_kind.text = item;
-        }
+        crawrad_runtime::list_selection::agree(&self.form.cbo_kind.items, &mut self.form.cbo_kind.selected, &mut self.form.cbo_kind.text, self.ui.crawrad_combo_box(id!(cbo_kind)).selected_item());
         if self.form.cbo_kind.sorted {
             crawrad_runtime::list_selection::sort(&mut self.form.cbo_kind.items, &mut self.form.cbo_kind.selected, &mut []);
         }
@@ -2766,14 +2659,7 @@ impl App {
             let background = if self.form.cbo_category.parent_color { [0.0; 4] } else { self.form.cbo_category.color.to_f32() };
             self.ui.crawrad_combo_box(id!(cbo_category)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
-        if self.form.cbo_category.selected.is_some_and(|i| i >= self.form.cbo_category.items.len()) {
-            self.form.cbo_category.selected = None;
-        }
-        if self.form.cbo_category.text.is_empty()
-            && let Some(item) = self.form.cbo_category.selected.and_then(|i| self.form.cbo_category.items.get(i).cloned())
-        {
-            self.form.cbo_category.text = item;
-        }
+        crawrad_runtime::list_selection::agree(&self.form.cbo_category.items, &mut self.form.cbo_category.selected, &mut self.form.cbo_category.text, self.ui.crawrad_combo_box(id!(cbo_category)).selected_item());
         if self.form.cbo_category.sorted {
             crawrad_runtime::list_selection::sort(&mut self.form.cbo_category.items, &mut self.form.cbo_category.selected, &mut []);
         }
@@ -2828,14 +2714,7 @@ impl App {
             let background = if self.form.cbo_account.parent_color { [0.0; 4] } else { self.form.cbo_account.color.to_f32() };
             self.ui.crawrad_combo_box(id!(cbo_account)).set_look(cx, crawrad_runtime_makepad::list::ListLook { font_size, text, background, face });
         }
-        if self.form.cbo_account.selected.is_some_and(|i| i >= self.form.cbo_account.items.len()) {
-            self.form.cbo_account.selected = None;
-        }
-        if self.form.cbo_account.text.is_empty()
-            && let Some(item) = self.form.cbo_account.selected.and_then(|i| self.form.cbo_account.items.get(i).cloned())
-        {
-            self.form.cbo_account.text = item;
-        }
+        crawrad_runtime::list_selection::agree(&self.form.cbo_account.items, &mut self.form.cbo_account.selected, &mut self.form.cbo_account.text, self.ui.crawrad_combo_box(id!(cbo_account)).selected_item());
         if self.form.cbo_account.sorted {
             crawrad_runtime::list_selection::sort(&mut self.form.cbo_account.items, &mut self.form.cbo_account.selected, &mut []);
         }
@@ -3378,6 +3257,12 @@ impl DsEntriesFields {
         let rows = self.adapter.as_ref().map(|adapter| adapter.collection());
         rows.map(|rows| rows.window(0, rows.len())).unwrap_or_default()
     }
+
+    /// Whether its record is only read, edited or inserted.
+    pub fn state(&self) -> crawrad_binding::DatasetState {
+        let state = self.adapter.as_ref().map(|adapter| adapter.state().get());
+        state.unwrap_or_default()
+    }
 }
 
 impl std::ops::Deref for DsEntriesFields {
@@ -3424,6 +3309,12 @@ impl DsTotalsFields {
     pub fn rows(&self) -> Vec<crawrad_binding::DataRecord> {
         let rows = self.adapter.as_ref().map(|adapter| adapter.collection());
         rows.map(|rows| rows.window(0, rows.len())).unwrap_or_default()
+    }
+
+    /// Whether its record is only read, edited or inserted.
+    pub fn state(&self) -> crawrad_binding::DatasetState {
+        let state = self.adapter.as_ref().map(|adapter| adapter.state().get());
+        state.unwrap_or_default()
     }
 }
 
@@ -3472,6 +3363,12 @@ impl DsSpentFields {
         let rows = self.adapter.as_ref().map(|adapter| adapter.collection());
         rows.map(|rows| rows.window(0, rows.len())).unwrap_or_default()
     }
+
+    /// Whether its record is only read, edited or inserted.
+    pub fn state(&self) -> crawrad_binding::DatasetState {
+        let state = self.adapter.as_ref().map(|adapter| adapter.state().get());
+        state.unwrap_or_default()
+    }
 }
 
 impl std::ops::Deref for DsSpentFields {
@@ -3516,6 +3413,12 @@ impl DsAccountsFields {
         let rows = self.adapter.as_ref().map(|adapter| adapter.collection());
         rows.map(|rows| rows.window(0, rows.len())).unwrap_or_default()
     }
+
+    /// Whether its record is only read, edited or inserted.
+    pub fn state(&self) -> crawrad_binding::DatasetState {
+        let state = self.adapter.as_ref().map(|adapter| adapter.state().get());
+        state.unwrap_or_default()
+    }
 }
 
 impl std::ops::Deref for DsAccountsFields {
@@ -3559,6 +3462,12 @@ impl DsCategoriesFields {
     pub fn rows(&self) -> Vec<crawrad_binding::DataRecord> {
         let rows = self.adapter.as_ref().map(|adapter| adapter.collection());
         rows.map(|rows| rows.window(0, rows.len())).unwrap_or_default()
+    }
+
+    /// Whether its record is only read, edited or inserted.
+    pub fn state(&self) -> crawrad_binding::DatasetState {
+        let state = self.adapter.as_ref().map(|adapter| adapter.state().get());
+        state.unwrap_or_default()
     }
 }
 
@@ -3768,6 +3677,21 @@ impl MatchEvent for App {
             self.form.edt_search.text = _val;
             self.form.search();
         }
+        if self.form.grd_entries.enabled {
+            let mut reqs = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).text_requests();
+            if !reqs.is_empty() {
+                for req in &mut reqs {
+                    if req.field == "amount" {
+                        let stored = req.row.get("amount").unwrap_or_default();
+                        if let Ok(value) = self.form.ds_entries.amount.descriptor().parse(stored) {
+                            req.text = stored.to_string();
+                            self.form.write_amount(&value, &mut req.text);
+                        }
+                    }
+                }
+                crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).set_texts(cx, reqs);
+            }
+        }
         if self.form.dtp_day.enabled && !self.form.dtp_day.readonly && let Some(_val) = self.ui.text_input(id!(dtp_day_edit)).changed(actions) {
             let kind = crawrad_runtime::date_time::DateTimeKind::parse_kind(&self.form.dtp_day.kind);
             let _val = crawrad_runtime_makepad::edit::hold_mask(cx, &self.ui.text_input(id!(dtp_day_edit)), &self.form.dtp_day.shown, &_val, kind.mask()).unwrap_or(_val);
@@ -3884,17 +3808,25 @@ impl MatchEvent for App {
         }
         // `btn_save` runs `act_save`
         if self.form.act_save.enabled && self.ui.button(id!(btn_save)).clicked(actions) {
-            match self.ds_entries_adapter.as_ref().map(|adapter| adapter.post()) {
-                Some(Ok(())) => self.form.read_month(),
-                Some(Err(why)) => self.ds_entries_error = Some(why),
-                None => {}
+            // a row being changed in a grid is the grid's to save or forget
+            let in_grid = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).save_row(cx);
+            if !in_grid {
+                match self.ds_entries_adapter.as_ref().map(|adapter| adapter.post()) {
+                    Some(Ok(())) => self.form.read_month(),
+                    Some(Err(why)) => self.ds_entries_error = Some(why),
+                    None => {}
+                }
             }
         }
         // `btn_cancel` runs `act_cancel`
         if self.form.act_cancel.enabled && self.ui.button(id!(btn_cancel)).clicked(actions) {
-            let refused = self.ds_entries_adapter.as_ref().map(|adapter| adapter.cancel()).and_then(Result::err);
-            if let Some(why) = refused {
-                self.ds_entries_error = Some(why);
+            // a row being changed in a grid is the grid's to save or forget
+            let in_grid = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).cancel_row(cx) && !self.ds_entries_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
+            if !in_grid {
+                let refused = self.ds_entries_adapter.as_ref().map(|adapter| adapter.cancel()).and_then(Result::err);
+                if let Some(why) = refused {
+                    self.ds_entries_error = Some(why);
+                }
             }
         }
         self.sync_ui(cx);
@@ -3966,6 +3898,12 @@ impl AppMain for App {
         // after it left the stack.
         if !crawrad_runtime_makepad::screens::is_input_event(event) {
             crawrad_screens.handle_background_event(cx, event);
+        }
+        // `OnActivate` and `OnDeactivate`, when another screen closes or opens
+        let crawrad_turn = crawrad_screens.take_turn();
+        if crawrad_turn == Some(true) {
+            self.form.read_lists();
+            self.sync_ui(cx);
         }
         // Tab walks the controls in TabOrder; the control that
         // takes the focus does not take the key as well.

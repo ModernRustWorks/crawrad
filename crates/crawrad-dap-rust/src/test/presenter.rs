@@ -816,7 +816,8 @@ fn a_niche_none_is_read_from_the_dwarf_arms() {
     let none = v("none", OPT, OPT, 10);
 
     let with_layouts = RustPresenter {
-        index: Some(std::sync::Arc::new(index)),
+        index: std::sync::Arc::new(Some(index).into()),
+        program: None,
     };
     assert_eq!(with_layouts.present(&none, &src).as_deref(), Some("None"));
 }

@@ -636,11 +636,19 @@ fn ui_rs_inner(
     let pecas_set = crate::targets::compartilhado::pecas_necessarias(doc, reg);
     // a class declaring a `Shortcut` (an Action, a MenuItem — or a third
     // party's) needs the piece; egui has no `FormBase` to lend it
-    if pecas_set.contains("shortcut") {
-        pecas.push_str(crate::targets::compartilhado::PECA_SHORTCUT);
-        pecas.push('\n');
-        pecas = crate::targets::compartilhado::unique_uses(&pecas);
+    for (piece, text) in [
+        ("shortcut", crate::targets::compartilhado::PECA_SHORTCUT),
+        (
+            "modal_result",
+            crate::targets::compartilhado::PECA_MODAL_RESULT,
+        ),
+    ] {
+        if pecas_set.contains(piece) {
+            pecas.push_str(text);
+            pecas.push('\n');
+        }
     }
+    pecas = crate::targets::compartilhado::unique_uses(&pecas);
     let mut excl = Vec::new();
     if pecas_set.contains("shortcut") {
         excl.push("Key");

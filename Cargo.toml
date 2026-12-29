@@ -149,7 +149,7 @@ keyring-core = "1.1"
 windows-native-keyring-store = "1"
 apple-native-keyring-store = { version = "1", features = ["keychain"] }
 zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
-object = { version = "0.40", default-features = false, features = ["read", "std", "pe", "elf", "macho", "coff"] }
+object = { version = "0.40", default-features = false, features = ["read", "std", "archive", "pe", "elf", "macho", "coff"] }
 pdb2 = "0.10"
 png = "0.17"
 rustc-demangle = "0.1"

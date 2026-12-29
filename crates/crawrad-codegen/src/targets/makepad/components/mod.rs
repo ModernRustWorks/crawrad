@@ -259,6 +259,10 @@ pub fn component_structs(doc: &Document, reg: &crawrad_registry::Registry) -> St
     if needs_strings {
         out.push_str(&types::STRINGS_TYPE_DEF.replace("\r\n", "\n"));
     }
+    let pieces = crate::targets::compartilhado::pecas_necessarias(doc, reg);
+    if pieces.contains("modal_result") {
+        out.push_str("\npub use crawrad_runtime::ModalResult;\n");
+    }
     out.push_str(&crate::targets::compartilhado::texto_das_pecas(doc, reg));
     for comp in REGISTRY {
         if used_classes.contains(comp.class()) {

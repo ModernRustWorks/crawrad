@@ -39,7 +39,9 @@ pub fn load_layouts(program: &std::path::Path) -> Option<dwarf::TypeIndex> {
 #[note("rustpresenter")]
 #[derive(Debug, Default, Clone)]
 pub struct RustPresenter {
-    index: Option<std::sync::Arc<dwarf::TypeIndex>>,
+    /// Whose types are read, by the first of its copies to need them.
+    program: Option<std::path::PathBuf>,
+    index: std::sync::Arc<std::sync::OnceLock<Option<dwarf::TypeIndex>>>,
 }
 
 impl RustPresenter {
@@ -50,13 +52,24 @@ impl RustPresenter {
 
     #[note("rustpresenter-for-program")]
     pub fn for_program(program: &std::path::Path) -> Self {
-        Self {
-            index: load_layouts(program).map(std::sync::Arc::new),
-        }
+        let made = Self {
+            program: Some(program.to_path_buf()),
+            ..Self::default()
+        };
+        // A big program takes seconds: only a value that needs the types waits.
+        let ahead = made.clone();
+        std::thread::spawn(move || ahead.has_layouts());
+        made
     }
 
     pub fn has_layouts(&self) -> bool {
-        self.index.is_some()
+        self.layouts().is_some()
+    }
+
+    fn layouts(&self) -> Option<&dwarf::TypeIndex> {
+        self.index
+            .get_or_init(|| self.program.as_deref().and_then(load_layouts))
+            .as_ref()
     }
 }
 
@@ -64,7 +77,7 @@ impl ValuePresenter for RustPresenter {
     fn present(&self, variable: &Variable, source: &dyn ValueSource) -> Option<String> {
         let cx = render::Cx {
             src: source,
-            index: self.index.as_deref(),
+            index: self.layouts(),
         };
         render::present(variable, &cx, MAX_DEPTH)
     }

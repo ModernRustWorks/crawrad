@@ -107,6 +107,16 @@ pub(super) const PATCHES: &[Patch] = &[
         breaks: "a character past U+FFFF (emoji) arrives broken from WM_CHAR",
     },
     Patch {
+        file: "src/os/apple/macos/macos_window.rs",
+        marker: "fn is_zoomed",
+        breaks: "maximized is full screen on macOS, and hides the program that is run (#565)",
+    },
+    Patch {
+        file: "src/os/apple/macos/macos_app.rs",
+        marker: "the window opened behind",
+        breaks: "a program run from the IDE opens behind it on macOS (#565)",
+    },
+    Patch {
         file: "src/component_map.rs",
         marker: "Entry<'_, K, V>",
         breaks: "an elided lifetime in a path breaks any consumer that denies its warnings",
@@ -211,11 +221,23 @@ pub(super) const DRAW_PATCHES: &[Patch] = &[Patch {
 }];
 
 /// The same for `vendor/makepad-widgets`.
-pub(super) const WIDGETS_PATCHES: &[Patch] = &[Patch {
-    file: "src/text_input.rs",
-    marker: "the keys that go further than one letter",
-    breaks: "Home, End and the word keys do nothing in a text field (#556)",
-}];
+pub(super) const WIDGETS_PATCHES: &[Patch] = &[
+    Patch {
+        file: "src/text_input.rs",
+        marker: "the keys that go further than one letter",
+        breaks: "Home, End and the word keys do nothing in a text field (#556)",
+    },
+    Patch {
+        file: "src/window.rs",
+        marker: "the content goes under the system's title bar",
+        breaks: "on macOS the system's buttons cover what is at the top left of a program (#565)",
+    },
+    Patch {
+        file: "src/portal_list.rs",
+        marker: "a list shorter than its window is one view",
+        breaks: "a list whose rows all fit shows a scroll bar (#575)",
+    },
+];
 
 /// The stamp that says which fork commit this tree was materialized from.
 pub(super) const STAMP: &str = "CRAWRAD-FORK.toml";

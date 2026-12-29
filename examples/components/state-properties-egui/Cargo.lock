@@ -719,6 +719,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "crawrad-os"
+version = "0.1.0"
+dependencies = [
+ "crawrad-note",
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "crawrad-runtime"
 version = "0.1.0"
 dependencies = [
@@ -726,6 +735,7 @@ dependencies = [
  "crawrad-component",
  "crawrad-ir",
  "crawrad-note",
+ "crawrad-os",
  "datagrid",
  "rfd",
  "thiserror 2.0.21",

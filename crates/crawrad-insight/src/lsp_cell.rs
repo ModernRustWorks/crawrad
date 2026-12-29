@@ -63,16 +63,18 @@ impl LspCell {
         Self::new(LspPhase::Failed, name, why)
     }
 
-    /// The LSP cell for the client's current status and progress.
+    /// The LSP cell for the client's current status: its name, whether it runs, what it is
+    /// at, and what keeps it from the project. With progress it is trying again.
     pub fn for_client_status(
         fallback: &Self,
-        client: Option<(&str, bool, Option<&str>)>,
+        client: Option<(&str, bool, Option<String>, Option<String>)>,
         idle_note: Option<&str>,
     ) -> Self {
         match client {
             None => fallback.clone(),
-            Some((name, false, _)) => Self::down(name, "exited"),
-            Some((name, true, prog)) => Self::running(name, prog, idle_note),
+            Some((name, false, ..)) => Self::down(name, "exited"),
+            Some((name, true, None, Some(why))) => Self::down(name, &why),
+            Some((name, true, at, _)) => Self::running(name, at.as_deref(), idle_note),
         }
     }
 

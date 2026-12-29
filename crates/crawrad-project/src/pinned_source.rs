@@ -290,6 +290,46 @@ fn write_local(root: &Path, taken: &[Taken]) -> Result<bool, String> {
     Ok(true)
 }
 
+/// **Points the project's local patch at the CrawRAD this IDE came with**, when the copy
+/// it names is gone: the IDE was moved, or a new version went to another folder. Cargo
+/// reads nothing of such a project (#562). A copy that is still there is left alone, and
+/// so is every line that is not one of CrawRAD's crates.
+pub fn mend(root: &Path) -> bool {
+    of_this_ide().is_some_and(|to| mend_to(root, &to.local))
+}
+
+fn mend_to(root: &Path, local: &Path) -> bool {
+    let file = root.join(CONFIG);
+    let Ok(text) = std::fs::read_to_string(&file) else {
+        return false;
+    };
+    let Ok(mut doc) = text.parse::<DocumentMut>() else {
+        return false;
+    };
+    let mut moved = false;
+    for source in [REPOSITORY, "crates-io"] {
+        let patch = doc.get_mut("patch").and_then(|p| p.get_mut(source));
+        let Some(table) = patch.and_then(Item::as_table_like_mut) else {
+            continue;
+        };
+        for (name, dep) in table.iter_mut() {
+            let name = name.get().to_string();
+            let Some(dep) = dep.as_table_like_mut() else {
+                continue;
+            };
+            let gone = dep
+                .get("path")
+                .and_then(Item::as_str)
+                .is_some_and(|p| !root.join(p).join("Cargo.toml").is_file());
+            if gone && let Some(here) = find_local(local, &name) {
+                dep.insert("path", value(&slashed(&here)));
+                moved = true;
+            }
+        }
+    }
+    moved && std::fs::write(&file, doc.to_string()).is_ok()
+}
+
 /// What New Project's detail says a framework puts in `Cargo.toml`.
 pub fn detail(crate_dep: &str) -> String {
     format!("Cargo.toml: {crate_dep}\n{}", said(of_this_ide()))

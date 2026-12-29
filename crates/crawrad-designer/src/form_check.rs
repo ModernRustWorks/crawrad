@@ -8,9 +8,10 @@
 //! fix: which one should move is the user's call.
 
 use crawrad_doc::{Command, Transaction};
+use crawrad_ir::field::FieldDescriptor;
 use crawrad_ir::scrolling::scroll_box_axes;
 use crawrad_ir::{Color, Document, Node, NodeId, Rect, Value};
-use crawrad_registry::{DRAWING, PlatformFamily, Registry, SEE_THROUGH};
+use crawrad_registry::{DRAWING, OWN_FACE, PlatformFamily, Registry, SEE_THROUGH};
 
 /// Form width threshold below which a mobile form is treated as a phone screen.
 const PHONE_FORM_WIDTH: f32 = 600.0;
@@ -204,6 +205,18 @@ pub struct Finding {
 pub struct Theme {
     pub text: Color,
     pub surface: Color,
+    /// What the theme paints under the text of a box or a button.
+    pub face: Color,
+}
+
+impl From<[Color; 3]> for Theme {
+    fn from([text, surface, face]: [Color; 3]) -> Self {
+        Self {
+            text,
+            surface,
+            face,
+        }
+    }
 }
 
 /// Everything wrong with `doc`, errors first, in form order within a rule.
@@ -340,7 +353,8 @@ impl Checker<'_> {
         });
     }
 
-    /// A binding whose Dataset is not in the form: the program shows nothing there.
+    /// A binding whose Dataset is not in the form, where the program shows nothing;
+    /// or to a field the Dataset does not have, which the generator refuses.
     fn lost_data(&self, n: &Node, out: &mut Vec<Finding>) {
         let lost = n.bindings.values().find(|b| {
             self.doc
@@ -356,6 +370,34 @@ impl Checker<'_> {
                     "{} shows data of `{}`, which is not a Dataset of this form",
                     n.name(),
                     binding.source
+                ),
+                fix: None,
+            });
+            return;
+        }
+        let missing = n.bindings.values().find_map(|b| {
+            let (source, field) = (self.doc.node(&b.source)?, b.field.as_deref()?);
+            let fields = FieldDescriptor::of_dataset_named(self.doc, source);
+            let has = fields.is_empty() || fields.iter().any(|(_, f)| f.name == field);
+            // the name of the Field component, taken for the name of its column
+            let meant = fields.iter().find(|(name, _)| name == field);
+            (!has).then(|| {
+                (
+                    source.name(),
+                    field,
+                    meant.map(|(_, f)| f.name.as_str().to_string()),
+                )
+            })
+        });
+        if let Some((source, field, meant)) = missing {
+            let meant = meant.map_or(String::new(), |m| format!(": its column is `{m}`"));
+            out.push(Finding {
+                rule: Rule::LostData,
+                nodes: vec![n.id.clone()],
+                prop: None,
+                text: format!(
+                    "{} shows `{field}`, which is not a field of {source}{meant}",
+                    n.name()
                 ),
                 fix: None,
             });
@@ -448,11 +490,13 @@ impl Checker<'_> {
     }
 
     fn contrast(&self, n: &Node, out: &mut Vec<Finding>) {
-        let has_font = self
-            .reg
-            .get(&n.class)
-            .is_some_and(|d| d.prop("font").is_some());
-        if !has_font || n.text().is_none_or(|t| t.trim().is_empty()) || !self.placed(n) {
+        let Some(desc) = self.reg.get(&n.class) else {
+            return;
+        };
+        if desc.prop("font").is_none()
+            || n.text().is_none_or(|t| t.trim().is_empty())
+            || !self.placed(n)
+        {
             return;
         }
         let font_color = |n: &Node| {
@@ -466,14 +510,19 @@ impl Checker<'_> {
             _ => None,
         };
         let fg = self.resolved(&n.id, &font_color, "parent_font");
-        let bg = self.resolved(&n.id, &back, "parent_color");
+        let faced = desc.answers_to(OWN_FACE);
+        let own = matches!(n.props.get("parent_color"), Some(Value::Bool(false)));
+        let (bg, theme) = match faced {
+            true => (back(n).filter(|c| own && c.a > 0), self.theme.face),
+            false => (
+                self.resolved(&n.id, &back, "parent_color"),
+                self.theme.surface,
+            ),
+        };
         if fg.is_none() && bg.is_none() {
             return; // the theme's own pair, which the theme answers for
         }
-        let (fg, bg) = (
-            fg.unwrap_or(self.theme.text),
-            bg.unwrap_or(self.theme.surface),
-        );
+        let (fg, bg) = (fg.unwrap_or(self.theme.text), bg.unwrap_or(theme));
         let font = n.props.get("font").and_then(Value::as_font);
         let size = font.map_or(0.0, |f| f.size);
         let large = size >= 18.0 || (size >= 14.0 && font.is_some_and(|f| f.bold));

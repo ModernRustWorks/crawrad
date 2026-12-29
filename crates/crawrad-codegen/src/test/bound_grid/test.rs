@@ -418,6 +418,9 @@ fn column_handlers_answer_text_requests_and_row_checks_in_both_targets() {
         ] {
             assert!(code.contains(expected), "missing `{expected}`: {code}");
         }
+        // One column alone is an `if`: the program must pass clippy
+        assert!(code.contains("if req.field == \"total\" {"), "{code}");
+        assert!(!code.contains("match req.field"), "{code}");
         // The column is not emitted, but its handlers are called: the
         // user's file must carry the stubs or the project does not build.
         let user = g
@@ -785,5 +788,15 @@ fn bound_grid_pushes_readonly_and_follows_dataset_can_modify_in_both_targets() {
     assert!(
         egui_ds.contains("rows.set_read_only(self.grid1.readonly);"),
         "egui dataset grid must forward readonly to DataGrid:\n{egui_ds}"
+    );
+}
+
+/// Two columns that have a handler are the arms of a `match`.
+#[test]
+fn several_columns_are_the_arms_of_a_match() {
+    let columns = [("a", "f();"), ("b", "g();")].map(|(c, b)| (c.to_string(), b.to_string()));
+    assert_eq!(
+        crate::targets::shared::for_each_column(4, "req", &columns),
+        "    match req.field.as_str() {\n        \"a\" => {\n            f();\n        }\n        \"b\" => {\n            g();\n        }\n        _ => {}\n    }\n"
     );
 }

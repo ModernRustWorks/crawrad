@@ -12,6 +12,7 @@ pub fn memo() -> ComponentDesc {
         palette: "Standard",
         prefix: "mmo",
         size: (200.0, 90.0),
+        provides: [crate::OWN_FACE],
         props: [
             Props::multiline_text("text", "Lines", "Line1\nLine2\nLine3").runtime_state(),
             Props::readonly(false),

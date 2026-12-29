@@ -4,6 +4,7 @@ use crawrad_ir::{Color, Node, Rect};
 const THEME: Theme = Theme {
     text: Color::rgb(0xD9, 0xD9, 0xDB),
     surface: Color::rgb(0x2B, 0x2E, 0x31),
+    face: Color::rgb(0x17, 0x18, 0x1A),
 };
 
 fn add(doc: &mut Document, parent: &str, id: &str, class: &str, r: Rect) {
