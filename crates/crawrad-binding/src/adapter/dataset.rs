@@ -5,8 +5,8 @@
 //! transition to `Edit` when a bound visual control is typed into.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use crate::adapter::store::{MemoryStore, RecordStore};
 use crate::collection::CollectionBinding;
@@ -79,7 +79,51 @@ struct Mirror {
     editing_cell: Arc<Mutex<Option<String>>>,
     /// Cells whose text the store refused, and why. While any is here, `post` refuses:
     /// the cell shows a value the record does not hold.
-    refused: Arc<Mutex<BTreeMap<String, String>>>,
+    refused: Refusals,
+    /// Grows with every change of the record in front, its values or its state.
+    revision: Arc<AtomicU64>,
+    /// Grows when the records are others, not when the cursor or the state moves.
+    records_revision: Arc<AtomicU64>,
+}
+
+/// The cells holding a text their field refused, and why.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Refusals(Arc<Mutex<BTreeMap<String, String>>>);
+
+impl Refusals {
+    fn map(&self) -> MutexGuard<'_, BTreeMap<String, String>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Why the text of the cell `name` was refused.
+    pub(crate) fn why(&self, name: &str) -> Option<String> {
+        self.map().get(name).cloned()
+    }
+
+    /// Keeps `why` for the cell `name`, or forgets it.
+    pub(crate) fn set(&self, name: &str, why: Option<String>) {
+        match why {
+            Some(why) => self.map().insert(name.to_string(), why),
+            None => self.map().remove(name),
+        };
+    }
+
+    /// The first cell refused, by name.
+    fn first(&self) -> Option<(String, String)> {
+        self.map()
+            .iter()
+            .next()
+            .map(|(f, w)| (f.clone(), w.clone()))
+    }
+}
+
+impl std::fmt::Debug for DatasetAdapter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DatasetAdapter")
+            .field("state", &self.state().get())
+            .field("records", &self.collection().len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl DatasetAdapter {
@@ -97,7 +141,8 @@ impl DatasetAdapter {
         let is_syncing = Arc::new(AtomicBool::new(false));
         let last_error = Observable::new(None);
         let editing_cell = Arc::new(Mutex::new(None));
-        let refused = Arc::new(Mutex::new(BTreeMap::new()));
+        let refused = Refusals::default();
+        let revision = Arc::new(AtomicU64::new(0));
 
         let mut fields_map = HashMap::new();
         for col in store.columns() {
@@ -114,6 +159,8 @@ impl DatasetAdapter {
             last_error,
             editing_cell,
             refused,
+            revision,
+            records_revision: Arc::default(),
         };
 
         // Wire store notifications -> adapter mirror
@@ -137,6 +184,20 @@ impl DatasetAdapter {
         &self.mirror.state
     }
 
+    /// Whether a bound control may be typed in: a record is being changed, or one
+    /// is shown that the first change starts to edit (`AutoEdit`).
+    pub fn takes_changes(&self, auto_edit: bool) -> bool {
+        self.state().get().can_modify()
+            || self.takes_rows(auto_edit) && self.collection().cursor().is_some()
+    }
+
+    /// Whether a grid may write its rows: as [`Self::takes_changes`], and in an
+    /// empty dataset too, for the grid adds the first row itself.
+    pub fn takes_rows(&self, auto_edit: bool) -> bool {
+        let state = self.state().get();
+        state.can_modify() || auto_edit && state == DatasetState::Browse && self.store.can_write()
+    }
+
     #[note("adapter-dataset-datasetadapter-collection")]
     pub fn collection(&self) -> &CollectionBinding<DataRecord> {
         &self.mirror.collection
@@ -145,6 +206,26 @@ impl DatasetAdapter {
     #[note("adapter-dataset-datasetadapter-last-error")]
     pub fn last_error(&self) -> Observable<Option<String>> {
         self.mirror.last_error.clone()
+    }
+
+    #[note("adapter-dataset-datasetadapter-revision")]
+    pub fn revision(&self) -> u64 {
+        self.mirror.revision.load(Ordering::SeqCst)
+    }
+
+    /// Where the records are kept.
+    pub(crate) fn store(&self) -> &Arc<dyn RecordStore> {
+        &self.store
+    }
+
+    /// Grows each time the records are others.
+    pub(crate) fn records_revision(&self) -> u64 {
+        self.mirror.records_revision.load(Ordering::SeqCst)
+    }
+
+    /// The cells whose text was refused, shared with the typed fields.
+    pub(crate) fn refusals(&self) -> Refusals {
+        self.mirror.refused.clone()
     }
 
     #[note("adapter-dataset-datasetadapter-field")]
@@ -179,18 +260,8 @@ impl DatasetAdapter {
 
     #[note("adapter-dataset-datasetadapter-post")]
     pub fn post(&self) -> Result<(), String> {
-        let first_refused = self
-            .mirror
-            .refused
-            .lock()
-            .unwrap()
-            .iter()
-            .next()
-            .map(|(f, why)| (f.clone(), why.clone()));
-        if let Some((field, why)) = first_refused {
-            return self.mirror.report(Err(format!(
-                "cannot post: field '{field}' holds a value the dataset refused ({why})"
-            )));
+        if let Some((field, why)) = self.mirror.refused.first() {
+            return self.mirror.report(Err(format!("{field}: {why}")));
         }
         self.mirror.report(self.store.post())
     }
@@ -240,19 +311,24 @@ impl Mirror {
         // 2. Mirror collection records and cursor
         let count = store.len();
         let records: Vec<DataRecord> = (0..count).filter_map(|i| store.record(i)).collect();
-        self.collection.reset(records);
-        self.collection.set_cursor(store.position());
+        if self.collection.reset_at(records, store.position()) {
+            self.records_revision.fetch_add(1, Ordering::SeqCst);
+        }
 
         // 3. Mirror field cells
         let active_edit = self.editing_cell.lock().unwrap().clone();
         {
-            let mut refused = self.refused.lock().unwrap();
             let guard = self.fields.lock().unwrap();
             for (name, obs) in guard.iter() {
                 if Some(name) == active_edit.as_ref() {
                     continue;
                 }
-                refused.remove(name);
+                // What a cell refused stays in it, and is said, until the record
+                // is saved or let go.
+                if current_state.can_modify() && self.refused.why(name).is_some() {
+                    continue;
+                }
+                self.refused.set(name, None);
                 let text = store.field_text(name).unwrap_or_default();
                 if obs.get() != text {
                     obs.set(text);
@@ -261,6 +337,7 @@ impl Mirror {
         }
 
         self.is_syncing.store(false, Ordering::SeqCst);
+        self.revision.fetch_add(1, Ordering::SeqCst);
     }
 
     fn wire_cursor_sync(&self) {
@@ -309,18 +386,8 @@ impl Mirror {
                 }
                 store.set_field_text(&name, new_val)
             })();
-            match &typed {
-                Ok(()) => {
-                    mirror.refused.lock().unwrap().remove(&name);
-                }
-                Err(reason) => {
-                    mirror
-                        .refused
-                        .lock()
-                        .unwrap()
-                        .insert(name.clone(), reason.clone());
-                }
-            }
+            mirror.refused.set(&name, typed.clone().err());
+            mirror.revision.fetch_add(1, Ordering::SeqCst);
             // A refused text stays in the cell; `last_error` says why.
             let _ = mirror.report(typed);
 

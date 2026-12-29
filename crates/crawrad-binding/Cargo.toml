@@ -10,6 +10,7 @@ authors.workspace = true
 [dependencies]
 crawrad-note = { workspace = true }
 crawrad-ir = { workspace = true }
+datagrid = { workspace = true }
 serde = { workspace = true, optional = true }
 portadb = { path = "../../components/portadb", optional = true }
 tokio = { version = "1.43", features = ["rt", "time"], optional = true }

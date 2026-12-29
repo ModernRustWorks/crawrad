@@ -15,7 +15,7 @@ pub fn combo_box() -> ComponentDesc {
             Props::flat_items_sample(&["Item1", "Item2", "Item3"]),
             // `-1` means none selected, as in the classic RAD IDE.
             Props::item_index(-1),
-            Props::text(""),
+            Props::text("").bindable(),
             Props::combo_box_style("DropDownList"),
             Props::sorted(false),
             Props::drop_down_count(8),

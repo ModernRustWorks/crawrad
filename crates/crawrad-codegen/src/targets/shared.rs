@@ -149,13 +149,15 @@ pub fn bound_grid_target(
     let dataset = crawrad_ir::design_rows::grid_binding(doc, node)
         .and_then(|b| b.dataset)
         // a name the generator cannot write was refused by the designer pass
-        .and_then(|d| Some((d, crate::identificador(d.name()).ok()?)));
+        .and_then(|d| crate::identificador(d.name()).ok());
     match dataset {
-        // Table mode: no sql, a table -> the dataset's table, editable.
-        Some((d, dataset)) if dataset_table_mode(d) => {
-            ("open_sqlite_table", format!("&{prefix}{dataset}.table"))
-        }
-        Some((_, dataset)) => ("open_sqlite_query", format!("&{prefix}{dataset}.sql")),
+        // The dataset says at run time which it is: its `sql`, or its table.
+        Some(dataset) => (
+            "open_sqlite_dataset",
+            format!(
+                "&{prefix}{dataset}.table, &{prefix}{dataset}.sql, &{prefix}{dataset}.filter, &{prefix}{dataset}.order_by, &{prefix}{dataset}.params"
+            ),
+        ),
         None => (
             "open_sqlite_table",
             format!("&{prefix}{grid_field}.table_name"),
@@ -549,7 +551,7 @@ pub fn bound_dataset_open(engine_url_expr: &str, dataset_table_expr: &str) -> St
 
 /// The url expression, with a relative SQLite file found next to the exe or in
 /// the project folder the app was built from (`crawrad_runtime::db_url`).
-fn resolved_url(url_expr: &str) -> String {
+pub(crate) fn resolved_url(url_expr: &str) -> String {
     format!(
         "&crawrad_runtime::db_url::resolve_sqlite_url({url_expr}, env!(\"CARGO_MANIFEST_DIR\"))"
     )

@@ -148,3 +148,27 @@ fn a_folder_that_is_not_ours_is_left_alone() {
     assert!(kept.is_file());
     std::fs::remove_dir_all(&member).unwrap();
 }
+
+/// **A publish that fails leaves the last good one where it was (#540).** It was taken
+/// away before the build, and a program that did not compile left nothing at all.
+#[test]
+fn a_program_that_does_not_build_leaves_the_last_publish() {
+    let base = folder("fails");
+    let write = |file: &str, text: &str| {
+        let file = base.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write(
+        "Cargo.toml",
+        "[package]\nname = \"broken\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n",
+    );
+    write("src/main.rs", "fn main() { missing(); }\n");
+    write("dist/.crawrad-web-publish", "crawrad desktop publish\n");
+    write("dist/broken/broken.exe", "the last good one");
+    let done = super::publish(&base, &base, "broken", &mut |_| {}, &|| false);
+    assert!(done.is_err());
+    let kept = std::fs::read_to_string(base.join("dist/broken/broken.exe"));
+    assert_eq!(kept.unwrap(), "the last good one");
+    std::fs::remove_dir_all(base).unwrap();
+}

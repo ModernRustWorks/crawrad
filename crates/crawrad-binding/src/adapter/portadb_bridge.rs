@@ -87,32 +87,97 @@ impl PortaDbBridge {
 
     #[note("adapter-portadb-bridge-portadbbridge-open-table")]
     pub fn open_table(url: &str, table: &str) -> Result<DatasetAdapter, String> {
-        if url.trim().is_empty() {
-            return Err("URL cannot be empty".to_string());
-        }
         if table.trim().is_empty() {
             return Err("table name cannot be empty".to_string());
         }
-        // Opening a SQLite file that is not there CREATES it, empty: say so instead.
-        let trimmed = url.trim();
-        if let Some(path) = trimmed
-            .strip_prefix("sqlite://")
-            .or_else(|| trimmed.strip_prefix("sqlite:"))
-            .filter(|p| !p.is_empty() && *p != ":memory:" && !p.starts_with("file:"))
-            .filter(|p| !std::path::Path::new(p).is_file())
+        let source = portadb::DatasetSource::Table(table.to_string());
+        Self::open_source(url, source, portadb::NamedParams::new())
+    }
+
+    #[note("adapter-portadb-bridge-portadbbridge-reopen")]
+    pub fn reopen(
+        current: Option<&DatasetAdapter>,
+        url: &str,
+        table: &str,
+        sql: &str,
+        filter: &str,
+        order_by: &str,
+        params: &portadb::NamedParams,
+    ) -> Result<DatasetAdapter, String> {
+        if current.is_some_and(|c| c.state().get().can_modify()) {
+            return Err("the record is being changed: save it or cancel first".to_string());
+        }
+        let opened = if table.trim().is_empty() {
+            let sql = sql.trim().trim_end_matches(';').trim();
+            if sql.is_empty() {
+                return Err("the dataset has neither a table nor a SQL".to_string());
+            }
+            let source = portadb::DatasetSource::Sql(sql.to_string());
+            Self::open_source(url, source, params.clone())?
+        } else {
+            let source = portadb::DatasetSource::TableRows {
+                table: table.to_string(),
+                filter: filter.to_string(),
+                order_by: order_by.to_string(),
+            };
+            Self::open_source(url, source, params.clone())?
+        };
+        let rows = opened.collection();
+        if let Some(row) = current.and_then(|c| c.collection().cursor())
+            && !rows.is_empty()
         {
+            rows.set_cursor(Some(row.min(rows.len() - 1)));
+        }
+        Ok(opened)
+    }
+
+    #[note("adapter-portadb-bridge-portadbbridge-migrate")]
+    pub fn migrate(url: &str, steps: &[(&'static str, &'static str)]) -> Result<usize, String> {
+        if let Some(folder) = sqlite_path(url).and_then(std::path::Path::parent) {
+            std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+        }
+        let migrator =
+            steps
+                .iter()
+                .zip(1..)
+                .fold(portadb::Migrator::new(), |all, (&(name, sql), version)| {
+                    all.with_migration(portadb::Migration::new(version, name, sql, ""))
+                });
+        block_on(async {
+            let engine = portadb::Engine::connect(&portadb::ConnectOptions::new(url)).await?;
+            migrator.run(&engine).await
+        })
+    }
+
+    fn open_source(
+        url: &str,
+        source: portadb::DatasetSource,
+        params: portadb::NamedParams,
+    ) -> Result<DatasetAdapter, String> {
+        if url.trim().is_empty() {
+            return Err("URL cannot be empty".to_string());
+        }
+        // Opening a SQLite file that is not there CREATES it, empty: say so instead.
+        if let Some(path) = sqlite_path(url).filter(|p| !p.is_file()) {
             let full = std::path::absolute(path).unwrap_or_else(|_| path.into());
             return Err(format!("database file not found: {}", full.display()));
         }
         let options = portadb::ConnectOptions::new(url);
         block_on(async {
             let engine = portadb::Engine::connect(&options).await?;
-            let ds =
-                portadb::Dataset::open(&engine, portadb::DatasetSource::Table(table.to_string()))
-                    .await?;
+            let ds = portadb::Dataset::open_with(&engine, source, params).await?;
             Ok(Self::from_dataset(&ds))
         })
     }
+}
+
+/// The file `url` names, when it is one of SQLite's.
+fn sqlite_path(url: &str) -> Option<&std::path::Path> {
+    let url = url.trim();
+    url.strip_prefix("sqlite://")
+        .or_else(|| url.strip_prefix("sqlite:"))
+        .filter(|p| !p.is_empty() && *p != ":memory:" && !p.starts_with("file:"))
+        .map(std::path::Path::new)
 }
 
 #[note("adapter-portadb-bridge-value-to-text")]
@@ -153,6 +218,18 @@ impl RecordStore for Dataset {
                 nullable: c.nullable,
             })
             .collect()
+    }
+
+    fn can_write(&self) -> bool {
+        Dataset::can_write(self)
+    }
+
+    fn key(&self) -> Option<String> {
+        let schema = self.schema();
+        match schema.primary_key().as_slice() {
+            [key] => Some(key.name.clone()),
+            _ => None,
+        }
     }
 
     fn state(&self) -> DatasetState {

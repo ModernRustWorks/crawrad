@@ -837,3 +837,45 @@ fn what_is_laid_on_a_drawing_does_not_overlap() {
     assert!(!with("Button", "PaintBox"));
     assert!(with("Button", "Image"));
 }
+
+#[test]
+fn a_control_bound_to_no_dataset_is_an_error() {
+    let reg = Registry::builtin();
+    let mut doc = Document::new("form_main", "Form");
+    let mut dataset = Node::new("dst1", "Dataset");
+    dataset.set_name("ds_people");
+    doc.add_child("form_main", dataset).unwrap();
+    let mut edit = Node::new("edit1", "Edit");
+    edit.set_rect(Rect::new(10.0, 10.0, 100.0, 24.0));
+    doc.add_child("form_main", edit).unwrap();
+    let mut errors = |source: &str| {
+        let bound = crawrad_ir::binding::BindingDef {
+            source: source.to_string(),
+            field: Some("name".to_string()),
+            mode: Default::default(),
+            converter: None,
+        };
+        doc.node_mut("edit1").unwrap().set_binding("text", bound);
+        let findings = check(&doc, &reg, THEME);
+        findings.iter().filter(|f| f.rule == Rule::LostData).count()
+    };
+    assert_eq!(errors("dst1"), 0);
+    assert_eq!(errors("ds_people"), 1, "the name is not the id");
+    assert!(Rule::LostData.is_error());
+}
+
+#[test]
+fn a_component_called_as_a_part_of_the_window_is_found() {
+    let named = |name: &str| {
+        let mut doc = form();
+        let at = Rect::new(10.0, 10.0, 90.0, 24.0);
+        add(&mut doc, "form1", "button1", "Button", at).set_name(name);
+        let findings = run(&doc);
+        findings
+            .iter()
+            .filter(|f| f.rule == Rule::TakenName)
+            .count()
+    };
+    assert_eq!((named("close"), named("btn_close")), (1, 0));
+    assert!(Rule::TakenName.is_error());
+}

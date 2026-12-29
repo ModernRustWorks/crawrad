@@ -10,7 +10,7 @@ tags: []
 signature: "pub fn handle_dialog_key (cx : & mut Cx , view : & WidgetRef , event : & Event) -> bool"
 ---
 
-Handles keyboard events (Enter to confirm, Escape to cancel).
+Answers an open box with the keyboard and keeps the input from the form behind.
 
 # Examples
 

@@ -27,7 +27,7 @@
 use crawrad_actions::{Args, Author, Context, Effect, Project, by_id};
 use crawrad_designer::clipboard::Clipboard;
 use crawrad_doc::{Doc, DocError};
-use crawrad_ir::{Document, Rect, Value};
+use crawrad_ir::{Document, Node, Rect, Value};
 use crawrad_registry::Registry;
 
 /// **The other side of the protocol, in 40 lines.**
@@ -435,6 +435,13 @@ fn binding_and_unbinding_event_is_the_same_action() {
 #[test]
 fn binding_and_unbinding_data_binding_is_the_same_action() {
     let mut a = Agent::new("claude");
+    // the class comes from an installed component, not from this registry
+    let mut form = a.doc.ir().clone();
+    let mut dataset = Node::new("dst1", "Dataset");
+    dataset.set_name("ds_clients");
+    let root = form.root.clone();
+    form.add_child(&root, dataset).unwrap();
+    a.doc = Doc::new(form);
     a.call("component.add", Args::text("class", "Edit"))
         .expect("create");
     let edit = a.created();
@@ -449,7 +456,7 @@ fn binding_and_unbinding_data_binding_is_the_same_action() {
         .expect("wire binding");
     assert!(a.node(&edit).binding("text").is_some());
     let b = a.node(&edit).binding("text").unwrap();
-    assert_eq!(b.source, "ds_clients");
+    assert_eq!(b.source, "dst1", "the id is kept, whatever the call names");
     assert_eq!(b.field.as_deref(), Some("NAME"));
 
     let revision = a.doc.revision();
@@ -460,6 +467,9 @@ fn binding_and_unbinding_data_binding_is_the_same_action() {
         revision,
         "rebinding same binding is not change"
     );
+
+    let _ = a.call("binding.set", bind("nobody.NAME"));
+    assert_eq!(a.doc.revision(), revision, "no such dataset");
 
     a.call("binding.set", bind("")).expect("unbind binding");
     assert!(

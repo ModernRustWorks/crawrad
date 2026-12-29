@@ -170,13 +170,17 @@ pub fn build_tools_list_with_registry(
     // 8. Project build / check tool
     list.push(ToolDefinition {
         name: "project.build".to_string(),
-        description: "[Operation: Execute] Run cargo check, build, or test in the active workspace and return output, errors, and status; failures come back with the compiler's errors".to_string(),
+        description: "[Operation: Execute] Run cargo check, build, or test of the active project (`active_member` in `project.info`) or of `package`; the answer names the project and brings the output, the status and, on failure, the compiler's errors".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
                 "command": {
                     "type": "string",
                     "description": "'check', 'build', or 'test' (default: 'check')"
+                },
+                "package": {
+                    "type": "string",
+                    "description": "Another package of the workspace, by its name in Cargo.toml"
                 },
                 "release": {
                     "type": "boolean",

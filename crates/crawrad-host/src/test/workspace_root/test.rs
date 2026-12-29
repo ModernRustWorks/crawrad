@@ -1,10 +1,10 @@
-//! `cargo_root`: cargo runs where the active project applies.
+//! `workspace_root`: the folder of the project the open file belongs to.
 
 use crate::HostModel;
 
 #[test]
-fn cargo_runs_in_the_workspace_not_in_the_open_files_member() {
-    let ws = std::env::temp_dir().join(format!("crawrad_cargo_root_{}", std::process::id()));
+fn the_root_is_the_member_of_the_open_file() {
+    let ws = std::env::temp_dir().join(format!("crawrad_workspace_root_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&ws);
     for m in ["app", "lib_a"] {
         std::fs::create_dir_all(ws.join(m).join("src")).unwrap();
@@ -18,19 +18,7 @@ fn cargo_runs_in_the_workspace_not_in_the_open_files_member() {
 
     let mut host = HostModel::new();
     host.set_active_file(Some(ws.join("app").join("src").join("lib.rs")));
-    assert_eq!(
-        host.workspace_root(),
-        Some(ws.join("app")),
-        "the member, as before"
-    );
-    assert_eq!(
-        host.cargo_root(),
-        Some(ws.clone()),
-        "cargo runs at the workspace"
-    );
-
-    host.set_active_file(None);
-    assert_eq!(host.cargo_root(), None);
+    assert_eq!(host.workspace_root(), Some(ws.join("app")));
     let _ = std::fs::remove_dir_all(&ws);
 
     let gone = ws.join("app").join("src");

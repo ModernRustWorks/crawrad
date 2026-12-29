@@ -44,6 +44,7 @@
 //! what the macro exists to prevent.
 
 use crawrad_component_derive::Component;
+pub use portadb_core::{NamedParams, Value};
 
 /// **The capability that every native provider offers.**
 ///
@@ -455,7 +456,7 @@ impl Default for Connection {
 /// Like every component in this crate, this struct represents the designer
 /// **state**, not the runtime engine: it stores what the user configured in the
 /// designer without executing database operations.
-#[derive(Component, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Component, Debug, Clone, PartialEq)]
 #[crawrad(
     palette = "Data",
     prefix = "dst",
@@ -467,7 +468,10 @@ impl Default for Connection {
     item_class = "Field"
 )]
 #[requires(crate = "portadb", version = "0.1")]
+#[event(name = "on_new_record")]
 #[event(name = "on_after_post")]
+#[event(name = "on_after_delete")]
+#[event(name = "on_data_change")]
 #[event(name = "on_error", signature = "fn(&mut self, message: &str)")]
 #[icon(
     r#box(2.0, 2.5, 12.0, 11.0, 1.5),
@@ -507,6 +511,17 @@ pub struct Dataset {
     #[prop(display = "SQL", category = "behavior", multiline, default = "")]
     pub sql: String,
 
+    /// Which rows of the [`table`](Self::table) are shown: a condition in SQL,
+    /// without `WHERE`, such as `day >= :start AND day < :end`. The values come
+    /// from [`set_param`](Self::set_param). Empty shows them all.
+    #[prop(display = "Filter", category = "behavior", default = "")]
+    pub filter: String,
+
+    /// The order of the rows of the [`table`](Self::table): columns in SQL,
+    /// without `ORDER BY`, such as `day DESC, id`. Empty is the primary key.
+    #[prop(display = "OrderBy", category = "behavior", default = "")]
+    pub order_by: String,
+
     /// **The designer asks for an active dataset, it does not open it.**
     ///
     /// Following the same reasoning as [`Connection::connected`], toggling this
@@ -514,6 +529,175 @@ pub struct Dataset {
     /// database cursors at design time.
     #[prop(display = "Active", category = "behavior", default = false)]
     pub active: bool,
+
+    /// Typing in a control bound to this dataset, or in a cell of its grid, starts
+    /// changing the record by itself.
+    ///
+    /// Off, the controls take no typing until the code calls
+    /// [`edit`](Self::edit) or an Action with the Edit operation runs.
+    #[prop(display = "AutoEdit", category = "behavior", default = true)]
+    pub auto_edit: bool,
+
+    /// The values of the `:names` in [`sql`](Self::sql) and in
+    /// [`filter`](Self::filter), given by
+    /// [`set_param`](Self::set_param). They travel apart from the text of the
+    /// query, so what a person typed is never read as SQL.
+    pub params: NamedParams,
+
+    /// How many times the program asked for the rows again: see
+    /// [`refresh`](Self::refresh).
+    pub asked: u64,
+
+    /// What the program asked to be done with the current record, in order:
+    /// see [`insert`](Self::insert). The form does it after the event.
+    pub requests: Vec<DatasetRequest>,
+}
+
+impl Default for Dataset {
+    fn default() -> Self {
+        Self {
+            connection: String::new(),
+            table: String::new(),
+            sql: String::new(),
+            filter: String::new(),
+            order_by: String::new(),
+            active: false,
+            auto_edit: true,
+            params: NamedParams::default(),
+            asked: 0,
+            requests: Vec::new(),
+        }
+    }
+}
+
+/// An operation on the current record of a [`Dataset`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DatasetRequest {
+    /// Starts a new record.
+    Insert,
+    /// Starts changing the current one.
+    Edit,
+    /// Saves what was changed.
+    Post,
+    /// Gives up what was changed.
+    Cancel,
+    /// Removes the current one.
+    Delete,
+}
+
+impl Dataset {
+    /// Starts a new record, as an Action with the Insert operation does: when
+    /// the event ends, `OnNewRecord` runs, and a refusal goes to `OnError`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use portadb_crawrad::{Dataset, DatasetRequest};
+    ///
+    /// let mut dst1 = Dataset::default();
+    /// dst1.post();
+    /// dst1.insert();
+    /// assert_eq!(dst1.requests, [DatasetRequest::Post, DatasetRequest::Insert]);
+    /// ```
+    pub fn insert(&mut self) {
+        self.requests.push(DatasetRequest::Insert);
+    }
+
+    /// Starts changing the current record. See [`insert`](Self::insert).
+    pub fn edit(&mut self) {
+        self.requests.push(DatasetRequest::Edit);
+    }
+
+    /// Saves the record being changed, then `OnAfterPost` runs. See
+    /// [`insert`](Self::insert).
+    pub fn post(&mut self) {
+        self.requests.push(DatasetRequest::Post);
+    }
+
+    /// Gives up what was changed in the record. See [`insert`](Self::insert).
+    pub fn cancel(&mut self) {
+        self.requests.push(DatasetRequest::Cancel);
+    }
+
+    /// Removes the current record, then `OnAfterDelete` runs. It does not ask:
+    /// ask first with a MessageDialog. See [`insert`](Self::insert).
+    pub fn delete(&mut self) {
+        self.requests.push(DatasetRequest::Delete);
+    }
+
+    /// Gives `value` to `:name` in the [`sql`](Self::sql) or in the
+    /// [`filter`](Self::filter). The rows on screen follow it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let mut dst1 = portadb_crawrad::Dataset {
+    ///     sql: "SELECT * FROM people WHERE name LIKE :search".to_string(),
+    ///     ..Default::default()
+    /// };
+    /// dst1.set_param("search", "%ana%");
+    /// assert_eq!(dst1.params.len(), 1);
+    /// ```
+    pub fn set_param(&mut self, name: &str, value: impl Into<Value>) {
+        self.params.insert(name, value);
+    }
+
+    /// Asks for the rows again: what the program calls after it writes to the
+    /// database by itself.
+    pub fn refresh(&mut self) {
+        self.asked = self.asked.wrapping_add(1);
+    }
+
+    /// Whether the rows have to be read (again) over the connection at `url`:
+    /// always the first time, then when the program changed where they come
+    /// from or called [`refresh`](Self::refresh). `last` keeps what was read.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let mut dst1 = portadb_crawrad::Dataset::default();
+    /// let mut last = None;
+    /// assert!(dst1.follow("sqlite:a.db", &mut last), "the first time");
+    /// assert!(!dst1.follow("sqlite:a.db", &mut last), "nothing changed");
+    /// dst1.refresh();
+    /// assert!(dst1.follow("sqlite:a.db", &mut last), "it was asked for");
+    /// assert!(dst1.follow("sqlite:b.db", &mut last), "another database");
+    /// ```
+    pub fn follow(&self, url: &str, last: &mut Option<Reading>) -> bool {
+        let same = last.as_ref().is_some_and(|l| {
+            l.url == url
+                && l.table == self.table
+                && l.sql == self.sql
+                && l.filter == self.filter
+                && l.order_by == self.order_by
+                && l.asked == self.asked
+                && l.params == self.params
+        });
+        if !same {
+            *last = Some(Reading {
+                url: url.to_string(),
+                table: self.table.clone(),
+                sql: self.sql.clone(),
+                filter: self.filter.clone(),
+                order_by: self.order_by.clone(),
+                params: self.params.clone(),
+                asked: self.asked,
+            });
+        }
+        !same
+    }
+}
+
+/// Where the rows a program shows were read from: see [`Dataset::follow`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reading {
+    url: String,
+    table: String,
+    sql: String,
+    filter: String,
+    order_by: String,
+    params: NamedParams,
+    asked: u64,
 }
 
 // The manifest for this package is derived from the structs above. The order

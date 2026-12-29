@@ -9,6 +9,8 @@ authors.workspace = true
 
 [dependencies]
 crawrad-note = { workspace = true }
+# The local clock alone, of what the IDE uses of the system.
+crawrad-os = { path = "../crawrad-os", version = "0.1.0", default-features = false }
 # The Grid's data layer; pure std.
 datagrid.workspace = true
 # THE BOX, and the direction matters: the property piece belongs to it, and this crate is

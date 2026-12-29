@@ -34,6 +34,54 @@ mod tests {
         engine
     }
 
+    /// Part of a table, in another order, is still edited record by record.
+    #[cfg(feature = "rusqlite")]
+    #[tokio::test]
+    async fn the_rows_of_a_table_are_chosen_ordered_and_edited() {
+        let engine = setup_people_db("ds_table_rows").await;
+        let source = DatasetSource::TableRows {
+            table: "ds_people".to_string(),
+            filter: "age >= :least OR name = 'Dora'".to_string(),
+            order_by: "name DESC".to_string(),
+        };
+        let ds = Dataset::open_with(&engine, source, params![("least", 30i64)])
+            .await
+            .expect("open");
+        let names = |ds: &Dataset| -> Vec<Value> {
+            (0..ds.len())
+                .filter_map(|i| ds.row(i))
+                .map(|r| r.get_value("name").expect("name").clone())
+                .collect()
+        };
+        let texts = |list: &[&str]| -> Vec<Value> {
+            list.iter().map(|t| Value::Text((*t).to_string())).collect()
+        };
+        assert_eq!(names(&ds), texts(&["Charlie", "Alice"]));
+        assert!(ds.can_write());
+        ds.move_to(1).expect("move");
+        ds.delete().await.expect("delete");
+        ds.insert().expect("insert");
+        ds.set_field("name", "Dora").expect("set");
+        ds.post().await.expect("post");
+        ds.refresh().await.expect("refresh");
+        assert_eq!(names(&ds), texts(&["Dora", "Charlie"]));
+    }
+
+    /// A search that finds nothing still has its columns.
+    #[cfg(feature = "rusqlite")]
+    #[tokio::test]
+    async fn a_query_without_rows_keeps_its_columns() {
+        let engine = setup_people_db("ds_no_rows").await;
+        let sql = "SELECT name, age * 2 AS twice FROM ds_people WHERE age > 99 ORDER BY name;";
+        let ds = Dataset::open(&engine, DatasetSource::Sql(sql.to_string()))
+            .await
+            .expect("open");
+        let schema = ds.schema();
+        let names: Vec<&str> = schema.columns().iter().map(|c| c.name.as_str()).collect();
+        assert_eq!((ds.len(), names), (0, vec!["name", "twice"]));
+        assert!(!ds.can_write());
+    }
+
     #[tokio::test]
     async fn test_dataset_open() {
         let engine = setup_people_db("ds_open_test").await;

@@ -12,7 +12,9 @@ signature: "pub fn of_grid (doc : & Document , grid : & Node) -> Vec < ColumnSpe
 
 The `GridColumn` children of a grid node, in order (#936).
 
-What the Designer canvas draws and what the generators write into the app.
+What the Designer canvas draws and what the generators write into the app. A grid
+with no column of its own, over a dataset that keeps fields, has one for each
+visible field: its label, its format, the side its type asks for.
 
 # Examples
 

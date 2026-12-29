@@ -12,9 +12,9 @@ pub struct BoundControl {
     pub node_id: String,
     /// Identifier in generated code (e.g. `edit_name`).
     pub node_name: String,
-    /// Component class name (`"Edit"` or `"CheckBox"`).
+    /// Component class name (`"Edit"`, `"CheckBox"`, `"ComboBox"` or `"DateTimePicker"`).
     pub class: String,
-    /// Bound property name (`"text"` or `"checked"`).
+    /// Bound property name (`"text"`, `"checked"` or `"date_time"`).
     pub prop: String,
     /// Target column name in the dataset schema.
     pub column: String,
@@ -164,6 +164,103 @@ pub fn dataset_operation_call(operation: &str, adapter_expr: &str, indent: &str)
     format!("{indent}let _ = {adapter_expr}.as_ref().map(|adapter| {call});\n")
 }
 
+/// The handlers a `Dataset` wires: each `None` when the event is not wired.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DatasetEvents {
+    /// `OnNewRecord`: a record was started, still empty.
+    pub new_record: Option<String>,
+    /// `OnAfterPost`: the record was saved.
+    pub after_post: Option<String>,
+    /// `OnAfterDelete`: the record was deleted.
+    pub after_delete: Option<String>,
+    /// `OnDataChange`: the record in front, its values or its state changed.
+    pub data_change: Option<String>,
+    /// `OnError`: an opening or an operation was refused.
+    pub error: Option<String>,
+}
+
+/// The [`DatasetEvents`] of the dataset called `dataset` in the program.
+///
+/// # Errors
+///
+/// A handler name the generator cannot write.
+pub fn dataset_events(doc: &Document, dataset: &str) -> Result<DatasetEvents, Erro> {
+    let node = doc
+        .nodes
+        .values()
+        .find(|n| crate::identificador(n.name()).is_ok_and(|name| name == dataset));
+    let handler = |event: &str| match node.and_then(|n| n.events.get(event)) {
+        Some(h) if !h.trim().is_empty() => crate::identificador(h).map(Some),
+        _ => Ok(None),
+    };
+    Ok(DatasetEvents {
+        new_record: handler("on_new_record")?,
+        after_post: handler("on_after_post")?,
+        after_delete: handler("on_after_delete")?,
+        data_change: handler("on_data_change")?,
+        error: handler("on_error")?,
+    })
+}
+
+/// [`dataset_operation_call`] for the Makepad target: a refusal is kept for
+/// `OnError` (or the message box), a saved or deleted record is told.
+///
+/// # Errors
+///
+/// A handler name the generator cannot write.
+pub fn dataset_operation_told(
+    doc: &Document,
+    action: &DatasetAction,
+    indent: &str,
+) -> Result<String, Erro> {
+    let (call, done) = match action.operation.as_str() {
+        "Insert" => (
+            "insert",
+            dataset_events(doc, &action.dataset_name)?.new_record,
+        ),
+        "Edit" => ("edit", None),
+        "Cancel" => ("cancel", None),
+        // The grids over it follow the dataset, not the adapter
+        "Refresh" => {
+            return Ok(format!(
+                "{indent}self.form.{}.refresh();\n",
+                action.dataset_name
+            ));
+        }
+        "Post" => (
+            "post",
+            dataset_events(doc, &action.dataset_name)?.after_post,
+        ),
+        "Delete" => (
+            "delete",
+            dataset_events(doc, &action.dataset_name)?.after_delete,
+        ),
+        other => {
+            let adapter = format!("self.{}_adapter", action.dataset_name);
+            return Ok(dataset_operation_call(other, &adapter, indent));
+        }
+    };
+    let ds = &action.dataset_name;
+    let asked = format!("self.{ds}_adapter.as_ref().map(|adapter| adapter.{call}())");
+    Ok(match done {
+        // two statements: a lone `if` inside the click's is what Clippy's
+        // `collapsible_if` refuses in the app
+        None => format!(
+            "{indent}let refused = {asked}.and_then(Result::err);\n\
+             {indent}if let Some(why) = refused {{\n\
+             {indent}    self.{ds}_error = Some(why);\n\
+             {indent}}}\n"
+        ),
+        Some(h) => format!(
+            "{indent}match {asked} {{\n\
+             {indent}    Some(Ok(())) => self.form.{h}(),\n\
+             {indent}    Some(Err(why)) => self.{ds}_error = Some(why),\n\
+             {indent}    None => {{}}\n\
+             {indent}}}\n"
+        ),
+    })
+}
+
 #[note("targets-data-binding-collect-bound-controls")]
 pub fn collect_bound_controls(
     doc: &Document,
@@ -174,6 +271,8 @@ pub fn collect_bound_controls(
         let (prop, expected_class) = match node.class.as_str() {
             "Edit" => ("text", "Edit"),
             "CheckBox" => ("checked", "CheckBox"),
+            "ComboBox" => ("text", "ComboBox"),
+            "DateTimePicker" => ("date_time", "DateTimePicker"),
             _ => continue,
         };
         let Some(binding) = node.bindings.get(prop) else {
@@ -367,28 +466,8 @@ pub fn egui_fields(controls: &[BoundControl]) -> (String, String) {
 
 #[note("targets-data-binding-open-datasets-code")]
 pub fn open_datasets_code(datasets: &[(String, String)], form: &str) -> String {
-    open_datasets_attaching(datasets, form, &[])
-}
-
-/// [`open_datasets_code`], and the datasets named in `typed` -- those with
-/// persistent fields (#126) -- have their fields follow the adapter the
-/// moment it opens.
-pub fn open_datasets_attaching(
-    datasets: &[(String, String)],
-    form: &str,
-    typed: &[String],
-) -> String {
     let mut code = String::new();
     for (dataset, engine) in datasets {
-        let opened = match typed.contains(dataset) {
-            true => format!(
-                "Ok(adapter) => {{\n\
-                 \x20                   {form}{dataset}.attach(&adapter);\n\
-                 \x20                   self.{dataset}_adapter = Some(adapter)\n\
-                 \x20               }}\n"
-            ),
-            false => format!("Ok(adapter) => self.{dataset}_adapter = Some(adapter),\n"),
-        };
         let open_expr = crate::targets::shared::bound_dataset_open(
             &format!("&{form}{engine}.url"),
             &format!("&{form}{dataset}.table"),
@@ -398,13 +477,283 @@ pub fn open_datasets_attaching(
              \x20       if {dataset}_just_opened {{\n\
              \x20           self.{dataset}_opened = true;\n\
              \x20           match {open_expr} {{\n\
-             \x20               {opened}\
+             \x20               Ok(adapter) => self.{dataset}_adapter = Some(adapter),\n\
              \x20               Err(err) => self.{dataset}_error = Some(err),\n\
              \x20           }}\n\
              \x20       }}\n"
         ));
     }
     code
+}
+
+/// A dataset the Makepad program follows, and what it does when the rows of
+/// the dataset are read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FollowedDataset {
+    /// Identifier of the `Dataset` component.
+    pub name: String,
+    /// Identifier of its `Connection`.
+    pub engine: String,
+    /// Whether the program keeps an adapter over it: a bound control, an
+    /// action or a persistent field asks for one; a grid alone does not.
+    pub adapter: bool,
+    /// Whether its persistent fields follow the adapter (#126).
+    pub typed: bool,
+    /// Whether a control shows one of its fields.
+    pub shown: bool,
+    /// Whether a line below asks if it was just read: a grid over it, or a
+    /// control that reads only then.
+    pub asked: bool,
+    /// The handlers it wires.
+    pub events: DatasetEvents,
+}
+
+/// The datasets of `emitted` the Makepad program follows: the ones in
+/// `adapters`, and the ones only a grid reads.
+///
+/// # Errors
+///
+/// A name the generator cannot write.
+pub fn followed_datasets(
+    doc: &Document,
+    emitted: &[&Node],
+    adapters: &[(String, String)],
+    typed: &[(String, String)],
+    controls: &[BoundControl],
+) -> Result<Vec<FollowedDataset>, Erro> {
+    let grids = grids_over_datasets(doc, emitted)?;
+    let mut all: Vec<(String, String)> = adapters.to_vec();
+    all.extend(
+        grids
+            .iter()
+            .map(|(_, d, engine)| (d.clone(), engine.clone())),
+    );
+    all.sort();
+    all.dedup();
+    all.into_iter()
+        .map(|(name, engine)| {
+            Ok(FollowedDataset {
+                adapter: adapters.iter().any(|(d, _)| *d == name),
+                typed: typed.iter().any(|(d, _)| *d == name),
+                shown: controls.iter().any(|c| c.dataset_name == name),
+                asked: grids.iter().any(|(_, d, _)| *d == name)
+                    || controls
+                        .iter()
+                        .any(|c| c.dataset_name == name && c.mode == BindingMode::OneTime),
+                events: dataset_events(doc, &name)?,
+                name,
+                engine,
+            })
+        })
+        .collect()
+}
+
+/// Every grid over a dataset: `(grid, dataset, connection)`.
+fn grids_over_datasets(
+    doc: &Document,
+    emitted: &[&Node],
+) -> Result<Vec<(String, String, String)>, Erro> {
+    let mut out = Vec::new();
+    for node in emitted.iter().filter(|n| n.class == "Grid") {
+        if let Some(binding) = crawrad_ir::design_rows::grid_binding(doc, node)
+            && let Some(dataset) = binding.dataset
+        {
+            out.push((
+                crate::identificador(node.name())?,
+                crate::identificador(dataset.name())?,
+                crate::identificador(binding.connection.name())?,
+            ));
+        }
+    }
+    Ok(out)
+}
+
+/// The state the Makepad `App` keeps for each followed dataset.
+pub fn followed_fields(datasets: &[FollowedDataset]) -> String {
+    let mut code = String::new();
+    for d in datasets {
+        let n = &d.name;
+        code.push_str(&format!(
+            "    #[rust]\n    pub {n}_reading: Option<DatasetReading>,\n"
+        ));
+        if d.adapter {
+            code.push_str(&format!(
+                "    #[rust]\n    pub {n}_adapter: Option<DatasetAdapter>,\n\
+                 \x20   #[rust]\n    pub {n}_error: Option<String>,\n"
+            ));
+        }
+        if d.shown {
+            code.push_str(&format!("    #[rust]\n    pub {n}_state: DatasetState,\n"));
+        }
+        if d.adapter && d.events.data_change.is_some() {
+            code.push_str(&format!(
+                "    #[rust]\n    pub {n}_revision: Option<u64>,\n"
+            ));
+        }
+    }
+    code
+}
+
+/// Each sync: the rows are read the first time and whenever the program
+/// changes where they come from or asks for them; then the dataset's handlers
+/// hear of it. `{dataset}_just_opened` says so to the lines below it, and
+/// `{dataset}_settled` that a record was just saved or let go.
+///
+/// A handler may change another dataset (a new total after a save), so the
+/// datasets are looked at again after a handler ran -- a few times at most,
+/// for two handlers may answer each other for ever.
+pub fn follow_datasets(datasets: &[FollowedDataset]) -> String {
+    let tells = |d: &FollowedDataset| {
+        d.adapter && (d.events.data_change.is_some() || d.events.error.is_some())
+    };
+    let again = datasets.iter().any(tells);
+    let mut code = String::new();
+    let mut indent = "        ";
+    if again {
+        for d in datasets.iter().filter(|d| d.asked) {
+            code.push_str(&format!(
+                "        let mut {}_just_opened = false;\n",
+                d.name
+            ));
+        }
+        code.push_str("        for _ in 0..4 {\n            let mut told = false;\n");
+        indent = "            ";
+    }
+    for d in datasets {
+        let n = &d.name;
+        let url = format!("&self.form.{}.url", d.engine);
+        let follow = format!("self.form.{n}.follow({url}, &mut self.{n}_reading)");
+        let mut block = if !again {
+            format!("let {n}_just_opened = {follow};\n")
+        } else if d.asked {
+            format!("let {n}_read = {follow};\n{n}_just_opened |= {n}_read;\n")
+        } else {
+            format!("let {n}_read = {follow};\n")
+        };
+        let read = if again { "read" } else { "just_opened" };
+        if d.adapter {
+            let attach = if d.typed {
+                format!("        self.form.{n}.attach(&adapter);\n")
+            } else {
+                String::new()
+            };
+            let url = crate::targets::shared::resolved_url(&url);
+            block.push_str(&format!(
+                "if {n}_{read} {{\n\
+                 \x20   match crawrad_binding::PortaDbBridge::reopen(self.{n}_adapter.as_ref(), {url}, &self.form.{n}.table, &self.form.{n}.sql, &self.form.{n}.filter, &self.form.{n}.order_by, &self.form.{n}.params) {{\n\
+                 \x20       Ok(adapter) => {{\n\
+                 {attach}\
+                 \x20           self.{n}_adapter = Some(adapter);\n\
+                 \x20       }}\n\
+                 \x20       Err(why) => self.{n}_error = Some(why),\n\
+                 \x20   }}\n\
+                 }}\n"
+            ));
+            block.push_str(&requests_done(d, again));
+            block.push_str(&match &d.events.error {
+                Some(h) => format!(
+                    "if let Some(why) = self.{n}_error.take() {{\n\
+                     \x20   self.form.{h}(&why);\n\
+                     \x20   told = true;\n\
+                     }}\n"
+                ),
+                None => format!(
+                    "if let Some(why) = self.{n}_error.take() {{\n\
+                     \x20   crawrad_runtime::dialogs::show_error(why);\n\
+                     }}\n"
+                ),
+            });
+            if let Some(h) = &d.events.data_change {
+                block.push_str(&format!(
+                    "let {n}_revision = self.{n}_adapter.as_ref().map(|adapter| adapter.revision());\n\
+                     if {n}_read || {n}_revision != self.{n}_revision {{\n\
+                     \x20   self.{n}_revision = {n}_revision;\n\
+                     \x20   self.form.{h}();\n\
+                     \x20   told = true;\n\
+                     }}\n"
+                ));
+            }
+        }
+        for line in block.lines() {
+            code.push_str(&format!("{indent}{line}\n"));
+        }
+    }
+    if again {
+        code.push_str("            if !told {\n                break;\n            }\n        }\n");
+    }
+    for d in datasets.iter().filter(|d| d.shown) {
+        let n = &d.name;
+        code.push_str(&format!(
+            "        let {n}_state = self.{n}_adapter.as_ref().map(|adapter| adapter.state().get()).unwrap_or_default();\n\
+             \x20       let {n}_settled = {n}_state == crawrad_binding::DatasetState::Browse && self.{n}_state != {n}_state;\n\
+             \x20       self.{n}_state = {n}_state;\n"
+        ));
+    }
+    code
+}
+
+/// What the code asked of the dataset `d` (`dst1.delete()`), done as an Action does.
+fn requests_done(d: &FollowedDataset, again: bool) -> String {
+    let n = &d.name;
+    let told = if again { "    told = true;\n" } else { "" };
+    let events = [
+        ("Insert", &d.events.new_record),
+        ("Post", &d.events.after_post),
+        ("Delete", &d.events.after_delete),
+    ];
+    let done: String = events
+        .iter()
+        .filter_map(|(op, h)| h.as_ref().map(|h| (op, h)))
+        .map(|(op, h)| format!("        (DatasetRequest::{op}, Ok(())) => self.form.{h}(),\n"))
+        .collect();
+    let answer = if done.is_empty() {
+        format!(
+            "    if let Err(why) = answer {{\n\
+             \x20       self.{n}_error = Some(why);\n\
+             \x20   }}\n"
+        )
+    } else {
+        format!(
+            "    match (request, answer) {{\n\
+             \x20       (_, Err(why)) => self.{n}_error = Some(why),\n\
+             {done}\
+             \x20       _ => {{}}\n\
+             \x20   }}\n"
+        )
+    };
+    format!(
+        "for request in std::mem::take(&mut self.form.{n}.requests) {{\n\
+         \x20   let Some(adapter) = self.{n}_adapter.as_ref() else {{\n\
+         \x20       break;\n\
+         \x20   }};\n\
+         \x20   let answer = match request {{\n\
+         \x20       DatasetRequest::Insert => adapter.insert(),\n\
+         \x20       DatasetRequest::Edit => adapter.edit(),\n\
+         \x20       DatasetRequest::Post => adapter.post(),\n\
+         \x20       DatasetRequest::Cancel => adapter.cancel(),\n\
+         \x20       DatasetRequest::Delete => adapter.delete(),\n\
+         \x20   }};\n\
+         {answer}\
+         {told}\
+         }}\n"
+    )
+}
+
+/// The grids read their rows again with their dataset.
+///
+/// # Errors
+///
+/// A name the generator cannot write.
+pub fn grids_follow_datasets(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
+    let mut code = String::new();
+    for (grid, dataset, _) in grids_over_datasets(doc, emitted)? {
+        code.push_str(&format!(
+            "        if {dataset}_just_opened {{\n\
+             \x20           self.{grid}_opened = false;\n\
+             \x20       }}\n"
+        ));
+    }
+    Ok(code)
 }
 
 #[note("targets-data-binding-model-to-widget")]
@@ -422,10 +771,10 @@ fn model_to_widget(
         let ds = &c.dataset_name;
         // a check box compares in ONE spelling, "true"/"false", so a "1" from the
         // database is not written back as "true" the moment it is shown
-        let (normalize, assign) = if c.class == "Edit" {
+        let (normalize, assign) = if c.class != "CheckBox" {
             (
                 String::new(),
-                format!("                {form}{name}.text = val.clone();\n"),
+                format!("                {form}{name}.{prop} = val.clone();\n"),
             )
         } else {
             (
@@ -451,11 +800,17 @@ fn model_to_widget(
             (Some(m), true) => ("_adapter", typed_read(m, form, ds)),
             _ => ("adapter", format!("adapter.field_or_create({col}).get()")),
         };
+        // What a field refused leaves the control with the record it belonged to
+        let settled = if typed && c.mode != BindingMode::OneTime {
+            format!("{ds}_settled || ")
+        } else {
+            String::new()
+        };
         code.push_str(&format!(
             "        if let Some({bind}) = {adapter} {{\n\
              \x20           let val = {read};\n\
              {normalize}\
-             \x20           if val != self.{name}_{prop}_bound {{\n\
+             \x20           if {settled}val != self.{name}_{prop}_bound {{\n\
              {assign}\
              {extra}\
              \x20               self.{name}_{prop}_bound = val;\n\
@@ -475,35 +830,40 @@ fn widget_to_model(c: &BoundControl, form: &str, indent: &str, typed: bool) -> S
     let prop = &c.prop;
     let col = literal(&c.column);
     let ds = &c.dataset_name;
-    let current = if c.class == "Edit" {
-        format!("{form}{name}.text.clone()")
+    let current = match c.class.as_str() {
+        "CheckBox" => format!("{form}{name}.checked.to_string()"),
+        _ => format!("{form}{name}.{prop}.clone()"),
+    };
+    // A date changes by typing and by stepping its fields: it is written when
+    // the sync sees another one: into a record being changed, or one it may start
+    // to change -- not when the dataset just came to it and shows it below.
+    let guard = if c.class == "DateTimePicker" {
+        format!(
+            "({ds}_state.can_modify() || !{ds}_settled && !{form}{name}.readonly) && {form}{name}.{prop} != self.{name}_{prop}_bound && "
+        )
     } else {
-        format!("{form}{name}.checked.to_string()")
+        String::new()
     };
     if let (Some(m), true) = (&c.member, typed)
         && (m.set_text.is_some() || m.validate.is_some())
     {
-        return typed_write_with_events(m, &current, form, indent, ds, name, prop);
+        return typed_write_with_events(c, m, &current, &guard, form, indent);
     }
     if let (Some(m), true) = (&c.member, typed) {
         let m = &m.name;
-        // The field's type checks what was typed: a refusal is the dataset's
-        // error to show, never a value kept in the wrong type.
+        // The field's type checks what was typed; a refusal is kept by the
+        // field (`error()`) and holds the save back.
+        let bound = bound_after_write(&typed_read_of(c, form, ds), c, &current);
         return format!(
-            "{indent}let current = {current};\n\
-             {indent}if current != self.{name}_{prop}_bound {{\n\
-             {indent}    if self.{ds}_adapter.is_some()\n\
-             {indent}        && let Err(err) = {form}{ds}.{m}.set_text(&current)\n\
-             {indent}    {{\n\
-             {indent}        self.{ds}_error = Some(err);\n\
-             {indent}    }}\n\
-             {indent}    self.{name}_{prop}_bound = current;\n\
+            "{indent}if {guard}self.{ds}_adapter.is_some() {{\n\
+             {indent}    let _ = {form}{ds}.{m}.set_text(&{current});\n\
+             {indent}    self.{name}_{prop}_bound = {bound};\n\
              {indent}}}\n"
         );
     }
     format!(
         "{indent}let current = {current};\n\
-         {indent}if current != self.{name}_{prop}_bound {{\n\
+         {indent}if {guard}current != self.{name}_{prop}_bound {{\n\
          {indent}    if let Some(ref adapter) = self.{ds}_adapter {{\n\
          {indent}        adapter.field_or_create({col}).set(current.clone());\n\
          {indent}    }}\n\
@@ -535,67 +895,81 @@ fn typed_read(m: &TypedMember, form: &str, ds: &str) -> String {
 /// type, and the value through `OnValidate` -- any refusal is the dataset's
 /// error, and nothing is kept.
 fn typed_write_with_events(
+    c: &BoundControl,
     m: &TypedMember,
     current: &str,
+    guard: &str,
     form: &str,
     indent: &str,
-    ds: &str,
-    name: &str,
-    prop: &str,
 ) -> String {
+    let (ds, name, prop) = (&c.dataset_name, &c.node_name, &c.prop);
     let field = format!("{form}{ds}.{}", m.name);
     // `mut` only where a handler writes: the app's own build denies warnings
     let (text_let, set) = match &m.set_text {
         Some(h) => (
             "let mut text",
-            format!("{indent}        {form}{h}(&mut text);\n"),
+            format!("{indent}    {form}{h}(&mut text);\n"),
         ),
         None => ("let text", String::new()),
     };
     let check = match &m.validate {
         Some(h) => format!(
-            "{indent}            Ok(value) => {{\n\
-             {indent}                let mut error = String::new();\n\
-             {indent}                {form}{h}(&value, &mut error);\n\
-             {indent}                if error.is_empty() {{\n\
-             {indent}                    {field}.set(&value)\n\
-             {indent}                }} else {{\n\
-             {indent}                    Err(error)\n\
-             {indent}                }}\n\
-             {indent}            }}\n"
+            "{indent}        Ok(value) => {{\n\
+             {indent}            let mut error = String::new();\n\
+             {indent}            {form}{h}(&value, &mut error);\n\
+             {indent}            if error.is_empty() {{\n\
+             {indent}                {field}.set(&value)\n\
+             {indent}            }} else {{\n\
+             {indent}                Err(error)\n\
+             {indent}            }}\n\
+             {indent}        }}\n"
         ),
-        None => format!("{indent}            Ok(value) => {field}.set(&value),\n"),
+        None => format!("{indent}        Ok(value) => {field}.set(&value),\n"),
     };
+    let bound = bound_after_write(&typed_read_of(c, form, ds), c, current);
     format!(
-        "{indent}let current = {current};\n\
-         {indent}if current != self.{name}_{prop}_bound {{\n\
-         {indent}    if self.{ds}_adapter.is_some() {{\n\
-         {indent}        {text_let} = current.clone();\n\
+        "{indent}if {guard}self.{ds}_adapter.is_some() {{\n\
+         {indent}    {text_let} = {current};\n\
          {set}\
-         {indent}        let kept = match {field}.descriptor().parse(&text) {{\n\
+         {indent}    let kept = match {field}.descriptor().parse(&text) {{\n\
          {check}\
-         {indent}            Err(err) => Err(err),\n\
-         {indent}        }};\n\
-         {indent}        if let Err(err) = kept {{\n\
-         {indent}            self.{ds}_error = Some(err);\n\
-         {indent}        }}\n\
+         {indent}        Err(why) => Err(why),\n\
+         {indent}    }};\n\
+         {indent}    if let Err(why) = kept {{\n\
+         {indent}        {field}.refuse(why);\n\
          {indent}    }}\n\
-         {indent}    self.{name}_{prop}_bound = current;\n\
+         {indent}    self.{name}_{prop}_bound = {bound};\n\
          {indent}}}\n"
     )
 }
 
+/// The read of the typed member of `c`, as [`typed_read`] writes it.
+fn typed_read_of(c: &BoundControl, form: &str, ds: &str) -> String {
+    c.member
+        .as_ref()
+        .map(|m| typed_read(m, form, ds))
+        .unwrap_or_default()
+}
+
+/// What a control remembers after its text was given to a typed field: the
+/// text the FIELD now shows, never the one typed. `1.` is the number `1`, and
+/// `-` is not one yet; remembering the typed text would put the field's back
+/// in the box under the fingers. A check box has only two texts.
+fn bound_after_write(read: &str, c: &BoundControl, current: &str) -> String {
+    if c.class == "CheckBox" { current } else { read }.to_string()
+}
+
 /// Effective `readonly` expression for a control bound to a `Dataset` adapter:
-/// `declared_readonly || !adapter.state().get().can_modify()`.
+/// `declared_readonly || !adapter.takes_changes(auto_edit)`.
 ///
-/// A bound control is read-only in `Inactive` / `Browse` (or when the adapter
-/// has not opened) and writable only in `Edit` / `Insert`, unless the designer
-/// declared it read-only. Never wired through `enabled`: per #74 and Slint's
+/// A bound control is writable in `Edit` / `Insert`, and in `Browse` when the
+/// dataset has `AutoEdit`: what is typed starts the edit. Never when the
+/// designer declared it read-only. Never wired through `enabled`: per #74 and Slint's
 /// `TextInput` contract, `readonly` refuses edits without greying out or
 /// blocking focus, caret, and text selection.
-pub fn bound_control_readonly_expr(declared_field: &str, dataset_name: &str) -> String {
+pub fn bound_control_readonly_expr(declared_field: &str, dataset_name: &str, form: &str) -> String {
     format!(
-        "self.{declared_field} || !self.{dataset_name}_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify())"
+        "self.{declared_field} || !self.{dataset_name}_adapter.as_ref().is_some_and(|adapter| adapter.takes_changes({form}{dataset_name}.auto_edit))"
     )
 }
 
@@ -604,8 +978,11 @@ pub fn bound_controls_readonly_sync(controls: &[BoundControl], form: &str) -> St
     let mut code = String::new();
     for c in controls {
         let name = &c.node_name;
-        let expr =
-            bound_control_readonly_expr(&format!("{name}_declared_readonly"), &c.dataset_name);
+        let expr = bound_control_readonly_expr(
+            &format!("{name}_declared_readonly"),
+            &c.dataset_name,
+            form,
+        );
         code.push_str(&format!("        {form}{name}.readonly = {expr};\n"));
     }
     code
@@ -654,34 +1031,16 @@ pub fn egui_after_components(controls: &[BoundControl]) -> String {
         .collect()
 }
 
-#[note("targets-data-binding-makepad-app-state-all")]
-pub fn makepad_app_state_all(
-    controls: &[BoundControl],
-    actions: &[DatasetAction],
-) -> Option<crate::targets::makepad::components::codegen::AppState> {
-    makepad_app_state_with(controls, actions, &[])
-}
-
-/// [`makepad_app_state_all`], with the datasets that keep persistent fields
-/// (#126) opened too: a field reads nothing from a dataset nobody opens.
+/// What the Makepad `App` keeps for the followed `datasets` and the bound
+/// `controls`.
 pub fn makepad_app_state_with(
     controls: &[BoundControl],
-    actions: &[DatasetAction],
-    typed: &[(String, String)],
+    datasets: &[FollowedDataset],
 ) -> Option<crate::targets::makepad::components::codegen::AppState> {
-    let datasets = with_typed(active_datasets(controls, actions), typed);
     if datasets.is_empty() && controls.is_empty() {
         return None;
     }
-    let mut field = String::new();
-
-    for (dataset, _) in datasets {
-        field.push_str(&format!(
-            "    #[rust]\n    pub {dataset}_adapter: Option<DatasetAdapter>,\n\
-             \x20   #[rust]\n    pub {dataset}_opened: bool,\n\
-             \x20   #[rust]\n    pub {dataset}_error: Option<String>,\n"
-        ));
-    }
+    let mut field = followed_fields(datasets);
 
     for c in controls {
         let name = &c.node_name;
@@ -698,17 +1057,27 @@ pub fn makepad_app_state_with(
     }
 
     Some(crate::targets::makepad::components::codegen::AppState {
-        uses: "use crawrad_binding::DatasetAdapter;\n".to_string(),
+        // By their names alone: Makepad's `Live` refuses a path as a field's type
+        uses: [
+            (
+                !datasets.is_empty(),
+                "use portadb_crawrad::Reading as DatasetReading;\n",
+            ),
+            (
+                datasets.iter().any(|d| d.adapter),
+                "use crawrad_binding::DatasetAdapter;\nuse portadb_crawrad::DatasetRequest;\n",
+            ),
+            (
+                datasets.iter().any(|d| d.shown),
+                "use crawrad_binding::DatasetState;\n",
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(used, line)| used.then_some(line))
+        .collect(),
         field,
         handle: String::new(),
     })
-}
-
-#[note("targets-data-binding-makepad-app-state")]
-pub fn makepad_app_state(
-    controls: &[BoundControl],
-) -> Option<crate::targets::makepad::components::codegen::AppState> {
-    makepad_app_state_all(controls, &[])
 }
 
 #[note("targets-data-binding-makepad-model-to-widget")]
@@ -717,6 +1086,19 @@ pub fn makepad_model_to_widget(controls: &[BoundControl]) -> String {
         let name = &c.node_name;
         if c.class == "Edit" {
             format!("                self.ui.text_input(id!({name})).set_text(cx, &val);\n")
+        } else if c.class == "ComboBox" {
+            // its own sync shows it
+            format!(
+                "                self.form.{name}.selected = self.form.{name}.items.iter().position(|item| *item == val);\n"
+            )
+        } else if c.class == "DateTimePicker" {
+            // an empty box is not told apart from one being typed in: the
+            // text goes in here, not in the control's own sync
+            format!(
+                "                let kind = crawrad_runtime::date_time::DateTimeKind::parse_kind(&self.form.{name}.kind);\n\
+                 \x20               self.form.{name}.shown = crawrad_runtime::date_time::iso_to_shown(kind, &val);\n\
+                 \x20               self.ui.text_input(id!({name}_edit)).set_text(cx, &self.form.{name}.shown);\n"
+            )
         } else {
             format!(
                 "                if let Some(mut inner) = self.ui.check_box(id!({name}_box)).borrow_mut() {{\n\
@@ -728,30 +1110,13 @@ pub fn makepad_model_to_widget(controls: &[BoundControl]) -> String {
     })
 }
 
-#[note("targets-data-binding-makepad-sync-all")]
-pub fn makepad_sync_all(controls: &[BoundControl], actions: &[DatasetAction]) -> String {
-    let datasets = active_datasets(controls, actions);
-    if datasets.is_empty() && controls.is_empty() && actions.is_empty() {
-        return String::new();
-    }
-    let mut code = open_datasets_code(&datasets, "self.form.");
-    for a in actions {
-        if !a.has_on_update {
-            let expr = dataset_action_enabled_expr(&a.operation, "adapter");
-            code.push_str(&format!(
-                "        self.form.{}.enabled = self.{}_adapter.as_ref().is_some_and(|adapter| {expr});\n",
-                a.action_name, a.dataset_name
-            ));
-        }
-    }
-    code.push_str(&bound_controls_readonly_sync(controls, "self.form."));
-    code.push_str(&makepad_model_to_widget(controls));
-    code
-}
-
-#[note("targets-data-binding-makepad-sync")]
-pub fn makepad_sync(controls: &[BoundControl]) -> String {
-    makepad_sync_all(controls, &[])
+/// The dates written into their datasets, before the sync shows the record.
+pub fn makepad_dates_to_model(controls: &[BoundControl]) -> String {
+    controls
+        .iter()
+        .filter(|c| c.class == "DateTimePicker")
+        .map(|c| widget_to_model(c, "self.form.", "        ", true))
+        .collect()
 }
 
 #[note("targets-data-binding-makepad-writeback")]
@@ -762,7 +1127,7 @@ pub fn makepad_writeback(doc: &Document, node: &Node) -> Result<String, Erro> {
         .unwrap_or_default())
 }
 
-/// A Grid bound to a table-mode Dataset whose adapter the form holds: the grid
+/// A Grid bound to a Dataset whose adapter the form holds: the grid
 /// and the dataset's controls show the same record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DatasetGrid {
@@ -784,6 +1149,7 @@ pub fn dataset_grids(
     doc: &Document,
     emitted: &[&Node],
     datasets: &[(String, String)],
+    queries: bool,
 ) -> Result<Vec<DatasetGrid>, Erro> {
     let mut grids = Vec::new();
     for node in emitted.iter().filter(|n| n.class == "Grid") {
@@ -792,7 +1158,7 @@ pub fn dataset_grids(
         else {
             continue;
         };
-        if !crate::targets::shared::dataset_table_mode(dataset) {
+        if !queries && !crate::targets::shared::dataset_table_mode(dataset) {
             continue;
         }
         let Ok(dataset_name) = crate::identificador(dataset.name()) else {
@@ -855,7 +1221,10 @@ fn dataset_grid_follow(
 ) -> String {
     let n = &g.grid_name;
     let ds = &g.dataset_name;
-    let ro_expr = bound_control_readonly_expr(&format!("{n}_declared_readonly"), ds);
+    // This grid writes past the dataset's records: only when they are being changed.
+    let ro_expr = format!(
+        "self.{n}_declared_readonly || !self.{ds}_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify())"
+    );
     format!(
         "        {form}{n}.readonly = {ro_expr};\n\
          \x20       if let Some(adapter) = self.{ds}_adapter.as_ref() {{\n\
@@ -884,23 +1253,72 @@ fn dataset_grid_follow(
     )
 }
 
-/// The makepad sync lines of [`dataset_grid_follow`], before the grids open.
-pub fn makepad_dataset_grid_follow(grids: &[DatasetGrid]) -> String {
+/// The Makepad grids over a dataset with an adapter read its records and stand on
+/// its record, whatever their order (`crawrad_binding::GridFollow`). It goes before
+/// the grids open by themselves, which is left for a dataset that did not open.
+///
+/// # Errors
+///
+/// A name the generator cannot write.
+pub fn makepad_dataset_grid_follow(
+    doc: &Document,
+    emitted: &[&Node],
+    grids: &[DatasetGrid],
+) -> Result<String, Erro> {
+    let mut code = String::new();
+    for g in grids {
+        let (n, ds) = (&g.grid_name, &g.dataset_name);
+        let ro_expr = format!(
+            "self.{n}_declared_readonly || !self.{ds}_adapter.as_ref().is_some_and(|adapter| adapter.takes_rows(self.form.{ds}.auto_edit))"
+        );
+        let Some(node) = emitted.iter().find(|e| {
+            e.class == "Grid" && crate::identificador(e.name()).is_ok_and(|name| name == *n)
+        }) else {
+            continue;
+        };
+        let specs = crate::targets::shared::column_specs_literal(doc, node);
+        let lookups =
+            crate::targets::shared::grid_lookups_code(doc, node, "self.form.", "        ")?;
+        let columns = if lookups.is_empty() {
+            "columns"
+        } else {
+            "mut columns"
+        };
+        code.push_str(&format!(
+            "        self.form.{n}.readonly = {ro_expr};\n\
+             \x20       if let Some(adapter) = self.{ds}_adapter.as_ref() {{\n\
+             \x20           let grid = crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({n}));\n\
+             \x20           if let Some(source) = self.{n}_follow.rows(adapter) {{\n\
+             \x20               let {columns} = crawrad_runtime::grid::GridColumn::from_schema_and_design(datagrid::RowSource::schema(source.as_ref()), {specs});\n\
+             {lookups}\
+             \x20               grid.read_again(cx, source, columns);\n\
+             \x20               grid.set_row_height(self.form.{n}.default_row_height as f64);\n\
+             \x20               grid.set_group_bar(cx, self.form.{n}.group_bar);\n\
+             \x20           }}\n\
+             \x20           self.{n}_opened = true;\n\
+             \x20           if let Some(row) = self.{n}_follow.row(adapter, grid.query().as_ref(), grid.rec_no()) {{\n\
+             \x20               grid.set_rec_no(cx, row);\n\
+             \x20           }}\n\
+             \x20       }}\n"
+        ));
+    }
+    Ok(code)
+}
+
+/// The state a Makepad grid keeps to follow its dataset.
+pub fn makepad_dataset_grid_fields(grids: &[DatasetGrid]) -> String {
     grids
         .iter()
         .map(|g| {
             let n = &g.grid_name;
-            dataset_grid_follow(
-                g,
-                "self.form.",
-                &format!("self.{n}_opened = false;"),
-                &format!("self.{n}_opened"),
-                &format!(
-                    "crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({n})).rec_no()"
-                ),
-                &format!(
-                    "crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!({n})).set_rec_no(cx, row);"
-                ),
+            let born = if g.declared_readonly {
+                "#[rust(true)]"
+            } else {
+                "#[rust]"
+            };
+            format!(
+                "    #[rust]\n    pub {n}_follow: GridFollow,\n\
+                 \x20   {born}\n    pub {n}_declared_readonly: bool,\n"
             )
         })
         .collect()

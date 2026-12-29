@@ -1243,8 +1243,8 @@ impl AppMain for App {
             self.sync_ui(cx);
         }
         if crawrad_runtime_makepad::dialogs::handle_dialog_key(cx, &self.ui.view(id!(crawrad_message_dialog)), event) {
-            // A key answered the dialog: run the action pass now, so a
-            // MessageDialog's answer reaches `modal_result`/`OnClose`
+            // An open box takes what the person does. Its answer: a
+            // MessageDialog's reaches `modal_result`/`OnClose` in this pass
             self.handle_actions(cx, &[]);
             return;
         }

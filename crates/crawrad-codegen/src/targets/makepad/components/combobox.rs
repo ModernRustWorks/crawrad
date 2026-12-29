@@ -38,9 +38,9 @@ impl MakepadComponentCodegen for ComboBoxCodegen {
         doc: &Document,
         node: &Node,
         field: &str,
-        emitted: &[&Node],
+        _emitted: &[&Node],
     ) -> Result<String, crate::Erro> {
-        emit_actions(doc, node, field, emitted)
+        actions_of(doc, node, field)
     }
 
     fn app_state(&self, _node: &Node, _field: &str) -> Result<Option<AppState>, crate::Erro> {
@@ -154,13 +154,9 @@ pub fn emit_sync(_doc: &Document, _node: &Node, field: &str) -> String {
     )
 }
 
-pub fn emit_actions(
-    _doc: &Document,
-    node: &Node,
-    field: &str,
-    _emitted: &[&Node],
-) -> Result<String, crate::Erro> {
+fn actions_of(doc: &Document, node: &Node, field: &str) -> Result<String, crate::Erro> {
     let mut code = String::new();
+    let wb = crate::targets::data_binding::makepad_writeback(doc, node)?;
     // `OnSelect`: the item the user picked, the same one or not
     let on_select_call = match layout::handler(node, "on_select") {
         Some(h) => {
@@ -195,6 +191,7 @@ pub fn emit_actions(
          \x20           if let Some(item_text) = self.form.{field}.items.get(_val) {{\n\
          \x20               self.form.{field}.text = item_text.clone();\n\
          \x20           }}\n\
+         {wb}\
          {on_select_call}\
          {on_change_call}\
          \x20       }}\n"
@@ -210,6 +207,7 @@ pub fn emit_actions(
         "        if let Some(_val) = self.ui.crawrad_combo_box(id!({field})).text_changed(actions) {{\n\
          \x20           self.form.{field}.text = _val.clone();\n\
          \x20           self.form.{field}.selected = self.form.{field}.items.iter().position(|it| it == &_val);\n\
+         {wb}\
          {on_change_text_call}\
          \x20       }}\n"
     ));

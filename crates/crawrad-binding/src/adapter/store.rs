@@ -19,6 +19,16 @@ pub trait RecordStore: Send + Sync {
         self.fields().into_iter().map(|f| f.name).collect()
     }
 
+    /// Whether its records can be changed.
+    fn can_write(&self) -> bool {
+        true
+    }
+
+    /// The column that identifies a record, when it is one: the database owns it.
+    fn key(&self) -> Option<String> {
+        None
+    }
+
     #[note("adapter-store-recordstore-state")]
     fn state(&self) -> DatasetState;
 

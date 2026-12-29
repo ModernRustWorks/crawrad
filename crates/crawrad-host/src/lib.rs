@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -54,6 +55,7 @@ pub use breakpoints::{Breakpoints, ViewSync};
 use crawrad_doc::Doc;
 use crawrad_ir::NodeId;
 use crawrad_note::note;
+use crawrad_project::kept_read::KeptRead;
 pub use debug::{Debug, DebugEvent, Phase};
 pub use problems::Problems;
 
@@ -279,6 +281,8 @@ pub struct HostModel {
     design_rows: design_rows::DesignRows,
     /// Background runner for team rules, SARIF analyzers, and baseline filtering.
     team_lints: team_lints::TeamLints,
+    /// The forms of the project as they are on disk, for `project_forms`.
+    forms_on_disk: RefCell<KeptRead<Vec<(PathBuf, crawrad_ir::Document)>>>,
 }
 
 impl HostModel {
@@ -1119,6 +1123,7 @@ impl HostModel {
         if let (Some(p), Some(d)) = (&open, self.doc()) {
             forms.push((stem(p), d.ir().clone()));
         }
+        let mut files = Vec::new();
         let mut dirs: Vec<PathBuf> = self.workspace_root().into_iter().collect();
         while let Some(dir) = dirs.pop() {
             for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
@@ -1126,28 +1131,23 @@ impl HostModel {
                 let skip = p.file_name().is_some_and(|n| n == "target" || n == ".git");
                 if p.is_dir() && !skip {
                     dirs.push(p);
-                } else if p.extension().is_some_and(|e| e == "crawform")
-                    && !open
-                        .as_deref()
-                        .is_some_and(|o| crate::references::same_file(o, &p))
-                    && let Ok(d) = crawrad_ir::Document::load(&p)
-                {
-                    forms.push((stem(&p), d));
+                } else if p.extension().is_some_and(|e| e == "crawform") {
+                    files.push(p);
                 }
             }
         }
+        let read = self.forms_on_disk.borrow_mut().of(files, |files| {
+            let load = |p: &PathBuf| Some((p.clone(), crawrad_ir::Document::load(p).ok()?));
+            files.iter().filter_map(load).collect()
+        });
+        let in_front =
+            |p: &Path| (open.as_deref()).is_some_and(|o| crate::references::same_file(o, p));
+        forms.extend(
+            read.into_iter()
+                .filter(|(p, _)| !in_front(p))
+                .map(|(p, doc)| (stem(&p), doc)),
+        );
         forms
-    }
-
-    /// The folder cargo runs in: the workspace's, where `default-members`
-    /// (the active project) applies; the member's when it is in no
-    /// workspace. Running cargo in a member's folder builds that member only,
-    /// whatever project is active: Build and Test went to the open form's
-    /// crate while another was active.
-    pub fn cargo_root(&self) -> Option<PathBuf> {
-        let file = self.active_path.as_deref();
-        file.and_then(crawrad_project::explorer::group_root_of)
-            .or_else(|| self.workspace_root())
     }
 
     pub fn workspace_root(&self) -> Option<PathBuf> {
@@ -1495,5 +1495,9 @@ mod data_tool_test;
 mod data_connect_test;
 
 #[cfg(test)]
-#[path = "test/cargo_root/test.rs"]
-mod cargo_root_test;
+#[path = "test/workspace_root/test.rs"]
+mod workspace_root_test;
+
+#[cfg(test)]
+#[path = "test/project_forms/test.rs"]
+mod project_forms_test;

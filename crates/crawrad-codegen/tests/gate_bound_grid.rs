@@ -241,7 +241,7 @@ fn a_bound_grid_project_compiles_clean_on_both_targets() {
             .map(|a| a.conteudo.clone())
             .unwrap_or_default();
         assert!(
-            designer.contains("open_sqlite_table"),
+            designer.contains("open_sqlite_"),
             "[{}] the grid was not generated bound",
             target.name
         );

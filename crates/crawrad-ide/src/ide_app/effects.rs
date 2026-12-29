@@ -251,6 +251,7 @@ impl IdeApp {
             Some(FileEffect::CleanAll) => self.execute_build_all(cx, BuildMode::Clean),
             Some(FileEffect::PublishWeb) => self.publish_web(cx),
             Some(FileEffect::PublishDesktop) => self.publish_desktop(cx),
+            Some(FileEffect::ProjectOptions(icon)) => self.open_project_options(cx, icon),
             None => {}
         }
         if let Some(comando) = efeito.layout {
@@ -305,7 +306,6 @@ impl IdeApp {
             }
             Some(crawrad_actions::ViewEffect::ToggleWelcome) => self.show_welcome(cx),
             Some(crawrad_actions::ViewEffect::Options) => self.open_options(cx),
-            Some(crawrad_actions::ViewEffect::ProjectOptions) => self.open_project_options(cx),
             Some(crawrad_actions::ViewEffect::Note(kind)) => self.open_note_cursor(cx, kind),
             Some(crawrad_actions::ViewEffect::Mcp) => self.open_mcp(cx),
             Some(crawrad_actions::ViewEffect::ModelEffort) => self.open_model_effort(cx),

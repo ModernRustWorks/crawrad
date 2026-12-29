@@ -95,3 +95,57 @@ fn the_display_text_goes_through_the_format() {
     assert_eq!(id.text(), "7", "what is stored");
     assert_eq!(id.display_text(), "0007", "what is shown");
 }
+
+/// What does not read as a number is said by the field, holds the save back,
+/// and survives the typing in another field -- until the record is let go.
+#[test]
+fn a_refused_text_is_told_and_holds_the_save_until_it_is_right() {
+    let adapter = people();
+    let mut id = TypedField::new("id", FieldType::Integer, false);
+    let mut name = TypedField::new("name", FieldType::Text, true);
+    id.attach(&adapter);
+    name.attach(&adapter);
+
+    assert!(id.set_text("abc").is_err());
+    assert!(id.error().is_some());
+    name.set_text("Cris").expect("another field takes its text");
+    assert!(id.error().is_some(), "still refused");
+    assert!(
+        adapter.post().is_err(),
+        "the old number is not saved instead"
+    );
+
+    id.set_text("7").expect("a number");
+    assert_eq!(id.error(), None);
+    adapter.post().expect("saved");
+    assert_eq!(id.text(), "7");
+
+    name.set_text("Dora").expect("text");
+    id.refuse("only even numbers".to_string());
+    assert_eq!(adapter.post(), Err("id: only even numbers".to_string()));
+    adapter.cancel().expect("let go");
+    assert_eq!(id.error(), None);
+    assert_eq!(name.text(), "Cris");
+}
+
+/// Each change a program may want to show grows the revision.
+#[test]
+fn the_revision_grows_with_what_there_is_to_show() {
+    let adapter = people();
+    let mut id = TypedField::new("id", FieldType::Integer, false);
+    id.attach(&adapter);
+    let mut last = adapter.revision();
+    let mut grew = |what: &str| {
+        let now = adapter.revision();
+        assert_ne!(now, last, "{what}");
+        last = now;
+    };
+    adapter.edit().expect("editing");
+    grew("the state");
+    id.set_text("9").expect("a number");
+    grew("a value");
+    adapter.post().expect("saved");
+    grew("a save");
+    adapter.collection().next();
+    grew("another record");
+}

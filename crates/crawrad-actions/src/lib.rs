@@ -1117,8 +1117,6 @@ pub enum ViewEffect {
     ToggleWelcome,
     /// IDE Options dialog — `Tools ▸ Options...` of the classic RAD IDE.
     Options,
-    /// Project Options dialog — `Project ▸ Options...`.
-    ProjectOptions,
     /// The note at the caret: `None` opens the popup "Add documentation / Add
     /// note / Add comment" (`Tools ▸ Notes...`, the editor's context menu);
     /// a kind opens that kind's dialog (`Ctrl+Alt+D` / `N` / `M`).
@@ -1178,6 +1176,8 @@ pub enum History {
 // as a whole to whoever applies it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileEffect {
+    /// The options of the project, with the icon in this file already loaded.
+    ProjectOptions(Option<String>),
     Save,
     /// Every changed file: the code of every tab, then the form.
     SaveAll,
@@ -3923,15 +3923,28 @@ fn base_catalogue() -> Vec<Action> {
         },
     });
 
-    v.push(project_item(
-        "project.options",
-        "Options...",
-        "Configure project title and icon",
-        |_| Effect {
-            view: Some(ViewEffect::ProjectOptions),
-            ..Effect::none()
-        },
-    ));
+    v.push(Action {
+        params: &[Param {
+            name: "icon",
+            kind: ParamKind::String,
+            description: "An image file, .ico or .png, the dialog opens with as the program's icon",
+            list: false,
+            required: false,
+            domain: None,
+        }],
+        ..project_item(
+            "project.options",
+            "Options...",
+            "Configure project title and icon",
+            |c| {
+                let icon = c.args.as_text("icon").filter(|path| !path.is_empty());
+                Effect {
+                    file: Some(FileEffect::ProjectOptions(icon.map(str::to_string))),
+                    ..Effect::none()
+                }
+            },
+        )
+    });
 
     v.push(project_item(
         "project.save_as_template",
@@ -6720,6 +6733,19 @@ fn component_actions() -> Vec<Action> {
                     } else {
                         (source_raw, None)
                     };
+                    // the document keeps the id; a person and an agent know the name
+                    let dataset = |n: &&crawrad_ir::Node| n.class == "Dataset";
+                    let found = ir.node(&source).filter(dataset).or_else(|| {
+                        ir.in_paint_order()
+                            .iter()
+                            .filter_map(|id| ir.node(id))
+                            .filter(dataset)
+                            .find(|n| n.name() == source)
+                    });
+                    let Some(found) = found else {
+                        return Effect::refuse(format!("no Dataset `{source}` in this form"));
+                    };
+                    let source = found.id.clone();
 
                     let mode_str = c.args.as_text("mode").unwrap_or("TwoWay");
                     let mode = parse_binding_mode(mode_str);

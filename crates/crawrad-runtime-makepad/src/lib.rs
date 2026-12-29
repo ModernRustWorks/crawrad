@@ -53,6 +53,7 @@ pub mod corners;
 pub mod designer;
 pub mod pages;
 pub mod pagination;
+mod parts;
 pub mod shared_geometry;
 pub mod shared_theme;
 pub mod theme_dark;

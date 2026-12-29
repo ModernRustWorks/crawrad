@@ -177,6 +177,8 @@ makepad-code-editor = { path = "crates/makepad-code-editor" }
 # #733: compiled HLSL shaders kept on disk (`src/os/windows/shader_cache.rs`),
 # 13.5 s -> 1.5 s from the second start of the IDE.
 makepad-platform = { path = "vendor/makepad-platform" }
+# The caret of an aligned field stands at its text (`src/text/layouter.rs`).
+makepad-draw = { path = "vendor/makepad-draw" }
 
 # Crash reports name the file and line of each frame (the `.pdb` beside the exe).
 # Line tables only: no slower code, only a larger `.pdb`.

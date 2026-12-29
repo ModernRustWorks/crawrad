@@ -324,3 +324,56 @@ fn a_dataset_s_fields_are_its_field_items() {
         "the stored name, exactly"
     );
 }
+
+/// A grid with no column of its own shows the dataset's fields as they show
+/// themselves; its first own column takes over.
+#[test]
+fn a_grid_without_columns_shows_the_fields_of_its_dataset() {
+    use crate::field::FIELD_CLASS;
+    use crate::grid_columns::{ColumnSpec, GRID_COLUMN_CLASS};
+    use crate::{Document, Node, Value};
+    let mut doc = Document::new("form", "Form");
+    let reference = |to: &str| Value::Ref(to.into());
+    let word = |text: &str| Value::Str(text.into());
+    let mut add = |parent: &str, node: Node| doc.add_child(parent, node).expect("added");
+    add("form", Node::new("conn1", "Connection"));
+    let dataset = Node::new("dst1", "Dataset").with_prop("connection", reference("conn1"));
+    add("form", dataset);
+    let grid = Node::new("grid1", "Grid").with_prop("data_source", reference("dst1"));
+    add("form", grid);
+    let field = |id: &str, name: &str, kind: &str| {
+        Node::new(id, FIELD_CLASS)
+            .with_prop("field", Value::Str(name.into()))
+            .with_prop("data_type", Value::Enum(kind.into()))
+    };
+    let id = field("fld1", "id", "integer").with_prop("visible", Value::Bool(false));
+    add("dst1", id);
+    let day = field("fld2", "day", "date").with_prop("display_format", word("dd/mm/yyyy"));
+    add("dst1", day);
+    let price = field("fld3", "unit_price", "decimal").with_prop("display_label", word("Price"));
+    add("dst1", price);
+    add("dst1", field("fld4", "", "text"));
+
+    let shown = ColumnSpec::of_grid(&doc, doc.node("grid1").unwrap());
+    let shown: Vec<(&str, &str, &str, &str)> = shown
+        .iter()
+        .map(|c| {
+            let (field, title) = (c.field.as_str(), c.title.as_str());
+            (field, title, c.align.as_str(), c.display_format.as_str())
+        })
+        .collect();
+    let decimal = FieldType::Decimal.column_look().display_format;
+    let decimal = decimal.unwrap_or_default();
+    assert_eq!(
+        shown,
+        [
+            ("day", "Day", "taLeftJustify", "dd/mm/yyyy"),
+            ("unit_price", "Price", "taRightJustify", decimal),
+        ]
+    );
+
+    let own = Node::new("col1", GRID_COLUMN_CLASS).with_prop("field", Value::Str("id".into()));
+    doc.add_child("grid1", own).expect("added");
+    let shown = ColumnSpec::of_grid(&doc, doc.node("grid1").unwrap());
+    assert_eq!(shown.len(), 1);
+}

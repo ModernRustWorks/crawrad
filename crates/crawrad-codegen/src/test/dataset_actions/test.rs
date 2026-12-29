@@ -289,7 +289,7 @@ fn makepad_dataset_actions_dispatch_and_enabled_and_single_open() {
     let code = generate_designer(&GeradorMakepad, &d, &r);
 
     // Single open of the dataset table:
-    let open_call = "crawrad_binding::PortaDbBridge::open_table(&crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table)";
+    let open_call = "crawrad_binding::PortaDbBridge::reopen(self.dst1_adapter.as_ref(), &crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params)";
     assert_eq!(
         code.matches(open_call).count(),
         1,
@@ -304,14 +304,22 @@ fn makepad_dataset_actions_dispatch_and_enabled_and_single_open() {
 
     // Click dispatch per operation, on the button linked to the action:
     for (act, btn, op) in OPERATIONS {
-        let call = format!(
-            "let _ = self.dst1_adapter.as_ref().map(|adapter| {});",
-            operation_call(op)
-        );
+        let call = match *op {
+            "Refresh" => "self.form.dst1.refresh();".to_string(),
+            op => format!(
+                "self.dst1_adapter.as_ref().map(|adapter| {})",
+                operation_call(op)
+            ),
+        };
         let click = makepad_click_of(&code, act, btn);
         assert!(
             click.contains(&call),
             "`{btn}` must run {op} on the adapter:\n{click}"
+        );
+        let moves = matches!(*op, "First" | "Prior" | "Next" | "Last" | "Refresh");
+        assert!(
+            moves || click.contains("self.dst1_error = Some(why);"),
+            "a refused {op} must be told:\n{click}"
         );
     }
 

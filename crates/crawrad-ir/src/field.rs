@@ -53,9 +53,22 @@ pub const FIELD_CLASS: &str = "Field";
 
 /// Names a dataset's field cannot take: the generated dataset type holds
 /// the component as `dataset` and reaches its `connection`, `table`, `sql`
-/// and `active` through it, and a field by one of these names would hide
+/// and every other member through it, and a field by one of these names would hide
 /// them from the code that opens the dataset.
-pub const RESERVED_FIELD_NAMES: [&str; 5] = ["dataset", "connection", "table", "sql", "active"];
+pub const RESERVED_FIELD_NAMES: [&str; 12] = [
+    "dataset",
+    "connection",
+    "table",
+    "sql",
+    "filter",
+    "order_by",
+    "active",
+    "auto_edit",
+    "params",
+    "asked",
+    "requests",
+    "adapter",
+];
 
 #[note("field-fieldtype")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

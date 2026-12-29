@@ -59,7 +59,6 @@ use crate::column::Value;
 use crate::filter::{Filter, Owned};
 use crate::flat::WindowedRows;
 use crate::query::Query;
-use crate::sort::{Nulls, Order, SortKey};
 use crate::source::{
     ColumnInfo, ColumnKind, DisplayHint, Distinct, RowSource, Rows, SourceError, SourceGroup,
 };
@@ -303,7 +302,7 @@ impl Cursor {
         for (i, col) in schema.iter().enumerate() {
             field_indices.insert(col.name.clone(), i);
         }
-        let derived = derive_query(&query);
+        let derived = query.in_group_order();
         Self {
             window: WindowedRows::new(source, derived, page_size, max_pages),
             schema,
@@ -750,7 +749,7 @@ impl Cursor {
 
     /// Changes the active query, resetting the position to row 0 and notifying listeners.
     pub fn set_query(&mut self, query: Query) {
-        let derived = derive_query(&query);
+        let derived = query.in_group_order();
         self.window.set_query(derived);
         self.user_query = query;
         self.group_cache.clear();
@@ -1162,34 +1161,6 @@ impl<'a> LinesIter<'a> {
         }
         self.path = Some(path);
         Ok(())
-    }
-}
-
-fn derive_query(query: &Query) -> Query {
-    if query.group_by.is_empty() {
-        return query.clone();
-    }
-    let mut sort = Vec::with_capacity(query.group_by.len() + query.sort.len());
-    let mut seen_cols = std::collections::HashSet::new();
-    for g in &query.group_by {
-        if seen_cols.insert(g.column.clone()) {
-            sort.push(SortKey {
-                column: g.column.clone(),
-                order: Order::Asc,
-                nulls: Nulls::First,
-            });
-        }
-    }
-    for key in &query.sort {
-        if seen_cols.insert(key.column.clone()) {
-            sort.push(key.clone());
-        }
-    }
-    Query {
-        filter: query.filter.clone(),
-        sort,
-        group_by: query.group_by.clone(),
-        summary: query.summary.clone(),
     }
 }
 

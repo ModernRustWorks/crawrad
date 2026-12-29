@@ -101,3 +101,42 @@ fn run_stop_consults_external_runner_and_stays_honest_when_idle() {
     };
     assert_eq!(text, "Application process with PID 4242 stopped.");
 }
+
+/// **The build tools say what they checked, and it is the project of the folder, not the
+/// one the workspace marks (#538).** The library marked in `default-members` compiles;
+/// the program does not.
+#[test]
+fn the_project_in_front_is_the_one_checked() {
+    let root = std::env::temp_dir().join(format!("crawrad_build_what_{}", std::process::id()));
+    let write = |file: &str, text: &str| {
+        let file = root.join(file);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    let package = |name| format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\n");
+    write(
+        "Cargo.toml",
+        "[workspace]\nresolver = \"2\"\nmembers = [\"lib\", \"app\"]\ndefault-members = [\"lib\"]\n",
+    );
+    write("lib/Cargo.toml", &package("good_lib"));
+    write("lib/src/lib.rs", "pub fn one() {}\n");
+    write("app/Cargo.toml", &package("bad_app"));
+    write("app/src/main.rs", "fn main() { missing(); }\n");
+    let ask = |tool, folder: &str, args| {
+        let (answer, audit) = super::dispatch_build(tool, Some(root.join(folder)), &args).unwrap();
+        let data = answer.data.unwrap();
+        (data["project"].clone(), data["success"].clone(), audit)
+    };
+    let failed = (json!("bad_app"), json!(false), "error");
+    assert_eq!(ask("project.build", "app", json!({})), failed);
+    assert_eq!(ask("build.check", "app", json!({})), failed);
+    let good = (json!("good_lib"), json!(true), "applied");
+    assert_eq!(
+        ask("project.build", "app", json!({ "package": "good_lib" })),
+        good
+    );
+    let (found, _) =
+        super::dispatch_build("build.get_diagnostics", Some(root.join("app")), &json!({})).unwrap();
+    assert!(found.data.unwrap()["count"].as_u64() > Some(0));
+    std::fs::remove_dir_all(root).unwrap();
+}

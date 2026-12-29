@@ -199,8 +199,10 @@ fn check_bound_readonly_follows_dataset(
             Some(line) => {
                 let has_declared =
                     line.contains(&format!("self.{declared_field}")) && line.contains("||");
-                let has_can_modify =
-                    line.contains(&format!("self.{ds}_adapter")) && line.contains(".can_modify()");
+                let has_can_modify = line.contains(&format!("self.{ds}_adapter"))
+                    && [".can_modify()", ".takes_changes(", ".takes_rows("]
+                        .iter()
+                        .any(|asks| line.contains(asks));
                 if !has_declared {
                     violations.push(format!(
                         "[{target}] {} ({f}): readonly assignment omits `self.{declared_field} ||`: `{}`",
@@ -374,8 +376,14 @@ fn bound_controls_follow_can_modify_without_disabling_in_egui_and_makepad() {
     );
 
     let egui_designer = generate_designer(&GeradorRxp, &doc, &reg);
+    // #542: a choice and a date follow a field on the Makepad target only
+    let (_, in_egui) = {
+        let (_, all) = form_with_all_bound_controls(&reg);
+        all.into_iter()
+            .partition::<Vec<_>, _>(|c| matches!(c.class.as_str(), "ComboBox" | "DateTimePicker"))
+    };
     let egui_violations =
-        check_bound_readonly_follows_dataset(&egui_designer, "egui", "self.", &expected);
+        check_bound_readonly_follows_dataset(&egui_designer, "egui", "self.", &in_egui);
     assert!(
         egui_violations.is_empty(),
         "egui bound readonly guard failed:\n  {}",

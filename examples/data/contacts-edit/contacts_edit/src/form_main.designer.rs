@@ -9,7 +9,11 @@ const _: &str = CRAWRAD_GENERATED_BY;
 use makepad_widgets::*;
 use crawrad_runtime::prelude::*;
 use crate::form_main::FormMainData;
+use portadb_crawrad::Reading as DatasetReading;
 use crawrad_binding::DatasetAdapter;
+use portadb_crawrad::DatasetRequest;
+use crawrad_binding::DatasetState;
+use crawrad_binding::GridFollow;
 use crawrad_runtime_makepad::bounds::{Anchors, Bounds, Designed, place};
 use crawrad_runtime_makepad::events::{Pointer as CrawradPointer, PointerRouter as CrawradPointerRouter};
 
@@ -876,11 +880,13 @@ pub struct App {
     #[rust(true)]
     pub initial_sync: bool,
     #[rust]
+    pub dst1_reading: Option<DatasetReading>,
+    #[rust]
     pub dst1_adapter: Option<DatasetAdapter>,
     #[rust]
-    pub dst1_opened: bool,
-    #[rust]
     pub dst1_error: Option<String>,
+    #[rust]
+    pub dst1_state: DatasetState,
     #[rust]
     pub edt_name_text_bound: String,
     #[rust]
@@ -897,9 +903,7 @@ pub struct App {
     #[rust]
     pub crawrad_active: Option<String>,
     #[rust]
-    pub grid1_ds_seen: Option<(crawrad_binding::DatasetState, usize)>,
-    #[rust]
-    pub grid1_rec_seen: Option<usize>,
+    pub grid1_follow: GridFollow,
     #[rust]
     pub grid1_declared_readonly: bool,
     #[rust]
@@ -913,14 +917,36 @@ pub struct App {
 impl App {
     pub fn sync_ui(&mut self, cx: &mut Cx) {
         self.place_controls(cx);
-        let dst1_just_opened = !self.dst1_opened;
+        let dst1_just_opened = self.form.dst1.follow(&self.form.conn1.url, &mut self.dst1_reading);
         if dst1_just_opened {
-            self.dst1_opened = true;
-            match crawrad_binding::PortaDbBridge::open_table(&crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!("CARGO_MANIFEST_DIR")), &self.form.dst1.table) {
-                Ok(adapter) => self.dst1_adapter = Some(adapter),
-                Err(err) => self.dst1_error = Some(err),
+            match crawrad_binding::PortaDbBridge::reopen(self.dst1_adapter.as_ref(), &crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!("CARGO_MANIFEST_DIR")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params) {
+                Ok(adapter) => {
+                    self.dst1_adapter = Some(adapter);
+                }
+                Err(why) => self.dst1_error = Some(why),
             }
         }
+        for request in std::mem::take(&mut self.form.dst1.requests) {
+            let Some(adapter) = self.dst1_adapter.as_ref() else {
+                break;
+            };
+            let answer = match request {
+                DatasetRequest::Insert => adapter.insert(),
+                DatasetRequest::Edit => adapter.edit(),
+                DatasetRequest::Post => adapter.post(),
+                DatasetRequest::Cancel => adapter.cancel(),
+                DatasetRequest::Delete => adapter.delete(),
+            };
+            if let Err(why) = answer {
+                self.dst1_error = Some(why);
+            }
+        }
+        if let Some(why) = self.dst1_error.take() {
+            crawrad_runtime::dialogs::show_error(why);
+        }
+        let dst1_state = self.dst1_adapter.as_ref().map(|adapter| adapter.state().get()).unwrap_or_default();
+        let dst1_settled = dst1_state == crawrad_binding::DatasetState::Browse && self.dst1_state != dst1_state;
+        self.dst1_state = dst1_state;
         self.form.act_insert.enabled = self.dst1_adapter.as_ref().is_some_and(|adapter| matches!(adapter.state().get(), crawrad_binding::DatasetState::Browse | crawrad_binding::DatasetState::Inactive));
         self.form.act_post.enabled = self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
         self.form.act_delete.enabled = self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get() == crawrad_binding::DatasetState::Browse && adapter.collection().cursor().is_some());
@@ -945,12 +971,12 @@ impl App {
         if self.form.btn_cancel.text != self.form.act_cancel.text {
             self.form.btn_cancel.text = self.form.act_cancel.text.clone();
         }
-        self.form.edt_name.readonly = self.edt_name_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
-        self.form.edt_email.readonly = self.edt_email_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
-        self.form.edt_city.readonly = self.edt_city_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
+        self.form.edt_name.readonly = self.edt_name_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_changes(self.form.dst1.auto_edit));
+        self.form.edt_email.readonly = self.edt_email_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_changes(self.form.dst1.auto_edit));
+        self.form.edt_city.readonly = self.edt_city_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_changes(self.form.dst1.auto_edit));
         if let Some(adapter) = self.dst1_adapter.as_ref() {
             let val = adapter.field_or_create("name").get();
-            if val != self.edt_name_text_bound {
+            if dst1_settled || val != self.edt_name_text_bound {
                 self.form.edt_name.text = val.clone();
                 self.ui.text_input(id!(edt_name)).set_text(cx, &val);
                 self.edt_name_text_bound = val;
@@ -958,7 +984,7 @@ impl App {
         }
         if let Some(adapter) = self.dst1_adapter.as_ref() {
             let val = adapter.field_or_create("email").get();
-            if val != self.edt_email_text_bound {
+            if dst1_settled || val != self.edt_email_text_bound {
                 self.form.edt_email.text = val.clone();
                 self.ui.text_input(id!(edt_email)).set_text(cx, &val);
                 self.edt_email_text_bound = val;
@@ -966,35 +992,28 @@ impl App {
         }
         if let Some(adapter) = self.dst1_adapter.as_ref() {
             let val = adapter.field_or_create("city").get();
-            if val != self.edt_city_text_bound {
+            if dst1_settled || val != self.edt_city_text_bound {
                 self.form.edt_city.text = val.clone();
                 self.ui.text_input(id!(edt_city)).set_text(cx, &val);
                 self.edt_city_text_bound = val;
             }
         }
-        self.form.grid1.readonly = self.grid1_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());
+        if dst1_just_opened {
+            self.grid1_opened = false;
+        }
+        self.form.grid1.readonly = self.grid1_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_rows(self.form.dst1.auto_edit));
         if let Some(adapter) = self.dst1_adapter.as_ref() {
-            let seen = (adapter.state().get(), adapter.collection().len());
-            let browse = seen.0 == crawrad_binding::DatasetState::Browse;
-            if browse && self.grid1_ds_seen.is_some_and(|s| s != seen) {
-                self.grid1_opened = false;
-                self.grid1_rec_seen = None;
-            } else if browse && self.grid1_opened && self.grid1_rec_seen.is_none() {
-                let rows = adapter.collection();
-                let row = rows.cursor().unwrap_or(0).min(rows.len().saturating_sub(1));
-                if !rows.is_empty() && rows.cursor() != Some(row) {
-                    rows.set_cursor(Some(row));
-                }
-                crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_rec_no(cx, row);
-                self.grid1_rec_seen = Some(row);
-            } else if browse && self.grid1_opened {
-                let row = crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).rec_no();
-                if self.grid1_rec_seen != Some(row) {
-                    self.grid1_rec_seen = Some(row);
-                    adapter.collection().set_cursor(Some(row));
-                }
+            let grid = crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1));
+            if let Some(source) = self.grid1_follow.rows(adapter) {
+                let columns = crawrad_runtime::grid::GridColumn::from_schema_and_design(datagrid::RowSource::schema(source.as_ref()), &[]);
+                grid.read_again(cx, source, columns);
+                grid.set_row_height(self.form.grid1.default_row_height as f64);
+                grid.set_group_bar(cx, self.form.grid1.group_bar);
             }
-            self.grid1_ds_seen = Some(seen);
+            self.grid1_opened = true;
+            if let Some(row) = self.grid1_follow.row(adapter, grid.query().as_ref(), grid.rec_no()) {
+                grid.set_rec_no(cx, row);
+            }
         }
         let _ = (self.form.acl1.enabled, &self.form.acl1.images);
         let _ = (self.form.act_insert.visible, self.form.act_insert.enabled, &self.form.act_insert.text, &self.form.act_insert.hint, &self.form.act_insert.shortcut, &self.form.act_insert.category, self.form.act_insert.image_index, self.form.act_insert.checked, &self.form.act_insert.dataset, &self.form.act_insert.dataset_operation);
@@ -1006,7 +1025,7 @@ impl App {
         self.ui.widget(id!(grid1_dim)).set_visible(cx, self.form.grid1.visible && !self.form.grid1.enabled);
         if !self.grid1_opened {
             self.grid1_opened = true;
-            let (source, columns) = match datagrid_sql::SqlSource::open_sqlite_table(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!("CARGO_MANIFEST_DIR")), &self.form.dst1.table) {
+            let (source, columns) = match datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!("CARGO_MANIFEST_DIR")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params) {
                 Ok(source) => {
                     let columns = crawrad_runtime::grid::GridColumn::from_schema_and_design(datagrid::RowSource::schema(&source), &[]);
                     (std::sync::Arc::new(source) as std::sync::Arc<dyn datagrid::RowSource>, columns)
@@ -1016,7 +1035,7 @@ impl App {
                     Vec::new(),
                 ),
             };
-            crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_source(cx, source, columns);
+            crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).read_again(cx, source, columns);
             crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_row_height(self.form.grid1.default_row_height as f64);
             crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_group_bar(cx, self.form.grid1.group_bar);
         }
@@ -1446,7 +1465,7 @@ impl Default for FormMain {
             base: FormBase::new("Contacts", 640.0, 480.0),
             sqlite1: portadb_crawrad::SqliteProvider::default(),
             conn1: portadb_crawrad::Connection { provider: "sqlite1".to_string(), url: "sqlite:contacts.db".to_string(), max_connections: 10, connect_timeout: 30000, connected: false },
-            dst1: portadb_crawrad::Dataset { connection: "conn1".to_string(), table: "contacts".to_string(), sql: "".to_string(), active: false },
+            dst1: portadb_crawrad::Dataset { connection: "conn1".to_string(), table: "contacts".to_string(), sql: "".to_string(), filter: "".to_string(), order_by: "".to_string(), active: false, auto_edit: true, ..Default::default() },
             acl1: ActionList { enabled: true, images: "".to_string() },
             act_insert: Action { visible: true, enabled: true, text: "Insert".to_string(), hint: "".to_string(), shortcut: Shortcut::NONE, category: "".to_string(), image_index: -1, checked: false, dataset: "dst1".to_string(), dataset_operation: "Insert".to_string() },
             act_post: Action { visible: true, enabled: true, text: "Save".to_string(), hint: "".to_string(), shortcut: Shortcut::NONE, category: "".to_string(), image_index: -1, checked: false, dataset: "dst1".to_string(), dataset_operation: "Post".to_string() },
@@ -1542,19 +1561,31 @@ impl MatchEvent for App {
         }
         // `btn_insert` runs `act_insert`
         if self.form.act_insert.enabled && self.ui.button(id!(btn_insert)).clicked(actions) {
-            let _ = self.dst1_adapter.as_ref().map(|adapter| adapter.insert());
+            let refused = self.dst1_adapter.as_ref().map(|adapter| adapter.insert()).and_then(Result::err);
+            if let Some(why) = refused {
+                self.dst1_error = Some(why);
+            }
         }
         // `btn_post` runs `act_post`
         if self.form.act_post.enabled && self.ui.button(id!(btn_post)).clicked(actions) {
-            let _ = self.dst1_adapter.as_ref().map(|adapter| adapter.post());
+            let refused = self.dst1_adapter.as_ref().map(|adapter| adapter.post()).and_then(Result::err);
+            if let Some(why) = refused {
+                self.dst1_error = Some(why);
+            }
         }
         // `btn_delete` runs `act_delete`
         if self.form.act_delete.enabled && self.ui.button(id!(btn_delete)).clicked(actions) {
-            let _ = self.dst1_adapter.as_ref().map(|adapter| adapter.delete());
+            let refused = self.dst1_adapter.as_ref().map(|adapter| adapter.delete()).and_then(Result::err);
+            if let Some(why) = refused {
+                self.dst1_error = Some(why);
+            }
         }
         // `btn_cancel` runs `act_cancel`
         if self.form.act_cancel.enabled && self.ui.button(id!(btn_cancel)).clicked(actions) {
-            let _ = self.dst1_adapter.as_ref().map(|adapter| adapter.cancel());
+            let refused = self.dst1_adapter.as_ref().map(|adapter| adapter.cancel()).and_then(Result::err);
+            if let Some(why) = refused {
+                self.dst1_error = Some(why);
+            }
         }
         self.sync_ui(cx);
     }
@@ -1569,8 +1600,8 @@ impl AppMain for App {
             self.sync_ui(cx);
         }
         if crawrad_runtime_makepad::dialogs::handle_dialog_key(cx, &self.ui.view(id!(crawrad_message_dialog)), event) {
-            // A key answered the dialog: run the action pass now, so a
-            // MessageDialog's answer reaches `modal_result`/`OnClose`
+            // An open box takes what the person does. Its answer: a
+            // MessageDialog's reaches `modal_result`/`OnClose` in this pass
             self.handle_actions(cx, &[]);
             return;
         }

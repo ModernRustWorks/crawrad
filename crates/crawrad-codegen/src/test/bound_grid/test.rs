@@ -81,7 +81,7 @@ fn makepad_writes_the_data_grid_and_opens_the_table_once() {
     ));
     assert!(code.contains("crawrad_runtime::grid::UnavailableSource::from_error(&e)"));
     assert!(code.contains(
-        "crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).set_source(cx, source, columns);"
+        "crawrad_runtime_makepad::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grid1)).read_again(cx, source, columns);"
     ));
 }
 
@@ -590,22 +590,26 @@ fn dataset_form(r: &Registry) -> Document {
 }
 
 #[test]
-fn a_grid_on_a_dataset_opens_the_dataset_query_in_both_targets() {
+fn a_grid_on_a_dataset_opens_the_dataset_in_both_targets() {
     let r = catalog();
     let doc = dataset_form(&r);
     let makepad = designer(&GeradorMakepad, &doc, &r);
     assert!(makepad.contains("grid1 = <CrawradDataGrid>"), "{makepad}");
     assert!(
         makepad.contains(
-            "datagrid_sql::SqlSource::open_sqlite_query(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.sql)"
+            "datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params)"
         ),
         "{makepad}"
     );
     assert!(!makepad.contains("open_sqlite_table"), "{makepad}");
+    assert!(
+        makepad.contains("if dst1_just_opened {\n            self.grid1_opened = false;"),
+        "the grid reads again with its dataset: {makepad}"
+    );
     let egui = designer(&GeradorRxp, &doc, &r);
     assert!(
         egui.contains(
-            "datagrid_sql::SqlSource::open_sqlite_query(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.dst1.sql)"
+            "datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.dst1.table, &self.dst1.sql, &self.dst1.filter, &self.dst1.order_by, &self.dst1.params)"
         ),
         "{egui}"
     );
@@ -613,7 +617,7 @@ fn a_grid_on_a_dataset_opens_the_dataset_query_in_both_targets() {
 }
 
 #[test]
-fn a_grid_on_a_table_mode_dataset_opens_the_dataset_table_in_both_targets() {
+fn a_grid_on_a_table_mode_dataset_opens_the_dataset_in_both_targets() {
     let r = catalog();
     let mut doc = dataset_form(&r);
     let dst = doc.node_mut("dst1").expect("the dataset");
@@ -624,7 +628,7 @@ fn a_grid_on_a_table_mode_dataset_opens_the_dataset_table_in_both_targets() {
     let makepad = designer(&GeradorMakepad, &doc, &r);
     assert!(
         makepad.contains(
-            "datagrid_sql::SqlSource::open_sqlite_table(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table)"
+            "datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params)"
         ),
         "{makepad}"
     );
@@ -632,7 +636,7 @@ fn a_grid_on_a_table_mode_dataset_opens_the_dataset_table_in_both_targets() {
     let egui = designer(&GeradorRxp, &doc, &r);
     assert!(
         egui.contains(
-            "datagrid_sql::SqlSource::open_sqlite_table(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.dst1.table)"
+            "datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.dst1.table, &self.dst1.sql, &self.dst1.filter, &self.dst1.order_by, &self.dst1.params)"
         ),
         "{egui}"
     );
@@ -665,82 +669,57 @@ fn grid_and_edit_form(r: &Registry) -> Document {
     d
 }
 
+/// On Makepad the grid reads the dataset's own records and goes by the record:
+/// the number of a row says nothing once the person sorts the grid.
 #[test]
-fn a_grid_on_an_active_dataset_moves_its_cursor_and_reloads_in_both_targets() {
+fn a_makepad_grid_stands_on_the_record_of_its_dataset() {
     let r = catalog();
-    let doc = grid_and_edit_form(&r);
-    for (code, reload, rec_no) in [
-        (
-            designer(&GeradorMakepad, &doc, &r),
-            "self.grid1_opened = false;",
-            "crawrad_data_grid(&self.ui, id!(grid1)).rec_no()",
-        ),
-        (
-            designer(&GeradorRxp, &doc, &r),
-            "self.grid1_rows = None;",
-            "self.grid1_rows.as_ref().map_or(0, |rows| rows.rec_no())",
-        ),
-    ] {
-        assert!(
-            code.contains("pub grid1_ds_seen: Option<(crawrad_binding::DatasetState, usize)>"),
-            "{code}"
-        );
-        assert!(
-            code.contains("if let Some(adapter) = self.dst1_adapter.as_ref()"),
-            "{code}"
-        );
-        assert!(code.contains(reload), "{code}");
-        assert!(code.contains(rec_no), "{code}");
-        assert!(
-            code.contains("adapter.collection().set_cursor(Some(row));"),
-            "{code}"
-        );
+    let table = grid_and_edit_form(&r);
+    let mut query = grid_and_edit_form(&r);
+    let dst = query.node_mut("dst1").expect("the dataset");
+    dst.props.insert(
+        "sql".to_string(),
+        Value::Str("SELECT * FROM contacts".into()),
+    );
+    for doc in [table, query] {
+        let code = designer(&GeradorMakepad, &doc, &r);
+        for line in [
+            // by its name alone: Makepad refuses a path as a field's type
+            "use crawrad_binding::GridFollow;",
+            "pub grid1_follow: GridFollow,",
+            "if let Some(source) = self.grid1_follow.rows(adapter) {",
+            "grid.read_again(cx, source, columns);",
+            "self.grid1_follow.row(adapter, grid.query().as_ref(), grid.rec_no())",
+            "grid.set_rec_no(cx, row);",
+        ] {
+            assert!(code.contains(line), "{line}\n{code}");
+        }
+        // The grid's own reading is only for a dataset that did not open.
+        let follows = code.find("self.grid1_follow.rows(adapter)").expect(&code);
+        let alone = code.find("if !self.grid1_opened {").expect(&code);
+        assert!(follows < alone, "{code}");
     }
 }
 
 #[test]
-fn a_reloaded_grid_stands_on_the_dataset_record_without_moving_it_in_both_targets() {
+fn an_egui_grid_on_an_active_dataset_moves_its_cursor_and_reloads() {
     let r = catalog();
-    let doc = grid_and_edit_form(&r);
-    for (code, set_row, pick_row) in [
-        (
-            designer(&GeradorMakepad, &doc, &r),
-            "crawrad_data_grid(&self.ui, id!(grid1)).set_rec_no(cx, row);",
-            "let row = crawrad_runtime_makepad",
-        ),
-        (
-            designer(&GeradorRxp, &doc, &r),
-            "if let Some(grid) = self.grid1_rows.as_mut() { grid.set_rec_no(row); }",
-            "let row = self.grid1_rows",
-        ),
+    let code = designer(&GeradorRxp, &grid_and_edit_form(&r), &r);
+    for line in [
+        "pub grid1_ds_seen: Option<(crawrad_binding::DatasetState, usize)>",
+        "if let Some(adapter) = self.dst1_adapter.as_ref()",
+        "self.grid1_rows = None;",
+        "self.grid1_rows.as_ref().map_or(0, |rows| rows.rec_no())",
+        "adapter.collection().set_cursor(Some(row));",
+        "if let Some(grid) = self.grid1_rows.as_mut() { grid.set_rec_no(row); }",
     ] {
-        // A reload forgets the row it saw, so the reopened grid restores it ...
-        let reload = code.find("self.grid1_rec_seen = None;").expect(&code);
-        let restore = code
-            .find("&& self.grid1_rec_seen.is_none() {")
-            .expect(&code);
-        assert!(reload < restore, "{code}");
-        // ... from the dataset cursor, clamped to the last row (after a Delete) ...
-        assert!(
-            code.contains(
-                "let row = rows.cursor().unwrap_or(0).min(rows.len().saturating_sub(1));"
-            ),
-            "{code}"
-        );
-        let set = code[restore..].find(set_row).expect(&code) + restore;
-        // ... and records it as seen, so the user-pick branch does not move the cursor again.
-        let seen = code[set..]
-            .find("self.grid1_rec_seen = Some(row);")
-            .expect(&code)
-            + set;
-        let pick = code[restore..].find(pick_row).expect(&code) + restore;
-        assert!(set < seen && seen < pick, "{code}");
-        assert!(!code.contains("self.grid1_rec_seen = Some(0);"), "{code}");
+        assert!(code.contains(line), "{line}\n{code}");
     }
 }
 
+/// Nothing else uses the dataset: the grid reads the database by itself.
 #[test]
-fn a_grid_on_a_query_dataset_does_not_follow_it() {
+fn a_grid_alone_on_its_dataset_has_nothing_to_follow() {
     let r = catalog();
     let doc = dataset_form(&r);
     for code in [
@@ -748,6 +727,7 @@ fn a_grid_on_a_query_dataset_does_not_follow_it() {
         designer(&GeradorRxp, &doc, &r),
     ] {
         assert!(!code.contains("grid1_ds_seen"), "{code}");
+        assert!(!code.contains("grid1_follow"), "{code}");
     }
 }
 
@@ -784,8 +764,8 @@ fn bound_grid_pushes_readonly_and_follows_dataset_can_modify_in_both_targets() {
         "Makepad dataset grid must preserve declared_readonly=true:\n{makepad_ds}"
     );
     assert!(
-        makepad_ds.contains("self.form.grid1.readonly = self.grid1_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.state().get().can_modify());"),
-        "Makepad dataset grid readonly must follow declared_readonly || !can_modify():\n{makepad_ds}"
+        makepad_ds.contains("self.form.grid1.readonly = self.grid1_declared_readonly || !self.dst1_adapter.as_ref().is_some_and(|adapter| adapter.takes_rows(self.form.dst1.auto_edit));"),
+        "Makepad dataset grid readonly must follow declared_readonly || !takes_rows():\n{makepad_ds}"
     );
     assert!(
         makepad_ds.contains("set_read_only(cx, self.form.grid1.readonly);"),

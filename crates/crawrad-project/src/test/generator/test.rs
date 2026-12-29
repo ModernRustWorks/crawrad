@@ -804,8 +804,12 @@ fn refresh_moves_a_stale_workspace_patch_to_the_current_one() {
     let expected = crawrad_codegen::dependencies::patch_makepad_platform_at(&root);
     assert!(!expected.is_empty(), "this checkout must vendor makepad");
     let after = read(&root.join("Cargo.toml"));
+    // The crate the project had no line for comes too, once.
+    assert!(expected.contains("makepad-draw"), "{expected}");
     assert!(after.contains(expected.trim_start()), "{after}");
     assert!(!after.contains("crawrad-visible"));
+    refresh_owned_dependencies(&member);
+    assert_eq!(read(&root.join("Cargo.toml")), after);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -912,6 +916,15 @@ fn missing_sibling_form_files_are_generated_without_touching_existing_user_file(
     let sentence2 = write(&root, plan2, &mut ());
     assert!(!refused(&sentence2), "unexpected refusal: {sentence2}");
     assert!(root.join("src/form_order.designer.rs").is_file());
+    assert_eq!(read(&root.join("src/form_order.rs")), custom_user);
+
+    // The code an older CrawRAD wrote for it gives way to today's.
+    let designer = root.join("src/form_order.designer.rs");
+    let today = read(&designer);
+    std::fs::write(&designer, "// written by an older version\n").expect("write the old one");
+    let plan = prepare(&root, &mut (), &doc, "meu_app", EmptyHandlers::Remove).expect("prepare");
+    write(&root, plan, &mut ());
+    assert_eq!(read(&designer), today);
     assert_eq!(read(&root.join("src/form_order.rs")), custom_user);
 
     let _ = std::fs::remove_dir_all(&root);

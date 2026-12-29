@@ -677,7 +677,6 @@ pub fn set_env_for_children(key: &str, value: &str) {
 
 #[cfg(feature = "full")]
 pub mod clipboard;
-#[cfg(feature = "full")]
 pub mod clock;
 #[cfg(feature = "full")]
 pub mod console;

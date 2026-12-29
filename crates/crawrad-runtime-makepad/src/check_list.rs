@@ -9,6 +9,7 @@
 //!
 //! [`CrawradListBox`]: crate::list::CrawradListBox
 
+use crate::parts::Closed;
 use makepad_widgets::*;
 
 use crate::press_travel::PressTravel;
@@ -96,6 +97,10 @@ pub enum CrawradCheckListBoxAction {
 pub struct CrawradCheckListBox {
     #[deref]
     view: View,
+    /// What a search from outside finds in here: nothing (`crate::parts`).
+    #[find]
+    #[rust]
+    parts: Closed,
     /// The text at the right end of a row.
     #[live]
     draw_detail: DrawText,

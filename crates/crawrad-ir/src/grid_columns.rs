@@ -4,6 +4,9 @@
 //! reads it to draw a bound grid and the generators write it into the app,
 //! where `crawrad_runtime::grid` turns it into the columns shown.
 
+use std::borrow::Cow;
+
+use crate::field::{FIELD_CLASS, FieldDisplay, FieldType};
 use crate::{Color, Document, Edges, Font, Node, Value};
 use crawrad_note::note;
 
@@ -111,10 +114,21 @@ impl ColumnSpec {
             _ => Edges::uniform(0.0),
         };
         let bool_prop = |n: &Node, key: &str| matches!(n.props.get(key), Some(Value::Bool(true)));
-        grid.children
+        let mut columns: Vec<Cow<'_, Node>> = grid
+            .children
             .iter()
             .filter_map(|id| doc.node(id))
             .filter(|n| n.class == GRID_COLUMN_CLASS)
+            .map(Cow::Borrowed)
+            .collect();
+        if columns.is_empty() {
+            columns = columns_of_fields(doc, grid)
+                .into_iter()
+                .map(Cow::Owned)
+                .collect();
+        }
+        columns
+            .iter()
             .map(|n| ColumnSpec {
                 field: text(n, "field"),
                 title: text(n, "title"),
@@ -270,6 +284,64 @@ impl ColumnSpec {
 
 #[note("grid-columns-grid-column-class")]
 pub const GRID_COLUMN_CLASS: &str = "GridColumn";
+
+/// The columns of a grid that has none of its own, over a dataset that keeps
+/// fields: one for each visible field, in their order, as the field shows itself.
+fn columns_of_fields(doc: &Document, grid: &Node) -> Vec<Node> {
+    let dataset = crate::design_rows::grid_binding(doc, grid).and_then(|b| b.dataset);
+    let fields = dataset.into_iter().flat_map(|dataset| &dataset.children);
+    fields
+        .filter_map(|id| doc.node(id))
+        .filter(|n| n.class == FIELD_CLASS)
+        .filter_map(|n| {
+            let shown = FieldDisplay::of(n);
+            let Some(Value::Str(field)) = n.props.get("field").filter(|_| !shown.hidden) else {
+                return None;
+            };
+            let field = field.trim();
+            if field.is_empty() {
+                return None;
+            }
+            let kind = match n.props.get("data_type") {
+                Some(Value::Enum(kind) | Value::Str(kind)) => FieldType::from_name(kind),
+                _ => None,
+            };
+            let kind = kind.unwrap_or(FieldType::Text);
+            let look = kind.column_look();
+            let title = match shown.label.as_str() {
+                "" => title_from_field(field),
+                label => label.to_string(),
+            };
+            let format = match shown.display_format.as_str() {
+                "" => look.display_format.unwrap_or_default().to_string(),
+                format => format.to_string(),
+            };
+            let side = if look.right_aligned {
+                "taRightJustify"
+            } else {
+                "taLeftJustify"
+            };
+            let renderer = if look.check_box {
+                "crCheckBox"
+            } else {
+                "crText"
+            };
+            Some(
+                Node::new(&n.id, GRID_COLUMN_CLASS)
+                    .with_prop("field", Value::Str(field.to_string()))
+                    .with_prop("title", Value::Str(title))
+                    .with_prop("field_type", Value::Str(kind.name().to_uppercase()))
+                    .with_prop("alignment", Value::Enum(side.into()))
+                    .with_prop("title_alignment", Value::Enum(side.into()))
+                    .with_prop("width", Value::Int(look.width.unwrap_or(0)))
+                    .with_prop("display_format", Value::Str(format))
+                    .with_prop("renderer", Value::Enum(renderer.into()))
+                    .with_prop("edit_mask", Value::Str(shown.edit_mask))
+                    .with_prop("readonly", Value::Bool(shown.read_only)),
+            )
+        })
+        .collect()
+}
 
 #[note("grid-columns-title-from-field")]
 pub fn title_from_field(field: &str) -> String {

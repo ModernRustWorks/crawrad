@@ -2452,6 +2452,7 @@ live_design! {
                     width: Fill, height: 44
                     margin: 0.0
                     padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 26.0 }
+                    empty_text: ""
                     text: "01/01/2000"
                 }
                 date_time_picker1_icon = <View> {
@@ -4426,8 +4427,8 @@ impl AppMain for App {
             self.sync_ui(cx);
         }
         if crawrad_runtime_makepad::dialogs::handle_dialog_key(cx, &self.ui.view(id!(crawrad_message_dialog)), event) {
-            // A key answered the dialog: run the action pass now, so a
-            // MessageDialog's answer reaches `modal_result`/`OnClose`
+            // An open box takes what the person does. Its answer: a
+            // MessageDialog's reaches `modal_result`/`OnClose` in this pass
             self.handle_actions(cx, &[]);
             return;
         }

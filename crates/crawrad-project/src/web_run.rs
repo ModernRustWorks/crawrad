@@ -284,8 +284,37 @@ pub const PUBLISH_MARKER: &str = ".crawrad-web-publish";
 /// publish of ours wrote.
 #[note("web-run-clear-destination")]
 pub fn clear_destination(into: &Path) -> Result<(), String> {
-    if !into.exists() {
+    if !check_destination(into)? {
         return Ok(());
+    }
+    // Renamed first: with a program of it running nothing is lost, and not half of it
+    let mut old = into.as_os_str().to_os_string();
+    old.push(".old");
+    let old = PathBuf::from(old);
+    let refused = |e: std::io::Error| {
+        format!(
+            "cannot clear {}: {e}. Close what is open in it and publish again.",
+            into.display()
+        )
+    };
+    if old.exists() && check_destination(&old)? {
+        std::fs::remove_dir_all(&old).map_err(refused)?;
+    }
+    std::fs::rename(into, &old).map_err(refused)?;
+    std::fs::remove_dir_all(&old).map_err(refused)
+}
+
+/// Whether `into` has a publish of ours in it, to be emptied. It changes nothing: a
+/// publish asks before it builds and empties only after, so a build that fails leaves
+/// the last good one where it was.
+///
+/// # Errors
+///
+/// When the path is a file, and when the folder holds something that no publish of ours
+/// wrote.
+pub(crate) fn check_destination(into: &Path) -> Result<bool, String> {
+    if !into.exists() {
+        return Ok(false);
     }
     if !into.is_dir() {
         return Err(format!("{} is a file, not a folder", into.display()));
@@ -294,12 +323,8 @@ pub fn clear_destination(into: &Path) -> Result<(), String> {
     let empty = std::fs::read_dir(into)
         .map(|mut d| d.next().is_none())
         .unwrap_or(false);
-    if ours {
-        return std::fs::remove_dir_all(into)
-            .map_err(|e| format!("cannot clear {}: {e}", into.display()));
-    }
-    if empty {
-        return Ok(());
+    if ours || empty {
+        return Ok(ours);
     }
     Err(format!(
         "{} already holds something CrawRAD did not publish. Move it elsewhere, or choose \
@@ -322,8 +347,9 @@ pub fn publish_watched(
     watch: &mut dyn FnMut(Step<'_>),
     stopped: &dyn Fn() -> bool,
 ) -> Result<PathBuf, String> {
-    clear_destination(into)?;
+    check_destination(into)?;
     let built = build_package_watched(root, package, watch, stopped)?;
+    clear_destination(into)?;
     watch(Step::Stage {
         action: "Publishing",
         what: &format!("{package} to {}", into.display()),

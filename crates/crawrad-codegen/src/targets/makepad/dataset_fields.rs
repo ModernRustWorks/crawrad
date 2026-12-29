@@ -101,6 +101,7 @@ pub fn type_code(
          pub struct {name} {{\n\
          \x20   pub dataset: {inner},\n\
          {members}\
+         \x20   adapter: Option<crawrad_binding::DatasetAdapter>,\n\
          }}\n\
          \n\
          impl {name} {{\n\
@@ -108,12 +109,20 @@ pub fn type_code(
          \x20       Self {{\n\
          \x20           dataset,\n\
          {built}\
+         \x20           adapter: None,\n\
          \x20       }}\n\
          \x20   }}\n\
          \n\
          \x20   /// Follows the dataset's current record, once it is open.\n\
          \x20   pub fn attach(&mut self, adapter: &crawrad_binding::DatasetAdapter) {{\n\
          {attached}\
+         \x20       self.adapter = Some(adapter.clone());\n\
+         \x20   }}\n\
+         \n\
+         \x20   /// Every record the dataset shows, as `row[\"column\"]` texts.\n\
+         \x20   pub fn rows(&self) -> Vec<crawrad_binding::DataRecord> {{\n\
+         \x20       let rows = self.adapter.as_ref().map(|adapter| adapter.collection());\n\
+         \x20       rows.map(|rows| rows.window(0, rows.len())).unwrap_or_default()\n\
          \x20   }}\n\
          }}\n\
          \n\

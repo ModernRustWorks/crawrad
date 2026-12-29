@@ -160,24 +160,26 @@ impl Drop for RunSlot {
     }
 }
 
-/// Runs `cargo check` in the workspace root.
+/// Runs `cargo check` in the project.
 pub fn check_in_project(root: Option<PathBuf>) -> Answer {
     in_project(root, cargo_tool::check)
 }
 
-/// Runs `cargo build` in the workspace root.
+/// Runs `cargo build` in the project.
 pub fn build_in_project(root: Option<PathBuf>, args: &Value) -> Answer {
     in_project(root, |d| cargo_tool::build(d, args))
 }
 
-/// Extracts diagnostics from the workspace root.
+/// Extracts diagnostics from the project.
 pub fn diagnostics_in_project(root: Option<PathBuf>) -> Answer {
     in_project(root, cargo_tool::diagnostics)
 }
 
 /// Dispatches build verification, full build, and diagnostics tools. `root`
-/// is where cargo runs: the workspace's, so the active project
-/// (`default-members`) is what gets built.
+/// is where cargo runs: the folder of the project `project.info` calls the active
+/// member, the one Run works on. In the workspace's folder cargo builds its
+/// `default-members`, which may be another project: the answer was a success
+/// while the project in front did not compile (#538).
 pub fn dispatch_build(name: &str, root: Option<PathBuf>, args: &Value) -> Option<Answer> {
     match name {
         "build.check" => Some(check_in_project(root)),

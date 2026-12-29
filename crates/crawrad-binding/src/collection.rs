@@ -324,6 +324,42 @@ impl<T: Clone + Send + Sync + 'static> CollectionBinding<T> {
         }
     }
 
+    /// The items and the cursor in one step: nobody reads one without the other.
+    /// Says whether the items are others; the same ones only move the cursor.
+    pub(crate) fn reset_at(&self, items: Vec<T>, cursor: Option<usize>) -> bool
+    where
+        T: PartialEq,
+    {
+        let (cursor, listeners) = {
+            let mut guard = self.inner.lock().expect("collection mutex poisoned");
+            if guard.items == items {
+                drop(guard);
+                self.set_cursor(cursor);
+                return false;
+            }
+            guard.items = items;
+            guard.cursor = cursor.filter(|i| *i < guard.items.len());
+            let changed: Vec<_> = guard
+                .change_listeners
+                .iter()
+                .map(|(_, l)| l.clone())
+                .collect();
+            let moved: Vec<_> = guard
+                .cursor_listeners
+                .iter()
+                .map(|(_, l)| l.clone())
+                .collect();
+            (guard.cursor, (changed, moved))
+        };
+        for listener in listeners.0 {
+            listener(&CollectionChange::Reset);
+        }
+        for listener in listeners.1 {
+            listener(cursor);
+        }
+        true
+    }
+
     #[note("collection-collectionbinding-on-cursor-changed")]
     pub fn on_cursor_changed(
         &self,

@@ -80,8 +80,7 @@ impl IdeApp {
             }
             Some(TranslationsAction::AddLanguage) => panel.toggle_add_card(cx),
             Some(TranslationsAction::Commit { key, lang, text }) => {
-                let code = self.workbook().1.code(lang).map(str::to_string);
-                if let Some(code) = code {
+                if let Some(code) = self.workbook().1.code(lang).map(str::to_string) {
                     let _ = self.strings_set(cx, &key, &code, &text);
                 }
             }
@@ -145,7 +144,8 @@ impl IdeApp {
             .source(key)
             .ok_or_else(|| format!("Unknown key '{key}'"))?;
         locales::set_entry(&root, lang, &from.key, text, &from.text)?;
-        self.paint_translations(cx);
+        self.translations_rev = u64::MAX;
+        self.check_translations(cx);
         Ok(format!("Translation for '{key}' in '{lang}' set."))
     }
 }

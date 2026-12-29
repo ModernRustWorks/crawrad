@@ -103,11 +103,22 @@ fn the_row_is_scrolled_wholly_into_view_only_when_it_is_out() {
 
 #[test]
 fn the_error_box_goes_over_the_cell_when_there_is_no_room_below() {
-    assert_eq!(error_box_top(10.0, 24.0, 200.0), 35.0);
-    assert_eq!(
-        error_box_top(72.0, 24.0, 100.0),
-        72.0 - 1.0 - ERROR_BOX_HEIGHT
+    assert_eq!(error_box_top(10.0, 24.0, 24.0, 200.0), 35.0);
+    assert_eq!(error_box_top(72.0, 24.0, 38.0, 100.0), 33.0);
+}
+
+/// A narrow grid shows the whole message, in as many lines as it takes.
+#[test]
+fn the_error_box_grows_with_its_message() {
+    let one_line = error_box_size("too long", 80.0, 600.0);
+    assert_eq!(one_line, (ERROR_BOX_WIDTH, 24.0));
+    let (w, h) = error_box_size(
+        "unique constraint violation: UNIQUE accounts.name",
+        80.0,
+        200.0,
     );
+    assert_eq!(w, 200.0);
+    assert!(h > one_line.1);
 }
 
 #[test]
@@ -194,4 +205,14 @@ fn a_first_row_past_the_end_moves_back_into_range() {
     assert_eq!(first_in_range(8, 8), Some(7));
     assert_eq!(first_in_range(3, 8), None, "inside the range it stays");
     assert_eq!(first_in_range(4, 0), None, "an empty list draws nothing");
+}
+
+/// Esc undoes the row being changed before it closes the form, and a grid that is
+/// gone holds it once at most.
+#[test]
+fn escape_is_the_grids_while_a_row_is_changed() {
+    assert!(!takes_escape());
+    UNDOES.set(true);
+    assert!(takes_escape());
+    assert!(!takes_escape(), "nobody said it again");
 }
