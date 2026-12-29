@@ -3974,15 +3974,12 @@ impl MatchEvent for App {
             let mut reqs = crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).text_requests();
             if !reqs.is_empty() {
                 for req in &mut reqs {
-                    match req.field.as_str() {
-                        "minutes" => {
-                            let stored = req.row.get("minutes").unwrap_or_default();
-                            if let Ok(value) = self.form.ds_entries.minutes.descriptor().parse(stored) {
-                                req.text = stored.to_string();
-                                self.form.write_time(&value, &mut req.text);
-                            }
+                    if req.field == "minutes" {
+                        let stored = req.row.get("minutes").unwrap_or_default();
+                        if let Ok(value) = self.form.ds_entries.minutes.descriptor().parse(stored) {
+                            req.text = stored.to_string();
+                            self.form.write_time(&value, &mut req.text);
                         }
-                        _ => {}
                     }
                 }
                 crawrad_runtime_makepad::data_grid::CrawradDataGridWidgetRefExt::crawrad_data_grid(&self.ui, id!(grd_entries)).set_texts(cx, reqs);

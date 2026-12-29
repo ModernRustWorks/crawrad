@@ -214,23 +214,22 @@ fn bound(
             hooks_code.push_str("            let pending_btn = rows.pending_button();\n");
         }
         if has_get {
-            let mut get_arms = String::new();
+            let mut get_arms = Vec::new();
             for h in &handlers {
                 if let Some(on_get) = &h.on_get_text {
                     let h_ident = identificador(on_get).unwrap_or_else(|_| on_get.clone());
                     let field_name = &h.field;
-                    get_arms.push_str(&format!(
-                        "                    \"{field_name}\" => self.{h_ident}(&req.row, &mut req.text),\n"
+                    get_arms.push((
+                        field_name.clone(),
+                        format!("self.{h_ident}(&req.row, &mut req.text);"),
                     ));
                 }
             }
+            let get_arms = crate::targets::shared::for_each_column(20, "req", &get_arms);
             hooks_code.push_str(&format!(
                 "            if !reqs.is_empty() {{\n\
                  \x20               for req in &mut reqs {{\n\
-                 \x20                   match req.field.as_str() {{\n\
                  {get_arms}\
-                 \x20                       _ => {{}}\n\
-                 \x20                   }}\n\
                  \x20               }}\n\
                  \x20               if let Some(rows) = self.{nome}_rows.as_mut() {{\n\
                  \x20                   rows.set_texts(reqs);\n\
@@ -239,23 +238,22 @@ fn bound(
             ));
         }
         if has_draw {
-            let mut draw_arms = String::new();
+            let mut draw_arms = Vec::new();
             for h in &handlers {
                 if let Some(on_draw) = &h.on_draw_cell {
                     let h_ident = identificador(on_draw).unwrap_or_else(|_| on_draw.clone());
                     let field_name = &h.field;
-                    draw_arms.push_str(&format!(
-                        "                    \"{field_name}\" => self.{h_ident}(&req.row, &mut req.style),\n"
+                    draw_arms.push((
+                        field_name.clone(),
+                        format!("self.{h_ident}(&req.row, &mut req.style);"),
                     ));
                 }
             }
+            let draw_arms = crate::targets::shared::for_each_column(20, "req", &draw_arms);
             hooks_code.push_str(&format!(
                 "            if !style_reqs.is_empty() {{\n\
                  \x20               for req in &mut style_reqs {{\n\
-                 \x20                   match req.field.as_str() {{\n\
                  {draw_arms}\
-                 \x20                       _ => {{}}\n\
-                 \x20                   }}\n\
                  \x20               }}\n\
                  \x20               if let Some(rows) = self.{nome}_rows.as_mut() {{\n\
                  \x20                   rows.set_styles(style_reqs);\n\
@@ -264,35 +262,29 @@ fn bound(
             ));
         }
         if has_check {
-            let mut check_arms = String::new();
+            let mut check_arms = Vec::new();
             for h in &handlers {
                 if h.on_set_text.is_some() || h.on_validate.is_some() {
                     let field_name = &h.field;
                     let mut body = String::new();
                     if let Some(on_set) = &h.on_set_text {
                         let set_ident = identificador(on_set).unwrap_or_else(|_| on_set.clone());
-                        body.push_str(&format!(
-                            "                        self.{set_ident}(&check.row, &mut cell.text);\n"
-                        ));
+                        body.push_str(&format!("self.{set_ident}(&check.row, &mut cell.text);\n"));
                     }
                     if let Some(on_val) = &h.on_validate {
                         let val_ident = identificador(on_val).unwrap_or_else(|_| on_val.clone());
                         body.push_str(&format!(
-                            "                        self.{val_ident}(&check.row, &cell.text, &mut cell.error);\n"
+                            "self.{val_ident}(&check.row, &cell.text, &mut cell.error);\n"
                         ));
                     }
-                    check_arms.push_str(&format!(
-                        "                    \"{field_name}\" => {{\n{body}                    }}\n"
-                    ));
+                    check_arms.push((field_name.clone(), body));
                 }
             }
+            let check_arms = crate::targets::shared::for_each_column(20, "cell", &check_arms);
             hooks_code.push_str(&format!(
                 "            if let Some(mut check) = pending {{\n\
                  \x20               for cell in &mut check.cells {{\n\
-                 \x20                   match cell.field.as_str() {{\n\
                  {check_arms}\
-                 \x20                       _ => {{}}\n\
-                 \x20                   }}\n\
                  \x20               }}\n\
                  \x20               if let Some(rows) = self.{nome}_rows.as_mut() {{\n\
                  \x20                   rows.resolve_check(check);\n\
@@ -301,22 +293,21 @@ fn bound(
             ));
         }
         if has_button {
-            let mut btn_arms = String::new();
+            let mut btn_arms = Vec::new();
             for h in &handlers {
                 if let Some(on_btn) = &h.on_button_click {
                     let btn_ident = identificador(on_btn).unwrap_or_else(|_| on_btn.clone());
                     let field_name = &h.field;
-                    btn_arms.push_str(&format!(
-                        "                    \"{field_name}\" => self.{btn_ident}(&req.row, &mut req.text),\n"
+                    btn_arms.push((
+                        field_name.clone(),
+                        format!("self.{btn_ident}(&req.row, &mut req.text);"),
                     ));
                 }
             }
+            let btn_arms = crate::targets::shared::for_each_column(16, "req", &btn_arms);
             hooks_code.push_str(&format!(
                 "            if let Some(mut req) = pending_btn {{\n\
-                 \x20               match req.field.as_str() {{\n\
                  {btn_arms}\
-                 \x20                   _ => {{}}\n\
-                 \x20               }}\n\
                  \x20               if let Some(rows) = self.{nome}_rows.as_mut() {{\n\
                  \x20                   rows.button_done(req);\n\
                  \x20               }}\n\

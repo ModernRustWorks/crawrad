@@ -1180,6 +1180,26 @@ pub(crate) fn form_data_addition(form: &str, form_type: &str) -> crate::Adicao {
     }
 }
 
+/// What is done for each column of a grid, `indent` spaces in: a `match` on the
+/// field of `on`, or the `if` that clippy asks for when a single column has it.
+pub fn for_each_column(indent: usize, on: &str, columns: &[(String, String)]) -> String {
+    let pad = " ".repeat(indent);
+    let body = |code: &str, more: usize| -> String {
+        let pad = " ".repeat(indent + more);
+        code.lines().map(|line| format!("{pad}{line}\n")).collect()
+    };
+    if let [(column, code)] = columns {
+        let code = body(code, 4);
+        return format!("{pad}if {on}.field == \"{column}\" {{\n{code}{pad}}}\n");
+    }
+    let mut out = format!("{pad}match {on}.field.as_str() {{\n");
+    for (column, code) in columns {
+        let code = body(code, 8);
+        out.push_str(&format!("{pad}    \"{column}\" => {{\n{code}{pad}    }}\n"));
+    }
+    out + &format!("{pad}    _ => {{}}\n{pad}}}\n")
+}
+
 /// `match {on} { arms, _ => {} }`, `indent` spaces in, or the `if let` that clippy
 /// asks for when there is a single arm. Each arm ends with a `}` alone in its line.
 pub fn match_or_if_let(indent: usize, on: &str, arms: &str) -> String {
