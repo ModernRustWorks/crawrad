@@ -86,15 +86,13 @@ fn eval_first(cx: &Cx<'_>, paths: &[&str], base: &str) -> Option<String> {
 }
 
 /// The address kept at one of `paths` inside `var`: read from the program's memory by
-/// the layout of its type, or asked of the adapter, which on macOS answers every member
-/// of a `String` but this one.
+/// the layout of its type, or asked of the adapter.
 fn pointer_at(var: &Variable, cx: &Cx<'_>, inside: &str, paths: &[&str]) -> Option<u64> {
     let kept = |path: &str| -> Option<u64> {
         let index = cx.index?;
         let (ty, _) = index.by_name(var.type_name.as_deref()?)?;
         let path = layout::at(path, inside);
-        let members: Vec<&str> = path.split('.').filter(|m| *m != "{}").collect();
-        let (offset, _) = index.member_path(ty, &members)?;
+        let (offset, _) = index.member_path(ty, &layout::members(&path))?;
         let at = address(var.memory_reference.as_deref()?)?.checked_add(offset)?;
         let bytes = cx.src.read_memory(&format!("0x{at:x}"), 8).ok()?;
         Some(u64::from_le_bytes(bytes.try_into().ok()?))

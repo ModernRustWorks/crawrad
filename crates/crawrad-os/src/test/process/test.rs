@@ -760,3 +760,41 @@ fn a_call_says_which_target_it_builds_for() {
         None
     );
 }
+
+/// The debugger needs the variables in the program: complete debug information is asked for,
+/// except where the project, or who opened the IDE, chose how much there is.
+#[test]
+fn a_debug_build_asks_for_complete_debug_information() {
+    for chosen in [
+        "[profile.dev]\nopt-level = 1\ndebug = 1\n",
+        "[ profile.dev ] # ours\ndebug=\"line-tables-only\"",
+        "[profile]\ndev.debug = false",
+        "profile.dev.debug = 0\n[package]\nname = \"a\"",
+    ] {
+        assert!(chooses_dev_debug(chosen), "{chosen}");
+    }
+    for silent in [
+        "",
+        "[package]\nname = \"debug\"",
+        "[profile.dev]\ndebug-assertions = true\n# debug = 1",
+        "[profile.release]\ndebug = true",
+        "[profile.dev.package.\"*\"]\ndebug = 0",
+    ] {
+        assert!(!chooses_dev_debug(silent), "{silent}");
+    }
+
+    if std::env::var_os(DEV_DEBUG).is_some() {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("crawrad-dev-debug-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a folder for the manifest");
+    let asked = |manifest: &str| {
+        std::fs::write(dir.join("Cargo.toml"), manifest).expect("the manifest is written");
+        let cmd = CargoCall::build("app", &dir).command();
+        let mut env = cmd.get_envs();
+        env.any(|(key, value)| key == DEV_DEBUG && value.is_some_and(|v| v == "full"))
+    };
+    let (silent, chosen) = (asked("[workspace]"), asked("[profile.dev]\ndebug = 1"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(silent && !chosen, "silent {silent}, chosen {chosen}");
+}

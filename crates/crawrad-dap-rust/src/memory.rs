@@ -8,6 +8,7 @@
 use crawrad_dap::ValueSource;
 
 use crate::dwarf::{BaseEncoding, Kind, TypeId, TypeIndex};
+use crate::layout;
 use crate::types;
 use crate::{MAX_ELEMENTS, MAX_STRING_BYTES};
 use crawrad_note::note;
@@ -63,12 +64,7 @@ pub fn from_bytes(
             let name = t.name.as_str();
             if types::is_string(name) {
                 let len = uint(field(index, ty, bytes, &["vec", "len"])?);
-                let ptr = uint(field(
-                    index,
-                    ty,
-                    bytes,
-                    &["vec", "buf", "inner", "ptr", "pointer", "pointer"],
-                )?);
+                let ptr = buffer(index, ty, bytes, layout::STRING_VEC)?;
                 return utf8(src, ptr, len);
             }
             if types::is_str(name) {
@@ -78,12 +74,7 @@ pub fn from_bytes(
             }
             if let Some(elem) = types::vec_element(name) {
                 let len = uint(field(index, ty, bytes, &["len"])?);
-                let ptr = uint(field(
-                    index,
-                    ty,
-                    bytes,
-                    &["buf", "inner", "ptr", "pointer", "pointer"],
-                )?);
+                let ptr = buffer(index, ty, bytes, "{}")?;
                 return vec_at(index, elem, ptr, len, src, depth).or_else(|| {
                     let n = if len == 1 {
                         "1 item".into()
@@ -136,6 +127,14 @@ pub fn from_bytes(
         }
         Kind::Other => None,
     }
+}
+
+/// Where the elements of the `Vec` that is at `inside` are, in any layout known.
+fn buffer(index: &TypeIndex, ty: TypeId, bytes: &[u8], inside: &str) -> Option<u64> {
+    layout::VEC_PTR.iter().find_map(|path| {
+        let path = layout::at(path, inside);
+        field(index, ty, bytes, &layout::members(&path)).map(uint)
+    })
 }
 
 #[note("memory-field")]

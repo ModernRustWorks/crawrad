@@ -87,6 +87,11 @@ const U64: usize = 23;
 const UNIT: usize = 25;
 
 fn index() -> TypeIndex {
+    index_of(UNIQUE)
+}
+
+/// The types when `RawVecInner` keeps its pointer in a `ptr`.
+fn index_of(ptr: usize) -> TypeIndex {
     TypeIndex::from_types(vec![
         base("u8", 1, BaseEncoding::Unsigned),
         base("usize", 8, BaseEncoding::Unsigned),
@@ -109,7 +114,7 @@ fn index() -> TypeIndex {
         st(
             "alloc::raw_vec::RawVecInner<alloc::alloc::Global>",
             16,
-            vec![m("ptr", 8, UNIQUE), m("cap", 0, USIZE)],
+            vec![m("ptr", 8, ptr), m("cap", 0, USIZE)],
         ),
         st(
             "alloc::raw_vec::RawVec<u8, alloc::alloc::Global>",
@@ -554,8 +559,8 @@ fn a_vec_whose_elements_cannot_be_read_leaves_the_count_to_the_caller() {
     );
 }
 
-/// What the adapter answers on macOS (measured on 29/12/2026): how long a buffer is and
-/// where the variable is, never where the buffer is.
+/// An adapter that says how long a buffer is and where the variable is, but not where the
+/// buffer is: what it answers when the library moved the pointer (29/12/2026).
 struct OnlyLengths(Memory);
 
 impl ValueSource for OnlyLengths {
@@ -593,8 +598,37 @@ fn a_string_is_shown_when_the_adapter_does_not_say_where_its_letters_are() {
         evaluate_name: Some("name".into()),
         memory_reference: Some("0x16FDF5308".into()),
     };
-    let (src, index) = (OnlyLengths(memory), index());
-    let shown = |index| crate::render::present(&name, &crate::render::Cx { src: &src, index }, 3);
-    assert_eq!(shown(Some(&index)).as_deref(), Some("\"Ana\""));
-    assert_eq!(shown(None), None, "without the layout there is no guess");
+    let src = OnlyLengths(memory);
+    for ptr in [UNIQUE, NONNULL] {
+        let index = index_of(ptr);
+        let shown = crate::render::Cx {
+            src: &src,
+            index: Some(&index),
+        };
+        let shown = crate::render::present(&name, &shown, 3);
+        assert_eq!(shown.as_deref(), Some("\"Ana\""));
+    }
+    let without = crate::render::Cx {
+        src: &src,
+        index: None,
+    };
+    let shown = crate::render::present(&name, &without, 3);
+    assert_eq!(shown, None, "without the layout there is no guess");
+}
+
+/// The elements of a `Vec<String>`, one buffer inside the other, in both layouts.
+#[test]
+fn a_vec_of_strings_is_read_in_the_layouts_with_and_without_unique() {
+    for ptr in [UNIQUE, NONNULL] {
+        let words = |at: u64, len: u64| [4u64, at, len].map(u64::to_le_bytes).concat();
+        let mut memory = Memory::default();
+        memory.put(0x100, &words(0x200, 1));
+        memory.put(0x200, &words(0x300, 3));
+        memory.put(0x300, b"Ana");
+        let index = index_of(ptr);
+        let name = "alloc::vec::Vec<alloc::string::String, alloc::alloc::Global>";
+        let (ty, _) = index.by_name(name).expect("in the index");
+        let shown = memory::at(&index, ty, 0x100, &memory, 3);
+        assert_eq!(shown.as_deref(), Some("[\"Ana\"]"));
+    }
 }
