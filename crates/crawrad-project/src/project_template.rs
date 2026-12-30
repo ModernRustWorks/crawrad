@@ -306,6 +306,22 @@ pub const TEMPLATES: &[TemplateDef] = &[
         families: &[PlatformFamily::Desktop],
         options: crate::blockchain_template::BLOCKCHAIN_OPTIONS,
     },
+    TemplateDef {
+        id: "cuda",
+        name: "GPU with CUDA",
+        subtitle: "The same picture, by the processor and by the graphics card.",
+        icon: "⚡",
+        categories: &[TemplateCategory::Examples],
+        base_type: ProjectType::Gui,
+        platforms_badge: "⊞ 🐧",
+        platforms_detail: "⊞ Windows    🐧 Linux",
+        description: "A program that uses an NVIDIA card: it draws the Mandelbrot figure with all the cores of the processor and with the card, compares the two point by point, and shows the time each one took. You write the part of the card in a short kernel.cu. With the CUDA Toolkit your changes are translated when the program runs; with only the driver, the translation that comes with it runs; with no card, the processor does it all.",
+        supports_framework: false,
+        tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n└── src/\n    ├── form_main/\n    │   ├── compute/\n    │   │   ├── card.rs\n    │   │   ├── kernel.cu\n    │   │   ├── kernel.ptx\n    │   │   ├── mod.rs\n    │   │   └── processor.rs\n    │   ├── lab.rs\n    │   └── view.rs\n    ├── form_main.crawform\n    ├── form_main.designer.rs\n    ├── form_main.rs\n    ├── main.rs\n    └── test/\n        ├── compute/\n        │   └── test.rs\n        └── lab/\n            └── test.rs",
+        app_icon: true,
+        families: &[PlatformFamily::Desktop],
+        options: &[],
+    },
 ];
 
 /// What the New Project dialog says in place of the framework list.
@@ -665,16 +681,14 @@ fn write_package(
             crate::racer_template::racer_game(&options.answers).write(folder, name, &manifest)?;
         }
         "blockchain" => {
-            let makepad = crawrad_codegen::AlvoGerador::Makepad;
-            let crates = crate::blockchain_template::crates();
-            let toml = crawrad_codegen::dependencias::cargo_toml_at(
-                folder, name, makepad, true, false, &crates,
-            );
-            write_file(folder, "Cargo.toml", toml)?;
-            let main_rs = crawrad_codegen::scaffold::scaffold_main_rs(makepad, name, template_id);
-            write_file(folder, "src/main.rs", main_rs)?;
-            crate::blockchain_template::write(folder, &title, &options.answers)?;
+            crate::blockchain_template::blockchain(&options.answers).write(
+                folder,
+                name,
+                template_id,
+                &title,
+            )?;
         }
+        "cuda" => crate::cuda_template::cuda().write(folder, name, template_id, &title)?,
         _ => {
             // gui_app, custom_template, and any fallback
             let toml = manifest(options.framework, true, options.use_binding);

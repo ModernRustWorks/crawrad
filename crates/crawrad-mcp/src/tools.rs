@@ -118,7 +118,7 @@ pub fn build_tools_list_with_registry(
     // 6. Project creation tool
     list.push(ToolDefinition {
         name: "project.create".to_string(),
-        description: "Create a new CrawRAD project from template: gui_app, console_app, library_crate, wasm_app, multi_platform_app, mobile_app, multiwindow_app, package_plugin, custom_template, game_app, game_pong, game_racer, blockchain".to_string(),
+        description: "Create a new CrawRAD project from template: gui_app, console_app, library_crate, wasm_app, multi_platform_app, mobile_app, multiwindow_app, package_plugin, custom_template, game_app, game_pong, game_racer, blockchain, cuda".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -132,7 +132,7 @@ pub fn build_tools_list_with_registry(
                 },
                 "template": {
                     "type": "string",
-                    "description": "Template ID: 'gui_app', 'console_app', 'library_crate', 'wasm_app', 'multi_platform_app', 'mobile_app', 'multiwindow_app', 'package_plugin', 'custom_template', 'game_app', 'game_pong', 'game_racer', or 'blockchain'"
+                    "description": "Template ID: 'gui_app', 'console_app', 'library_crate', 'wasm_app', 'multi_platform_app', 'mobile_app', 'multiwindow_app', 'package_plugin', 'custom_template', 'game_app', 'game_pong', 'game_racer', 'blockchain', or 'cuda'"
                 },
                 "git_init": {
                     "type": "boolean",
@@ -1165,12 +1165,16 @@ pub fn build_tools_list_with_registry(
             "properties": {
                 "crate_name": {
                     "type": "string",
-                    "description": "Name of the crate to add (e.g. 'serde', 'tokio')"
+                    "description": "Name of the crate to add (e.g. 'serde', 'tokio'), with its version after an @ when it matters ('serde@1.0.200')"
                 },
                 "features": {
                     "type": "array",
                     "items": { "type": "string" },
                     "description": "Optional list of features to enable"
+                },
+                "default_features": {
+                    "type": "boolean",
+                    "description": "Whether the crate's default features are enabled (default: true)"
                 },
                 "dev": {
                     "type": "boolean",

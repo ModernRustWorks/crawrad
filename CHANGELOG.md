@@ -2,6 +2,15 @@
 
 Notable changes to CrawRAD. Each entry links the issue that tracks it.
 
+## Unreleased
+
+- **New Project > Examples > Blockchain**: a small working chain to read and to change, with
+  a screen where you mine, pay and cheat, and see how the chain finds out (#163).
+- **New Project > Examples > GPU with CUDA**: the same picture by the processor and by an
+  NVIDIA card, compared point by point and timed. It builds and runs with no card too (#162).
+- `project.add_dependency` says why Cargo refused a crate, and can leave its default features
+  out (#162).
+
 ## 1.0.0 — draw the screen, write the Rust, publish the program
 
 The first version meant for real work. Before it was called 1.0, finished programs

@@ -347,6 +347,9 @@ pub fn add_dependency(dir: &Path, crate_name: &str, args: &Value) -> Ran {
     if args.get("dev").and_then(Value::as_bool) == Some(true) {
         argv.push("--dev");
     }
+    if args.get("default_features").and_then(Value::as_bool) == Some(false) {
+        argv.push("--no-default-features");
+    }
     let out = cargo(dir, &argv).map_err(|e| format!("Failed to run cargo add: {e}"))?;
     let success = out.status.success();
     let answer = json!({
@@ -355,7 +358,14 @@ pub fn add_dependency(dir: &Path, crate_name: &str, args: &Value) -> Ran {
         "stdout": String::from_utf8_lossy(&out.stdout),
         "stderr": String::from_utf8_lossy(&out.stderr),
     });
-    let said = format!("cargo add {crate_name} finished (success: {success}).");
+    let said = if success {
+        format!("cargo add {crate_name} finished (success: true).")
+    } else {
+        // Cargo says what is wrong, and often what to write instead.
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let why = stderr.find("error:").map_or("", |at| stderr[at..].trim());
+        format!("cargo add {crate_name} did not add it (success: false). {why}")
+    };
     Ok((answer, said, success))
 }
 

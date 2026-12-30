@@ -156,37 +156,33 @@ live_design! {
                                 np_none = <View> { visible: false, width: Fill, height: Fit, <CrawradLabelMuted> { text: "No template matches this search." } }
                                 // One card per template: the texts come from `TEMPLATES` at runtime.
                                 np_card_0 = <NpCard> { <NpCardIconBox> { np_c0_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c0_title = <NpCardTitle> {} np_c0_fav = <NpCardFav> {} } np_c0_desc = <NpCardDesc> {}
-                                } np_c0_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c0_title = <NpCardTitle> {} np_c0_fav = <NpCardFav> {} } np_c0_desc = <NpCardDesc> {} } np_c0_plat = <NpCardPlat> {} }
                                 np_card_1 = <NpCard> { <NpCardIconBox> { np_c1_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c1_title = <NpCardTitle> {} np_c1_fav = <NpCardFav> {} } np_c1_desc = <NpCardDesc> {}
-                                } np_c1_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c1_title = <NpCardTitle> {} np_c1_fav = <NpCardFav> {} } np_c1_desc = <NpCardDesc> {} } np_c1_plat = <NpCardPlat> {} }
                                 np_card_2 = <NpCard> { <NpCardIconBox> { np_c2_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c2_title = <NpCardTitle> {} np_c2_fav = <NpCardFav> {} } np_c2_desc = <NpCardDesc> {}
-                                } np_c2_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c2_title = <NpCardTitle> {} np_c2_fav = <NpCardFav> {} } np_c2_desc = <NpCardDesc> {} } np_c2_plat = <NpCardPlat> {} }
                                 np_card_3 = <NpCard> { <NpCardIconBox> { np_c3_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c3_title = <NpCardTitle> {} np_c3_fav = <NpCardFav> {} } np_c3_desc = <NpCardDesc> {}
-                                } np_c3_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c3_title = <NpCardTitle> {} np_c3_fav = <NpCardFav> {} } np_c3_desc = <NpCardDesc> {} } np_c3_plat = <NpCardPlat> {} }
                                 np_card_4 = <NpCard> { <NpCardIconBox> { np_c4_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c4_title = <NpCardTitle> {} np_c4_fav = <NpCardFav> {} } np_c4_desc = <NpCardDesc> {}
-                                } np_c4_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c4_title = <NpCardTitle> {} np_c4_fav = <NpCardFav> {} } np_c4_desc = <NpCardDesc> {} } np_c4_plat = <NpCardPlat> {} }
                                 np_card_5 = <NpCard> { <NpCardIconBox> { np_c5_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c5_title = <NpCardTitle> {} np_c5_fav = <NpCardFav> {} } np_c5_desc = <NpCardDesc> {}
-                                } np_c5_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c5_title = <NpCardTitle> {} np_c5_fav = <NpCardFav> {} } np_c5_desc = <NpCardDesc> {} } np_c5_plat = <NpCardPlat> {} }
                                 np_card_6 = <NpCard> { <NpCardIconBox> { np_c6_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c6_title = <NpCardTitle> {} np_c6_fav = <NpCardFav> {} } np_c6_desc = <NpCardDesc> {}
-                                } np_c6_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c6_title = <NpCardTitle> {} np_c6_fav = <NpCardFav> {} } np_c6_desc = <NpCardDesc> {} } np_c6_plat = <NpCardPlat> {} }
                                 np_card_7 = <NpCard> { <NpCardIconBox> { np_c7_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c7_title = <NpCardTitle> {} np_c7_fav = <NpCardFav> {} } np_c7_desc = <NpCardDesc> {}
-                                } np_c7_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c7_title = <NpCardTitle> {} np_c7_fav = <NpCardFav> {} } np_c7_desc = <NpCardDesc> {} } np_c7_plat = <NpCardPlat> {} }
                                 np_card_8 = <NpCard> { <NpCardIconBox> { np_c8_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c8_title = <NpCardTitle> {} np_c8_fav = <NpCardFav> {} } np_c8_desc = <NpCardDesc> {}
-                                } np_c8_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c8_title = <NpCardTitle> {} np_c8_fav = <NpCardFav> {} } np_c8_desc = <NpCardDesc> {} } np_c8_plat = <NpCardPlat> {} }
                                 np_card_9 = <NpCard> { <NpCardIconBox> { np_c9_icon = <NpCardIcon> {} } <NpCardBody> {
-                                    <NpCardHead> { np_c9_title = <NpCardTitle> {} np_c9_fav = <NpCardFav> {} } np_c9_desc = <NpCardDesc> {}
-                                } np_c9_plat = <NpCardPlat> {} }
-                                np_card_10 = <NpCard> { <NpCardIconBox> { np_c10_icon = <NpCardIcon> {} } <NpCardBody> { <NpCardHead> { np_c10_title = <NpCardTitle> {} np_c10_fav = <NpCardFav> {} } np_c10_desc = <NpCardDesc> {} } np_c10_plat = <NpCardPlat> {} }
-                                np_card_11 = <NpCard> { <NpCardIconBox> { np_c11_icon = <NpCardIcon> {} } <NpCardBody> { <NpCardHead> { np_c11_title = <NpCardTitle> {} np_c11_fav = <NpCardFav> {} } np_c11_desc = <NpCardDesc> {} } np_c11_plat = <NpCardPlat> {} }
+                                    <NpCardHead> { np_c9_title = <NpCardTitle> {} np_c9_fav = <NpCardFav> {} } np_c9_desc = <NpCardDesc> {} } np_c9_plat = <NpCardPlat> {} }
+                                np_card_10 = <NpCard> { <NpCardIconBox> { np_c10_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c10_title = <NpCardTitle> {} np_c10_fav = <NpCardFav> {} } np_c10_desc = <NpCardDesc> {} } np_c10_plat = <NpCardPlat> {} }
+                                np_card_11 = <NpCard> { <NpCardIconBox> { np_c11_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c11_title = <NpCardTitle> {} np_c11_fav = <NpCardFav> {} } np_c11_desc = <NpCardDesc> {} } np_c11_plat = <NpCardPlat> {} }
+                                np_card_12 = <NpCard> { <NpCardIconBox> { np_c12_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c12_title = <NpCardTitle> {} np_c12_fav = <NpCardFav> {} } np_c12_desc = <NpCardDesc> {} } np_c12_plat = <NpCardPlat> {} }
+                                np_card_13 = <NpCard> { <NpCardIconBox> { np_c13_icon = <NpCardIcon> {} } <NpCardBody> {
+                                    <NpCardHead> { np_c13_title = <NpCardTitle> {} np_c13_fav = <NpCardFav> {} } np_c13_desc = <NpCardDesc> {} } np_c13_plat = <NpCardPlat> {} }
                             }
                             np_custom = <CustomTemplatesView> { width: Fill, height: Fill, visible: false }
                             np_wizard = <OptionsWizardView> { width: Fill, height: Fill, visible: false }

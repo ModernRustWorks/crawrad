@@ -247,3 +247,17 @@ fn a_project_manifest_carries_no_absolute_runtime_path() {
         "{patch}"
     );
 }
+
+#[test]
+fn a_crate_of_the_registry_keeps_the_features_it_is_asked_for() {
+    let dep = Dependencia::registro("serde", "1").with_features(&["derive", "rc"]);
+    assert_eq!(
+        dep.args_cargo_add(),
+        ["serde@1", "--features", "derive,rc"].map(String::from)
+    );
+    let toml = cargo_toml_from("app", AlvoGerador::Makepad, true, &[dep]);
+    assert!(
+        toml.contains("serde = { version = \"1\", features = [\"derive\", \"rc\"] }\n"),
+        "{toml}"
+    );
+}

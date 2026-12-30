@@ -17,8 +17,13 @@ use std::path::{Component, Path, PathBuf};
 #[note("dependencies-dependencia")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Dependencia {
-    /// Dependency published to a registry (e.g. `makepad-widgets@1.0`).
-    Registro { nome: String, versao: String },
+    /// Dependency published to a registry (e.g. `makepad-widgets@1.0`), with the
+    /// crate features the project needs turned on.
+    Registro {
+        nome: String,
+        versao: String,
+        features: Vec<String>,
+    },
     /// Local dependency by disk path (`--path <dir>`), with the
     /// crate features the form needs turned on (`--features a,b`).
     Caminho {
@@ -33,6 +38,7 @@ impl Dependencia {
         Self::Registro {
             nome: nome.into(),
             versao: versao.into(),
+            features: Vec::new(),
         }
     }
 
@@ -47,9 +53,8 @@ impl Dependencia {
     #[note("dependencies-dependencia-with-features")]
     #[must_use]
     pub fn with_features(mut self, wanted: &[&str]) -> Self {
-        if let Self::Caminho { features, .. } = &mut self {
-            features.extend(wanted.iter().map(|f| (*f).to_string()));
-        }
+        let (Self::Registro { features, .. } | Self::Caminho { features, .. }) = &mut self;
+        features.extend(wanted.iter().map(|f| (*f).to_string()));
         self
     }
 
@@ -62,17 +67,21 @@ impl Dependencia {
 
     #[note("dependencies-dependencia-args-cargo-add")]
     pub fn args_cargo_add(&self) -> Vec<String> {
-        match self {
-            Self::Registro { nome, versao } => vec![format!("{nome}@{versao}")],
+        let (mut args, features) = match self {
+            Self::Registro {
+                nome,
+                versao,
+                features,
+            } => (vec![format!("{nome}@{versao}")], features),
             Self::Caminho { path, features, .. } => {
-                let mut args = vec!["--path".into(), path.display().to_string()];
-                if !features.is_empty() {
-                    args.push("--features".into());
-                    args.push(features.join(","));
-                }
-                args
+                (vec!["--path".into(), path.display().to_string()], features)
             }
+        };
+        if !features.is_empty() {
+            args.push("--features".into());
+            args.push(features.join(","));
         }
+        args
     }
 }
 
@@ -301,29 +310,37 @@ fn cargo_toml_from(
         "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\nrust-version = \"{major}.{minor}\"\n\n[dependencies]\n"
     );
     for dep in deps {
-        match dep {
-            Dependencia::Registro { nome, versao } => {
-                toml.push_str(&format!("{nome} = \"{versao}\"\n"));
-            }
+        let (name, source, plain, features) = match dep {
+            Dependencia::Registro {
+                nome,
+                versao,
+                features,
+            } => (
+                nome,
+                format!("version = \"{versao}\""),
+                format!("\"{versao}\""),
+                features,
+            ),
             Dependencia::Caminho {
                 nome,
                 path,
                 features,
             } => {
                 let p = path.display().to_string().replace('\\', "/");
-                if features.is_empty() {
-                    toml.push_str(&format!("{nome} = {{ path = \"{p}\" }}\n"));
-                } else {
-                    let list = features
-                        .iter()
-                        .map(|f| format!("\"{f}\""))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    toml.push_str(&format!(
-                        "{nome} = {{ path = \"{p}\", features = [{list}] }}\n"
-                    ));
-                }
+                let source = format!("path = \"{p}\"");
+                let plain = format!("{{ {source} }}");
+                (nome, source, plain, features)
             }
+        };
+        if features.is_empty() {
+            toml.push_str(&format!("{name} = {plain}\n"));
+        } else {
+            let list = features
+                .iter()
+                .map(|f| format!("\"{f}\""))
+                .collect::<Vec<_>>()
+                .join(", ");
+            toml.push_str(&format!("{name} = {{ {source}, features = [{list}] }}\n"));
         }
     }
     toml

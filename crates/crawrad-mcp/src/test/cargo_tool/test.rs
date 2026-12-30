@@ -1,8 +1,8 @@
 //! `project.build`'s subcommand, and the required parameters of a tool.
 
 use super::{
-    check_args, compiler_messages, dependencies, non_json_output, required, run_args, subcommand,
-    summary, why_it_failed,
+    add_dependency, check_args, compiler_messages, dependencies, non_json_output, required,
+    run_args, subcommand, summary, why_it_failed,
 };
 use serde_json::json;
 
@@ -165,4 +165,42 @@ assertion `left == right` failed
 fn why_it_failed_returns_empty_for_empty_failure() {
     assert_eq!(why_it_failed(&[], ""), "");
     assert_eq!(why_it_failed(&[], "   \n  "), "");
+}
+
+#[test]
+fn a_dependency_that_is_refused_says_why_and_default_features_can_be_left_out() {
+    let base = std::env::temp_dir().join(format!("crawrad-add-dep-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    for (name, extra) in [
+        ("app", ""),
+        (
+            "tool",
+            "[features]\ndefault = [\"slow\"]\nslow = []\nfast = []\n",
+        ),
+    ] {
+        let folder = base.join(name);
+        std::fs::create_dir_all(folder.join("src")).expect("a folder");
+        let manifest = format!(
+            "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n{extra}\n[workspace]\n"
+        );
+        std::fs::write(folder.join("Cargo.toml"), manifest).expect("a manifest");
+        std::fs::write(folder.join("src/lib.rs"), "").expect("a source");
+    }
+    // `cargo add` changes a dependency that is there already: nothing is asked of crates.io.
+    let app = base.join("app");
+    let manifest = std::fs::read_to_string(app.join("Cargo.toml")).expect("a manifest");
+    let tool = "\n[dependencies]\ntool = { path = \"../tool\" }\n";
+    std::fs::write(app.join("Cargo.toml"), manifest + tool).expect("a manifest");
+
+    let (_, said, success) =
+        add_dependency(&app, "tool", &json!({ "features": ["fats"] })).expect("cargo ran");
+    assert!(!success);
+    assert!(said.contains("fats") && said.contains("error:"), "{said}");
+
+    let args = json!({ "features": ["fast"], "default_features": false });
+    let (_, said, success) = add_dependency(&app, "tool", &args).expect("cargo ran");
+    assert!(success, "{said}");
+    let manifest = std::fs::read_to_string(app.join("Cargo.toml")).expect("a manifest");
+    assert!(manifest.contains("default-features = false"), "{manifest}");
+    let _ = std::fs::remove_dir_all(&base);
 }

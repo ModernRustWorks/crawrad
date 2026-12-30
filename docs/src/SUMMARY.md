@@ -30,6 +30,7 @@
   - [Work in the code editor](how-to/code-editor.md)
   - [Make a game](how-to/games.md)
   - [Learn how a blockchain works](how-to/learn-blockchain.md)
+  - [Use the graphics card with CUDA](how-to/use-cuda.md)
   - [Reuse a form and make your own components](how-to/inherited-forms-and-components.md)
   - [Use the AI assistant](how-to/ai-assistant.md)
   - [Install and manage extensions](how-to/extensions.md)

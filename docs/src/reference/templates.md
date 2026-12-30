@@ -338,3 +338,42 @@ my_app/
             └── lab/
                 └── test.rs
 ```
+
+## GPU with CUDA
+
+A program that uses an NVIDIA card: it draws the Mandelbrot figure with all the cores of the processor and with the card, compares the two point by point, and shows the time each one took. You write the part of the card in a short kernel.cu. With the CUDA Toolkit your changes are translated when the program runs; with only the driver, the translation that comes with it runs; with no card, the processor does it all.
+
+Platforms: Windows, Linux.
+
+Files created for a project named `my_app` (a Cargo workspace with the project inside it):
+
+```text
+my_app/
+├── Cargo.toml   (workspace)
+├── .gitignore
+└── my_app/
+    ├── app.rc
+    ├── build.rs
+    ├── Cargo.toml
+    ├── icon.ico
+    ├── icon.png
+    └── src/
+        ├── form_main/
+        │   ├── compute/
+        │   │   ├── card.rs
+        │   │   ├── kernel.cu
+        │   │   ├── kernel.ptx
+        │   │   ├── mod.rs
+        │   │   └── processor.rs
+        │   ├── lab.rs
+        │   └── view.rs
+        ├── form_main.crawform
+        ├── form_main.designer.rs
+        ├── form_main.rs
+        ├── main.rs
+        └── test/
+            ├── compute/
+            │   └── test.rs
+            └── lab/
+                └── test.rs
+```
