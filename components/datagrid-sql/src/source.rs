@@ -25,13 +25,15 @@ use datagrid::source::{
     SourceError, SourceGroup,
 };
 use datagrid::store::StoreError;
+use portadb::DatasetSource;
 use portadb::connection::Connection;
-use portadb::dialect::SqliteDialect;
+use portadb::dialect::{Dialect, SqliteDialect};
 use portadb::drivers::RusqliteDriver;
 use portadb::options::ConnectOptions;
 use portadb::params::NamedParams;
 use portadb::row_ref::{RowRef, RowVisitor, ValueRef};
 
+use crate::server::{Server, insert_sql, is_server, params_of};
 use crate::translate::reversed;
 use crate::translate::{
     Table, effective_sort_keys, translate_checkpoints, translate_count, translate_count_before,
@@ -122,6 +124,8 @@ pub struct SqlSource {
     /// The column that is the table's own key when `table.key` is SQLite's `rowid`: its
     /// single `INTEGER PRIMARY KEY`, which is an alias of `rowid`.
     rowid_alias: Option<String>,
+    /// Where the rows came from, when the table read here is a copy of a server's.
+    server: Option<Server>,
     /// A query's rows (a Dataset's `sql`) are read-only: they are a snapshot, not a table.
     read_only: bool,
     conn: Mutex<Connection>,
@@ -138,6 +142,69 @@ pub struct SqlSource {
 }
 
 impl SqlSource {
+    /// The rows of a Dataset in the database `url` names: its `sql` when there is one, given
+    /// `params`, else its `table`. With a `filter` or an `order_by` (SQL without `WHERE` and
+    /// `ORDER BY`), those rows of the table.
+    ///
+    /// SQLite is read where it is, and with a `filter` or an `order_by` it is read only. The rows of a server are read once, and the grid filters,
+    /// sorts and groups its copy; a change is saved on the server, by the primary key of the
+    /// table, and a table with none is read only.
+    ///
+    /// # Errors
+    ///
+    /// The database, the table or the query cannot be read.
+    pub fn open_dataset(
+        url: impl AsRef<str>,
+        table: &str,
+        sql: &str,
+        filter: &str,
+        order_by: &str,
+        params: &NamedParams,
+    ) -> Result<Self, SourceError> {
+        let url = url.as_ref();
+        if !is_server(url) {
+            return Self::open_sqlite_dataset(url, table, sql, filter, order_by, params);
+        }
+        let sql = sql.trim().trim_end_matches(';').trim();
+        let source = if !sql.is_empty() {
+            DatasetSource::Sql(sql.to_string())
+        } else if table.trim().is_empty() {
+            return Err(SourceError::Backend("the dataset has no SQL".to_string()));
+        } else {
+            DatasetSource::TableRows {
+                table: table.to_string(),
+                filter: filter.to_string(),
+                order_by: order_by.to_string(),
+            }
+        };
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(|e| {
+                SourceError::Backend(format!("failed to initialize tokio runtime: {e}"))
+            })?;
+        let (server, conn) =
+            rt.block_on(Server::open(url, source, params.clone(), Self::QUERY_TABLE))?;
+        let mut opened = Self::with_runtime(conn, Table::sqlite(Self::QUERY_TABLE, Vec::new()), rt);
+        opened.table.columns = opened.read_columns(Self::QUERY_TABLE)?.0;
+        opened.read_only = !server.can_write();
+        opened.server = Some(server);
+        Ok(opened)
+    }
+
+    /// The table `table` of the database `url` names, whole: [`open_dataset`](Self::open_dataset)
+    /// with nothing else.
+    ///
+    /// # Errors
+    ///
+    /// The database or the table cannot be read.
+    pub fn open_table(url: impl AsRef<str>, table: &str) -> Result<Self, SourceError> {
+        if table.trim().is_empty() {
+            return Err(SourceError::Backend(format!("invalid table name: {table}")));
+        }
+        Self::open_dataset(url, table, "", "", "", &NamedParams::new())
+    }
+
     /// Opens an SQLite database connection at `url` and binds to `table`.
     ///
     /// Natively supports filter, sort, group, totals, and keyset capabilities.
@@ -154,27 +221,7 @@ impl SqlSource {
             .block_on(async { Connection::open(RusqliteDriver::new(), &options).await })
             .map_err(|e| SourceError::Backend(format!("database connection failed: {e}")))?;
 
-        Ok(Self {
-            table,
-            rowid_alias: None,
-            read_only: false,
-            conn: Mutex::new(conn),
-            rt,
-            capabilities: Capabilities {
-                filter: true,
-                sort: true,
-                group: true,
-                totals: true,
-                keyset: true,
-            },
-            bookmarks: Mutex::new(HashMap::new()),
-            checkpoints: Mutex::new(HashMap::new()),
-            keyset_fetches: AtomicUsize::new(0),
-            offset_fetches: AtomicUsize::new(0),
-            checkpoint_builds: AtomicUsize::new(0),
-            counts: Mutex::new(HashMap::new()),
-            tail_fetches: AtomicUsize::new(0),
-        })
+        Ok(Self::with_runtime(conn, table, rt))
     }
 
     /// Opens the SQLite table `table` at `url`, reading its columns from the database.
@@ -344,9 +391,14 @@ impl SqlSource {
                 SourceError::Backend(format!("failed to initialize tokio runtime: {e}"))
             })?;
 
-        Ok(Self {
+        Ok(Self::with_runtime(conn, table, rt))
+    }
+
+    fn with_runtime(conn: Connection, table: Table, rt: tokio::runtime::Runtime) -> Self {
+        Self {
             table,
             rowid_alias: None,
+            server: None,
             read_only: false,
             conn: Mutex::new(conn),
             rt,
@@ -364,7 +416,7 @@ impl SqlSource {
             checkpoint_builds: AtomicUsize::new(0),
             counts: Mutex::new(HashMap::new()),
             tail_fetches: AtomicUsize::new(0),
-        })
+        }
     }
 
     /// Returns the number of fetch operations performed using keyset pagination.
@@ -1480,6 +1532,9 @@ impl RowSource for SqlSource {
     }
 
     fn key_column(&self) -> Option<&str> {
+        if let Some(server) = &self.server {
+            return server.key_column();
+        }
         match &self.rowid_alias {
             Some(alias) if self.table.key.eq_ignore_ascii_case("rowid") => Some(alias),
             _ => Some(&self.table.key),
@@ -1494,6 +1549,9 @@ impl RowSource for SqlSource {
             return Ok(());
         }
         self.validate_changes(changes)?;
+        if let Some(server) = &self.server {
+            self.rt.block_on(server.update(id, changes))?;
+        }
         let (sql, params) = translate_update(&self.table, id, changes, &SqliteDialect);
         let affected = self.execute(&sql, &params)?;
         self.clear_cache();
@@ -1509,6 +1567,14 @@ impl RowSource for SqlSource {
             return Err(SourceError::Unsupported("insert"));
         }
         self.validate_changes(values)?;
+        if let Some(server) = &self.server {
+            let row = self.rt.block_on(server.insert(values))?;
+            let quoted = SqliteDialect.quote_identifier(&self.table.name);
+            self.execute(&insert_sql(&quoted, row.values().len()), &params_of(&row))?;
+            self.clear_cache();
+            // The copy only grows, so its last row is the new one.
+            return Ok(self.count(&Query::default())? as u64);
+        }
         let (sql, params) = translate_insert(&self.table, values, &SqliteDialect);
 
         struct KeyVisitor(Option<i64>);

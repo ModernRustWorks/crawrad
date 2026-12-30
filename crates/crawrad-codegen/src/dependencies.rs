@@ -238,10 +238,10 @@ pub fn component_dependencies(doc: &crawrad_ir::Document, alvo: AlvoGerador) -> 
         ));
     }
     // an Edit or a CheckBox bound to a `Dataset` opens it through
-    // `crawrad_binding::PortaDbBridge`, on the SQLite driver -- the beta scope,
+    // `crawrad_binding::PortaDbBridge`, on the SQLite driver,
     // the same one the bound grid opens. The driver is a FEATURE of the
-    // `portadb` the binding crate links, so it is asked here: the engines'
-    // own `requires` (crate + features) are not applied to the project yet.
+    // `portadb` the binding crate links, so it is asked here; the one of a
+    // server comes from its provider, in `driver_dependency`.
     let bound = has_bound_controls(doc);
     if bound {
         deps.push(
@@ -275,6 +275,31 @@ pub fn component_dependencies(doc: &crawrad_ir::Document, alvo: AlvoGerador) -> 
         ));
     }
     deps
+}
+
+/// What the grid and the bound controls link by themselves: SQLite, and what needs no driver.
+const LINKED_DRIVERS: [&str; 3] = ["memory", "rusqlite", "sqlx-sqlite"];
+
+/// `portadb` with the driver of each database server the form names, as its provider
+/// `requires` it. Cargo joins these features to the ones of the crates that open the
+/// tables, so the grid and the bound controls reach the server too. `None` with no server.
+pub fn driver_dependency(
+    doc: &crawrad_ir::Document,
+    catalog: &crawrad_registry::Registry,
+) -> Option<Dependencia> {
+    let drivers: std::collections::BTreeSet<&str> = doc
+        .nodes
+        .values()
+        .filter_map(|node| catalog.get(&node.class))
+        .flat_map(|class| &class.requires)
+        .filter(|needed| needed.crate_name == "portadb")
+        .flat_map(|needed| needed.features.iter().copied())
+        .filter(|feature| !LINKED_DRIVERS.contains(feature))
+        .collect();
+    let drivers: Vec<&str> = drivers.into_iter().collect();
+    (!drivers.is_empty()).then(|| {
+        Dependencia::caminho("portadb", component_crate_path("portadb")).with_features(&drivers)
+    })
 }
 
 #[note("dependencies-gerar-cargo-toml")]

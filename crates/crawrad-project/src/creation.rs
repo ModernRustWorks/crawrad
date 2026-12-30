@@ -464,6 +464,21 @@ pub fn missing_dependencies(
         .collect()
 }
 
+/// Whether `manifest` already has `dep` with every feature it asks for.
+pub(crate) fn has_features(manifest: &str, dep: &crawrad_codegen::Dependencia) -> bool {
+    let crawrad_codegen::Dependencia::Caminho { nome, features, .. } = dep else {
+        return false;
+    };
+    let table: toml::Table = manifest.parse().unwrap_or_default();
+    let written = table.get("dependencies").and_then(|all| all.get(nome));
+    let on = written
+        .and_then(|dep| dep.get("features"))
+        .and_then(toml::Value::as_array);
+    features
+        .iter()
+        .all(|f| on.is_some_and(|on| on.iter().any(|o| o.as_str() == Some(f))))
+}
+
 #[note("creation-new-form-name")]
 pub fn new_form_name(folder: &Path) -> (String, String) {
     let has_form = std::fs::read_dir(folder).is_ok_and(|mut entries| {
@@ -544,6 +559,17 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
             target,
         ),
     ) {
+        let mut args = vec!["add".to_string()];
+        args.extend(dep.args_cargo_add());
+        if let Err(e) = cargo_with_output(&args, destination) {
+            missing.push(format!("`cargo add` for `{}` failed: {e}", dep.nome()));
+        }
+    }
+    // The driver of the database server the form reads. A project that already has
+    // `portadb` for another database gets the feature that is missing.
+    if let Some(dep) = crawrad_codegen::driver_dependency(doc, &inst.catalog)
+        && !has_features(&manifest, &dep)
+    {
         let mut args = vec!["add".to_string()];
         args.extend(dep.args_cargo_add());
         if let Err(e) = cargo_with_output(&args, destination) {

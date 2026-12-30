@@ -1,4 +1,4 @@
-use crate::creation::missing_dependencies;
+use crate::creation::{has_features, missing_dependencies};
 use crawrad_codegen::Dependencia;
 
 #[test]
@@ -158,6 +158,19 @@ datagrid = { version = "0.1.0", path = "../../../components/datagrid" }
     let missing = missing_dependencies(manifest, deps);
     assert_eq!(missing.len(), 1);
     assert_eq!(missing[0].nome(), "datagrid-sql");
+}
+
+/// A form that changes from one server to another needs the driver of the second.
+#[test]
+fn a_driver_is_asked_for_until_the_project_has_it() {
+    let dep = Dependencia::caminho("portadb", "/x/portadb").with_features(&["sqlx-mysql"]);
+    assert!(!has_features("[dependencies]\n", &dep));
+    assert!(!has_features("[dependencies]\nportadb = \"0.1\"\n", &dep));
+    let other = "[dependencies]\nportadb = { path = \"p\", features = [\"sqlx-postgres\"] }\n";
+    assert!(!has_features(other, &dep));
+    let both =
+        "[dependencies.portadb]\npath = \"p\"\nfeatures = [\"sqlx-postgres\", \"sqlx-mysql\"]\n";
+    assert!(has_features(both, &dep));
 }
 
 /// THE REPRODUCTION OF THE BETA REPORT, as a test.

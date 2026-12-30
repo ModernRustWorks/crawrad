@@ -63,7 +63,7 @@ pub use link as elo;
 
 pub use dependencies::{
     Dependencia, component_dependencies, dependencias_do_projeto, documento_tem_bindings,
-    has_bound_controls, has_bound_grid, locale_dependencies, minimum_rustc,
+    driver_dependency, has_bound_controls, has_bound_grid, locale_dependencies, minimum_rustc,
 };
 pub use project_forms::{ProjectForms, update_manifest_main_form};
 

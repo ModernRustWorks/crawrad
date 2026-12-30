@@ -37,6 +37,10 @@ showed was fixed here. Five are open source in
 - A dataset keeps its typed fields in the form, with labels, formats, masks and events.
 - PostgreSQL, MySQL / MariaDB, SQL Server and SQLite, with SQL checked at compile time
   against a snapshot of the schema.
+- A Grid and the bound controls read and save on any of them. **Generate** adds the driver
+  that the provider on the form needs.
+- What a form shows of a record follows the row picked in the Grid at once, by the mouse or
+  by the arrow keys, and a cell saved with Enter shows its new text.
 - A text with accents written inside a statement reaches the database as it was typed,
   and a colon inside a quoted name is not taken for a parameter.
 - Every type of column is read, in a row and in a typed row alike: in PostgreSQL,
