@@ -14,7 +14,7 @@ Why a component cannot work in a web page, if it cannot.
 
 A web project runs as WebAssembly in the browser: no files on the user's
 disk, no raw network sockets, no native file dialogs. The SQLite providers,
-the PostgreSQL and Redis providers and the Open/Save dialogs answer a reason;
+the providers of database servers and the Open/Save dialogs answer a reason;
 every other class answers `None`.
 
 # Examples

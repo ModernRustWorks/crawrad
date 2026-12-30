@@ -113,7 +113,7 @@ timeline
 
 ### 🗄️ Data and quality
 - **PortaDB**: one database layer with a provider for SQLite, PostgreSQL,
-  MySQL / MariaDB, SQL Server and Redis; **SQL checked at compile time** against a
+  MySQL / MariaDB and SQL Server; **SQL checked at compile time** against a
   schema snapshot, the form's datasets included
 - A dataset keeps its **typed fields** in the form: `dst1.` completes them,
   each with its label, format, mask and events

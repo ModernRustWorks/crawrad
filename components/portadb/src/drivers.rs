@@ -35,9 +35,6 @@ pub use portadb_mssql as mssql;
 #[cfg(feature = "mssql")]
 pub use portadb_mssql::{Connection as MsSqlConnection, Driver as MsSqlDriver};
 
-pub use portadb_redis as redis;
-pub use portadb_redis::{Connection as RedisConnection, Driver as RedisDriver};
-
 // Compatibility module aliases
 #[cfg(feature = "rusqlite")]
 pub use portadb_rusqlite as rusqlite_driver;

@@ -152,8 +152,7 @@ impl IdeApp {
         } else {
             Vec::new()
         };
-        let counts = self.lsp.as_ref().map(|l| l.problem_counts());
-        let problems = explorer::problems::map(counts.unwrap_or_default());
+        let problems = explorer::problems::map(self.problems.by_file());
         let unsaved: std::collections::BTreeSet<String> = self
             .abas
             .files()

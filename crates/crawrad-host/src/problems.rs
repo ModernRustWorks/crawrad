@@ -254,6 +254,29 @@ impl Problems {
         (self.error_count(), self.warning_count())
     }
 
+    /// The errors and the warnings of the list in each file that has one, by the key the
+    /// Explorer knows it by.
+    pub fn by_file(&self) -> Vec<(String, usize, usize)> {
+        let mut files = std::collections::BTreeMap::<String, (usize, usize)>::new();
+        for one in &self.items {
+            let Some(at) = &one.location else { continue };
+            let file = match &self.root {
+                Some(root) => root.join(&at.file),
+                None => at.file.clone(),
+            };
+            let (errors, warnings) = files
+                .entry(crawrad_lsp::client::file_key(&file))
+                .or_default();
+            match one.severity {
+                Severity::Error => *errors += 1,
+                Severity::Warning => *warnings += 1,
+            }
+        }
+        let each = files.into_iter();
+        each.map(|(file, (errors, warnings))| (file, errors, warnings))
+            .collect()
+    }
+
     /// `1 error, 2 warnings`, or `No problems`.
     pub fn summary(&self) -> String {
         let plural = |n: usize, word: &str| match n {

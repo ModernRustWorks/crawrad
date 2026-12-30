@@ -108,7 +108,6 @@ pub use view::{
 // Driver exports
 #[cfg(feature = "memory")]
 pub use drivers::MemoryDriver;
-pub use drivers::RedisDriver;
 #[cfg(feature = "rusqlite")]
 pub use drivers::RusqliteDriver;
 #[cfg(feature = "sqlx-sqlite")]

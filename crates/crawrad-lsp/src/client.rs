@@ -828,14 +828,6 @@ impl LspClient {
         )
     }
 
-    #[note("client-lspclient-problem-counts")]
-    pub fn problem_counts(&self) -> Vec<(String, usize, usize)> {
-        self.published
-            .lock()
-            .map(|k| problem_counts_of(&k))
-            .unwrap_or_default()
-    }
-
     #[note("client-lspclient-problem-totals")]
     pub fn problem_totals(&self) -> Option<(usize, usize)> {
         let kept = self.published.lock().ok()?;
