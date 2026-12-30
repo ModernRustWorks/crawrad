@@ -1,0 +1,4156 @@
+{
+  "format": 2,
+  "root": "form_main",
+  "nodes": {
+    "button1": {
+      "id": "button1",
+      "class": "Button",
+      "props": {
+        "action": {
+          "t": "Ref",
+          "v": ""
+        },
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": false
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 233,
+            "g": 237,
+            "b": 245,
+            "a": 255
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.75,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 30,
+              "g": 42,
+              "b": 51,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": "The block before"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "btn_before"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 960.0,
+            "y": 12.0,
+            "w": 38.0,
+            "h": 30.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 0
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "<"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_click": "block_before"
+      }
+    },
+    "button2": {
+      "id": "button2",
+      "class": "Button",
+      "props": {
+        "action": {
+          "t": "Ref",
+          "v": ""
+        },
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": false
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 233,
+            "g": 237,
+            "b": 245,
+            "a": 255
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.75,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 30,
+              "g": 42,
+              "b": 51,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": "The block after"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "btn_after"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 1006.0,
+            "y": 12.0,
+            "w": 38.0,
+            "h": 30.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 1
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": ">"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_click": "block_after"
+      }
+    },
+    "button3": {
+      "id": "button3",
+      "class": "Button",
+      "props": {
+        "action": {
+          "t": "Ref",
+          "v": ""
+        },
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 47,
+            "g": 91,
+            "b": 234,
+            "a": 255
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.75,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "btn_send"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 178.0,
+            "y": 270.0,
+            "w": 146.0,
+            "h": 34.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 3
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "Sign and send"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_click": "send"
+      }
+    },
+    "button4": {
+      "id": "button4",
+      "class": "Button",
+      "props": {
+        "action": {
+          "t": "Ref",
+          "v": ""
+        },
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": false
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 47,
+            "g": 91,
+            "b": 234,
+            "a": 255
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.75,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "btn_mine"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 178.0,
+            "y": 270.0,
+            "w": 146.0,
+            "h": 34.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 1
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "Mine"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_click": "mine"
+      }
+    },
+    "button5": {
+      "id": "button5",
+      "class": "Button",
+      "props": {
+        "action": {
+          "t": "Ref",
+          "v": ""
+        },
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": false
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 253,
+            "g": 238,
+            "b": 236,
+            "a": 255
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.75,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 180,
+              "g": 35,
+              "b": 24,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "btn_change"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 316.0,
+            "w": 316.0,
+            "h": 34.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 0
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "Cheat: change an amount"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_click": "cheat"
+      }
+    },
+    "button6": {
+      "id": "button6",
+      "class": "Button",
+      "props": {
+        "action": {
+          "t": "Ref",
+          "v": ""
+        },
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": false
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 233,
+            "g": 237,
+            "b": 245,
+            "a": 255
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.75,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 27,
+              "g": 36,
+              "b": 51,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "btn_again"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 360.0,
+            "w": 150.0,
+            "h": 34.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 1
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "Mine it again"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_click": "mine_again"
+      }
+    },
+    "button7": {
+      "id": "button7",
+      "class": "Button",
+      "props": {
+        "action": {
+          "t": "Ref",
+          "v": ""
+        },
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": false
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 233,
+            "g": 237,
+            "b": 245,
+            "a": 255
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.75,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 27,
+              "g": 36,
+              "b": 51,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": "Take the chain the other computers have"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "btn_ask"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 182.0,
+            "y": 360.0,
+            "w": 150.0,
+            "h": 34.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 2
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "Ask the others"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_click": "ask"
+      }
+    },
+    "combo_box1": {
+      "id": "combo_box1",
+      "class": "ComboBox",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "drop_down_count": {
+          "t": "Int",
+          "v": 8
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 0.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "item_index": {
+          "t": "Int",
+          "v": -1
+        },
+        "items": {
+          "t": "List",
+          "v": []
+        },
+        "makepad.TextLabel": {
+          "t": "Str",
+          "v": ""
+        },
+        "makepad.TextMargin": {
+          "t": "Int",
+          "v": 6
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "cbo_from"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": true
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "readonly": {
+          "t": "Bool",
+          "v": false
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 204.0,
+            "w": 146.0,
+            "h": 34.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "sorted": {
+          "t": "Bool",
+          "v": false
+        },
+        "style": {
+          "t": "Enum",
+          "v": "DropDownList"
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 0
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      }
+    },
+    "combo_box2": {
+      "id": "combo_box2",
+      "class": "ComboBox",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "drop_down_count": {
+          "t": "Int",
+          "v": 8
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 0.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "item_index": {
+          "t": "Int",
+          "v": -1
+        },
+        "items": {
+          "t": "List",
+          "v": []
+        },
+        "makepad.TextLabel": {
+          "t": "Str",
+          "v": ""
+        },
+        "makepad.TextMargin": {
+          "t": "Int",
+          "v": 6
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "cbo_to"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": true
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "readonly": {
+          "t": "Bool",
+          "v": false
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 178.0,
+            "y": 204.0,
+            "w": 146.0,
+            "h": 34.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "sorted": {
+          "t": "Bool",
+          "v": false
+        },
+        "style": {
+          "t": "Enum",
+          "v": "DropDownList"
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 1
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      }
+    },
+    "combo_box3": {
+      "id": "combo_box3",
+      "class": "ComboBox",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": false
+            }
+          }
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "drop_down_count": {
+          "t": "Int",
+          "v": 8
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 0.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "item_index": {
+          "t": "Int",
+          "v": -1
+        },
+        "items": {
+          "t": "List",
+          "v": []
+        },
+        "makepad.TextLabel": {
+          "t": "Str",
+          "v": ""
+        },
+        "makepad.TextMargin": {
+          "t": "Int",
+          "v": 6
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "cbo_miner"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": true
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "readonly": {
+          "t": "Bool",
+          "v": false
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 270.0,
+            "w": 146.0,
+            "h": 34.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "sorted": {
+          "t": "Bool",
+          "v": false
+        },
+        "style": {
+          "t": "Enum",
+          "v": "DropDownList"
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 0
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      }
+    },
+    "form_main": {
+      "id": "form_main",
+      "class": "Form",
+      "props": {
+        "border_style": {
+          "t": "Enum",
+          "v": "bsSizeable"
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 243,
+            "g": 245,
+            "b": 249,
+            "a": 255
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 0.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "makepad.remember_window": {
+          "t": "Bool",
+          "v": true
+        },
+        "min_height": {
+          "t": "Int",
+          "v": 700
+        },
+        "min_width": {
+          "t": "Int",
+          "v": 1000
+        },
+        "name": {
+          "t": "Str",
+          "v": "form_main"
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "position": {
+          "t": "Enum",
+          "v": "poScreenCenter"
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 0.0,
+            "y": 0.0,
+            "w": 1100.0,
+            "h": 724.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "Blockchain"
+        },
+        "theme": {
+          "t": "Enum",
+          "v": "thLight"
+        },
+        "window_state": {
+          "t": "Enum",
+          "v": "wsNormal"
+        }
+      },
+      "events": {
+        "on_create": "open"
+      },
+      "children": [
+        "timer1",
+        "panel1",
+        "panel2",
+        "panel3",
+        "panel4"
+      ]
+    },
+    "label1": {
+      "id": "label1",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": ""
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 12.75,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 30,
+              "g": 42,
+              "b": 51,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlCenter"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_chain"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 12.0,
+            "w": 140.0,
+            "h": 30.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "The chain"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": false
+        }
+      }
+    },
+    "label10": {
+      "id": "label10",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": false
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": ""
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 102,
+              "g": 112,
+              "b": 133,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlTop"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_work"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 316.0,
+            "w": 308.0,
+            "h": 80.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": true
+        }
+      }
+    },
+    "label11": {
+      "id": "label11",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": ""
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 11.25,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 30,
+              "g": 42,
+              "b": 51,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlCenter"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_block"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 12.0,
+            "w": 316.0,
+            "h": 26.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "Block"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": false
+        }
+      }
+    },
+    "label2": {
+      "id": "label2",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": ""
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.75,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 18,
+              "g": 128,
+              "b": 92,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlCenter"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_state"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 160.0,
+            "y": 12.0,
+            "w": 700.0,
+            "h": 30.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": false
+        }
+      }
+    },
+    "label3": {
+      "id": "label3",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": ""
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 11.25,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 30,
+              "g": 42,
+              "b": 51,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlCenter"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_people"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 12.0,
+            "w": 308.0,
+            "h": 26.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "People and their coins"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": false
+        }
+      }
+    },
+    "label4": {
+      "id": "label4",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": "combo_box1"
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 102,
+              "g": 112,
+              "b": 133,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlCenter"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_from"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 184.0,
+            "w": 146.0,
+            "h": 18.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "From"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": false
+        }
+      }
+    },
+    "label5": {
+      "id": "label5",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": "combo_box2"
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 102,
+              "g": 112,
+              "b": 133,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlCenter"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_to"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 178.0,
+            "y": 184.0,
+            "w": 146.0,
+            "h": 18.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "To"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": false
+        }
+      }
+    },
+    "label6": {
+      "id": "label6",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": "spin_edit1"
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 102,
+              "g": 112,
+              "b": 133,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlCenter"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_amount"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 250.0,
+            "w": 146.0,
+            "h": 18.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "Coins"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": false
+        }
+      }
+    },
+    "label7": {
+      "id": "label7",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": ""
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 180,
+              "g": 35,
+              "b": 24,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlTop"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_refusal"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 316.0,
+            "w": 308.0,
+            "h": 80.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": true
+        }
+      }
+    },
+    "label8": {
+      "id": "label8",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": ""
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 11.25,
+            "bold": true,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 30,
+              "g": 42,
+              "b": 51,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlCenter"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_next"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 12.0,
+            "w": 308.0,
+            "h": 26.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "The next block"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": false
+        }
+      }
+    },
+    "label9": {
+      "id": "label9",
+      "class": "Label",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "alignment": {
+          "t": "Enum",
+          "v": "taLeftJustify"
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": false
+            }
+          }
+        },
+        "auto_size": {
+          "t": "Bool",
+          "v": false
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "focus_control": {
+          "t": "Ref",
+          "v": "combo_box3"
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 9.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 102,
+              "g": 112,
+              "b": 133,
+              "a": 255
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "layout": {
+          "t": "Enum",
+          "v": "tlCenter"
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "lbl_miner"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": true
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": false
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 250.0,
+            "w": 146.0,
+            "h": 18.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "text": {
+          "t": "Str",
+          "v": "Who mines it"
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        },
+        "word_wrap": {
+          "t": "Bool",
+          "v": false
+        }
+      }
+    },
+    "paint_box1": {
+      "id": "paint_box1",
+      "class": "PaintBox",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "hand"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "pbx_chain"
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 52.0,
+            "w": 1028.0,
+            "h": 192.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_mouse_down": "choose_block",
+        "on_paint": "paint_chain"
+      }
+    },
+    "paint_box2": {
+      "id": "paint_box2",
+      "class": "PaintBox",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "pbx_people"
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 46.0,
+            "w": 308.0,
+            "h": 126.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_paint": "paint_people"
+      }
+    },
+    "paint_box3": {
+      "id": "paint_box3",
+      "class": "PaintBox",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "pbx_waiting"
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 46.0,
+            "w": 308.0,
+            "h": 192.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_paint": "paint_waiting"
+      }
+    },
+    "paint_box4": {
+      "id": "paint_box4",
+      "class": "PaintBox",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "pbx_block"
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 46.0,
+            "w": 316.0,
+            "h": 262.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "events": {
+        "on_paint": "paint_block"
+      }
+    },
+    "panel1": {
+      "id": "panel1",
+      "class": "Panel",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "border_color": {
+          "t": "Color",
+          "v": {
+            "r": 220,
+            "g": 226,
+            "b": 236,
+            "a": 255
+          }
+        },
+        "border_width": {
+          "t": "Int",
+          "v": 1
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          }
+        },
+        "corner_radius": {
+          "t": "Int",
+          "v": 10
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 0.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "pnl_chain"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": true
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 20.0,
+            "y": 20.0,
+            "w": 1060.0,
+            "h": 256.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 0
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "children": [
+        "label1",
+        "label2",
+        "button1",
+        "button2",
+        "paint_box1"
+      ]
+    },
+    "panel2": {
+      "id": "panel2",
+      "class": "Panel",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "border_color": {
+          "t": "Color",
+          "v": {
+            "r": 220,
+            "g": 226,
+            "b": 236,
+            "a": 255
+          }
+        },
+        "border_width": {
+          "t": "Int",
+          "v": 1
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          }
+        },
+        "corner_radius": {
+          "t": "Int",
+          "v": 10
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 0.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "pnl_people"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": true
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 20.0,
+            "y": 292.0,
+            "w": 340.0,
+            "h": 412.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 1
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "children": [
+        "label3",
+        "paint_box2",
+        "label4",
+        "combo_box1",
+        "label5",
+        "combo_box2",
+        "label6",
+        "spin_edit1",
+        "button3",
+        "label7"
+      ]
+    },
+    "panel3": {
+      "id": "panel3",
+      "class": "Panel",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "border_color": {
+          "t": "Color",
+          "v": {
+            "r": 220,
+            "g": 226,
+            "b": 236,
+            "a": 255
+          }
+        },
+        "border_width": {
+          "t": "Int",
+          "v": 1
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          }
+        },
+        "corner_radius": {
+          "t": "Int",
+          "v": 10
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 0.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "pnl_next"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": true
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 376.0,
+            "y": 292.0,
+            "w": 340.0,
+            "h": 412.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 2
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "children": [
+        "label8",
+        "paint_box3",
+        "label9",
+        "combo_box3",
+        "button4",
+        "label10"
+      ]
+    },
+    "panel4": {
+      "id": "panel4",
+      "class": "Panel",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": true
+            },
+            "left": {
+              "t": "Bool",
+              "v": false
+            },
+            "right": {
+              "t": "Bool",
+              "v": true
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "border_color": {
+          "t": "Color",
+          "v": {
+            "r": 220,
+            "g": 226,
+            "b": 236,
+            "a": 255
+          }
+        },
+        "border_width": {
+          "t": "Int",
+          "v": 1
+        },
+        "color": {
+          "t": "Color",
+          "v": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          }
+        },
+        "corner_radius": {
+          "t": "Int",
+          "v": 10
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 0.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "name": {
+          "t": "Str",
+          "v": "pnl_block"
+        },
+        "parent_color": {
+          "t": "Bool",
+          "v": false
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": true
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 732.0,
+            "y": 292.0,
+            "w": 348.0,
+            "h": 412.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 3
+        },
+        "text": {
+          "t": "Str",
+          "v": ""
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      },
+      "children": [
+        "label11",
+        "paint_box4",
+        "button5",
+        "button6",
+        "button7"
+      ]
+    },
+    "spin_edit1": {
+      "id": "spin_edit1",
+      "class": "SpinEdit",
+      "props": {
+        "align": {
+          "t": "Enum",
+          "v": "None"
+        },
+        "align_with_margins": {
+          "t": "Bool",
+          "v": false
+        },
+        "anchors": {
+          "t": "Map",
+          "v": {
+            "bottom": {
+              "t": "Bool",
+              "v": false
+            },
+            "left": {
+              "t": "Bool",
+              "v": true
+            },
+            "right": {
+              "t": "Bool",
+              "v": false
+            },
+            "top": {
+              "t": "Bool",
+              "v": true
+            }
+          }
+        },
+        "cursor": {
+          "t": "Cursor",
+          "v": "default"
+        },
+        "editor_enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "enabled": {
+          "t": "Bool",
+          "v": true
+        },
+        "font": {
+          "t": "Font",
+          "v": {
+            "name": "",
+            "size": 0.0,
+            "bold": false,
+            "italic": false,
+            "underline": false,
+            "strike_out": false,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0
+            }
+          }
+        },
+        "hint": {
+          "t": "Str",
+          "v": ""
+        },
+        "increment": {
+          "t": "Int",
+          "v": 1
+        },
+        "makepad.TextLabel": {
+          "t": "Str",
+          "v": ""
+        },
+        "makepad.TextMargin": {
+          "t": "Int",
+          "v": 6
+        },
+        "margins": {
+          "t": "Edges",
+          "v": {
+            "left": 3.0,
+            "top": 3.0,
+            "right": 3.0,
+            "bottom": 3.0
+          }
+        },
+        "max_value": {
+          "t": "Int",
+          "v": 1000000
+        },
+        "min_value": {
+          "t": "Int",
+          "v": 0
+        },
+        "name": {
+          "t": "Str",
+          "v": "spn_amount"
+        },
+        "parent_font": {
+          "t": "Bool",
+          "v": true
+        },
+        "popup_menu": {
+          "t": "Ref",
+          "v": ""
+        },
+        "readonly": {
+          "t": "Bool",
+          "v": false
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 16.0,
+            "y": 270.0,
+            "w": 146.0,
+            "h": 34.0
+          }
+        },
+        "show_hint": {
+          "t": "Bool",
+          "v": true
+        },
+        "tab_order": {
+          "t": "Int",
+          "v": 2
+        },
+        "tab_stop": {
+          "t": "Bool",
+          "v": true
+        },
+        "value": {
+          "t": "Int",
+          "v": 10
+        },
+        "visible": {
+          "t": "Bool",
+          "v": true
+        }
+      }
+    },
+    "timer1": {
+      "id": "timer1",
+      "class": "Timer",
+      "props": {
+        "enabled": {
+          "t": "Bool",
+          "v": false
+        },
+        "interval": {
+          "t": "Int",
+          "v": 15
+        },
+        "name": {
+          "t": "Str",
+          "v": "tmr_work"
+        },
+        "rect": {
+          "t": "Rect",
+          "v": {
+            "x": 20.0,
+            "y": 692.0,
+            "w": 28.0,
+            "h": 28.0
+          }
+        }
+      },
+      "events": {
+        "on_timer": "work"
+      }
+    }
+  }
+}

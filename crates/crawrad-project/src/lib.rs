@@ -7,6 +7,7 @@ pub mod android_run;
 pub mod app_run;
 pub mod ask_path;
 mod background_card;
+pub mod blockchain_template;
 pub mod build_busy;
 pub mod build_dialog;
 pub mod build_fields;

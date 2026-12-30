@@ -290,6 +290,22 @@ pub const TEMPLATES: &[TemplateDef] = &[
         families: &[PlatformFamily::Desktop, PlatformFamily::Web],
         options: crate::racer_template::RACER_OPTIONS,
     },
+    TemplateDef {
+        id: "blockchain",
+        name: "Blockchain",
+        subtitle: "A small working chain, with a screen that shows its rules.",
+        icon: "⛓",
+        categories: &[TemplateCategory::Examples],
+        base_type: ProjectType::Gui,
+        platforms_badge: "⊞ 🐧 🍎",
+        platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
+        description: "A blockchain to learn from, small enough to read in one sitting: wallets that sign, transfers, blocks tied by their fingerprints and the work that finds them. On its screen you mine, pay, and then cheat, to see how the chain finds out. It has no network, and nothing in it is money.",
+        supports_framework: false,
+        tree_format: "{name}/\n├── app.rc\n├── build.rs\n├── Cargo.toml\n├── icon.ico\n├── icon.png\n└── src/\n    ├── form_main/\n    │   ├── chain/\n    │   │   ├── block.rs\n    │   │   ├── hash.rs\n    │   │   ├── ledger.rs\n    │   │   ├── mod.rs\n    │   │   └── wallet.rs\n    │   ├── lab.rs\n    │   └── view.rs\n    ├── form_main.crawform\n    ├── form_main.designer.rs\n    ├── form_main.rs\n    ├── main.rs\n    └── test/\n        ├── chain/\n        │   └── test.rs\n        └── lab/\n            └── test.rs",
+        app_icon: true,
+        families: &[PlatformFamily::Desktop],
+        options: crate::blockchain_template::BLOCKCHAIN_OPTIONS,
+    },
 ];
 
 /// What the New Project dialog says in place of the framework list.
@@ -647,6 +663,17 @@ fn write_package(
         }
         "game_racer" => {
             crate::racer_template::racer_game(&options.answers).write(folder, name, &manifest)?;
+        }
+        "blockchain" => {
+            let makepad = crawrad_codegen::AlvoGerador::Makepad;
+            let crates = crate::blockchain_template::crates();
+            let toml = crawrad_codegen::dependencias::cargo_toml_at(
+                folder, name, makepad, true, false, &crates,
+            );
+            write_file(folder, "Cargo.toml", toml)?;
+            let main_rs = crawrad_codegen::scaffold::scaffold_main_rs(makepad, name, template_id);
+            write_file(folder, "src/main.rs", main_rs)?;
+            crate::blockchain_template::write(folder, &title, &options.answers)?;
         }
         _ => {
             // gui_app, custom_template, and any fallback
@@ -1151,7 +1178,11 @@ pub fn category_counts(favourites: usize) -> Vec<String> {
 }
 
 #[note("project-template-write-file")]
-fn write_file(folder: &Path, name: &str, content: impl AsRef<[u8]>) -> Result<(), String> {
+pub(crate) fn write_file(
+    folder: &Path,
+    name: &str,
+    content: impl AsRef<[u8]>,
+) -> Result<(), String> {
     std::fs::write(folder.join(name), content).map_err(|e| format!("Failed to write {name}: {e}"))
 }
 

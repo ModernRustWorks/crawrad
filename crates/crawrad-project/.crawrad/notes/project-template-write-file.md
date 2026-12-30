@@ -7,7 +7,7 @@ author:
 created: 
 title: "write_file"
 tags: []
-signature: "fn write_file (folder : & Path , name : & str , content : impl AsRef < [u8] >) -> Result < () , String >"
+signature: "pub (crate) fn write_file (folder : & Path , name : & str , content : impl AsRef < [u8] >) -> Result < () , String >"
 ---
 
 Writes `content` at `folder/name`; the error names the file as the user sees it.

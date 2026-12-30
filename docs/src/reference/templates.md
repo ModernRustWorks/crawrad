@@ -295,3 +295,46 @@ my_app/
         │   └── state.rs
         └── main.rs
 ```
+
+## Blockchain
+
+A blockchain to learn from, small enough to read in one sitting: wallets that sign, transfers, blocks tied by their fingerprints and the work that finds them. On its screen you mine, pay, and then cheat, to see how the chain finds out. It has no network, and nothing in it is money.
+
+Platforms: Windows, Linux, macOS.
+
+Options (`options` of `project.create`; the default in bold):
+
+- **Work** (`work`): `light` Light: a block in the blink of an eye · **`normal`** Normal: about a second · `heavy` Heavy: long enough to watch it search. A block is accepted when its fingerprint begins with enough zero bits, and the only way to find one is to try numbers. Each bit more is twice the work. That work is what makes it so hard to rewrite an old block.
+
+Files created for a project named `my_app` (a Cargo workspace with the project inside it):
+
+```text
+my_app/
+├── Cargo.toml   (workspace)
+├── .gitignore
+└── my_app/
+    ├── app.rc
+    ├── build.rs
+    ├── Cargo.toml
+    ├── icon.ico
+    ├── icon.png
+    └── src/
+        ├── form_main/
+        │   ├── chain/
+        │   │   ├── block.rs
+        │   │   ├── hash.rs
+        │   │   ├── ledger.rs
+        │   │   ├── mod.rs
+        │   │   └── wallet.rs
+        │   ├── lab.rs
+        │   └── view.rs
+        ├── form_main.crawform
+        ├── form_main.designer.rs
+        ├── form_main.rs
+        ├── main.rs
+        └── test/
+            ├── chain/
+            │   └── test.rs
+            └── lab/
+                └── test.rs
+```
