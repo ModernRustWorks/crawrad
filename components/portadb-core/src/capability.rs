@@ -4,6 +4,7 @@ use crate::error::Error;
 
 /// Specific engine or database capabilities that may or may not be supported by a given backend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Feature {
     /// ACID multi-statement transactions (`begin`, `commit`, `rollback`).
     Transactions,
@@ -15,8 +16,6 @@ pub enum Feature {
     Joins,
     /// Standard SQL queries (`SELECT`, `WHERE`, `GROUP BY`, `ORDER BY`).
     SqlQueries,
-    /// Native or abstracted key-value commands (`GET`, `SET`, `DEL`, `EXISTS`, `KEYS`).
-    KeyValue,
     /// `RETURNING` clause on `INSERT`, `UPDATE`, or `DELETE` statements.
     Returning,
     /// Parameterized prepared statements.
@@ -31,7 +30,6 @@ impl fmt::Display for Feature {
             Self::RelationalDdl => write!(f, "relational DDL"),
             Self::Joins => write!(f, "relational joins"),
             Self::SqlQueries => write!(f, "SQL queries"),
-            Self::KeyValue => write!(f, "key-value commands"),
             Self::Returning => write!(f, "returning clause"),
             Self::PreparedStatements => write!(f, "prepared statements"),
         }
@@ -54,8 +52,6 @@ pub struct Capabilities {
     pub joins: bool,
     /// Whether the engine supports standard SQL queries.
     pub sql_queries: bool,
-    /// Whether the engine supports key-value operations.
-    pub key_value: bool,
     /// Whether the engine supports `RETURNING` clauses.
     pub returning: bool,
     /// Whether the engine supports parameterized prepared statements.
@@ -72,7 +68,6 @@ impl Capabilities {
             relational_ddl: true,
             joins: true,
             sql_queries: true,
-            key_value: false,
             returning: false,
             prepared_statements: true,
         }
@@ -87,7 +82,6 @@ impl Capabilities {
             relational_ddl: true,
             joins: true,
             sql_queries: true,
-            key_value: false,
             returning: true,
             prepared_statements: true,
         }
@@ -102,7 +96,6 @@ impl Capabilities {
             relational_ddl: true,
             joins: true,
             sql_queries: true,
-            key_value: false,
             returning: true,
             prepared_statements: true,
         }
@@ -120,7 +113,6 @@ impl Capabilities {
             relational_ddl: true,
             joins: true,
             sql_queries: true,
-            key_value: false,
             returning: false,
             prepared_statements: true,
         }
@@ -137,7 +129,6 @@ impl Capabilities {
             relational_ddl: true,
             joins: true,
             sql_queries: true,
-            key_value: false,
             returning: false,
             prepared_statements: true,
         }
@@ -152,7 +143,6 @@ impl Capabilities {
             relational_ddl: true,
             joins: true,
             sql_queries: true,
-            key_value: false,
             returning: true,
             prepared_statements: true,
         }
@@ -167,22 +157,6 @@ impl Capabilities {
             relational_ddl: true,
             joins: false,
             sql_queries: true,
-            key_value: false,
-            returning: false,
-            prepared_statements: true,
-        }
-    }
-
-    /// Capabilities for Redis key-value store.
-    #[must_use]
-    pub const fn redis() -> Self {
-        Self {
-            transactions: true, // Abstracted via MULTI/EXEC/DISCARD
-            savepoints: false,
-            relational_ddl: false,
-            joins: false,
-            sql_queries: true, // Tabular abstraction over keys/values
-            key_value: true,
             returning: false,
             prepared_statements: true,
         }
@@ -197,7 +171,6 @@ impl Capabilities {
             Feature::RelationalDdl => self.relational_ddl,
             Feature::Joins => self.joins,
             Feature::SqlQueries => self.sql_queries,
-            Feature::KeyValue => self.key_value,
             Feature::Returning => self.returning,
             Feature::PreparedStatements => self.prepared_statements,
         }

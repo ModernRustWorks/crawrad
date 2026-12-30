@@ -169,28 +169,6 @@ impl Dialect for FirebirdDialect {
     }
 }
 
-/// Redis command dialect implementation.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct RedisDialect;
-
-impl Dialect for RedisDialect {
-    fn name(&self) -> &'static str {
-        "redis"
-    }
-
-    fn database(&self) -> Database {
-        Database::Redis
-    }
-
-    fn quote_identifier(&self, ident: &str) -> String {
-        ident.to_string()
-    }
-
-    fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error> {
-        rewrite_named_query(sql, params, Reading::Standard, |_idx| "?".to_string())
-    }
-}
-
 /// Returns the default dialect for the given database system.
 #[must_use]
 pub fn dialect_for(database: Database) -> &'static (dyn Dialect + Send + Sync) {
@@ -200,7 +178,6 @@ pub fn dialect_for(database: Database) -> &'static (dyn Dialect + Send + Sync) {
         Database::MySql => &MySqlDialect,
         Database::SqlServer => &SqlServerDialect,
         Database::Firebird => &FirebirdDialect,
-        Database::Redis => &RedisDialect,
     }
 }
 

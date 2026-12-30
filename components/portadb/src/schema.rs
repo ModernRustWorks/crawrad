@@ -85,10 +85,7 @@ impl SchemaInspector {
                     .await?;
                 rows.iter().map(|row| row.get("table_name")).collect()
             }
-            Database::Redis => {
-                // In Redis, abstract keys as a single 'keys' or 'kv' collection
-                Ok(vec!["kv".to_string()])
-            }
+            other => Err(unread(other)),
         }
     }
 
@@ -229,15 +226,13 @@ impl SchemaInspector {
                 }
                 Ok(schema)
             }
-            Database::Redis => {
-                // Key-value default schema (no primary key guessing).
-                let schema = TableSchema::new()
-                    .with_column(ColumnDef::new("key", DataType::Text, false))
-                    .with_column(ColumnDef::new("value", DataType::Text, true));
-                Ok(schema)
-            }
+            other => Err(unread(other)),
         }
     }
+}
+
+fn unread(database: Database) -> Error {
+    Error::UnsupportedFeature(format!("reading the schema of {database}"))
 }
 
 /// The columns of a table of Firebird, whose types are kept as numbers.

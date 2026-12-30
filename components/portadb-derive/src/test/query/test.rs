@@ -58,4 +58,5 @@ fn unknown_column_emits_mismatch_error_naming_column() {
         "got: {output}"
     );
     assert!(output.contains("phone"), "got: {output}");
+    assert!(!output.contains("\\n"), "in one line, got: {output}");
 }

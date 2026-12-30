@@ -39,5 +39,4 @@ fn register_defaults(reg: &DriverRegistry) {
     reg.register(Arc::new(crate::drivers::MsSqlDriver::new()));
     #[cfg(feature = "firebird")]
     reg.register(Arc::new(crate::drivers::FirebirdDriver::new()));
-    reg.register(Arc::new(crate::drivers::RedisDriver::new()));
 }

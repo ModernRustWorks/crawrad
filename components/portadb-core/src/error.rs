@@ -6,6 +6,7 @@ use std::fmt;
 /// failure conditions (e.g., unique constraint violations, connection drops)
 /// without parsing error strings or regex matching.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     /// A unique constraint or primary key violation occurred.
     #[error("unique constraint violation: {message}")]
@@ -70,7 +71,7 @@ pub enum Error {
     #[error("configuration error: {0}")]
     ConfigurationError(String),
 
-    /// The requested operation or syntax is not supported by this backend engine (e.g. JOIN on Redis).
+    /// The requested operation or syntax is not supported by this backend engine (e.g. a savepoint in a driver without them).
     #[error("feature or command not supported by engine: {0}")]
     UnsupportedFeature(String),
 

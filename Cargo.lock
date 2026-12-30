@@ -4972,7 +4972,6 @@ dependencies = [
  "portadb-mssql",
  "portadb-mysql",
  "portadb-postgres",
- "portadb-redis",
  "portadb-rusqlite",
  "portadb-sqlite",
  "rusqlite",
@@ -5060,14 +5059,6 @@ dependencies = [
  "futures-util",
  "portadb-core",
  "sqlx",
- "tokio",
-]
-
-[[package]]
-name = "portadb-redis"
-version = "0.1.0"
-dependencies = [
- "portadb-core",
  "tokio",
 ]
 

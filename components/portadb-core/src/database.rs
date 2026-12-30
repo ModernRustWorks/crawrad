@@ -5,6 +5,7 @@ use std::fmt;
 /// This represents the **Database axis** (e.g. SQLite, PostgreSQL, MySQL, SQL Server),
 /// which is completely independent from the **Engine axis** (the access library e.g. `sqlx`, `rusqlite`, `tokio-postgres`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Database {
     /// SQLite embedded database engine.
     Sqlite,
@@ -16,8 +17,6 @@ pub enum Database {
     SqlServer,
     /// Firebird.
     Firebird,
-    /// Redis in-memory key-value data structure store.
-    Redis,
 }
 
 impl Database {
@@ -30,7 +29,6 @@ impl Database {
             Self::MySql => "mysql",
             Self::SqlServer => "sqlserver",
             Self::Firebird => "firebird",
-            Self::Redis => "redis",
         }
     }
 
@@ -60,8 +58,6 @@ impl Database {
             Some(Self::SqlServer)
         } else if lower.starts_with("firebird:") {
             Some(Self::Firebird)
-        } else if lower.starts_with("redis:") || lower.starts_with("rediss:") {
-            Some(Self::Redis)
         } else {
             None
         }

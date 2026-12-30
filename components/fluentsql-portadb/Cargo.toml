@@ -1,15 +1,20 @@
 [package]
 name = "fluentsql-portadb"
-publish = false
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.95"
 authors = ["Isaque Pinheiro"]
 description = "Runs the queries of fluentsql through PortaDB"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/ModernRustWorks/crawrad"
+documentation = "https://docs.rs/fluentsql-portadb"
+readme = "README.md"
+keywords = ["database", "sql", "query", "portadb", "fluentsql"]
+categories = ["database"]
 
 [dependencies]
 fluentsql = { path = "../fluentsql", version = "0.1.0" }
-portadb = { path = "../portadb", default-features = false, features = ["pool"] }
+portadb = { path = "../portadb", version = "0.1.0", default-features = false, features = ["pool"] }
 
 # The tests run what fluentsql writes on the databases themselves.
 [dev-dependencies]

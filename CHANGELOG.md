@@ -10,6 +10,7 @@ Notable changes to CrawRAD. Each entry links the issue that tracks it.
   manual (#299).
 - FluentSQL is a package of its own, with no driver and nothing of CrawRAD in it; the crate
   `fluentsql-portadb` runs its queries through PortaDB (#299).
+- PortaDB refuses the address of a database it does not know, which it took for a file of SQLite.
 - PortaDB opens **Firebird**, with the feature `firebird` and no library of Firebird on the
   machine. It is proven on Firebird 5 (#299).
 - **Firebird in the IDE**: in *Connect to a database*, in the Data Explorer and as *Firebird
@@ -60,6 +61,7 @@ showed was fixed here. Five are open source in
 - A dataset keeps its typed fields in the form, with labels, formats, masks and events.
 - PostgreSQL, MySQL / MariaDB, SQL Server and SQLite, with SQL checked at compile time
   against a snapshot of the schema.
+- PostgreSQL over TLS, as the servers in the cloud ask for.
 - A Grid and the bound controls read and save on any of them. **Generate** adds the driver
   that the provider on the form needs.
 - What a form shows of a record follows the row picked in the Grid at once, by the mouse or

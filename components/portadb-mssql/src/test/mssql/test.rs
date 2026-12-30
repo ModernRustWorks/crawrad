@@ -17,7 +17,6 @@ fn supports_only_sqlserver_database() {
     assert!(!driver.supports_database(Database::MySql));
     assert!(!driver.supports_database(Database::Postgres));
     assert!(!driver.supports_database(Database::Sqlite));
-    assert!(!driver.supports_database(Database::Redis));
 }
 
 #[test]
@@ -31,7 +30,6 @@ fn capabilities_match_sqlserver() {
     assert!(driver.capabilities().sql_queries);
     assert!(driver.capabilities().prepared_statements);
     assert!(!driver.capabilities().returning);
-    assert!(!driver.capabilities().key_value);
 }
 
 #[test]

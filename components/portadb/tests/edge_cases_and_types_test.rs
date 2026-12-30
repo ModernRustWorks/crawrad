@@ -78,18 +78,18 @@ fn test_from_value_exhaustive_conversions() {
 
 #[test]
 fn test_capabilities_feature_requirements() {
-    let mut caps = Capabilities::redis();
+    let mut caps = Capabilities::memory();
     assert!(!caps.supports(Feature::Savepoints));
-    assert!(!caps.supports(Feature::RelationalDdl));
+    assert!(!caps.supports(Feature::Joins));
 
     // Requiring unsupported feature returns UnsupportedFeature error
-    let req_result = caps.require(Feature::Savepoints, "redis");
+    let req_result = caps.require(Feature::Savepoints, "memory");
     assert!(matches!(req_result, Err(Error::UnsupportedFeature(_))));
 
     // Enabling feature satisfies requirement
     caps.savepoints = true;
     assert!(caps.supports(Feature::Savepoints));
-    assert!(caps.require(Feature::Savepoints, "redis").is_ok());
+    assert!(caps.require(Feature::Savepoints, "memory").is_ok());
 }
 
 #[tokio::test]

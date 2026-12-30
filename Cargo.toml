@@ -62,7 +62,6 @@ members = [
     "components/portadb-mysql",
     "components/portadb-mssql",
     "components/portadb-firebird",
-    "components/portadb-redis",
     "components/portadb-rusqlite",
     "components/portadb-sqlite",
     "components/portadb-crawrad",

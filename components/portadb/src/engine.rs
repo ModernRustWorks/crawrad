@@ -29,6 +29,13 @@ struct EngineInner {
     pool: Option<Pool>,
 }
 
+/// The scheme of an address no database here is known by, which is not a file of SQLite.
+fn unknown_scheme(url: &str) -> Option<&str> {
+    let (scheme, _) = url.split_once("://")?;
+    let known = scheme.eq_ignore_ascii_case("memory") || Database::from_url(url).is_some();
+    (!known).then_some(scheme)
+}
+
 /// The central Database Engine abstraction.
 ///
 /// Coordinates connection configuration, driver resolution, connection pooling,
@@ -45,6 +52,13 @@ impl Engine {
     pub async fn connect(options: &ConnectOptions) -> Result<Self, Error> {
         let registry = crate::registry();
         let engine_choice = options.engine.as_deref();
+        if engine_choice.is_none()
+            && let Some(scheme) = unknown_scheme(&options.url)
+        {
+            return Err(Error::ConfigurationError(format!(
+                "no provider answers for an address of `{scheme}`"
+            )));
+        }
 
         let driver = registry
             .find_for(options.database, engine_choice)

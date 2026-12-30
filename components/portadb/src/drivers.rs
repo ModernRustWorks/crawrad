@@ -40,9 +40,6 @@ pub use portadb_firebird as firebird;
 #[cfg(feature = "firebird")]
 pub use portadb_firebird::{Connection as FirebirdConnection, Driver as FirebirdDriver};
 
-pub use portadb_redis as redis;
-pub use portadb_redis::{Connection as RedisConnection, Driver as RedisDriver};
-
 // Compatibility module aliases
 #[cfg(feature = "rusqlite")]
 pub use portadb_rusqlite as rusqlite_driver;

@@ -110,7 +110,6 @@ pub use view::{
 pub use drivers::FirebirdDriver;
 #[cfg(feature = "memory")]
 pub use drivers::MemoryDriver;
-pub use drivers::RedisDriver;
 #[cfg(feature = "rusqlite")]
 pub use drivers::RusqliteDriver;
 #[cfg(feature = "sqlx-sqlite")]

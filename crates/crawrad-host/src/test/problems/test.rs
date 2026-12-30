@@ -500,4 +500,7 @@ fn one_error_told_in_two_ways_is_one_row() {
     assert_eq!(problems.totals(), (1, 0));
     let words = problems.json()["rows"][0]["words"][0].clone();
     assert_eq!(words, "mismatched types: expected i32, found &str");
+    // The Explorer counts the same, on the file's own row
+    let key = crawrad_lsp::client::file_key(&file());
+    assert_eq!(problems.by_file(), [(key, 1, 0)]);
 }

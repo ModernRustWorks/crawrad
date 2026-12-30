@@ -207,7 +207,6 @@ impl DriverRegistry {
         let preferred_order = match database {
             Database::Sqlite => &["rusqlite", "sqlx", "memory"][..],
             Database::Postgres => &["sqlx", "tokio-postgres"][..],
-            Database::Redis => &["redis"][..],
             _ => &[],
         };
 

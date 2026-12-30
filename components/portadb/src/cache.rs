@@ -11,7 +11,7 @@ struct CacheEntry {
     expires_at: Instant,
 }
 
-/// Contract for query result cache providers (L1 Memory, L2 Redis, etc.).
+/// Contract for query result cache providers (the memory of the program, or a store of your own).
 pub trait CacheProvider: Send + Sync + 'static {
     /// Retrieves cached query rows if present and not expired.
     fn get(&self, key: &str) -> Option<Arc<Vec<Row>>>;
