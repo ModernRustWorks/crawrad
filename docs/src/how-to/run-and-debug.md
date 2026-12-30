@@ -47,6 +47,11 @@ What a run leaves in `target` works only on the computer that built it. Choose
 `dist/<name>`, with its fonts and the licences of what it is made of. Copy that
 folder to another computer and open the program there; nothing else is needed.
 
+A SQLite file of the project that a **Connection** names, such as
+`sqlite:contacts.db`, goes with the program, **with the rows it has now**: take
+out of it what is not for others. The setup program writes it only the first
+time. A new version keeps the rows of the person, and so does an uninstall.
+
 On Windows a setup program is made too, beside the folder, when
 [Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed. Without it you
 find its script there, ready to be compiled.

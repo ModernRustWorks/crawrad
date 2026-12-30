@@ -357,6 +357,24 @@ fn form_title(doc: &Document) -> Option<String> {
     None
 }
 
+/// The SQLite files the forms of `folder` open and that are inside it, as the forms name
+/// them, with `/` between the folders.
+pub(crate) fn database_files(folder: &Path) -> Vec<String> {
+    let files = collect_project_files(folder).unwrap_or_default();
+    let mut found: Vec<String> = load_forms(&files)
+        .iter()
+        .flat_map(sqlite_files)
+        .map(|name| name.replace('\\', "/"))
+        .filter(|name| {
+            let inside = |part| matches!(part, std::path::Component::Normal(_));
+            Path::new(name).components().all(inside) && folder.join(name).is_file()
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
 fn sqlite_files(doc: &Document) -> Vec<String> {
     let mut out = Vec::new();
     // Non-visual components are nodes too, though not under the root's
