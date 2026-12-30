@@ -23,7 +23,7 @@ let statement = owing.to_sql(Dialect::Postgres)?; // `sql` and `params`
 ```
 
 - **A wrong name does not compile**, and neither does a text against a number.
-- **No value is written in the SQL.** Each one is a parameter, whoever typed it.
+- **No value is written in the SQL** of a query or a change. Each one is a parameter, whoever typed it. Only what makes a table has its defaults and checks in the text, for no database takes a parameter there.
 - **An empty field filters nothing**: `filter` takes an `Option`, so a search form is a list of `filter`s.
 - **What a database cannot do is an error that says so**, never SQL that is almost right.
 - **By itself it writes SQL and nothing else**, and depends on no driver. With the feature `portadb` it runs it too.
@@ -48,6 +48,21 @@ fluentsql::table! {
     customers { id: Integer, name: Text, birth: Date }
 }
 ```
+
+## Making the tables
+
+`create_table`, `create_index`, `create_view` and the changes to a table use the same columns, so what is made is what the queries are checked against:
+
+```rust
+create_table(o)
+    .if_absent()
+    .column(o.id.define().numbered())
+    .column(o.total.define().digits(12, 2).required())
+    .column(o.paid.define().required().default(false))
+    .check(o.total.ge(0));
+```
+
+`insert_into(..).or_update(key, columns)` changes a row that is there already, and `or_ignore(key)` leaves it.
 
 ## Totals, choices and queries inside others
 

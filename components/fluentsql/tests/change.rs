@@ -203,3 +203,29 @@ fn a_table_with_another_name_is_changed_by_it() {
         r#"INSERT INTO "sales"."orders" ("id") VALUES ($1) RETURNING "orders"."id""#
     );
 }
+
+#[test]
+fn a_row_that_is_there_is_changed_or_left() {
+    let p = people();
+    let row = insert_into(p).row((p.id.to(1), p.name.to("Ana")));
+    let change = row.clone().or_update(p.id, p.name);
+    let expected = [
+        r#"INSERT INTO "people" ("id", "name") VALUES (?, ?) ON CONFLICT ("id") DO UPDATE SET "name" = excluded."name""#,
+        r#"INSERT INTO "people" ("id", "name") VALUES ($1, $2) ON CONFLICT ("id") DO UPDATE SET "name" = excluded."name""#,
+        "INSERT INTO `people` (`id`, `name`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `name` = VALUES(`name`)",
+        "MERGE INTO [people] WITH (HOLDLOCK) AS there USING (VALUES (@p1, @p2)) AS new ([id], [name]) ON there.[id] = new.[id] WHEN MATCHED THEN UPDATE SET [name] = new.[name] WHEN NOT MATCHED THEN INSERT ([id], [name]) VALUES (new.[id], new.[name]);",
+    ];
+    for (dialect, expected) in EVERY.into_iter().zip(expected) {
+        assert_eq!(sql(&change, dialect), expected);
+    }
+    let left = row.clone().or_ignore(p.id);
+    assert!(sql(&left, Dialect::Postgres).ends_with(r#"ON CONFLICT ("id") DO NOTHING"#));
+    for dialect in EVERY {
+        let unsaid = row.clone().or_update(p.credit, p.name);
+        assert!(refused(&unsaid, dialect).contains("no value to `credit`"));
+        let unsaid = row.clone().or_update(p.id, p.credit);
+        assert!(refused(&unsaid, dialect).contains("no value to `credit`"));
+        let other = row.clone().or_ignore(cities().id);
+        assert!(refused(&other, dialect).contains("not a column of `people`"));
+    }
+}

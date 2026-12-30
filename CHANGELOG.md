@@ -2,6 +2,15 @@
 
 Notable changes to CrawRAD. Each entry links the issue that tracks it.
 
+## Unreleased
+
+- **FluentSQL**: queries, changes, tables, indexes and views written as Rust, with the tables
+  and columns known to the compiler, and the values apart from the SQL. One text in the
+  program for SQLite, PostgreSQL, MySQL and SQL Server. See *Write SQL as Rust* in the
+  manual (#299).
+- PortaDB runs `CREATE VIEW`, `PROCEDURE`, `FUNCTION`, `TRIGGER` and `SCHEMA` on SQL Server,
+  which refused them.
+
 ## 1.0.0 — draw the screen, write the Rust, publish the program
 
 The first version meant for real work. Before it was called 1.0, finished programs

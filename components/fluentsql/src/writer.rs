@@ -11,6 +11,8 @@ use crate::select::{Among, Body, Core, Item, JoinKind, Order, Set, SetOp};
 use crate::table::{Related, Source, With};
 use crate::value::Value;
 
+mod define;
+
 /// A stretch of the statement. The parameters are numbered only when it is whole, for a
 /// `WITH` is written after what uses it and stands before.
 #[derive(Debug)]
@@ -41,6 +43,10 @@ pub struct Writer {
     /// Equal values are one parameter: SQL Server groups by an expression only when it is,
     /// letter by letter, the one selected.
     shares: bool,
+    /// The values are written in the SQL: what makes a table takes no parameter.
+    literal: bool,
+    /// The columns are written without their table, which is the only one there is.
+    bare: bool,
 }
 
 /// The rows to leave out and to give, as a database counts them.
@@ -58,6 +64,8 @@ impl Writer {
             with: Vec::new(),
             with_at: 0,
             shares: false,
+            literal: false,
+            bare: false,
         }
     }
 
@@ -193,10 +201,7 @@ impl Writer {
     }
 
     fn two(&mut self, left: &Body, op: SetOp, right: &Body) -> Result<(), Error> {
-        let (l, r) = (left.items().len(), right.items().len());
-        if l != r {
-            return Err(Error::UnevenColumns { left: l, right: r });
-        }
+        even(left.items().len(), right.items().len())?;
         // The queries are read from the left, except that `INTERSECT` goes first in every
         // database but SQLite.
         let plain = !left.is_paged()
@@ -328,19 +333,7 @@ impl Writer {
     pub(crate) fn insert(&mut self, query: &Insert) -> Result<(), Error> {
         let mut columns = Vec::new();
         if let Some((items, _)) = &query.query {
-            for item in items {
-                match &item.node.0 {
-                    Piece::Column { table, name, .. } if *table == query.into.name => {
-                        columns.push(*name);
-                    }
-                    _ => {
-                        return Err(Error::OtherTable {
-                            table: query.into.name.to_string(),
-                            column: item.output().unwrap_or("an expression").to_string(),
-                        });
-                    }
-                }
-            }
+            columns = own_columns(query.into, items)?;
         } else {
             let first = query.rows.first().ok_or(Error::NoRows)?;
             checked(query.into, first)?;
@@ -353,26 +346,38 @@ impl Writer {
             return Err(Error::NoColumns);
         }
 
+        let conflict = query
+            .conflict
+            .as_ref()
+            .map(|conflict| {
+                let key = own_columns(query.into, &conflict.key)?;
+                let update = own_columns(query.into, &conflict.update)?;
+                if key.is_empty() {
+                    return Err(Error::NoColumns);
+                }
+                match key.iter().chain(&update).find(|c| !columns.contains(c)) {
+                    Some(column) => Err(Error::NotInRow((*column).to_string())),
+                    None => Ok((key, update)),
+                }
+            })
+            .transpose()?;
+        if let Some((key, update)) = &conflict
+            && self.dialect == Dialect::SqlServer
+        {
+            return self.merge(query, &columns, key, update);
+        }
+
         self.push("INSERT INTO ");
         self.whole(query.into);
         self.push(" (");
-        self.list(&columns, |w, column| {
-            w.name(column);
-            Ok(())
-        })?;
+        self.plain_names(&columns, "")?;
         self.push(")");
         if !query.returning.is_empty() && self.dialect == Dialect::SqlServer {
             self.push(" OUTPUT ");
             self.list(&query.returning, |w, item| w.inserted(item, query.into))?;
         }
         if let Some((items, body)) = &query.query {
-            let gives = body.items().len();
-            if gives != items.len() {
-                return Err(Error::UnevenColumns {
-                    left: items.len(),
-                    right: gives,
-                });
-            }
+            even(items.len(), body.items().len())?;
             self.push(" ");
             if self.dialect == Dialect::MySql {
                 // It takes a `WITH` before the query, and none before the `INSERT`.
@@ -380,10 +385,19 @@ impl Writer {
             }
             // On its own part, so that the `WITH` can come before it.
             self.parts.push(Part::Text(String::new()));
-            self.body(body, body.is_paged())?;
+            if conflict.is_some() && self.dialect == Dialect::Sqlite {
+                // It would read the `ON` of the conflict as that of a join.
+                self.whole_of(body)?;
+                self.push(" WHERE 1");
+            } else {
+                self.body(body, body.is_paged())?;
+            }
         } else {
             self.push(" VALUES ");
             self.values(&query.rows)?;
+        }
+        if let Some((key, update)) = &conflict {
+            self.conflict(key, update)?;
         }
         if !query.returning.is_empty() {
             match self.dialect {
@@ -405,6 +419,98 @@ impl Writer {
             }
         }
         Ok(())
+    }
+
+    fn conflict(&mut self, key: &[&str], update: &[&str]) -> Result<(), Error> {
+        if self.dialect == Dialect::MySql {
+            self.push(" ON DUPLICATE KEY UPDATE ");
+            if update.is_empty() {
+                // To be what it is already changes nothing.
+                self.name(key[0]);
+                self.push(" = ");
+                self.name(key[0]);
+                return Ok(());
+            }
+            return self.list(update, |w, column| {
+                w.name(column);
+                w.push(" = VALUES(");
+                w.name(column);
+                w.push(")");
+                Ok(())
+            });
+        }
+        self.push(" ON CONFLICT (");
+        self.plain_names(key, "")?;
+        if update.is_empty() {
+            self.push(") DO NOTHING");
+            return Ok(());
+        }
+        self.push(") DO UPDATE SET ");
+        self.taken(update, "excluded")
+    }
+
+    /// `columns` with the values they have in `from`.
+    fn taken(&mut self, columns: &[&str], from: &str) -> Result<(), Error> {
+        self.list(columns, |w, column| {
+            w.name(column);
+            w.push(&format!(" = {from}."));
+            w.name(column);
+            Ok(())
+        })
+    }
+
+    /// The insert that looks for the rows first, in SQL Server.
+    fn merge(
+        &mut self,
+        query: &Insert,
+        columns: &[&str],
+        key: &[&str],
+        update: &[&str],
+    ) -> Result<(), Error> {
+        self.push("MERGE INTO ");
+        self.whole(query.into);
+        // Held, so that no other gives it the same row between the look and the insert.
+        self.push(" WITH (HOLDLOCK) AS there USING (");
+        if let Some((items, body)) = &query.query {
+            even(items.len(), body.items().len())?;
+            self.body(body, body.is_paged())?;
+        } else {
+            self.push("VALUES ");
+            self.values(&query.rows)?;
+        }
+        self.push(") AS new (");
+        self.plain_names(columns, "")?;
+        self.push(") ON ");
+        for (i, column) in key.iter().enumerate() {
+            self.push(if i > 0 { " AND there." } else { "there." });
+            self.name(column);
+            self.push(" = new.");
+            self.name(column);
+        }
+        if !update.is_empty() {
+            self.push(" WHEN MATCHED THEN UPDATE SET ");
+            self.taken(update, "new")?;
+        }
+        self.push(" WHEN NOT MATCHED THEN INSERT (");
+        self.plain_names(columns, "")?;
+        self.push(") VALUES (");
+        self.plain_names(columns, "new.")?;
+        self.push(")");
+        if !query.returning.is_empty() {
+            self.push(" OUTPUT ");
+            self.list(&query.returning, |w, item| w.inserted(item, query.into))?;
+        }
+        // The only statement that has to end so.
+        self.push(";");
+        Ok(())
+    }
+
+    fn plain_names(&mut self, names: &[&str], before: &str) -> Result<(), Error> {
+        self.list(names, |w, name| {
+            w.push(before);
+            w.name(name);
+            Ok(())
+        })
     }
 
     fn values(&mut self, rows: &[Vec<Assignment>]) -> Result<(), Error> {
@@ -620,7 +726,11 @@ impl Writer {
     }
 
     fn placeholder(&mut self, value: Value) {
-        self.parts.push(Part::Param(value));
+        if self.literal {
+            self.literal(&value);
+        } else {
+            self.parts.push(Part::Param(value));
+        }
     }
 
     fn node(&mut self, node: &Node) -> Result<(), Error> {
@@ -674,8 +784,10 @@ impl Writer {
                 column: name.to_string(),
             });
         }
-        self.name(table);
-        self.push(".");
+        if !self.bare {
+            self.name(table);
+            self.push(".");
+        }
         self.name(name);
         Ok(())
     }
@@ -994,6 +1106,39 @@ fn place(node: &Node, items: &[Item]) -> Option<usize> {
         .map(|at| at + 1)
 }
 
+/// Two queries put together, or one and the columns it fills, are as many.
+fn even(left: usize, right: usize) -> Result<(), Error> {
+    if left == right {
+        Ok(())
+    } else {
+        Err(Error::UnevenColumns { left, right })
+    }
+}
+
+/// The names of `items`, which are columns of `table` and nothing else.
+fn own_columns(table: Source, items: &[Item]) -> Result<Vec<&'static str>, Error> {
+    items
+        .iter()
+        .map(|item| match &item.node.0 {
+            Piece::Column {
+                table: of, name, ..
+            } if *of == table.name => Ok(*name),
+            _ => Err(Error::OtherTable {
+                table: table.name.to_string(),
+                column: item.output().unwrap_or("an expression").to_string(),
+            }),
+        })
+        .collect()
+}
+
+/// `column` is of the table `of`, and not of `table`.
+fn outside_of(table: Source, of: &str, column: &str) -> Error {
+    Error::OtherTable {
+        table: table.name.to_string(),
+        column: format!("{of}.{column}"),
+    }
+}
+
 fn outside(table: &str, column: &str) -> Error {
     Error::TableNotInQuery {
         table: table.to_string(),
@@ -1008,10 +1153,7 @@ fn checked(table: Source, values: &[Assignment]) -> Result<(), Error> {
     }
     for (i, value) in values.iter().enumerate() {
         if value.table != table.name {
-            return Err(Error::OtherTable {
-                table: table.name.to_string(),
-                column: format!("{}.{}", value.table, value.column),
-            });
+            return Err(outside_of(table, value.table, value.column));
         }
         if values[..i]
             .iter()

@@ -504,6 +504,11 @@ impl DriverConnection for MsSqlConnection {
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
 
+        if prepared.params.is_empty() && is_definition(&prepared.sql) {
+            run_batch(client, &prepared.sql).await?;
+            return Ok(0);
+        }
+
         let mut query = Query::new(prepared.sql);
         for p in &prepared.params {
             bind_mssql_param(&mut query, p);
@@ -843,6 +848,29 @@ fn convert_tiberius_row(mssql_row: &tiberius::Row, columns: &Arc<[String]>) -> R
         .collect::<Result<Vec<Value>, Error>>()?;
 
     Ok(Row::with_columns(Arc::clone(columns), values))
+}
+
+/// Whether `sql` begins by making or changing a thing of the database.
+///
+/// `CREATE VIEW`, `PROCEDURE`, `FUNCTION`, `TRIGGER` and `SCHEMA` have to be the first of
+/// their batch, and in a parameterised call the parameters are, even when there are none.
+/// None of them counts rows, so nothing is lost by the plain batch.
+fn is_definition(sql: &str) -> bool {
+    let mut rest = sql.trim_start();
+    loop {
+        let after = if let Some(comment) = rest.strip_prefix("--") {
+            comment.split_once('\n')
+        } else if let Some(comment) = rest.strip_prefix("/*") {
+            comment.split_once("*/")
+        } else {
+            break;
+        };
+        rest = after.map_or("", |(_, rest)| rest.trim_start());
+    }
+    let first = rest.split(|c: char| !c.is_ascii_alphabetic()).next();
+    first.is_some_and(|word| {
+        word.eq_ignore_ascii_case("CREATE") || word.eq_ignore_ascii_case("ALTER")
+    })
 }
 
 /// Sends `sql` as a plain batch, not as a parameterised call.

@@ -112,6 +112,7 @@
 
 mod change;
 mod condition;
+mod define;
 mod dialect;
 mod error;
 mod expr;
@@ -131,6 +132,11 @@ pub use change::{
     insert_into, update,
 };
 pub use condition::{Condition, Predicate};
+pub use define::{
+    AlterTable, CreateIndex, CreateTable, CreateView, Defined, Definition, Describes, Drop, Gone,
+    add_column, change_column, create_index, create_table, create_view, drop_column, drop_index,
+    drop_table, drop_view, rename_column, rename_table,
+};
 pub use dialect::{Dialect, Placeholders};
 pub use error::Error;
 pub use expr::{Column, Expr, Expression, Node, Operand, Truth, output};
@@ -147,7 +153,9 @@ pub use value::Value;
 /// What a file that writes queries needs.
 pub mod prelude {
     pub use crate::{
-        Dialect, Expression, Functions, Query, Rows, Value, case, count_rows, delete_from, exists,
-        insert_into, select, update, with,
+        Dialect, Expression, Functions, Gone, Query, Rows, Value, add_column, case, change_column,
+        count_rows, create_index, create_table, create_view, delete_from, drop_column, drop_index,
+        drop_table, drop_view, exists, insert_into, rename_column, rename_table, select, update,
+        with,
     };
 }

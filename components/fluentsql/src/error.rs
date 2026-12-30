@@ -35,6 +35,8 @@ pub enum Error {
     },
     /// The same column gets two values.
     RepeatedColumn(String),
+    /// An `or_update` or an `or_ignore` with a column the new rows give no value to.
+    NotInRow(String),
     /// An `update` or a `delete_from` that would reach every row, and does not say so.
     EveryRow,
     /// More parameters, or more rows, than the database takes in one statement.
@@ -57,6 +59,15 @@ pub enum Error {
     },
     /// A `case` with no `when`.
     EmptyCase,
+    /// A `create_table` with two primary keys, one of them a column that is `numbered`.
+    TwoKeys(String),
+    /// A column that is defined without all that its type needs.
+    NoType {
+        /// The column.
+        column: String,
+        /// What has to be said of it.
+        what: &'static str,
+    },
     /// The database has no way to say this.
     Unsupported {
         /// The database.
@@ -82,6 +93,13 @@ impl fmt::Display for Error {
                 "the queries put together give {left} and {right} columns, and have to give \
                  as many"
             ),
+            Error::TwoKeys(table) => write!(
+                f,
+                "`{table}` has two primary keys: a column that is `numbered` is the whole key"
+            ),
+            Error::NoType { column, what } => {
+                write!(f, "the type of `{column}` is not whole: say its {what}")
+            }
             Error::EmptyCase => f.write_str("a `case` has no `when`"),
             Error::NoRows => f.write_str("there is no row to insert"),
             Error::UnevenRows { row } => write!(
@@ -93,6 +111,10 @@ impl fmt::Display for Error {
                 write!(f, "`{column}` is not a column of `{table}`")
             }
             Error::RepeatedColumn(column) => write!(f, "`{column}` gets two values"),
+            Error::NotInRow(column) => write!(
+                f,
+                "the new rows give no value to `{column}`, which `or_update` or `or_ignore` needs"
+            ),
             Error::EveryRow => f.write_str(
                 "this would reach every row of the table: give it a `filter`, or say \
                  `all_rows` if that is what it is for",

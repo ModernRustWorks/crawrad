@@ -97,6 +97,16 @@ pub struct Insert {
     /// Rows that come from a query, and the columns they fill.
     pub(crate) query: Option<(Vec<Item>, Body)>,
     pub(crate) returning: Vec<Item>,
+    pub(crate) conflict: Option<Conflict>,
+}
+
+/// What an insert does with a row that is already there.
+#[derive(Debug, Clone)]
+pub(crate) struct Conflict {
+    /// What tells one row from another.
+    pub(crate) key: Vec<Item>,
+    /// What the row that is there takes from the new one: nothing, and it stays as it is.
+    pub(crate) update: Vec<Item>,
 }
 
 /// Begins an `INSERT` into `table`.
@@ -122,6 +132,7 @@ pub fn insert_into(table: impl Table) -> Insert {
         rows: Vec::new(),
         query: None,
         returning: Vec::new(),
+        conflict: None,
     }
 }
 
@@ -143,6 +154,44 @@ impl Insert {
     /// of any row given before.
     pub fn from_query(mut self, columns: impl Selection, query: impl Rows) -> Self {
         self.query = Some((columns.items(), query.body()));
+        self
+    }
+
+    /// When there is already a row with the same `key`, that one takes the values of
+    /// `columns` from the new, and no row is added: `ON CONFLICT`, or `MERGE`.
+    ///
+    /// The key is a primary key or a `unique` of the table, and MySQL goes by any of them,
+    /// whichever is said here. MySQL also counts two for each row it changes.
+    ///
+    /// ```
+    /// use fluentsql::prelude::*;
+    /// # fluentsql::table! { prices { code: Text, price: Decimal } }
+    /// # fn main() -> Result<(), fluentsql::Error> {
+    /// let p = prices();
+    /// let price = insert_into(p)
+    ///     .row((p.code.to("A1"), p.price.to("9.90")))
+    ///     .or_update(p.code, p.price);
+    /// assert!(price.to_sql(Dialect::Sqlite)?.sql.ends_with(
+    ///     r#"ON CONFLICT ("code") DO UPDATE SET "price" = excluded."price""#
+    /// ));
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn or_update(mut self, key: impl Selection, columns: impl Selection) -> Self {
+        self.conflict = Some(Conflict {
+            key: key.items(),
+            update: columns.items(),
+        });
+        self
+    }
+
+    /// When there is already a row with the same `key`, that one stays as it is, and no row
+    /// is added. See [`or_update`](Insert::or_update).
+    pub fn or_ignore(mut self, key: impl Selection) -> Self {
+        self.conflict = Some(Conflict {
+            key: key.items(),
+            update: Vec::new(),
+        });
         self
     }
 
@@ -181,6 +230,7 @@ impl Insert {
                     rows: rows.to_vec(),
                     query: None,
                     returning: self.returning.clone(),
+                    conflict: self.conflict.clone(),
                 };
                 batch.to_sql_with(dialect, placeholders)
             })

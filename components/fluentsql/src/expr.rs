@@ -153,6 +153,11 @@ impl<T: SqlType> Column<T> {
         self.table
     }
 
+    /// The name of its type, when [`typed`](Column::typed) said it.
+    pub(crate) const fn own(&self) -> Option<&'static str> {
+        self.own
+    }
+
     /// The column's name in the database.
     #[must_use]
     pub const fn name(&self) -> &'static str {

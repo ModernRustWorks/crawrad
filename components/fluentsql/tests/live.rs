@@ -145,6 +145,7 @@ async fn prove(dialect: Dialect, url: &str) {
     joins_and_pages(&engine, dialect).await;
     totals(&engine, dialect).await;
     queries_inside_others(&engine, dialect).await;
+    rows_that_are_there(&engine, dialect).await;
     changes(&engine, dialect).await;
 
     for sql in &clean {
@@ -497,6 +498,76 @@ async fn changes(engine: &Engine, dialect: Dialect) {
     assert!(matches!(wrong, Err(portadb::Error::TypeMismatch { .. })));
     let refused = update(o).set(o.state.to("sent")).run(engine).await;
     assert!(refused.is_err_and(|error| error.to_string().contains("every row")));
+}
+
+async fn rows_that_are_there(engine: &Engine, dialect: Dialect) {
+    let o = fluent_orders();
+    let count = async || {
+        let all = select(count_rows()).from(o);
+        let all: Vec<(i64,)> = all.fetch(engine).await.expect("counted");
+        all[0].0
+    };
+    let total = async |id: i64| {
+        let query = select((o.total, o.state)).from(o).filter(o.id.eq(id));
+        let row = &rows(engine, dialect, &query).await[0];
+        (plain(&row.values()[0]), plain(&row.values()[1]))
+    };
+    let before = count().await;
+    let new = |id: i64, total: &str| (o.id.to(id), o.state.to("new"), o.total.to(total));
+    let first = insert_into(o).rows([new(9001, "1.25"), new(9002, "2.25")]);
+    run(engine, dialect, &first.clone().or_ignore(o.id)).await;
+    let again = insert_into(o).rows([new(9002, "7.25"), new(9003, "3.25")]);
+    run(engine, dialect, &again.clone().or_ignore(o.id)).await;
+    assert_eq!(count().await, before + 3, "{dialect}");
+    assert_eq!(total(9002).await.0, "2.25", "{dialect}: it stays");
+
+    let sent = insert_into(o).row((
+        o.id.to(9002),
+        o.state.to("sent"),
+        o.total.to("8.25"),
+        o.person_id.to(None::<i64>),
+    ));
+    run(
+        engine,
+        dialect,
+        &sent.or_update(o.id, (o.total, o.person_id)),
+    )
+    .await;
+    let kept = ("8.25".to_string(), "new".to_string());
+    assert_eq!(total(9002).await, kept, "{dialect}: only what is said");
+
+    // From a query, with and without a `WITH`.
+    let doubled = select((o.id, (o.total * 2).alias("total")))
+        .from(o)
+        .filter(o.id.gt(9001));
+    let copy = insert_into(o)
+        .from_query((o.id, o.total), doubled.clone())
+        .or_update(o.id, o.total);
+    run(engine, dialect, &copy).await;
+    assert_eq!(total(9003).await.0, "6.5", "{dialect}");
+    let doubled = with("doubled", doubled);
+    let (id, twice) = (
+        doubled.column::<Integer>("id"),
+        doubled.column::<Decimal>("total"),
+    );
+    let copy = insert_into(o)
+        .from_query((o.id, o.total), select((id, twice)).from(&doubled))
+        .or_update(o.id, o.total);
+    run(engine, dialect, &copy).await;
+    assert_eq!(total(9003).await.0, "13", "{dialect}");
+
+    // More than one statement takes, half of them there already.
+    let many = |from: i64| insert_into(o).rows((from..from + 2500).map(|id| o.id.to(id)));
+    let mut connection = engine.acquire().await.expect("a connection");
+    let mut change = connection.begin().await.expect("a transaction");
+    for from in [20_000, 21_250] {
+        let some = many(from).or_ignore(o.id);
+        some.run_batches(&mut change).await.expect("inserted");
+    }
+    change.commit().await.expect("kept");
+    drop(connection);
+    assert_eq!(count().await, before + 3 + 3750, "{dialect}");
+    run(engine, dialect, &delete_from(o).filter(o.id.gt(9000))).await;
 }
 
 async fn joins_and_pages(engine: &Engine, dialect: Dialect) {

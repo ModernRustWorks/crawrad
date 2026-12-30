@@ -98,6 +98,51 @@ insert_into(c)
 change.commit().await?;
 ```
 
+When the row may be there already, say what tells one from another, and what the new
+one changes. `or_ignore` leaves the old one as it is:
+
+```rust,ignore
+insert_into(p)
+    .rows(lines.iter().map(|line| (p.code.to(&line.code), p.price.to(line.price))))
+    .or_update(p.code, p.price)
+    .run(&engine)
+    .await?;
+```
+
+The key has to be the primary key or a `unique` of the table.
+
+## Make the tables
+
+A program that brings its own database can make it with the same columns the queries
+use:
+
+```rust,ignore
+create_table(c)
+    .if_absent()
+    .column(c.id.define().numbered())
+    .column(c.name.define().size(60).required())
+    .run(&engine)
+    .await?;
+
+create_table(o)
+    .if_absent()
+    .column(o.id.define().numbered())
+    .column(o.customer_id.define().required().refers(c, c.id).when_gone(Gone::Delete))
+    .column(o.total.define().digits(12, 2).required())
+    .column(o.paid.define().required().default(false))
+    .check(o.total.ge(0))
+    .run(&engine)
+    .await?;
+
+create_index("orders_by_customer", o).on(o.customer_id).if_absent().run(&engine).await?;
+```
+
+A column may be `NULL` until it is `required()`. MySQL has no `if_absent` for an index.
+
+When a new version of the program needs another column, `add_column` adds it to a table
+that has rows, and there are `change_column`, `rename_column`, `drop_column`,
+`rename_table`, `create_view`, `drop_table`, `drop_index` and `drop_view`.
+
 ## See the SQL
 
 ```rust,ignore

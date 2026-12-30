@@ -2,7 +2,7 @@ use portadb_core::capability::Capabilities;
 use portadb_core::database::Database;
 use portadb_core::driver::Driver;
 
-use crate::{MsSqlDriver, parse_mssql_url, parse_mssql_url_parts};
+use crate::{MsSqlDriver, is_definition, parse_mssql_url, parse_mssql_url_parts};
 
 #[test]
 fn driver_name_is_mssql() {
@@ -101,4 +101,26 @@ fn parse_url_allows_missing_database() {
     assert_eq!(trailing_slash.host, "localhost");
     assert_eq!(trailing_slash.port, 1434);
     assert_eq!(trailing_slash.database, None);
+}
+
+#[test]
+fn what_makes_a_thing_is_told_by_its_first_word() {
+    for sql in [
+        "CREATE VIEW v AS SELECT 1 AS a",
+        "\n  create or alter procedure p as select 1",
+        "ALTER TABLE t ADD c INT",
+        "-- a note\n/* and\nanother */ CREATE SCHEMA s",
+    ] {
+        assert!(is_definition(sql), "{sql}");
+    }
+    for sql in [
+        "INSERT INTO created VALUES (1)",
+        "SELECT 'CREATE VIEW'",
+        "creation",
+        "-- CREATE VIEW v",
+        "/* CREATE",
+        "",
+    ] {
+        assert!(!is_definition(sql), "{sql}");
+    }
 }
