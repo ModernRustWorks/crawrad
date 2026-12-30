@@ -4,6 +4,12 @@ A **Chart** draws the rows of a Dataset as lines, columns, bars, areas, a pie or
 donut. It is a component like the others: it needs no browser inside the program, and it
 is the same on the desktop, on the web and on a phone.
 
+It takes its values in one of two ways, and the rest of this page holds for both:
+
+- **From a Dataset**: choose it in the Object Inspector, and the chart follows it.
+- **From your code**: leave **Dataset** empty and
+  [give it the values](#give-it-values-from-your-code). No database is needed.
+
 ## Put one on the form
 
 1. Put a **Connection** and a **Dataset** on the form, as in
@@ -45,7 +51,7 @@ whole, so rows with a negative value are left out. When there are more rows than
 
 ## When the data changes
 
-The chart follows its Dataset. A row that is saved, deleted or filtered changes the
+A chart with a Dataset follows it. A row that is saved, deleted or filtered changes the
 drawing at once, with no code.
 
 ## Know which point was clicked
@@ -64,7 +70,8 @@ pub fn chart1_point_click(&mut self, series: usize, index: usize) {
 
 ## Give it values from your code
 
-A chart with no Dataset draws what is in its `data`:
+A chart with no Dataset draws what is in its `data`, and is drawn again whenever you
+change it. One with a Dataset always draws the rows of the Dataset.
 
 ```rust,ignore
 use crawrad_runtime::chart::ChartData;
