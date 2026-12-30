@@ -8,6 +8,8 @@ Notable changes to CrawRAD. Each entry links the issue that tracks it.
   and columns known to the compiler, and the values apart from the SQL. One text in the
   program for SQLite, PostgreSQL, MySQL, SQL Server and Firebird. See *Write SQL as Rust* in the
   manual (#299).
+- FluentSQL is a package of its own, with no driver and nothing of CrawRAD in it; the crate
+  `fluentsql-portadb` runs its queries through PortaDB (#299).
 - PortaDB opens **Firebird**, with the feature `firebird` and no library of Firebird on the
   machine. It is proven on Firebird 5 (#299).
 - **Firebird in the IDE**: in *Connect to a database*, in the Data Explorer and as *Firebird

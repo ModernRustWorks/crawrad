@@ -53,6 +53,7 @@ members = [
     "components/datagrid-sql",
     "components/fluentsql",
     "components/fluentsql-macros",
+    "components/fluentsql-portadb",
     "components/portadb",
     "components/portadb-core",
     "components/portadb-derive",

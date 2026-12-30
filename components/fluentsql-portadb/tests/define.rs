@@ -2,9 +2,9 @@
 //!
 //! As in `live.rs`, SQLite is always there, and the others need the address of a server.
 
-use fluentsql::portadb::Run;
 use fluentsql::prelude::*;
 use fluentsql::{now, today};
+use fluentsql_portadb::Run;
 use portadb::{ConnectOptions, Engine};
 
 mod schema {

@@ -98,3 +98,15 @@ fn a_snapshot_of_another_version_is_refused() {
         Ok(0)
     );
 }
+
+#[test]
+fn its_own_name_comes_before_the_one_crawrad_writes() {
+    let project = std::env::temp_dir().join(format!("fluentsql-beside-{}", std::process::id()));
+    std::fs::create_dir_all(&project).expect("a folder");
+    assert_eq!(super::beside(&project), "fluentsql-schema.json", "none yet");
+    std::fs::write(project.join("portadb-schema.json"), "{}").expect("written");
+    assert_eq!(super::beside(&project), "portadb-schema.json");
+    std::fs::write(project.join("fluentsql-schema.json"), "{}").expect("written");
+    assert_eq!(super::beside(&project), "fluentsql-schema.json");
+    std::fs::remove_dir_all(&project).expect("removed");
+}

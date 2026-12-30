@@ -11,7 +11,8 @@ In the `Cargo.toml` of the project, with the same `rev` as the other CrawRAD
 crates there:
 
 ```toml
-fluentsql = { git = "https://github.com/ModernRustWorks/crawrad", rev = "...", features = ["portadb"] }
+fluentsql = { git = "https://github.com/ModernRustWorks/crawrad", rev = "..." }
+fluentsql-portadb = { git = "https://github.com/ModernRustWorks/crawrad", rev = "..." }
 ```
 
 The tables come from the snapshot of the schema that CrawRAD keeps in the
@@ -35,8 +36,8 @@ mod schema {
 ## Ask for rows
 
 ```rust,ignore
-use fluentsql::portadb::Run;
 use fluentsql::prelude::*;
+use fluentsql_portadb::Run;
 use schema::{customers, orders};
 
 let (c, o) = (customers(), orders());

@@ -1,8 +1,8 @@
-//! Running the queries through PortaDB, with the feature `portadb`.
+//! Runs the queries of `fluentsql` through PortaDB.
 //!
 //! ```no_run
 //! use fluentsql::prelude::*;
-//! use fluentsql::portadb::Run;
+//! use fluentsql_portadb::Run;
 //! # fluentsql::table! { customers { id: Integer, name: Text, city: Text } }
 //! # async fn example() -> Result<(), portadb::Error> {
 //! let engine = portadb::Engine::connect(&portadb::ConnectOptions::new("sqlite:shop.db")).await?;
@@ -22,19 +22,18 @@
 //! # }
 //! ```
 
+#![forbid(unsafe_code)]
+
 use std::future::Future;
 
-use ::portadb::driver::DriverConnection;
-use ::portadb::row_ref::FromRow;
-use ::portadb::{BoxFuture, Executor};
-use ::portadb::{
+use portadb::driver::DriverConnection;
+use portadb::row_ref::FromRow;
+use portadb::{BoxFuture, Executor};
+use portadb::{
     Connection, Database, Engine, Error, NamedParams, PooledConnection, Row, Transaction,
 };
 
-use crate::change::Insert;
-use crate::dialect::{Dialect, Placeholders};
-use crate::query::{Query, Statement};
-use crate::value::Value;
+use fluentsql::{Dialect, Insert, Placeholders, Query, Statement, Value};
 
 /// Where a query runs: an `&Engine`, or an `&mut` connection or transaction.
 pub trait On: Send {
@@ -176,14 +175,22 @@ pub trait Run: Query {
 
 impl<Q: Query> Run for Q {}
 
-impl Insert {
-    /// Inserts any number of rows, in as many statements as the database takes. All go in or
-    /// none does, for it is given the transaction they go in.
+/// Runs an [`Insert`] of any number of rows.
+pub trait RunBatches {
+    /// Inserts them in as many statements as the database takes. All go in or none does, for
+    /// it is given the transaction they go in.
     ///
     /// # Errors
     ///
     /// Those of [`run`](Run::run).
-    pub async fn run_batches(&self, on: &mut Transaction<'_>) -> Result<u64, Error> {
+    fn run_batches(
+        &self,
+        on: &mut Transaction<'_>,
+    ) -> impl Future<Output = Result<u64, Error>> + Send;
+}
+
+impl RunBatches for Insert {
+    async fn run_batches(&self, on: &mut Transaction<'_>) -> Result<u64, Error> {
         let dialect = dialect_of(on.database())?;
         let batches = self
             .to_batches(dialect, Placeholders::Named)
@@ -208,7 +215,7 @@ fn dialect_of(database: Database) -> Result<Dialect, Error> {
     }
 }
 
-fn unwritten(error: crate::Error) -> Error {
+fn unwritten(error: fluentsql::Error) -> Error {
     Error::QueryError(error.to_string())
 }
 

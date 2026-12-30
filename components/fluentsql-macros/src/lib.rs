@@ -38,9 +38,22 @@ pub fn table(input: TokenStream) -> TokenStream {
 
 /// Declares every table of the project's schema snapshot.
 ///
-/// The snapshot is `portadb-schema.json`, beside `Cargo.toml`: CrawRAD writes it with
-/// **Project > Refresh Schema Snapshot**. No database is needed to compile. Another file is
-/// named in the call: `schema!("db/sales.json")`.
+/// The snapshot is `fluentsql-schema.json`, beside `Cargo.toml`, and no database is needed to
+/// compile. The CrawRAD IDE writes the same as `portadb-schema.json`, which is looked for next.
+/// Another file is named in the call: `schema!("db/sales.json")`.
+///
+/// ```json
+/// {
+///   "version": 1,
+///   "dialect": "postgres",
+///   "tables": {
+///     "customers": { "columns": [{ "name": "id", "type": "integer" }] }
+///   }
+/// }
+/// ```
+///
+/// The dialect is `sqlite`, `postgres`, `mysql`, `mssql` or `firebird`, and each type is
+/// written as that database writes it.
 ///
 /// A name becomes the way Rust writes it: `CustomerId` is the field `customer_id`. The SQL
 /// keeps the name of the database.

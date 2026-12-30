@@ -1,4 +1,4 @@
-//! The tables of the snapshot CrawRAD keeps in the project.
+//! The tables of the snapshot of the schema kept in the project.
 
 use std::path::Path;
 
@@ -10,20 +10,22 @@ use syn::{Ident, LitStr};
 use crate::parse::{Column, Table};
 use crate::write;
 
-const FILE: &str = "portadb-schema.json";
+/// The names it is looked for by. The second is the one CrawRAD writes.
+const FILES: [&str; 2] = ["fluentsql-schema.json", "portadb-schema.json"];
 const VERSION: u64 = 1;
 
 pub fn expand(file: Option<&LitStr>) -> syn::Result<TokenStream> {
     let span = file.map_or_else(Span::call_site, LitStr::span);
-    let name = file.map_or_else(|| FILE.to_string(), LitStr::value);
     let fail = |message: String| syn::Error::new(span, message);
 
     let project = std::env::var("CARGO_MANIFEST_DIR")
         .map_err(|error| fail(format!("CARGO_MANIFEST_DIR: {error}")))?;
-    let path = Path::new(&project).join(&name);
+    let project = Path::new(&project);
+    let name = file.map_or_else(|| beside(project), LitStr::value);
+    let path = project.join(&name);
     let text = std::fs::read_to_string(&path).map_err(|error| {
         fail(format!(
-            "no schema snapshot at {} ({error}): CrawRAD writes it with \
+            "no schema snapshot at {} ({error}): write it, take it in CrawRAD with \
              Project > Refresh Schema Snapshot, or declare the tables with `table!`",
             path.display()
         ))
@@ -38,6 +40,12 @@ pub fn expand(file: Option<&LitStr>) -> syn::Result<TokenStream> {
     })
 }
 
+/// The snapshot that `project` has, or the name to ask for when it has none.
+fn beside(project: &Path) -> String {
+    let found = FILES.iter().find(|name| project.join(name).is_file());
+    found.unwrap_or(&FILES[0]).to_string()
+}
+
 /// The tables of a snapshot, from its JSON.
 pub fn read(text: &str) -> Result<Vec<Table>, String> {
     let snapshot: Value =
@@ -45,7 +53,7 @@ pub fn read(text: &str) -> Result<Vec<Table>, String> {
     let version = snapshot["version"].as_u64().unwrap_or(0);
     if version != VERSION {
         return Err(format!(
-            "schema snapshot version {version} is not {VERSION}: take it again in CrawRAD"
+            "schema snapshot version {version} is not {VERSION}, the one read here"
         ));
     }
     let dialect = snapshot["dialect"].as_str().unwrap_or("");

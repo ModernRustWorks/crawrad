@@ -1,28 +1,20 @@
 [package]
 name = "fluentsql"
-publish = false
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 authors = ["Isaque Pinheiro"]
 description = "SQL written as Rust: tables and columns the compiler knows, values always as parameters, one query for every database"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/ModernRustWorks/crawrad"
+documentation = "https://docs.rs/fluentsql"
+readme = "README.md"
 keywords = ["sql", "query", "builder", "database", "fluent"]
 categories = ["database"]
 
-# By itself it writes SQL and nothing else, with no driver and no crate of CrawRAD.
+# It writes SQL and nothing else, with no driver and no crate of CrawRAD.
 [dependencies]
-fluentsql-macros = { path = "../fluentsql-macros" }
-portadb = { path = "../portadb", default-features = false, features = ["pool"], optional = true }
-
-[features]
-# Runs the queries through PortaDB, which brings the driver.
-portadb = ["dep:portadb"]
-
-# The tests run what it writes on the databases themselves.
-[dev-dependencies]
-fluentsql = { path = ".", features = ["portadb"] }
-portadb = { path = "../portadb", features = ["rusqlite", "sqlx-postgres", "sqlx-mysql", "mssql", "firebird"] }
-tokio = { version = "1.43", features = ["macros", "rt-multi-thread"] }
+fluentsql-macros = { path = "../fluentsql-macros", version = "0.1.0" }
 
 [lints]
 workspace = true

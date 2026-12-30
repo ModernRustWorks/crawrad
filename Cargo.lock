@@ -2288,10 +2288,7 @@ checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
 name = "fluentsql"
 version = "0.1.0"
 dependencies = [
- "fluentsql",
  "fluentsql-macros",
- "portadb",
- "tokio",
 ]
 
 [[package]]
@@ -2302,6 +2299,15 @@ dependencies = [
  "quote",
  "serde_json",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "fluentsql-portadb"
+version = "0.1.0"
+dependencies = [
+ "fluentsql",
+ "portadb",
+ "tokio",
 ]
 
 [[package]]

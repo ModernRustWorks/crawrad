@@ -26,22 +26,44 @@ let statement = owing.to_sql(Dialect::Postgres)?; // `sql` and `params`
 - **No value is written in the SQL** of a query or a change. Each one is a parameter, whoever typed it. Only what makes a table has its defaults and checks in the text, for no database takes a parameter there.
 - **An empty field filters nothing**: `filter` takes an `Option`, so a search form is a list of `filter`s.
 - **What a database cannot do is an error that says so**, never SQL that is almost right.
-- **By itself it writes SQL and nothing else**, and depends on no driver. With the feature `portadb` it runs it too.
+- **It writes SQL and nothing else**, and depends on no driver: the text and the parameters go to the library you already use.
 
 ## Running it
 
-With the feature `portadb`, a query runs on an engine, a connection or a transaction, and the rows come as the types asked for:
+`to_sql` takes the database and gives the text it reads, with the values in the order of the placeholders. With `rusqlite`, for one:
 
 ```rust
-use fluentsql::portadb::Run;
-
-let rows: Vec<(String, f64)> = owing.fetch(&engine).await?;
-let changed = update(c).set(c.city.to("Recife")).filter(c.id.eq(7)).run(&mut transaction).await?;
+let statement = owing.to_sql(Dialect::Sqlite)?;
+let values = statement.params.iter().map(|value| match value {
+    Value::Integer(v) => rusqlite::types::Value::from(*v),
+    Value::Real(v) => (*v).into(),
+    Value::Text(v) => v.clone().into(),
+    Value::Bool(v) => (*v).into(),
+    Value::Bytes(v) => v.clone().into(),
+});
+let mut query = connection.prepare(&statement.sql)?;
+let mut rows = query.query(rusqlite::params_from_iter(values))?;
 ```
 
 SQLite, PostgreSQL, MySQL, SQL Server and Firebird 3 or newer (proven on 5). The tests run the same queries on the five and expect the same answers.
 
-Without a snapshot, the tables are declared by hand:
+## The tables
+
+`schema!()` reads `fluentsql-schema.json`, beside `Cargo.toml`, so no database is needed to compile:
+
+```json
+{
+  "version": 1,
+  "dialect": "postgres",
+  "tables": {
+    "customers": { "columns": [{ "name": "id", "type": "integer" }, { "name": "name", "type": "text" }] }
+  }
+}
+```
+
+The dialect is `sqlite`, `postgres`, `mysql`, `mssql` or `firebird`. The [CrawRAD](https://github.com/ModernRustWorks/crawrad) IDE takes the snapshot from the database.
+
+Without one, the tables are declared by hand:
 
 ```rust
 fluentsql::table! {
@@ -80,7 +102,7 @@ select((c.name.upper(), total, case::<Text>().when(total.ge(1000), "call").other
     .filter(exists(select(o.id).from(o).filter(o.customer_id.eq(c.id))));
 ```
 
-A query of one column is a value: compare with it, look in it with `is_in`, or select it with `value()`. `union`, `union_all`, `intersect` and `except` put queries together, in the order they are written. The functions say the same thing in the four databases: `length` counts characters, `avg` of whole numbers has its decimals, `year` works where there is no `YEAR`.
+A query of one column is a value: compare with it, look in it with `is_in`, or select it with `value()`. `union`, `union_all`, `intersect` and `except` put queries together, in the order they are written. The functions say the same thing in every database: `length` counts characters, `avg` of whole numbers has its decimals, `year` works where there is no `YEAR`.
 
 A tree, a chain, a list of parts made of parts: `with_recursive` begins with the rows of a query, and finds the next ones from those it found last.
 
@@ -108,4 +130,8 @@ update(c).set(c.city.to("Recife")).filter(c.id.eq(7));
 delete_from(c).filter(c.city.is_null());
 ```
 
-An `update` or a `delete_from` with no filter is refused: the one that is meant to reach every row says `all_rows()`. An insert of more rows than the database takes at once is split by `to_batches`, or run whole, inside a transaction, by `run_batches`.
+An `update` or a `delete_from` with no filter is refused: the one that is meant to reach every row says `all_rows()`. An insert of more rows than the database takes at once is split by `to_batches`: run them in one transaction.
+
+## Licence
+
+MIT or Apache-2.0, as you choose.

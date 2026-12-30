@@ -34,12 +34,11 @@
 //! # }
 //! ```
 //!
-//! By itself it writes SQL and nothing else. With the feature `portadb`, the module of that
-//! name runs the queries too.
+//! It writes SQL and nothing else: the text and the parameters go to whatever runs them.
 //!
 //! # The tables
 //!
-//! [`schema!`] reads them from the snapshot CrawRAD keeps in the project, and [`table!`]
+//! [`schema!`] reads them from a snapshot of the schema kept in the project, and [`table!`]
 //! declares one by hand. Each is a function that gives the table, with a field for each
 //! column. The same table twice in a query takes an `alias`:
 //!
@@ -117,9 +116,6 @@ mod dialect;
 mod error;
 mod expr;
 mod func;
-#[cfg(feature = "portadb")]
-#[path = "run.rs"]
-pub mod portadb;
 mod query;
 mod select;
 mod table;

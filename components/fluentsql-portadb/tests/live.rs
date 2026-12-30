@@ -4,10 +4,10 @@
 //! address of a server where the test may make tables: `PORTADB_POSTGRES_URL`,
 //! `PORTADB_MYSQL_URL`, `PORTADB_MSSQL_URL` and `PORTADB_FIREBIRD_URL`.
 
-use fluentsql::portadb::Run;
 use fluentsql::prelude::*;
 use fluentsql::types::{Decimal, Integer, Text};
 use fluentsql::{Selection, now, output, today};
+use fluentsql_portadb::{Run, RunBatches};
 use portadb::{ConnectOptions, Engine, NamedParams};
 
 mod schema {
