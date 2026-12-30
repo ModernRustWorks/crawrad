@@ -45,6 +45,23 @@ self.dst1.set_param("search", format!("%{}%", self.edt_search.text));
 The rows on screen follow the value. When your code writes to the database by
 itself, call `self.dst1.refresh()` to read them again.
 
+## Read a database server
+
+The same form works on PostgreSQL, MySQL and SQL Server. Place the provider of
+the server, set it as the **Provider** of the Connection, and write the address
+in **Url**: `postgres://user@host:5432/shop`, `mysql://user@host:3306/shop` or
+`mssql://user@host:1433/shop`. **Generate** adds the driver to the project.
+
+- The rows are read once, and the Grid sorts, filters and adds up its own copy:
+  for a table with very many rows, use **Filter** or **SQL** to bring what the
+  person needs. `refresh()` reads them again.
+- A change is saved on the server at once, in the row with that primary key. A
+  table with no primary key can be read, and not changed.
+- In a **SQL** of PostgreSQL, MySQL or SQL Server an exact decimal
+  (`numeric(10,2)`) comes as text, with all its digits. Convert it in the query,
+  as in `CAST(total AS double precision)`, for the Grid to sort it and add it up
+  as a number.
+
 ## Name the fields
 
 Click the **···** button of the Dataset's **Fields** and add the fields you

@@ -2,7 +2,7 @@
 //! to the CrawRAD binding engine.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use portadb::view::event::TableEvent;
 use portadb::{DataSource, DataType, Dataset, Row, TableSchema, Value};
@@ -365,10 +365,18 @@ impl RecordStore for Dataset {
 fn block_on<T, F: std::future::Future<Output = Result<T, portadb::Error>>>(
     future: F,
 ) -> Result<T, String> {
-    tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|e| format!("Failed to create tokio runtime: {e}"))?
+    // One runtime for the whole program: the connection to a server belongs to the runtime
+    // that opened it, and a dataset opened by one call is saved by another.
+    static RUNTIME: OnceLock<Result<tokio::runtime::Runtime, String>> = OnceLock::new();
+    RUNTIME
+        .get_or_init(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .map_err(|e| format!("Failed to create tokio runtime: {e}"))
+        })
+        .as_ref()
+        .map_err(String::clone)?
         .block_on(future)
         .map_err(|e| e.to_string())
 }

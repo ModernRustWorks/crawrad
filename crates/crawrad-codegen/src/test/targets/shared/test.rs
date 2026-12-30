@@ -392,7 +392,7 @@ fn grid_lookups_code_resolves_table_and_sql_datasets() {
     // The dataset's table or SQL is read at run time, like the dataset itself does.
     let code_egui = super::grid_lookups_code(&doc, &grid, "self.", "        ").unwrap();
     assert!(code_egui.contains(
-        "SqlLookup::open_sqlite(&self.conn1.url, &self.dst_countries.table, &self.dst_countries.sql, \"id\", vec![\"name\".to_string(), \"code\".to_string()])"
+        "SqlLookup::open(&self.conn1.url, &self.dst_countries.table, &self.dst_countries.sql, \"id\", vec![\"name\".to_string(), \"code\".to_string()])"
     ), "{code_egui}");
     assert!(
         code_egui.contains("&self.dst_cities.table, &self.dst_cities.sql"),

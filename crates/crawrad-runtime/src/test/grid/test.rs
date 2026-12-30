@@ -3313,6 +3313,7 @@ fn enter_posts_only_the_edited_columns_and_the_write_waits_for_its_answer() {
         }
     );
     assert!(state.edit.is_none() && state.in_flight.is_some());
+    assert!(state.is_writing(), "the grid stays awake for the answer");
 
     state.sent(9);
     state.on_written(&datagrid::Written {
@@ -3320,6 +3321,7 @@ fn enter_posts_only_the_edited_columns_and_the_write_waits_for_its_answer() {
         result: Ok(100),
     });
     assert!(state.in_flight.is_none() && state.edit.is_none());
+    assert!(!state.is_writing());
 }
 
 #[test]

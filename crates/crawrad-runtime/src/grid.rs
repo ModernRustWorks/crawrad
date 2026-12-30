@@ -2653,6 +2653,11 @@ impl GridState {
         true
     }
 
+    /// Whether a row was sent to be saved and its answer has not come.
+    pub fn is_writing(&self) -> bool {
+        self.in_flight.is_some()
+    }
+
     /// Whether a row has something to save: a cell typed in, or a row being added.
     pub fn is_changing(&self) -> bool {
         self.edit.as_ref().is_some_and(|e| {
