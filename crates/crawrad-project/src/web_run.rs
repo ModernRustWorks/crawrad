@@ -496,15 +496,30 @@ fn say_json(stream: &mut TcpStream, body: &str) {
     let _ = stream.write_all(resp.as_bytes());
 }
 
+/// The request up to the empty line that ends it, whatever the pieces it comes in.
+///
+/// To close with a piece still unread makes the system cut the connection, and the
+/// browser loses the answer. `None` when nobody finished asking.
+fn read_request(stream: &mut TcpStream) -> Option<Vec<u8>> {
+    const LONGEST: usize = 256 * 1024;
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+    let mut request = Vec::new();
+    let mut piece = [0u8; 4096];
+    while !request.windows(4).any(|end| end == b"\r\n\r\n") {
+        let n = stream.read(&mut piece).ok()?;
+        if n == 0 || request.len() > LONGEST {
+            return None;
+        }
+        request.extend_from_slice(&piece[..n]);
+    }
+    Some(request)
+}
+
 fn handle_connection(mut stream: TcpStream, dir: &Path, build: &BuildState) {
-    let mut buf = [0u8; 4096];
-    let Ok(n) = stream.read(&mut buf) else {
+    let Some(request) = read_request(&mut stream) else {
         return;
     };
-    if n == 0 {
-        return;
-    }
-    let req_str = String::from_utf8_lossy(&buf[..n]);
+    let req_str = String::from_utf8_lossy(&request);
     let Some(first_line) = req_str.lines().next() else {
         return;
     };

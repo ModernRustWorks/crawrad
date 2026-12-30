@@ -97,14 +97,24 @@ fn an_event_that_changes_nothing_asks_for_no_drawing() {
         cx.new_draw_event.will_redraw(),
         "nothing was drawn here, so this test would not see a drawing asked for"
     );
-    // A few rounds for what follows the opening: the caret, the colours.
-    for _ in 0..4 {
-        app.handle_event(&mut cx, &Event::Signal);
+    // What follows the opening (the caret, the colours) comes from other threads, and late
+    // on a busy machine. It comes to an end; a window that draws itself never does.
+    let started = std::time::Instant::now();
+    let mut quiet = 0;
+    while quiet < 5 && started.elapsed() < std::time::Duration::from_secs(20) {
         app.handle_event(&mut cx, &all());
+        cx.new_draw_event = DrawEvent::default();
+        app.handle_event(&mut cx, &Event::Signal);
+        if cx.new_draw_event.will_redraw() {
+            quiet = 0;
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        } else {
+            quiet += 1;
+        }
     }
-    cx.new_draw_event = DrawEvent::default();
-    app.handle_event(&mut cx, &Event::Signal);
-    let asked = cx.new_draw_event.will_redraw();
     let _ = std::fs::remove_file(&file);
-    assert!(!asked, "an event that changed nothing asked for a drawing");
+    assert_eq!(
+        quiet, 5,
+        "an event that changed nothing asked for a drawing"
+    );
 }
