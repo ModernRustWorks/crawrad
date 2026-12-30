@@ -21,6 +21,6 @@ use crawrad_ir::{Document, Node};
 let doc = Document::new("form", "Form");
 let grid = Node::new("grid1", "Grid");
 let (opener, arg) = bound_grid_target(&doc, &grid, "self.", "grid1");
-assert_eq!(opener, "open_sqlite_table");
+assert_eq!(opener, "open_table");
 assert_eq!(arg, "&self.grid1.table_name");
 ```

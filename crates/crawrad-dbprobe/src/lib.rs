@@ -1260,3 +1260,8 @@ mod explorer_tests;
 #[cfg(test)]
 #[path = "test/live/test.rs"]
 mod live_tests;
+
+/// The bound controls of a program, on the drivers this crate has.
+#[cfg(test)]
+#[path = "test/bound/test.rs"]
+mod bound_test;

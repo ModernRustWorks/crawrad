@@ -1,6 +1,6 @@
 # portadb-firebird
 
-A PortaDB provider for Firebird 3 and newer through `rsfbclient`, in Rust alone: no `fbclient.dll` or `libfbclient.so` on the machine. Applications usually depend on `portadb` with the cargo feature `firebird` instead of this crate directly.
+A PortaDB provider for Firebird 3 and newer (proven on 5) through `rsfbclient`, in Rust alone: no `fbclient.dll` or `libfbclient.so` on the machine. Applications usually depend on `portadb` with the cargo feature `firebird` instead of this crate directly.
 
 Connection URLs use the form `firebird://user:password@host:3050/database`, where the database is an alias of the server or the path of a file in it:
 

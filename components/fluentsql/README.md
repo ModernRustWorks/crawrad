@@ -39,7 +39,7 @@ let rows: Vec<(String, f64)> = owing.fetch(&engine).await?;
 let changed = update(c).set(c.city.to("Recife")).filter(c.id.eq(7)).run(&mut transaction).await?;
 ```
 
-SQLite, PostgreSQL, MySQL, SQL Server and Firebird 3 or newer. The tests run the same queries on the five and expect the same answers.
+SQLite, PostgreSQL, MySQL, SQL Server and Firebird 3 or newer (proven on 5). The tests run the same queries on the five and expect the same answers.
 
 Without a snapshot, the tables are declared by hand:
 

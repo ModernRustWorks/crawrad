@@ -251,7 +251,7 @@ fn access_low_level_driver(conn: &Connection) {
 | `sqlx-postgres` | Native asynchronous PostgreSQL driver via `sqlx` | No |
 | `sqlx-mysql` | Native asynchronous MySQL and MariaDB driver via `sqlx` | No |
 | `mssql` | Native asynchronous SQL Server driver via `tiberius` | No |
-| `firebird` | Firebird 3 and newer via `rsfbclient`, with no `fbclient` on the machine | No |
+| `firebird` | Firebird 3 and newer (proven on 5) via `rsfbclient`, with no `fbclient` on the machine | No |
 
 ---
 

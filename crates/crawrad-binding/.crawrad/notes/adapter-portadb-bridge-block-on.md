@@ -10,7 +10,10 @@ tags: []
 signature: "fn block_on < T , F : std :: future :: Future < Output = Result < T , portadb :: Error > > > (future : F ,) -> Result < T , String >"
 ---
 
-Runs one of the dataset's async writes to completion on a private runtime.
+Runs one of the dataset's async writes to completion.
+
+The runtime is private to the program and lives as long as it does: the
+connection to a server dies with the runtime that opened it.
 
 # Why blocking is right here, and where it is wrong
 

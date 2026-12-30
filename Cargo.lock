@@ -1259,6 +1259,7 @@ version = "0.1.0"
 name = "crawrad-dbprobe"
 version = "0.1.0"
 dependencies = [
+ "crawrad-binding",
  "crawrad-ir",
  "crawrad-note",
  "portadb",

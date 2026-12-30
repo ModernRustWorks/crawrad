@@ -7,7 +7,7 @@ use crawrad_registry::Registry;
 
 use crate::targets::egui::GeradorRxp;
 use crate::targets::makepad::GeradorMakepad;
-use crate::{AlvoGerador, Gerador, component_dependencies, has_bound_grid};
+use crate::{AlvoGerador, Gerador, component_dependencies, driver_dependency, has_bound_grid};
 
 /// The catalog with the `Connection` read from the real `manifest.json`.
 fn catalog() -> Registry {
@@ -77,7 +77,7 @@ fn makepad_writes_the_data_grid_and_opens_the_table_once() {
     assert!(code.contains("pub grid1_opened: bool,"));
     assert!(code.contains("if !self.grid1_opened {"));
     assert!(code.contains(
-        "datagrid_sql::SqlSource::open_sqlite_table(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.grid1.table_name)"
+        "datagrid_sql::SqlSource::open_table(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.grid1.table_name)"
     ));
     assert!(code.contains("crawrad_runtime::grid::UnavailableSource::from_error(&e)"));
     assert!(code.contains(
@@ -96,7 +96,7 @@ fn egui_writes_the_data_grid_beside_the_grid_state() {
     assert!(code.contains("grid1_rows: None,"));
     assert!(code.contains("table_name: \"orders\".to_string(),"));
     assert!(code.contains(
-        "datagrid_sql::SqlSource::open_sqlite_table(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.grid1.table_name)"
+        "datagrid_sql::SqlSource::open_table(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.grid1.table_name)"
     ));
     assert!(code.contains("crawrad_runtime_egui::data_grid::DataGrid::new(source, columns)"));
     assert!(code.contains("rows.show(&mut w);"));
@@ -125,6 +125,33 @@ fn a_grid_pointing_at_a_deleted_engine_is_born_unbound() {
     assert!(!makepad.contains("CrawradDataGrid"), "{makepad}");
     let egui = designer(&GeradorRxp, &doc, &r);
     assert!(!egui.contains("datagrid_sql"), "{egui}");
+}
+
+/// The grid and the bound controls open what `portadb` was built for: a form with a server
+/// builds it with the driver of that server, and one with SQLite asks for nothing more.
+#[test]
+fn a_provider_of_a_server_brings_its_driver() {
+    let r = catalog();
+    let with = |classes: &[&str]| {
+        let mut doc = form(&r, true);
+        for class in classes {
+            let provider = r
+                .instantiate(
+                    class,
+                    class.to_lowercase(),
+                    Rect::new(8.0, 40.0, 28.0, 28.0),
+                )
+                .expect("the provider instantiates");
+            doc.add_child("form_main", provider).expect("it goes in");
+        }
+        driver_dependency(&doc, &r).map(|d| d.args_cargo_add()[2..].join(" "))
+    };
+    assert_eq!(with(&[]), None);
+    assert_eq!(with(&["SqliteProvider", "MemoryProvider"]), None);
+    let one = with(&["PostgresProvider"]);
+    assert_eq!(one.as_deref(), Some("--features sqlx-postgres"));
+    let two = with(&["PostgresProvider", "MsSqlProvider"]);
+    assert_eq!(two.as_deref(), Some("--features mssql,sqlx-postgres"));
 }
 
 #[test]
@@ -600,11 +627,11 @@ fn a_grid_on_a_dataset_opens_the_dataset_in_both_targets() {
     assert!(makepad.contains("grid1 = <CrawradDataGrid>"), "{makepad}");
     assert!(
         makepad.contains(
-            "datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params)"
+            "datagrid_sql::SqlSource::open_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params)"
         ),
         "{makepad}"
     );
-    assert!(!makepad.contains("open_sqlite_table"), "{makepad}");
+    assert!(!makepad.contains("open_table"), "{makepad}");
     assert!(
         makepad.contains("if dst1_just_opened {\n            self.grid1_opened = false;"),
         "the grid reads again with its dataset: {makepad}"
@@ -612,11 +639,11 @@ fn a_grid_on_a_dataset_opens_the_dataset_in_both_targets() {
     let egui = designer(&GeradorRxp, &doc, &r);
     assert!(
         egui.contains(
-            "datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.dst1.table, &self.dst1.sql, &self.dst1.filter, &self.dst1.order_by, &self.dst1.params)"
+            "datagrid_sql::SqlSource::open_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.dst1.table, &self.dst1.sql, &self.dst1.filter, &self.dst1.order_by, &self.dst1.params)"
         ),
         "{egui}"
     );
-    assert!(!egui.contains("open_sqlite_table"), "{egui}");
+    assert!(!egui.contains("open_table"), "{egui}");
 }
 
 #[test]
@@ -631,19 +658,19 @@ fn a_grid_on_a_table_mode_dataset_opens_the_dataset_in_both_targets() {
     let makepad = designer(&GeradorMakepad, &doc, &r);
     assert!(
         makepad.contains(
-            "datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params)"
+            "datagrid_sql::SqlSource::open_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params)"
         ),
         "{makepad}"
     );
-    assert!(!makepad.contains("open_sqlite_query"), "{makepad}");
+    assert!(!makepad.contains("open_query"), "{makepad}");
     let egui = designer(&GeradorRxp, &doc, &r);
     assert!(
         egui.contains(
-            "datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.dst1.table, &self.dst1.sql, &self.dst1.filter, &self.dst1.order_by, &self.dst1.params)"
+            "datagrid_sql::SqlSource::open_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.conn1.url, env!(\"CARGO_MANIFEST_DIR\")), &self.dst1.table, &self.dst1.sql, &self.dst1.filter, &self.dst1.order_by, &self.dst1.params)"
         ),
         "{egui}"
     );
-    assert!(!egui.contains("open_sqlite_query"), "{egui}");
+    assert!(!egui.contains("open_query"), "{egui}");
 }
 
 /// The table-mode form with `edit1` bound two-way to `dst1.name`: the grid and
@@ -693,6 +720,9 @@ fn a_makepad_grid_stands_on_the_record_of_its_dataset() {
             "if let Some(source) = self.grid1_follow.rows(adapter) {",
             "grid.read_again(cx, source, columns);",
             "self.grid1_follow.row(adapter, grid.query().as_ref(), grid.rec_no())",
+            // the other controls show the record picked, in the same event
+            "if adapter.collection().cursor() != record {",
+            "crawrad_runtime_makepad::data_grid::dataset_moved(cx);",
             "grid.set_rec_no(cx, row);",
         ] {
             assert!(code.contains(line), "{line}\n{code}");

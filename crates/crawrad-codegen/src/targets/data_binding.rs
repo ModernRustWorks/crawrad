@@ -1379,8 +1379,12 @@ pub fn makepad_dataset_grid_follow(
              \x20               grid.set_group_bar(cx, self.form.{n}.group_bar);\n\
              \x20           }}\n\
              \x20           self.{n}_opened = true;\n\
+             \x20           let record = adapter.collection().cursor();\n\
              \x20           if let Some(row) = self.{n}_follow.row(adapter, grid.query().as_ref(), grid.rec_no()) {{\n\
              \x20               grid.set_rec_no(cx, row);\n\
+             \x20           }}\n\
+             \x20           if adapter.collection().cursor() != record {{\n\
+             \x20               crawrad_runtime_makepad::data_grid::dataset_moved(cx);\n\
              \x20           }}\n\
              \x20       }}\n"
         ));

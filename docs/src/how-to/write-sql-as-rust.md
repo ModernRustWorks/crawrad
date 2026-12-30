@@ -147,7 +147,8 @@ that has rows, and there are `change_column`, `rename_column`, `drop_column`,
 
 It is the feature `firebird` of `portadb`, and the address is
 `firebird://user:password@host/database`, with an alias of the server or the path of a
-file. It needs Firebird 3 or newer, and no `fbclient.dll` on the machine.
+file. It is written for Firebird 3 or
+newer and proven on Firebird 5, with no `fbclient.dll` on the machine.
 
 Firebird has no `intersect` nor `except`, renames no table, and its indexes go all up or all
 down. FluentSQL says so in the error, before the statement leaves the program. A name in the

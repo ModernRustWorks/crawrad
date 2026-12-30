@@ -21,6 +21,7 @@ serde_json.workspace = true
 # produces are names the IR can read.
 [dev-dependencies]
 crawrad-ir = { workspace = true }
+crawrad-binding = { path = "../crawrad-binding" }
 
 [lints]
 workspace = true
