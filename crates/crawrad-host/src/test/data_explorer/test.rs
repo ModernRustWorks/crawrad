@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -481,4 +481,58 @@ fn messages_composition_orders_log_problems_and_confirmation() {
         with_confirm[2].text,
         "This statement changes data. Press Run again to run it."
     );
+}
+
+/// A `CREATE TABLE` runs, though the table is in no snapshot, and the tree then has it.
+#[test]
+fn a_table_that_a_query_makes_is_in_the_tree() {
+    let empty = r#"{ "dialect": "firebird", "tables": {} }"#;
+    let made = r#"{ "affected": 0 }"#;
+    let after = r#"{ "dialect": "firebird", "tables": { "SHOPS": { "columns": [
+        { "name": "ID", "type": "INTEGER", "nullable": false, "primary_key": true } ] } } }"#;
+    let answers = [empty, made, after].map(|answer| Ok(answer.to_string()));
+    let mut explorer = DataExplorer::with_probe(Arc::new(FakeProbe::new(answers.into())));
+    let url = "firebird://localhost/shop";
+    let sql = "CREATE TABLE shops (id INTEGER PRIMARY KEY)";
+    let (run, _) = explorer
+        .run_query_blocking(url, sql, BTreeMap::new(), true)
+        .expect("not refused");
+    assert_eq!(run.expect("it ran").affected, Some(0));
+    let tree = explorer.ensure_tree_blocking(url).expect("loaded");
+    assert_eq!(tree.tables[0].name, "SHOPS");
+}
+
+/// The query a new tab begins with is one that its database reads.
+#[test]
+fn a_new_query_is_written_for_its_database() {
+    for (url, table, sql) in [
+        ("sqlite://a.db", "shops", "SELECT * FROM shops LIMIT 100"),
+        (
+            "sqlite://a.db",
+            "Shops",
+            "SELECT * FROM \"Shops\" LIMIT 100",
+        ),
+        (
+            "firebird://localhost/shop",
+            "SHOPS",
+            "SELECT * FROM SHOPS OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY",
+        ),
+        (
+            "firebird://localhost/shop",
+            "shops",
+            "SELECT * FROM \"shops\" OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY",
+        ),
+        (
+            "mssql://localhost/shop",
+            "Order Items",
+            "SELECT * FROM [Order Items] ORDER BY (SELECT NULL) OFFSET 0 ROWS FETCH NEXT 100 ROWS ONLY",
+        ),
+    ] {
+        let snapshot = serde_json::json!({ "dialect": "", "tables": { table: { "columns": [] } } });
+        let probe = FakeProbe::new(vec![Ok(snapshot.to_string())]);
+        let mut explorer = DataExplorer::with_probe(Arc::new(probe));
+        explorer.ensure_tree_blocking(url).expect("loaded");
+        explorer.new_query(url, None);
+        assert_eq!(explorer.grid_view().query.expect("a query").sql, sql);
+    }
 }

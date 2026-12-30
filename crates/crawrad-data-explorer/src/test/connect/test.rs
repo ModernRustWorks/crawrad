@@ -46,6 +46,15 @@ fn url_and_dial_url_per_kind() {
         server_form(ConnectKind::SqlServer).url(),
         "mssql://app@localhost:1433/crm"
     );
+    let mut firebird = server_form(ConnectKind::Firebird);
+    firebird.database = "C:/data/crm.fdb".to_string();
+    assert_eq!(
+        firebird.url(),
+        "firebird://app@localhost:3050/C:/data/crm.fdb"
+    );
+    firebird.database = "/data/crm.fdb".to_string();
+    assert_eq!(firebird.url(), "firebird://app@localhost:3050/data/crm.fdb");
+    assert!(firebird.note().contains("an alias or a path"));
 }
 
 #[test]

@@ -13,6 +13,7 @@ pub enum ConnectKind {
     Postgres,
     MySql,
     SqlServer,
+    Firebird,
 }
 
 impl ConnectKind {
@@ -23,6 +24,7 @@ impl ConnectKind {
             Self::Postgres => "PostgreSQL",
             Self::MySql => "MySQL",
             Self::SqlServer => "SQL Server",
+            Self::Firebird => "Firebird",
         }
     }
 
@@ -33,6 +35,7 @@ impl ConnectKind {
             Self::Postgres => Some(5432),
             Self::MySql => Some(3306),
             Self::SqlServer => Some(1433),
+            Self::Firebird => Some(3050),
         }
     }
 
@@ -43,18 +46,21 @@ impl ConnectKind {
             Self::Postgres => "postgres",
             Self::MySql => "mysql",
             Self::SqlServer => "mssql",
+            Self::Firebird => "firebird",
         }
     }
 
-    /// Parses a kind name such as `"sqlite"`, `"postgres"`, `"mysql"`, or `"sqlserver"`.
+    /// Parses a kind name such as `"sqlite"`, `"postgres"`, `"mysql"`, `"sqlserver"` or
+    /// `"firebird"`.
     pub fn parse(raw: &str) -> Result<Self, String> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "sqlite" => Ok(Self::Sqlite),
             "postgres" | "postgresql" => Ok(Self::Postgres),
             "mysql" | "mariadb" => Ok(Self::MySql),
             "sqlserver" | "mssql" => Ok(Self::SqlServer),
+            "firebird" => Ok(Self::Firebird),
             other => Err(format!(
-                "Unknown connection kind '{other}'. Expected sqlite, postgres, mysql, or sqlserver."
+                "Unknown connection kind '{other}'. Expected sqlite, postgres, mysql, sqlserver or firebird."
             )),
         }
     }
@@ -121,10 +127,12 @@ impl ConnectForm {
 
     /// Explanatory note shown beside the URL preview.
     pub fn note(&self) -> &'static str {
-        if self.kind == ConnectKind::Sqlite {
-            "Saved in the project."
-        } else {
-            "Saved in the project without the password."
+        match self.kind {
+            ConnectKind::Sqlite => "Saved in the project.",
+            ConnectKind::Firebird => {
+                "Saved without the password. Database: an alias or a path on the server."
+            }
+            _ => "Saved in the project without the password.",
         }
     }
 
@@ -167,7 +175,11 @@ impl ConnectForm {
         let user = percent_encode(self.user.trim());
         let host = self.host.trim();
         let port = self.port.trim();
-        let database = self.database.trim();
+        let mut database = self.database.trim();
+        if self.kind == ConnectKind::Firebird {
+            // The path of a file in Linux has a `/` of its own.
+            database = database.trim_start_matches('/');
+        }
         let port_part = if port.is_empty() {
             String::new()
         } else {

@@ -73,15 +73,16 @@ pub fn snapshot(url: &str) -> Result<portadb_core::schema_snapshot::SchemaSnapsh
     })
 }
 
-/// The page query: SQL Server has no `LIMIT`, so it pages with `OFFSET .. FETCH`.
-fn page_sql(table: &str, filter: &str, dialect: &str, limit: usize, offset: usize) -> String {
-    if dialect == "mssql" {
-        format!(
-            "SELECT * FROM {table}{filter} ORDER BY (SELECT NULL) OFFSET {offset} ROWS FETCH NEXT {limit} ROWS ONLY"
-        )
-    } else {
-        format!("SELECT * FROM {table}{filter} LIMIT {limit} OFFSET {offset}")
-    }
+/// The rows of `from` that pass `filter`, `limit` of them after `offset`.
+fn page_sql(
+    from: &str,
+    filter: &str,
+    dialect: &(dyn portadb::Dialect + Send + Sync),
+    limit: usize,
+    offset: usize,
+) -> String {
+    let page = dialect.page(Some(limit), Some(offset), false);
+    format!("SELECT * FROM {from}{filter}{page}")
 }
 
 fn dialect_from_url(url: &str) -> &'static str {
@@ -96,6 +97,8 @@ fn dialect_from_url(url: &str) -> &'static str {
         "mysql"
     } else if scheme.eq_ignore_ascii_case("mssql") || scheme.eq_ignore_ascii_case("sqlserver") {
         "mssql"
+    } else if scheme.eq_ignore_ascii_case("firebird") {
+        "firebird"
     } else {
         ""
     }
@@ -151,7 +154,7 @@ pub fn sample(url: &str, table: &str, limit: usize) -> Result<Sample, String> {
         let quoted = engine.dialect().quote_identifier(table);
         let query_rows = engine
             .query(
-                &format!("SELECT * FROM {quoted} LIMIT {limit}"),
+                &page_sql(&quoted, "", engine.dialect(), limit, 0),
                 &portadb::params![],
             )
             .await
@@ -191,9 +194,10 @@ pub fn sample_sql(url: &str, sql: &str, limit: usize) -> Result<Sample, String> 
         let engine = portadb::Engine::connect(&options)
             .await
             .map_err(|e| e.to_string())?;
+        let from = format!("({sql}) AS crawrad_sample");
         let query_rows = engine
             .query(
-                &format!("SELECT * FROM ({sql}) AS crawrad_sample LIMIT {limit}"),
+                &page_sql(&from, "", engine.dialect(), limit, 0),
                 &portadb::params![],
             )
             .await
@@ -218,7 +222,7 @@ pub fn sample_sql(url: &str, sql: &str, limit: usize) -> Result<Sample, String> 
             .collect();
         let count_rows = engine
             .query(
-                &format!("SELECT COUNT(*) AS n FROM ({sql}) AS crawrad_sample"),
+                &format!("SELECT COUNT(*) AS n FROM {from}"),
                 &portadb::params![],
             )
             .await
@@ -799,13 +803,7 @@ pub fn page(
             .map(|c| c.name.clone())
             .collect();
 
-        let data_sql = page_sql(
-            &quoted_table,
-            &where_clause,
-            dialect_from_url(url),
-            limit,
-            offset,
-        );
+        let data_sql = page_sql(&quoted_table, &where_clause, dialect, limit, offset);
         let query_rows = engine
             .query(&data_sql, &params)
             .await
@@ -1258,3 +1256,7 @@ mod snapshot_tests;
 #[cfg(test)]
 #[path = "test/explorer/test.rs"]
 mod explorer_tests;
+
+#[cfg(test)]
+#[path = "test/live/test.rs"]
+mod live_tests;

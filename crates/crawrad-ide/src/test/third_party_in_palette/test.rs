@@ -353,6 +353,7 @@ fn web_project_greys_sqlite_providers_with_reason() {
         ("PostgresProvider", "network socket to a database server"),
         ("MySqlProvider", "network socket to a database server"),
         ("MsSqlProvider", "network socket to a database server"),
+        ("FirebirdProvider", "network socket to a database server"),
         ("RedisProvider", "network socket to a database server"),
     ] {
         let row = web

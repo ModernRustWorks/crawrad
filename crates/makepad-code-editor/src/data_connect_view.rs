@@ -12,11 +12,12 @@ use makepad_widgets::*;
 pub const CONNECT_MESSAGE_LINES: usize = 4;
 
 /// The kinds in the order of the segmented row.
-pub const CONNECT_KINDS: [ConnectKindView; 4] = [
+pub const CONNECT_KINDS: [ConnectKindView; 5] = [
     ConnectKindView::Sqlite,
     ConnectKindView::Postgres,
     ConnectKindView::MySql,
     ConnectKindView::SqlServer,
+    ConnectKindView::Firebird,
 ];
 
 /// The text fields and the path of their input in the dialog.
@@ -48,11 +49,12 @@ const FIELDS: [(ConnectField, &[LiveId]); 7] = [
     ),
 ];
 
-const KIND_BUTTONS: [&[LiveId]; 4] = [
+const KIND_BUTTONS: [&[LiveId]; 5] = [
     id!(card.body.kind_row.kinds.kind_sqlite),
     id!(card.body.kind_row.kinds.kind_postgres),
     id!(card.body.kind_row.kinds.kind_mysql),
     id!(card.body.kind_row.kinds.kind_sqlserver),
+    id!(card.body.kind_row.kinds.kind_firebird),
 ];
 
 const MESSAGE_LABELS: [&[LiveId]; CONNECT_MESSAGE_LINES] = [
@@ -235,6 +237,7 @@ live_design! {
                         kind_postgres = <ConnectKindBtn> { text: "PostgreSQL" }
                         kind_mysql = <ConnectKindBtn> { text: "MySQL" }
                         kind_sqlserver = <ConnectKindBtn> { text: "SQL Server" }
+                        kind_firebird = <ConnectKindBtn> { text: "Firebird" }
                     }
                 }
 

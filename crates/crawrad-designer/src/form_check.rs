@@ -27,6 +27,7 @@ const NETWORK_DB_SCHEMES: &[&str] = &[
     "mssql://",
     "sqlserver://",
     "tds://",
+    "firebird://",
 ];
 
 /// What a rule checks.
@@ -45,7 +46,7 @@ pub enum Rule {
     LabelLink,
     /// A Grid on a phone-sized form in a mobile project.
     GridOnPhone,
-    /// A Connection to a network database (Postgres, MySQL, SQL Server) in a mobile project.
+    /// A Connection to a network database (Postgres, MySQL, SQL Server, Firebird) in a mobile project.
     NetworkDbOnPhone,
     /// A touch control smaller than 44 lp in a mobile project.
     SmallTouchTarget,

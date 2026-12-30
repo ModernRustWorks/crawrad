@@ -32,7 +32,7 @@ pub struct TableInfo {
 /// The tables and columns of one database connection.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tree {
-    /// SQL dialect name (`sqlite`, `postgres`, `mysql`, `mssql`, or empty).
+    /// SQL dialect name (`sqlite`, `postgres`, `mysql`, `mssql`, `firebird`, or empty).
     pub dialect: String,
     /// Tables in deterministic order.
     pub tables: Vec<TableInfo>,

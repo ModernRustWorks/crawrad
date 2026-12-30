@@ -117,7 +117,8 @@ impl SchemaSnapshot {
             .map(|(_, table)| table)
     }
 
-    /// Checks `sql` against the snapshot.
+    /// Checks `sql` against the snapshot. What a `CREATE` of the same text makes is known to
+    /// the statements after it, and the tables of the database itself are not looked for.
     ///
     /// # Errors
     ///
@@ -126,11 +127,21 @@ impl SchemaSnapshot {
     /// tables has.
     pub fn check_sql(&self, sql: &str) -> Result<(), Vec<String>> {
         let dialect = dialect_named(&self.dialect);
-        let statements = Parser::parse_sql(dialect.as_ref(), sql)
-            .map_err(|e| vec![format!("the SQL does not parse: {e}")])?;
+        let statements = match Parser::parse_sql(dialect.as_ref(), sql) {
+            Ok(statements) => statements,
+            // The parser does not know what only Firebird has, such as `SELECT FIRST 10` and
+            // `EXECUTE BLOCK`: there the server is the one to say.
+            Err(_) if self.dialect.eq_ignore_ascii_case("firebird") => return Ok(()),
+            Err(error) => return Err(vec![format!("the SQL does not parse: {error}")]),
+        };
         let mut problems = Vec::new();
+        let mut made = Vec::new();
         for statement in &statements {
-            problems.extend(self.check_statement(statement));
+            if let Some(name) = made_by(statement) {
+                made.extend(last_part(name));
+                continue;
+            }
+            problems.extend(self.check_statement(statement, &made));
         }
         if problems.is_empty() {
             Ok(())
@@ -139,9 +150,10 @@ impl SchemaSnapshot {
         }
     }
 
-    fn check_statement(&self, statement: &Statement) -> Vec<String> {
+    fn check_statement(&self, statement: &Statement, made: &[String]) -> Vec<String> {
         let mut seen = Seen::default();
         let _ = statement.visit(&mut seen);
+        seen.ctes.extend_from_slice(made);
         // The columns a statement WRITES are names, not expressions, so the
         // walk does not see them: an INSERT's column list, an UPDATE's SET.
         match statement {
@@ -166,7 +178,8 @@ impl SchemaSnapshot {
         }
 
         let mut problems = Vec::new();
-        let mut all_known = !seen.derived;
+        // A table is changed with columns that it does not have yet, or has no more.
+        let mut all_known = !seen.derived && !matches!(statement, Statement::AlterTable { .. });
         for table in &seen.tables {
             let defined_here = seen.ctes.iter().any(|c| c.eq_ignore_ascii_case(table));
             if defined_here {
@@ -282,6 +295,38 @@ impl Seen {
     }
 }
 
+/// The table or view that `statement` makes, which the snapshot does not have yet.
+fn made_by(statement: &Statement) -> Option<&ObjectName> {
+    match statement {
+        Statement::CreateTable(table) => Some(&table.name),
+        Statement::CreateView(view) => Some(&view.name),
+        _ => None,
+    }
+}
+
+/// Whether `name` is a table of the database itself, such as `information_schema.tables`,
+/// `sqlite_master` and `RDB$DATABASE`.
+fn of_the_system(name: &ObjectName) -> bool {
+    const SCHEMAS: [&str; 4] = [
+        "information_schema",
+        "pg_catalog",
+        "sys",
+        "performance_schema",
+    ];
+    const BEGINNINGS: [&str; 5] = ["sqlite_", "pg_", "rdb$", "mon$", "sec$"];
+    let parts: Vec<String> = name
+        .0
+        .iter()
+        .filter_map(|part| part.as_ident())
+        .map(|part| part.value.to_ascii_lowercase())
+        .collect();
+    let Some((table, before)) = parts.split_last() else {
+        return false;
+    };
+    before.iter().any(|part| SCHEMAS.contains(&part.as_str()))
+        || BEGINNINGS.iter().any(|begin| table.starts_with(begin))
+}
+
 fn last_part(name: &ObjectName) -> Option<String> {
     name.0
         .last()
@@ -293,6 +338,10 @@ impl Visitor for Seen {
     type Break = ();
 
     fn pre_visit_relation(&mut self, relation: &ObjectName) -> ControlFlow<()> {
+        if of_the_system(relation) {
+            self.derived = true;
+            return ControlFlow::Continue(());
+        }
         if let Some(name) = last_part(relation)
             && !self.tables.iter().any(|t| t.eq_ignore_ascii_case(&name))
         {

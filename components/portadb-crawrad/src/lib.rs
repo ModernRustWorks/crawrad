@@ -281,6 +281,46 @@ pub struct MsSqlProvider {
     pub port: i64,
 }
 
+/// Firebird 3 and newer via `rsfbclient`, with no `fbclient` on the machine.
+#[derive(Component, Debug, Clone, PartialEq, Eq)]
+#[crawrad(
+    display = "Firebird Provider (rsfbclient)",
+    palette = "Data",
+    prefix = "fb",
+    size = (28.0, 28.0),
+    visual = false,
+    platforms("desktop", "mobile"),
+    platform_reason(web = "a web page cannot open a network socket to a database server"),
+    provides = ["DbProvider"]
+)]
+#[requires(crate = "portadb", version = "0.1", features = ["firebird"])]
+#[icon(
+    move_to(10.0, 1.0),
+    line_to(10.0, 8.0),
+    line_to(3.5, 9.5),
+    close_path(),
+    fill(),
+    move_to(6.0, 15.0),
+    line_to(6.0, 8.0),
+    line_to(12.5, 6.5),
+    close_path(),
+    fill()
+)]
+pub struct FirebirdProvider {
+    /// Where the server is located.
+    #[prop(display = "Host", category = "behavior", default = "localhost")]
+    pub host: String,
+    /// The server port.
+    #[prop(
+        display = "Port",
+        category = "behavior",
+        default = 3050,
+        min = 1,
+        max = 65535
+    )]
+    pub port: i64,
+}
+
 /// Redis.
 ///
 /// **Without `features`**, and not by omission: `redis` is the only one not
@@ -339,6 +379,15 @@ impl Default for MsSqlProvider {
         Self {
             host: String::from("localhost"),
             port: 1433,
+        }
+    }
+}
+
+impl Default for FirebirdProvider {
+    fn default() -> Self {
+        Self {
+            host: String::from("localhost"),
+            port: 3050,
         }
     }
 }
@@ -709,6 +758,7 @@ crawrad_component::manifest!(
     PostgresProvider,
     MySqlProvider,
     MsSqlProvider,
+    FirebirdProvider,
     RedisProvider,
     Connection,
     Dataset,
@@ -776,7 +826,7 @@ mod tests {
         }
     }
 
-    /// The seven native providers, as each is written in the manifest.
+    /// The eight native providers, as each is written in the manifest.
     const ENGINES: &[&str] = &[
         MemoryProvider::CRAWRAD_COMPONENT_JSON,
         SqliteProvider::CRAWRAD_COMPONENT_JSON,
@@ -784,6 +834,7 @@ mod tests {
         PostgresProvider::CRAWRAD_COMPONENT_JSON,
         MySqlProvider::CRAWRAD_COMPONENT_JSON,
         MsSqlProvider::CRAWRAD_COMPONENT_JSON,
+        FirebirdProvider::CRAWRAD_COMPONENT_JSON,
         RedisProvider::CRAWRAD_COMPONENT_JSON,
     ];
 
@@ -859,6 +910,7 @@ mod tests {
             (PostgresProvider::CRAWRAD_COMPONENT_JSON, "sqlx-postgres"),
             (MySqlProvider::CRAWRAD_COMPONENT_JSON, "sqlx-mysql"),
             (MsSqlProvider::CRAWRAD_COMPONENT_JSON, "mssql"),
+            (FirebirdProvider::CRAWRAD_COMPONENT_JSON, "firebird"),
         ] {
             assert!(
                 bloco.contains(&format!("\"{feature}\"")),

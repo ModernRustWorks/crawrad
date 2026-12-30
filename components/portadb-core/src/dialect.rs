@@ -26,6 +26,15 @@ pub trait Dialect: Send + Sync {
     /// Quotes an SQL identifier according to this dialect's rules.
     fn quote_identifier(&self, ident: &str) -> String;
 
+    /// What goes after a query to have `limit` of its rows from `offset` on, with a space
+    /// before it; nothing when neither is given. `ordered` says that the query has an
+    /// `ORDER BY`, which SQL Server asks for.
+    fn page(&self, limit: Option<usize>, offset: Option<usize>, _ordered: bool) -> String {
+        let limit = limit.map(|rows| format!(" LIMIT {rows}"));
+        let offset = offset.map(|rows| format!(" OFFSET {rows}"));
+        limit.unwrap_or_default() + &offset.unwrap_or_default()
+    }
+
     /// Prepares a query by rewriting `:named` parameters to the target dialect's native placeholders.
     fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error>;
 }
@@ -121,6 +130,14 @@ impl Dialect for SqlServerDialect {
         quoted(ident, '[', ']')
     }
 
+    fn page(&self, limit: Option<usize>, offset: Option<usize>, ordered: bool) -> String {
+        let rows = fetch(limit, offset);
+        if ordered || rows.is_empty() {
+            return rows;
+        }
+        format!(" ORDER BY (SELECT NULL){rows}")
+    }
+
     fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error> {
         rewrite_named_query(sql, params, Reading::SqlServer, |idx| format!("@p{idx}"))
     }
@@ -141,6 +158,10 @@ impl Dialect for FirebirdDialect {
 
     fn quote_identifier(&self, ident: &str) -> String {
         quoted(ident, '"', '"')
+    }
+
+    fn page(&self, limit: Option<usize>, offset: Option<usize>, _ordered: bool) -> String {
+        fetch(limit, offset)
     }
 
     fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error> {
@@ -181,6 +202,16 @@ pub fn dialect_for(database: Database) -> &'static (dyn Dialect + Send + Sync) {
         Database::Firebird => &FirebirdDialect,
         Database::Redis => &RedisDialect,
     }
+}
+
+/// The page as the standard of SQL writes it.
+fn fetch(limit: Option<usize>, offset: Option<usize>) -> String {
+    if limit.is_none() && offset.is_none() {
+        return String::new();
+    }
+    let rows = limit.map(|rows| format!(" FETCH NEXT {rows} ROWS ONLY"));
+    let offset = offset.unwrap_or(0);
+    format!(" OFFSET {offset} ROWS{}", rows.unwrap_or_default())
 }
 
 /// `ident` between `open` and `close`, with every `close` inside it doubled.

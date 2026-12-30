@@ -1,6 +1,7 @@
 use crate::engine::Engine;
 use crate::error::Error;
 use crate::params;
+use crate::{Database, Dialect};
 
 /// Represents a versioned database schema migration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,76 +90,52 @@ impl Migrator {
         self.add(migration)
     }
 
-    /// Applies all pending migrations within an atomic transaction.
-    /// Returns the number of newly applied migrations.
+    /// Applies the pending migrations and answers how many they were. They are all in one
+    /// transaction; in Firebird, which uses a new table only after it is committed, each has
+    /// its own.
     pub async fn run(&self, engine: &Engine) -> Result<usize, Error> {
+        let kept = Kept::of(engine.dialect());
+        kept.make(engine).await?;
         let mut conn = engine.acquire().await?;
         let mut tx = conn.begin().await?;
-
-        // 1. Ensure migrations table exists
-        tx.execute(
-            "CREATE TABLE IF NOT EXISTS _dataengine_migrations (
-                version BIGINT PRIMARY KEY,
-                name TEXT NOT NULL,
-                applied_at TEXT NOT NULL
-            );",
-            &params![],
-        )
-        .await?;
-
-        // 2. Discover already applied versions
-        let rows = tx
-            .query(
-                "SELECT version FROM _dataengine_migrations ORDER BY version ASC;",
-                &params![],
-            )
-            .await?;
-
-        let applied_versions: Vec<i64> = rows
+        let applied: Vec<i64> = tx
+            .query(&kept.all, &params![])
+            .await?
             .into_iter()
-            .filter_map(|r| r.get::<i64>("version").ok())
+            .filter_map(|row| row.get::<i64>("version").ok())
             .collect();
 
-        // 3. Apply missing migrations in strict order
-        let mut applied_count = 0;
-        for m in &self.migrations {
-            if !applied_versions.contains(&m.version) {
-                // Execute migration UP
-                tx.execute(m.up, &params![]).await?;
-
-                // Record applied migration
-                let now = utc_now();
-                tx.execute(
-                    "INSERT INTO _dataengine_migrations (version, name, applied_at) VALUES (:version, :name, :applied_at);",
-                    &params![
-                        ("version", m.version),
-                        ("name", m.name),
-                        ("applied_at", now)
-                    ],
-                )
-                .await?;
-
-                applied_count += 1;
+        let mut count = 0;
+        for migration in &self.migrations {
+            if applied.contains(&migration.version) {
+                continue;
             }
+            if kept.one_by_one && count > 0 {
+                tx.commit().await?;
+                tx = conn.begin().await?;
+            }
+            tx.execute(migration.up, &params![]).await?;
+            let record = params![
+                ("version", migration.version),
+                ("name", migration.name),
+                ("applied_at", utc_now())
+            ];
+            tx.execute(&kept.add, &record).await?;
+            count += 1;
         }
-
         tx.commit().await?;
-        Ok(applied_count)
+        Ok(count)
     }
 
     /// Rolls back the latest applied migration.
     /// Returns the rolled back version, or `None` if no migrations were applied.
     pub async fn rollback_last(&self, engine: &Engine) -> Result<Option<i64>, Error> {
+        let kept = Kept::of(engine.dialect());
         let mut conn = engine.acquire().await?;
         let mut tx = conn.begin().await?;
 
         // Discover latest applied version
-        let rows = tx
-            .query(
-                "SELECT version FROM _dataengine_migrations ORDER BY version DESC LIMIT 1;",
-                &params![],
-            )
-            .await?;
+        let rows = tx.query(&kept.last, &params![]).await?;
 
         if rows.is_empty() {
             tx.rollback().await?;
@@ -180,14 +157,82 @@ impl Migrator {
         tx.execute(migration.down, &params![]).await?;
 
         // Remove from tracking table
-        tx.execute(
-            "DELETE FROM _dataengine_migrations WHERE version = :version;",
-            &params![("version", latest_version)],
-        )
-        .await?;
+        tx.execute(&kept.remove, &params![("version", latest_version)])
+            .await?;
 
         tx.commit().await?;
         Ok(Some(latest_version))
+    }
+}
+
+/// The table of the migrations that were applied, in the SQL of one database.
+struct Kept {
+    /// Makes the table when it is not there.
+    make: String,
+    all: String,
+    last: String,
+    add: String,
+    remove: String,
+    /// Whether each migration needs a transaction of its own.
+    one_by_one: bool,
+}
+
+impl Kept {
+    fn of(dialect: &(dyn Dialect + Send + Sync)) -> Self {
+        let database = dialect.database();
+        let quote = |name: &str| dialect.quote_identifier(name);
+        // The others keep the names as they were written before Firebird was here.
+        let (table, version, name, at) = if database == Database::Firebird {
+            (
+                quote("_dataengine_migrations"),
+                quote("version"),
+                quote("name"),
+                quote("applied_at"),
+            )
+        } else {
+            let plain = |name: &str| name.to_string();
+            (
+                plain("_dataengine_migrations"),
+                plain("version"),
+                plain("name"),
+                plain("applied_at"),
+            )
+        };
+        let text = match database {
+            Database::SqlServer => "NVARCHAR(400)",
+            Database::Firebird => "VARCHAR(400)",
+            _ => "TEXT",
+        };
+        // Firebird wants the `NOT NULL` of a key written.
+        let columns = format!(
+            "({version} BIGINT NOT NULL PRIMARY KEY, {name} {text} NOT NULL, {at} {text} NOT NULL)"
+        );
+        let make = match database {
+            Database::SqlServer => {
+                format!("IF OBJECT_ID(N'{table}') IS NULL CREATE TABLE {table} {columns}")
+            }
+            Database::Firebird => format!(
+                "EXECUTE BLOCK AS BEGIN IF (NOT EXISTS (SELECT 1 FROM RDB$RELATIONS WHERE \
+                 RDB$RELATION_NAME = '_dataengine_migrations')) THEN \
+                 EXECUTE STATEMENT 'CREATE TABLE {table} {columns}'; END"
+            ),
+            _ => format!("CREATE TABLE IF NOT EXISTS {table} {columns}"),
+        };
+        let one = dialect.page(Some(1), None, true);
+        Self {
+            make,
+            all: format!("SELECT {version} FROM {table} ORDER BY {version}"),
+            last: format!("SELECT {version} FROM {table} ORDER BY {version} DESC{one}"),
+            add: format!(
+                "INSERT INTO {table} ({version}, {name}, {at}) VALUES (:version, :name, :applied_at)"
+            ),
+            remove: format!("DELETE FROM {table} WHERE {version} = :version"),
+            one_by_one: database == Database::Firebird,
+        }
+    }
+
+    async fn make(&self, engine: &Engine) -> Result<(), Error> {
+        engine.execute(&self.make, &params![]).await.map(drop)
     }
 }
 

@@ -37,6 +37,7 @@ fn kind_of_view(kind: ConnectKindView) -> ConnectKind {
         ConnectKindView::Postgres => ConnectKind::Postgres,
         ConnectKindView::MySql => ConnectKind::MySql,
         ConnectKindView::SqlServer => ConnectKind::SqlServer,
+        ConnectKindView::Firebird => ConnectKind::Firebird,
     }
 }
 
@@ -46,6 +47,7 @@ fn view_of_kind(kind: ConnectKind) -> ConnectKindView {
         ConnectKind::Postgres => ConnectKindView::Postgres,
         ConnectKind::MySql => ConnectKindView::MySql,
         ConnectKind::SqlServer => ConnectKindView::SqlServer,
+        ConnectKind::Firebird => ConnectKindView::Firebird,
     }
 }
 

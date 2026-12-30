@@ -8,6 +8,7 @@ pub enum ConnectKindView {
     Postgres,
     MySql,
     SqlServer,
+    Firebird,
 }
 
 /// Editable text field in the Connect dialog.

@@ -134,13 +134,7 @@ impl SelectBuilder {
             sql.push_str(&format!(" ORDER BY {quoted} {dir}"));
         }
 
-        if let Some(lim) = self.limit {
-            sql.push_str(&format!(" LIMIT {lim}"));
-        }
-
-        if let Some(off) = self.offset {
-            sql.push_str(&format!(" OFFSET {off}"));
-        }
+        sql.push_str(&dialect.page(self.limit, self.offset, self.order_by.is_some()));
 
         (sql, params)
     }

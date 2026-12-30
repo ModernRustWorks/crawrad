@@ -384,6 +384,77 @@
       ]
     },
     {
+      "class": "FirebirdProvider",
+      "display": "Firebird Provider (rsfbclient)",
+      "palette": "Data",
+      "prefix": "fb",
+      "default_size": [28.0, 28.0],
+      "visual": false,
+      "private_state": false,
+      "targets": ["*"],
+      "platforms": ["desktop", "mobile"],
+      "platform_reasons": {
+        "web": "a web page cannot open a network socket to a database server"
+      },
+      "provides": ["DbProvider"],
+      "doc": "Firebird 3 and newer via `rsfbclient`, with no `fbclient` on the machine.",
+      "props": [
+        {
+          "key": "name",
+          "display": "Name",
+          "category": "identity",
+          "kind": "text",
+          "default": "",
+          "doc": "The instance name. Every component has one, so the derive writes it."
+        },
+        {
+          "key": "rect",
+          "display": "Rect",
+          "category": "layout",
+          "kind": "rect",
+          "default": { "x": 0.0, "y": 0.0, "w": 28.0, "h": 28.0 },
+          "doc": "Where the instance sits. The size comes from `size` on the struct."
+        },
+        {
+          "key": "host",
+          "display": "Host",
+          "category": "behavior",
+          "kind": "text",
+          "default": "localhost",
+          "doc": "Where the server is located."
+        },
+        {
+          "key": "port",
+          "display": "Port",
+          "category": "behavior",
+          "kind": "int",
+          "default": 3050,
+          "min": 1,
+          "max": 65535,
+          "doc": "The server port."
+        }
+      ],
+      "icon": [
+        { "step": "move_to", "x": 10.0, "y": 1.0 },
+        { "step": "line_to", "x": 10.0, "y": 8.0 },
+        { "step": "line_to", "x": 3.5, "y": 9.5 },
+        { "step": "close_path" },
+        { "step": "fill" },
+        { "step": "move_to", "x": 6.0, "y": 15.0 },
+        { "step": "line_to", "x": 6.0, "y": 8.0 },
+        { "step": "line_to", "x": 12.5, "y": 6.5 },
+        { "step": "close_path" },
+        { "step": "fill" }
+      ],
+      "requires": [
+        {
+          "crate": "portadb",
+          "version": "0.1",
+          "features": ["firebird"]
+        }
+      ]
+    },
+    {
       "class": "RedisProvider",
       "display": "Redis Provider",
       "palette": "Data",

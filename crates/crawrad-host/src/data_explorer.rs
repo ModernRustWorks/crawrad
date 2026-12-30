@@ -17,6 +17,7 @@ use crawrad_data_explorer::{
 };
 use crawrad_data_explorer::{SqlHighlight, SqlHighlightKind};
 use crawrad_ir::Document;
+use portadb_core::{Database, dialect_for};
 
 mod connect;
 
@@ -396,7 +397,7 @@ impl DataExplorer {
             self.trees
                 .get(connection)
                 .and_then(|t| t.tables.first())
-                .map(|t| format!("SELECT * FROM {} LIMIT 100", t.name))
+                .map(|t| first_query(connection, &t.name))
                 .unwrap_or_default()
         });
         let id = self.next_query_number;
@@ -637,6 +638,11 @@ impl DataExplorer {
                 elapsed_ms: 0.0,
             })
         });
+        if run.is_ok() && query.defines() {
+            let result = Tree::load(&*self.probe, url);
+            // The statement ran: a tree that does not load is said in the panel.
+            drop(self.apply_snapshot(url.to_string(), result));
+        }
         record_query_run(&mut query, run.clone());
         let output = query
             .output
@@ -812,6 +818,11 @@ impl DataExplorer {
         self.loading_trees.remove(&url);
         match result {
             Ok(tree) => {
+                let snapshot = tree.to_schema_snapshot();
+                let queries = self.tabs.iter_mut().filter_map(ExplorerTab::as_query_mut);
+                for query in queries.filter(|query| query.tab.connection == url) {
+                    query.tab.check(&snapshot);
+                }
                 self.trees.insert(url, tree);
                 self.last_error = None;
                 Ok(())
@@ -882,7 +893,12 @@ impl DataExplorer {
         {
             q.running = false;
             q.confirm_pending = false;
+            let changed = result.is_ok() && q.tab.defines();
             record_query_run(&mut q.tab, result);
+            if changed {
+                let connection = q.tab.connection.clone();
+                self.expand(&connection);
+            }
         }
     }
 
@@ -1449,6 +1465,7 @@ fn dialect_label<'a>(url: &str, tree: Option<&'a Tree>) -> &'a str {
         Some("postgres") | Some("postgresql") => "PostgreSQL",
         Some("mysql") => "MySQL",
         Some("mssql") => "SQL Server",
+        Some("firebird") => "Firebird",
         Some(other) => other,
         None => {
             if url.starts_with("sqlite") {
@@ -1459,6 +1476,8 @@ fn dialect_label<'a>(url: &str, tree: Option<&'a Tree>) -> &'a str {
                 "MySQL"
             } else if url.starts_with("mssql") || url.starts_with("sqlserver") {
                 "SQL Server"
+            } else if url.starts_with("firebird") {
+                "Firebird"
             } else {
                 "DB"
             }
@@ -1530,6 +1549,28 @@ pub fn build_query_messages(
         });
     }
     messages
+}
+
+/// A query of the first rows of `table`, as the database at `url` writes it. A name is quoted
+/// only when it needs to be.
+fn first_query(url: &str, table: &str) -> String {
+    let database = Database::from_url(url).unwrap_or(Database::Sqlite);
+    let dialect = dialect_for(database);
+    // Firebird keeps a plain name in capitals, and the others in small letters or as it is.
+    let plain = |c: char| match database {
+        Database::Firebird => c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_',
+        _ => c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_',
+    };
+    let begins = table.starts_with(|c: char| c.is_ascii_alphabetic());
+    let name = if begins && table.chars().all(plain) {
+        table.to_string()
+    } else {
+        dialect.quote_identifier(table)
+    };
+    format!(
+        "SELECT * FROM {name}{}",
+        dialect.page(Some(100), None, false)
+    )
 }
 
 fn record_query_run(tab: &mut QueryTab, result: Result<QueryResult, String>) {

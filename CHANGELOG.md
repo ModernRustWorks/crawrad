@@ -10,6 +10,11 @@ Notable changes to CrawRAD. Each entry links the issue that tracks it.
   manual (#299).
 - PortaDB opens **Firebird** 3 and newer, with the feature `firebird` and no library of
   Firebird on the machine (#299).
+- **Firebird in the IDE**: in *Connect to a database*, in the Data Explorer and as *Firebird
+  Provider* in the palette (#299).
+- A query tab runs `CREATE TABLE` and `CREATE VIEW`, which were refused because the table was
+  not there yet, and the tree shows the new table. The first query of a tab, the sample of a
+  table and the migrations of PortaDB are now right on SQL Server, which has no `LIMIT` (#299).
 - PortaDB runs `CREATE VIEW`, `PROCEDURE`, `FUNCTION`, `TRIGGER` and `SCHEMA` on SQL Server,
   which refused them.
 

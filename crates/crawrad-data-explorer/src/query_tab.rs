@@ -254,6 +254,15 @@ impl QueryTab {
         }
     }
 
+    /// Whether the statement makes, changes or drops something of the database, so that its
+    /// tables may be others after it.
+    pub fn defines(&self) -> bool {
+        let word = self.first_keyword();
+        ["CREATE", "ALTER", "DROP", "RECREATE", "EXECUTE"]
+            .iter()
+            .any(|define| word.as_deref() == Some(define))
+    }
+
     /// Maps each problem message in `self.problems` to a byte span in `self.sql`.
     pub fn problem_spans(&self) -> Vec<QueryProblem> {
         self.problems
@@ -504,6 +513,9 @@ fn is_sql_keyword(word: &str) -> bool {
         "HAVING",
         "LIMIT",
         "OFFSET",
+        "FETCH",
+        "ROWS",
+        "RETURNING",
         "AS",
         "DISTINCT",
         "ALL",

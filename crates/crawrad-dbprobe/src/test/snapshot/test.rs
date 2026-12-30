@@ -99,6 +99,7 @@ fn the_dialect_follows_every_scheme() {
         ("mariadb://h/db", "mysql"),
         ("mssql://h/db", "mssql"),
         ("sqlserver://h/db", "mssql"),
+        ("firebird://h/db", "firebird"),
         ("redis://h", ""),
     ] {
         assert_eq!(dialect_from_url(url), dialect, "{url}");

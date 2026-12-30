@@ -208,3 +208,42 @@ fn a_sqlserver_snapshot_reads_sqlserver_syntax() {
             .is_err()
     );
 }
+
+/// A table that is being made is not in the snapshot, and what comes after may use it.
+#[test]
+fn what_a_statement_makes_is_not_looked_for() {
+    let contacts = contacts();
+    for sql in [
+        "CREATE TABLE orders (id INTEGER PRIMARY KEY, contact_id INTEGER REFERENCES contacts (id))",
+        "CREATE TABLE orders (id INTEGER); INSERT INTO orders (id) VALUES (1)",
+        "CREATE VIEW named AS SELECT id FROM contacts",
+        "DROP TABLE IF EXISTS orders",
+        "ALTER TABLE contacts ADD COLUMN phone TEXT",
+    ] {
+        assert_eq!(contacts.check_sql(sql), Ok(()), "{sql}");
+    }
+    let problems = contacts.check_sql("ALTER TABLE orders ADD COLUMN phone TEXT");
+    assert!(problems.unwrap_err()[0].contains("orders"));
+}
+
+#[test]
+fn the_tables_of_the_database_itself_are_known() {
+    let mut snapshot = contacts();
+    for (dialect, sql) in [
+        ("sqlite", "SELECT name FROM sqlite_master"),
+        (
+            "postgres",
+            "SELECT table_name FROM information_schema.tables",
+        ),
+        ("mssql", "SELECT name FROM sys.tables"),
+        ("firebird", "SELECT CURRENT_DATE FROM RDB$DATABASE"),
+        ("firebird", "SELECT FIRST 10 SKIP 5 name FROM contacts"),
+    ] {
+        snapshot.dialect = dialect.to_string();
+        assert_eq!(snapshot.check_sql(sql), Ok(()), "{sql}");
+    }
+    let problems = snapshot
+        .check_sql("SELECT phone FROM CONTACTS")
+        .unwrap_err();
+    assert!(problems[0].contains("phone"), "{problems:?}");
+}

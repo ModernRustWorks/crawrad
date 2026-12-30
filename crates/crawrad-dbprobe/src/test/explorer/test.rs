@@ -326,13 +326,25 @@ fn snapshot_json_includes_primary_key_without_breaking_schema_snapshot() {
 }
 
 #[test]
-fn sql_server_pages_with_offset_fetch_and_the_others_with_limit() {
+fn each_database_pages_as_it_can() {
+    use portadb::{Database, dialect_for};
+
     assert_eq!(
-        crate::page_sql("[t]", " WHERE x = :p0", "mssql", 10, 20),
+        crate::page_sql(
+            "[t]",
+            " WHERE x = :p0",
+            dialect_for(Database::SqlServer),
+            10,
+            20
+        ),
         "SELECT * FROM [t] WHERE x = :p0 ORDER BY (SELECT NULL) OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY"
     );
     assert_eq!(
-        crate::page_sql("\"t\"", "", "postgres", 10, 20),
+        crate::page_sql("\"t\"", "", dialect_for(Database::Postgres), 10, 20),
         "SELECT * FROM \"t\" LIMIT 10 OFFSET 20"
+    );
+    assert_eq!(
+        crate::page_sql("\"T\"", "", dialect_for(Database::Firebird), 10, 20),
+        "SELECT * FROM \"T\" OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY"
     );
 }

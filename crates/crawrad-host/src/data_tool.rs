@@ -658,7 +658,7 @@ fn connect(explorer: &mut DataExplorer, args: &Value) -> Result<Value, String> {
     let kind = args
         .get("kind")
         .and_then(Value::as_str)
-        .ok_or("data.connect needs `kind`: sqlite, postgres, mysql or sqlserver")?;
+        .ok_or("data.connect needs `kind`: sqlite, postgres, mysql, sqlserver or firebird")?;
     let mut form = ConnectForm::default();
     form.set_kind(ConnectKind::parse(kind)?);
     form.name = optional_text(args, "name")?;

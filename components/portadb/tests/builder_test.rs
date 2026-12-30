@@ -47,7 +47,7 @@ async fn test_fluent_query_builder_and_execution() {
     let (sqlserver_sql, _) = query.build(&SqlServerDialect);
     assert_eq!(
         sqlserver_sql,
-        "SELECT [id], [name] FROM [builder_customers] WHERE [city] = :p_1 ORDER BY [name] ASC LIMIT 10"
+        "SELECT [id], [name] FROM [builder_customers] WHERE [city] = :p_1 ORDER BY [name] ASC OFFSET 0 ROWS FETCH NEXT 10 ROWS ONLY"
     );
 
     // 3. Execute directly through engine

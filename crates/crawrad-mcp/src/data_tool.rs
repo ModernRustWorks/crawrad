@@ -193,12 +193,12 @@ pub fn definitions() -> Vec<ToolDefinition> {
             json!({
                 "type": "object",
                 "properties": {
-                    "kind": { "type": "string", "enum": ["sqlite", "postgres", "mysql", "sqlserver"] },
+                    "kind": { "type": "string", "enum": ["sqlite", "postgres", "mysql", "sqlserver", "firebird"] },
                     "name": { "type": "string", "description": "Connection name, unique in the project" },
                     "file": { "type": "string", "description": "SQLite only: database file, relative to the project or absolute" },
                     "host": { "type": "string", "description": "Server host (default localhost)" },
-                    "port": { "type": "string", "description": "Server port (default per kind: 5432, 3306, 1433)" },
-                    "database": { "type": "string" },
+                    "port": { "type": "string", "description": "Server port (default per kind: 5432, 3306, 1433, 3050)" },
+                    "database": { "type": "string", "description": "Its name; for Firebird an alias or a path on the server" },
                     "user": { "type": "string" },
                     "password": { "type": "string", "description": "Used to connect; never saved in the project nor returned" },
                     "remember": { "type": "boolean", "description": "Keep the password in the OS keychain" },

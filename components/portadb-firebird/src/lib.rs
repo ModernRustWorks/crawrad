@@ -1,6 +1,7 @@
 //! Firebird for PortaDB, through the client of `rsfbclient` written in Rust.
 
 use std::any::Any;
+use std::net::{IpAddr, ToSocketAddrs as _};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -79,6 +80,47 @@ fn address(url: &str) -> Result<Address, Error> {
     })
 }
 
+impl Address {
+    /// Opens the database at the first address of the host where a server answers.
+    fn open(&self) -> Result<SimpleConnection, FbError> {
+        let mut last = None;
+        for ip in places(&self.host, self.port)? {
+            match self.open_at(ip) {
+                Err(FbError::Io(error)) => last = Some(error),
+                done => return done,
+            }
+        }
+        let none = || std::io::Error::other(format!("`{}` has no address", self.host));
+        Err(FbError::Io(last.unwrap_or_else(none)))
+    }
+
+    fn open_at(&self, ip: IpAddr) -> Result<SimpleConnection, FbError> {
+        rsfbclient::builder_pure_rust()
+            .host(ip.to_string())
+            .port(self.port)
+            .db_name(self.database.as_str())
+            .user(self.user.as_str())
+            .pass(self.password.as_str())
+            // A statement kept ready holds its tables: for as long as this connection has
+            // one, a change to a table waits in every other, and with no end.
+            .stmt_cache_size(0)
+            .connect()
+            .map(Into::into)
+    }
+}
+
+/// The addresses of `host`, those of version 4 first. In Windows `localhost` is `::1` before
+/// it is `127.0.0.1`, and a server in a container, which has only the second, leaves the first
+/// with no answer until the client gives up.
+fn places(host: &str, port: u16) -> std::io::Result<Vec<IpAddr>> {
+    let mut found: Vec<IpAddr> = (host, port)
+        .to_socket_addrs()?
+        .map(|place| place.ip())
+        .collect();
+    found.sort_by_key(IpAddr::is_ipv6);
+    Ok(found)
+}
+
 impl DriverTrait for Driver {
     type Connection = Connection;
 
@@ -96,25 +138,14 @@ impl DriverTrait for Driver {
 
     async fn connect(&self, options: &ConnectOptions) -> Result<Connection, Error> {
         let to = address(&options.url)?;
-        let open = move || {
-            rsfbclient::builder_pure_rust()
-                .host(to.host)
-                .port(to.port)
-                .db_name(to.database)
-                .user(to.user)
-                .pass(to.password)
-                // A statement kept ready holds its tables: for as long as this connection has
-                // one, a change to a table waits in every other, and with no end.
-                .stmt_cache_size(0)
-                .connect()
-        };
+        let open = move || to.open();
         let client = tokio::task::spawn_blocking(open)
             .await
             .map_err(stopped)?
             .map_err(|error| Error::ConnectionFailed(error.to_string()))?;
         Ok(Connection {
             shared: Arc::new(Shared {
-                client: Mutex::new(Some(client.into())),
+                client: Mutex::new(Some(client)),
                 left: AtomicBool::new(false),
             }),
         })
