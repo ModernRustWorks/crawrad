@@ -233,6 +233,8 @@ pub const EXTRA_FIELDS: &[(&str, &str, &str)] = &[
     // The string grid stores its cell contents and selection in the form state.
     ("Grid", "cells", "crawrad_runtime::string_grid::Cells"),
     ("Grid", "selected", "Option<(usize, usize)>"),
+    // What a chart draws: its Dataset fills it, or the code does.
+    ("Chart", "data", "crawrad_runtime::chart::ChartData"),
     // Toast tracks the unique source identifier of the toast currently displayed.
     ("Toast", "source_id", "u64"),
     // `makepad.title` is this target's alone, and code sets it: a pushed screen

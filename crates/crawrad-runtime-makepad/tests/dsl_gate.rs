@@ -401,7 +401,10 @@ fn probe_canvas() {
         return;
     }
 
-    let mut cx = prepare::<DesignCanvas>(crawrad_runtime_makepad::canvas::live_design);
+    let mut cx = prepare::<DesignCanvas>(|cx| {
+        crawrad_runtime_makepad::shapes::live_design(cx);
+        crawrad_runtime_makepad::canvas::live_design(cx);
+    });
 
     // ---- stage 2: instantiation (only the log reports a property name) ----
     let canvas = DesignCanvas::new_main(&mut cx);
@@ -524,6 +527,7 @@ fn probe_paint_box() {
     use crawrad_runtime_makepad::paint::CrawradPaintBox;
     let mut cx = prepare::<CrawradPaintBox>(|cx| {
         // its pictures are drawn by the canvas's own shader
+        crawrad_runtime_makepad::shapes::live_design(cx);
         crawrad_runtime_makepad::canvas::live_design(cx);
         crawrad_runtime_makepad::paint::live_design(cx);
     });

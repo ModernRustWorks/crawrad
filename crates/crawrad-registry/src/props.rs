@@ -2892,6 +2892,155 @@ impl Props {
         .references("DbDataset")
     }
 
+    /// How a chart draws its values.
+    pub fn chart_kind(default: &'static str) -> PropDesc {
+        PropDesc::new_typed(
+            "chart_kind",
+            "Kind",
+            Value::Enum(default.into()),
+            Category::Appearance,
+            PropKind::Enum(&["Line", "Pie", "Donut", "Columns", "Bars", "Area"]),
+        )
+        .with_options(&["Line", "Pie", "Donut", "Columns", "Bars", "Area"])
+    }
+
+    /// Columns, bars and areas of a chart one on top of the other.
+    pub fn stacked(default: bool) -> PropDesc {
+        PropDesc::new_typed(
+            "stacked",
+            "Stacked",
+            Value::Bool(default),
+            Category::Appearance,
+            PropKind::Bool,
+        )
+    }
+
+    /// The dataset whose rows a chart draws.
+    pub fn chart_dataset() -> PropDesc {
+        PropDesc::new_typed(
+            "dataset",
+            "Dataset",
+            Value::Ref(String::new()),
+            Category::Data,
+            PropKind::Reference(DB_DATASET),
+        )
+        .references(DB_DATASET)
+    }
+
+    /// The field that names each point of a chart.
+    pub fn label_field(default: &str) -> PropDesc {
+        PropDesc::new_typed(
+            "label_field",
+            "LabelField",
+            Value::Str(default.to_string()),
+            Category::Data,
+            PropKind::FieldOf("dataset"),
+        )
+    }
+
+    /// The fields with the values of a chart, separated by commas.
+    pub fn value_fields(default: &str) -> PropDesc {
+        PropDesc::new_typed(
+            "value_fields",
+            "ValueFields",
+            Value::Str(default.to_string()),
+            Category::Data,
+            PropKind::String,
+        )
+    }
+
+    /// How many rows a chart shows; 0 shows them all.
+    pub fn max_points(default: i64) -> PropDesc {
+        PropDesc::new_typed(
+            "max_points",
+            "MaxPoints",
+            Value::Int(default),
+            Category::Data,
+            PropKind::Int {
+                min: 0,
+                max: 100_000,
+            },
+        )
+    }
+
+    /// Where a chart writes the names of its colours.
+    pub fn legend(default: &'static str) -> PropDesc {
+        PropDesc::new_typed(
+            "legend",
+            "Legend",
+            Value::Enum(default.into()),
+            Category::Appearance,
+            PropKind::Enum(&["Top", "Bottom", "Right", "None"]),
+        )
+        .with_options(&["Top", "Bottom", "Right", "None"])
+    }
+
+    /// The colours of the values of a chart, separated by commas.
+    pub fn palette(default: &str) -> PropDesc {
+        PropDesc::new_typed(
+            "palette",
+            "Palette",
+            Value::Str(default.to_string()),
+            Category::Appearance,
+            PropKind::String,
+        )
+    }
+
+    /// Writes each value beside its point.
+    pub fn show_values(default: bool) -> PropDesc {
+        PropDesc::new_typed(
+            "show_values",
+            "ShowValues",
+            Value::Bool(default),
+            Category::Appearance,
+            PropKind::Bool,
+        )
+    }
+
+    /// The mask of a value (`#,##0.00`); empty writes it short, as `412K`.
+    pub fn value_format(default: &str) -> PropDesc {
+        PropDesc::new_typed(
+            "value_format",
+            "ValueFormat",
+            Value::Str(default.to_string()),
+            Category::Appearance,
+            PropKind::String,
+        )
+    }
+
+    /// How much of a donut is its hole, in per cent.
+    pub fn hole_size(default: i64) -> PropDesc {
+        PropDesc::new_typed(
+            "hole_size",
+            "HoleSize",
+            Value::Int(default),
+            Category::Appearance,
+            PropKind::Int { min: 0, max: 90 },
+        )
+    }
+
+    /// The word under the total of a donut.
+    pub fn total_text(default: &str) -> PropDesc {
+        PropDesc::new_typed(
+            "total_text",
+            "TotalText",
+            Value::Str(default.to_string()),
+            Category::Appearance,
+            PropKind::String,
+        )
+    }
+
+    /// The name of the slice that adds the rows with no colour of their own.
+    pub fn other_text(default: &str) -> PropDesc {
+        PropDesc::new_typed(
+            "other_text",
+            "OtherText",
+            Value::Str(default.to_string()),
+            Category::Appearance,
+            PropKind::String,
+        )
+    }
+
     /// Key column in the lookup dataset.
     pub fn lookup_key(default: &str) -> PropDesc {
         PropDesc::new_typed(

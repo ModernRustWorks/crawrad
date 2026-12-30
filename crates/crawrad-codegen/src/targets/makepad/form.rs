@@ -314,6 +314,7 @@ fn form_designer_rs_inner(
         crate::targets::data_binding::active_datasets(&bound_controls, &dataset_actions),
         &typed_datasets,
     );
+    let datasets = crate::targets::data_binding::with_charts(doc, emitted, datasets)?;
     let followed = crate::targets::data_binding::followed_datasets(
         doc,
         emitted,
@@ -383,6 +384,11 @@ fn form_designer_rs_inner(
     app.field.push_str(active_field);
     if !dataset_grids.is_empty() {
         app.uses.push_str("use crawrad_binding::GridFollow;\n");
+    }
+    let charts = crate::targets::data_binding::makepad_chart_fields(doc, emitted)?;
+    if !charts.is_empty() {
+        app.uses.push_str("use crawrad_binding::ChartFollow;\n");
+        app.field.push_str(&charts);
     }
     app.field
         .push_str(&crate::targets::data_binding::makepad_dataset_grid_fields(

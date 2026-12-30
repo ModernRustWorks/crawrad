@@ -1256,6 +1256,13 @@ pub(crate) fn slot_path(slot: inspector::Slot) -> &'static [LiveId] {
         inspector::Slot::Note => id!(note),
         inspector::Slot::Button => id!(button),
         inspector::Slot::Swatch => id!(swatch),
+        inspector::Slot::Patch(at) => match at {
+            0 => id!(patch_0),
+            1 => id!(patch_1),
+            2 => id!(patch_2),
+            3 => id!(patch_3),
+            _ => id!(patch_4),
+        },
         inspector::Slot::Fold => id!(fold),
         inspector::Slot::Clear => id!(clear),
     }

@@ -60,6 +60,7 @@ pub use crate::components::page_control::{
     ALTURA_DA_TIRA_DE_ABAS, LARGURA_DA_ABA, LARGURA_DO_MAIS, aba_i, plus_rectangle,
 };
 use crate::faces::Face;
+use crate::shapes::DrawPaint;
 use crawrad_note::note;
 
 live_design! {
@@ -909,6 +910,8 @@ pub struct DesignCanvas {
     #[live]
     draw_picture: DrawPicture,
     #[live]
+    draw_chart: DrawPaint,
+    #[live]
     draw_seta: DrawSeta,
     #[live]
     draw_visto: DrawVisto,
@@ -1101,6 +1104,7 @@ impl DesignCanvas {
             Primitives {
                 rounded_box: &mut self.draw_caixa,
                 picture: &mut self.draw_picture,
+                chart: &mut self.draw_chart,
                 text: &mut self.draw_texto,
                 badge: &mut self.draw_selo,
                 badge_text: &mut self.draw_texto_selo,

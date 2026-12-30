@@ -15,6 +15,7 @@ pub mod breadcrumb;
 pub mod button;
 pub mod card;
 pub mod category_panel;
+pub mod chart;
 pub mod check_list_box;
 pub mod checkbox;
 pub mod chips;
@@ -127,6 +128,7 @@ static REGISTRY: &[&'static dyn MakepadComponentCodegen] = &[
     &tab_bar::TabBarCodegen,
     &toast::ToastCodegen,
     &progress_bar::ProgressBarCodegen,
+    &chart::ChartCodegen,
     &track_bar::TrackBarCodegen,
     &paint_box::PaintBoxCodegen,
     &shape::ShapeCodegen,

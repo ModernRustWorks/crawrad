@@ -141,7 +141,12 @@ pub fn grid_binding<'a>(doc: &'a crate::Document, grid: &crate::Node) -> Option<
         Some(crate::Value::Ref(id)) => Some(id.clone()),
         _ => None,
     };
-    let target = doc.node(&reference(grid, "data_source").filter(|id| !id.is_empty())?)?;
+    let target = doc.node(
+        // A Chart calls it by what it takes, a Dataset
+        &reference(grid, "data_source")
+            .or_else(|| reference(grid, "dataset"))
+            .filter(|id| !id.is_empty())?,
+    )?;
     match reference(target, "connection") {
         Some(id) => Some(GridBinding {
             connection: doc.node(&id).filter(|_| !id.is_empty())?,

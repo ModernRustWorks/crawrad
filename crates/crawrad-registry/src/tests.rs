@@ -305,7 +305,7 @@ fn all_default_components_are_universal() {
     let r = Registry::builtin();
     for d in r.all() {
         assert!(d.supports("makepad"), "{} must support makepad", d.class);
-        if matches!(d.class, "TabBar" | "Toast" | "ColorDialog") {
+        if matches!(d.class, "TabBar" | "Toast" | "ColorDialog" | "Chart") {
             assert!(
                 !d.supports("egui") && !d.supports("slint"),
                 "{} is Makepad-only",

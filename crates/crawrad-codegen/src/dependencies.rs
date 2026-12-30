@@ -221,7 +221,10 @@ pub fn has_bound_controls(doc: &crawrad_ir::Document) -> bool {
         .is_ok_and(|controls| !controls.is_empty());
     let has_actions = crate::targets::data_binding::collect_dataset_actions(doc, &nodes)
         .is_ok_and(|actions| !actions.is_empty());
-    has_controls || has_actions
+    let has_charts = nodes
+        .iter()
+        .any(|n| crate::targets::data_binding::chart_dataset(doc, n).is_ok_and(|d| d.is_some()));
+    has_controls || has_actions || has_charts
 }
 
 #[note("dependencies-component-dependencies")]

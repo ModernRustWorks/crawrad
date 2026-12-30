@@ -7,6 +7,7 @@ pub mod breadcrumb;
 pub mod button;
 pub mod card;
 pub mod category_panel;
+pub mod chart;
 pub mod check_box;
 pub mod check_list_box;
 pub mod chips;
@@ -68,6 +69,7 @@ pub use breadcrumb::breadcrumb;
 pub use button::button;
 pub use card::card;
 pub use category_panel::category_panel;
+pub use chart::chart;
 pub use check_box::check_box;
 pub use check_list_box::check_list_box;
 pub use chips::chips;
@@ -178,6 +180,7 @@ pub fn all_builtin() -> Vec<ComponentDesc> {
         status_bar(),
         status_panel(),
         progress_bar(),
+        chart(),
         track_bar(),
         paint_box(),
         shape(),

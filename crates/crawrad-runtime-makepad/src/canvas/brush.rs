@@ -26,6 +26,7 @@ use super::{
 use crate::Transformacao;
 use crate::components::comum::*;
 use crate::faces::Face;
+use crate::paint::{Command, DrawPaint};
 use crawrad_note::note;
 
 #[note("canvas-brush-contentline")]
@@ -172,6 +173,8 @@ pub enum Layer {
     Box,
     /// Decoded picture atlas instances.
     Picture,
+    /// The lines, columns and slices of a `Chart`.
+    Chart,
     /// Every component's text.
     Text,
     /// Accelerator underline, `GroupBox` frame, tree marker and alignment
@@ -215,11 +218,12 @@ pub enum Layer {
 }
 
 #[note("canvas-brush-layers")]
-pub const LAYERS: [Layer; 16] = [
+pub const LAYERS: [Layer; 17] = [
     Layer::Background,
     Layer::GridDot,
     Layer::Box,
     Layer::Picture,
+    Layer::Chart,
     Layer::Text,
     Layer::Stroke,
     Layer::Arrow,
@@ -238,6 +242,7 @@ pub const LAYERS: [Layer; 16] = [
 pub struct Primitives<'a> {
     pub rounded_box: &'a mut DrawCaixa,
     pub picture: &'a mut DrawPicture,
+    pub chart: &'a mut DrawPaint,
     pub text: &'a mut DrawText,
     pub badge: &'a mut DrawSelo,
     pub badge_text: &'a mut DrawTextoSelo,
@@ -401,6 +406,11 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
     /// Paints the form's roles in their light twins from here on.
     pub(crate) fn set_light(&mut self, light: bool) {
         self.light = light;
+    }
+
+    /// Whether the form being drawn is a light one.
+    pub(crate) fn is_light(&self) -> bool {
+        self.light
     }
 
     /// The colour of `pair` for the page being drawn.
@@ -569,6 +579,7 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                 Layer::Background | Layer::GridDot => continue,
                 Layer::Box => &p.rounded_box.draw_vars,
                 Layer::Picture => &p.picture.draw_vars,
+                Layer::Chart => &p.chart.draw_vars,
                 Layer::Text => &p.text.draw_vars,
                 Layer::Stroke => &p.stroke.draw_vars,
                 Layer::Arrow => &p.arrow.draw_vars,
@@ -619,6 +630,11 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
                     }
                     p.picture.uv = Vec4::default();
                     p.picture.draw_abs(cx, nothing);
+                }
+                Layer::Chart => {
+                    p.chart.fill = invisible;
+                    p.chart.stroke = invisible;
+                    p.chart.draw_abs(cx, nothing);
                 }
                 Layer::Text => {
                     p.text.color = invisible;
@@ -1032,6 +1048,31 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
             Surface::Gpu { cx, p } => {
                 p.check.cor = rgba(c);
                 p.check.draw_abs(cx, r);
+            }
+        }
+    }
+
+    /// Paints a shape of a chart, on [`Layer::Chart`]: the pen of the program's own
+    /// chart, so the two come out the same. `at` is where the chart starts, and
+    /// `around` are the shapes just before and after it.
+    pub(crate) fn chart_shape(
+        &mut self,
+        at: DVec2,
+        command: &Command,
+        around: (Option<&Command>, Option<&Command>),
+    ) {
+        match &mut self.s {
+            Surface::Gpu { cx, p } => {
+                if let Some(rect) = p.chart.shape(command, around.0, around.1) {
+                    p.chart.draw_abs(cx, rect.translate(at));
+                }
+            }
+            Surface::Probe(probe) => {
+                if let Some((rect, color)) = command.bounds() {
+                    let [r, g, b, a] = color.map(|c| f32::from(c) / 255.0);
+                    let rect = rect.translate(at);
+                    probe.mark(Layer::Chart, rect, [r, g, b, a], None, None, None);
+                }
             }
         }
     }

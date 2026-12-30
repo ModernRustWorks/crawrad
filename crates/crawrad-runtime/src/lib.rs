@@ -14,6 +14,7 @@
 #![forbid(unsafe_code)]
 
 pub mod base;
+pub mod chart;
 pub mod clipboard;
 pub mod clock;
 pub mod color_dialog;

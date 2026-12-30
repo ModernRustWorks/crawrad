@@ -1441,3 +1441,7 @@ mod tab_bar_toast_appbar_test;
 #[cfg(test)]
 #[path = "test/form_data/test.rs"]
 mod form_data_test;
+
+#[cfg(test)]
+#[path = "test/chart/test.rs"]
+mod chart_test;

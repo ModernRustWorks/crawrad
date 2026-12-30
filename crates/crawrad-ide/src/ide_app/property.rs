@@ -275,27 +275,11 @@ impl IdeApp {
 /// The Inspector's name colours, as `vec4` for `apply_over`: a row
 /// behind an error or a warning, and the templates' own — `CRAWRAD_ACENTO_TEXTO`
 /// (#ff9c6a) and `CRAWRAD_TEXTO_SECUNDARIO` (#b7b7ba) in `theme/tokens.rs`.
-const MARK_ERROR: Vec4 = Vec4 {
-    x: 0.941,
-    y: 0.639,
-    z: 0.612,
-    w: 1.0,
-};
-const MARK_WARNING: Vec4 = Vec4 {
-    x: 0.902,
-    y: 0.769,
-    z: 0.431,
-    w: 1.0,
-};
-const PROP_NAME: Vec4 = Vec4 {
-    x: 1.0,
-    y: 0.612,
-    z: 0.416,
-    w: 1.0,
-};
-const SUB_NAME: Vec4 = Vec4 {
-    x: 0.718,
-    y: 0.718,
-    z: 0.729,
-    w: 1.0,
-};
+const MARK_ERROR: Vec4 = opaque(0.941, 0.639, 0.612);
+const MARK_WARNING: Vec4 = opaque(0.902, 0.769, 0.431);
+const PROP_NAME: Vec4 = opaque(1.0, 0.612, 0.416);
+const SUB_NAME: Vec4 = opaque(0.718, 0.718, 0.729);
+
+const fn opaque(x: f32, y: f32, z: f32) -> Vec4 {
+    Vec4 { x, y, z, w: 1.0 }
+}

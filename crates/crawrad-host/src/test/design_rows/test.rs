@@ -220,3 +220,55 @@ fn a_grid_on_a_dataset_reads_the_dataset_sql() {
     // a dataset with no query yet shows nothing (it is not a table fallback)
     assert_eq!(grid_source(&dataset_form("  "), None, "grid1"), None);
 }
+
+/// A Chart shows the rows of its Dataset too: as many as it is told, up to a limit.
+#[test]
+fn a_chart_reads_the_rows_of_its_dataset() {
+    let source = |max_points: i64| {
+        let mut doc = form("sqlite://app.db", "customers", None);
+        let mut dataset = Node::new("dst1", "Dataset");
+        dataset
+            .props
+            .insert("connection".into(), Value::Ref("conn1".into()));
+        dataset
+            .props
+            .insert("table".into(), Value::Str("sales".into()));
+        doc.add_child("form_main", dataset).unwrap();
+        let mut chart = Node::new("chart1", "Chart");
+        chart
+            .props
+            .insert("dataset".into(), Value::Ref("dst1".into()));
+        chart
+            .props
+            .insert("max_points".into(), Value::Int(max_points));
+        doc.add_child("form_main", chart).unwrap();
+        grid_source(&doc, None, "chart1").expect("it is bound")
+    };
+    assert_eq!(source(12).query, RowQuery::Table("sales".into()));
+    assert_eq!(source(12).table, "dst1");
+    assert_eq!(source(12).limit, 12);
+    assert_eq!(source(0).limit, 200);
+    assert_eq!(source(90_000).limit, 200);
+}
+
+/// The filter and the order of a Dataset by table hold in the designer; a filter that
+/// waits for a value of the program does not.
+#[test]
+fn a_dataset_by_table_keeps_its_filter_and_its_order() {
+    let query = |url: &str, filter: &str, order: &str| {
+        let some = |t: &str| (!t.is_empty()).then(|| t.to_string());
+        table_query(url, "sales".into(), some(filter), some(order))
+    };
+    let sql = |text: &str| RowQuery::Sql(text.into());
+    let table = RowQuery::Table("sales".into());
+    assert_eq!(query("sqlite:a.db", "", ""), table);
+    assert_eq!(
+        query("sqlite:a.db", "total > 0", "day DESC"),
+        sql("SELECT * FROM sales WHERE total > 0 ORDER BY day DESC")
+    );
+    assert_eq!(
+        query("sqlite:a.db", "day = :day", "day"),
+        sql("SELECT * FROM sales ORDER BY day")
+    );
+    assert_eq!(query("mssql://h/d", "", "day"), table);
+}

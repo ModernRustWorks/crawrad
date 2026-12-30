@@ -425,6 +425,58 @@ pub fn active_datasets(
     list
 }
 
+/// The dataset a `Chart` draws and its connection, by name; `None` when it has none.
+///
+/// # Errors
+///
+/// A name the generator cannot write.
+pub fn chart_dataset(doc: &Document, node: &Node) -> Result<Option<(String, String)>, Erro> {
+    let Some(crawrad_ir::Value::Ref(id)) = node.props.get("dataset") else {
+        return Ok(None);
+    };
+    if node.class != "Chart" {
+        return Ok(None);
+    }
+    let bound = crate::targets::shared::bound_dataset_connection(doc, id)?;
+    Ok(bound.map(|b| (b.dataset_name, b.engine_name)))
+}
+
+/// `datasets` with the ones the charts of `emitted` draw.
+///
+/// # Errors
+///
+/// A name the generator cannot write.
+pub fn with_charts(
+    doc: &Document,
+    emitted: &[&Node],
+    mut datasets: Vec<(String, String)>,
+) -> Result<Vec<(String, String)>, Erro> {
+    for node in emitted {
+        datasets.extend(chart_dataset(doc, node)?);
+    }
+    datasets.sort();
+    datasets.dedup();
+    Ok(datasets)
+}
+
+/// What the Makepad `App` keeps for each chart over a dataset: what it last read of it.
+///
+/// # Errors
+///
+/// A name the generator cannot write.
+pub fn makepad_chart_fields(doc: &Document, emitted: &[&Node]) -> Result<String, Erro> {
+    let mut code = String::new();
+    for node in emitted {
+        if chart_dataset(doc, node)?.is_some() {
+            let name = crate::identificador(node.name())?;
+            code.push_str(&format!(
+                "    #[rust]\n    pub {name}_follow: ChartFollow,\n"
+            ));
+        }
+    }
+    Ok(code)
+}
+
 #[note("targets-data-binding-distinct-datasets")]
 pub fn distinct_datasets(controls: &[BoundControl]) -> Vec<(String, String)> {
     active_datasets(controls, &[])

@@ -7,7 +7,7 @@ author:
 created: 
 title: "LAYERS"
 tags: []
-signature: "pub const LAYERS : [Layer ; 16] = [Layer :: Background , Layer :: GridDot , Layer :: Box , Layer :: Picture , Layer :: Text , Layer :: Stroke , Layer :: Arrow , Layer :: Check , Layer :: Badge , Layer :: BadgeText , Layer :: Dashed , Layer :: Chrome , Layer :: ChromeArrow , Layer :: Handle , Layer :: Ruler , Layer :: RulerText ,]"
+signature: "pub const LAYERS : [Layer ; 17] = [Layer :: Background , Layer :: GridDot , Layer :: Box , Layer :: Picture , Layer :: Chart , Layer :: Text , Layer :: Stroke , Layer :: Arrow , Layer :: Check , Layer :: Badge , Layer :: BadgeText , Layer :: Dashed , Layer :: Chrome , Layer :: ChromeArrow , Layer :: Handle , Layer :: Ruler , Layer :: RulerText ,]"
 ---
 
 The canvas stack, **from bottom to top**.
@@ -21,5 +21,5 @@ its assertions names the defect it prevents.
 ```rust
 use crawrad_runtime_makepad::canvas::LAYERS;
 
-assert_eq!(LAYERS.len(), 16);
+assert_eq!(LAYERS.len(), 17);
 ```

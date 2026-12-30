@@ -57,16 +57,24 @@ pub fn grid_source(
         Some(Value::Str(s)) | Some(Value::Enum(s)) => Some(s.trim().to_string()),
         _ => None,
     };
-    let grid = doc.node(grid_id).filter(|n| n.class == "Grid")?;
-    let limit = limit_of(text(grid.props.get(DESIGN_ROWS_KEY)).as_deref())?;
+    let grid = doc.node(grid_id).filter(|n| reads_rows(&n.class))?;
+    let limit = match grid.props.get("max_points") {
+        _ if grid.class == "Grid" => limit_of(text(grid.props.get(DESIGN_ROWS_KEY)).as_deref())?,
+        Some(Value::Int(most @ 1..=CHART_ROWS)) => *most as usize,
+        _ => CHART_ROWS as usize,
+    };
     let binding = grid_binding(doc, grid)?;
     let url = text(binding.connection.props.get("url")).filter(|u| !u.is_empty())?;
     // Bound to a Dataset, the Grid's own table_name is ignored: the dataset's
     // query is what the app will read at run time.
     let (query, table) = match binding.dataset {
         Some(dataset) => {
-            let sql = text(dataset.props.get("sql")).filter(|q| !q.is_empty())?;
-            (RowQuery::Sql(sql), dataset.name().to_string())
+            let of = |key: &str| text(dataset.props.get(key)).filter(|t| !t.is_empty());
+            let query = match of("sql") {
+                Some(sql) => RowQuery::Sql(sql),
+                None => table_query(&url, of("table")?, of("filter"), of("order_by")),
+            };
+            (query, dataset.name().to_string())
         }
         None => {
             let table = text(grid.props.get("table_name")).filter(|t| !t.is_empty())?;
@@ -88,6 +96,34 @@ pub fn sqlite_path(url: &str) -> Option<PathBuf> {
         .or_else(|| url.strip_prefix("sqlite:"))?;
     (!rest.is_empty() && rest != ":memory:" && !rest.starts_with("file:"))
         .then(|| PathBuf::from(rest))
+}
+
+/// The rows of a Dataset that names a table: its filter and its order hold here too. A
+/// filter that asks the program for a value cannot be run while designing.
+fn table_query(
+    url: &str,
+    table: String,
+    filter: Option<String>,
+    order: Option<String>,
+) -> RowQuery {
+    let filter = filter.filter(|f| !f.contains(':'));
+    let scheme = url.split(':').next().unwrap_or_default();
+    // Its queries take no order where the rows are counted
+    let ordered = !matches!(scheme, "mssql" | "sqlserver");
+    if !ordered || (filter.is_none() && order.is_none()) {
+        return RowQuery::Table(table);
+    }
+    let filter = filter.map_or(String::new(), |f| format!(" WHERE {f}"));
+    let order = order.map_or(String::new(), |o| format!(" ORDER BY {o}"));
+    RowQuery::Sql(format!("SELECT * FROM {table}{filter}{order}"))
+}
+
+/// The most rows a chart shows in the designer: enough for its shape.
+const CHART_ROWS: i64 = 200;
+
+/// The classes the designer shows with the rows of their table.
+fn reads_rows(class: &str) -> bool {
+    matches!(class, "Grid" | "Chart")
 }
 
 type Key = (String, RowQuery, usize, Option<SystemTime>);
@@ -244,7 +280,7 @@ impl DesignRows {
 fn grids(doc: &Document) -> impl Iterator<Item = &str> {
     doc.nodes
         .values()
-        .filter(|n| n.class == "Grid")
+        .filter(|n| reads_rows(&n.class))
         .map(|n| n.id.as_str())
 }
 

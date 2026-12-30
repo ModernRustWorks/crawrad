@@ -1,6 +1,6 @@
 use datagrid::{Filter, Nulls, Order, Owned, Query, RowSource, SortKey};
 
-use crate::rows::{DatasetRows, GridFollow};
+use crate::rows::{ChartFollow, DatasetRows, GridFollow};
 use crate::{DataRecord, DatasetAdapter, DatasetState};
 
 /// Records 0 Carla, 1 Ana, 2 Bruno: sorted by name they are 1, 2, 0.
@@ -162,4 +162,22 @@ fn a_refused_cell_does_not_hold_the_dataset() {
     refuse();
     assert!(rows.update(0, &change).is_err());
     assert_eq!(dataset.state().get(), DatasetState::Edit);
+}
+
+/// A chart reads the records once, and again when one of them changes or other fields
+/// are wanted.
+#[test]
+fn a_chart_reads_its_records_again_only_when_they_changed() {
+    let dataset = people();
+    let mut follow = ChartFollow::default();
+    let records = follow.records(&dataset, "name:id").expect("not read yet");
+    assert_eq!(records.len(), 3);
+    assert_eq!(records.text(1, "NAME").as_deref(), Some("Ana"));
+    assert_eq!(records.text(1, "city"), None);
+    assert!(follow.records(&dataset, "name:id").is_none());
+    assert!(follow.records(&dataset, "id:id").is_some());
+
+    dataset.delete().expect("the first record");
+    let records = follow.records(&dataset, "id:id").expect("one was deleted");
+    assert_eq!(records.len(), 2);
 }

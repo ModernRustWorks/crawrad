@@ -1194,6 +1194,69 @@ Class `TreeView` · born as `tree_view1` · targets: all
 | `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
 | `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
 
+## Data
+
+### Chart
+
+Class `Chart` · born as `chart1` · targets: makepad
+
+#### Properties
+
+| Property | Kind | Default | Category |
+|---|---|---|---|
+| Name | text | — | Identity |
+| Rect | position and size | 0, 0, 80 × 24 | Layout |
+| Enabled | true / false | true | Behavior |
+| Visible | true / false | true | Behavior |
+| Hint | text | — | Behavior |
+| ShowHint | true / false | true | Behavior |
+| Cursor | mouse cursor | default | Appearance |
+| PopupMenu | reference to a PopupMenu | — | Behavior |
+| Anchors | any of: left, top, right, bottom | [left,top] | Layout |
+| Align | one of: None, Top, Bottom, Left, Right, Client | None | Layout |
+| Margins | edges (left, top, right, bottom) | 3, 3, 3, 3 | Layout |
+| AlignWithMargins | true / false | false | Layout |
+| TabOrder | whole number 0..1000 | 0 | Behavior |
+| TabStop | true / false | true | Behavior |
+| Kind | one of: Line, Pie, Donut, Columns, Bars, Area | Columns | Appearance |
+| Stacked | true / false | false | Appearance |
+| Title | text | — | Appearance |
+| Subtitle | text | — | Appearance |
+| Dataset | reference to a DbDataset | — | Data |
+| LabelField | field of dataset | — | Data |
+| ValueFields | text | — | Data |
+| MaxPoints | whole number 0..100000 | 0 | Data |
+| Legend | one of: Top, Bottom, Right, None | Top | Appearance |
+| Palette | text | #338ced, #e76624, #00a888, #d28e05, #e24d8b | Appearance |
+| ShowValues | true / false | false | Appearance |
+| ValueFormat | text | #,##0 | Appearance |
+| GridLines | true / false | true | Appearance |
+| HoleSize | whole number 0..90 | 60 | Appearance |
+| TotalText | text | total | Appearance |
+| OtherText | text | Other | Appearance |
+
+#### Events
+
+| Event | Handler signature |
+|---|---|
+| `OnClick` | `fn(&mut self)` |
+| `OnDblClick` | `fn(&mut self)` |
+| `OnEnter` | `fn(&mut self)` |
+| `OnExit` | `fn(&mut self)` |
+| `OnKeyDown` | `fn(&mut self, e: KeyEvent)` |
+| `OnKeyPress` | `fn(&mut self, ch: char)` |
+| `OnKeyUp` | `fn(&mut self, e: KeyEvent)` |
+| `OnLongPress` | `fn(&mut self)` |
+| `OnMouseActivate` | `fn(&mut self, e: MouseActivateEvent)` |
+| `OnMouseDown` | `fn(&mut self, e: MouseEvent)` |
+| `OnMouseEnter` | `fn(&mut self)` |
+| `OnMouseLeave` | `fn(&mut self)` |
+| `OnMouseMove` | `fn(&mut self, e: MouseMoveEvent)` |
+| `OnMouseUp` | `fn(&mut self, e: MouseEvent)` |
+| `OnMouseWheel` | `fn(&mut self, e: MouseWheelEvent)` |
+| `OnPointClick` | `fn(&mut self, series: usize, index: usize)` |
+| `OnSwipe` | `fn(&mut self, direction: SwipeDirection)` |
+
 ## Dialogs
 
 ### ColorDialog

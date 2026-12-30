@@ -89,6 +89,8 @@ pub mod lines;
 pub mod modal_result;
 #[path = "editors/mute.rs"]
 pub mod mute;
+#[path = "editors/palette.rs"]
+pub mod palette;
 #[path = "editors/picture.rs"]
 pub mod picture;
 #[path = "editors/rect.rs"]
@@ -154,6 +156,8 @@ pub const KINDS: &[Kind] = &[
     choice::KIND,
     // before `text`: a StyleRule's `When` is a String that carries a verdict
     when::KIND,
+    // and so does the `Palette` of a Chart, which is written as text
+    palette::KIND,
     text::KIND,
     check::KIND,
     integer::KIND,

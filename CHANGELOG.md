@@ -2,6 +2,15 @@
 
 Notable changes to CrawRAD. Each entry links the issue that tracks it.
 
+## Unreleased
+
+- **Chart**: lines, columns, bars, areas, pies and donuts over the rows of a Dataset, or
+  with the values of the code. It follows the data, shows the value under the mouse or the
+  finger, and tells the program which point was clicked. See *Show the rows of a database
+  as a chart* in the manual (#603).
+- The designer shows the rows of a Dataset that names a **Table** too, with its filter and
+  its order; it only did for one with an SQL (#603).
+
 ## 1.0.0 — draw the screen, write the Rust, publish the program
 
 The first version meant for real work. Before it was called 1.0, finished programs

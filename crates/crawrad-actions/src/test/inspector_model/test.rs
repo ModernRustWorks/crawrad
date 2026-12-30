@@ -441,3 +441,28 @@ fn button_props_filter_and_lock_by_platform_family() {
         assert_eq!(prop.editor.template(), "RowMute", "{key} must be locked");
     }
 }
+
+/// The Palette of a Chart shows its first five colours and takes nothing but colours.
+#[test]
+fn a_palette_shows_its_colours_and_refuses_what_is_not_one() {
+    use super::editor::PropEditor;
+    use super::editors::palette::PaletteRow;
+
+    let row = PaletteRow::new("#338ced, #e76624");
+    let cells = row.cells();
+    let patch = |at: usize| match &cells[at] {
+        Cell::Swatch { rgba, .. } => *rgba,
+        other => panic!("not a patch: {other:?}"),
+    };
+    assert_eq!(patch(0), [0x33, 0x8c, 0xed, 0xff]);
+    assert_eq!(patch(1), [0xe7, 0x66, 0x24, 0xff]);
+    assert_eq!(patch(2), [0; 4], "nothing where there is no colour");
+    assert!(matches!(
+        row.gesture(Slot::Value, Gesture::Typed("#338ced; #fff000")),
+        Outcome::Set(_)
+    ));
+    assert!(matches!(
+        row.gesture(Slot::Value, Gesture::Typed("#338ced, blueish")),
+        Outcome::Refuse(_)
+    ));
+}

@@ -103,6 +103,7 @@ pub const WINDOWED: &[&str] = &[
     "BitBtn",
     "Breadcrumb",
     "Button",
+    "Chart",
     "CheckBox",
     "CheckListBox",
     "Chips",

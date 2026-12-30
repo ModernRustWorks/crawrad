@@ -46,6 +46,8 @@ pub enum Slot {
     Button,
     /// The patch of colour next to a hexadecimal value.
     Swatch,
+    /// One of the patches of a palette, from the left: 0 to 4.
+    Patch(u8),
     /// The chevron that unfolds the sub-rows of a property.
     Fold,
     /// The button that empties a property — the `×` of a picture.

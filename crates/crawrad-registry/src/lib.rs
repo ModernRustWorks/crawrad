@@ -468,6 +468,12 @@ impl Events {
         "OnSelectCell",
         "fn(&mut self, col: usize, row: usize)",
     );
+    /// A value of a chart was clicked or tapped: the numbers of its series and its label.
+    pub const POINT_CLICK: EventDesc = EventDesc::new(
+        "on_point_click",
+        "OnPointClick",
+        "fn(&mut self, series: usize, index: usize)",
+    );
     #[note("events-column-click")]
     pub const COLUMN_CLICK: EventDesc = EventDesc::new(
         "on_column_click",

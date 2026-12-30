@@ -710,6 +710,7 @@ fn a_pilha_de_camadas_cobre_todo_primitivo_uma_vez_so() {
         Layer::GridDot,
         Layer::Box,
         Layer::Picture,
+        Layer::Chart,
         Layer::Text,
         Layer::Stroke,
         Layer::Arrow,
@@ -755,6 +756,10 @@ fn a_pilha_de_camadas_protege_o_que_ja_quebrou() {
     assert!(
         nivel(Layer::Picture) < nivel(Layer::Text),
         "a picture sits below the component text"
+    );
+    assert!(
+        nivel(Layer::Box) < nivel(Layer::Chart) && nivel(Layer::Chart) < nivel(Layer::Text),
+        "the columns of a chart sit over its box and under its words"
     );
     assert!(
         nivel(Layer::Picture) < nivel(Layer::Dashed),

@@ -36,6 +36,7 @@ pub mod breadcrumb;
 pub mod button;
 pub mod card;
 pub mod category_panel;
+pub mod chart;
 pub mod check_box;
 pub mod check_list_box;
 pub mod chips;
@@ -108,6 +109,7 @@ static DESENHOS: &[&'static dyn ComponentDrawing] = &[
     &action_list::DESENHO,
     &bit_btn::Desenho,
     &button::Desenho,
+    &chart::Drawing,
     &check_box::Desenho,
     &combo_box::Desenho,
     &date_time_picker::Drawing,

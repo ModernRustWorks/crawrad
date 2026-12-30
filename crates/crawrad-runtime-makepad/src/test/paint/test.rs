@@ -1,6 +1,7 @@
 //! Where the text and the rows of an `OnPaint` go. Every letter here is 10 points wide.
 
-use super::{Command, Ink, Layers, Piece, join, place_row, place_text};
+use super::{Command, Ink, Layers, Piece, place_row, place_text};
+use crate::shapes::join;
 
 fn wide(text: &str) -> f64 {
     text.chars().count() as f64 * 10.0

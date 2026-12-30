@@ -278,3 +278,56 @@ impl GridFollow {
         to.filter(|to| !picked || *to != row)
     }
 }
+
+/// The records of a dataset, as a chart reads them.
+#[derive(Debug, Clone, Default)]
+pub struct Records(Vec<DataRecord>);
+
+impl Records {
+    /// How many there are.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether there is none.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The text of `field` in the record `row`. Some databases give a name back in
+    /// capitals, so the case of the letters does not matter.
+    pub fn text(&self, row: usize, field: &str) -> Option<String> {
+        let record = self.0.get(row)?;
+        let mut fields = record.iter();
+        record
+            .get(field)
+            .or_else(|| {
+                fields.find_map(|(name, text)| name.eq_ignore_ascii_case(field).then_some(text))
+            })
+            .cloned()
+    }
+}
+
+/// What a chart last read of its dataset.
+#[derive(Default)]
+pub struct ChartFollow {
+    read: Option<(DatasetAdapter, u64, String)>,
+}
+
+impl ChartFollow {
+    /// The records, when they were not read yet, changed, or are wanted for other
+    /// `fields` than the last time.
+    pub fn records(&mut self, dataset: &DatasetAdapter, fields: &str) -> Option<Records> {
+        // Read before the records: a change in between is read again, never missed.
+        let revision = dataset.records_revision();
+        let current = self.read.as_ref().is_some_and(|(adapter, seen, asked)| {
+            Arc::ptr_eq(adapter.store(), dataset.store()) && *seen == revision && asked == fields
+        });
+        if current {
+            return None;
+        }
+        self.read = Some((dataset.clone(), revision, fields.to_string()));
+        let collection = dataset.collection();
+        Some(Records(collection.window(0, collection.len())))
+    }
+}

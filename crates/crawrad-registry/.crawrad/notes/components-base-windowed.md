@@ -7,7 +7,7 @@ author:
 created: 
 title: "WINDOWED"
 tags: []
-signature: "pub const WINDOWED : & [& str] = & [\"BitBtn\" , \"Breadcrumb\" , \"Button\" , \"CheckBox\" , \"CheckListBox\" , \"Chips\" , \"ColorBox\" , \"ComboBox\" , \"DateTimePicker\" , \"Edit\" , \"Grid\" , \"GroupBox\" , \"ListBox\" , \"ListView\" , \"MaskEdit\" , \"Memo\" , \"MultiSelect\" , \"PageControl\" , \"Pagination\" , \"Panel\" , \"ProgressBar\" , \"RadioButton\" , \"RadioGroup\" , \"ScrollBar\" , \"ScrollBox\" , \"SpinEdit\" , \"StatusBar\" , \"ToolBar\" , \"Toggle\" , \"TrackBar\" , \"TreeView\" ,]"
+signature: "pub const WINDOWED : & [& str] = & [\"BitBtn\" , \"Breadcrumb\" , \"Button\" , \"Chart\" , \"CheckBox\" , \"CheckListBox\" , \"Chips\" , \"ColorBox\" , \"ComboBox\" , \"DateTimePicker\" , \"Edit\" , \"Grid\" , \"GroupBox\" , \"ListBox\" , \"ListView\" , \"MaskEdit\" , \"Memo\" , \"MultiSelect\" , \"PageControl\" , \"Pagination\" , \"Panel\" , \"ProgressBar\" , \"RadioButton\" , \"RadioGroup\" , \"ScrollBar\" , \"ScrollBox\" , \"SpinEdit\" , \"StatusBar\" , \"ToolBar\" , \"Toggle\" , \"TrackBar\" , \"TreeView\" ,]"
 ---
 
 The controls that can take the focus.

@@ -47,7 +47,7 @@ pub use adapter::portadb_bridge::field_type_from_portadb;
 pub use crawrad_ir::field::{FieldDescriptor, FieldDisplay, FieldType, FieldValue};
 pub use mode::BindingMode;
 pub use observable::{Observable, SubscriptionId};
-pub use rows::{DatasetRows, GridFollow};
+pub use rows::{ChartFollow, DatasetRows, GridFollow, Records};
 pub use scalar::ScalarBinding;
 pub use typed_field::TypedField;
 

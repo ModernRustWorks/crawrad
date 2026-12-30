@@ -12,8 +12,8 @@ You need the chain the app uses at run time:
 2. A **Connection** whose **Provider** is that provider and whose **Url** points
    at the database, for example `sqlite:contacts.db`. A relative path is read
    from the project folder.
-3. A **Dataset** whose **Connection** is that connection and whose **SQL** is
-   your query.
+3. A **Dataset** whose **Connection** is that connection, with your query in
+   **SQL** or the name of a table in **Table**.
 4. The Grid's **DataSource**, in the **Data** category, set to the Dataset.
 
 The Grid fills with the columns and rows of the query. The tutorial

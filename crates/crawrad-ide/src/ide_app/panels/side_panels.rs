@@ -215,6 +215,12 @@ live_design! {
                     }
                 }
 
+                // The colours of a chart: the first five, and the text of them all.
+                RowPalette = <CrawradPropRow> { caixa = <CrawradPropBar> {
+                    patch_0 = <CrawradPropPatch> {} patch_1 = <CrawradPropPatch> {} patch_2 = <CrawradPropPatch> {}
+                    patch_3 = <CrawradPropPatch> {} patch_4 = <CrawradPropPatch> {} value = <CrawradPropInput> { width: Fill }
+                } }
+
                 // The SECOND FORM of a row: summary plus opening button. `Items`, `Lines`.
                 RowOpen = <CrawradPropRow> {
                     caixa = <CrawradPropBar> {

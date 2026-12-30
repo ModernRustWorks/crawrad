@@ -273,6 +273,8 @@ live_design! {
         draw_bg: { color: (CRAWRAD_CONTROLE), border_radius: (CRAWRAD_RAIO_GRADE), border_size: 1.0, border_color: (CRAWRAD_BORDA_CONTROLE) }
     }
 
+    pub CrawradPropPatch = <CrawradPropSwatch> { width: 10.0, height: 10.0, margin: 0., draw_bg: { border_size: 0.0 } }
+
     pub CrawradPropOpen = <CrawradButton> {
         width: (CRAWRAD_ALVO_LINHA), height: (CRAWRAD_ALVO_LINHA),
         margin: 0., padding: 0.,
