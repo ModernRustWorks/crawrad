@@ -53,6 +53,7 @@ showed was fixed here. Five are open source in
 - A dataset keeps its typed fields in the form, with labels, formats, masks and events.
 - PostgreSQL, MySQL / MariaDB, SQL Server and SQLite, with SQL checked at compile time
   against a snapshot of the schema.
+- PostgreSQL over TLS, as the servers in the cloud ask for.
 - A Grid and the bound controls read and save on any of them. **Generate** adds the driver
   that the provider on the form needs.
 - What a form shows of a record follows the row picked in the Grid at once, by the mouse or

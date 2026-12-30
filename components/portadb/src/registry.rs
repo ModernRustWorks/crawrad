@@ -37,5 +37,4 @@ fn register_defaults(reg: &DriverRegistry) {
     reg.register(Arc::new(crate::drivers::SqlxMySqlDriver::new()));
     #[cfg(feature = "mssql")]
     reg.register(Arc::new(crate::drivers::MsSqlDriver::new()));
-    reg.register(Arc::new(crate::drivers::RedisDriver::new()));
 }

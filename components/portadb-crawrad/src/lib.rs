@@ -281,41 +281,6 @@ pub struct MsSqlProvider {
     pub port: i64,
 }
 
-/// Redis.
-///
-/// **Without `features`**, and not by omission: `redis` is the only one not
-/// gated in today's `portadb` crate. The manifest reflects the truth about the
-/// crate, rather than what would be symmetrical.
-#[derive(Component, Debug, Clone, PartialEq, Eq)]
-#[crawrad(
-    display = "Redis Provider",
-    palette = "Data",
-    prefix = "rds",
-    size = (28.0, 28.0),
-    visual = false,
-    platforms("desktop", "mobile"),
-    platform_reason(web = "a web page cannot open a network socket to a database server"),
-    provides = ["DbProvider"]
-)]
-#[requires(crate = "portadb", version = "0.1")]
-#[icon(
-    move_to(10.0, 1.0),
-    line_to(10.0, 8.0),
-    line_to(3.5, 9.5),
-    close_path(),
-    fill(),
-    move_to(6.0, 15.0),
-    line_to(6.0, 8.0),
-    line_to(12.5, 6.5),
-    close_path(),
-    fill()
-)]
-pub struct RedisProvider {
-    /// Where the server is located.
-    #[prop(display = "Host", category = "behavior", default = "localhost")]
-    pub host: String,
-}
-
 impl Default for PostgresProvider {
     fn default() -> Self {
         Self {
@@ -339,14 +304,6 @@ impl Default for MsSqlProvider {
         Self {
             host: String::from("localhost"),
             port: 1433,
-        }
-    }
-}
-
-impl Default for RedisProvider {
-    fn default() -> Self {
-        Self {
-            host: String::from("localhost"),
         }
     }
 }
@@ -709,7 +666,6 @@ crawrad_component::manifest!(
     PostgresProvider,
     MySqlProvider,
     MsSqlProvider,
-    RedisProvider,
     Connection,
     Dataset,
 );
@@ -784,7 +740,6 @@ mod tests {
         PostgresProvider::CRAWRAD_COMPONENT_JSON,
         MySqlProvider::CRAWRAD_COMPONENT_JSON,
         MsSqlProvider::CRAWRAD_COMPONENT_JSON,
-        RedisProvider::CRAWRAD_COMPONENT_JSON,
     ];
 
     /// **The abstraction starts without a provider.**
