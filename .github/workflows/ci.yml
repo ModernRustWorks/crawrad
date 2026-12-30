@@ -130,6 +130,12 @@ jobs:
           grep -q "what_is_copied_is_read_back ... ok" clipboard.log
           grep -q "what_is_copied_is_still_there ... ok" clipboard.log
           ! grep -q SKIPPED clipboard.log
+      - name: The picture of a window, on a desktop
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a cargo test -p crawrad-os --lib window_picture -- --nocapture 2>&1 | tee picture.log
+          grep -q "is_the_one_in_the_picture ... ok" picture.log
+          ! grep -q SKIPPED picture.log
 
   # The ONE required check on main: green only when every job above says
   # `success`, or `skipped` because there is no source yet.

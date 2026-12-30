@@ -24,7 +24,7 @@ timeline
     Aug 2026 : Core restart on a measured design
     Dec 2026 : 0.1, the beta
     Now      : 1.0, finished programs made with it on every platform
-    Next     : GPU templates, language packages, PyO3
+    Next     : FluentSQL, GPU and blockchain templates
 ```
 
 | Legend | |
@@ -143,11 +143,10 @@ timeline
 
 | Area | Planned | Issue |
 |---|---|:--:|
+| 🗄️ Data | SQL written through objects, with names checked at compile time | [#299](https://github.com/ModernRustWorks/crawrad/issues/299) |
 | ⚡ Templates | GPU projects with CUDA | [#162](https://github.com/ModernRustWorks/crawrad/issues/162) |
 | ⛓️ Templates | Educational blockchain | [#163](https://github.com/ModernRustWorks/crawrad/issues/163) |
-| 🌍 Editor | Any language through installable language packages | [#165](https://github.com/ModernRustWorks/crawrad/issues/165) |
 | 🐍 Editor | Python with Rust through PyO3 | [#166](https://github.com/ModernRustWorks/crawrad/issues/166) |
-| 🗄️ Data | SQL written through objects, with names checked at compile time | [#299](https://github.com/ModernRustWorks/crawrad/issues/299) |
 
 <div align="center">
 
