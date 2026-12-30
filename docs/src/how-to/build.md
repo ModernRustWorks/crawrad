@@ -30,8 +30,10 @@ Choose whether to compile in Debug or Release mode and select the operating syst
    - `🤖  Android (ARM64)` (`aarch64-linux-android`)
    - `📱  iOS (ARM64)` (`aarch64-apple-ios`)
    - `🌐  WebAssembly (wasm32)` (`wasm32-unknown-unknown`)
+
    iOS is compiled only on a Mac with Xcode, and no program was proved on it yet: CrawRAD has
    no Run nor Publish for it.
+
 3. Alternatively, click a quick button under **Selected Targets** to choose a preset:
    - Click **Select All** to select all eight platforms.
    - Click **Deselect All** to clear all target selections.
