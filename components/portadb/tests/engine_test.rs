@@ -71,4 +71,31 @@ mod tests {
         assert_eq!(view.selected_index(), Some(1));
         assert_eq!(view.get_value::<String>("name").unwrap(), "Bob");
     }
+
+    /// A query can be handed to another task: what a web server does with each of its
+    /// requests.
+    #[tokio::test]
+    async fn a_query_runs_in_a_task_of_its_own() {
+        let engine = Engine::connect(&ConnectOptions::new(":memory:").with_engine("rusqlite"))
+            .await
+            .expect("connected");
+        let task = tokio::spawn(async move {
+            let none = params![];
+            let rows = engine.query("SELECT 7 AS x", &none).await?;
+            assert_eq!(rows.len(), 1);
+
+            let mut connection = engine.acquire().await?;
+            connection
+                .execute("CREATE TABLE t (id INTEGER)", &none)
+                .await?;
+            let mut change = connection.begin().await?;
+            change.execute("INSERT INTO t VALUES (7)", &none).await?;
+            change.commit().await?;
+            connection
+                .query_as::<(i64,)>("SELECT id FROM t", &none)
+                .await
+        });
+        let rows = task.await.expect("finished").expect("queried");
+        assert_eq!(rows, [(7,)]);
+    }
 }

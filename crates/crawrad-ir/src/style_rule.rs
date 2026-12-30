@@ -356,7 +356,10 @@ fn tokenize(src: &str) -> Result<Vec<Token>, ParseError> {
         } else {
             return Err(ParseError {
                 at,
-                message: format!("unexpected character '{}'", b as char),
+                message: format!(
+                    "unexpected character '{}'",
+                    src[at..].chars().next().unwrap_or_default()
+                ),
             });
         }
     }

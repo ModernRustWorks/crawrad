@@ -1,4 +1,5 @@
 use super::*;
+use crate::dialect::{Dialect, MySqlDialect, PostgresDialect, SqlServerDialect, SqliteDialect};
 use crate::params;
 
 #[test]
@@ -50,4 +51,74 @@ fn test_prepare_query_missing_param_returns_error() {
     let sql = "SELECT * FROM t WHERE id = :id AND missing = :not_provided";
     let err = prepare_query(sql, &p).unwrap_err();
     assert!(matches!(err, Error::QueryError(_)));
+}
+
+#[test]
+fn the_text_of_a_statement_keeps_its_accents() {
+    let p = params![("id", 1i64)];
+    let sql = "SELECT 'São Paulo', preço /* ação */ FROM cidades -- fim é aqui\nWHERE id = :id AND uf <> '東京'";
+    let prep = prepare_query(sql, &p).unwrap();
+    assert_eq!(prep.sql, sql.replace(":id", "?"));
+}
+
+#[test]
+fn a_colon_in_a_quoted_name_is_not_a_parameter() {
+    let p = params![("id", 1i64)];
+    let sql = "SELECT \"hour:minute\", `a:b`, \"say \"\":x\"\"\" FROM t WHERE id = :id";
+    let prep = prepare_query(sql, &p).unwrap();
+    assert_eq!(prep.sql, sql.replace(":id", "?"));
+
+    let sql = "SELECT [hour:minute], [a]]:b] FROM t WHERE id = :id";
+    let prep = SqlServerDialect.prepare_query(sql, &p).unwrap();
+    assert_eq!(prep.sql, sql.replace(":id", "@p1"));
+
+    // In PostgreSQL a bracket is an array, and its bounds may be parameters.
+    let p = params![("last", 3i64)];
+    let prep = PostgresDialect
+        .prepare_query("SELECT tags[1::last] FROM t", &p)
+        .unwrap();
+    assert_eq!(prep.sql, "SELECT tags[1::last] FROM t");
+    let prep = PostgresDialect
+        .prepare_query("SELECT tags[:last] FROM t", &p)
+        .unwrap();
+    assert_eq!(prep.sql, "SELECT tags[$1] FROM t");
+}
+
+#[test]
+fn a_statement_that_ends_inside_a_comment_or_a_text_is_kept_whole() {
+    let p = params![("id", 1i64)];
+    for sql in [
+        "SELECT 1 /* open",
+        "SELECT 1 /*",
+        "SELECT 'open",
+        "SELECT 1 -- é",
+        "SELECT :",
+    ] {
+        assert_eq!(prepare_query(sql, &p).unwrap().sql, sql);
+    }
+}
+
+#[test]
+fn a_quote_inside_a_name_is_doubled() {
+    assert_eq!(SqliteDialect.quote_identifier("a\"b"), "\"a\"\"b\"");
+    assert_eq!(PostgresDialect.quote_identifier("a\"b"), "\"a\"\"b\"");
+    assert_eq!(MySqlDialect.quote_identifier("a`b"), "`a``b`");
+    assert_eq!(SqlServerDialect.quote_identifier("a]b"), "[a]]b]");
+}
+
+#[test]
+fn mysql_reads_a_backslash_in_a_text_and_a_hash_as_a_comment() {
+    let p = params![("id", 1i64)];
+    let sql = r"SELECT 'it\'s :x', 'end\\' FROM t # it's :y
+WHERE id = :id";
+    let prep = MySqlDialect.prepare_query(sql, &p).unwrap();
+    assert_eq!(prep.sql, sql.replace(":id", "?"));
+
+    // Elsewhere a backslash is a letter like any other.
+    let sql = r"SELECT 'C:\' FROM t WHERE id = :id";
+    let prep = PostgresDialect.prepare_query(sql, &p).unwrap();
+    assert_eq!(prep.sql, sql.replace(":id", "$1"));
+
+    let open = r"SELECT 'open\";
+    assert_eq!(MySqlDialect.prepare_query(open, &p).unwrap().sql, open);
 }

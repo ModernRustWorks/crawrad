@@ -272,3 +272,10 @@ fn text_literal_keeps_non_ascii_and_escapes() {
         }
     );
 }
+
+#[test]
+fn an_unexpected_character_is_shown_whole() {
+    let err = parse("city = é").unwrap_err();
+    assert_eq!(err.at, 7);
+    assert_eq!(err.message, "unexpected character 'é'");
+}

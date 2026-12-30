@@ -46,11 +46,11 @@ impl Dialect for SqliteDialect {
     }
 
     fn quote_identifier(&self, ident: &str) -> String {
-        format!("\"{ident}\"")
+        quoted(ident, '"', '"')
     }
 
     fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error> {
-        rewrite_named_query(sql, params, |_idx| "?".to_string())
+        rewrite_named_query(sql, params, Reading::Standard, |_idx| "?".to_string())
     }
 }
 
@@ -70,11 +70,11 @@ impl Dialect for PostgresDialect {
     }
 
     fn quote_identifier(&self, ident: &str) -> String {
-        format!("\"{ident}\"")
+        quoted(ident, '"', '"')
     }
 
     fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error> {
-        rewrite_named_query(sql, params, |idx| format!("${idx}"))
+        rewrite_named_query(sql, params, Reading::Standard, |idx| format!("${idx}"))
     }
 }
 
@@ -94,11 +94,11 @@ impl Dialect for MySqlDialect {
     }
 
     fn quote_identifier(&self, ident: &str) -> String {
-        format!("`{ident}`")
+        quoted(ident, '`', '`')
     }
 
     fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error> {
-        rewrite_named_query(sql, params, |_idx| "?".to_string())
+        rewrite_named_query(sql, params, Reading::MySql, |_idx| "?".to_string())
     }
 }
 
@@ -118,11 +118,11 @@ impl Dialect for SqlServerDialect {
     }
 
     fn quote_identifier(&self, ident: &str) -> String {
-        format!("[{ident}]")
+        quoted(ident, '[', ']')
     }
 
     fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error> {
-        rewrite_named_query(sql, params, |idx| format!("@p{idx}"))
+        rewrite_named_query(sql, params, Reading::SqlServer, |idx| format!("@p{idx}"))
     }
 }
 
@@ -144,7 +144,7 @@ impl Dialect for RedisDialect {
     }
 
     fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error> {
-        rewrite_named_query(sql, params, |_idx| "?".to_string())
+        rewrite_named_query(sql, params, Reading::Standard, |_idx| "?".to_string())
     }
 }
 
@@ -160,11 +160,33 @@ pub fn dialect_for(database: Database) -> &'static (dyn Dialect + Send + Sync) {
     }
 }
 
-/// Generic SQL rewriter that parses `:identifier` parameters outside string literals and comments,
-/// converting each parameter according to `format_placeholder(1-based index)`.
+/// `ident` between `open` and `close`, with every `close` inside it doubled.
+fn quoted(ident: &str, open: char, close: char) -> String {
+    let inner = ident.replace(close, &format!("{close}{close}"));
+    format!("{open}{inner}{close}")
+}
+
+/// What a database reads its own way when telling a text or a comment from the rest.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reading {
+    /// `'`, `"` and `` ` `` quote, and a doubled quote is part of what it quotes.
+    Standard,
+    /// `\` also escapes inside a text, and `#` opens a comment.
+    MySql,
+    /// `[...]` also quotes a name; elsewhere a bracket is an array.
+    SqlServer,
+}
+
+/// Rewrites the `:identifier` parameters of `sql` as `format_placeholder(1-based index)`.
+///
+/// Texts, quoted names and comments are copied as they are, and so is `::`.
+///
+/// The marks this looks for are ASCII, so every cut falls between two characters and
+/// what lies between them, accents included, is copied whole.
 fn rewrite_named_query<F>(
     sql: &str,
     params: &NamedParams,
+    reading: Reading,
     format_placeholder: F,
 ) -> Result<PreparedQuery, Error>
 where
@@ -172,94 +194,70 @@ where
 {
     let mut rewritten = String::with_capacity(sql.len());
     let mut ordered_params = Vec::new();
-
     let bytes = sql.as_bytes();
-    let len = bytes.len();
+    // `sql[copied..i]` is read and not yet written.
+    let mut copied = 0;
     let mut i = 0;
-    let mut param_index = 0;
 
-    while i < len {
-        let b = bytes[i];
-
-        // String literal: '...'
-        if b == b'\'' {
-            rewritten.push('\'');
-            i += 1;
-            while i < len {
-                let cur = bytes[i];
-                rewritten.push(cur as char);
-                if cur == b'\'' {
-                    if i + 1 < len && bytes[i + 1] == b'\'' {
-                        rewritten.push('\'');
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    i += 1;
-                }
-            }
-            continue;
-        }
-
-        // Line comment: -- ...
-        if b == b'-' && i + 1 < len && bytes[i + 1] == b'-' {
-            while i < len && bytes[i] != b'\n' {
-                rewritten.push(bytes[i] as char);
-                i += 1;
-            }
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if b == b'/' && i + 1 < len && bytes[i + 1] == b'*' {
-            rewritten.push_str("/*");
-            i += 2;
-            while i + 1 < len && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                rewritten.push(bytes[i] as char);
-                i += 1;
-            }
-            if i + 1 < len {
-                rewritten.push_str("*/");
-                i += 2;
-            }
-            continue;
-        }
-
-        // Named parameter: :identifier (ignore :: casts)
-        if b == b':' {
-            if i + 1 < len && bytes[i + 1] == b':' {
-                rewritten.push_str("::");
-                i += 2;
-                continue;
-            }
-
-            if i + 1 < len && (bytes[i + 1].is_ascii_alphabetic() || bytes[i + 1] == b'_') {
-                i += 1;
-                let start = i;
-                while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
-                    i += 1;
-                }
-                let param_name = &sql[start..i];
-                let val = params.get(param_name).ok_or_else(|| {
-                    Error::query_error(format!("missing named parameter ':{param_name}'"))
+    while i < bytes.len() {
+        let next = bytes.get(i + 1).copied();
+        i = match (bytes[i], next) {
+            (quote @ (b'\'' | b'"'), _) => after_quoted(bytes, i, quote, reading == Reading::MySql),
+            (b'`', _) => after_quoted(bytes, i, b'`', false),
+            (b'[', _) if reading == Reading::SqlServer => after_quoted(bytes, i, b']', false),
+            (b'-', Some(b'-')) => after_line(sql, i),
+            (b'#', _) if reading == Reading::MySql => after_line(sql, i),
+            (b'/', Some(b'*')) => sql[i + 2..]
+                .find("*/")
+                .map_or(sql.len(), |at| i + 2 + at + 2),
+            (b':', Some(b':')) => i + 2,
+            (b':', Some(first)) if first.is_ascii_alphabetic() || first == b'_' => {
+                let start = i + 1;
+                let end = bytes[start..]
+                    .iter()
+                    .position(|b| !(b.is_ascii_alphanumeric() || *b == b'_'))
+                    .map_or(sql.len(), |at| start + at);
+                let name = &sql[start..end];
+                let value = params.get(name).ok_or_else(|| {
+                    Error::query_error(format!("missing named parameter ':{name}'"))
                 })?;
-
-                param_index += 1;
-                let placeholder = format_placeholder(param_index);
-                rewritten.push_str(&placeholder);
-                ordered_params.push(val.clone());
-                continue;
+                ordered_params.push(value.clone());
+                rewritten.push_str(&sql[copied..i]);
+                rewritten.push_str(&format_placeholder(ordered_params.len()));
+                copied = end;
+                end
             }
-        }
-
-        rewritten.push(b as char);
-        i += 1;
+            _ => i + 1,
+        };
     }
+    rewritten.push_str(&sql[copied..]);
 
     Ok(PreparedQuery {
         sql: rewritten,
         params: ordered_params,
     })
+}
+
+/// Where the line that holds `at` ends.
+fn after_line(sql: &str, at: usize) -> usize {
+    sql[at..].find('\n').map_or(sql.len(), |end| at + end)
+}
+
+/// Where the quoted run that opens at `open` ends: past its `close`, a doubled `close`
+/// being part of it, or at the end of the statement. `backslash` says that `\` takes the
+/// next character into the run.
+fn after_quoted(bytes: &[u8], open: usize, close: u8, backslash: bool) -> usize {
+    let mut i = open + 1;
+    while i < bytes.len() {
+        if backslash && bytes[i] == b'\\' {
+            i += 2;
+        } else if bytes[i] != close {
+            i += 1;
+        } else if bytes.get(i + 1) == Some(&close) {
+            i += 2;
+        } else {
+            return i + 1;
+        }
+    }
+    bytes.len()
 }

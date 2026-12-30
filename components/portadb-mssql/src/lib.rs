@@ -17,7 +17,7 @@ use portadb_core::error::Error;
 use portadb_core::options::ConnectOptions;
 use portadb_core::params::NamedParams;
 use portadb_core::row::Row;
-use portadb_core::row_ref::{RowRef, RowVisitor, ValueRef as PortaDbValueRef};
+use portadb_core::row_ref::{Converted, RowRef, RowVisitor, ValueRef as PortaDbValueRef};
 use portadb_core::value::Value;
 
 /// Driver for Microsoft SQL Server using the `tiberius` TDS client.
@@ -268,6 +268,7 @@ impl RowVisitor for NoVisitor {
 struct MsSqlRowRef<'a> {
     columns: &'a [String],
     row: &'a tiberius::Row,
+    converted: Converted,
 }
 
 impl<'a> RowRef for MsSqlRowRef<'a> {
@@ -284,7 +285,6 @@ impl<'a> RowRef for MsSqlRowRef<'a> {
         }
 
         let col_type = self.row.columns()[index].column_type();
-        let col_name = &self.columns[index];
 
         match col_type {
             ColumnType::Null => Ok(PortaDbValueRef::Null),
@@ -386,19 +386,9 @@ impl<'a> RowRef for MsSqlRowRef<'a> {
                     None => Ok(PortaDbValueRef::Null),
                 }
             }
-            _ => {
-                if let Ok(opt_s) = self.row.try_get::<&str, _>(index) {
-                    Ok(opt_s.map_or(PortaDbValueRef::Null, PortaDbValueRef::Text))
-                } else if let Ok(opt_n) = self.row.try_get::<i64, _>(index) {
-                    Ok(opt_n.map_or(PortaDbValueRef::Null, PortaDbValueRef::Integer))
-                } else {
-                    Err(Error::TypeMismatch {
-                        column: col_name.clone(),
-                        expected: "supported sqlserver borrowed type",
-                        found: format!("{col_type:?}"),
-                    })
-                }
-            }
+            _ => self
+                .converted
+                .value(index, self.columns.len(), || value_of(self.row, index)),
         }
     }
 }
@@ -493,6 +483,7 @@ impl MsSqlConnection {
                     let row_ref = MsSqlRowRef {
                         columns: cols,
                         row: &mssql_row,
+                        converted: Converted::default(),
                     };
                     if visitor.visit(&row_ref)?.is_break() {
                         break;
@@ -703,166 +694,153 @@ fn decode_floatn_owned(row: &tiberius::Row, index: usize) -> Result<Value, Error
     }
 }
 
-fn convert_tiberius_row(mssql_row: &tiberius::Row, columns: &Arc<[String]>) -> Result<Row, Error> {
-    let col_count = columns.len();
-    let mut values = Vec::with_capacity(col_count);
-
-    for i in 0..col_count {
-        let col_type = mssql_row.columns()[i].column_type();
-        let v = match col_type {
-            ColumnType::Null => Value::Null,
-            ColumnType::Bit | ColumnType::Bitn => {
-                match mssql_row
-                    .try_get::<bool, _>(i)
-                    .map_err(map_tiberius_error)?
-                {
-                    Some(b) => Value::Boolean(b),
-                    None => Value::Null,
-                }
-            }
-            ColumnType::Int1 => match mssql_row.try_get::<u8, _>(i).map_err(map_tiberius_error)? {
-                Some(n) => Value::Integer(i64::from(n)),
+/// The value at `index` of a row.
+///
+/// Numbers, texts and bytes are what they are; what [`Value`] has no kind for comes as text:
+/// `decimal` and `money`, dates and times, and `uniqueidentifier`.
+fn value_of(row: &tiberius::Row, index: usize) -> Result<Value, Error> {
+    let col_type = row.columns()[index].column_type();
+    Ok(match col_type {
+        ColumnType::Null => Value::Null,
+        ColumnType::Bit | ColumnType::Bitn => {
+            match row.try_get::<bool, _>(index).map_err(map_tiberius_error)? {
+                Some(b) => Value::Boolean(b),
                 None => Value::Null,
-            },
-            ColumnType::Int2 => {
-                match mssql_row.try_get::<i16, _>(i).map_err(map_tiberius_error)? {
-                    Some(n) => Value::Integer(i64::from(n)),
+            }
+        }
+        ColumnType::Int1 => match row.try_get::<u8, _>(index).map_err(map_tiberius_error)? {
+            Some(n) => Value::Integer(i64::from(n)),
+            None => Value::Null,
+        },
+        ColumnType::Int2 => match row.try_get::<i16, _>(index).map_err(map_tiberius_error)? {
+            Some(n) => Value::Integer(i64::from(n)),
+            None => Value::Null,
+        },
+        ColumnType::Int4 => match row.try_get::<i32, _>(index).map_err(map_tiberius_error)? {
+            Some(n) => Value::Integer(i64::from(n)),
+            None => Value::Null,
+        },
+        ColumnType::Int8 => match row.try_get::<i64, _>(index).map_err(map_tiberius_error)? {
+            Some(n) => Value::Integer(n),
+            None => Value::Null,
+        },
+        ColumnType::Intn => decode_intn_owned(row, index)?,
+        ColumnType::Float4 => match row.try_get::<f32, _>(index).map_err(map_tiberius_error)? {
+            Some(f) => Value::Real(f64::from(f)),
+            None => Value::Null,
+        },
+        ColumnType::Float8 => match row.try_get::<f64, _>(index).map_err(map_tiberius_error)? {
+            Some(f) => Value::Real(f),
+            None => Value::Null,
+        },
+        ColumnType::Floatn => decode_floatn_owned(row, index)?,
+        ColumnType::Decimaln | ColumnType::Numericn => {
+            match row
+                .try_get::<Decimal, _>(index)
+                .map_err(map_tiberius_error)?
+            {
+                Some(d) => Value::Text(d.to_string()),
+                None => Value::Null,
+            }
+        }
+        ColumnType::Money | ColumnType::Money4 => {
+            if let Ok(opt) = row.try_get::<Decimal, _>(index) {
+                opt.map_or(Value::Null, |d| Value::Text(d.to_string()))
+            } else {
+                match row.try_get::<f64, _>(index).map_err(map_tiberius_error)? {
+                    Some(f) => Value::Text(f.to_string()),
                     None => Value::Null,
                 }
             }
-            ColumnType::Int4 => {
-                match mssql_row.try_get::<i32, _>(i).map_err(map_tiberius_error)? {
-                    Some(n) => Value::Integer(i64::from(n)),
-                    None => Value::Null,
-                }
+        }
+        ColumnType::BigVarChar
+        | ColumnType::BigChar
+        | ColumnType::NVarchar
+        | ColumnType::NChar
+        | ColumnType::Text
+        | ColumnType::NText
+        | ColumnType::Xml => match row.try_get::<&str, _>(index).map_err(map_tiberius_error)? {
+            Some(s) => Value::Text(s.to_string()),
+            None => Value::Null,
+        },
+        ColumnType::BigVarBin | ColumnType::BigBinary | ColumnType::Image => {
+            match row.try_get::<&[u8], _>(index).map_err(map_tiberius_error)? {
+                Some(b) => Value::Blob(b.to_vec()),
+                None => Value::Null,
             }
-            ColumnType::Int8 => {
-                match mssql_row.try_get::<i64, _>(i).map_err(map_tiberius_error)? {
-                    Some(n) => Value::Integer(n),
-                    None => Value::Null,
-                }
+        }
+        ColumnType::Daten => {
+            match row
+                .try_get::<NaiveDate, _>(index)
+                .map_err(map_tiberius_error)?
+            {
+                Some(d) => Value::Text(d.to_string()),
+                None => Value::Null,
             }
-            ColumnType::Intn => decode_intn_owned(mssql_row, i)?,
-            ColumnType::Float4 => {
-                match mssql_row.try_get::<f32, _>(i).map_err(map_tiberius_error)? {
-                    Some(f) => Value::Real(f64::from(f)),
-                    None => Value::Null,
-                }
+        }
+        ColumnType::Timen => {
+            match row
+                .try_get::<NaiveTime, _>(index)
+                .map_err(map_tiberius_error)?
+            {
+                Some(t) => Value::Text(t.to_string()),
+                None => Value::Null,
             }
-            ColumnType::Float8 => {
-                match mssql_row.try_get::<f64, _>(i).map_err(map_tiberius_error)? {
-                    Some(f) => Value::Real(f),
-                    None => Value::Null,
-                }
+        }
+        ColumnType::Datetime
+        | ColumnType::Datetime4
+        | ColumnType::Datetime2
+        | ColumnType::Datetimen => {
+            match row
+                .try_get::<NaiveDateTime, _>(index)
+                .map_err(map_tiberius_error)?
+            {
+                Some(dt) => Value::Text(dt.to_string()),
+                None => Value::Null,
             }
-            ColumnType::Floatn => decode_floatn_owned(mssql_row, i)?,
-            ColumnType::Decimaln | ColumnType::Numericn => {
-                match mssql_row
-                    .try_get::<Decimal, _>(i)
-                    .map_err(map_tiberius_error)?
-                {
-                    Some(d) => Value::Text(d.to_string()),
-                    None => Value::Null,
-                }
-            }
-            ColumnType::Money | ColumnType::Money4 => {
-                if let Ok(opt) = mssql_row.try_get::<Decimal, _>(i) {
-                    opt.map_or(Value::Null, |d| Value::Text(d.to_string()))
-                } else {
-                    match mssql_row.try_get::<f64, _>(i).map_err(map_tiberius_error)? {
-                        Some(f) => Value::Text(f.to_string()),
-                        None => Value::Null,
-                    }
-                }
-            }
-            ColumnType::BigVarChar
-            | ColumnType::BigChar
-            | ColumnType::NVarchar
-            | ColumnType::NChar
-            | ColumnType::Text
-            | ColumnType::NText
-            | ColumnType::Xml => {
-                match mssql_row
-                    .try_get::<&str, _>(i)
-                    .map_err(map_tiberius_error)?
-                {
-                    Some(s) => Value::Text(s.to_string()),
-                    None => Value::Null,
-                }
-            }
-            ColumnType::BigVarBin | ColumnType::BigBinary | ColumnType::Image => {
-                match mssql_row
-                    .try_get::<&[u8], _>(i)
-                    .map_err(map_tiberius_error)?
-                {
-                    Some(b) => Value::Blob(b.to_vec()),
-                    None => Value::Null,
-                }
-            }
-            ColumnType::Daten => {
-                match mssql_row
-                    .try_get::<NaiveDate, _>(i)
-                    .map_err(map_tiberius_error)?
-                {
-                    Some(d) => Value::Text(d.to_string()),
-                    None => Value::Null,
-                }
-            }
-            ColumnType::Timen => {
-                match mssql_row
-                    .try_get::<NaiveTime, _>(i)
-                    .map_err(map_tiberius_error)?
-                {
-                    Some(t) => Value::Text(t.to_string()),
-                    None => Value::Null,
-                }
-            }
-            ColumnType::Datetime
-            | ColumnType::Datetime4
-            | ColumnType::Datetime2
-            | ColumnType::Datetimen => {
-                match mssql_row
-                    .try_get::<NaiveDateTime, _>(i)
+        }
+        ColumnType::DatetimeOffsetn => {
+            if let Ok(opt) = row.try_get::<DateTime<FixedOffset>, _>(index) {
+                opt.map_or(Value::Null, |dt| Value::Text(dt.to_string()))
+            } else {
+                match row
+                    .try_get::<DateTime<Utc>, _>(index)
                     .map_err(map_tiberius_error)?
                 {
                     Some(dt) => Value::Text(dt.to_string()),
                     None => Value::Null,
                 }
             }
-            ColumnType::DatetimeOffsetn => {
-                if let Ok(opt) = mssql_row.try_get::<DateTime<FixedOffset>, _>(i) {
-                    opt.map_or(Value::Null, |dt| Value::Text(dt.to_string()))
-                } else {
-                    match mssql_row
-                        .try_get::<DateTime<Utc>, _>(i)
-                        .map_err(map_tiberius_error)?
-                    {
-                        Some(dt) => Value::Text(dt.to_string()),
-                        None => Value::Null,
-                    }
-                }
+        }
+        ColumnType::Guid => match row.try_get::<Uuid, _>(index).map_err(map_tiberius_error)? {
+            Some(u) => Value::Text(u.to_string()),
+            None => Value::Null,
+        },
+        _ => {
+            if let Ok(opt_s) = row.try_get::<&str, _>(index) {
+                opt_s.map_or(Value::Null, |s| Value::Text(s.to_string()))
+            } else if let Ok(opt_n) = row.try_get::<i64, _>(index) {
+                opt_n.map_or(Value::Null, Value::Integer)
+            } else {
+                return Err(Error::TypeMismatch {
+                    column: row.columns()[index].name().to_string(),
+                    expected: "supported sqlserver type",
+                    found: format!("{col_type:?}"),
+                });
             }
-            ColumnType::Guid => {
-                match mssql_row
-                    .try_get::<Uuid, _>(i)
-                    .map_err(map_tiberius_error)?
-                {
-                    Some(u) => Value::Text(u.to_string()),
-                    None => Value::Null,
-                }
-            }
-            _ => {
-                if let Ok(opt_s) = mssql_row.try_get::<&str, _>(i) {
-                    opt_s.map_or(Value::Null, |s| Value::Text(s.to_string()))
-                } else if let Ok(opt_n) = mssql_row.try_get::<i64, _>(i) {
-                    opt_n.map_or(Value::Null, Value::Integer)
-                } else {
-                    Value::Text(format!("<unsupported sqlserver type: {col_type:?}>"))
-                }
-            }
-        };
-        values.push(v);
-    }
+        }
+    })
+}
+
+fn convert_tiberius_row(mssql_row: &tiberius::Row, columns: &Arc<[String]>) -> Result<Row, Error> {
+    let values = (0..columns.len())
+        .map(|index| match value_of(mssql_row, index) {
+            Err(Error::TypeMismatch { found, .. }) => Ok(Value::Text(format!(
+                "<unsupported sqlserver type: {found}>"
+            ))),
+            value => value,
+        })
+        .collect::<Result<Vec<Value>, Error>>()?;
 
     Ok(Row::with_columns(Arc::clone(columns), values))
 }
