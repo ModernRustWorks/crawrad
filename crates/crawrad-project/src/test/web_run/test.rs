@@ -19,6 +19,45 @@ fn index_html_names_wasm_target() {
     assert!(html.contains("fetch_and_instantiate_wasm('./my_app.wasm')"));
 }
 
+/// A request comes in pieces, and a browser sends the cookies of every program that ran on
+/// this address: answered before the end, the connection is cut and the page stays blank.
+#[test]
+fn a_request_is_read_to_its_end_before_the_answer() {
+    let dir = std::env::temp_dir().join(format!("crawrad-test-pieces-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let page = "a page ".repeat(100_000);
+    std::fs::write(dir.join("index.html"), &page).expect("a page");
+    let server = WebServer::start(dir.clone()).expect("server starts");
+    let url = server.url();
+    let addr = url.trim_start_matches("http://").trim_end_matches('/');
+
+    let cookies = format!("Cookie: {}\r\n", "c".repeat(20_000));
+    for pieces in [
+        vec![
+            "GET ",
+            "/index.html",
+            " HTTP/1.1\r\n",
+            "Host: x\r\n\r",
+            "\n",
+        ],
+        vec!["GET /index.html HTTP/1.1\r\n", &cookies, "\r\n"],
+    ] {
+        let mut stream = TcpStream::connect(addr).expect("connect to test server");
+        for piece in pieces {
+            stream.write_all(piece.as_bytes()).expect("write a piece");
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        let mut answer = String::new();
+        stream
+            .read_to_string(&mut answer)
+            .expect("the whole answer");
+        assert!(answer.starts_with("HTTP/1.1 200 OK"), "{}", &answer[..40]);
+        assert!(answer.ends_with(&page));
+    }
+    drop(server);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn server_responses_and_security_headers() {
     let dir = std::env::temp_dir().join(format!("crawrad-test-server-{}", std::process::id()));

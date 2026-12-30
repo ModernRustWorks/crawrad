@@ -1598,6 +1598,14 @@ pub(crate) fn takes_escape() -> bool {
 #[derive(Debug)]
 struct GridWrote;
 
+/// A row picked in a grid put its dataset on another record: what the form shows of the
+/// record is brought up to date in this same event, and not in the next one.
+pub fn dataset_moved(cx: &mut Cx) {
+    #[derive(Debug)]
+    struct DatasetMoved;
+    cx.action(DatasetMoved);
+}
+
 impl CrawradDataGrid {
     /// Sends the write or records the pending check an editing key or click produced.
     fn apply(&mut self, outcome: EditOutcome) {
@@ -1928,7 +1936,11 @@ impl Widget for CrawradDataGrid {
 
         let (animating, pending) = if let (Some(state), Some(live)) = (&self.state, &self.live) {
             let view = state.view(live.screen(), std::time::Instant::now());
-            (view.animating, live.screen().pending.is_some())
+            // Nothing wakes the window when the answer of a write or the rows read after it
+            // arrive: whoever saved with the keyboard would see the old text.
+            let reading = live.screen().busy.is_some_and(|busy| busy.ended.is_none());
+            let waiting = live.screen().pending.is_some() || state.is_writing() || reading;
+            (view.animating, waiting)
         } else {
             (false, false)
         };

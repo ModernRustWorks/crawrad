@@ -207,3 +207,15 @@ fn test_decode_out_of_range() {
     let err: Result<i64, _> = decode(&row, 1);
     assert!(matches!(err, Err(Error::QueryError(msg)) if msg.contains("out of range")));
 }
+
+#[test]
+fn an_exact_decimal_is_read_as_a_number() {
+    for (text, number) in [
+        ("1234.50", Some(1234.5)),
+        ("-0.07", Some(-0.07)),
+        ("ten", None),
+    ] {
+        assert_eq!(f64::from_value("x", &Value::Text(text.into())).ok(), number);
+        assert_eq!(f64::from_value_ref("x", ValueRef::Text(text)).ok(), number);
+    }
+}

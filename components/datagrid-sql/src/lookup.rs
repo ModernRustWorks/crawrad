@@ -1,4 +1,4 @@
-//! SQLite lookup source implementation for DataGrid.
+//! The lookup source of a grid, over a table or a query of any database.
 
 use std::ops::ControlFlow;
 use std::sync::Mutex;
@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use datagrid::LookupSource;
 use datagrid::filter::Owned;
 use datagrid::source::SourceError;
+use portadb::DatasetSource;
 use portadb::connection::Connection;
 use portadb::dialect::{Dialect, SqliteDialect};
 use portadb::drivers::RusqliteDriver;
@@ -14,6 +15,8 @@ use portadb::params::NamedParams;
 use portadb::row_ref::{RowRef, RowVisitor, ValueRef};
 use portadb::value::Value;
 
+use crate::server::{Server, is_server};
+use crate::source::SqlSource;
 use crate::translate::ParamContext;
 
 fn is_plain_identifier(name: &str) -> bool {
@@ -55,11 +58,47 @@ pub struct SqlLookup {
     options: ConnectOptions,
     rt: tokio::runtime::Runtime,
     from_source: String,
+    /// What to copy the first time, when the rows are on a server.
+    on_server: Option<DatasetSource>,
     key_col: String,
     display_cols: Vec<String>,
 }
 
 impl SqlLookup {
+    /// The lookup over a dataset in the database `url` names: its `sql` when it has one, else
+    /// its `table`. The rows of a server are read once, when the first cell needs them.
+    ///
+    /// # Errors
+    ///
+    /// The table has no name a database can have.
+    pub fn open<I, S>(
+        url: impl AsRef<str>,
+        table: &str,
+        sql: &str,
+        key: impl Into<String>,
+        display: I,
+    ) -> Result<Self, SourceError>
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let url = url.as_ref();
+        if !is_server(url) {
+            return Self::open_sqlite(url, table, sql, key, display);
+        }
+        let sql = sql.trim().trim_end_matches(';').trim();
+        let source = if !sql.is_empty() {
+            DatasetSource::Sql(sql.to_string())
+        } else if table.trim().is_empty() {
+            return Err(SourceError::Backend(format!("invalid table name: {table}")));
+        } else {
+            DatasetSource::Table(table.to_string())
+        };
+        let mut lookup = Self::open_sqlite(url, SqlSource::QUERY_TABLE, "", key, display)?;
+        lookup.on_server = Some(source);
+        Ok(lookup)
+    }
+
     /// Opens an SQLite lookup over a dataset: its `sql` when it has one, else its `table`
     /// — the same choice the dataset itself makes at run time.
     pub fn open_sqlite<I, S>(
@@ -91,6 +130,7 @@ impl SqlLookup {
             options: ConnectOptions::new(url.as_ref()),
             rt,
             from_source,
+            on_server: None,
             key_col: key.into(),
             display_cols: display.into_iter().map(Into::into).collect(),
         })
@@ -103,10 +143,22 @@ impl SqlLookup {
             .lock()
             .map_err(|_| SourceError::Backend("connection lock poisoned".to_string()))?;
         if guard.is_none() {
-            let conn = self
-                .rt
-                .block_on(async { Connection::open(RusqliteDriver::new(), &self.options).await })
-                .map_err(|e| SourceError::Backend(format!("database connection failed: {e}")))?;
+            let conn = match &self.on_server {
+                Some(source) => {
+                    let copy = SqlSource::QUERY_TABLE;
+                    let read =
+                        Server::open(&self.options.url, source.clone(), NamedParams::new(), copy);
+                    self.rt.block_on(read)?.1
+                }
+                None => self
+                    .rt
+                    .block_on(async {
+                        Connection::open(RusqliteDriver::new(), &self.options).await
+                    })
+                    .map_err(|e| {
+                        SourceError::Backend(format!("database connection failed: {e}"))
+                    })?,
+            };
             *guard = Some(conn);
         }
         Ok(guard)

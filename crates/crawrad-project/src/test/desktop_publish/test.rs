@@ -85,6 +85,7 @@ fn the_setup_is_told_what_the_program_is() {
             version,
             author: "Ana",
             icon: None,
+            databases: &[],
         })
     };
     let first = of("notes", "My {best} \"notes\"", "1.0.0");
@@ -104,6 +105,73 @@ fn the_setup_is_told_what_the_program_is() {
         "{whole}"
     );
     assert_eq!(whole.len(), "AppId={{".len() + 36 + 1);
+}
+
+/// **The database a form opens goes with the program**, and the person keeps their own; one
+/// outside the project, or that is not there, stays out.
+#[test]
+fn the_database_of_a_form_goes_with_the_program() {
+    use crawrad_ir::{Document, Node, Value};
+    let base = folder("databases");
+    let files = [
+        ("contacts.db", "rows"),
+        ("data/stock.db", "stock"),
+        ("src/main.rs", ""),
+        ("../outside.db", "secret"),
+    ];
+    package(&base, "app", &files);
+    let mut form = Document::new("FormMain", "Form");
+    for (at, url) in [
+        "sqlite:contacts.db",
+        "sqlite://data/stock.db",
+        "sqlite:not_made_yet.db",
+        "sqlite:../outside.db",
+        "postgres://host/shop",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let mut one = Node::new(format!("conn{at}"), "Connection");
+        one.props.insert("url".into(), Value::Str((*url).into()));
+        form.add_child(&form.root.clone(), one).unwrap();
+    }
+    let member = base.join("app");
+    form.save(member.join("src/form_main.crawform")).unwrap();
+    let names = databases(&member).unwrap();
+    assert_eq!(names, ["contacts.db", "data/stock.db"]);
+
+    // Rows that are only in the log would be lost by a copy
+    std::fs::write(member.join("contacts.db-wal"), "more").unwrap();
+    let why = databases(&member).unwrap_err();
+    assert!(why.starts_with("contacts.db is open"), "{why}");
+
+    let done = Published {
+        folder: base.clone(),
+        setup: Setup::NotHere,
+        databases: names.clone(),
+    };
+    let told = done.told();
+    assert!(
+        told.ends_with("With the rows of contacts.db, data/stock.db"),
+        "{told}"
+    );
+
+    let script = script_of(&Program {
+        name: "app",
+        title: "App",
+        version: "1.0.0",
+        author: "",
+        icon: None,
+        databases: &names,
+    });
+    for line in [
+        r#"DestDir: "{app}"; Excludes: "\contacts.db,\data\stock.db"; Flags: ignoreversion"#,
+        r#"Source: "app\contacts.db"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall"#,
+        r#"Source: "app\data\stock.db"; DestDir: "{app}\data"; Flags: onlyifdoesntexist"#,
+    ] {
+        assert!(script.contains(line), "{line}\n{script}");
+    }
+    std::fs::remove_dir_all(&base).unwrap();
 }
 
 /// **A program of the same project that this one needs goes with it**; one that it does not

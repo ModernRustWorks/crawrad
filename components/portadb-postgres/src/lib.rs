@@ -4,6 +4,8 @@ use std::ops::ControlFlow;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use sqlx::postgres::PgValueFormat;
+use sqlx::types::chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use sqlx::{Column, Row as _, TypeInfo, ValueRef};
 
 use portadb_core::database::Database;
@@ -13,8 +15,10 @@ use portadb_core::error::Error;
 use portadb_core::options::ConnectOptions;
 use portadb_core::params::NamedParams;
 use portadb_core::row::Row;
-use portadb_core::row_ref::{RowRef, RowVisitor, ValueRef as PortaDbValueRef};
+use portadb_core::row_ref::{Converted, RowRef, RowVisitor, ValueRef as PortaDbValueRef};
 use portadb_core::value::Value;
+
+mod text;
 
 /// Driver for PostgreSQL using the `sqlx` engine library.
 #[derive(Debug, Default, Clone, Copy)]
@@ -83,13 +87,13 @@ impl RowVisitor for NoVisitor {
 struct SqlxPostgresRowRef<'a> {
     columns: &'a [String],
     row: &'a sqlx::postgres::PgRow,
+    converted: Converted,
 }
 
 /// Borrowed row view over a PostgreSQL row.
 ///
-/// Unlike the owned `Row` conversion which formats unsupported PostgreSQL types
-/// as `Value::Text("<unsupported pg type: ...>")`, typed borrowed decoding returns
-/// [`Error::TypeMismatch`] because a borrowed view cannot construct or own formatted strings.
+/// It gives the same values as the owned `Row`, except that a type neither can read is an
+/// [`Error::TypeMismatch`] here and `Value::Text("<unsupported pg type: ...>")` there.
 impl<'a> RowRef for SqlxPostgresRowRef<'a> {
     fn columns(&self) -> &[String] {
         self.columns
@@ -145,19 +149,9 @@ impl<'a> RowRef for SqlxPostgresRowRef<'a> {
                 let b: &[u8] = self.row.try_get(index).map_err(map_sqlx_postgres_error)?;
                 Ok(PortaDbValueRef::Blob(b))
             }
-            _ => {
-                if let Ok(s) = self.row.try_get::<&str, _>(index) {
-                    Ok(PortaDbValueRef::Text(s))
-                } else if let Ok(n) = self.row.try_get::<i64, _>(index) {
-                    Ok(PortaDbValueRef::Integer(n))
-                } else {
-                    Err(Error::TypeMismatch {
-                        column: self.columns[index].clone(),
-                        expected: "supported postgres type",
-                        found: type_name.to_string(),
-                    })
-                }
-            }
+            _ => self
+                .converted
+                .value(index, self.columns.len(), || value_of(self.row, index)),
         }
     }
 }
@@ -219,6 +213,7 @@ impl SqlxPostgresConnection {
                     let row_ref = SqlxPostgresRowRef {
                         columns: cols,
                         row: &pg_row,
+                        converted: Converted::default(),
                     };
                     if visitor.visit(&row_ref)?.is_break() {
                         break;
@@ -419,67 +414,103 @@ fn bind_postgres_param<'q>(
     }
 }
 
+/// The value at `index` of a row.
+///
+/// Numbers, texts and bytes are what they are; what [`Value`] has no kind for comes as text:
+/// `NUMERIC` with every digit, dates and times, `UUID`, `JSON`, enumerations and intervals.
+fn value_of(row: &sqlx::postgres::PgRow, index: usize) -> Result<Value, Error> {
+    let raw = row.try_get_raw(index).map_err(map_sqlx_postgres_error)?;
+    if raw.is_null() {
+        return Ok(Value::Null);
+    }
+    let info = row.columns()[index].type_info();
+    if raw.format() == PgValueFormat::Binary
+        && let Ok(bytes) = raw.as_bytes()
+    {
+        if let Some(text) = text::text_of(info, bytes) {
+            return Ok(Value::Text(text));
+        }
+        if let Some(text) = text::endless(info, bytes) {
+            return Ok(Value::Text(text.to_string()));
+        }
+    }
+    Ok(match info.name() {
+        "BOOL" => {
+            let b: bool = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Boolean(b)
+        }
+        "INT2" => {
+            let n: i16 = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Integer(i64::from(n))
+        }
+        "INT4" => {
+            let n: i32 = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Integer(i64::from(n))
+        }
+        "INT8" => {
+            let n: i64 = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Integer(n)
+        }
+        "FLOAT4" => {
+            let f: f32 = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Real(f64::from(f))
+        }
+        "FLOAT8" => {
+            let f: f64 = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Real(f)
+        }
+        "TEXT" | "VARCHAR" | "CHAR" | "NAME" => {
+            let s: String = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Text(s)
+        }
+        "BYTEA" => {
+            let b: Vec<u8> = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Blob(b)
+        }
+        "DATE" => {
+            let d: NaiveDate = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Text(d.to_string())
+        }
+        "TIME" => {
+            let t: NaiveTime = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Text(t.to_string())
+        }
+        "TIMESTAMP" => {
+            let t: NaiveDateTime = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Text(t.to_string())
+        }
+        "TIMESTAMPTZ" => {
+            let t: DateTime<Utc> = row.try_get(index).map_err(map_sqlx_postgres_error)?;
+            Value::Text(t.to_string())
+        }
+        name => {
+            if let Ok(s) = row.try_get::<String, _>(index) {
+                Value::Text(s)
+            } else if let Ok(n) = row.try_get::<i64, _>(index) {
+                Value::Integer(n)
+            } else {
+                return Err(Error::TypeMismatch {
+                    column: row.columns()[index].name().to_string(),
+                    expected: "supported postgres type",
+                    found: name.to_string(),
+                });
+            }
+        }
+    })
+}
+
 fn convert_sqlx_postgres_row(
     pg_row: &sqlx::postgres::PgRow,
     columns: &Arc<[String]>,
 ) -> Result<Row, Error> {
-    let col_count = columns.len();
-    let mut values = Vec::with_capacity(col_count);
-
-    for i in 0..col_count {
-        let raw_val = pg_row.try_get_raw(i).map_err(map_sqlx_postgres_error)?;
-        let v = if raw_val.is_null() {
-            Value::Null
-        } else {
-            let type_info = pg_row.columns()[i].type_info();
-            let type_name = type_info.name();
-
-            match type_name {
-                "BOOL" => {
-                    let b: bool = pg_row.try_get(i).map_err(map_sqlx_postgres_error)?;
-                    Value::Boolean(b)
-                }
-                "INT2" => {
-                    let n: i16 = pg_row.try_get(i).map_err(map_sqlx_postgres_error)?;
-                    Value::Integer(i64::from(n))
-                }
-                "INT4" => {
-                    let n: i32 = pg_row.try_get(i).map_err(map_sqlx_postgres_error)?;
-                    Value::Integer(i64::from(n))
-                }
-                "INT8" => {
-                    let n: i64 = pg_row.try_get(i).map_err(map_sqlx_postgres_error)?;
-                    Value::Integer(n)
-                }
-                "FLOAT4" => {
-                    let f: f32 = pg_row.try_get(i).map_err(map_sqlx_postgres_error)?;
-                    Value::Real(f64::from(f))
-                }
-                "FLOAT8" => {
-                    let f: f64 = pg_row.try_get(i).map_err(map_sqlx_postgres_error)?;
-                    Value::Real(f)
-                }
-                "TEXT" | "VARCHAR" | "CHAR" | "NAME" => {
-                    let s: String = pg_row.try_get(i).map_err(map_sqlx_postgres_error)?;
-                    Value::Text(s)
-                }
-                "BYTEA" => {
-                    let b: Vec<u8> = pg_row.try_get(i).map_err(map_sqlx_postgres_error)?;
-                    Value::Blob(b)
-                }
-                _ => {
-                    if let Ok(s) = pg_row.try_get::<String, _>(i) {
-                        Value::Text(s)
-                    } else if let Ok(n) = pg_row.try_get::<i64, _>(i) {
-                        Value::Integer(n)
-                    } else {
-                        Value::Text(format!("<unsupported pg type: {type_name}>"))
-                    }
-                }
+    let values = (0..columns.len())
+        .map(|index| match value_of(pg_row, index) {
+            Err(Error::TypeMismatch { found, .. }) => {
+                Ok(Value::Text(format!("<unsupported pg type: {found}>")))
             }
-        };
-        values.push(v);
-    }
+            value => value,
+        })
+        .collect::<Result<Vec<Value>, Error>>()?;
 
     Ok(Row::with_columns(Arc::clone(columns), values))
 }

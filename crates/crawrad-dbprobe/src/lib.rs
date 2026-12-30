@@ -1249,3 +1249,8 @@ mod snapshot_tests;
 #[cfg(test)]
 #[path = "test/explorer/test.rs"]
 mod explorer_tests;
+
+/// The bound controls of a program, on the drivers this crate has.
+#[cfg(test)]
+#[path = "test/bound/test.rs"]
+mod bound_test;

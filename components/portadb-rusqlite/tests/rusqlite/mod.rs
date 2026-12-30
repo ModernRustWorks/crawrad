@@ -207,3 +207,32 @@ async fn test_rusqlite_explicit_named_shared_memory_shares_database() {
     assert_eq!(rows[0].get::<i64>("id").unwrap(), 100);
     assert_eq!(rows[0].get::<String>("label").unwrap(), "shared_value");
 }
+
+#[tokio::test]
+async fn an_accent_written_in_the_statement_reaches_the_database() {
+    let mut conn = RusqliteDriver::new()
+        .connect(&ConnectOptions::new(":memory:"))
+        .await
+        .unwrap();
+    let none = NamedParams::new();
+    for sql in [
+        "CREATE TABLE places (\"região\" TEXT, city TEXT)",
+        "INSERT INTO places VALUES ('Sudeste', 'São Paulo')",
+    ] {
+        conn.execute(sql, &none).await.unwrap();
+    }
+
+    let mut p = NamedParams::new();
+    p.insert("city", "São Paulo");
+    let rows = conn
+        .query(
+            "SELECT \"região\", 'é' AS mark FROM places WHERE city = 'São Paulo' AND city = :city",
+            &p,
+        )
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get::<String>("região").unwrap(), "Sudeste");
+    assert_eq!(rows[0].get::<String>("mark").unwrap(), "é");
+    conn.close().await.unwrap();
+}

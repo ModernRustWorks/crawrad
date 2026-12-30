@@ -1230,6 +1230,7 @@ version = "0.1.0"
 name = "crawrad-dbprobe"
 version = "0.1.0"
 dependencies = [
+ "crawrad-binding",
  "crawrad-ir",
  "crawrad-note",
  "portadb",
@@ -5901,7 +5902,6 @@ dependencies = [
  "log",
  "memchr",
  "percent-encoding",
- "rust_decimal",
  "rustls",
  "serde",
  "serde_json",
@@ -5972,7 +5972,6 @@ dependencies = [
  "generic-array",
  "log",
  "percent-encoding",
- "rust_decimal",
  "serde",
  "sha1 0.11.0",
  "sha2 0.11.3",
@@ -6006,7 +6005,6 @@ dependencies = [
  "md-5",
  "memchr",
  "rand 0.10.4",
- "rust_decimal",
  "serde",
  "serde_json",
  "sha2 0.11.3",

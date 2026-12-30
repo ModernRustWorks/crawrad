@@ -1020,8 +1020,12 @@ impl App {
                 grid.set_group_bar(cx, self.form.grid1.group_bar);
             }
             self.grid1_opened = true;
+            let record = adapter.collection().cursor();
             if let Some(row) = self.grid1_follow.row(adapter, grid.query().as_ref(), grid.rec_no()) {
                 grid.set_rec_no(cx, row);
+            }
+            if adapter.collection().cursor() != record {
+                crawrad_runtime_makepad::data_grid::dataset_moved(cx);
             }
         }
         let _ = (self.form.acl1.enabled, &self.form.acl1.images);
@@ -1034,7 +1038,7 @@ impl App {
         self.ui.widget(id!(grid1_dim)).set_visible(cx, self.form.grid1.visible && !self.form.grid1.enabled);
         if !self.grid1_opened {
             self.grid1_opened = true;
-            let (source, columns) = match datagrid_sql::SqlSource::open_sqlite_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!("CARGO_MANIFEST_DIR")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params) {
+            let (source, columns) = match datagrid_sql::SqlSource::open_dataset(crawrad_runtime::db_url::resolve_sqlite_url(&self.form.conn1.url, env!("CARGO_MANIFEST_DIR")), &self.form.dst1.table, &self.form.dst1.sql, &self.form.dst1.filter, &self.form.dst1.order_by, &self.form.dst1.params) {
                 Ok(source) => {
                     let columns = crawrad_runtime::grid::GridColumn::from_schema_and_design(datagrid::RowSource::schema(&source), &[]);
                     (std::sync::Arc::new(source) as std::sync::Arc<dyn datagrid::RowSource>, columns)

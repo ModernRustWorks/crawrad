@@ -153,15 +153,12 @@ pub fn bound_grid_target(
     match dataset {
         // The dataset says at run time which it is: its `sql`, or its table.
         Some(dataset) => (
-            "open_sqlite_dataset",
+            "open_dataset",
             format!(
                 "&{prefix}{dataset}.table, &{prefix}{dataset}.sql, &{prefix}{dataset}.filter, &{prefix}{dataset}.order_by, &{prefix}{dataset}.params"
             ),
         ),
-        None => (
-            "open_sqlite_table",
-            format!("&{prefix}{grid_field}.table_name"),
-        ),
+        None => ("open_table", format!("&{prefix}{grid_field}.table_name")),
     }
 }
 
@@ -485,7 +482,7 @@ pub fn grid_lookups_code(
             .map(|d| format!("{}.to_string()", crate::literal(d)))
             .collect();
         code.push_str(&format!(
-            "{indent}        if let Ok(lookup) = datagrid_sql::SqlLookup::open_sqlite(&{form}{engine}.url, &{form}{dataset}.table, &{form}{dataset}.sql, {key}, vec![{display}])\n\
+            "{indent}        if let Ok(lookup) = datagrid_sql::SqlLookup::open(&{form}{engine}.url, &{form}{dataset}.table, &{form}{dataset}.sql, {key}, vec![{display}])\n\
              {indent}            && let Some(col) = columns.iter_mut().find(|c| c.name == {field})\n\
              {indent}        {{\n\
              {indent}            col.lookup = crawrad_runtime::grid::LookupHandle::new(lookup);\n\

@@ -31,6 +31,8 @@ pub struct Published {
     /// The folder that has all it needs.
     pub folder: PathBuf,
     pub setup: Setup,
+    /// The databases of the project that went with it, rows and all.
+    pub databases: Vec<String>,
 }
 
 /// What became of the setup program.
@@ -47,7 +49,7 @@ impl Published {
     /// What the IDE says when it is done.
     pub fn told(&self) -> String {
         let folder = self.folder.display();
-        match &self.setup {
+        let told = match &self.setup {
             Setup::Made(setup) => format!("published — {folder}, and {}", setup.display()),
             Setup::NoInnoSetup(script) => format!(
                 "published — {folder}. For a setup program, install Inno Setup 6 and publish \
@@ -55,6 +57,10 @@ impl Published {
                 script.display()
             ),
             Setup::NotHere => format!("published — {folder}"),
+        };
+        match self.databases.join(", ") {
+            none if none.is_empty() => told,
+            names => format!("{told}. With the rows of {names}"),
         }
     }
 }
@@ -66,6 +72,8 @@ struct Program<'a> {
     version: &'a str,
     author: &'a str,
     icon: Option<&'a Path>,
+    /// Where each database is, below the folder of the program.
+    databases: &'a [String],
 }
 
 /// Builds `package`, whose folder is `member`, and puts it in `<member>/dist`.
@@ -86,6 +94,7 @@ pub fn publish(
     let own = about.packages.iter().find(|one| one.name == package);
     let own = own.ok_or_else(|| format!("{package} is not in this workspace"))?;
     let others = companions(&about.packages, own, &about.workspace_root);
+    let databases = databases(member)?;
     let title = crate::project_options::read(member).title;
     crate::project_options::refresh_rc(member, &title, &own.version)?;
     build(root, package, &others, watch, stopped)?;
@@ -123,6 +132,12 @@ pub fn publish(
         copy(&one, &folder.join(one.file_name().unwrap_or_default()))?;
     }
 
+    for name in &databases {
+        let to = folder.join(name);
+        make(to.parent().unwrap_or(&folder))?;
+        copy(&member.join(name), &to)?;
+    }
+
     let icon = member.join("icon.ico");
     let program = Program {
         name: package,
@@ -130,13 +145,37 @@ pub fn publish(
         version: &own.version,
         author: own.authors.first().map_or("", String::as_str),
         icon: icon.is_file().then_some(&icon),
+        databases: &databases,
     };
     let setup = if cfg!(windows) {
         setup(&dist, &program, watch, stopped)?
     } else {
         Setup::NotHere
     };
-    Ok(Published { folder, setup })
+    Ok(Published {
+        folder,
+        setup,
+        databases,
+    })
+}
+
+/// The SQLite files of the project that its forms open: they go beside the program, where it
+/// looks for them on another computer.
+///
+/// # Errors
+/// When one has rows that are not in the file itself yet, which a copy would lose.
+fn databases(member: &Path) -> Result<Vec<String>, String> {
+    let names = crate::save_template::database_files(member);
+    let pending = |name: &&String| {
+        let log = std::fs::metadata(member.join(format!("{name}-wal")));
+        log.is_ok_and(|log| log.len() > 0)
+    };
+    match names.iter().find(pending) {
+        Some(name) => Err(format!(
+            "{name} is open in a program: close it and publish again"
+        )),
+        None => Ok(names),
+    }
 }
 
 /// The packages of this workspace that `own` needs and that make a program too: it goes
@@ -314,6 +353,27 @@ fn script_of(program: &Program<'_>) -> String {
     let icon = program
         .icon
         .map(|path| format!("SetupIconFile={}\n", path.display()));
+    // A database is the person's from the first time: a new version leaves it as it is, and
+    // so does who takes the program away.
+    let mut kept = String::new();
+    let mut excluded = Vec::new();
+    for file in program.databases {
+        let file = plain(&file.replace('/', "\\"));
+        let to = match file.rsplit_once('\\') {
+            Some((below, _)) => format!("{{app}}\\{below}"),
+            None => "{app}".to_string(),
+        };
+        let _ = writeln!(
+            kept,
+            "Source: \"{name}\\{file}\"; DestDir: \"{to}\"; \
+             Flags: onlyifdoesntexist uninsneveruninstall"
+        );
+        excluded.push(format!("\\{file}"));
+    }
+    let excludes = match excluded.join(",") {
+        none if none.is_empty() => none,
+        files => format!(" Excludes: \"{files}\";"),
+    };
     format!(
         r#"; {title}: its setup, by CrawRAD. Written again at each publish.
 [Setup]
@@ -343,8 +403,8 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "desktopicon"; Description: "{{cm:CreateDesktopIcon}}"; Flags: unchecked
 
 [Files]
-Source: "{name}\*"; DestDir: "{{app}}"; Flags: ignoreversion recursesubdirs createallsubdirs
-
+Source: "{name}\*"; DestDir: "{{app}}";{excludes} Flags: ignoreversion recursesubdirs createallsubdirs
+{kept}
 [Icons]
 Name: "{{autoprograms}}\{title}"; Filename: "{{app}}\{name}.exe"
 Name: "{{autodesktop}}\{title}"; Filename: "{{app}}\{name}.exe"; Tasks: desktopicon

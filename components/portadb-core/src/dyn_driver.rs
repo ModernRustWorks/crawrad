@@ -85,8 +85,19 @@ pub trait DynDriverConnection: Send + Sync + 'static {
     fn as_any_mut(&mut self) -> &mut dyn Any;
 }
 
-/// Dynamic boxed driver connection.
-pub type DynConnection = Box<dyn DynDriverConnection>;
+/// A connection of whatever driver.
+///
+/// A type of its own, and not a bare box, so that the futures of its methods are `Send`
+/// and a query can be handed to another task with `tokio::spawn`.
+pub struct DynConnection(Box<dyn DynDriverConnection>);
+
+impl DynConnection {
+    /// Wraps the connection of a driver.
+    #[must_use]
+    pub fn new(connection: impl DynDriverConnection + 'static) -> Self {
+        DynConnection(Box::new(connection))
+    }
+}
 
 impl<D: Driver> DynDriver for D {
     fn name(&self) -> &'static str {
@@ -107,8 +118,7 @@ impl<D: Driver> DynDriver for D {
     ) -> BoxFuture<'a, Result<DynConnection, Error>> {
         Box::pin(async move {
             let conn = Driver::connect(self, options).await?;
-            let dyn_conn: DynConnection = Box::new(conn);
-            Ok(dyn_conn)
+            Ok(DynConnection::new(conn))
         })
     }
 }
@@ -184,11 +194,11 @@ impl<C: DriverConnection> DynDriverConnection for C {
 
 impl DriverConnection for DynConnection {
     async fn execute(&mut self, sql: &str, params: &NamedParams) -> Result<u64, Error> {
-        self.as_mut().execute(sql, params).await
+        self.0.execute(sql, params).await
     }
 
     async fn query(&mut self, sql: &str, params: &NamedParams) -> Result<Vec<Row>, Error> {
-        self.as_mut().query(sql, params).await
+        self.0.query(sql, params).await
     }
 
     async fn query_each<F: FnMut(Row) -> ControlFlow<()> + Send>(
@@ -198,7 +208,7 @@ impl DriverConnection for DynConnection {
         mut on_row: F,
     ) -> Result<u64, Error> {
         let mut dyn_on_row = |row: Row| on_row(row);
-        self.as_mut().query_each(sql, params, &mut dyn_on_row).await
+        self.0.query_each(sql, params, &mut dyn_on_row).await
     }
 
     async fn query_each_ref<V: RowVisitor + Send>(
@@ -209,26 +219,26 @@ impl DriverConnection for DynConnection {
     ) -> Result<u64, Error> {
         let mut on_row =
             |row: &dyn RowRef| -> Result<ControlFlow<()>, Error> { visitor.visit(&row) };
-        self.as_mut().query_each_ref(sql, params, &mut on_row).await
+        self.0.query_each_ref(sql, params, &mut on_row).await
     }
 
     async fn begin_transaction(&mut self) -> Result<Box<dyn DriverTransaction + '_>, Error> {
-        self.as_mut().begin_transaction().await
+        self.0.begin_transaction().await
     }
 
     async fn ping(&mut self) -> Result<(), Error> {
-        self.as_mut().ping().await
+        self.0.ping().await
     }
 
     async fn close(&mut self) -> Result<(), Error> {
-        self.as_mut().close().await
+        self.0.close().await
     }
 
     fn as_any(&self) -> &dyn Any {
-        self.as_ref().as_any()
+        self.0.as_any()
     }
 
     fn as_any_mut(&mut self) -> &mut dyn Any {
-        self.as_mut().as_any_mut()
+        self.0.as_any_mut()
     }
 }
