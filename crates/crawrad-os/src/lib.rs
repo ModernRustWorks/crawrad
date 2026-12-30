@@ -657,8 +657,14 @@ pub fn capture_main_window(region: Option<[i32; 4]>) -> Option<Capture> {
 #[note("capture-main-window-2")]
 #[cfg(feature = "full")]
 #[cfg(not(target_os = "windows"))]
-pub fn capture_main_window(_region: Option<[i32; 4]>) -> Option<Capture> {
-    None
+pub fn capture_main_window(region: Option<[i32; 4]>) -> Option<Capture> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    return window_picture::capture(region);
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    {
+        let _ = region;
+        None
+    }
 }
 
 #[note("place-main-window-2")]
@@ -674,6 +680,13 @@ pub fn set_env_for_children(key: &str, value: &str) {
     // SAFETY: see above: one call, before any reader is started.
     unsafe { std::env::set_var(key, value) };
 }
+
+#[cfg(all(feature = "full", target_os = "linux"))]
+#[path = "window_picture/linux.rs"]
+mod window_picture;
+#[cfg(all(feature = "full", target_os = "macos"))]
+#[path = "window_picture/macos.rs"]
+mod window_picture;
 
 #[cfg(feature = "full")]
 pub mod clipboard;

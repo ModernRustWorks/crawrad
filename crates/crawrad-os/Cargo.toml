@@ -35,6 +35,17 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphic
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# The picture of the IDE's window (#564). `arboard` already brings this crate.
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13", optional = true, features = ["res"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-app-kit = { version = "0.3", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow"] }
+objc2-core-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "CFCGTypes", "CFData"] }
+objc2-core-graphics = { version = "0.3", optional = true, default-features = false, features = ["std", "CGDataProvider", "CGImage"] }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSArray", "NSGeometry"] }
+
 [dependencies]
 crawrad-note = { workspace = true }
 arboard = { workspace = true, optional = true, features = ["image-data"] }
@@ -68,7 +79,13 @@ full = [
     "dep:windows-native-keyring-store",
     "dep:zbus-secret-service-keyring-store",
     "dep:notify",
+    "dep:objc2",
+    "dep:objc2-app-kit",
+    "dep:objc2-core-foundation",
+    "dep:objc2-core-graphics",
+    "dep:objc2-foundation",
     "dep:png",
+    "dep:x11rb",
     "windows-sys/Win32_Graphics_Dwm",
     "windows-sys/Win32_Security",
     "windows-sys/Win32_Storage_FileSystem",

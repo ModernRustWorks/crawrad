@@ -108,11 +108,7 @@ pub fn encode_png(capture: &crawrad_os::Capture) -> Vec<u8> {
 #[note("capture-tool-done")]
 pub fn done(ask: &CaptureAsk, capture: Option<crawrad_os::Capture>) -> Answer {
     let Some(capture) = capture else {
-        let message = if cfg!(windows) {
-            "The IDE window could not be captured."
-        } else {
-            "The IDE window can only be captured on Windows. The other view tools tell what it shows."
-        };
+        let message = "The IDE window could not be captured. A minimized window has no picture. The other view tools tell what it shows.";
         return (
             ToolCallResult::error_text("capture-unavailable", message),
             "error",

@@ -7,10 +7,14 @@ author:
 created: 
 title: "capture_main_window"
 tags: []
-signature: "pub fn capture_main_window (_region : Option < [i32 ; 4] >) -> Option < Capture >"
+signature: "pub fn capture_main_window (region : Option < [i32 ; 4] >) -> Option < Capture >"
 ---
 
-Captures nothing: the capture is Windows-only for now.
+Captures the program's largest window on Linux and macOS, or a part of it.
+
+`region` is in pixels from the window's top-left corner, and clamped to it.
+`None` when there is no desktop or no visible window, and
+on macOS outside the main thread.
 
 # Examples
 

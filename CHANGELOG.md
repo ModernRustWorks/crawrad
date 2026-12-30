@@ -59,6 +59,8 @@ showed was fixed here. Five are open source in
 
 ### Agents
 
+- An agent sees the IDE's window on the three systems
+  ([#564](https://github.com/ModernRustWorks/crawrad/issues/564)).
 - The MCP server reaches the designer, the code, the data, the games, source control
   and publishing, and an answer says what the IDE shows.
 - The chat works with any agent that speaks ACP.
@@ -67,8 +69,6 @@ showed was fixed here. Five are open source in
 
 - The Windows installer is not signed yet, so Windows asks for a confirmation.
 - Android was proved on emulators of a phone and of a tablet.
-- On Linux and macOS, the picture of the IDE's window that an agent asks for is not
-  available ([#564](https://github.com/ModernRustWorks/crawrad/issues/564)).
 
 ## 0.1.4 — the icons, and the check that was missing
 
