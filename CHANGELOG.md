@@ -18,7 +18,9 @@ showed was fixed here. Five are open source in
 - **Web**: the page reloads when the project is saved, builds show their steps, and a
   project is published as a plain folder.
 - **Desktop**: **Publish** gathers the program and everything it needs in a folder that
-  runs on another computer, and on Windows makes an installer too. One project can build for the desktop and for the web.
+  runs on another computer, and on Windows makes an installer too. The SQLite file a form
+  opens goes with it, and a new version keeps the rows of the person. One project can build
+  for the desktop and for the web.
 - **Run** on the web: the page no longer stays blank when the browser sends its request in
   pieces, or with many cookies of this address.
 - The palette, the Object Inspector and the sizes follow the platform chosen.
