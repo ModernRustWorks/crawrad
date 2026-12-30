@@ -650,7 +650,7 @@ fn line_mutates_field(trimmed: &str, field: &str, allow_selection_write: bool) -
 ///   `step_date_time_input`) sits inside a guard checking BOTH
 ///   `self.form.<field>.enabled` AND `!self.form.<field>.readonly`.
 /// - Every `RadioButton` sibling in the same parent guards its action on
-///   `!(self.form.<other>.checked && self.form.<other>.readonly)`.
+///   `![(self.form.<other>.checked, self.form.<other>.readonly)].contains(&(true, true))`.
 fn check_makepad_action_and_event_guards(
     designer: &str,
     placed: &[PlacedReadonly],
@@ -663,7 +663,7 @@ fn check_makepad_action_and_event_guards(
     for ctrl in placed {
         let f = &ctrl.field;
         let ro_guard = format!("!self.form.{f}.readonly");
-        let sibling_ro_guard = format!("!(self.form.{f}.checked && self.form.{f}.readonly)");
+        let sibling_ro_guard = format!("(self.form.{f}.checked, self.form.{f}.readonly)");
         let mut depth = 0i32;
         let mut guard_depths: Vec<i32> = Vec::new();
         let mut pending_guard = false;
@@ -826,7 +826,7 @@ fn check_makepad_action_and_event_guards(
                 .filter(|o| o.field != r.field)
                 .map(|o| {
                     format!(
-                        "!(self.form.{}.checked && self.form.{}.readonly)",
+                        "(self.form.{}.checked, self.form.{}.readonly)",
                         o.field, o.field
                     )
                 })

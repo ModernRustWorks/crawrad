@@ -1,6 +1,10 @@
 //! Where the text and the rows of an `OnPaint` go. Every letter here is 10 points wide.
 
 use super::{Command, Ink, Layers, Piece, join, place_row, place_text};
+use makepad_widgets::makepad_draw::text::layouter::{
+    BorrowedLayoutParams, LayoutOptions, Layouter, Settings, Span, Style,
+};
+use makepad_widgets::makepad_draw::text::loader::{FontDefinition, FontFamilyDefinition};
 
 fn wide(text: &str) -> f64 {
     text.chars().count() as f64 * 10.0
@@ -130,4 +134,60 @@ fn lines_that_go_on_share_their_join() {
     }
     let last = join(Some(&across), None);
     assert_eq!((last.x, last.y), (0.0, 0.0));
+}
+
+/// A layouter with one font, of the ones this repository carries.
+fn plain_layouter() -> Layouter {
+    let font = "/../../vendor/makepad-widgets/resources/IBMPlexSans-Text.ttf";
+    let font = format!("{}{font}", env!("CARGO_MANIFEST_DIR"));
+    let mut layouter = Layouter::new(Settings::default());
+    layouter.define_font(
+        "Plain".into(),
+        FontDefinition {
+            data: std::fs::read(font).expect("the font is here").into(),
+            index: 0,
+            ascender_fudge_in_ems: 0.0,
+            descender_fudge_in_ems: 0.0,
+        },
+    );
+    let font_ids = vec!["Plain".into()];
+    layouter.define_font_family("Sans".into(), FontFamilyDefinition { font_ids });
+    layouter
+}
+
+#[test]
+fn a_line_never_starts_with_the_space_of_the_one_before() {
+    let text = "The search is one query in Rust. FluentSQL writes it as each database reads it.";
+    let mut layouter = plain_layouter();
+    let boxes = (0..480).flat_map(|step| {
+        let width = 60.0 + step as f32 * 0.7;
+        [0.0, 0.5, 1.0].map(|align| (width, align))
+    });
+    for (width, align) in boxes {
+        let laid = layouter.get_or_layout(BorrowedLayoutParams {
+            text,
+            spans: &[Span {
+                style: Style {
+                    font_family_id: "Sans".into(),
+                    font_size_in_pts: 9.0,
+                    color: None,
+                },
+                len: text.len(),
+            }],
+            options: LayoutOptions {
+                max_width_in_lpxs: Some(width),
+                wrap: true,
+                align,
+                ..LayoutOptions::default()
+            },
+        });
+        let whole: String = laid.rows.iter().map(|row| row.text.to_string()).collect();
+        assert_eq!(whole, text, "no letter is lost at {width}");
+        for row in &laid.rows {
+            let line = row.text.to_string();
+            let end = row.origin_in_lpxs.x + row.width_in_lpxs;
+            assert!(!line.starts_with(' '), "{line:?} at {width}");
+            assert!(end <= width + 0.01, "{line:?} ends at {end} of {width}");
+        }
+    }
 }

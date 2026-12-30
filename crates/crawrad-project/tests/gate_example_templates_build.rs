@@ -47,3 +47,30 @@ fn the_blockchain_project_is_clean_and_its_tests_pass() {
 fn the_cuda_project_is_clean_and_its_tests_pass() {
     is_clean_and_passes("cuda");
 }
+
+/// What a person gets from New Project is as `cargo fmt` leaves it: the first `cargo fmt` of
+/// theirs changes nothing.
+#[test]
+fn every_template_is_born_formatted() {
+    let base = std::env::temp_dir().join(format!("crawrad-fmt-gate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let makepad = crawrad_codegen::AlvoGerador::Makepad;
+    let mut wrong = Vec::new();
+    for template in crawrad_project::project_template::TEMPLATES {
+        let name = format!("born_{}", template.id);
+        let member = create_project_template(&base, &name, template.id, false, makepad)
+            .unwrap_or_else(|why| panic!("{}: {why}", template.id));
+        let found = Command::new("cargo")
+            .args(["fmt", "--check"])
+            .current_dir(&member)
+            .output()
+            .expect("cargo runs");
+        if !found.status.success() {
+            let said = String::from_utf8_lossy(&found.stdout).into_owned();
+            let said: String = said.chars().take(900).collect();
+            wrong.push(format!("{}:\n{said}", template.id));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&base);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

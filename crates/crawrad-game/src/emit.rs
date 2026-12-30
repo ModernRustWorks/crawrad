@@ -66,11 +66,15 @@ fn emit_main_rs() -> Arquivo {
 fn emit_game_mod_rs(flow: &Flow) -> Arquivo {
     let mut out = String::from(GENERATED_HEADER);
     out.push('\n');
-    out.push_str("pub mod flow;\n");
-    out.push_str("pub mod state;\n");
-    for scene in flow.scenes.iter().filter(|s| has_handlers(flow, s)) {
-        let mod_name = to_snake_case(&scene.name);
-        let _ = writeln!(out, "pub mod {mod_name};");
+    // `cargo fmt` is for the code of the person: this file is written again at each change.
+    out.push_str("#[rustfmt::skip]\npub mod flow;\n");
+    let scenes = flow.scenes.iter().filter(|s| has_handlers(flow, s));
+    let mut modules: Vec<_> = scenes.map(|s| to_snake_case(&s.name)).collect();
+    modules.push("state".into());
+    // In the order `cargo fmt` gives them.
+    modules.sort();
+    for name in modules {
+        let _ = writeln!(out, "pub mod {name};");
     }
     Arquivo {
         caminho: PathBuf::from("src/game/mod.rs"),
@@ -84,8 +88,7 @@ fn emit_state_rs() -> Arquivo {
     let contents = concat!(
         "// Put your game state here (scores, velocities, timers, etc.).\n\n",
         "#[derive(Default)]\n",
-        "pub struct State {\n",
-        "}\n",
+        "pub struct State {}\n",
     )
     .to_string();
     Arquivo {

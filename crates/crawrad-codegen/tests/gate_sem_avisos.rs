@@ -432,6 +432,10 @@ fn makepad_touch_cases() -> Vec<(&'static str, Document)> {
             "a button's long press and swipe",
             wired(&[], &[(None, "Button", &["on_long_press", "on_swipe"])]),
         ),
+        (
+            "a group of four radio buttons",
+            wired(&[], &[(None, "RadioButton", &["on_click"][..]); 4]),
+        ),
     ]
 }
 

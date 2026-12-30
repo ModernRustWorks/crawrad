@@ -229,11 +229,18 @@ pub(super) const PATCHES: &[Patch] = &[
 ];
 
 /// The same for `vendor/makepad-draw`.
-pub(super) const DRAW_PATCHES: &[Patch] = &[Patch {
-    file: "src/text/layouter.rs",
-    marker: "a position is measured from the text",
-    breaks: "the caret, the selection and the click of a right-aligned field miss its text (#549)",
-}];
+pub(super) const DRAW_PATCHES: &[Patch] = &[
+    Patch {
+        file: "src/text/layouter.rs",
+        marker: "a position is measured from the text",
+        breaks: "the caret, the selection and the click of a right-aligned field miss its text (#549)",
+    },
+    Patch {
+        file: "src/text/layouter.rs",
+        marker: "the space between two lines stays at the end of the first",
+        breaks: "a line of a text that wraps starts with a space, and is not under the one above",
+    },
+];
 
 /// The same for `vendor/makepad-widgets`.
 pub(super) const WIDGETS_PATCHES: &[Patch] = &[

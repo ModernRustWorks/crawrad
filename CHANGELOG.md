@@ -10,6 +10,9 @@ Notable changes to CrawRAD. Each entry links the issue that tracks it.
   NVIDIA card, compared point by point and timed. It builds and runs with no card too (#162).
 - `project.add_dependency` says why Cargo refused a crate, and can leave its default features
   out (#162).
+- A text that wraps no longer starts a line with the space between two words.
+- Three or more radio buttons in a group no longer give a `clippy` warning in the code of the
+  program, and every template of New Project is born as `cargo fmt` leaves it.
 
 ## 1.0.0 — draw the screen, write the Rust, publish the program
 

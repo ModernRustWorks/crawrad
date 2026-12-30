@@ -6,6 +6,6 @@
 
 repo = "https://github.com/ModernRustWorks/makepad"
 branch = "crawrad/1.0.0"
-commit = "0b61278adc5fa28ee5a5c6a26a13d4b9b85c435e"
+commit = "ce8eec1ddc484b1560a202b1479abc00059412dd"
 upstream_tag = "1.0.0"
 crate_version = "1.0.0"

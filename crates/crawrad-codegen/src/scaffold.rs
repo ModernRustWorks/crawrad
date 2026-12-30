@@ -150,12 +150,14 @@ pub fn scaffold_app_rs(alvo: AlvoGerador, nome: &str, template_id: &str) -> Opti
 fn app_tail(counter: Option<(&str, &str, &str)>) -> String {
     let (field, actions) = match counter {
         Some((button, label, word)) => (
-            "    #[rust] count: usize,\n",
+            "    #[rust]\n    count: usize,\n",
             format!(
                 "    fn handle_actions(&mut self, cx: &mut Cx, actions: &Actions) {{\n        \
                     if self.ui.button(id!({button})).clicked(actions) {{\n            \
                         self.count += 1;\n            \
-                        self.ui.label(id!({label})).set_text(cx, &format!(\"{word}: {{}}\", self.count));\n        \
+                        self.ui\n                \
+                            .label(id!({label}))\n                \
+                            .set_text(cx, &format!(\"{word}: {{}}\", self.count));\n        \
                     }}\n    \
                 }}\n"
             ),
@@ -169,7 +171,8 @@ fn app_tail(counter: Option<(&str, &str, &str)>) -> String {
         "app_main!(App);\n\n\
         #[derive(Live, LiveHook)]\n\
         pub struct App {{\n    \
-            #[live] ui: WidgetRef,\n{field}\
+            #[live]\n    \
+            ui: WidgetRef,\n{field}\
         }}\n\n\
         impl LiveRegister for App {{\n    \
             fn live_register(cx: &mut Cx) {{\n        \

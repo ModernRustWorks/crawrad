@@ -215,6 +215,13 @@ impl<'a> LayoutContext<'a> {
                 None => {
                     if self.current_row_is_empty() && !self.current_row_is_continuation() {
                         self.layout_span_by_grapheme(font_family, style, fitter.pop());
+                    } else if fitter.starts_with_space() && !self.current_row_is_empty() {
+                        // CrawRAD: the space between two lines stays at the end of the first.
+                        // It takes no width there, so the line is aligned as if it had none.
+                        let edge = self.options.max_width_in_lpxs.unwrap();
+                        let edge = edge.max(self.current_point_in_lpxs.x);
+                        self.layout_span_directly(font_family, style, fitter.pop());
+                        self.current_point_in_lpxs.x = self.current_point_in_lpxs.x.min(edge);
                     } else {
                         self.finish_current_row(font_family, style, false);
                     }
@@ -413,6 +420,11 @@ impl Fitter {
 
     fn is_empty(&self) -> bool {
         self.text.is_empty()
+    }
+
+    fn starts_with_space(&self) -> bool {
+        let first = self.text.substr(0..self.lens[0]);
+        first.chars().all(char::is_whitespace)
     }
 
     fn fit(&mut self, wrap_width_in_lpxs: f32) -> Option<Rc<ShapedText>> {
