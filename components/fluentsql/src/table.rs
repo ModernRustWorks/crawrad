@@ -29,12 +29,24 @@ impl Source {
     }
 }
 
-/// A query with a name, to be read as a table. [`with`] makes one.
+/// How a named query stands to itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reads {
+    /// It does not read its own rows.
+    Others,
+    /// It does: [`with_recursive`].
+    Itself,
+    /// It is its own rows, as the query that finds the next ones reads them.
+    Found,
+}
+
+/// A query with a name, to be read as a table. [`with`] and [`with_recursive`] make one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct With {
     pub(crate) with: &'static str,
     pub(crate) name: &'static str,
     pub(crate) body: Box<Body>,
+    pub(crate) reads: Reads,
 }
 
 /// Names `query`, so that another reads its result as a table: SQL's `WITH`, which the
@@ -68,6 +80,61 @@ pub fn with(name: &'static str, query: impl Rows) -> With {
         with: name,
         name,
         body: Box::new(query.body()),
+        reads: Reads::Others,
+    }
+}
+
+/// Names a query that goes on from its own rows: a tree, a chain, a list of parts made of
+/// parts. `first` gives the rows it begins with; `next` receives what was found last, and
+/// gives the query that finds more from it, until there is nothing else.
+///
+/// Its columns have the names and the types that `first` gives them. The rows of a circle
+/// have no end: put in `next` a limit of your own, such as the level below.
+///
+/// ```
+/// use fluentsql::prelude::*;
+/// use fluentsql::types::Integer;
+/// # fluentsql::table! { people { id: Integer, name: Text, boss_id: Integer } }
+/// # fn main() -> Result<(), fluentsql::Error> {
+/// let p = people();
+/// let team = with_recursive(
+///     "team",
+///     select((p.id, constant::<Integer>(0).alias("level")))
+///         .from(p)
+///         .filter(p.boss_id.is_null()),
+///     |team| {
+///         let level = team.column::<Integer>("level");
+///         select((p.id, level + 1))
+///             .from(p)
+///             .join(team, team.column::<Integer>("id").eq(p.boss_id))
+///             .filter(level.lt(20))
+///     },
+/// );
+/// let level = team.column::<Integer>("level");
+/// let everyone = select((p.name, level))
+///     .from(p)
+///     .join(&team, team.column::<Integer>("id").eq(p.id))
+///     .order_by(level);
+/// assert!(everyone.to_sql(Dialect::Postgres)?.sql.starts_with("WITH RECURSIVE"));
+/// # Ok(())
+/// # }
+/// ```
+pub fn with_recursive<R: Rows>(
+    name: &'static str,
+    first: impl Rows,
+    next: impl FnOnce(&With) -> R,
+) -> With {
+    let found = With {
+        reads: Reads::Found,
+        ..with(name, first)
+    };
+    let next = next(&found).body();
+    let body = Body::and_all(*found.body, next);
+    With {
+        with: name,
+        name,
+        body: Box::new(body),
+        reads: Reads::Itself,
     }
 }
 

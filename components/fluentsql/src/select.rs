@@ -171,6 +171,17 @@ pub(crate) enum SetOp {
     Except,
 }
 
+impl SetOp {
+    pub(crate) fn text(self) -> &'static str {
+        match self {
+            SetOp::Union => " UNION ",
+            SetOp::UnionAll => " UNION ALL ",
+            SetOp::Intersect => " INTERSECT ",
+            SetOp::Except => " EXCEPT ",
+        }
+    }
+}
+
 /// A query without its types, as the writer reads it.
 #[doc(hidden)]
 #[derive(Debug, Clone, PartialEq)]
@@ -204,6 +215,11 @@ pub(crate) struct Core {
 }
 
 impl Body {
+    /// The rows of `self` and all of those of `other`.
+    pub(crate) fn and_all(self, other: Body) -> Body {
+        compound(self, SetOp::UnionAll, other).body
+    }
+
     pub(crate) fn is_paged(&self) -> bool {
         self.limit.is_some() || self.offset.is_some()
     }

@@ -213,6 +213,13 @@ pub trait Functions: Expression {
 
 impl<E: Expression> Functions for E {}
 
+/// A value that is the same in every row: a number to count from, a word to tell the rows of
+/// one query from those of another.
+#[must_use]
+pub fn constant<T: SqlType>(value: impl Operand<T>) -> Expr<T> {
+    Expr::new(value.into_node().0)
+}
+
 /// How many rows there are.
 #[must_use]
 pub fn count_rows() -> Expr<Integer> {

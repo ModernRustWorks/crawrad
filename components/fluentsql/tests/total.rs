@@ -342,3 +342,76 @@ fn rows_go_in_from_a_query() {
         .expect("written");
     assert!(named.params.is_empty());
 }
+
+/// The numbers from 1 to `last`, each found from the one before.
+fn numbers(last: i64) -> fluentsql::With {
+    with_recursive(
+        "numbers",
+        select(constant::<Integer>(1).alias("n"))
+            .from(people())
+            .filter(people().id.eq(1)),
+        |found| {
+            let n = found.column::<Integer>("n");
+            select(n + 1).from(found).filter(n.lt(last))
+        },
+    )
+}
+
+#[test]
+fn a_query_goes_on_from_its_own_rows() {
+    let found = numbers(5);
+    let n = found.column::<Integer>("n");
+    let query = select(n).from(&found).filter(n.gt(2));
+    let bare = |dialect| sql(&query, dialect).replace(['"', '`', '[', ']'], "");
+    assert_eq!(
+        bare(Dialect::MySql),
+        "WITH RECURSIVE numbers AS (SELECT ? AS n FROM people WHERE people.id = ? UNION ALL \
+         SELECT numbers.n + ? FROM numbers WHERE numbers.n < ?) \
+         SELECT numbers.n FROM numbers WHERE numbers.n > ?"
+    );
+    assert!(bare(Dialect::SqlServer).starts_with("WITH numbers AS (SELECT @p1 AS n"));
+    for dialect in [Dialect::Sqlite, Dialect::Postgres, Dialect::Firebird] {
+        assert!(bare(dialect).starts_with("WITH RECURSIVE numbers AS (SELECT "));
+        assert_eq!(bare(dialect).matches("RECURSIVE").count(), 1);
+    }
+
+    // One that reads its own rows makes the word stand before the others too.
+    let o = orders();
+    let late = with("late", select(o.person_id).from(o));
+    let who = late.column::<Integer>("person_id");
+    let both = select(who).from(&late).join(&found, n.eq(who));
+    let text = sql(&both, Dialect::Sqlite);
+    assert!(text.starts_with(r#"WITH RECURSIVE "late" AS ("#), "{text}");
+}
+
+#[test]
+fn the_rows_found_so_far_are_not_read_elsewhere() {
+    let mut kept = None;
+    let _whole = with_recursive("ids", select(people().id).from(people()), |found| {
+        kept = Some(found.clone());
+        select(found.column::<Integer>("id")).from(found)
+    });
+    let kept = kept.expect("handed over");
+    let id = kept.column::<Integer>("id");
+    let query = select(id).from(&kept);
+    assert_eq!(refused(&query, Dialect::Sqlite), Error::NotItself("ids"));
+
+    // Nor by a query with a name of its own, which would be written before them.
+    let hidden = with_recursive("ids", select(people().id).from(people()), |found| {
+        let id = found.column::<Integer>("id");
+        let inner = with("inner", select(id).from(found));
+        select(inner.column::<Integer>("id")).from(&inner)
+    });
+    let query = select(hidden.column::<Integer>("id")).from(&hidden);
+    assert_eq!(refused(&query, Dialect::Sqlite), Error::NotItself("ids"));
+
+    let uneven = with_recursive("ids", select(people().id).from(people()), |found| {
+        let id = found.column::<Integer>("id");
+        select((id, id)).from(found)
+    });
+    let query = select(uneven.column::<Integer>("id")).from(&uneven);
+    assert_eq!(
+        refused(&query, Dialect::Sqlite),
+        Error::UnevenColumns { left: 1, right: 2 }
+    );
+}

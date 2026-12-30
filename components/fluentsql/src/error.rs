@@ -50,6 +50,9 @@ pub enum Error {
     },
     /// A query named by `with` has a column with no name, which `alias` gives it.
     NamelessColumn(&'static str),
+    /// What `with_recursive` hands to find the next rows was used somewhere else, or in a
+    /// query inside another named one.
+    NotItself(&'static str),
     /// Two queries put together do not give as many columns.
     UnevenColumns {
         /// How many the first gives.
@@ -87,6 +90,11 @@ impl fmt::Display for Error {
             Error::NamelessColumn(name) => write!(
                 f,
                 "a column of the query `{name}` has no name: give it one with `alias`"
+            ),
+            Error::NotItself(name) => write!(
+                f,
+                "the rows of `{name}` found so far are read only by the query that finds the \
+                 next ones: elsewhere use what `with_recursive` gives"
             ),
             Error::UnevenColumns { left, right } => write!(
                 f,

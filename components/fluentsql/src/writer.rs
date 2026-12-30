@@ -8,7 +8,7 @@ use crate::expr::{Kind, Node, Piece};
 use crate::func::Func;
 use crate::query::Statement;
 use crate::select::{Among, Body, Core, Item, JoinKind, Order, Set, SetOp};
-use crate::table::{Related, Source, With};
+use crate::table::{Reads, Related, Source, With};
 use crate::value::Value;
 
 mod define;
@@ -38,6 +38,8 @@ pub struct Writer {
     /// The tables of each query that is open, the innermost last.
     open: Vec<Vec<Scope>>,
     with: Vec<(With, Vec<Part>)>,
+    /// The named queries that are being written and read themselves, the innermost last.
+    itself: Vec<&'static str>,
     /// Where in `parts` the `WITH` goes.
     with_at: usize,
     /// Equal values are one parameter: SQL Server groups by an expression only when it is,
@@ -62,6 +64,7 @@ impl Writer {
             parts: Vec::new(),
             open: Vec::new(),
             with: Vec::new(),
+            itself: Vec::new(),
             with_at: 0,
             shares: false,
             literal: false,
@@ -73,8 +76,16 @@ impl Writer {
         let after = self.parts.split_off(self.with_at);
         let with = std::mem::take(&mut self.with);
         let count = with.len();
+        // Said once, for all of them. SQL Server finds it out by itself.
+        let recursive = self.dialect != Dialect::SqlServer
+            && with.iter().any(|(with, _)| with.reads == Reads::Itself);
+        let first = if recursive {
+            "WITH RECURSIVE "
+        } else {
+            "WITH "
+        };
         for (i, (with, parts)) in with.into_iter().enumerate() {
-            self.push(if i == 0 { "WITH " } else { ", " });
+            self.push(if i == 0 { first } else { ", " });
             self.name(with.with);
             self.push(" AS (");
             self.parts.extend(parts);
@@ -205,17 +216,12 @@ impl Writer {
         even(left.items().len(), right.items().len())?;
         // The queries are read from the left, except that `INTERSECT` goes first in every
         // database but SQLite.
-        let plain = !left.is_paged()
-            && match &left.from {
-                Set::One(_) => true,
-                Set::Two { op: before, .. } => {
-                    op != SetOp::Intersect || *before == SetOp::Intersect
-                }
-            };
-        if plain {
-            self.body(left, false)?;
-        } else {
+        let goes_first = matches!(&left.from, Set::Two { op: before, .. }
+            if op == SetOp::Intersect && *before != SetOp::Intersect);
+        if goes_first {
             self.whole_of(left)?;
+        } else {
+            self.first(left)?;
         }
         if self.dialect == Dialect::Firebird {
             match op {
@@ -228,16 +234,20 @@ impl Writer {
                 }
             }
         }
-        self.push(match op {
-            SetOp::Union => " UNION ",
-            SetOp::UnionAll => " UNION ALL ",
-            SetOp::Intersect => " INTERSECT ",
-            SetOp::Except => " EXCEPT ",
-        });
+        self.push(op.text());
         if !right.is_paged() && matches!(right.from, Set::One(_)) {
             self.body(right, false)
         } else {
             self.whole_of(right)
+        }
+    }
+
+    /// The query that others are put after.
+    fn first(&mut self, body: &Body) -> Result<(), Error> {
+        if body.is_paged() {
+            self.whole_of(body)
+        } else {
+            self.body(body, false)
         }
     }
 
@@ -672,7 +682,11 @@ impl Writer {
                 columns: None,
             },
             Related::With(with) => {
-                self.register(with)?;
+                if with.reads != Reads::Found {
+                    self.register(with)?;
+                } else if self.itself.last() != Some(&with.with) {
+                    return Err(Error::NotItself(with.with));
+                }
                 Scope {
                     name: with.name,
                     columns: Some(with.columns()?),
@@ -703,7 +717,19 @@ impl Writer {
         }
         let parts = std::mem::take(&mut self.parts);
         let open = std::mem::take(&mut self.open);
-        self.body(&with.body, with.body.is_paged())?;
+        // What it begins with, and any other query, has no row of its own to read.
+        let itself = std::mem::take(&mut self.itself);
+        match (&with.body.from, with.reads) {
+            (Set::Two { left, op, right }, Reads::Itself) => {
+                self.first(left)?;
+                self.push(op.text());
+                even(left.items().len(), right.items().len())?;
+                self.itself.push(with.with);
+                self.body(right, false)?;
+            }
+            _ => self.body(&with.body, with.body.is_paged())?,
+        }
+        self.itself = itself;
         self.open = open;
         let body = std::mem::replace(&mut self.parts, parts);
         self.with.push((with.clone(), body));

@@ -141,21 +141,23 @@ pub use dialect::{Dialect, Placeholders};
 pub use error::Error;
 pub use expr::{Column, Expr, Expression, Node, Operand, Truth, output};
 pub use fluentsql_macros::{schema, table};
-pub use func::{Case, Dated, Functions, Number, Term, Wider, case, count_rows, now, today};
+pub use func::{
+    Case, Dated, Functions, Number, Term, Wider, case, constant, count_rows, now, today,
+};
 pub use query::{Query, Statement};
 pub use select::{
     Aliased, Compound, Item, Members, Order, Ordering, Rows, Select, Selection, Single, exists,
     select,
 };
-pub use table::{Relation, Source, Table, With, with};
+pub use table::{Relation, Source, Table, With, with, with_recursive};
 pub use value::Value;
 
 /// What a file that writes queries needs.
 pub mod prelude {
     pub use crate::{
         Dialect, Expression, Functions, Gone, Query, Rows, Value, add_column, case, change_column,
-        count_rows, create_index, create_table, create_view, delete_from, drop_column, drop_index,
-        drop_table, drop_view, exists, insert_into, rename_column, rename_table, select, update,
-        with,
+        constant, count_rows, create_index, create_table, create_view, delete_from, drop_column,
+        drop_index, drop_table, drop_view, exists, insert_into, rename_column, rename_table,
+        select, update, with, with_recursive,
     };
 }

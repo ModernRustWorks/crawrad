@@ -438,6 +438,32 @@ async fn queries_inside_others(engine: &Engine, dialect: Dialect) {
     assert_eq!(ids(&found), [1, 2], "{dialect}");
     assert_eq!(plain(&found[0].values()[1]), "30.25");
 
+    // Who answers to whom, from the top down.
+    let team = with_recursive(
+        "team",
+        select((p.id, constant::<Integer>(0).alias("level")))
+            .from(p)
+            .filter(p.boss_id.is_null()),
+        |team| {
+            let level = team.column::<Integer>("level");
+            select((p.id, level + 1))
+                .from(p)
+                .join(team, team.column::<Integer>("id").eq(p.boss_id))
+                .filter(level.lt(9))
+        },
+    );
+    let (id, level) = (
+        team.column::<Integer>("id"),
+        team.column::<Integer>("level"),
+    );
+    let query = select((id, level)).from(&team).order_by((level, id));
+    let found = rows(engine, dialect, &query).await;
+    let found: Vec<String> = found
+        .iter()
+        .map(|row| format!("{}:{}", plain(&row.values()[0]), plain(&row.values()[1])))
+        .collect();
+    assert_eq!(found, ["1:0", "2:1", "3:1", "4:2"], "{dialect}");
+
     let copy = insert_into(o).from_query(
         (o.id, o.total),
         select((spent.column::<Integer>("person_id") + 500, total)).from(&spent),

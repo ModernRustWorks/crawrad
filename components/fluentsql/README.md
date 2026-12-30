@@ -82,6 +82,24 @@ select((c.name.upper(), total, case::<Text>().when(total.ge(1000), "call").other
 
 A query of one column is a value: compare with it, look in it with `is_in`, or select it with `value()`. `union`, `union_all`, `intersect` and `except` put queries together, in the order they are written. The functions say the same thing in the four databases: `length` counts characters, `avg` of whole numbers has its decimals, `year` works where there is no `YEAR`.
 
+A tree, a chain, a list of parts made of parts: `with_recursive` begins with the rows of a query, and finds the next ones from those it found last.
+
+```rust
+let team = with_recursive(
+    "team",
+    select((p.id, constant::<Integer>(0).alias("level"))).from(p).filter(p.boss_id.is_null()),
+    |team| {
+        let level = team.column::<Integer>("level");
+        select((p.id, level + 1))
+            .from(p)
+            .join(team, team.column::<Integer>("id").eq(p.boss_id))
+            .filter(level.lt(20))
+    },
+);
+```
+
+The columns have the names and the types of the first query, down to the size of a text in SQL Server. A circle has no end: say yours, as the level does here. MySQL stops by itself after 1000 rounds and SQL Server after 100, with an error.
+
 ## Changing rows
 
 ```rust
